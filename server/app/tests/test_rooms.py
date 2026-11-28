@@ -329,3 +329,17 @@ def test_fifth_friend_and_public_applications_are_allowed(client):
         ).status_code
         == 200
     )
+
+
+def test_join_by_code_unknown_code_returns_404_with_clear_message(client):
+    """凭不存在的房间码加入必须明确告诉用户“房间码不存在”，而不是静默无反应。
+    后端本就返回 404；本用例锁定该行为，前端 confirm 门被绕过后错误才能透传到用户。"""
+    admin = login(client, **ADMIN)
+    ah = h(admin["access_token"])
+    r = client.post(
+        "/api/v1/rooms/join-by-code",
+        headers=ah,
+        json={"code": "999999", "accept_sharing": True},
+    )
+    assert r.status_code == 404, r.text
+    assert r.json()["message"] == "房间码不存在"

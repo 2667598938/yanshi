@@ -4,12 +4,13 @@ import { communityState, resolveCommunityIssue } from '../sync/community'
 import { scheduleSync } from '../sync/engine'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 const auth = useAuthStore()
 const { toast } = useToast()
 const drafts = ref({})
 const issues = computed(() => Number(auth.user?.id) === communityState.accountId ? communityState.issues : [])
 async function choose(item, choice) {
-  if (choice === 'cloud' && !item.cloud && !confirm('确认移除这条待同步修改？请先复制需要保留的文字。')) return
+  if (choice === 'cloud' && !item.cloud && !(await askConfirm('确认移除这条待同步修改？请先复制需要保留的文字。'))) return
   try {
     await resolveCommunityIssue(item.id, choice, drafts.value[item.id] ?? item.record.content)
     scheduleSync(0)

@@ -59,10 +59,11 @@ it('预览可修正科目、日期、标题和时长，只有确认后发送修�
  expect(aiApi.importTasks).toHaveBeenCalledWith(105,[0],[expect.objectContaining({index:0,title:'积分换序10题',subject_id:'my-math',due_date:'2030-01-01',estimated_min:45})])
  expect(wrapper.get('.context-warning').text()).toContain('任务已保存到云端，本机同步未完成')
 })
-const mocks = vi.hoisted(() => ({ toast: vi.fn(), push: vi.fn() }))
+const mocks = vi.hoisted(() => ({ toast: vi.fn(), push: vi.fn(), askConfirm: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 } }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
 vi.mock('../src/api', () => ({ aiApi: { enabled: vi.fn(), key: vi.fn(), scenes: vi.fn(), createConversation: vi.fn(), chatStream: vi.fn(), importTasks: vi.fn(), undoTasks: vi.fn(), conversations: vi.fn(), conversation: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() } }))
 let wrapper
@@ -261,10 +262,10 @@ it('可选部分任务导入，撤销必须确认并展示保留成果', async()
  const click=async(text)=>{await wrapper.findAll('button').find(b=>b.text()===text).trigger('click');await flushPromises()}
  await click('一键导入为系统任务');await wrapper.findAll('.sheet input[type="checkbox"]')[1].setValue(false);await click('确认批量导入')
  expect(aiApi.importTasks).toHaveBeenCalledExactlyOnceWith(80,[0],[{index:0,title:'数学',due_date:'',estimated_min:30,subject_id:'other',accept_criteria:''}]);expect(wrapper.text()).toContain('已导入 1 项任务')
- const confirmation=vi.fn().mockReturnValue(false);vi.stubGlobal('confirm',confirmation)
+ mocks.askConfirm.mockResolvedValue(false)
  await click('撤销本次导入');expect(aiApi.undoTasks).not.toHaveBeenCalled()
- confirmation.mockReturnValue(true);await click('撤销本次导入');expect(aiApi.undoTasks).toHaveBeenCalledExactlyOnceWith(80)
- expect(wrapper.text()).toContain('保留 1 项');vi.unstubAllGlobals()
+ mocks.askConfirm.mockResolvedValue(true);await click('撤销本次导入');expect(aiApi.undoTasks).toHaveBeenCalledExactlyOnceWith(80)
+ expect(wrapper.text()).toContain('保留 1 项')
 })
 
 it('权限到期或未配Key仍可打开并阅读本人历史，不能发送新请求',async()=>{
@@ -386,4 +387,21 @@ it('打开历史对话立即显示加载骨架，返回后渲染列表',async()=
  await flushPromises()
  expect(wrapper.find('.hist-loading').exists()).toBe(false)
  expect(wrapper.get('.hist-row').text()).toContain('旧会话')
+})
+
+it('已获权限只差 Key 时不显示“没有邀请码？提交功能申请”', async () => {
+  aiApi.enabled.mockResolvedValue({ enabled: false, access: true, vision: false, tools: false,
+    model_vision: false, model_tools: false, search: false })
+  aiApi.key.mockResolvedValue({ configured: false })
+  await render()
+  expect(wrapper.text()).toContain('还差一步：配置你的 API Key')
+  expect(wrapper.text()).not.toContain('没有邀请码？提交功能申请')
+})
+
+it('无 VIP/审批授权时才显示“没有邀请码？提交功能申请”', async () => {
+  aiApi.enabled.mockResolvedValue({ enabled: true, access: false, vision: false, tools: false,
+    model_vision: false, model_tools: false, search: false })
+  await render()
+  expect(wrapper.text()).toContain('AI 需要 VIP 或审批授权')
+  expect(wrapper.text()).toContain('没有邀请码？提交功能申请')
 })

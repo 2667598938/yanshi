@@ -9,6 +9,7 @@ import { useToast } from '../composables/useToast'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
+import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
 const { toast } = useToast()
@@ -56,7 +57,7 @@ function openCreate(type = 'text_room') {
 
 async function create() {
   if (form.value.name.trim().length < 2) return toast('房间名至少 2 个字')
-  if (saving.value || !confirm(ROOM_SHARING_NOTICE)) return
+  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
   saving.value = true
   try {
     const row = await roomApi.create({
@@ -79,7 +80,7 @@ async function create() {
 
 async function joinByCode() {
   if (!codeInput.value.trim()) return toast('请输入房间码')
-  if (saving.value || !confirm(ROOM_SHARING_NOTICE)) return
+  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
   saving.value = true
   try {
     const data = await roomApi.joinByCode(codeInput.value.trim(), true)

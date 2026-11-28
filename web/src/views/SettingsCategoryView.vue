@@ -27,6 +27,7 @@ import BlobImage from '../components/BlobImage.vue'
 import ProfileCard from '../components/ProfileCard.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 import { useNotificationPreference } from '../composables/useNotificationPreference'
 
 const router = useRouter()
@@ -284,7 +285,7 @@ async function openStorage() {
 
 async function reclaimImages() {
   if (storageBusy.value) return
-  if (!confirm('只回收超过 24 小时且未被题目、相册、聊天、头像或励志投稿引用的图片。确认回收？')) return
+  if (!(await askConfirm('只回收超过 24 小时且未被题目、相册、聊天、头像或励志投稿引用的图片。确认回收？'))) return
   storageBusy.value = true
   try {
     const result = await attachmentApi.reclaim()
@@ -326,7 +327,7 @@ async function clearData() {
 
 async function togglePrivacy() {
   const next = !auth.user?.is_private_mode
-  if (next && !confirm('开启隐私模式后，小组内其他成员将无法查看你的自习状态、错题、任务、番茄记录、学习热力等全部学习数据；仅管理员仍可管理你的账号（管理员后台用于运维，不展示学习明细）。')) return
+  if (next && !(await askConfirm('开启隐私模式后，小组内其他成员将无法查看你的自习状态、错题、任务、番茄记录、学习热力等全部学习数据；仅管理员仍可管理你的账号（管理员后台用于运维，不展示学习明细）。'))) return
   try {
     const result = await authApi.updateMe({ is_private_mode: next })
     auth.setUser({ ...auth.user, is_private_mode: result.is_private_mode, privacy_mode: result.is_private_mode })

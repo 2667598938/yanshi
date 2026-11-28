@@ -7,6 +7,7 @@ import {
 import { aiApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -154,7 +155,7 @@ async function save() {
 
 async function removeKey() {
   if (saving.value || deleting.value) return
-  if (!confirm('删除已保存的 AI Key？历史对话仍会保留。')) return
+  if (!(await askConfirm('删除已保存的 AI Key？历史对话仍会保留。'))) return
   catalogGeneration++
   fetching.value = false
   deleting.value = true

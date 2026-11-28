@@ -203,3 +203,17 @@ def test_inspiration_submit_and_review(client):
     assert any(x['id'] == iid for x in public2)
     msgs = client.get('/api/v1/messages', headers=sh).json()['data']
     assert any('励志' in m['title'] for m in msgs)
+
+
+def test_admin_delete_with_literal_undefined_revision_is_rejected(client):
+    """前端曾把未传的 revision 拼成字符串 "undefined" 发出，后端 int 校验失败 → 400。
+    后端拒绝垃圾值是对的；前端修完后不应再发出该参数（见 web/tests/http-query.test.js）。"""
+    admin = login(client, **ADMIN)
+    ah = h(admin['access_token'])
+    make_member(client, ah, 'undef1@test.com', '被删作者')
+    p1 = h(login(client, 'undef1@test.com', 'Friend2028')['access_token'])
+    pid = client.post('/api/v1/posts', headers=p1, json={'content': '先留着'}).json()['data']['id']
+    r = client.delete(f'/api/v1/posts/{pid}', headers=ah,
+                      params={'reason': '内容违规删除', 'expected_revision': 'undefined'})
+    assert r.status_code == 400 and r.json()['code'] == 40001
+    assert client.get(f'/api/v1/posts/{pid}', headers=p1).status_code == 200

@@ -7,6 +7,7 @@ import {
 import { resourceApi } from '../api'
 import { fmtDate } from '../utils/time'
 import { useToast } from '../composables/useToast'
+import { askConfirm, askInput } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 import { useAuthStore } from '../stores/auth'
@@ -66,10 +67,10 @@ function edit() {
 async function remove() {
   let reason = ''
   if (auth.isAdmin && row.value.owner?.id !== auth.user?.id) {
-    reason = (prompt('删除原因（必填，会通知作者）') || '').trim()
+    reason = (await askInput('删除原因（必填，会通知作者）') || '').trim()
     if (!reason) return toast('管理员删除内容必须填写原因')
   }
-  if (!confirm(`删除「${row.value.title}」？删除后不可恢复。`)) return
+  if (!(await askConfirm(`删除「${row.value.title}」？删除后不可恢复。`, { danger: true }))) return
   try {
     await resourceApi.remove(id.value, reason)
     toast('已删除')

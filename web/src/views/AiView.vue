@@ -17,6 +17,7 @@ import { useAuthStore } from '../stores/auth'
 import { useSubjectsStore } from '../stores/subjects'
 import { useTasksStore } from '../stores/tasks'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 
 const router = useRouter()
@@ -497,7 +498,7 @@ async function openConversation(id) {
 }
 
 async function removeConversation(id) {
-  if (!confirm('删除这条对话记录？删除后无法恢复。')) return
+  if (!(await askConfirm('删除这条对话记录？删除后无法恢复。'))) return
   try {
     await aiApi.deleteConversation(id)
     historyList.value = historyList.value.filter((c) => c.id !== id)
@@ -571,7 +572,7 @@ function previewTasks(message){
  taskPreview.value=message
 }
 async function undoTasks(message){
- if(importing.value||!confirm('撤销本次导入？仅删除未修改、未完成的任务，其他任务保留。'))return
+ if(importing.value||!(await askConfirm('撤销本次导入？仅删除未修改、未完成的任务，其他任务保留。')))return
  importing.value=true
  try{message.task_import=await aiApi.undoTasks(message.id);await waitForSync();await syncNow();toast(`已撤销${message.task_import.undo.deleted}项，保留${message.task_import.undo.kept.length}项（已修改、完成或删除）`)}
  catch(e){toast(e.message)}finally{importing.value=false}
@@ -697,7 +698,7 @@ async function importTasks(){
       <button v-else class="btn btn-primary btn-block" @click="router.push('/ai/settings')">
         <Settings2 :size="17" />去配置 Key
       </button>
-      <button class="guide-link" @click="router.push('/requests')">
+      <button v-if="blocked === 'vip'" class="guide-link" @click="router.push('/requests')">
         没有邀请码？提交功能申请<ChevronRight :size="15" />
       </button>
     </div>

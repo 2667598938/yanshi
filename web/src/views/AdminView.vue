@@ -11,6 +11,7 @@ import BlobImage from '../components/BlobImage.vue'
 import { fmtDate, fmtShort, fmtDateTime } from '../utils/time'
 import { SCHOOL_MAP } from '../data/schools'
 import { useToast } from '../composables/useToast'
+import { askInput } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 
@@ -327,7 +328,7 @@ onMounted(() => {
   loadAll()
 })
 async function editAnnouncement(row){
- const content=prompt('编辑公告',row.content);if(content===null||!content.trim())return
+ const content=await askInput('编辑公告', { initialValue: row.content });if(content===null||!content.trim())return
  try{const data=await adminApi.updateAnnouncement(row.id,{content:content.trim(),expected_revision:row.revision});Object.assign(row,data);toast('公告已更新')}catch(e){toast(e.message);if(e.status===409)await loadAll()}
 }
 async function toggleAnnouncement(row){

@@ -1,0 +1,49 @@
+// 回归：时间节点删除不再卡在原生 window.confirm() 上。
+// 线上实测：删除按钮点了两次，无确认框、无提示、无变化。
+// 根因与自习室创建相同：remove() 先过 `if (!confirm(...)) return`。
+// 修完：走应用内确认框 askConfirm；点确认才调 store.remove，点取消不调。
+// @vitest-environment happy-dom
+import { mount, flushPromises } from '@vue/test-utils'
+import { it, expect, vi, beforeEach } from 'vitest'
+import TimeNodesView from '../src/views/TimeNodesView.vue'
+import { askConfirm } from '../src/composables/useConfirm'
+
+vi.mock('vue-router', () => ({ useRouter: () => ({ back: vi.fn() }) }))
+const nodes = { list: [], load: vi.fn(), save: vi.fn(), remove: vi.fn() }
+vi.mock('../src/stores/timeNodes', () => ({ useTimeNodesStore: () => nodes }))
+vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
+vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { custom_motto: '' } }) }))
+vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  window.confirm = vi.fn(() => false)
+  askConfirm.mockResolvedValue(true)
+  nodes.list = [{
+    id: 'node-1',
+    value: { node_name: '测试节点', target_date: '2026-12-31', show_on_home: false, custom_msg: '' },
+  }]
+})
+
+it('点删除并确认后调 store.remove，且不调用 window.confirm', async () => {
+  const wrapper = mount(TimeNodesView)
+  await flushPromises()
+  const delBtn = wrapper.findAll('button').find((b) => b.text().trim() === '删除')
+  await delBtn.trigger('click')
+  await flushPromises()
+  expect(askConfirm).toHaveBeenCalledWith('删除这个时间节点？')
+  expect(nodes.remove).toHaveBeenCalledWith('node-1')
+  expect(window.confirm).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+it('确认框点取消时不调 store.remove', async () => {
+  askConfirm.mockResolvedValue(false)
+  const wrapper = mount(TimeNodesView)
+  await flushPromises()
+  const delBtn = wrapper.findAll('button').find((b) => b.text().trim() === '删除')
+  await delBtn.trigger('click')
+  await flushPromises()
+  expect(nodes.remove).not.toHaveBeenCalled()
+  wrapper.unmount()
+})

@@ -5,6 +5,7 @@ import { useTimeNodesStore } from '../stores/timeNodes'
 import { useProfileStore } from '../stores/profile'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 const router=useRouter(), nodes=useTimeNodesStore(), profile=useProfileStore(), auth=useAuthStore()
 const {toast}=useToast()
 const editing=ref(null), form=ref(null), motto=ref(auth.user?.custom_motto || '')
@@ -19,7 +20,7 @@ async function save() {
   catch(e){toast(e.message)}
 }
 async function remove(row) {
-  if (!confirm('删除这个时间节点？')) return
+  if (!(await askConfirm('删除这个时间节点？'))) return
   try {await nodes.remove(row.id)} catch(e){toast(e.message)}
 }
 async function saveMotto(){try{await profile.save({custom_motto:motto.value});toast('个人寄语已保存')}catch(e){toast(e.message)}}

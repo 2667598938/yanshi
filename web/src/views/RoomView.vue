@@ -13,6 +13,7 @@ import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
 import BlobImage from '../components/BlobImage.vue'
 import RoomMedia from '../components/RoomMedia.vue'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 import {useSubjectsStore} from '../stores/subjects'
@@ -244,7 +245,7 @@ function startBeating() {
 }
 
 async function join() {
-  if (joining.value || !confirm(ROOM_SHARING_NOTICE)) return
+  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
   joining.value = true
   try {
     await roomApi.join(roomId.value, joinCode.value.trim(), true)
@@ -260,7 +261,7 @@ async function join() {
 
 async function applyJoin() {
   if (applying.value || (myApply.value?.status === 'pending' && myApply.value?.accept_sharing)) return
-  if (!confirm(ROOM_SHARING_NOTICE)) return
+  if (!(await askConfirm(ROOM_SHARING_NOTICE))) return
   applying.value = true
   try {
     await roomApi.apply(roomId.value, applyDraft.value.trim(), true)
@@ -274,7 +275,7 @@ async function applyJoin() {
 }
 
 async function confirmRoomSharing() {
-  if (joining.value || !confirm(ROOM_SHARING_NOTICE)) return
+  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
   joining.value = true
   try { await roomApi.confirmSharing(roomId.value); await fetchRoom(); toast('本房间共享已开启') }
   catch (e) { toast(e.message) }
@@ -315,7 +316,7 @@ async function copyInvite() {
   await copyToClipboard(url.href, '申请链接已复制，确认共享并经房主审批后加入')
 }
 async function leaveRoom() {
-  if (!confirm('退出这个自习室？')) return
+  if (!(await askConfirm('退出这个自习室？'))) return
   try {
     await roomApi.leave(roomId.value)
     joined.value = false
@@ -455,7 +456,7 @@ async function saveManage() {
 }
 
 async function changeCode() {
-  if (!confirm('更换房间码？旧码会立即失效。')) return
+  if (!(await askConfirm('更换房间码？旧码会立即失效。'))) return
   try {
     const next = await roomApi.newCode(roomId.value)
     room.value = { ...room.value, ...next }
@@ -466,7 +467,7 @@ async function changeCode() {
 }
 
 async function dissolve() {
-  if (!confirm('解散后成员会被移出，且不可恢复，确定解散？')) return
+  if (!(await askConfirm('解散后成员会被移出，且不可恢复，确定解散？'))) return
   try {
     await roomApi.dissolve(roomId.value)
     if(studyRoom.room?.id===roomId.value)studyRoom.leave()
@@ -478,7 +479,7 @@ async function dissolve() {
 }
 
 async function kick(member) {
-  if (!confirm(`将「${member.nickname}」移出自习室？`)) return
+  if (!(await askConfirm(`将「${member.nickname}」移出自习室？`))) return
   try {
     await roomApi.kick(roomId.value, member.user_id)
     toast('已移出')

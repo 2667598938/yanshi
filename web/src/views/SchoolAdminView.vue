@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { schoolApi, attachmentApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 import { useProfileStore } from '../stores/profile'
 import BlobImage from '../components/BlobImage.vue'
 import { db, uid, localAccountScope } from '../db'
@@ -67,7 +68,7 @@ async function saveAsDream() {
   } catch (e) { toast(e.message) }
 }
 async function removeSchool(){
- if(!selected.value||!confirm('删除自己的这所梦校？其他成员的梦校不受影响。'))return
+ if(!selected.value||!(await askConfirm('删除自己的这所梦校？其他成员的梦校不受影响。')))return
  const scope=localAccountScope(), key=selected.value
  busy.value=true
  try{await schoolApi.remove(key);await catalog.updateCatalog(rows.value.filter(row=>row.key!==key),scope);choose(rows.value[0]?.key||'')}catch(e){toast(e.message)}

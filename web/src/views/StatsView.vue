@@ -41,6 +41,10 @@ const today = computed(() => clock.today)
 const thisMonday = computed(() => weekStartKey(today.value))
 const isEmpty = computed(() => timer.totalMin === 0)
 const contentPeriod = ref('day')
+// 饼图标题随当前周期动态显示：默认周期是“日”，之前永远写“本周期”
+// 会与下方“本周”并列，让人误以为口径矛盾（线上“本周 11 小时 vs
+// 本周期 0 分钟”主因就是这个文案）。
+const periodLabel = computed(() => ({ day: '今日', week: '本周', month: '本月', year: '今年' }[contentPeriod.value] || '本周期'))
 const contentDate = ref(today.value)
 const contentStats = computed(() => contentBreakdown(filterSessions(rows.value, periodBounds(contentPeriod.value, contentDate.value || today.value))))
 const contentTotal = computed(() => contentStats.value.reduce((sum, row) => sum + row.sec, 0))
@@ -258,12 +262,12 @@ function exportCsv() {
               class="content-pie"
               :class="{ empty: !contentStats.length }"
               role="img"
-              :aria-label="`本周期专注${Math.round(contentTotal / 60)}分钟`"
+              :aria-label="`${periodLabel}专注${Math.round(contentTotal / 60)}分钟`"
               :style="contentStats.length ? pieStyle : {}"
             />
             <div class="content-pie-center">
               <strong>{{ contentStats.length ? totalLabel : '暂无' }}</strong>
-              <small>{{ contentStats.length ? '总专注' : '本周期' }}</small>
+              <small>{{ contentStats.length ? '总专注' : periodLabel }}</small>
             </div>
           </div>
           <div v-if="contentStats.length" class="content-legend">
@@ -272,7 +276,7 @@ function exportCsv() {
               <small>{{ (item.sec / 60).toFixed(1) }} 分钟 · {{ item.pct.toFixed(1) }}%</small>
             </div>
           </div>
-          <p v-else class="content-empty">本周期还没有专注记录</p>
+          <p v-else class="content-empty">{{ periodLabel }}还没有专注记录</p>
         </div>
       </div>
       <!-- 空态 -->

@@ -6,12 +6,13 @@ import RoomsView from '../src/views/RoomsView.vue'
 import RoomView from '../src/views/RoomView.vue'
 import { roomApi } from '../src/api'
 
-const mocks = vi.hoisted(() => ({ toast: vi.fn(), push: vi.fn(), replace: vi.fn(), timer: { current: null, rest: null } }))
+const mocks = vi.hoisted(() => ({ toast: vi.fn(), push: vi.fn(), replace: vi.fn(), askConfirm: vi.fn(), timer: { current: null, rest: null } }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push, replace: mocks.replace, back: vi.fn() }),
   useRoute: () => ({ params: { id: '2' } }),
 }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
 vi.mock('../src/stores/timer', () => ({ useTimerStore: () => mocks.timer }))
 vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 }, isAdmin: false }) }))
@@ -173,7 +174,7 @@ it('申请分享链接只暴露预览入口，不附带房间码', async () => {
 })
 
 it('普通成员可退出房间，立即停止以成员身份继续参与', async () => {
-  vi.stubGlobal('confirm', vi.fn(() => true))
+  mocks.askConfirm.mockResolvedValue(true)
   roomApi.get.mockResolvedValue({ room: { ...room, my_role: 'member' }, joined: true,
     members: [], messages: [], ranking: {} })
   wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
