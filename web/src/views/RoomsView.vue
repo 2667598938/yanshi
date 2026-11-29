@@ -9,6 +9,7 @@ import { useToast } from '../composables/useToast'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
+import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
 const { toast } = useToast()
@@ -56,7 +57,7 @@ function openCreate(type = 'text_room') {
 
 async function create() {
   if (form.value.name.trim().length < 2) return toast('房间名至少 2 个字')
-  if (saving.value || !confirm(ROOM_SHARING_NOTICE)) return
+  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
   saving.value = true
   try {
     const row = await roomApi.create({
@@ -79,7 +80,7 @@ async function create() {
 
 async function joinByCode() {
   if (!codeInput.value.trim()) return toast('请输入房间码')
-  if (saving.value || !confirm(ROOM_SHARING_NOTICE)) return
+  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
   saving.value = true
   try {
     const data = await roomApi.joinByCode(codeInput.value.trim(), true)
@@ -106,7 +107,7 @@ onMounted(load)
     <CopyFallback v-model="manualCopy" />
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">自习室</div>
+      <div class="nav-title">一起学</div>
     </div>
 
     <div class="page">
@@ -169,7 +170,7 @@ onMounted(load)
         <template v-if="sheet === 'create'">
           <div class="sheet-title">创建{{ roomTypes.find(t => t.key === form.room_type)?.name }}</div><p class="sheet-tip">文字房看状态、聊学习；音视频房支持最多6人开麦、开摄像头。私密房只展示给已加入的成员。</p>
           <label class="sf"><span>房间类型</span><select v-model="form.room_type" @change="form.capacity=form.room_type==='av_room'?6:50"><option v-for="type in roomTypes.filter(t=>features.includes(t.key))" :key="type.key" :value="type.key">{{type.name}}</option></select></label>
-          <label v-if="form.room_type==='text_room'" class="sf"><span>房间容量</span><select v-model.number="form.capacity"><option :value="20">20人</option><option :value="50">50人</option><option :value="100">100人</option></select></label>
+          <label v-if="form.room_type==='text_room'" class="sf"><span>房间容量</span><select v-model.number="form.capacity"><option :value="20">20人</option><option :value="50">50人</option><option :value="100">100人（VIP）</option></select></label>
           <label class="sf">
             <span>房间名</span>
             <input v-model="form.name" maxlength="20" placeholder="如：冲刺 408 小组" />

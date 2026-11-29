@@ -3,10 +3,10 @@ import { localAccountScope } from '../db'
 import { writeRecord } from '../sync/engine'
 import { useAuthStore } from './auth'
 import { useAppStore } from './app'
-import { DEFAULT_SCHOOL_KEY, EXAM_DATE } from '../data/schools'
+import { EXAM_DATE } from '../data/schools'
 
 const FIELDS = ['nickname', 'target_school', 'signature', 'figure_id', 'daily_goal_min',
-  'exam_date', 'notify_enabled', 'custom_motto']
+  'exam_date', 'notify_enabled', 'custom_motto', 'onboarding_state']
 export const useProfileStore = defineStore('profile', {
   state: () => ({ value: {}, loaded: false }),
   actions: {
@@ -22,7 +22,7 @@ export const useProfileStore = defineStore('profile', {
       this.value = { ...base, ...Object.fromEntries(Object.entries(row?.value || {}).filter(([key]) => FIELDS.includes(key))) }
       if (auth.user && auth.setUser) auth.setUser({ ...auth.user, ...this.value })
       const app = useAppStore()
-      app.$patch({ nickname: this.value.nickname || '追梦人', dreamSchool: this.value.target_school || DEFAULT_SCHOOL_KEY,
+      app.$patch({ nickname: this.value.nickname || '追梦人', dreamSchool: this.value.target_school || '',
         dailyGoalMin: this.value.daily_goal_min || 300, notifyEnabled: !!this.value.notify_enabled,
         examDate: this.value.exam_date || EXAM_DATE })
       app.persist()

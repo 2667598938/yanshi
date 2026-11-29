@@ -8,6 +8,7 @@ import { scheduleSync } from '../sync/engine'
 import { fmtShort } from '../utils/time'
 import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
+import { askConfirm, askInput } from '../composables/useConfirm'
 import { useAuthStore } from '../stores/auth'
 
 const route = useRoute()
@@ -86,10 +87,10 @@ async function send() {
 async function removeComment(c) {
   let reason = ''
   if (auth.isAdmin && !c.mine) {
-    reason = (prompt('删除原因（必填，会通知作者）') || '').trim()
+    reason = (await askInput('删除原因（必填，会通知作者）', { minLength: 5 }) || '').trim()
     if (reason.length < 5) return toast('删除原因至少5字')
   }
-  if (!confirm('删除这条评论？')) return
+  if (!(await askConfirm('删除这条评论？', { danger: true }))) return
   try {
     await postApi.deleteComment(c.id, reason)
     const ids = new Set([c.id, ...childrenOf(c.id).map((x) => x.id)])
@@ -102,13 +103,13 @@ async function removeComment(c) {
 async function removePost() {
   let reason = ''
   if (auth.isAdmin && !post.value?.mine) {
-    reason = (prompt('删除原因（必填，会通知作者）') || '').trim()
+    reason = (await askInput('删除原因（必填，会通知作者）', { minLength: 5 }) || '').trim()
     if (reason.length < 5) return toast('删除原因至少5字')
   }
-  if (!confirm('删除这条动态？')) return
+  if (!(await askConfirm('删除这条动态？', { danger: true }))) return
   try {
     if (post.value.mine) { await queuePostDelete(post.value); scheduleSync(0) }
-    else await postApi.remove(id.value, reason)
+    else await postApi.remove(id.value, reason, post.value?.revision)
     toast('已删除')
     router.replace('/posts')
   } catch (e) {

@@ -250,7 +250,7 @@ def test_strict_byok_ignores_platform_key_and_keeps_private_history(
     client.put(
         "/api/v1/admin/members/1",
         headers=h,
-        json={"vip_action": "permanent", "note": "owner test"},
+        json={"vip_action": "grant", "vip_days": 30, "note": "owner test"},
     )
     assert not client.get("/api/v1/ai/enabled", headers=h).json()["data"]["enabled"]
     assert (

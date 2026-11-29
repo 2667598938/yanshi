@@ -177,7 +177,7 @@ def test_room_type_closed_open_authorized_and_all_api_gates(client):
     client.put(
         "/api/v1/admin/members/2",
         headers=ah,
-        json={"vip_action": "permanent", "note": "room type test"},
+        json={"vip_action": "grant", "vip_days": 30, "note": "room type test"},
     )
     row = client.post("/api/v1/rooms", headers=mh, json=payload).json()["data"]
     assert row["room_type"] == "av_room"

@@ -37,6 +37,7 @@ from ..schemas.account import (
     InviteCreate,
 )
 from ..serializers import iso
+from ..services import billing
 from ..services import features as feature_service
 from ..services import room as room_service
 from ..services.group import shared_user_ids
@@ -67,6 +68,12 @@ def diagnostics(request: Request):
             "auth_channels": settings.enabled_auth_channels,
             "account_max_users": settings.account_max_users,
             "ai_daily_limit": settings.ai_daily_limit,
+            "ai_free_daily_limit": settings.ai_free_daily_limit,
+            "ai_vip_daily_limit": settings.ai_vip_daily_limit,
+            "vip_prices_cny": {
+                p["key"]: p["price_cny"]
+                for p in billing.vip_plans(settings)
+            },
             "image_storage": settings.image_storage,
             "qiniu_configured": bool(
                 settings.qiniu_access_key
@@ -132,6 +139,8 @@ def member_dict(row):
         "avatar_key": row.avatar_key or "",
         "vip_until": iso(row.vip_until),
         "vip_permanent": bool(row.vip_permanent),
+        # P5：历史永久 VIP（待管理员确认转期），见 services/billing.py。
+        "legacy_permanent": bool(row.vip_permanent),
         "is_vip": feature_service.is_vip(row),
         "created_at": iso(row.created_at),
         "last_login_at": iso(row.last_login_at),
@@ -278,6 +287,20 @@ def _get_member(db, uid):
     return user
 
 
+@router.get("/vip/legacy")
+def legacy_permanent_vip(db=Depends(get_db)):
+    """P5：历史永久 VIP 清单（待管理员确认，按月/季/年转为有到期时间的 VIP）。
+
+    只列出 vip_permanent=True 的账号；转期用 PUT /members/{uid} 的
+    grant/renew/set_expiry，新发永久已停售。
+    """
+    rows = db.scalars(
+        select(User).where(User.vip_permanent.is_(True), User.status != "deleted")
+        .order_by(User.id)
+    ).all()
+    return ok([member_dict(u) for u in rows])
+
+
 @router.put("/members/{uid}")
 @profile_write
 def update_member(
@@ -313,15 +336,24 @@ def update_member(
         now = utcnow()
         days = body.vip_days or 30
         if body.vip_action == "grant":
+            # legacy 永久用户发放即转为有到期时间的 VIP，不再是永久。
             user.vip_permanent = False
             user.vip_until = now + timedelta(days=days)
         elif body.vip_action == "renew":
+            # legacy 永久用户续期即转为有到期时间的 VIP（从当前起算）。
             if user.vip_permanent:
-                raise ApiError(400, 40001, "永久VIP无需续期")
-            base = user.vip_until if (user.vip_until and user.vip_until > now) else now
-            user.vip_until = base + timedelta(days=days)
+                user.vip_permanent = False
+                user.vip_until = now + timedelta(days=days)
+            else:
+                base = user.vip_until if (user.vip_until and user.vip_until > now) else now
+                user.vip_until = base + timedelta(days=days)
         elif body.vip_action == "permanent":
-            user.vip_permanent, user.vip_until = True, None
+            # P5：永久 VIP 已停售，不再新发；历史永久见 /admin/vip/legacy。
+            raise ApiError(
+                400, 40001,
+                "永久 VIP 已停售，请按月/季/年发放（grant/renew/set_expiry），"
+                "默认定价月 19 元 / 季 49 元 / 年 149 元",
+            )
         elif body.vip_action == "set_expiry":
             if body.vip_until is None:
                 raise ApiError(400, 40001, "请指定到期时间")

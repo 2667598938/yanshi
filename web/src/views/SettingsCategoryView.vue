@@ -27,12 +27,14 @@ import BlobImage from '../components/BlobImage.vue'
 import ProfileCard from '../components/ProfileCard.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
+import { onboardingEntryHint, shouldShowOnboardingEntry } from '../utils/onboarding'
 import { useNotificationPreference } from '../composables/useNotificationPreference'
 
 const router = useRouter()
 const route = useRoute()
 const category = computed(() => route.params.category || 'account')
-const categoryNames = { learning:'学习设置', content:'学习内容', account:'账号与会员', group:'小组与自习室', data:'数据与关于' }
+const categoryNames = { learning:'学习设置', content:'学习内容', account:'账号与会员', group:'一起学', data:'数据与关于' }
 const timer = useTimerStore()
 const app = useAppStore()
 const auth = useAuthStore()
@@ -54,6 +56,9 @@ const signatureDraft = ref('')
 const figureDraft = ref('figure-1')
 const notifications = useNotificationsStore()
 const unread = computed(() => notifications.unread)
+// 新手引导入口常驻（没学完时）：学完后彻底消失，不再保留。
+const onboardingHint = computed(() => onboardingEntryHint(auth.user))
+const showOnboardingEntry = computed(() => shouldShowOnboardingEntry(auth.user))
 const uploading = ref(false)
 const fileInput = ref(null)
 const showLegal = ref(false)
@@ -140,7 +145,7 @@ const school = computed(() => {
     : SCHOOL_MAP[key] || { name: key || '尚未选择梦校', motto: '', logo: '' }
 })
 const avatar = computed(() => auth.user?.avatar_key || '')
-const vipUntil = computed(() => auth.user?.vip_permanent ? '永久有效' : fmtDate(auth.user?.vip_until))
+const vipUntil = computed(() => auth.user?.vip_permanent ? '历史永久（待确认转期）' : fmtDate(auth.user?.vip_until))
 const figure = computed(() => FIGURE_MAP[auth.user?.figure_id || 'figure-1'] || FIGURES[0])
 
 const goals = [
@@ -284,7 +289,7 @@ async function openStorage() {
 
 async function reclaimImages() {
   if (storageBusy.value) return
-  if (!confirm('只回收超过 24 小时且未被题目、相册、聊天、头像或励志投稿引用的图片。确认回收？')) return
+  if (!(await askConfirm('只回收超过 24 小时且未被题目、相册、聊天、头像或励志投稿引用的图片。确认回收？'))) return
   storageBusy.value = true
   try {
     const result = await attachmentApi.reclaim()
@@ -326,7 +331,7 @@ async function clearData() {
 
 async function togglePrivacy() {
   const next = !auth.user?.is_private_mode
-  if (next && !confirm('开启隐私模式后，小组内其他成员将无法查看你的自习状态、错题、任务、番茄记录、学习热力等全部学习数据；仅管理员仍可管理你的账号（管理员后台用于运维，不展示学习明细）。')) return
+  if (next && !(await askConfirm('开启隐私模式后，小组内其他成员将无法查看你的自习状态、错题、任务、番茄记录、学习热力等全部学习数据；仅管理员仍可管理你的账号（管理员后台用于运维，不展示学习明细）。'))) return
   try {
     const result = await authApi.updateMe({ is_private_mode: next })
     auth.setUser({ ...auth.user, is_private_mode: result.is_private_mode, privacy_mode: result.is_private_mode })
@@ -465,13 +470,19 @@ onMounted(() => {
 <button type="button" class="row" @click="router.push('/vip')">
             <span class="row-ic c-gold"><Crown :size="18" /></span>
             <span class="row-label">会员中心</span>
-            <span class="row-val">{{ auth.isVip ? (auth.user?.vip_permanent ? 'VIP · 永久有效' : `VIP · ${vipUntil} 到期`) : '未开通' }}</span>
+            <span class="row-val">{{ auth.isVip ? (auth.user?.vip_permanent ? 'VIP · 历史永久（待确认转期）' : `VIP · ${vipUntil} 到期`) : '未开通' }}</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
 <button type="button" class="row" @click="router.push('/requests')">
             <span class="row-ic c-blue"><ClipboardCheck :size="18" /></span>
             <span class="row-label">功能申请</span>
             <span class="row-val">提交 / 查看进度</span>
+            <ChevronRight :size="17" class="row-arrow" />
+          </button>
+<button v-if="showOnboardingEntry" type="button" class="row onboarding-entry" @click="router.push('/onboarding')">
+            <span class="row-ic c-ink"><BookOpen :size="18" /></span>
+            <span class="row-label">新手引导</span>
+            <span class="row-val">{{ onboardingHint }}</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
 <button v-if="phoneAvailable || auth.user?.phone" type="button" class="row" @click="router.push('/me/phone')">
@@ -486,15 +497,14 @@ onMounted(() => {
 <button class="row" @click="router.push('/ai/settings')"><span class="row-label">AI 设置与本人密钥</span><ChevronRight :size="17"/></button>
 </div></section>
       <section v-if="category === 'group'" class="group"><div class="card menu">
-<button class="row" @click="router.push('/rooms')"><span class="row-label">进入自习室</span><ChevronRight :size="17"/></button>
-<button class="row" @click="router.push('/rooms')"><span class="row-ic c-blue"><ClipboardCheck :size="18" /></span><span class="row-label">好友房间与共享确认</span><ChevronRight :size="17" class="row-arrow" /></button>
+<button class="row" @click="router.push('/rooms')"><span class="row-label">进入一起学</span><ChevronRight :size="17"/></button>
+<button class="row" @click="router.push('/rooms')"><span class="row-ic c-blue"><ClipboardCheck :size="18" /></span><span class="row-label">房间与共享确认</span><ChevronRight :size="17" class="row-arrow" /></button>
 <button type="button" class="row" role="switch" :aria-checked="!!auth.user?.is_private_mode" @click="togglePrivacy">
             <span class="row-ic c-purple"><EyeOff :size="18" /></span>
-            <span class="row-label">小组隐私模式</span>
+            <span class="row-label">一起学隐私模式</span>
             <span class="row-val">一键停止全部学习数据共享</span>
             <span class="switch" :class="{ on: auth.user?.is_private_mode }"><span class="knob"></span></span>
           </button>
-<button class="row" @click="router.push('/group')"><span class="row-ic c-green"><BookOpen :size="18" /></span><span class="row-label">小组学习数据</span><span class="row-val">只读互助</span><ChevronRight :size="17" class="row-arrow" /></button>
 </div></section>
       <section v-if="category === 'data'" class="group"><div class="card menu">
 <button type="button" class="row" @click="manualSync">
@@ -614,7 +624,7 @@ onMounted(() => {
           <div class="about-body">
             <p>研时是只属于你和三位研友的考研陪伴小工具，以「大雪深埋」为信念：沉潜蓄力，静候春来。</p>
             <p class="about-h">核心功能</p>
-            <p>番茄专注（倒计时 / 正向计时、学习类型）、任务清单、错题本（艾宾浩斯）、热力图与仪表盘；登录后本人的学习数据可跨设备同步；同受邀小组默认只读互看学习记录，另有自习室与 AI 助教。</p>
+            <p>番茄专注（倒计时 / 正向计时、学习类型）、任务清单、错题本（艾宾浩斯）、热力图与仪表盘；登录后本人的学习数据可跨设备同步；同一房间的研友默认只读互看学习记录，另有一起来学与 AI 助教。</p>
             <p class="about-h">数据与隐私</p>
             <p>按配置控制注册，无摄像头。同受邀小组默认共享错题及题图、任务、番茄、时长和自习状态；开启隐私模式后对组员隐藏。AI会话、Key和资料个人备注始终仅本人可见。可导出备份或退出登录。</p>
           </div>

@@ -11,6 +11,7 @@ import BlobImage from '../components/BlobImage.vue'
 import { fmtDate, fmtShort, fmtDateTime } from '../utils/time'
 import { SCHOOL_MAP } from '../data/schools'
 import { useToast } from '../composables/useToast'
+import { askInput } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 
@@ -327,7 +328,7 @@ onMounted(() => {
   loadAll()
 })
 async function editAnnouncement(row){
- const content=prompt('编辑公告',row.content);if(content===null||!content.trim())return
+ const content=await askInput('编辑公告', { initialValue: row.content });if(content===null||!content.trim())return
  try{const data=await adminApi.updateAnnouncement(row.id,{content:content.trim(),expected_revision:row.revision});Object.assign(row,data);toast('公告已更新')}catch(e){toast(e.message);if(e.status===409)await loadAll()}
 }
 async function toggleAnnouncement(row){
@@ -342,7 +343,9 @@ async function toggleAnnouncement(row){
       <button v-if="!auth.isSuperAdmin" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">后台管理</div>
     </div>
-    <nav class="admin-subnav" aria-label="后台功能"><router-link class="btn btn-ghost btn-sm" to="/rooms">好友房间与入房审批</router-link><router-link class="btn btn-ghost btn-sm" to="/admin/resources">资料审核</router-link><router-link class="btn btn-ghost btn-sm" to="/admin/email-jobs">通知邮件任务与重试</router-link><router-link class="btn btn-ghost btn-sm" to="/admin/operations">设置、日志与运行状态</router-link></nav>
+    <div class="admin-group-caption">快捷入口</div>
+    <nav class="admin-subnav" aria-label="后台功能"><router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link><router-link class="btn btn-ghost btn-sm" to="/admin/resources">资料审核</router-link><router-link class="btn btn-ghost btn-sm" to="/admin/email-jobs">通知邮件任务与重试</router-link><router-link class="btn btn-ghost btn-sm" to="/admin/operations">设置、日志与运行状态</router-link></nav>
+    <p class="admin-intro">成员、审批与内容都在本页按分类管理；资料审核、通知邮件与运行设置在上方快捷入口。</p>
 
     <div class="page">
       <!-- 概览 -->
@@ -350,7 +353,7 @@ async function toggleAnnouncement(row){
         <div class="ov"><div class="ov-n tnum">{{ overview.member_count }}</div><div class="ov-l">成员</div></div>
         <div class="ov"><div class="ov-n tnum">{{ overview.vip_count || 0 }}</div><div class="ov-l">VIP</div></div>
 
-        <div class="ov"><div class="ov-n tnum">{{ overview.room_member_count }}</div><div class="ov-l">有效房间成员关系（人次）</div></div>
+        <div class="ov"><div class="ov-n tnum">{{ overview.room_member_count }}</div><div class="ov-l">一起学房间成员（人次）</div></div>
         <div class="ov"><div class="ov-n tnum">{{ overview.online_count }}</div><div class="ov-l">可见在线成员（去重）</div></div>
         <div class="ov"><div class="ov-n tnum">{{ fmtBytes(overview.attachment_bytes) }}</div><div class="ov-l">图片占用</div></div>
         <div class="ov"><div class="ov-n tnum">{{ overview.record_count }}</div><div class="ov-l">同步记录</div></div>
@@ -358,7 +361,8 @@ async function toggleAnnouncement(row){
 
       <p v-if="overview" class="field-hint">统计全部未解散房间的有效成员关系（旧待重新邀请成员不计），同一人在不同房间分别计次。在线人数按90秒有效心跳去重，并遵守小组共享与隐私权限。</p>
 
-      <div class="tabs">
+      <div class="admin-group-caption">本页分类</div>
+      <div class="tabs" aria-label="管理分类">
         <button :class="{ on: tab === 'invite' }" @click="switchTab('invite')">邀请码</button>
         <button :class="{ on: tab === 'member' }" @click="switchTab('member')">成员</button>
         <button :class="{ on: tab === 'request' }" @click="switchTab('request')">功能审批</button>
@@ -392,7 +396,7 @@ async function toggleAnnouncement(row){
       <!-- 成员 -->
       <div v-if="tab === 'member'" class="card">
         <button class="btn btn-primary btn-block" @click="sheet = 'member'"><UserPlus :size="16" />直接创建账号</button>
-        <div class="desktop-table"><table><thead><tr><th>成员</th><th>邮箱</th><th>角色 / 状态</th><th>会员</th><th>账号管理</th></tr></thead><tbody><tr v-for="m in pageRows" :key="m.id"><td>{{ m.nickname }}</td><td>{{ m.email }}</td><td>{{ m.role === 'admin' ? '管理员' : '成员' }} · {{ m.status === 'banned' ? '已封禁' : m.status === 'deleted' ? '已注销' : '正常' }}</td><td>{{ m.vip_permanent ? '永久 VIP' : m.is_vip ? 'VIP' : '普通成员' }}</td><td><div class="table-actions"><button class="mini" title="会员调整" @click="openVip(m)"><Crown :size="15" /></button><button class="mini" title="重置密码" @click="sheet = 'reset'; resetTarget = m; newPwd = ''"><KeyRound :size="15" /></button><button v-if="m.role !== 'admin'" class="mini" title="封禁/恢复" @click="toggleBan(m)"><Ban :size="15" /></button></div></td></tr></tbody></table></div>
+        <div class="desktop-table"><table><thead><tr><th>成员</th><th>邮箱</th><th>角色 / 状态</th><th>会员</th><th>账号管理</th></tr></thead><tbody><tr v-for="m in pageRows" :key="m.id"><td>{{ m.nickname }}</td><td>{{ m.email }}</td><td>{{ m.role === 'admin' ? '管理员' : '成员' }} · {{ m.status === 'banned' ? '已封禁' : m.status === 'deleted' ? '已注销' : '正常' }}</td><td>{{ m.vip_permanent ? '历史永久 VIP' : m.is_vip ? 'VIP' : '普通成员' }}</td><td><div class="table-actions"><button class="mini" title="会员调整" @click="openVip(m)"><Crown :size="15" /></button><button class="mini" title="重置密码" @click="sheet = 'reset'; resetTarget = m; newPwd = ''"><KeyRound :size="15" /></button><button v-if="m.role !== 'admin'" class="mini" title="封禁/恢复" @click="toggleBan(m)"><Ban :size="15" /></button></div></td></tr></tbody></table></div>
         <div v-for="m in pageRows" :key="m.id" class="member-row mobile-admin-row">
           <div class="member-main">
             <div class="member-name">
@@ -404,7 +408,7 @@ async function toggleAnnouncement(row){
             </div>
             <div class="member-sub">
               {{ m.email }}
-              <span v-if="m.is_vip"> · {{ m.vip_permanent ? '永久VIP' : `到期 ${fmtDate(m.vip_until)}` }}</span>
+              <span v-if="m.is_vip"> · {{ m.vip_permanent ? '历史永久VIP（待确认转期）' : `到期 ${fmtDate(m.vip_until)}` }}</span>
             </div>
           </div>
           <div class="member-actions">
@@ -530,13 +534,12 @@ async function toggleAnnouncement(row){
         <template v-else-if="sheet === 'vip'">
           <div class="sheet-title">会员调整 · {{ vipTarget?.nickname }}</div>
           <div class="vip-current">
-            当前状态：{{ vipTarget?.vip_permanent ? '永久VIP' : vipTarget?.is_vip ? `VIP · ${fmtDate(vipTarget.vip_until)} 到期` : '未开通' }}
+            当前状态：{{ vipTarget?.vip_permanent ? '历史永久 VIP（待确认转期）' : vipTarget?.is_vip ? `VIP · ${fmtDate(vipTarget.vip_until)} 到期` : '未开通' }}
           </div>
           <div class="seg" style="margin-bottom: 12px">
             <button :class="{ on: vipForm.action === 'grant' }" @click="vipForm.action = 'grant'">开通</button>
             <button :class="{ on: vipForm.action === 'renew' }" @click="vipForm.action = 'renew'">续期</button>
             <button :class="{ on: vipForm.action === 'revoke' }" @click="vipForm.action = 'revoke'">降级</button>
-            <button :class="{ on: vipForm.action === 'permanent' }" @click="vipForm.action = 'permanent'">永久</button>
             <button :class="{ on: vipForm.action === 'set_expiry' }" @click="vipForm.action = 'set_expiry'">指定到期</button>
           </div>
           <label v-if="['grant', 'renew'].includes(vipForm.action)" class="sf">
@@ -587,7 +590,7 @@ async function toggleAnnouncement(row){
 
         <template v-else-if="sheet === 'announce'">
           <div class="sheet-title">发布公告</div>
-          <textarea v-model="announcementForm" class="ta" rows="4" maxlength="1000" placeholder="四名成员在首页可见的公告"></textarea>
+          <textarea v-model="announcementForm" class="ta" rows="4" maxlength="1000" placeholder="公告将展示在首页，全体成员可见"></textarea>
           <button class="btn btn-primary btn-block mt16" @click="createAnnouncement">发布</button>
           <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
         </template>
@@ -599,6 +602,8 @@ async function toggleAnnouncement(row){
 <style scoped>
 .nav { display: flex; align-items: center; gap: 10px; }
 .back { border: none; background: #fff; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--sub); cursor: pointer; box-shadow: var(--shadow-soft); }
+.admin-group-caption { font-size: 12px; font-weight: 700; color: var(--faint); margin: 12px 2px 6px; }
+.admin-intro { font-size: 13px; color: var(--sub); line-height: 1.6; margin: 10px 2px 0; }
 .ov-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
 .ov { background: #fff; border-radius: 14px; padding: 14px 8px; text-align: center; box-shadow: var(--shadow-soft); }
 .ov-n { font-size: 16px; font-weight: 800; color: var(--primary); }

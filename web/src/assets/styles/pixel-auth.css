@@ -83,6 +83,10 @@
 .primary-btn:hover:not(:disabled) { background:#a5c498; }
 .primary-btn:active:not(:disabled) { transform:translate(2px,2px); box-shadow:1px 1px 0 #5a774d,inset 2px 2px 0 #b9cda9; }
 .primary-btn:disabled { color:#69785d; background:#c6d3b9; box-shadow:2px 2px 0 #a3b293; border-color:#a3b293; }
+.forgot-btn { display:flex; justify-content:center; align-items:center; width:100%; min-height:48px; margin-top:12px; padding:11px 16px; border:2px solid #5a774d; border-radius:2px; background:#e5edda; color:#263e25; box-shadow:3px 3px 0 #5a774d; font-size: 14px; font-weight:700; letter-spacing:1px; cursor:pointer; }
+.forgot-btn:hover:not(:disabled) { background:#dce8cc; }
+.forgot-btn:active:not(:disabled) { transform:translate(2px,2px); box-shadow:1px 1px 0 #5a774d; }
+.forgot-btn:disabled { color:#929a85; border-color:#c6cdb8; background:#edf0e3; box-shadow:none; }
 .error,.info { margin:0; padding:10px 12px; border:2px solid #d5ad91; border-radius:1px; font-size: 14px; line-height:1.6; overflow-wrap:anywhere; }
 .error { color:#9b4e3b; background:#fff0e6; }
 .info { color:#4f7351; background:#eaf2e4; border-color:#b5c8a3; }

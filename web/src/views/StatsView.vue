@@ -22,13 +22,15 @@ import {
   filterSessions, sumMin, weeklySeries, subjectBreakdown,
   buildYearWeeks, buildMonthWeeks, buildWeekDays, monthLabels,
   daySubjectDetail, firstDate, weekStartKey,
-  periodBounds, contentBreakdown,
+  periodBounds, contentBreakdown, STATS_GLOSSARY,
 } from '../utils/stats'
+import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import { buildSessionsCsv } from '../utils/csv'
 
 const router = useRouter()
 const timer = useTimerStore()
+const auth = useAuthStore()
 const subjects = useSubjectsStore()
 const tasks = useTasksStore()
 const mistakes = useMistakesStore()
@@ -41,6 +43,8 @@ const today = computed(() => clock.today)
 const thisMonday = computed(() => weekStartKey(today.value))
 const isEmpty = computed(() => timer.totalMin === 0)
 const contentPeriod = ref('day')
+// 饼图标题随当前周期动态显示：默认周期是“日”。
+const periodLabel = computed(() => ({ day: '今日', week: '本周', month: '本月', year: '今年' }[contentPeriod.value] || '今日'))
 const contentDate = ref(today.value)
 const contentStats = computed(() => contentBreakdown(filterSessions(rows.value, periodBounds(contentPeriod.value, contentDate.value || today.value))))
 const contentTotal = computed(() => contentStats.value.reduce((sum, row) => sum + row.sec, 0))
@@ -56,7 +60,9 @@ const weekRows = computed(() => filterSessions(rows.value, { start: thisMonday.v
 const weekMin = computed(() => sumMin(weekRows.value))
 const weekDaysPassed = computed(() => diffDayKeys(thisMonday.value, today.value) + 1)
 const weekAvg = computed(() => Math.round(weekMin.value / weekDaysPassed.value))
-const weekGoal = computed(() => app.dailyGoalMin * 7)
+// 每日目标以账号设置为准（服务端 daily_goal_min），未设置才用本地默认值 300 分钟。
+const dailyGoalMin = computed(() => Math.max(1, Number(auth.user?.daily_goal_min || app.dailyGoalMin || 300)))
+const weekGoal = computed(() => dailyGoalMin.value * 7)
 const weekRate = computed(() =>
   Math.min(100, Math.round((weekMin.value / weekGoal.value) * 100)))
 const weekTaskRate = computed(() => tasks.rangeRate(thisMonday.value, today.value))
@@ -193,6 +199,13 @@ const selTitle = computed(() => {
   return selected.value.replace(/-/g, '/') + ' ' + dow
 })
 
+// ===== 无效计时：不计入任何数字，但条数与分钟数都在页上可见 =====
+const invalidSessions = computed(() =>
+  timer.sessions.filter((row) => row.conflict_flag || row.validation_issue))
+const invalidMin = computed(() =>
+  Math.round(invalidSessions.value.reduce((a, s) => a + (s.actualSec || 0) / 60, 0)))
+const glossaryEntries = Object.entries(STATS_GLOSSARY)
+
 // 导出
 function downloadFile(content, filename, mime, isDataUrl) {
   let href
@@ -243,7 +256,7 @@ function exportCsv() {
     </div>
 
     <div class="page stats-layout">
-      <p v-if="timer.sessions.some(row=>row.conflict_flag||row.validation_issue)" class="card">有 {{timer.sessions.filter(row=>row.conflict_flag||row.validation_issue).length}} 条计时记录待本人处理，暂不计入统计。请联网后通过计时冲突提示处理。</p>
+      <p v-if="invalidSessions.length" class="card invalid-sessions-note">有 {{ invalidSessions.length }} 条计时记录（共 {{ fmtMinutes(invalidMin) }}）因冲突或校验问题暂不计入统计。请联网后通过计时冲突提示处理，处理后重新计入。</p>
       <div class="card content-summary">
         <div class="card-title">学习内容分布</div>
         <div class="pill-row"><button v-for="[key, label] in [['day','日'],['week','周'],['month','月'],['year','年']]" :key="key" class="pill" :class="{ active: contentPeriod === key }" @click="contentPeriod = key">{{ label }}</button></div>
@@ -258,12 +271,12 @@ function exportCsv() {
               class="content-pie"
               :class="{ empty: !contentStats.length }"
               role="img"
-              :aria-label="`本周期专注${Math.round(contentTotal / 60)}分钟`"
+              :aria-label="`${periodLabel}专注${Math.round(contentTotal / 60)}分钟`"
               :style="contentStats.length ? pieStyle : {}"
             />
             <div class="content-pie-center">
               <strong>{{ contentStats.length ? totalLabel : '暂无' }}</strong>
-              <small>{{ contentStats.length ? '总专注' : '本周期' }}</small>
+              <small>{{ contentStats.length ? '总专注' : periodLabel }}</small>
             </div>
           </div>
           <div v-if="contentStats.length" class="content-legend">
@@ -272,7 +285,7 @@ function exportCsv() {
               <small>{{ (item.sec / 60).toFixed(1) }} 分钟 · {{ item.pct.toFixed(1) }}%</small>
             </div>
           </div>
-          <p v-else class="content-empty">本周期还没有专注记录</p>
+          <p v-else class="content-empty">{{ periodLabel }}还没有专注记录</p>
         </div>
       </div>
       <!-- 空态 -->
@@ -309,6 +322,7 @@ function exportCsv() {
             <div class="ov-label">最长单次</div>
           </div>
         </div>
+        <p class="ov-note">连续天数只计已完成（done）的专注，断 1 天归零；本周日均 = 本周时长 ÷ 本周一到今天的天数。</p>
 
         <!-- 本周目标 -->
         <div class="goal-card">
@@ -324,6 +338,7 @@ function exportCsv() {
           <div class="goal-bar">
             <div class="goal-fill" :style="{ width: weekRate + '%' }"></div>
           </div>
+          <p class="goal-note">每周目标 = 每日目标 × 7；默认每日 300 分钟，即每周 35 小时。</p>
         </div>
 
         <!-- 防假努力三合一 -->
@@ -480,6 +495,17 @@ function exportCsv() {
           </div>
         </div>
       </template>
+
+      <!-- 统计口径说明书：本页每个数字的定义都在这里 -->
+      <details class="card stats-glossary">
+        <summary class="glossary-summary">统计口径说明</summary>
+        <dl>
+          <div v-for="[term, def] in glossaryEntries" :key="term" class="glossary-row">
+            <dt>{{ term }}</dt>
+            <dd>{{ def }}</dd>
+          </div>
+        </dl>
+      </details>
     </div>
   </div>
 </template>
@@ -608,6 +634,33 @@ function exportCsv() {
   border-radius: 999px;
   background: linear-gradient(90deg, var(--primary), var(--primary-deep));
   transition: width 0.5s ease;
+}
+.ov-note,
+.goal-note {
+  margin: 8px 2px 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--faint);
+}
+.stats-glossary {
+  margin-top: 12px;
+}
+.glossary-summary {
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.glossary-row {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.glossary-row dt {
+  font-weight: 700;
+}
+.glossary-row dd {
+  margin: 2px 0 0;
+  color: var(--sub);
 }
 
 .triad {

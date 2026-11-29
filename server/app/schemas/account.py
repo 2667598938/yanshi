@@ -86,6 +86,7 @@ class ProfileUpdate(Strict):
     privacy_mode: Optional[bool] = None
     is_private_mode: Optional[bool] = None
     custom_motto: Optional[str] = Field(default=None, max_length=500)
+    onboarding_state: Optional[str] = Field(default=None, max_length=16)
 
     @field_validator("exam_date")
     @classmethod
@@ -94,6 +95,13 @@ class ProfileUpdate(Strict):
             parsed = datetime.strptime(value, "%Y-%m-%d")
             if parsed.strftime("%Y-%m-%d") != value:
                 raise ValueError("考试日期格式应为YYYY-MM-DD")
+        return value
+
+    @field_validator("onboarding_state")
+    @classmethod
+    def valid_onboarding_state(cls, value):
+        if value and value not in {"", "skipped", "done"}:
+            raise ValueError("新手引导状态无效")
         return value
 
 

@@ -87,6 +87,7 @@ def user_payload(user, settings=None):
         'target_school': user.target_school, 'exam_year': user.exam_year,
         'signature': user.signature or '', 'figure_id': user.figure_id or 'figure-1',
         'daily_goal_min': user.daily_goal_min, 'exam_date': user.exam_date,
+        'onboarding_state': user.onboarding_state,
         'notify_enabled': user.notify_enabled,
         'privacy_mode': bool(user.is_private_mode), 'is_private_mode': bool(user.is_private_mode),
         'custom_motto': user.custom_motto,

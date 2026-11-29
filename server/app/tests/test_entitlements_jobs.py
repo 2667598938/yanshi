@@ -18,14 +18,19 @@ def setup_user(client):
     return owner, member, h(login(client, 'entitlement@test.com', 'Friend2028')['access_token'])
 
 
-def test_permanent_and_explicit_expiry_vip(client):
+def test_permanent_no_longer_issued_and_explicit_expiry_vip(client):
     owner, member, headers = setup_user(client)
     url = f'/api/v1/admin/members/{member["id"]}'
+    # P5：永久 VIP 已停售，管理员入口明确拒绝，不再新发永久。
     result = client.put(url, headers=owner, json={'vip_action': 'permanent', 'note': '开通永久会员权益'})
-    assert result.status_code == 200, result.text
-    assert result.json()['data']['vip_permanent'] is True
+    assert result.status_code == 400 and '永久' in result.text
+    # 历史永久（P5 前发放）仍有效，但标记为待确认的 legacy；指定到期即转期。
+    from app.models import User as _User
+    with client.app.state.session_factory() as db:
+        db.get(_User, member["id"]).vip_permanent = True
+        db.commit()
     status = client.get('/api/v1/vip/status', headers=headers).json()['data']
-    assert status['is_vip'] and status['vip_permanent'] and status['days_left'] is None
+    assert status['is_vip'] and status['legacy_permanent'] and status['needs_confirmation']
     end = utcnow() + timedelta(days=5)
     result = client.put(url, headers=owner, json={'vip_action': 'set_expiry', 'vip_until': end.isoformat() + 'Z', 'note': '调整到期时间测试'})
     assert result.status_code == 200 and result.json()['data']['vip_permanent'] is False

@@ -15,7 +15,9 @@ FIELDS=('title','url','code','category','intro')
 def review_payload(row):
     return {'id':row.id,'user_id':row.user_id,**{k:getattr(row,k) for k in FIELDS},
         'revision':row.revision,'review_status':row.review_status,'review_note':row.review_note,
-        'has_published_version':bool(row.approved_snapshot)}
+        'has_published_version':bool(row.approved_snapshot),
+        # P5 精品资料：审核时可见申请标记，批准后 is_premium 才生效。
+        'is_premium':bool(row.is_premium),'premium_requested':bool(row.premium_requested)}
 
 class ReviewInput(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
@@ -38,7 +40,13 @@ def review(rid:int,body:ReviewInput,request:Request,user=Depends(get_admin),db=D
     if body.action=='reject' and not body.note:raise ApiError(400,40001,'驳回必须填写原因')
     values={'review_status':'approved' if body.action=='approve' else 'rejected','review_note':body.note,
             'reviewed_by':user.id,'reviewed_at':utcnow(),'revision':row.revision+1}
-    if body.action=='approve':values['approved_snapshot']=json.dumps({k:getattr(row,k) for k in FIELDS},ensure_ascii=False)
+    if body.action=='approve':
+        values['approved_snapshot']=json.dumps({k:getattr(row,k) for k in FIELDS},ensure_ascii=False)
+        # P5：批准即确认精品标记；未申请精品时保持非精品。
+        values['is_premium']=bool(row.premium_requested)
+    else:
+        # 驳回：精品申请不通过，清除申请标记，已生效的精品状态不动。
+        values['premium_requested']=False
     updated=db.execute(update(Resource).where(Resource.id==rid,Resource.revision==body.expected_revision,Resource.review_status=='pending',Resource.deleted_at.is_(None)).values(**values)).rowcount
     if not updated:db.rollback();raise ApiError(409,40902,'审核状态已变化')
     owner=db.get(User,row.user_id)

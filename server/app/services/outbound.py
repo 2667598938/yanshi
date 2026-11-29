@@ -4,7 +4,8 @@ from urllib.parse import urlsplit
 from ..errors import ApiError
 
 AI_HOSTS = {'api.deepseek.com', 'api.moonshot.cn', 'open.bigmodel.cn', 'api.siliconflow.cn',
-            'api.openai.com', 'ark.cn-beijing.volces.com'}
+            'api.openai.com', 'ark.cn-beijing.volces.com', 'api.anthropic.com',
+            'generativelanguage.googleapis.com', 'dashscope.aliyuncs.com'}
 
 
 def validate_ai_base(settings, base):

@@ -20,6 +20,14 @@ class SuggestedTask(BaseModel):
         return value
 
 
+class CreateTasksArgs(BaseModel):
+    """P3-b：create_tasks 工具参数，与 SuggestedTask 同构，严格校验。
+
+    工具本身只返回待确认草稿，不落库；非法值直接拒绝（ValidationError）。"""
+    model_config=ConfigDict(extra='forbid')
+    tasks:list[SuggestedTask]=Field(min_length=1,max_length=30)
+
+
 def proposals(content):
     blocks=re.findall(r'```(?:yanshi_tasks|json)\s*(.*?)```',content,re.S)
     if content.strip().startswith('{'):blocks.append(content.strip())
@@ -43,3 +51,28 @@ def proposals(content):
             return clean
         except (ValueError,ValidationError,TypeError):continue
     return []
+
+
+def draft_tasks_from_trace(tool_trace):
+    """从消息 tool_trace 里取 create_tasks 留下的草稿；重校验，非法则丢弃。"""
+    try:
+        trace=json.loads(tool_trace) if isinstance(tool_trace,str) else (tool_trace or {})
+        rows=trace.get('draft_tasks') or []
+        if not isinstance(rows,list):
+            return []
+        return [SuggestedTask.model_validate(row).model_dump() for row in rows]
+    except (ValueError,ValidationError,TypeError):
+        return []
+
+
+def message_tasks(content,tool_trace=None):
+    """一条助手消息的可导入任务与来源。
+
+    工具草稿优先（经 create_tasks 严格校验）；没有草稿时用回复末尾的
+    yanshi_tasks 代码块作降级。返回 (tasks, source)，source 为
+    'tool' / 'code_block' / 'none'。"""
+    draft=draft_tasks_from_trace(tool_trace)
+    if draft:
+        return draft,'tool'
+    tasks=proposals(content)
+    return tasks,'code_block' if tasks else 'none'

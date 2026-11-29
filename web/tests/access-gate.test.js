@@ -32,3 +32,27 @@ it('未登录保留完整目标与查询参数，不进入游客首页', async (
   await router.push('/stats?view=month')
   expect(router.currentRoute.value.query.redirect).toBe('/stats?view=month')
 })
+it('新用户首次进入先走新手引导，再进首页；引导页本身不重定向', async () => {
+  const newUser = { isLoggedIn: true, isAdmin: false, user: { id: 1, target_school: '', exam_date: '', onboarding_state: '' } }
+  const router = routerFor(newUser)
+  await router.push('/')
+  expect(router.currentRoute.value.path).toBe('/onboarding')
+  await router.push('/tasks')
+  expect(router.currentRoute.value.path).toBe('/onboarding')
+  await router.push('/onboarding')
+  expect(router.currentRoute.value.path).toBe('/onboarding')
+})
+it('已有数据的老用户与已跳过/已完成的不强制走引导', async () => {
+  const oldUser = { isLoggedIn: true, isAdmin: false, user: { id: 2, target_school: 'fudan', exam_date: '2027-12-25', onboarding_state: '' } }
+  const oldRouter = routerFor(oldUser)
+  await oldRouter.push('/')
+  expect(oldRouter.currentRoute.value.path).toBe('/')
+  const skipped = { isLoggedIn: true, isAdmin: false, user: { id: 3, target_school: '', exam_date: '', onboarding_state: 'skipped' } }
+  const skippedRouter = routerFor(skipped)
+  await skippedRouter.push('/')
+  expect(skippedRouter.currentRoute.value.path).toBe('/')
+  const done = { isLoggedIn: true, isAdmin: false, user: { id: 4, target_school: '', exam_date: '', onboarding_state: 'done' } }
+  const doneRouter = routerFor(done)
+  await doneRouter.push('/')
+  expect(doneRouter.currentRoute.value.path).toBe('/')
+})

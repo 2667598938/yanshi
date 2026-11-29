@@ -76,7 +76,7 @@ def test_error_type_crud(client):
     assert all(x['id'] != tid for x in rows)
 
 
-def test_ai_key_vip_only_and_encrypted(client):
+def test_ai_key_free_quota_and_encrypted(client):
     admin = login(client, **ADMIN)
     ah = h(admin['access_token'])
     m = client.post('/api/v1/admin/members', headers=ah,
@@ -85,11 +85,13 @@ def test_ai_key_vip_only_and_encrypted(client):
     member = login(client, 'byok@test.com', 'Friend2028')
     mh = h(member['access_token'])
 
-    # Owner metadata/deletion remain available; saving/calling still requires access.
+    # P5：免费用户也能配自己的 Key（走免费额度）；未登录仍 401；配置本身不耗额度。
     assert client.get('/api/v1/ai/key', headers=mh).json()['data']['configured'] is False
     assert client.get('/api/v1/ai/key').status_code == 401
-    assert client.put('/api/v1/ai/key', headers=mh, json={
-        'provider': 'deepseek', 'api_key': 'sk-test-1234567890'}).status_code == 403
+    first_save = client.put('/api/v1/ai/key', headers=mh, json={
+        'provider': 'deepseek', 'api_key': 'sk-test-1234567890'})
+    assert first_save.status_code == 200, first_save.text
+    assert first_save.json()['data']['configured'] is True
 
     # 管理员开通 VIP
     up = client.put(f'/api/v1/admin/members/{m["id"]}', headers=ah,

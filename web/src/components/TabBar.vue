@@ -11,7 +11,7 @@ const notifications = useNotificationsStore()
 const tabs = [
   { to: '/', label: '今日', icon: Home },
   { to: '/stats', label: '统计', icon: BarChart3 },
-  { to: '/rooms', label: '自习室', icon: Users },
+  { to: '/rooms', label: '一起学', icon: Users },
   { to: '/ai', label: 'AI', icon: Sparkles },
   { to: '/me', label: '我的', icon: User },
 ]

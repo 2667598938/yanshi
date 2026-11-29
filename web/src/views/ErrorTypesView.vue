@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ArrowLeft, Plus, Pencil, Trash2, Check, X } from 'lucide-vue-next'
 import { errorTypeApi } from '../api'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
 const { toast } = useToast()
@@ -63,7 +64,7 @@ async function saveEdit(row) {
 }
 
 async function remove(row) {
-  if (!confirm(`删除错误类型「${row.name}」？历史错题仍保留原名称。`)) return
+  if (!(await askConfirm(`删除错误类型「${row.name}」？历史错题仍保留原名称。`))) return
   try {
     await errorTypeApi.remove(row.id)
     custom.value = custom.value.filter((x) => x.id !== row.id)

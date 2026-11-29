@@ -4,6 +4,7 @@ import {useAuthStore} from '../stores/auth'
 import {timerApi,syncApi} from '../api'
 import {syncNow,waitForSync} from '../sync/engine'
 import {uid} from '../db'
+import { askConfirm } from '../composables/useConfirm'
 const auth=useAuthStore(),groups=ref([]),invalid=ref([]),abandoned=ref([]),busy=ref(false),error=ref(''),hidden=ref(false)
 let alive=true,generation=0
 const group=computed(()=>groups.value[0]||null)
@@ -33,14 +34,14 @@ onBeforeUnmount(()=>{alive=false;generation++;clearInterval(interval)})
 function fmt(ms){return new Date(ms).toLocaleString()}
 async function resolve(){
  if(!group.value||busy.value||!selectionValid.value||!abandonedCount.value)return
- if(!confirm(`将删除勾选放弃的 ${abandonedCount.value} 条记录，保留 ${kept.value.length} 条互不重叠记录，并同步到所有设备。确认处理？`))return
+ if(!(await askConfirm(`将删除勾选放弃的 ${abandonedCount.value} 条记录，保留 ${kept.value.length} 条互不重叠记录，并同步到所有设备。确认处理？`)))return
  busy.value=true;error.value='';const owner=auth.user?.id
  try{await waitForSync();if(owner!==auth.user?.id)return;await timerApi.resolve({group_id:group.value.id,keep_ids:keptIds.value,versions:Object.fromEntries(group.value.items.map(i=>[i.id,i.revision])),confirmed:true});abandoned.value=[];await syncNow()}
  catch(e){error.value=e.message}
  finally{busy.value=false;await load()}
 }
 async function discard(row){
- if(busy.value||!confirm('删除这条不符合校验的历史计时？将同步到所有设备。'))return
+ if(busy.value||!(await askConfirm('删除这条不符合校验的历史计时？将同步到所有设备。')))return
  busy.value=true;error.value='';const owner=auth.user?.id
  try{await waitForSync();if(owner!==auth.user?.id)return;await syncApi.commands(uid('discard-'),[{id:row.id,expectedRevision:row.revision,record:null}]);await syncNow()}
  catch(e){error.value=e.message}

@@ -2,7 +2,9 @@ from app.tests.test_ai import friend, fake_ark
 
 
 def test_budget_survives_new_requests_and_context_zero(client, friend, fake_ark):
-    client.app.state.settings.ai_daily_limit = 2
+    # P5：friend 是 VIP（包月），额度走 ai_vip_daily_limit；免费档另有
+    # ai_free_daily_limit，审批授权档沿用 ai_daily_limit。
+    client.app.state.settings.ai_vip_daily_limit = 2
     assert client.put('/api/v1/ai/preferences', headers=friend,
                       json={'context_turns': 0}).status_code == 200
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
@@ -28,7 +30,7 @@ def test_failed_provider_charged_and_reported(client, friend, monkeypatch):
 
 def test_models_cache_scoped_to_key_and_stale_fallback(client, friend, monkeypatch):
     calls = []
-    async def models(base, key):
+    async def models(base, key, provider=None):
         calls.append(key)
         return ['model-a'] if len(calls) < 3 else []
     monkeypatch.setattr('app.services.ai.fetch_models', models)

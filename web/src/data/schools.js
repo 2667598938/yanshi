@@ -89,7 +89,8 @@ export const SCHOOLS = [
 
 export const SCHOOL_MAP = Object.fromEntries(SCHOOLS.map((s) => [s.key, s]))
 
-export const DEFAULT_SCHOOL_KEY = 'fudan'
+// 注意：梦校没有默认值。用户没选目标学校时，首页与梦校墙引导去选，
+// 不默认显示任何学校（此前默认复旦是写死的错误行为，P2 已去掉）。
 
 // 考研初试日期（2028 考研，初试 2027-12-25）
 export const EXAM_DATE = '2027-12-25'

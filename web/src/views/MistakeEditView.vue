@@ -2,14 +2,13 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
-  ChevronLeft, Check, ImagePlus, X, NotebookPen,
+  ChevronLeft, Check, X, NotebookPen,
 } from 'lucide-vue-next'
 import BlobImage from '../components/BlobImage.vue'
 import { useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { errorTypeApi } from '../api'
 import { MISTAKE_REASONS, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
-import { compressImage } from '../utils/image'
 import { todayKey } from '../utils/date'
 import { useToast } from '../composables/useToast'
 
@@ -34,8 +33,6 @@ const fAnalysis = ref('')
 const fDate = ref(todayKey())
 const sessionId = ref(null)
 const tagInput = ref('')
-const fileRef = ref(null)
-const answerFileRef = ref(null)
 const customReasons = ref([])
 const saving = ref(false)
 
@@ -96,28 +93,6 @@ function removeTag(t) {
   tags.value = tags.value.filter((x) => x !== t)
 }
 
-async function pickInto(list, e) {
-  const files = Array.from(e.target.files || [])
-  for (const f of files) {
-    if (list.value.length >= 9) {
-      toast('最多 9 张图')
-      break
-    }
-    try {
-      const blob = await compressImage(f, 1280, 0.82)
-      list.value.push(blob)
-    } catch {
-      toast('图片读取失败')
-    }
-  }
-  e.target.value = ''
-}
-function onPick(e) {
-  return pickInto(images, e)
-}
-function onPickAnswer(e) {
-  return pickInto(answerImages, e)
-}
 function removeImg(i) {
   images.value.splice(i, 1)
 }
@@ -127,8 +102,9 @@ function removeAnswerImg(i) {
 
 async function save() {
   if (saving.value) return
-  if (!fContent.value.trim() && !images.value.length) {
-    toast('至少写点题干或上传一张题目截图')
+  // P2：纯文字记录，不再支持上传新图片；题干必填。
+  if (!fContent.value.trim()) {
+    toast('请先写下题干或笔记')
     return
   }
   saving.value = true
@@ -170,11 +146,11 @@ async function save() {
     <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
       <div class="nav-title">{{ editingId ? '编辑错题' : '记一道错题' }}</div>
-      <div class="nav-sub">截图 + 错因 + 标签，按艾宾浩斯提醒</div>
+      <div class="nav-sub">文字记录 + 错因 + 标签，按艾宾浩斯提醒</div>
     </div>
   </div>
 
-  <div class="page"><p class="field-hint">请确认有权上传题目/解析图片。<router-link to="/disclaimer">查看免责声明</router-link>；隐私模式可停止小组查看。</p>
+  <div class="page"><p class="field-hint">纯文字记录，不再支持上传新图片；此前已上传的图片仍可查看。<router-link to="/disclaimer">查看免责声明</router-link>；隐私模式可停止小组查看。</p>
     <div class="card">
       <div class="f-label">所属科目</div>
       <select v-model="fSubject" class="select">
@@ -221,52 +197,29 @@ async function save() {
       </div>
     </div>
 
-    <div class="card">
-      <div class="f-label">题目图（最多 9 张）</div>
+    <!-- 此前已上传的图片：只查看、可删除，不再提供上传入口 -->
+    <div v-if="images.length" class="card">
+      <div class="f-label">此前上传的题目图（仅查看）</div>
       <div class="img-grid">
         <div v-for="(b, i) in images" :key="i" class="img-cell">
           <BlobImage :blob="typeof b === 'string' ? null : b" :src="typeof b === 'string' ? b : ''" />
           <button class="img-del" @click="removeImg(i)"><X :size="14" /></button>
         </div>
-        <button class="img-add" @click="fileRef.click()">
-          <ImagePlus :size="24" />
-          <span>加题目图</span>
-        </button>
       </div>
-      <input
-        ref="fileRef"
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        @change="onPick"
-      />
     </div>
 
-    <div class="card">
-      <div class="f-label">解析图（最多 9 张）</div>
+    <div v-if="answerImages.length" class="card">
+      <div class="f-label">此前上传的解析图（仅查看）</div>
       <div class="img-grid">
         <div v-for="(b, i) in answerImages" :key="i" class="img-cell">
           <BlobImage :blob="typeof b === 'string' ? null : b" :src="typeof b === 'string' ? b : ''" />
           <button class="img-del" @click="removeAnswerImg(i)"><X :size="14" /></button>
         </div>
-        <button class="img-add" @click="answerFileRef.click()">
-          <ImagePlus :size="24" />
-          <span>加解析图</span>
-        </button>
       </div>
-      <input
-        ref="answerFileRef"
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        @change="onPickAnswer"
-      />
     </div>
 
     <div class="card">
-      <div class="f-label">题干摘要 / 笔记（可选）</div>
+      <div class="f-label">题干摘要 / 笔记</div>
       <textarea
         v-model="fContent"
         class="big-input"

@@ -5,6 +5,7 @@ import { PUBLIC_PAGES } from './router/access'
 import TabBar from './components/TabBar.vue'
 import DesktopNav from './components/DesktopNav.vue'
 import ToastLayer from './components/ToastLayer.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 import ConflictDialog from './components/ConflictDialog.vue'
 import CommunityIssues from './components/CommunityIssues.vue'
 import OfflineBanner from './components/OfflineBanner.vue'
@@ -130,6 +131,7 @@ watch(
     </main>
     <TabBar v-if="mayRenderRoute && !auth.isSuperAdmin && !route.meta.hideTabbar" />
     <ToastLayer />
+    <ConfirmDialog />
     <ConflictDialog v-if="isLearner" />
   </div>
 </template>

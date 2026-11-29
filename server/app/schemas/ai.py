@@ -3,7 +3,8 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 Scene = Literal['general', 'kaoyan', 'essay', 'plan', 'review']
-Provider = Literal['deepseek', 'moonshot', 'zhipu', 'siliconflow', 'openai', 'custom']
+Provider = Literal['deepseek', 'moonshot', 'zhipu', 'siliconflow', 'openai', 'custom',
+                  'claude', 'gemini', 'qwen', 'doubao']
 
 
 class ChatInput(BaseModel):
@@ -37,8 +38,9 @@ class AIPreferencesInput(BaseModel):
 
 
 class AIKeyInput(BaseModel):
-    supports_images: bool = False
-    supports_tools: bool = False
+    # None = 未指定：由服务端按服务商自动探测（见 save_key）；显式 true/false 为手动改写。
+    supports_images: Optional[bool] = None
+    supports_tools: Optional[bool] = None
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
 
     provider: Provider = 'deepseek'

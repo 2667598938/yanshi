@@ -55,7 +55,7 @@ const features = [
   { icon: Timer, title: '任务与专注' },
   { icon: NotebookPen, title: '错题与复习' },
   { icon: Sparkles, title: 'AI 学习助教' },
-  { icon: Users, title: '小组与自习室' },
+  { icon: Users, title: '一起学' },
 ]
 
 function hasChannel(id) {
@@ -362,7 +362,7 @@ onMounted(async () => {
                 </div>
               </div>
               <div v-if="isPasswordField" class="field">
-                <div class="field-top"><label for="auth-password">{{ mode === 'forgot' ? '新密码' : '密码' }}</label><button v-if="mode === 'login'" type="button" class="text-button" :disabled="loading" @click="switchMode('forgot')">忘记密码？</button></div>
+                <div class="field-top"><label for="auth-password">{{ mode === 'forgot' ? '新密码' : '密码' }}</label></div>
                 <div class="password-row"><input id="auth-password" v-model="form.password" name="password" :type="passwordVisible ? 'text' : 'password'" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" maxlength="64" required :disabled="loading" :placeholder="mode === 'login' ? '请输入密码' : '8–64 位，包含字母和数字'" /><button type="button" class="password-visibility" :disabled="loading" :aria-label="passwordVisible ? '隐藏密码' : '显示密码'" :aria-pressed="passwordVisible" @click="passwordVisible = !passwordVisible"><component :is="passwordVisible ? EyeOff : Eye" :size="18" /></button></div>
               </div>
               <label v-if="mode === 'register' || mode === 'forgot'" class="field" for="auth-confirm"><span>确认密码</span><input id="auth-confirm" v-model="form.confirm" name="confirm_password" type="password" autocomplete="new-password" maxlength="64" required :disabled="loading" placeholder="再输入一次密码" /></label>
@@ -376,6 +376,7 @@ onMounted(async () => {
             <p v-if="error" class="error" role="alert">{{ error }}</p>
             <p v-if="info" class="info" role="status">{{ info }}</p>
             <button class="primary-btn" type="submit" :disabled="loading">{{ loading ? '请稍候…' : submitLabel }}<ArrowUpRight v-if="!loading" :size="18" /></button>
+            <button v-if="mode === 'login'" type="button" class="forgot-btn" :disabled="loading" @click="switchMode('forgot')">忘记密码？用邮箱验证码找回</button>
             <p v-if="isCodeLogin && registrationOpen !== false" class="login-hint">{{ codeLoginHint }}</p>
             <div v-if="mode === 'forgot' || mode === 'phone'" class="bottom-links"><button type="button" class="text-button" :disabled="loading" @click="switchMode('login')"><ArrowLeft :size="14" />返回邮箱登录</button></div>
           </form>

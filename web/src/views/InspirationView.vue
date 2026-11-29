@@ -6,6 +6,7 @@ import { inspirationApi, attachmentApi } from '../api'
 import { fmtDate } from '../utils/time'
 import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
 const { toast } = useToast()
@@ -83,7 +84,7 @@ function statusCls(s) {
 }
 
 async function withdraw(row) {
-  if (!confirm('撤回后将从励志区和梦校弹幕池移除，且不能直接恢复。确认撤回？')) return
+  if (!(await askConfirm('撤回后将从励志区和梦校弹幕池移除，且不能直接恢复。确认撤回？'))) return
   try {
     await inspirationApi.withdraw(row.id)
     toast('已撤回')
