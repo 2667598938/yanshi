@@ -27,7 +27,7 @@ vi.mock('../src/components/ConflictDialog.vue', () => ({ default: { template: '<
 vi.mock('../src/components/OfflineBanner.vue', () => ({ default: { template: '<div />' } }))
 beforeEach(() => {
   vi.resetAllMocks()
-  document.body.innerHTML = '<div id="brand-opening"></div><div id="app">正在准备</div>'
+  document.body.innerHTML = '<div id="app">正在准备</div>'
   state.router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/', name: 'home', component: { template: '<div>本人学习工作台</div>' } },
     { path: '/login', name: 'login', component: { template: '<div>账号登录</div>' }, meta: { hideTabbar: true } },
@@ -36,7 +36,6 @@ beforeEach(() => {
 })
 afterEach(async () => {
   document.getElementById('app')?.__vue_app__?.unmount()
-  document.getElementById('brand-opening')?.__vue_app__?.unmount()
   await flushPromises()
   document.body.innerHTML = ''
 })
@@ -44,13 +43,12 @@ afterEach(async () => {
 // 会重定向到 /onboarding；这里模拟的是回归老用户，所以 mock 用户带老用户资料。
 const oldUser = id => ({ id, role: 'member', target_school: 'fudan', exam_date: '2027-12-25', onboarding_state: 'done' })
 
-it('真实启动入口并行播放品牌层，等Cookie恢复后才进入本人首页', async () => {
+it('真实启动入口直接挂载，等Cookie恢复后才进入本人首页', async () => {
   let resolve
   authApi.refresh.mockImplementation(() => new Promise(done => { resolve = done }))
   authApi.me.mockResolvedValue(oldUser(91))
   await import('../src/main.js?startup=valid')
   await flushPromises()
-  expect(document.querySelector('.brand-opening')).not.toBeNull()
   expect(state.router.currentRoute.value.matched).toHaveLength(0)
   expect(document.getElementById('app').textContent).toBe('正在准备')
   resolve({ access_token: 'test-access', user: oldUser(91) })

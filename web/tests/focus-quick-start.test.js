@@ -6,6 +6,7 @@ import { it, expect, vi } from 'vitest'
 import FocusView from '../src/views/FocusView.vue'
 import { useSubjectsStore } from '../src/stores/subjects'
 import { useTimerStore } from '../src/stores/timer'
+import { todayKey } from '../src/utils/date'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn() }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
@@ -85,6 +86,37 @@ it('新用户无上次记录时默认用第一个科目、25 分钟', async () =
       subjectId: 's1',
       plannedMin: 25,
     }))
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('开始按钮只写“开始专注”，不重复圆环上已显示的时长', async () => {
+  setupSubjects()
+  const wrapper = mount(FocusView)
+  try {
+    const text = wrapper.get('.start-btn').text()
+    expect(text).toContain('开始专注')
+    expect(text).not.toContain('25 分钟')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('下半屏有今日/本周小结与最近记录，走 timer store 真实数据', async () => {
+  setupSubjects()
+  const timer = useTimerStore()
+  timer.sessions = [
+    { id: 'today-1', date: todayKey(), status: 'done', actualSec: 1500, subjectId: 's2', activityType: 'reading', learningContent: '背单词', plannedMin: 25, startedAt: Date.now() },
+  ]
+  const wrapper = mount(FocusView)
+  try {
+    expect(wrapper.find('.focus-summary').exists()).toBe(true)
+    expect(wrapper.text()).toContain('今日累计')
+    expect(wrapper.text()).toContain('本周专注')
+    expect(wrapper.text()).toContain('最近记录')
+    expect(wrapper.text()).toContain('背单词')
+    expect(wrapper.text()).toContain('25 分钟')
   } finally {
     wrapper.unmount()
   }

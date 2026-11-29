@@ -25,6 +25,7 @@ vi.mock('../src/components/BlobImage.vue', () => ({
 import { schoolApi } from '../src/api'
 import { db } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
+import { useAppStore } from '../src/stores/app'
 import SchoolHero from '../src/components/SchoolHero.vue'
 
 let wrapper
@@ -48,6 +49,7 @@ async function render() {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
   vi.useFakeTimers()
@@ -113,4 +115,33 @@ it('没选梦校时不默认显示别人的学校，先引导选梦校', async (
 
   await wrapper.get('.pick-dream-btn').trigger('click')
   expect(mocks.push).toHaveBeenCalledWith('/dream-wall')
+})
+
+it('图上不再压弹幕与“我的梦校”标签，信息在图下实底卡片区', async () => {
+  setUser({ id: 1, target_school: 'fudan', exam_date: '2027-12-25' })
+  await render()
+
+  expect(wrapper.find('.school-bullets').exists()).toBe(false)
+  expect(wrapper.find('.dream-tag').exists()).toBe(false)
+  expect(wrapper.text()).toContain('复旦大学')
+  expect(wrapper.text()).toContain('博学而笃志，切问而近思')
+  expect(wrapper.text()).toContain('上海')
+})
+
+it('“设为梦校”把当前学校写进个人 target_school', async () => {
+  setUser({ id: 1, target_school: 'fudan', exam_date: '2027-12-25' })
+  await render()
+
+  await wrapper.get('.hero-primary-btn').trigger('click')
+  await flushPromises()
+  expect(mocks.save).toHaveBeenCalledExactlyOnceWith({ target_school: 'fudan' })
+})
+
+it('“收起梦校”按钮长在梦校卡自身上，点后收起', async () => {
+  setUser({ id: 1, target_school: 'fudan', exam_date: '2027-12-25' })
+  await render()
+
+  expect(useAppStore().heroCollapsed).toBe(false)
+  await wrapper.get('.hero-collapse-btn').trigger('click')
+  expect(useAppStore().heroCollapsed).toBe(true)
 })

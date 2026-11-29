@@ -193,6 +193,7 @@ onMounted(load)
   margin-top: 16px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   border-radius: 12px;
   background: #f7f9fc;

@@ -1,8 +1,8 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ChevronLeft, Plus, Check, Trash2, Pencil, Brain, AlarmClock,
+  ChevronLeft, X, Plus, Check, Trash2, Pencil, Brain, AlarmClock,
   RefreshCw, BookOpenCheck,
 } from 'lucide-vue-next'
 import BlobImage from '../components/BlobImage.vue'
@@ -12,6 +12,7 @@ import { useSubjectsStore } from '../stores/subjects'
 import { REASON_MAP, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
 import { fmtShort } from '../utils/time'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 import { db } from '../db'
 
 const router = useRouter()
@@ -120,11 +121,20 @@ async function forget() {
 }
 async function remove() {
   if (!detail.value) return
+  // 删除是不可逆操作：先二次确认，不再与“编辑”并排等权放置。
+  if (!(await askConfirm('删除这道错题？删除后无法恢复，复习进度也会一起清除。', { danger: true, confirmLabel: '确认删除' }))) return
   const id = detail.value.id
   detail.value = null
   await mistakes.remove(id)
   toast('已删除')
 }
+
+// Esc 关闭详情弹层（桌面端常驻右区时同样可用）。
+function onKeydown(e) {
+  if (e.key === 'Escape') { detail.value = null; aiImageChoice.value = null }
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
@@ -137,9 +147,8 @@ async function remove() {
   </div>
 
   <div class="mistake-workspace">
-  <div class="page">
-    <!-- 待复习提醒 -->
-    <div class="due-card" :class="{ hot: dueList.length }">
+    <!-- 待复习提醒：通栏横幅，与右侧详情区同一顶边对齐 -->
+    <div class="due-card due-banner-full" :class="{ hot: dueList.length }">
       <div class="due-ic"><AlarmClock :size="22" /></div>
       <div class="due-txt">
         <div class="due-num tnum">{{ dueList.length }} 道待复习</div>
@@ -148,6 +157,7 @@ async function remove() {
         </div>
       </div>
     </div>
+  <div class="page">
 
     <!-- 科目筛选 -->
     <div class="filter-row">
@@ -171,6 +181,9 @@ async function remove() {
     <!-- 错题列表 -->
     <input v-model="search" class="input" placeholder="搜索题目、章节、思路或标签" aria-label="搜索错题" />
     <select v-model="masteryFilter" class="select mt8" aria-label="掌握状态"><option value="all">全部掌握状态</option><option value="open">仍需复习</option><option value="mastered">已掌握</option></select>
+    <button class="btn btn-primary btn-block add-mistake-btn" @click="router.push('/mistake/edit')">
+      <Plus :size="18" />记一道错题
+    </button>
     <div v-if="!list.length" class="empty-card">
       <Brain :size="30" />
       <div>还没有错题，专注结束后可一键收录</div>
@@ -209,9 +222,6 @@ async function remove() {
       </div>
     </div>
 
-    <button class="fab-add" @click="router.push('/mistake/edit')">
-      <Plus :size="24" />
-    </button>
   </div>
 
   <!-- 详情 -->
@@ -223,7 +233,7 @@ async function remove() {
           {{ subjOf(detail.subjectId)?.name }}
         </span>
         <span v-if="detail.chapter" class="dk-chap">{{ detail.chapter }}</span>
-        <button class="x-btn" aria-label="关闭错题详情" @click="detail = null"><ChevronLeft :size="20" /></button>
+        <button class="x-btn" aria-label="关闭错题详情" @click="detail = null"><X :size="18" /></button>
       </div>
 
       <div class="stage-row">
@@ -232,10 +242,14 @@ async function remove() {
         </span>
         <template v-else>
           <span class="stage-text">第 {{ detail.stage + 1 }} / {{ REVIEW_INTERVALS.length }} 轮复习</span>
-          <span class="stage-next">{{ isDue(detail) ? '现在该复习' : `${nextLabel(detail)}后复习` }}</span>
         </template>
       </div>
-      <div class="stage-track">
+      <!-- 进度与到期状态分两行：红色只用于真正的到期提醒，不做成报错感 -->
+      <div v-if="!detail.mastered" class="stage-status" :class="{ due: isDue(detail) }">
+        <AlarmClock v-if="isDue(detail)" :size="14" />
+        {{ isDue(detail) ? '现在该复习' : `${nextLabel(detail)}后复习` }}
+      </div>
+      <div class="stage-track" role="img" :aria-label="`复习进度第 ${detail.stage + 1} 轮，共 ${REVIEW_INTERVALS.length} 轮`">
         <div
           v-for="n in REVIEW_INTERVALS.length"
           :key="n"
@@ -280,14 +294,12 @@ async function remove() {
       </div>
 
       <button class="btn btn-outline btn-block mt8" @click="askAi">让 AI 讲讲这道题</button>
-      <div class="row-actions">
-        <button class="ra-btn" @click="router.push({ path: '/mistake/edit', query: { id: detail.id } }); detail = null">
-          <Pencil :size="15" />编辑
-        </button>
-        <button class="ra-btn danger" @click="remove">
-          <Trash2 :size="15" />删除
-        </button>
-      </div>
+      <button class="btn btn-outline btn-block mt8" @click="router.push({ path: '/mistake/edit', query: { id: detail.id } }); detail = null">
+        <Pencil :size="15" />编辑这道错题
+      </button>
+      <button class="btn btn-danger btn-block delete-btn" @click="remove">
+        <Trash2 :size="15" />删除这道错题
+      </button>
     </div>
   </div>
   <aside v-if="!detail" class="workspace-placeholder"><BookOpenCheck :size="32" /><h3>选择一道错题，开始复习</h3><p>在左侧选择题目，在这里查看题图、思路与解析。</p></aside>
@@ -354,10 +366,15 @@ async function remove() {
   color: var(--sub);
   margin-top: 2px;
 }
+/* 通栏提醒横幅：桌面端横跨左右两列，与右侧详情区顶边对齐 */
+.due-banner-full { grid-column: 1 / -1; }
+.add-mistake-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; }
 .filter-row {
   display: flex;
   gap: 8px;
-  overflow-x: auto;
+  /* 换行均匀：每行 chips 等比拉伸填满，不留孤儿 */
+  flex-wrap: wrap;
+  overflow-x: visible;
   padding: 14px 2px 4px;
   scrollbar-width: none;
 }
@@ -367,6 +384,8 @@ async function remove() {
 .fpill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
   gap: 5px;
   border: 1.5px solid var(--line);
   background: #fff;
@@ -498,26 +517,14 @@ async function remove() {
   padding: 2px 8px;
   border-radius: 999px;
 }
-.fab-add {
-  position: fixed;
-  right: calc(50% - 260px + 20px);
-  bottom: 92px;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  border: none;
-  background: var(--primary-grad);
-  color: #fff;
-  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.34);
-  display: flex;
-  align-items: center;
+/* 桌面端右侧空状态与左列表等高、内容垂直居中（全局样式只给 280px） */
+.mistake-workspace > .workspace-placeholder {
+  align-self: stretch;
   justify-content: center;
-  cursor: pointer;
+  min-height: 480px;
 }
 @media (max-width: 520px) {
-  .fab-add {
-    right: 20px;
-  }
+  .workspace-placeholder { min-height: 0; }
 }
 
 /* 详情弹层 */
@@ -569,10 +576,18 @@ async function remove() {
   font-size: 14px;
   font-weight: 600;
 }
-.stage-next {
-  margin-left: auto;
-  color: var(--tomato-deep);
+/* 到期状态单独成行：未到期是灰字，只有真正到期才用红色 */
+.stage-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
   font-size: 14px;
+  font-weight: 600;
+  color: var(--sub);
+}
+.stage-status.due {
+  color: #dc2626;
 }
 .master-badge {
   display: inline-flex;
@@ -588,12 +603,13 @@ async function remove() {
 }
 .stage-seg {
   flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--line);
+  height: 10px;
+  border-radius: 5px;
+  /* 未完成段用更深的灰，保证 1/8 的进度也能看出来 */
+  background: #cbd5e1;
 }
 .stage-seg.on {
-  background: var(--green);
+  background: #15803d;
 }
 .reason-line {
   display: flex;
@@ -639,28 +655,6 @@ async function remove() {
 .review-actions {
   margin-top: 18px;
 }
-.row-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 12px;
-}
-.ra-btn {
-  flex: 1;
-  border: 1px solid var(--line);
-  background: #fff;
-  border-radius: 12px;
-  padding: 11px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--sub);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-}
-.ra-btn.danger {
-  color: var(--red);
-  border-color: #f3d1d1;
-}
+/* 删除与编辑分离：全宽危险按钮，点后二次确认 */
+.delete-btn { margin-top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 </style>

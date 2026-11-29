@@ -10,20 +10,6 @@ export const BRAND = Object.freeze({
     background: '#F7F8FA', wash: '#F2E9E8', primary: '#7B2632',
     title: '#293241', secondary: '#7D8793', accent: '#D6B366',
   },
-  opening: {
-    enabled: true,
-    policy: 'session', // session：本次标签页访问一次；always：每次加载；off：关闭。
-    storageKey: 'yanshi:brand-opening:v2',
-    colors: { background: '#300609', wash: '#650E16', primary: '#921C24',
-      title: '#F3EBDD', secondary: '#BDAE9C', accent: '#D6B366' },
-    durationMs: 3800,
-    fadeOutMs: 700,
-    skipFadeMs: 160,
-    reducedDurationMs: 500,
-    reducedFadeMs: 160,
-    characterStepMs: 60,
-    particleCount: 18,
-  },
 })
 
 export function brandColorVars(brand = BRAND) {

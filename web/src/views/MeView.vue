@@ -6,11 +6,11 @@ import { ChevronRight, SlidersHorizontal, BookOpen, UserRound, Users, Database }
 const auth=useAuthStore()
 const router=useRouter()
 const categories=[
- {id:'learning',name:'学习设置',description:'专注休息 · 通知 · 科目',icon:SlidersHorizontal},
- {id:'content',name:'学习内容',description:'梦校 · 收藏 · 学习记录',icon:BookOpen},
- {id:'account',name:'账号与会员',description:'个人资料 · VIP · AI 设置',icon:UserRound},
- {id:'group',name:'一起学',description:'房间准入 · 共享与隐私',icon:Users},
- {id:'data',name:'数据与关于',description:'同步 · 备份恢复 · 协议 · 退出',icon:Database},
+ {id:'learning',name:'学习设置',description:'专注计时 · 通知 · 标签体系',icon:SlidersHorizontal},
+ {id:'content',name:'学习内容',description:'任务 · 错题 · 资料 · 梦校 · 寄语',icon:BookOpen},
+ {id:'account',name:'账号与会员',description:'个人资料 · AI · 会员 · 消息',icon:UserRound},
+ {id:'group',name:'一起学',description:'房间 · 共享与隐私',icon:Users},
+ {id:'data',name:'数据与关于',description:'同步备份 · 协议 · 关于 · 退出',icon:Database},
 ]
 </script>
 <template><div class="page me-overview"><header><h1>我的</h1></header><ProfileCard @edit="router.push({path:'/me/account',query:{edit:'profile'}})"/>

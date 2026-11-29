@@ -17,7 +17,8 @@ import { useTasksStore } from '../stores/tasks'
 import {
   DURATIONS, MIN_DURATION, MAX_DURATION, ACTIVITIES,
 } from '../data/subjects'
-import { fmtClock } from '../utils/date'
+import { fmtClock, fmtMinutes, todayKey } from '../utils/date'
+import { weekStartKey, filterSessions, sumMin } from '../utils/stats'
 import { useToast } from '../composables/useToast'
 
 const timer = useTimerStore()
@@ -97,6 +98,20 @@ const phaseText = computed(
   () => ({ idle: '准备开始', focusing: '专注中', paused: '已暂停',
     resting: timer.rest?.kind === 'long' ? '长休息' : '短休息', restReady: '休息结束，等待手动开始' }[phase.value])
 )
+
+// 下半屏小结：全部走 timer store 现有数据，不编假数据
+const weekMin = computed(() =>
+  sumMin(filterSessions(timer.effectiveSessions, { start: weekStartKey(todayKey()), end: todayKey() })))
+const recentSessions = computed(() =>
+  [...timer.effectiveSessions]
+    .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
+    .slice(0, 5))
+function sessionSubjectName(s) {
+  return subjects.byId[s.subjectId]?.name || '未分类'
+}
+function sessionDateLabel(s) {
+  return s.date === todayKey() ? '今天' : (s.date || '').slice(5).replace('-', '/')
+}
 
 async function start() {
   if (!subjects.active.length) {
@@ -184,10 +199,12 @@ watch(
         <div class="nav-title">专注</div>
         <div class="nav-sub">沉潜一刻，静水流深</div>
       </div>
-      <button class="notify-btn" :disabled="notifyBusy" :aria-pressed="app.notifyEnabled" aria-label="到点浏览器通知" @click="toggleNotify">
-        <component :is="app.notifyEnabled ? Bell : BellOff" :size="18" :stroke-width="2.2" />
-      </button>
-      <button class="notify-btn" aria-label="专注与休息设置" @click="router.push('/settings/learning')"><Settings2 :size="18" /></button>
+      <div class="nav-actions">
+        <button class="notify-btn" :disabled="notifyBusy" :aria-pressed="app.notifyEnabled" aria-label="到点浏览器通知" @click="toggleNotify">
+          <component :is="app.notifyEnabled ? Bell : BellOff" :size="18" :stroke-width="2.2" />
+        </button>
+        <button class="notify-btn" aria-label="专注与休息设置" @click="router.push('/settings/learning')"><Settings2 :size="18" /></button>
+      </div>
     </div>
 
     <div class="page focus-page">
@@ -247,7 +264,7 @@ watch(
           @click="start"
         >
           <Play :size="20" :stroke-width="2.6" />
-          <span>{{ timer.claiming ? '正在获取主计时权限…' : timer.remoteLease ? '主计时设备正在运行，本机仅查看' : mode === 'stopwatch' ? '开始正向计时' : `开始 ${plan} 分钟专注` }}</span>
+          <span>{{ timer.claiming ? '正在获取主计时权限…' : timer.remoteLease ? '主计时设备正在运行，本机仅查看' : mode === 'stopwatch' ? '开始正向计时' : '开始专注' }}</span>
         </button>
 
         <button class="btn btn-ghost btn-block more-toggle" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
@@ -370,6 +387,35 @@ watch(
         <span v-else>已暂停，随时继续。</span>
       </div>
       </section>
+
+      <!-- 专注小结：填满计时卡下方的空白，全部走 timer store 现有数据 -->
+      <section class="focus-summary" aria-label="专注小结">
+        <div class="sum-grid">
+          <div class="sum-card">
+            <div class="sum-num tnum">{{ fmtMinutes(timer.todayMin) }}</div>
+            <div class="sum-label">今日累计 · {{ timer.todayCount }} 颗番茄</div>
+          </div>
+          <div class="sum-card">
+            <div class="sum-num tnum">{{ fmtMinutes(weekMin) }}</div>
+            <div class="sum-label">本周专注</div>
+          </div>
+          <div class="sum-card">
+            <div class="sum-num tnum">{{ timer.streak }} 天</div>
+            <div class="sum-label">连续专注</div>
+          </div>
+        </div>
+        <div class="card recent-card">
+          <div class="recent-title">最近记录</div>
+          <ul v-if="recentSessions.length" class="recent-list">
+            <li v-for="s in recentSessions" :key="s.id" class="recent-row">
+              <span class="recent-subj">{{ sessionSubjectName(s) }}</span>
+              <span class="recent-content">{{ s.learningContent || '未填写学习内容' }}</span>
+              <span class="recent-meta tnum">{{ sessionDateLabel(s) }} · {{ fmtMinutes(s.actualSec / 60) }}</span>
+            </li>
+          </ul>
+          <p v-else class="recent-empty">还没有专注记录，开始第一颗番茄吧。</p>
+        </div>
+      </section>
     </div>
 
     <!-- 结束确认 -->
@@ -417,8 +463,13 @@ watch(
 .focus-page {
   padding-top: 4px;
 }
-.notify-btn {
+.nav-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notify-btn {
   width: 38px;
   height: 38px;
   border-radius: 11px;
@@ -452,8 +503,9 @@ watch(
 }
 .clock-phase {
   margin-top: 8px;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.72);
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -614,6 +666,100 @@ watch(
   color: var(--faint);
   font-size: 14px;
   margin-top: 18px;
+}
+
+/* 专注小结：填满计时卡下方空白 */
+.focus-summary {
+  margin-top: 16px;
+  display: grid;
+  gap: 12px;
+}
+.sum-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.sum-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 14px 8px;
+  text-align: center;
+  box-shadow: var(--shadow-soft);
+  min-width: 0;
+}
+.sum-num {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--primary-deep);
+  white-space: nowrap;
+}
+.sum-label {
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.recent-card {
+  margin-top: 0;
+}
+.recent-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.recent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.recent-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  min-width: 0;
+}
+.recent-subj {
+  font-weight: 700;
+  color: var(--primary-deep);
+  flex-shrink: 0;
+}
+.recent-content {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.recent-meta {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+.recent-empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--faint);
+}
+
+/* 桌面端：计时卡与操作列等高、内容垂直居中，不再一头沉；
+   小结通栏放在两列下方。scoped 选择器带祖先限定，优先级高于全局 responsive.css。 */
+@media (min-width: 960px) {
+  .app-main[data-view="focus"] .focus-page {
+    align-items: stretch;
+  }
+  .app-main[data-view="focus"] .focus-hero {
+    position: static;
+    min-height: 0;
+    height: 100%;
+    justify-content: center;
+  }
+  .app-main[data-view="focus"] .focus-summary {
+    grid-column: 1 / -1;
+  }
 }
 
 .note-input {

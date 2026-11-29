@@ -47,12 +47,17 @@ export function fmtClock(totalSec) {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
 }
 
-// 分钟 -> "x小时y分"
+// 分钟 -> "x小时y分"；不足 10 分钟保留一位小数（去尾零），
+// 否则不足 30 秒的记录会被四舍五入成“0 分钟”（如 6 秒专注）。
+// 与饼图 fmtPieMin 同一口径，全站共用这一处。
 export function fmtMinutes(min) {
-  const m = Math.round(min)
-  if (m < 60) return `${m} 分钟`
-  const h = Math.floor(m / 60)
-  const rest = m % 60
+  const m = Number(min) || 0
+  if (m <= 0) return '0 分钟'
+  if (m < 10) return `${m.toFixed(1).replace(/\.0$/, '')} 分钟`
+  const r = Math.round(m)
+  if (r < 60) return `${r} 分钟`
+  const h = Math.floor(r / 60)
+  const rest = r % 60
   return rest === 0 ? `${h} 小时` : `${h} 小时 ${rest} 分`
 }
 

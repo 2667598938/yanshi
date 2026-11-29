@@ -132,6 +132,11 @@ const seats = computed(() => {
 
 const todayTotal = computed(() => members.value.reduce((a, m) => a + (m.today_sec || 0), 0))
 const onlineCount = computed(() => room.value?.online_count || 0)
+const memberCount = computed(() => Math.max(room.value?.member_count || 0, members.value.length))
+// 导航副标题只显示真实人数：成员 1 人、在线 0 时不再写“与同道并肩”这类夸张文案。
+const navSub = computed(() => (room.value
+  ? `${memberCount.value} 位成员 · ${onlineCount.value} 人在线`
+  : '正在进入自习室'))
 const isFull = computed(() =>
   room.value?.capacity > 0 && Math.max(room.value?.member_count || 0, members.value.length) >= room.value.capacity)
 
@@ -510,6 +515,7 @@ onMounted(async () => {
   pollTimer = setInterval(fetchRoom, 5000)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('beforeunload', onLeave)
+  window.addEventListener('keydown', onSheetEsc)
 })
 
 function onVisibility() {
@@ -519,11 +525,17 @@ function onVisibility() {
   if (document.visibilityState === 'visible' && alive) fetchRoom()
 }
 function onLeave() { /* App级pagehide按设备上报 */ }
+function onSheetEsc(e) {
+  if (e.key !== 'Escape') return
+  if (showGoal.value) showGoal.value = false
+  else if (showManage.value) showManage.value = false
+}
 onBeforeUnmount(() => {
   alive = false
   clearInterval(pollTimer)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('beforeunload', onLeave)
+  window.removeEventListener('keydown', onSheetEsc)
   // 在其他页面保持在线，由App级心跳接管；仅关闭/后台才上报离线。
 })
 </script>
@@ -535,7 +547,7 @@ onBeforeUnmount(() => {
       <button class="back" @click="router.push('/rooms')"><ArrowLeft :size="20" /></button>
       <div>
         <div class="nav-title">{{ room?.name || '一起学' }}</div>
-        <div class="nav-sub">大雪深埋，与同道并肩</div>
+        <div class="nav-sub">{{ navSub }}</div>
       </div>
       <button v-if="joined" class="switch-btn gear" aria-label="房间设置" @click="openManage"><Settings :size="15" /></button>
       <button class="switch-btn" @click="router.push('/rooms')">换房间</button>
@@ -790,6 +802,7 @@ onBeforeUnmount(() => {
     <!-- 房主管理 -->
     <div v-if="showManage" class="mask" @click.self="showManage = false">
       <div class="sheet room-manage-sheet">
+        <button type="button" class="sheet-close" aria-label="关闭房间管理" @click="showManage = false"><X :size="18" /></button>
         <div class="manage-content">
         <div class="sheet-title">{{isOwner?'房间管理':'房间设置'}}</div>
         <p v-if="room?.code">房间码 {{room.code}}</p><button v-if="room?.code" class="btn btn-outline btn-block" aria-label="复制房间码" @click="copyCode">复制房间码</button>
@@ -856,6 +869,7 @@ onBeforeUnmount(() => {
     <!-- 目标弹层 -->
     <div v-if="showGoal" class="mask" @click.self="showGoal = false">
       <div class="sheet">
+        <button type="button" class="sheet-close" aria-label="关闭我的目标" @click="showGoal = false"><X :size="18" /></button>
         <div class="sheet-title">我的目标</div>
         <label class="sf"><span>目标院校</span>
           <select v-model="goalDraft.target_school">
@@ -984,7 +998,8 @@ onBeforeUnmount(() => {
 .msg-input button { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--primary-grad); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 6px 16px rgba(79, 70, 229, 0.24); }
 
 .mask { position: fixed; inset: 0; background: rgba(30, 27, 75, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 150; }
-.sheet { width: 100%; max-width: 520px; background: #fff; border-radius: 24px 24px 0 0; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); max-height: 86vh; overflow-y: auto; }
+.sheet { position: relative; width: 100%; max-width: 520px; background: #fff; border-radius: 24px 24px 0 0; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); max-height: 86vh; overflow-y: auto; }
+.sheet-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: none; border-radius: 9px; background: #f1f4fa; color: var(--sub); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sheet-title { font-size: 20px; font-weight: 800; text-align: center; margin-bottom: 16px; }
 .sf { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
 .sf span { font-size: 14px; color: var(--sub); }

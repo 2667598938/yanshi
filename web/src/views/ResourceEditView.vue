@@ -87,13 +87,16 @@ onMounted(() => {
 
     <div class="page">
       <div v-if="loading" class="empty">读取中…</div>
-      <div v-else class="card"><p>资料需审核通过后公开。修改已有公开资料时，旧版保留到新版通过。</p><label class="field"><span>个人备注（仅本人可见）</span><textarea v-model="form.personal_note" class="input" maxlength="1000"></textarea></label>
+      <div v-else class="card"><p>资料需审核通过后公开。修改已有公开资料时，旧版保留到新版通过。</p>
+        <div class="form-group-title">仅本人可见</div>
+        <label class="field"><span>个人备注（仅本人可见）</span><textarea v-model="form.personal_note" class="input" maxlength="1000"></textarea></label>
+        <div class="form-group-title">公开内容</div>
         <label class="field">
-          <span>标题</span>
+          <span>标题 <i class="req" aria-hidden="true">*</i></span>
           <input v-model="form.title" class="input" maxlength="80" placeholder="如：英语真题精析 2010-2026" />
         </label>
         <label class="field">
-          <span>外部网盘链接</span>
+          <span>外部网盘链接 <i class="req" aria-hidden="true">*</i></span>
           <input v-model="form.url" class="input" maxlength="600" placeholder="https://pan.quark.cn/s/..." />
           <span class="field-hint">站内不存储文件，只保存这个外部链接；发布后他人点击将在新窗口打开。</span>
         </label>
@@ -145,6 +148,9 @@ onMounted(() => {
 }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 13px; }
 .field > span { font-size: 14px; color: var(--sub); }
+.req { color: var(--red); font-style: normal; font-weight: 700; }
+.form-group-title { font-size: 13px; font-weight: 700; color: var(--faint); margin: 16px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.form-group-title:first-of-type { margin-top: 4px; padding-top: 0; border-top: none; }
 .field-hint { font-size: 12px !important; color: var(--faint) !important; line-height: 1.6; }
 .cat-row { display: flex; flex-wrap: wrap; gap: 7px; }
 .cat-chip {

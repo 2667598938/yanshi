@@ -10,6 +10,7 @@ const MPS_NUMBER = ''
 
 <template>
   <footer class="site-footer">
+    <span class="footer-brand">研时 · 考研学习平台</span>
     <a class="footer-link" :href="MIIT_URL" target="_blank" rel="noopener noreferrer">
       {{ ICP_NUMBER }}
     </a>
@@ -27,11 +28,19 @@ const MPS_NUMBER = ''
 
 <style scoped>
 .site-footer {
-  padding: 24px 16px 8px;
+  /* 跟随 .app-main 的纵向 flex 布局贴到页面底部，不再孤悬在内容中部。 */
+  margin-top: auto;
+  padding: 24px 16px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+}
+.footer-brand {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sub);
 }
 .footer-link {
   font-size: 11px;

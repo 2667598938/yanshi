@@ -48,7 +48,14 @@ const periodLabel = computed(() => ({ day: '今日', week: '本周', month: '本
 const contentDate = ref(today.value)
 const contentStats = computed(() => contentBreakdown(filterSessions(rows.value, periodBounds(contentPeriod.value, contentDate.value || today.value))))
 const contentTotal = computed(() => contentStats.value.reduce((sum, row) => sum + row.sec, 0))
-const totalLabel = computed(() => `${Math.round(contentTotal.value / 60)} 分钟`)
+// 饼图中心与图例必须用同一格式化：之前中心用 Math.round(分钟)（不足 30 秒记 0 分钟），
+// 图例用 toFixed(1)（0.1 分钟），同一份数据出现“0 分钟 vs 0.1 分钟”矛盾。
+// 已核查：两者源自同一份 contentBreakdown(periodBounds) 结果，不是口径/时间范围不一致。
+// 现统一走 fmtMinutes（<10 分钟一位小数），热力图明细与番茄钟最近记录同口径。
+function fmtPieMin(sec) {
+  return fmtMinutes(sec / 60)
+}
+const totalLabel = computed(() => fmtPieMin(contentTotal.value))
 const pieStyle = computed(() => {
   let offset = 0
   const slices = contentStats.value.map((row) => { const start = offset; offset += row.pct; return `${row.color} ${start}% ${offset}%` })
@@ -104,7 +111,22 @@ const trend = computed(() =>
     label: mdLabel(w.weekStart),
   }))
 )
-const trendMax = computed(() => Math.max(60, ...trend.value.map((x) => x.min)))
+// 只保留从首个有数据周开始的区间：9 周为零时不再画 9 根空柱
+const trendVisible = computed(() => {
+  const first = trend.value.findIndex((w) => w.min > 0)
+  return first === -1 ? trend.value : trend.value.slice(first)
+})
+const trendMax = computed(() => Math.max(60, ...trendVisible.value.map((x) => x.min)))
+function barPct(w) {
+  return Math.max(w.min ? 4 : 0, (w.min / trendMax.value) * 100)
+}
+// 柱上数值用短格式（柱子窄，放不下“11 小时 6 分”）
+function barLabel(min) {
+  if (!min) return ''
+  if (min < 10) return `${min.toFixed(1).replace(/\.0$/, '')}分`
+  if (min < 60) return `${Math.round(min)}分`
+  return `${(min / 60).toFixed(1).replace(/\.0$/, '')}h`
+}
 
 // ===== 热力图 =====
 const view = ref('month')
@@ -182,12 +204,12 @@ function next() {
 
 // 选中当天详情
 const selRows = computed(() => rows.value.filter((s) => s.date === selected.value))
-const selMin = computed(() => Math.round(selRows.value.reduce((a, s) => a + s.actualSec / 60, 0)))
+const selMin = computed(() => selRows.value.reduce((a, s) => a + s.actualSec / 60, 0))
 const selCount = computed(() => selRows.value.length)
 const selDetail = computed(() => {
   const m = daySubjectDetail(rows.value, selected.value)
   return Object.entries(m)
-    .map(([id, min]) => ({ subj: subjects.byId[id], min: Math.round(min) }))
+    .map(([id, min]) => ({ subj: subjects.byId[id], min }))
     .filter((x) => x.subj)
     .sort((a, b) => b.min - a.min)
 })
@@ -271,7 +293,7 @@ function exportCsv() {
               class="content-pie"
               :class="{ empty: !contentStats.length }"
               role="img"
-              :aria-label="`${periodLabel}专注${Math.round(contentTotal / 60)}分钟`"
+              :aria-label="`${periodLabel}专注${fmtPieMin(contentTotal)}`"
               :style="contentStats.length ? pieStyle : {}"
             />
             <div class="content-pie-center">
@@ -282,7 +304,7 @@ function exportCsv() {
           <div v-if="contentStats.length" class="content-legend">
             <div v-for="item in contentStats" :key="item.name" class="legend-row">
               <span class="legend-name"><i :style="{ background: item.color }"></i>{{ item.name }}</span>
-              <small>{{ (item.sec / 60).toFixed(1) }} 分钟 · {{ item.pct.toFixed(1) }}%</small>
+              <small>{{ fmtPieMin(item.sec) }} · {{ item.pct.toFixed(1) }}%</small>
             </div>
           </div>
           <p v-else class="content-empty">{{ periodLabel }}还没有专注记录</p>
@@ -302,22 +324,22 @@ function exportCsv() {
         <!-- 核心指标 -->
         <div class="card overview">
           <div class="ov-item">
-            <div class="ov-ic c1"><Clock3 :size="16" /></div>
+            <div class="ov-ic c1"><Clock3 :size="20" /></div>
             <div class="ov-num tnum">{{ fmtMinutes(timer.totalMin) }}</div>
             <div class="ov-label">累计专注</div>
           </div>
           <div class="ov-item">
-            <div class="ov-ic c4"><CalendarDays :size="16" /></div>
+            <div class="ov-ic c4"><CalendarDays :size="20" /></div>
             <div class="ov-num tnum">{{ fmtMinutes(weekAvg) }}</div>
             <div class="ov-label">本周日均</div>
           </div>
           <div class="ov-item">
-            <div class="ov-ic c3"><Flame :size="16" /></div>
+            <div class="ov-ic c3"><Flame :size="20" /></div>
             <div class="ov-num tnum">{{ timer.streak }}</div>
             <div class="ov-label">连续天数</div>
           </div>
           <div class="ov-item">
-            <div class="ov-ic c2"><TimerIcon :size="16" /></div>
+            <div class="ov-ic c2"><TimerIcon :size="20" /></div>
             <div class="ov-num tnum">{{ fmtMinutes(Math.round(timer.longestSec / 60)) }}</div>
             <div class="ov-label">最长单次</div>
           </div>
@@ -327,9 +349,10 @@ function exportCsv() {
         <!-- 本周目标 -->
         <div class="goal-card">
           <div class="goal-top">
-            <div>
+            <div class="goal-text">
               <div class="goal-label">本周目标（{{ fmtMinutes(weekGoal) }}）</div>
               <div class="goal-num tnum">{{ fmtMinutes(weekMin) }} <span class="goal-unit">/ {{ fmtMinutes(weekGoal) }}</span></div>
+              <div class="goal-sub tnum">已完成 {{ weekRate }}% · 还差 {{ fmtMinutes(Math.max(0, weekGoal - weekMin)) }}</div>
             </div>
             <div class="goal-ring" :style="{ background: `conic-gradient(var(--primary) ${weekRate * 3.6}deg, #e3edf7 0deg)` }">
               <div class="ring-inner tnum">{{ weekRate }}%</div>
@@ -466,7 +489,7 @@ function exportCsv() {
           </div>
           <div class="type-legend">
             <span v-for="a in actStats" :key="a.name" class="tl-item">
-              <i class="tl-dot" :style="{ background: a.color }"></i>{{ a.name }} {{ a.pct }}%
+              <i class="tl-dot" :style="{ background: a.color }"></i>{{ a.name }} {{ fmtMinutes(a.min) }} · {{ a.pct }}%
             </span>
           </div>
         </div>
@@ -480,32 +503,41 @@ function exportCsv() {
               <option v-for="s in subjects.active" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
           </div>
-          <div class="bars">
-            <div v-for="(w, i) in trend" :key="i" class="bar-col" :title="`${w.label} · ${w.min} 分钟`">
-              <div
-                class="bar"
-                :class="{ now: i === trend.length - 1 }"
-                :style="{ height: Math.max(w.min ? 4 : 0, (w.min / trendMax) * 100) + '%' }"
-              ></div>
+          <div class="bars-wrap">
+            <div class="bars-y" aria-hidden="true">
+              <span class="tnum">{{ barLabel(trendMax) }}</span>
+              <span class="tnum">{{ barLabel(Math.round(trendMax / 2)) }}</span>
+              <span class="tnum">0</span>
+            </div>
+            <div class="bars">
+              <div v-for="(w, i) in trendVisible" :key="w.weekStart" class="bar-col" :title="`${w.label} · ${w.min} 分钟`">
+                <div
+                  class="bar"
+                  :class="{ now: i === trendVisible.length - 1 }"
+                  :style="{ height: barPct(w) + '%' }"
+                ></div>
+                <span v-if="w.min" class="bar-val tnum" :style="{ bottom: `calc(${barPct(w)}% + 5px)` }">{{ barLabel(w.min) }}</span>
+              </div>
             </div>
           </div>
           <div class="bars-x">
-            <span>{{ trend[0]?.label }}</span>
-            <span>{{ trend[trend.length - 1]?.label }}</span>
+            <span>{{ trendVisible[0]?.label }}</span>
+            <span>{{ trendVisible[trendVisible.length - 1]?.label }}</span>
           </div>
+          <p v-if="!trendVisible.some((w) => w.min > 0)" class="trend-empty">近 12 周暂无专注记录</p>
         </div>
       </template>
 
       <!-- 统计口径说明书：本页每个数字的定义都在这里 -->
-      <details class="card stats-glossary">
-        <summary class="glossary-summary">统计口径说明</summary>
+      <div class="card stats-glossary">
+        <div class="card-title">统计口径说明</div>
         <dl>
           <div v-for="[term, def] in glossaryEntries" :key="term" class="glossary-row">
             <dt>{{ term }}</dt>
             <dd>{{ def }}</dd>
           </div>
         </dl>
-      </details>
+      </div>
     </div>
   </div>
 </template>
@@ -551,29 +583,31 @@ function exportCsv() {
 }
 .ov-item {
   text-align: center;
+  min-width: 0;
 }
 .ov-ic {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 7px;
+  margin: 0 auto 8px;
 }
 .ov-ic.c1 { background: #e6f0fb; color: var(--primary); }
 .ov-ic.c2 { background: #fdece8; color: var(--tomato); }
 .ov-ic.c3 { background: #fff3df; color: var(--accent-deep); }
 .ov-ic.c4 { background: #eef0fe; color: var(--purple); }
 .ov-num {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
   line-height: 1.3;
+  white-space: nowrap;
 }
 .ov-label {
   font-size: 12px;
   color: var(--faint);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .goal-card {
@@ -586,6 +620,10 @@ function exportCsv() {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+}
+.goal-text {
+  min-width: 0;
 }
 .goal-label {
   font-size: 14px;
@@ -602,31 +640,37 @@ function exportCsv() {
   font-weight: 600;
   color: var(--faint);
 }
+.goal-sub {
+  font-size: 13px;
+  color: var(--sub);
+  margin-top: 4px;
+}
 .goal-ring {
-  width: 60px;
-  height: 60px;
+  width: 84px;
+  height: 84px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 .ring-inner {
-  width: 46px;
-  height: 46px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--primary-deep);
 }
 .goal-bar {
-  height: 7px;
+  height: 10px;
   border-radius: 999px;
   background: #d7e3ef;
-  margin-top: 12px;
+  margin-top: 14px;
   overflow: hidden;
 }
 .goal-fill {
@@ -642,18 +686,16 @@ function exportCsv() {
   line-height: 1.6;
   color: var(--faint);
 }
-.stats-glossary {
-  margin-top: 12px;
-}
-.glossary-summary {
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
+.stats-glossary dl {
+  margin: 0;
 }
 .glossary-row {
-  margin-top: 10px;
+  margin-top: 12px;
   font-size: 14px;
   line-height: 1.7;
+}
+.glossary-row:first-child {
+  margin-top: 0;
 }
 .glossary-row dt {
   font-weight: 700;
@@ -673,6 +715,11 @@ function exportCsv() {
   background: #fff;
   border-radius: 16px;
   padding: 14px 8px;
+  min-height: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   box-shadow: var(--shadow-soft);
   cursor: pointer;
@@ -686,6 +733,7 @@ function exportCsv() {
 .tri-num {
   font-size: 16px;
   font-weight: 800;
+  white-space: nowrap;
 }
 .tri-cap {
   font-size: 12px;
@@ -896,7 +944,7 @@ function exportCsv() {
   background: #fff;
 }
 .subj-row {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .subj-row:last-child {
   margin-bottom: 0;
@@ -919,7 +967,7 @@ function exportCsv() {
   color: var(--sub);
 }
 .subj-track {
-  height: 8px;
+  height: 10px;
   border-radius: 999px;
   background: var(--line);
   overflow: hidden;
@@ -931,7 +979,7 @@ function exportCsv() {
 }
 .type-track {
   display: flex;
-  height: 14px;
+  height: 20px;
   border-radius: 999px;
   overflow: hidden;
   background: var(--line);
@@ -957,14 +1005,37 @@ function exportCsv() {
   height: 8px;
   border-radius: 50%;
 }
+.bars-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  padding-top: 18px; /* 给满格柱子的柱上数值留顶空 */
+}
+.bars-y {
+  width: 46px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: 120px;
+  padding: 2px 0;
+  font-size: 11px;
+  color: var(--faint);
+}
 .bars {
+  flex: 1;
+  min-width: 0;
   height: 120px;
   display: flex;
   align-items: flex-end;
   gap: 3px;
+  border-bottom: 1px solid var(--line);
 }
 .bar-col {
+  position: relative;
   flex: 1;
+  min-width: 0;
   height: 100%;
   display: flex;
   align-items: flex-end;
@@ -978,11 +1049,41 @@ function exportCsv() {
 .bar.now {
   background: linear-gradient(180deg, #4a90d0, var(--primary-deep));
 }
+.bar-val {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sub);
+  white-space: nowrap;
+}
 .bars-x {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
   color: var(--faint);
   margin-top: 6px;
+  margin-left: 54px;
+}
+.trend-empty {
+  margin: 10px 0 0 54px;
+  font-size: 14px;
+  color: var(--faint);
+}
+
+/* 桌面端：内容分布提到热力图之前（通栏），两栏卡片等高拉伸；
+   scoped 选择器带祖先限定，优先级高于全局 responsive.css。 */
+@media (min-width: 960px) {
+  .app-main[data-view="stats"] .stats-layout {
+    align-items: stretch;
+  }
+  .app-main[data-view="stats"] .stats-layout > .content-summary {
+    order: -2;
+    grid-column: 1 / -1;
+  }
+  .app-main[data-view="stats"] .stats-layout > .heatmap-card {
+    order: -1;
+  }
 }
 </style>

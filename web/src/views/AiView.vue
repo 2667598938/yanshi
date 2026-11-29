@@ -136,6 +136,15 @@ function syncAppChrome() {
   document.documentElement.classList.toggle('ai-neural-dark', !!dark)
 }
 watch(theme, syncAppChrome, { immediate: true })
+function onSheetEsc(e) {
+  if (e.key !== 'Escape') return
+  if (taskPreview.value) { if (!importing.value) taskPreview.value = null }
+  else if (showHistory.value) showHistory.value = false
+}
+watch([showHistory, taskPreview], ([history, preview]) => {
+  if (history || preview) window.addEventListener('keydown', onSheetEsc)
+  else window.removeEventListener('keydown', onSheetEsc)
+})
 const greeting = computed(() => {
   const h = new Date().getHours()
   if (h < 6) return '夜深了，先解决哪一道题？'
@@ -202,6 +211,7 @@ onBeforeUnmount(() => {
   caf(focusFrame)
   window.removeEventListener('resize', scheduleFocus)
   window.removeEventListener('resize', loadDesktopHistory)
+  window.removeEventListener('keydown', onSheetEsc)
   window.visualViewport?.removeEventListener('resize', viewportChanged)
   motionMedia?.removeEventListener('change', motionChanged)
   colorMedia?.removeEventListener('change', syncAppChrome)
@@ -709,6 +719,7 @@ async function importTasks(){
           你已获得 AI 权限。前往 AI 设置填写自己的 API Key，即可开始对话；密钥在服务端加密保存，不向组员共享。
         </template>
       </div>
+      <p v-if="usageText" class="msg-usage">{{ usageText }}</p>
       <button
         v-if="blocked === 'vip'"
         class="btn btn-accent btn-block"
@@ -826,7 +837,7 @@ async function importTasks(){
       <span v-if="usageText" class="meta-spacer"></span>
       <span v-if="usageText">{{ usageText }}</span>
       <span class="meta-spacer"></span>
-      <span>Enter 发送 · Shift+Enter 换行</span>
+      <span class="kbd-hint">Enter 发送 · Shift+Enter 换行</span>
     </div>
     <div v-if="!blocked" class="composer">
       <textarea
@@ -857,7 +868,10 @@ async function importTasks(){
 
     <div v-if="taskPreview" class="mask" @click.self="!importing && (taskPreview=null)">
       <div class="sheet" style="max-height:75vh;overflow:auto">
-        <div class="sheet-title">导入任务前请确认</div>
+        <div class="sheet-head">
+          <div class="sheet-title">导入任务前请确认</div>
+          <button type="button" class="sheet-close" aria-label="关闭任务导入确认" :disabled="importing" @click="taskPreview = null"><X :size="18" /></button>
+        </div>
         <p v-if="taskPreview.task_source === 'tool'">来自 AI 工具 create_tasks 的草稿：仅待确认，未写入任务清单；确认后才批量导入。</p>
         <p v-else-if="taskPreview.task_source === 'code_block'">来自回复末尾 yanshi_tasks 代码块（降级路线）。</p>
         <p>下列任务将写入你的任务清单，并遵循小组共享与隐私模式规则。同一回复只能确认一组选项；撤销后不能再次导入这批任务。如需补充或重导，请重新向AI生成清单。</p>
@@ -912,6 +926,11 @@ async function importTasks(){
 
 <style scoped>
 .context-warning {padding:10px 16px;margin:4px 12px;border-radius:12px;background:var(--ai-panel,rgba(140,130,90,.15));font-size: 14px;line-height:1.7;color:inherit}
+/* composer-meta: allow wrap on narrow screens; hide kbd hint under 480px */
+.neural .composer-meta { flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .neural .composer-meta .kbd-hint { display: none; }
+}
 .context-warning button {margin-left:8px;color:inherit;text-decoration:underline;background:transparent;border:0;cursor:pointer}
 .import-task-editor {padding:14px;margin:10px 0}.import-task-editor label {display:block;margin:8px 0;font-size: 14px}
 .import-load {font-size: 14px;line-height:1.7}.import-load strong{color:var(--tomato)}

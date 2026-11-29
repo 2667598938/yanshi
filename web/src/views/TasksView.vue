@@ -1,8 +1,8 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ChevronLeft, Plus, Check, Trash2, Pencil, AlertTriangle, Play, ListChecks,
+  ChevronLeft, Plus, Check, Trash2, Pencil, AlertTriangle, Play, ListChecks, X,
 } from 'lucide-vue-next'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import { useTasksStore } from '../stores/tasks'
@@ -113,6 +113,14 @@ async function remove(id) {
   await tasks.remove(id)
   toast('已删除任务')
 }
+function onSheetEsc(e) {
+  if (e.key === 'Escape' && sheet.value) sheet.value = false
+}
+watch(sheet, (value) => {
+  if (value) window.addEventListener('keydown', onSheetEsc)
+  else window.removeEventListener('keydown', onSheetEsc)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onSheetEsc))
 </script>
 
 <template>
@@ -166,7 +174,7 @@ async function remove(id) {
               <span class="due overdue-text">{{ dateLabel(t.dueDate) }}</span>
             </div>
           </div>
-          <button class="del" @click="remove(t.id)"><Trash2 :size="15" /></button>
+          <button class="del" title="删除任务" aria-label="删除任务" @click="remove(t.id)"><Trash2 :size="15" /></button>
           <button class="edit" title="为此任务专注" @click="focusTask(t)"><Play :size="15" /></button>
         </div>
       </div>
@@ -234,7 +242,7 @@ async function remove(id) {
             <div class="task-title">{{ t.title }}</div>
             <div class="task-crit">累计投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟</div>
           </div>
-          <button class="del" @click="remove(t.id)"><Trash2 :size="15" /></button>
+          <button class="del" title="删除任务" aria-label="删除任务" @click="remove(t.id)"><Trash2 :size="15" /></button>
         </div>
       </div>
     </template>
@@ -243,9 +251,10 @@ async function remove(id) {
   <!-- 新建/编辑 -->
   <div v-if="sheet" class="mask task-editor-mask" @click.self="sheet = false">
     <div class="sheet">
+      <button type="button" class="sheet-close" aria-label="关闭任务编辑" @click="sheet = false"><X :size="18" /></button>
       <div class="sheet-title">{{ editingId ? '编辑任务' : '新建任务' }}</div>
 
-      <div class="f-label">任务标题</div>
+      <div class="f-label">任务标题 <span class="req" aria-hidden="true">*</span></div>
       <input v-model="fTitle" class="input" placeholder="如：高数极限章节习题做完" maxlength="200" />
 
       <div class="f-label">所属科目</div>
@@ -274,8 +283,10 @@ async function remove(id) {
       ></textarea>
 
       <div class="f-label">截止日期</div>
-      <label>预计用时（分钟，0为未设）</label><input v-model.number="fEstimated" class="input" type="number" min="0" max="1440" />
       <input v-model="fDue" type="date" class="input" />
+
+      <div class="f-label">预计用时（分钟，0为未设）</div>
+      <input v-model.number="fEstimated" class="input" type="number" min="0" max="1440" />
 
       <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
         <Check :size="18" />保存
@@ -460,6 +471,7 @@ async function remove(id) {
   z-index: 150;
 }
 .sheet {
+  position: relative;
   width: 100%;
   max-width: 520px;
   background: #fff;
@@ -468,6 +480,8 @@ async function remove(id) {
   max-height: 86vh;
   overflow-y: auto;
 }
+.sheet-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: none; border-radius: 9px; background: #f1f4fa; color: var(--sub); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.req { color: var(--red); font-weight: 700; }
 .sheet-title {
   font-size: 16px;
   font-weight: 800;

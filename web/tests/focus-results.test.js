@@ -2,9 +2,11 @@
 import {mount,flushPromises} from '@vue/test-utils'
 import {it,expect,vi} from 'vitest'
 import FocusView from '../src/views/FocusView.vue'
+import StatsView from '../src/views/StatsView.vue'
 import {useAppStore} from '../src/stores/app'
 import {useTimerStore} from '../src/stores/timer'
 import {useTasksStore} from '../src/stores/tasks'
+import {todayKey} from '../src/utils/date'
 const mocks=vi.hoisted(()=>({save:vi.fn()}))
 vi.mock('../src/stores/profile',()=>({useProfileStore:()=>({save:mocks.save})}))
 vi.mock('vue-router',()=>({useRoute:()=>({query:{}}),useRouter:()=>({push:vi.fn()})}))
@@ -54,4 +56,17 @@ it('本机未获通知授权时仍可关闭已同步偏好，保存中阻止重�
   expect(app.notifyEnabled).toBe(false)
   expect(button.attributes('disabled')).toBeUndefined()
  }finally{wrapper.unmount();vi.unstubAllGlobals()}
+})
+// 统计饼图回归：不足 1 分钟的专注，中心与图例必须同口径。
+// 旧 bug：中心 Math.round(分钟) 写“0 分钟”，图例 toFixed(1) 写“0.1 分钟”。
+it('饼图中心与图例用同一口径：6 秒专注两处都写 0.1 分钟，不出现 0 分钟',async()=>{
+ const timer=useTimerStore()
+ timer.sessions=[{id:'s-short',date:todayKey(),status:'done',actualSec:6,subjectId:'math',learningContent:''}]
+ const wrapper=mount(StatsView,{global:{stubs:{Heatmap:true,SubjectIcon:true}}})
+ try{
+  await flushPromises()
+  expect(wrapper.get('.content-pie-center').text()).toContain('0.1 分钟')
+  expect(wrapper.get('.content-legend').text()).toContain('0.1 分钟')
+  expect(wrapper.text()).not.toContain('0分钟')
+ }finally{wrapper.unmount()}
 })

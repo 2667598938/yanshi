@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ArrowLeft, Crown, ShieldCheck, Sparkles, Ticket, ChevronRight, Check,
+  ArrowLeft, Crown, ShieldCheck, Sparkles, Ticket, Check,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { vipApi } from '../api'
@@ -16,6 +16,8 @@ const { toast } = useToast()
 const status = ref(null)
 const plans = ref([])
 const loading = ref(true)
+const plansLoading = ref(true)
+const plansError = ref('')
 
 const isVip = computed(() => status.value?.is_vip || false)
 const untilText = computed(() =>
@@ -30,9 +32,12 @@ const benefits = [
 ]
 
 async function load() {
+  // 根因见汇报：之前 status 与 plans 串在同一个 try 里，status 一失败
+  // plans 就永远拉不到，套餐区静默空白（且没有任何加载/失败文案）。
+  // 现在两者独立拉取，互不阻塞。
+  loading.value = true
   try {
     status.value = await vipApi.status()
-    plans.value = await vipApi.plans()
     if (auth.user && status.value) {
       auth.setUser({
         ...auth.user,
@@ -45,6 +50,27 @@ async function load() {
     toast(e.message)
   } finally {
     loading.value = false
+  }
+  plansLoading.value = true
+  plansError.value = ''
+  try {
+    plans.value = await vipApi.plans()
+  } catch (e) {
+    plansError.value = e.message || '套餐读取失败'
+  } finally {
+    plansLoading.value = false
+  }
+}
+
+async function reloadPlans() {
+  plansLoading.value = true
+  plansError.value = ''
+  try {
+    plans.value = await vipApi.plans()
+  } catch (e) {
+    plansError.value = e.message || '套餐读取失败'
+  } finally {
+    plansLoading.value = false
   }
 }
 
@@ -76,23 +102,29 @@ onMounted(load)
           <button class="btn btn-accent" @click="router.push('/vip/redeem')">
             <Ticket :size="17" />{{ isVip ? '邀请码续期' : '邀请码开通' }}
           </button>
-          <button class="btn btn-ghost btn-sm" @click="router.push('/requests')">
-            功能申请<ChevronRight :size="15" />
-          </button>
+          <!-- 功能申请入口只在“我的 → 账号与会员”保留一处，这里不再重复。 -->
         </div>
       </div>
 
       <!-- 套餐：月/季/年三档，默认定价；暂未接支付网关，只展示 -->
       <div class="section-title">套餐 · 月 / 季 / 年</div>
       <div class="card plan-card">
-        <div v-for="p in plans" :key="p.key" class="benefit-row">
-          <span class="benefit-ic"><Crown :size="18" /></span>
-          <div class="benefit-main">
-            <div class="benefit-title">{{ p.label }} · ¥{{ p.price_cny }}</div>
-            <div class="benefit-sub">有效期 {{ p.days }} 天</div>
-          </div>
+        <div v-if="plansLoading" class="plan-state">套餐读取中…</div>
+        <div v-else-if="plansError" class="plan-state" role="alert">
+          套餐暂时无法读取：{{ plansError }}
+          <button class="btn btn-outline btn-sm plan-retry" @click="reloadPlans">重新读取</button>
         </div>
-        <div v-if="plans.length" class="plan-note">{{ plans[0].note }}</div>
+        <template v-else>
+          <div v-for="p in plans" :key="p.key" class="benefit-row">
+            <span class="benefit-ic"><Crown :size="18" /></span>
+            <div class="benefit-main">
+              <div class="benefit-title">{{ p.label }} · ¥{{ p.price_cny }}</div>
+              <div class="benefit-sub">有效期 {{ p.days }} 天</div>
+            </div>
+          </div>
+          <div v-if="plans.length" class="plan-note">{{ plans[0].note }}</div>
+          <div v-else class="plan-state">暂无套餐，请稍后再看。</div>
+        </template>
       </div>
 
       <!-- 权益 -->
@@ -202,6 +234,15 @@ onMounted(load)
   font-size: 12px;
   color: var(--faint);
   line-height: 1.7;
+}
+.plan-state {
+  padding: 14px 0;
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.7;
+}
+.plan-retry {
+  margin-left: 8px;
 }
 .vh-legacy {
   margin-top: 8px;

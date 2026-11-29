@@ -67,17 +67,17 @@ onMounted(()=>{loadRooms();load();interval=setInterval(load,5000);document.addEv
 onBeforeUnmount(()=>{alive=false;generation++;records.value=[];clearInterval(interval);document.removeEventListener('visibilitychange',load)})
 </script>
 <template>
- <div class="page"><button class="btn btn-outline" @click="router.back()">返回</button><h2>好友房间 · 学习互助</h2><router-link to="/rooms">创建房间、邀请朋友与审批</router-link>
+ <div class="page"><div class="gl-head"><button class="btn btn-outline" @click="router.back()">返回</button><h2>好友房间 · 学习互助</h2></div><router-link to="/rooms">创建房间、邀请朋友与审批</router-link>
  <label class="room-picker">共享范围 <select v-model="roomId" @change="changeRoom"><option :value="null">全部已加入的好友房间</option><option v-for="r in rooms" :key="r.id" :value="r.id">{{r.name}}</option></select></label>
  <router-link v-if="roomId" :to="`/rooms/${roomId}`">返回本房间 / 确认共享</router-link>
  <p v-if="!members.length && !error">还没有可查看的共享成员。请先加入好友房间并确认共享；旧房间成员也需要分别确认。</p>
  <p>仅与同一好友房间已确认共享的成员互看学习记录；不同房间互不开放，隐私模式一键停止共享。这里只读查看，不会导入或修改对方的数据。</p>
- <button v-for="member in members" :key="member.id" class="btn btn-outline" @click="select(member)">{{member.nickname}} · {{member.statusText || '状态更新中'}}<small style="display:block">{{member.status==='private'?'位置已隐藏':member.roomName ? '房间：'+member.roomName : member.isOnline?'未在自习室':'未在线'}} </small></button>
+ <div class="member-list"><button v-for="member in members" :key="member.id" class="btn btn-outline" @click="select(member)">{{member.nickname}} · {{member.statusText || '状态更新中'}}<small style="display:block">{{member.status==='private'?'位置已隐藏':member.roomName ? '房间：'+member.roomName : member.isOnline?'未在自习室':'未在线'}} </small></button></div>
  <p v-if="error">{{error}}</p>
  <template v-if="chosen">
  <h3>{{chosen.nickname}}</h3><p v-if="chosen.is_private_mode&&chosen.id!==auth.user.id">隐私中，学习数据不可见。</p>
  <template v-else>
- <div><button v-for="[key,label] in [['task','任务清单'],['mistake','错题集'],['session','番茄记录'],['stats','热力与时长']]" :key="key" class="btn btn-outline btn-sm" @click="tab=key">{{label}}</button></div>
+ <div class="tab-row"><button v-for="[key,label] in [['task','任务清单'],['mistake','错题集'],['session','番茄记录'],['stats','热力与时长']]" :key="key" class="btn btn-outline btn-sm" @click="tab=key">{{label}}</button></div>
  <div v-if="tab==='stats'" class="card mt16"><p>累计已同步时长：{{Math.round(heat.reduce((sum,entry)=>sum+entry[1],0)/60)}} 分钟</p><div class="heat"><span v-for="[day,sec] in heat" :key="day" :title="`${day} ${Math.round(sec/60)}分钟`" :style="{background:sec>3600?'#56836a':'#cce3d3'}">{{day.slice(5)}}<br>{{Math.round(sec/60)}}m</span></div></div>
  <div v-for="row in visible" :key="row.id" class="card mt16">
  <strong>{{row.title||row.content||row.learningContent||row.date||'学习记录'}}</strong>
@@ -88,4 +88,4 @@ onBeforeUnmount(()=>{alive=false;generation++;records.value=[];clearInterval(int
  </div><p v-if="!visible.length&&tab!=='stats'">暂无已同步记录</p>
  </template></template></div>
 </template>
-<style scoped>.room-picker{display:flex;align-items:center;gap:10px;margin:18px 0;flex-wrap:wrap}.room-picker select{max-width:100%;min-height:42px;padding:8px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--card,#fff);color:inherit}p{font-size: 14px;line-height:1.7}button{margin:4px}.picture{width:100%;max-height:360px;object-fit:contain}.heat{display:flex;flex-wrap:wrap;gap:4px}.heat span{padding:7px;border-radius:4px;font-size: 12px}</style>
+<style scoped>.gl-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}.gl-head h2{margin:0;font-size:18px}.member-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.member-list .btn{margin:0;flex:1 1 160px;min-width:0;text-align:left}.tab-row{display:flex;flex-wrap:wrap;gap:8px}.tab-row .btn{margin:0}.room-picker{display:flex;align-items:center;gap:10px;margin:18px 0;flex-wrap:wrap}.room-picker select{max-width:100%;min-height:42px;padding:8px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--card,#fff);color:inherit}p{font-size: 14px;line-height:1.7}button{margin:4px}.picture{width:100%;max-height:360px;object-fit:contain}.heat{display:flex;flex-wrap:wrap;gap:4px}.heat span{padding:7px;border-radius:4px;font-size: 12px}</style>

@@ -1,8 +1,8 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ArrowLeft, Plus, Users, Lock, Globe2, KeyRound, Copy, ChevronRight, Check, RefreshCw,
+  ArrowLeft, Plus, Users, Lock, Globe2, KeyRound, Copy, ChevronRight, Check, RefreshCw, X,
 } from 'lucide-vue-next'
 import { roomApi, publicApi } from '../api'
 import { useToast } from '../composables/useToast'
@@ -100,6 +100,14 @@ async function copyCode(code) {
 }
 
 onMounted(load)
+function onSheetEsc(e) {
+  if (e.key === 'Escape' && sheet.value) sheet.value = null
+}
+watch(sheet, (value) => {
+  if (value) window.addEventListener('keydown', onSheetEsc)
+  else window.removeEventListener('keydown', onSheetEsc)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onSheetEsc))
 </script>
 
 <template>
@@ -167,6 +175,7 @@ onMounted(load)
 
     <div v-if="sheet" class="mask" @click.self="sheet = null">
       <div class="sheet">
+        <button type="button" class="sheet-close" aria-label="关闭" @click="sheet = null"><X :size="18" /></button>
         <template v-if="sheet === 'create'">
           <div class="sheet-title">创建{{ roomTypes.find(t => t.key === form.room_type)?.name }}</div><p class="sheet-tip">文字房看状态、聊学习；音视频房支持最多6人开麦、开摄像头。私密房只展示给已加入的成员。</p>
           <label class="sf"><span>房间类型</span><select v-model="form.room_type" @change="form.capacity=form.room_type==='av_room'?6:50"><option v-for="type in roomTypes.filter(t=>features.includes(t.key))" :key="type.key" :value="type.key">{{type.name}}</option></select></label>
@@ -269,7 +278,8 @@ onMounted(load)
 .tag-joined { background: rgba(16, 185, 129, 0.1); color: var(--green); }
 
 .mask { position: fixed; inset: 0; background: rgba(30, 27, 75, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 150; }
-.sheet { width: 100%; max-width: 520px; background: #fff; border-radius: 24px 24px 0 0; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); }
+.sheet { position: relative; width: 100%; max-width: 520px; background: #fff; border-radius: 24px 24px 0 0; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); }
+.sheet-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: none; border-radius: 9px; background: #f1f4fa; color: var(--sub); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sheet-title { font-size: 20px; font-weight: 800; text-align: center; margin-bottom: 8px; }
 .sheet-tip { font-size: 14px; color: var(--faint); text-align: center; margin: 0 0 16px; }
 .sf { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }

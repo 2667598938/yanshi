@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft, Copy, Plus, UserPlus, Megaphone, Users, Trash2, Ban, KeyRound,
@@ -49,6 +49,14 @@ watch([tab, listSearch, requestFilter, inspFilter], () => { listPage.value = 1 }
 watch(pageCount, count => { listPage.value = Math.min(listPage.value, count) })
 
 const sheet = ref(null)
+function onSheetEsc(e) {
+  if (e.key === 'Escape' && sheet.value) sheet.value = null
+}
+watch(sheet, (value) => {
+  if (value) window.addEventListener('keydown', onSheetEsc)
+  else window.removeEventListener('keydown', onSheetEsc)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onSheetEsc))
 const inviteForm = ref({ remark: '', expires_days: '', vip_days: '' })
 const memberForm = ref({ email: '', nickname: '', password: '' })
 const announcementForm = ref('')
@@ -506,6 +514,7 @@ async function toggleAnnouncement(row){
     <!-- 弹层 -->
     <div v-if="sheet" class="mask" @click.self="sheet = null">
       <div class="sheet">
+        <button type="button" class="sheet-close" aria-label="关闭" @click="sheet = null"><X :size="18" /></button>
         <template v-if="sheet === 'invite'">
           <div class="sheet-title">生成邀请码</div>
           <label class="sf"><span>备注（发给谁）</span><input v-model="inviteForm.remark" maxlength="50" placeholder="如：室友小王" /></label>
@@ -610,6 +619,11 @@ async function toggleAnnouncement(row){
 .ov-l { font-size: 12px; color: var(--faint); margin-top: 3px; }
 .tabs { display: flex; gap: 6px; background: #fff; border-radius: 12px; padding: 4px; margin-bottom: 12px; box-shadow: var(--shadow-soft); }
 .tabs button { flex: 1; border: none; background: transparent; padding: 10px 0; border-radius: 9px; font-size: 14px; color: var(--sub); cursor: pointer; }
+/* 390px 下 5 个分类一排会被挤换行：窄屏改 3+2 两行、文字不换行 */
+@media (max-width: 959px) {
+  .tabs { flex-wrap: wrap; }
+  .tabs button { flex: 1 1 28%; white-space: nowrap; }
+}
 .tabs button.on { background: var(--primary); color: #fff; font-weight: 600; }
 .invite-row, .member-row, .ann-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .invite-row:last-child, .member-row:last-child, .ann-row:last-child { border-bottom: none; }
@@ -653,7 +667,8 @@ async function toggleAnnouncement(row){
 .empty { text-align: center; color: var(--faint); font-size: 14px; padding: 20px 0; }
 
 .mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 150; }
-.sheet { width: 100%; max-width: 520px; background: #fff; border-radius: 22px 22px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); }
+.sheet { position: relative; width: 100%; max-width: 520px; background: #fff; border-radius: 22px 22px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); }
+.sheet-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: none; border-radius: 9px; background: #f1f4fa; color: var(--sub); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sheet-title { font-size: 16px; font-weight: 800; text-align: center; margin-bottom: 14px; }
 .sf { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .sf span { font-size: 14px; color: var(--sub); }

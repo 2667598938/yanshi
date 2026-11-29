@@ -162,17 +162,19 @@ function dayNum(key) {
   color: var(--faint);
 }
 .cal-cell {
-  aspect-ratio: 1 / 1;
+  /* 原 aspect-ratio: 1/1 在桌面通栏下每格约 190px 高；改固定 64px，日期顶对齐 */
+  height: 64px;
   border-radius: 9px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 2px;
+  padding-top: 7px;
   cursor: pointer;
 }
 .cal-cell.dim {
-  opacity: 0.3;
+  opacity: 0.6;
 }
 .cal-cell.active {
   outline: 2px solid var(--ink);
@@ -186,22 +188,25 @@ function dayNum(key) {
 .cal-cell.f .cal-num {
   color: var(--faint);
 }
-.cal-cell:not(.l0):not(.f) .cal-num {
-  color: #fff;
-}
 .cal-min {
   font-size: 12px;
   font-weight: 700;
+  color: var(--sub);
+}
+/* 有数据格的文字颜色按底色深浅定：浅底深字、深底白字，不再白字压浅蓝 */
+.cal-cell.l1 .cal-num,
+.cal-cell.l1 .cal-min {
+  color: #1e3a8a;
+}
+.cal-cell.l2 .cal-num,
+.cal-cell.l2 .cal-min {
+  color: #312e81;
+}
+.cal-cell.l3 .cal-num,
+.cal-cell.l3 .cal-min,
+.cal-cell.l4 .cal-num,
+.cal-cell.l4 .cal-min {
   color: #fff;
-}
-.cal-cell.l1 .cal-min,
-.cal-cell.l2 .cal-num,
-.cal-cell.l2 .cal-min {
-  color: #8a3a2c;
-}
-.cal-cell.l2 .cal-num,
-.cal-cell.l2 .cal-min {
-  color: #8a3a2c;
 }
 
 /* 周视图 */
@@ -243,18 +248,18 @@ function dayNum(key) {
   color: var(--primary);
 }
 
-/* 色阶 */
+/* 色阶：浅底配深字、深底配白字，保证文字对比度 */
 .l0 {
   background: #eef0fa;
 }
 .l1 {
-  background: #e0e7ff;
+  background: #dbeafe;
 }
 .l2 {
-  background: #c7d2fe;
+  background: #a5b4fc;
 }
 .l3 {
-  background: #8b5cf6;
+  background: #7c3aed;
 }
 .l4 {
   background: #4f46e5;
@@ -271,7 +276,7 @@ function dayNum(key) {
   align-items: center;
   gap: 4px;
   justify-content: flex-end;
-  margin-top: 12px;
+  margin-top: 8px;
   font-size: 12px;
   color: var(--faint);
 }

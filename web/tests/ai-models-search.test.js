@@ -17,6 +17,7 @@ vi.mock('../src/api', () => ({
     models: vi.fn(),
     deleteKey: vi.fn(),
     saveKey: vi.fn(),
+    preferences: vi.fn(),
   },
 }))
 

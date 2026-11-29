@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ChevronLeft, Plus, Pencil, Archive, RotateCcw, Check, ArchiveRestore,
+  ChevronLeft, ChevronRight, Plus, Pencil, Archive, RotateCcw, Check, ArchiveRestore,
 } from 'lucide-vue-next'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import { useSubjectsStore } from '../stores/subjects'
@@ -106,6 +106,13 @@ async function setArchived(s, archived) {
       <Plus :size="18" />新增科目
     </button>
     <div class="tip">内置 {{ DEFAULT_SUBJECTS.length }} 科也可以改名、换色；归档只是隐藏，不会删除历史记录。</div>
+
+    <div class="card mt16 label-link-card">
+      <button type="button" class="label-link" @click="router.push('/error-types')">
+        <span class="label-link-main"><strong>错误类型管理</strong><small>与科目共用一套标签：科目管专注与任务分类，错题类型管错题归因</small></span>
+        <ChevronRight :size="17" />
+      </button>
+    </div>
   </div>
 
   <!-- 编辑弹层 -->
@@ -215,6 +222,23 @@ async function setArchived(s, archived) {
   margin-top: 12px;
   padding: 0 4px;
 }
+.label-link-card { padding: 4px 16px; }
+.label-link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ink);
+  text-align: left;
+}
+.label-link-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.label-link-main strong { font-size: 14px; }
+.label-link-main small { font-size: 12px; color: var(--faint); line-height: 1.6; }
+.label-link > svg { color: var(--faint); flex-shrink: 0; }
 .f-label {
   font-size: 14px;
   font-weight: 700;

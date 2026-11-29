@@ -19,6 +19,7 @@ export const routes = [
   { path: '/rooms', name: 'rooms', component: () => import('../views/RoomsView.vue'), meta: { title: '一起学', requiresAuth: true } },
   { path: '/rooms/:id', name: 'room-detail', component: () => import('../views/RoomView.vue'), meta: { title: '一起学', requiresAuth: true } },
   { path: '/ai', name: 'ai', component: () => import('../views/AiView.vue'), meta: { title: 'AI', requiresAuth: true } },
+  { path: '/me/together', redirect: '/me/group' },
   { path: '/me/:category(learning|content|account|group|data)', name: 'settings-category', component: () => import('../views/SettingsCategoryView.vue'), meta: { title: '我的设置', requiresAuth:true, hideTabbar:true } },
   { path: '/me', name: 'me', component: () => import('../views/MeView.vue'), meta: { title: '我的', requiresAuth: true } },
 

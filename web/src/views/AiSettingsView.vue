@@ -70,10 +70,7 @@ function applyModelCapabilities() {
 }
 
 async function saveContext() {
-  try {
-    await aiApi.preferences({ context_turns: Number(contextTurns.value) })
-    toast('上下文轮数已保存')
-  } catch (e) { toast(e.message) }
+  await aiApi.preferences({ context_turns: Math.min(50, Math.max(0, Number(contextTurns.value) || 0)) })
 }
 
 const isVip = computed(() => auth.isVip)
@@ -163,13 +160,18 @@ async function fetchModels() {
 
 async function save() {
   if (saving.value || deleting.value) return
-  if (!apiKey.value.trim() && !canReuseKey.value) return toast('请填写当前服务商的 API Key')
-  if (!baseUrl.value.trim()) return toast('请填写服务商地址')
-  if (!model.value.trim()) return toast('请选择或填写模型名')
   saving.value = true
   catalogGeneration++
   fetching.value = false
   try {
+    // 只有一个保存按钮：上下文轮数与 Key 一起保存。
+    if (usage.value) await saveContext()
+    if (!apiKey.value.trim() && !canReuseKey.value) {
+      toast('上下文轮数已保存；如需配置 Key，请填写 API Key 并选择模型')
+      return
+    }
+    if (!baseUrl.value.trim()) return toast('请填写服务商地址')
+    if (!model.value.trim()) return toast('请选择或填写模型名')
     status.value = await aiApi.saveKey({
       provider: provider.value,
       base_url: baseUrl.value.trim(),
@@ -243,7 +245,7 @@ onMounted(load)
           <div class="field-hint">服务商已报告的 Token：输入 {{ usage.prompt_tokens }} / 输出 {{ usage.completion_tokens }}（不含未报告用量）。</div>
           <label class="field-label">携带历史对话轮数（0–50）</label>
           <input v-model.number="contextTurns" class="input" type="number" min="0" max="50" />
-          <button class="btn btn-outline mt8" @click="saveContext">保存上下文设置</button>
+          <div class="field-hint">上下文轮数与下方 Key 一起保存，只有一个保存按钮。</div>
         </div>
         <div class="card status-card">
           <div class="status-head">

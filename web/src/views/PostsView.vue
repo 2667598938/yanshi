@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ArrowLeft, Plus, MessageCircle, ChevronRight, Sparkles, Check,
+  ArrowLeft, Plus, MessageCircle, ChevronRight, Sparkles, Check, X,
 } from 'lucide-vue-next'
 import { postApi } from '../api'
 import { fmtShort } from '../utils/time'
@@ -83,8 +83,15 @@ async function onSynced() {
 onMounted(() => {
   load()
   window.addEventListener(SYNCED_EVENT, onSynced)
+  window.addEventListener('keydown', onSheetEsc)
 })
-onUnmounted(() => window.removeEventListener(SYNCED_EVENT, onSynced))
+onUnmounted(() => {
+  window.removeEventListener(SYNCED_EVENT, onSynced)
+  window.removeEventListener('keydown', onSheetEsc)
+})
+function onSheetEsc(e) {
+  if (e.key === 'Escape' && showCompose.value) showCompose.value = false
+}
 </script>
 
 <template>
@@ -145,6 +152,7 @@ onUnmounted(() => window.removeEventListener(SYNCED_EVENT, onSynced))
 
     <div v-if="showCompose" class="mask" @click.self="showCompose = false">
       <div class="sheet">
+        <button type="button" class="sheet-close" aria-label="关闭发动态" @click="showCompose = false"><X :size="18" /></button>
         <div class="sheet-title">发动态</div>
         <textarea
           v-model="draft"
@@ -195,7 +203,8 @@ onUnmounted(() => window.removeEventListener(SYNCED_EVENT, onSynced))
 .p-foot span { display: inline-flex; align-items: center; gap: 3px; }
 .p-mine { color: var(--primary); }
 .mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 150; }
-.sheet { width: 100%; max-width: 520px; background: #fff; border-radius: 22px 22px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); }
+.sheet { position: relative; width: 100%; max-width: 520px; background: #fff; border-radius: 22px 22px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); }
+.sheet-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: none; border-radius: 9px; background: #f1f4fa; color: var(--sub); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sheet-title { font-size: 16px; font-weight: 800; text-align: center; margin-bottom: 12px; }
 .ta { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14px; font-family: inherit; background: #fafbfe; resize: vertical; outline: none; }
 .ta:focus { border-color: var(--primary); }

@@ -97,8 +97,15 @@ async function withdraw(row) {
 onMounted(async () => {
   await load()
   timer = setInterval(next, 4500)
+  window.addEventListener('keydown', onSheetEsc)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  window.removeEventListener('keydown', onSheetEsc)
+})
+function onSheetEsc(e) {
+  if (e.key === 'Escape' && showSubmit.value) showSubmit.value = false
+}
 </script>
 
 <template>
@@ -159,6 +166,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
     <div v-if="showSubmit" class="mask" @click.self="showSubmit = false">
       <div class="sheet">
+        <button type="button" class="sheet-close" aria-label="关闭投稿" @click="showSubmit = false"><X :size="18" /></button>
         <div class="sheet-title">投稿到励志区</div>
         <textarea
           v-model="draft"
@@ -215,7 +223,8 @@ onBeforeUnmount(() => clearInterval(timer))
 .status.wait { background: #fff3df; color: var(--accent-deep); }
 .mine-withdraw { border: 1px solid var(--line); background: #fff; color: var(--sub); border-radius: 8px; font-size: 12px; padding: 3px 8px; cursor: pointer; flex-shrink: 0; align-self: center; }
 .mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 150; }
-.sheet { width: 100%; max-width: 520px; background: #fff; border-radius: 22px 22px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); }
+.sheet { position: relative; width: 100%; max-width: 520px; background: #fff; border-radius: 22px 22px 0 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); }
+.sheet-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: none; border-radius: 9px; background: #f1f4fa; color: var(--sub); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .sheet-title { font-size: 16px; font-weight: 800; text-align: center; margin-bottom: 12px; }
 .ta { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14px; font-family: inherit; background: #fafbfe; resize: vertical; outline: none; }
 .ta:focus { border-color: var(--primary); }

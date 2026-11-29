@@ -136,7 +136,7 @@ onMounted(load)
       <div v-else class="res-list">
         <button v-for="r in rows" :key="r.id" class="res-card" @click="open(r)">
           <div class="res-top">
-            <span class="res-title">{{ r.title }}</span><span v-if="r.review_status!=='approved'">{{r.review_status==='pending'?'待审核':'已驳回'}}</span>
+            <span class="res-title">{{ r.title }}</span><span v-if="r.review_status!=='approved'" class="res-review" :class="{ rejected: r.review_status === 'rejected' }">{{r.review_status==='pending'?'待审核':'已驳回'}}</span>
             <span v-if="r.is_premium" class="res-premium">精品</span>
             <span v-if="r.category" class="res-cat">{{ r.category }}</span>
           </div>
@@ -232,8 +232,10 @@ onMounted(load)
   cursor: pointer;
   color: var(--ink);
 }
-.res-top { display: flex; align-items: center; gap: 8px; }
-.res-title { flex: 1; font-size: 14px; font-weight: 700; }
+.res-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.res-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
+.res-review { flex-shrink: 0; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fff3df; color: #b45309; }
+.res-review.rejected { background: #fdecec; color: var(--red); }
 .res-cat { font-size: 12px; font-weight: 700; color: var(--primary); background: #eef4fb; padding: 2px 8px; border-radius: 999px; }
 .res-premium { font-size: 12px; font-weight: 700; color: #b45309; background: #fff3df; padding: 2px 8px; border-radius: 999px; }
 .res-premium-hint { font-size: 12px; color: var(--tomato-deep); margin-top: 6px; }
@@ -249,7 +251,7 @@ onMounted(load)
   color: var(--faint);
   font-size: 12px;
 }
-.res-url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .res-ext { color: var(--primary); font-weight: 700; flex-shrink: 0; }
 .res-mask { color: var(--tomato-deep); font-weight: 600; flex-shrink: 0; }
 .res-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--faint); }

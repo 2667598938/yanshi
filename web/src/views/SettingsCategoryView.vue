@@ -1,12 +1,12 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
-  ChevronRight, Pencil, Target, Clock3, Bell, NotebookPen,
-  Sparkles, Trash2, Info, Check, ListChecks, Download, Camera,
+  ChevronRight, Target, Clock3, Bell, NotebookPen,
+  Sparkles, Trash2, Info, Check, ListChecks, Download,
   LogOut, ShieldCheck, FileText, BookMarked, Crown, ClipboardCheck, Shapes,
-  BookOpen, Star, MessagesSquare, MessageSquare, School, RefreshCw, EyeOff,
-  HardDrive, Archive,
+  BookOpen, Star, MessagesSquare, MessageSquare, KeyRound, RefreshCw, EyeOff,
+  HardDrive,
 } from 'lucide-vue-next'
 import { useTimerStore } from '../stores/timer'
 import { useAppStore } from '../stores/app'
@@ -155,9 +155,37 @@ const goals = [
   { min: 480, label: '8 小时' },
   { min: 600, label: '10 小时' },
 ]
+// 弹幕开关统一用当前态文案（已开启/已关闭），不用“开启/关闭”这种动作词，
+// 与梦校墙/首页按钮的动作式文案区分开，避免用户分不清当前是开是关。
+const bulletStateText = computed(() => learningSettings.value.bulletEnabled ? '已开启' : '已关闭')
+// 每日目标弹窗：可见 ×、Esc 关闭、自定义分钟数。
+const customGoalMin = ref('')
+// 选校弹窗：搜索 + 点格只选中、“确认更换”才生效 + ×/Esc/遮罩关闭。
+const schoolSearch = ref('')
+const schoolDraft = ref('')
+const filteredSchoolChoices = computed(() => {
+  const q = schoolSearch.value.trim().toLowerCase()
+  if (!q) return schoolChoices.value
+  return schoolChoices.value.filter((s) =>
+    [s.name, s.short, s.city, s.key].some((v) => String(v || '').toLowerCase().includes(q)))
+})
+function onGoalKey(e) {
+  if (e.key === 'Escape' && (sheetType.value === 'goal' || sheetType.value === 'school')) close()
+}
+onMounted(() => window.addEventListener('keydown', onGoalKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onGoalKey))
+async function saveCustomGoal() {
+  const min = Number(customGoalMin.value)
+  if (!Number.isInteger(min) || min < 30 || min > 720) return toast('自定义目标为 30–720 分钟')
+  await pickGoal(min)
+}
 
 function open(type) {
   if (type === 'clear') deleteCloudRecords.value = false
+  if (type === 'school') {
+    schoolDraft.value = auth.user?.target_school || app.dreamSchool || ''
+    schoolSearch.value = ''
+  }
   if (type === 'nickname' || type === 'profile') {
     nickDraft.value = auth.user?.nickname || app.nickname
     signatureDraft.value = auth.user?.signature || ''
@@ -193,7 +221,11 @@ async function saveProfile() {
   }
 }
 
-async function pickSchool(key) {
+// 点格只选中，不生效；点“确认更换”才保存。
+async function confirmSchool() {
+  const key = schoolDraft.value
+  const current = auth.user?.target_school || app.dreamSchool
+  if (!key || key === current) { close(); return }
   if (savingSheet.value) return
   savingSheet.value = true
   try {
@@ -372,14 +404,10 @@ onMounted(() => {
       <!-- 个人卡 -->
       <ProfileCard v-if="category === 'account'" @edit="open('profile')" />
 
-      <section v-if="category === 'learning'" class="group"><div class="card menu">
-<button class="row" role="switch" :aria-checked="learningSettings.value.bulletEnabled" @click="toggleBullets"><span class="row-ic c-gold"><Sparkles :size="18" /></span><span class="row-label">梦校励志弹幕</span><span class="row-val">{{ learningSettings.value.bulletEnabled ? '开启' : '关闭' }}</span></button>
-<button type="button" class="row" @click="router.push('/subjects')">
-            <span class="row-ic c-purple"><BookMarked :size="18" /></span>
-            <span class="row-label">科目管理</span>
-            <span class="row-val">自定义 / 归档</span>
-            <ChevronRight :size="17" class="row-arrow" />
-          </button>
+      <section v-if="category === 'learning'" class="group">
+        <div class="group-title">专注计时</div>
+        <p class="group-help">三项共同决定番茄计时：每日目标、专注/休息时长、到点提醒。</p>
+        <div class="card menu">
 <button type="button" class="row" @click="open('goal')">
             <span class="row-ic c-orange"><Clock3 :size="18" /></span>
             <span class="row-label">每日专注目标</span>
@@ -388,7 +416,8 @@ onMounted(() => {
           </button>
 <button type="button" class="row" @click="router.push('/settings/learning')">
             <span class="row-ic c-orange"><Clock3 :size="18" /></span>
-            <span class="row-label">专注与休息设置</span><ChevronRight :size="17" class="row-arrow" />
+            <span class="row-label">专注与休息设置</span><span class="row-val">{{ learningSettings.value.focusMin }} / {{ learningSettings.value.shortBreakMin }} / {{ learningSettings.value.longBreakMin }} 分钟 · 每 {{ learningSettings.value.longBreakEvery }} 次长休息</span>
+            <ChevronRight :size="17" class="row-arrow" />
           </button>
 <button type="button" class="row" role="switch" :disabled="notifyBusy" :aria-checked="app.notifyEnabled" @click="toggleNotify">
             <span class="row-ic c-purple"><Bell :size="18" /></span>
@@ -396,15 +425,26 @@ onMounted(() => {
             <span class="switch" :class="{ on: app.notifyEnabled }"><span class="knob"></span></span>
           </button>
 </div></section>
-      <section v-if="category === 'content'" class="group"><div class="card menu">
-<button type="button" class="row" @click="open('school')">
-            <span class="row-ic c-blue"><Target :size="18" /></span>
-            <span class="row-label">我的梦校</span>
-            <span class="row-val">{{ school.short }}</span>
+      <section v-if="category === 'learning'" class="group">
+        <div class="group-title">标签体系</div>
+        <p class="group-help">科目与错题类型是一套标签：科目管专注与任务分类，错题类型管错题归因。</p>
+        <div class="card menu">
+<button type="button" class="row" @click="router.push('/subjects')">
+            <span class="row-ic c-purple"><BookMarked :size="18" /></span>
+            <span class="row-label">科目管理</span>
+            <span class="row-val">自定义 / 归档</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
-<button class="row" @click="router.push('/schools/manage')"><span class="row-ic c-purple"><School :size="18" /></span><span class="row-label">梦校管理</span><span class="row-val">新增 / 相册 / 排序</span><ChevronRight :size="17" class="row-arrow" /></button>
-<button class="row" @click="router.push('/settings/time-nodes')"><span class="row-ic c-blue"><Clock3 :size="18" /></span><span class="row-label">时间节点与专属寄语</span><ChevronRight :size="17" class="row-arrow" /></button>
+<button type="button" class="row" @click="router.push('/error-types')">
+            <span class="row-ic c-purple"><Shapes :size="18" /></span>
+            <span class="row-label">错误类型管理</span>
+            <span class="row-val">自定义 / 增删改</span>
+            <ChevronRight :size="17" class="row-arrow" />
+          </button>
+</div></section>
+      <section v-if="category === 'content'" class="group">
+        <div class="group-title">学习内容</div>
+        <div class="card menu">
 <button type="button" class="row" @click="router.push('/tasks')">
             <span class="row-ic c-blue"><ListChecks :size="18" /></span>
             <span class="row-label">任务清单</span>
@@ -417,12 +457,6 @@ onMounted(() => {
             <span class="row-val">艾宾浩斯复习</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
-<button type="button" class="row" @click="router.push('/error-types')">
-            <span class="row-ic c-purple"><Shapes :size="18" /></span>
-            <span class="row-label">错误类型管理</span>
-            <span class="row-val">自定义 / 增删改</span>
-            <ChevronRight :size="17" class="row-arrow" />
-          </button>
 <button type="button" class="row" @click="router.push('/resources')">
             <span class="row-ic c-blue"><BookOpen :size="18" /></span>
             <span class="row-label">资料库</span>
@@ -432,6 +466,7 @@ onMounted(() => {
 <button type="button" class="row" @click="router.push('/resources?tab=fav')">
             <span class="row-ic c-gold"><Star :size="18" /></span>
             <span class="row-label">我的收藏</span>
+            <span class="row-val">资料库里收藏的内容</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
 <button type="button" class="row" @click="router.push('/posts')">
@@ -446,20 +481,40 @@ onMounted(() => {
             <span class="row-val">投稿轮播</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
-<button type="button" class="row" @click="router.push('/dream-wall')">
-            <span class="row-ic c-purple"><School :size="18" /></span>
-            <span class="row-label">梦校墙</span>
-            <span class="row-val">自定义院校 / 多图相册</span>
+</div></section>
+      <section v-if="category === 'content'" class="group">
+        <div class="group-title">我的寄语</div>
+        <p class="group-help">弹幕开关与专属寄语只在这里写：开关控制首页与梦校墙是否轮播你的寄语；校训在梦校管理里随梦校改，签名在“编辑个人资料”里改。</p>
+        <div class="card menu">
+<button class="row" role="switch" :aria-checked="learningSettings.value.bulletEnabled" @click="toggleBullets"><span class="row-ic c-gold"><Sparkles :size="18" /></span><span class="row-label">梦校励志弹幕</span><span class="row-val">{{ bulletStateText }}</span><span class="switch" :class="{ on: learningSettings.value.bulletEnabled }"><span class="knob"></span></span></button>
+<button class="row" @click="router.push('/settings/time-nodes')"><span class="row-ic c-blue"><Clock3 :size="18" /></span><span class="row-label">时间节点与专属寄语</span><ChevronRight :size="17" class="row-arrow" /></button>
+</div></section>
+      <section v-if="category === 'content'" class="group">
+        <div class="group-title">梦校</div>
+        <p class="group-help">选校、管理与梦校墙都从这一个入口进。</p>
+        <div class="card menu">
+<button type="button" class="row" @click="open('school')">
+            <span class="row-ic c-blue"><Target :size="18" /></span>
+            <span class="row-label">我的梦校</span>
+            <span class="row-val">{{ school.short }} · 选校 / 管理 / 梦校墙</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
 </div></section>
-      <section v-if="category === 'account'" class="group"><div class="card menu">
-<button class="row" @click="open('profile')"><span class="row-label">编辑个人资料</span><ChevronRight :size="17"/></button>
+      <section v-if="category === 'account'" class="group">
+        <div class="group-title">AI</div>
+        <p class="group-help">聊天、密钥与用量都在这一处：用量与权限见 AI 设置。</p>
+        <div class="card menu">
 <button type="button" class="row" @click="router.push('/ai')">
             <span class="row-ic c-ink"><Sparkles :size="18" /></span>
             <span class="row-label">AI 助教</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
+<button class="row" @click="router.push('/ai/settings')"><span class="row-ic c-ink"><KeyRound :size="18" /></span><span class="row-label">AI 设置与本人密钥</span><span class="row-val">密钥 · 用量 · 权限</span><ChevronRight :size="17"/></button>
+</div></section>
+      <section v-if="category === 'account'" class="group">
+        <div class="group-title">账号与会员</div>
+        <p class="group-help">个人资料只在上方名片卡上改，这里不再另设入口。</p>
+        <div class="card menu">
 <button type="button" class="row" @click="router.push('/messages')">
             <span class="row-ic c-purple"><MessagesSquare :size="18" /></span>
             <span class="row-label">消息中心</span>
@@ -494,19 +549,33 @@ onMounted(() => {
             <span class="row-val">邀请码 / 成员 / 公告</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
-<button class="row" @click="router.push('/ai/settings')"><span class="row-label">AI 设置与本人密钥</span><ChevronRight :size="17"/></button>
 </div></section>
-      <section v-if="category === 'group'" class="group"><div class="card menu">
-<button class="row" @click="router.push('/rooms')"><span class="row-label">进入一起学</span><ChevronRight :size="17"/></button>
-<button class="row" @click="router.push('/rooms')"><span class="row-ic c-blue"><ClipboardCheck :size="18" /></span><span class="row-label">房间与共享确认</span><ChevronRight :size="17" class="row-arrow" /></button>
+      <section v-if="category === 'group'" class="group">
+        <div class="group-title">一起学</div>
+        <div class="card menu">
+<button class="row" @click="router.push('/rooms')"><span class="row-ic c-blue"><ClipboardCheck :size="18" /></span><span class="row-label">进入一起学</span><span class="row-val">房间与共享确认</span><ChevronRight :size="17" class="row-arrow" /></button>
+</div></section>
+      <section v-if="category === 'group'" class="group">
+        <div class="group-title">隐私与共享</div>
+        <p class="group-help">隐私模式、房间共享与隐私政策都在这一处。</p>
+        <div class="card menu">
 <button type="button" class="row" role="switch" :aria-checked="!!auth.user?.is_private_mode" @click="togglePrivacy">
             <span class="row-ic c-purple"><EyeOff :size="18" /></span>
             <span class="row-label">一起学隐私模式</span>
             <span class="row-val">一键停止全部学习数据共享</span>
             <span class="switch" :class="{ on: auth.user?.is_private_mode }"><span class="knob"></span></span>
           </button>
+<button type="button" class="row" @click="openLegal('privacy')">
+            <span class="row-ic c-blue"><FileText :size="18" /></span>
+            <span class="row-label">隐私政策</span>
+            <span class="row-val">哪些数据会共享</span>
+            <ChevronRight :size="17" class="row-arrow" />
+          </button>
 </div></section>
-      <section v-if="category === 'data'" class="group"><div class="card menu">
+      <section v-if="category === 'data'" class="group">
+        <div class="group-title">同步与备份</div>
+        <p class="group-help">同步让多设备数据保持一致，备份是把整份个人学习数据导出为 JSON 文件带走或恢复；两者互补。</p>
+        <div class="card menu">
 <button type="button" class="row" @click="manualSync">
             <span class="row-ic c-blue"><RefreshCw :size="18" /></span>
             <span class="row-label">立即同步</span>
@@ -518,10 +587,8 @@ onMounted(() => {
             <span class="row-label">导出个人学习备份（JSON）</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
-<button type="button" class="row" @click="open('backup-scope')">
-            <span class="row-ic c-blue"><Archive :size="18" /></span>
-            <span class="row-label">个人学习备份包含什么</span>
-            <ChevronRight :size="17" class="row-arrow" />
+<button type="button" class="row" @click="backupInput?.click()">
+            <span class="row-ic c-blue"><Download :size="18" /></span><span class="row-label">从备份恢复</span><ChevronRight :size="17" class="row-arrow" />
           </button>
 <button type="button" class="row" @click="openStorage">
             <span class="row-ic c-purple"><HardDrive :size="18" /></span>
@@ -529,17 +596,15 @@ onMounted(() => {
             <span class="row-val">查看配额 / 安全回收</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
-<button type="button" class="row" @click="backupInput?.click()">
-            <span class="row-ic c-blue"><Download :size="18" /></span><span class="row-label">从备份恢复</span><ChevronRight :size="17" class="row-arrow" />
-          </button>
+</div>
+        <button type="button" class="group-link" @click="open('backup-scope')">个人学习备份包含什么？</button>
+      </section>
+      <section v-if="category === 'data'" class="group">
+        <div class="group-title">协议与关于</div>
+        <div class="card menu">
 <button type="button" class="row" @click="openLegal('terms')">
             <span class="row-ic c-blue"><FileText :size="18" /></span>
             <span class="row-label">用户协议</span>
-            <ChevronRight :size="17" class="row-arrow" />
-          </button>
-<button type="button" class="row" @click="openLegal('privacy')">
-            <span class="row-ic c-blue"><FileText :size="18" /></span>
-            <span class="row-label">隐私政策</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
 <button type="button" class="row" @click="openLegal('disclaimer')">
@@ -552,6 +617,11 @@ onMounted(() => {
             <span class="row-label">关于研时</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
+</div></section>
+      <section v-if="category === 'data'" class="group danger-zone">
+        <div class="group-title danger-title">危险区</div>
+        <p class="group-help">以下操作不可撤销，操作前请先导出备份。</p>
+        <div class="card menu">
 <button type="button" class="row danger" @click="open('clear')">
             <span class="row-ic c-gray"><Trash2 :size="18" /></span>
             <span class="row-label">清空本地记录</span>
@@ -597,25 +667,42 @@ onMounted(() => {
         </template>
 
         <template v-else-if="sheetType === 'school'">
-          <div class="sheet-title">选择我的梦校</div><button class="btn btn-outline" @click="close();router.push('/schools/manage')">新增与管理梦校</button>
+          <div class="sheet-head"><div class="sheet-title">选择我的梦校</div><button type="button" class="sheet-close" aria-label="关闭" @click="close">×</button></div>
+          <p class="sheet-sub">选校、管理与梦校墙都从这里进。点一所学校只选中，点“确认更换”才生效。</p>
+          <div class="sheet-actions"><button class="btn btn-outline" @click="close();router.push('/schools/manage')">新增与管理梦校</button><button class="btn btn-outline" @click="close();router.push('/dream-wall')">打开梦校墙</button></div>
+          <input v-model="schoolSearch" class="input school-search" type="search" placeholder="搜索学校全名、简称或城市，如 复旦 / 上海" aria-label="搜索梦校" />
           <div class="school-grid">
-            <div v-for="s in schoolChoices" :key="s.key" class="school-cell"
-              :class="{ on: s.key === (auth.user?.target_school || app.dreamSchool) }" @click="pickSchool(s.key)">
-              <BlobImage :src="s.logo" :alt="s.short" />
-              <span>{{ s.short }}</span>
-              <i v-if="s.key === (auth.user?.target_school || app.dreamSchool)" class="tick"><Check :size="11" :stroke-width="3" /></i>
-            </div>
+            <button v-for="s in filteredSchoolChoices" :key="s.key" type="button" class="school-cell"
+              :class="{ on: s.key === schoolDraft }" :aria-pressed="s.key === schoolDraft" @click="schoolDraft = s.key">
+              <BlobImage :src="s.logo" :alt="s.name" />
+              <span class="school-name">{{ s.name }}</span>
+              <span class="school-city">{{ s.city }}</span>
+              <i v-if="s.key === schoolDraft" class="tick"><Check :size="11" :stroke-width="3" /></i>
+            </button>
           </div>
+          <p v-if="!filteredSchoolChoices.length" class="sheet-sub">没有匹配的学校，换个关键词试试。</p>
+          <button class="btn btn-primary btn-block mt16" :disabled="savingSheet || !schoolDraft || schoolDraft === (auth.user?.target_school || app.dreamSchool)" @click="confirmSchool">
+            {{ savingSheet ? '保存中…' : '确认更换' }}
+          </button>
+          <button class="btn btn-ghost btn-block mt8" @click="close">取消</button>
         </template>
 
         <template v-else-if="sheetType === 'goal'">
-          <div class="sheet-title">每日专注目标</div>
+          <div class="sheet-head"><div class="sheet-title">每日专注目标</div><button type="button" class="sheet-close" aria-label="关闭" @click="close">×</button></div>
           <div class="goal-list">
             <button v-for="g in goals" :key="g.min" class="goal-opt"
               :class="{ on: g.min === (auth.user?.daily_goal_min || app.dailyGoalMin) }" @click="pickGoal(g.min)">
               <span class="tnum">{{ g.label }}</span>
               <Check v-if="g.min === (auth.user?.daily_goal_min || app.dailyGoalMin)" :size="16" />
             </button>
+          </div>
+          <div class="goal-custom">
+            <label class="goal-custom-label" for="custom-goal-min">自定义（分钟）</label>
+            <div class="goal-custom-row">
+              <input id="custom-goal-min" v-model="customGoalMin" class="input" type="number" min="30" max="720" step="30" inputmode="numeric" placeholder="如 360" @keyup.enter="saveCustomGoal" />
+              <button type="button" class="btn btn-outline" @click="saveCustomGoal">设为目标</button>
+            </div>
+            <p class="goal-custom-hint">30–720 分钟，按 Esc 或点右上角 × 关闭。</p>
           </div>
         </template>
 
@@ -837,4 +924,28 @@ button.row{width:100%;background:transparent;border:0;text-align:left;font:inher
 button.row:not(:last-child){border-bottom:1px solid var(--line)}
 .switch{flex-shrink:0}
 button.row:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;border-radius:8px}
+.sheet-head{position:relative;display:flex;align-items:center;justify-content:center}
+.sheet-head .sheet-title{flex:1}
+.sheet-close{position:absolute;right:0;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--sub);font-size:20px;line-height:1;cursor:pointer}
+.sheet-close:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.sheet-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.goal-custom{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.goal-custom-label{display:block;font-size:14px;font-weight:700;color:var(--ink);margin-bottom:8px}
+.goal-custom-row{display:flex;gap:8px}
+.goal-custom-row .input{flex:1;min-width:0}
+.goal-custom-hint{font-size:12px;color:var(--faint);margin:8px 0 0;line-height:1.6}
+.group-link{display:block;margin:10px 4px 0;padding:0;border:0;background:transparent;color:var(--primary);font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.group-link:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
+.danger-zone .menu{border:1px solid rgba(220,38,38,.25)}
+.danger-title{color:var(--red)}
+.school-search{margin-top:12px;width:100%;box-sizing:border-box}
+button.school-cell{font:inherit;color:inherit;background:#fff}
+.school-cell .school-name{display:block;font-size:14px;font-weight:600;margin-top:8px;line-height:1.4}
+.school-cell .school-city{display:block;font-size:12px;font-weight:400;color:var(--faint);margin-top:2px}
+@media (max-width: 390px){
+  .row-val{max-width:44%}
+  .sheet-actions .btn{flex:1}
+  .goal-custom-row{flex-direction:column}
+  .goal-custom-row .btn{width:100%}
+}
 </style>

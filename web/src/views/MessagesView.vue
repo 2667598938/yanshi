@@ -1,8 +1,8 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ArrowLeft, Bell, Crown, ClipboardCheck, FileWarning, CheckCheck, ChevronRight,
+  ArrowLeft, Bell, Crown, ClipboardCheck, FileWarning, CheckCheck, ChevronRight, X,
 } from 'lucide-vue-next'
 import { messageApi } from '../api'
 import { fmtShort, fmtDateTime } from '../utils/time'
@@ -92,7 +92,14 @@ function goLink() {
   router.push(link)
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener('keydown', onSheetEsc)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onSheetEsc))
+function onSheetEsc(e) {
+  if (e.key === 'Escape' && detail.value) detail.value = null
+}
 </script>
 
 <template>
@@ -129,6 +136,7 @@ onMounted(load)
 
     <div v-if="detail" class="mask" @click.self="detail = null">
       <div class="sheet">
+        <button type="button" class="sheet-close" aria-label="关闭消息详情" @click="detail = null"><X :size="18" /></button>
         <div class="detail-kind">{{ detail.kind === 'apply' ? '功能申请' : detail.kind === 'vip' ? '会员通知' : detail.kind === 'content' ? '内容通知' : '系统消息' }}</div>
         <div class="detail-title">{{ detail.title }}</div>
         <div class="detail-time">{{ fmtTime(detail.created_at) }}</div>
@@ -217,12 +225,14 @@ onMounted(load)
 }
 .mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 150; }
 .sheet {
+  position: relative;
   width: 100%;
   max-width: 520px;
   background: #fff;
   border-radius: 22px 22px 0 0;
   padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
 }
+.sheet-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: none; border-radius: 9px; background: #f1f4fa; color: var(--sub); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .detail-kind { font-size: 12px; color: var(--faint); }
 .detail-title { font-size: 16px; font-weight: 800; margin-top: 4px; }
 .detail-time { font-size: 12px; color: var(--faint); margin-top: 4px; }

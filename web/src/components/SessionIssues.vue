@@ -1,5 +1,5 @@
 <script setup>
-import {ref,computed,watch,onBeforeUnmount} from 'vue'
+import {ref,computed,watch,onMounted,onBeforeUnmount} from 'vue'
 import {useAuthStore} from '../stores/auth'
 import {timerApi,syncApi} from '../api'
 import {syncNow,waitForSync} from '../sync/engine'
@@ -30,7 +30,9 @@ async function load(){
 }
 watch(()=>auth.user?.id,()=>{generation++;groups.value=[];invalid.value=[];abandoned.value=[];hidden.value=false;load()},{immediate:true})
 const interval=setInterval(load,15000)
-onBeforeUnmount(()=>{alive=false;generation++;clearInterval(interval)})
+function onEsc(e){if(e.key==='Escape'&&!hidden.value)hidden.value=true}
+onMounted(()=>window.addEventListener('keydown',onEsc))
+onBeforeUnmount(()=>{alive=false;generation++;clearInterval(interval);window.removeEventListener('keydown',onEsc)})
 function fmt(ms){return new Date(ms).toLocaleString()}
 async function resolve(){
  if(!group.value||busy.value||!selectionValid.value||!abandonedCount.value)return
@@ -51,6 +53,7 @@ async function discard(row){
 <template>
  <button v-if="hidden&&(groups.length||invalid.length)" class="issues-tip" @click="hidden=false">有计时冲突待处理，不计入统计</button>
  <div v-if="!hidden&&(groups.length||invalid.length)" class="session-mask"><section class="session-sheet" role="dialog" aria-modal="true" aria-label="计时记录冲突处理">
+ <button type="button" class="sheet-close" aria-label="稍后处理" @click="hidden=true">×</button>
  <h3>计时记录需要处理</h3><p>原记录已保留，冲突与无效记录不计入时长或番茄数。不会自动合并、删除或重复累加。</p>
  <template v-if="group"><h4>重叠时段 · {{groups.length}}组</h4>
  <p class="keep-hint">{{selectionHint}}</p>
@@ -60,4 +63,4 @@ async function discard(row){
  <p v-if="error">{{error}}</p><button class="btn btn-outline" :disabled="busy" @click="hidden=true">稍后处理</button>
  </section></div>
 </template>
-<style scoped>.session-mask{position:fixed;inset:0;z-index:240;background:#0006;display:flex;align-items:flex-end;justify-content:center}.session-sheet{background:white;padding:20px;border-radius:18px 18px 0 0;max-width:720px;width:100%;max-height:80vh;overflow:auto}label{display:block;padding:12px 0;font-size: 14px}p{font-size: 14px;line-height:1.7}.keep-hint{color:#607488}.actions{position:sticky;bottom:0;background:white;padding:12px 0}.issues-tip{position:fixed;bottom:100px;right:12px;z-index:100;padding:10px;border-radius:8px}</style>
+<style scoped>.session-mask{position:fixed;inset:0;z-index:240;background:#0006;display:flex;align-items:flex-end;justify-content:center}.session-sheet{position:relative;background:white;padding:20px;border-radius:18px 18px 0 0;max-width:720px;width:100%;max-height:80vh;overflow:auto}.sheet-close{position:absolute;top:12px;right:12px;width:32px;height:32px;border:none;border-radius:9px;background:#f1f4fa;color:var(--sub);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;line-height:1}label{display:block;padding:12px 0;font-size: 14px}p{font-size: 14px;line-height:1.7}.keep-hint{color:#607488}.actions{position:sticky;bottom:0;background:white;padding:12px 0}.issues-tip{position:fixed;bottom:100px;right:12px;z-index:100;padding:10px;border-radius:8px}</style>
