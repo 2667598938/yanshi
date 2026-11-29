@@ -4,7 +4,7 @@ import { validateLearningSettings } from '../stores/learningSettings'
 
 const TABLES = ['subjects', 'sessions', 'tasks', 'mistakes', 'timeNodes']
 const PROFILE_FIELDS = new Set(['nickname', 'target_school', 'signature', 'figure_id',
-  'daily_goal_min', 'exam_date', 'notify_enabled', 'privacy_mode', 'custom_motto'])
+  'daily_goal_min', 'exam_date', 'notify_enabled', 'privacy_mode', 'custom_motto', 'onboarding_state'])
 
 export function inspectBackup(backup) {
   if (!backup || backup.app !== 'yanshi' || ![3, 4, 5].includes(backup.version)) throw new Error('不是支持的研时备份文件')

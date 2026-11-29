@@ -20,9 +20,6 @@ vi.mock('../src/api', () => ({
   attachmentApi: { uploadImage: vi.fn() },
 }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/utils/image', () => ({
-  compressImage: vi.fn(async (file) => new Blob([file.name], { type: 'image/jpeg' })),
-}))
 vi.mock('../src/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
 
 let wrapper
@@ -44,29 +41,17 @@ function render() {
 }
 const saveButton = () => wrapper.get('button.btn-tomato')
 const contentInput = () => wrapper.get('textarea[placeholder^="题目"]')
-async function pick(index, names) {
-  const input = wrapper.findAll('input[type="file"]')[index]
-  Object.defineProperty(input.element, 'files', {
-    configurable: true, value: names.map((name) => new File(['image'], name, { type: 'image/jpeg' })),
-  })
-  await input.trigger('change')
-  await flushPromises()
-}
 
-it('点击收录实际保存响应式标签、两张题图和一张解析图，不等待网络上传', async () => {
+it('点击收录保存文字内容与标签，不等待网络上传', async () => {
   render()
-  await contentInput().setValue('图片同步测试001')
+  await contentInput().setValue('纯文字错题001')
   await wrapper.findAll('button').find((button) => button.text() === '真题').trigger('click')
-  await pick(0, ['question1.jpg', 'question2.jpg'])
-  await pick(1, ['answer.jpg'])
   await saveButton().trigger('click')
   await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
   const [saved] = await db.mistakes.toArray()
-  expect(saved).toMatchObject({ content: '图片同步测试001', tags: ['真题'] })
-  expect(saved.images).toHaveLength(2)
-  expect(await saved.images[0].text()).toBe('question1.jpg')
-  expect(await saved.images[1].text()).toBe('question2.jpg')
-  expect(await saved.answerImages[0].text()).toBe('answer.jpg')
+  expect(saved).toMatchObject({ content: '纯文字错题001', tags: ['真题'] })
+  expect(saved.images).toHaveLength(0)
+  expect(saved.answerImages).toHaveLength(0)
   expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
 })
 
@@ -108,23 +93,26 @@ it('空表单先校验，既不保存也不上传', async () => {
   const add = vi.spyOn(useMistakesStore(), 'add')
   render()
   await saveButton().trigger('click')
-  expect(mocks.toast).toHaveBeenCalledWith('至少写点题干或上传一张题目截图')
+  expect(mocks.toast).toHaveBeenCalledWith('请先写下题干或笔记')
   expect(add).not.toHaveBeenCalled()
   expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
 })
 
-it('编辑保存修改原记录，保留原图片 key 并保存新解析图', async () => {
+it('编辑保存修改原记录，保留原图片 key，不可再传新图', async () => {
   const row = await useMistakesStore().add({ content: '原错题', images: ['mistake/existing-key'] })
   mocks.query = { id: row.id }
   render()
+  await flushPromises()
+  // 已上传的图片仍可查看，但全程没有任何上传入口
+  expect(wrapper.findAll('.img-cell')).toHaveLength(1)
+  expect(wrapper.findAll('input[type="file"]')).toHaveLength(0)
   await contentInput().setValue('修改后的错题')
-  await pick(1, ['answer-new.jpg'])
   expect(saveButton().text()).toContain('保存修改')
   await saveButton().trigger('click')
   await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
   const saved = await db.mistakes.get(row.id)
   expect(saved.content).toBe('修改后的错题')
   expect(saved.images).toEqual(['mistake/existing-key'])
-  expect(await saved.answerImages[0].text()).toBe('answer-new.jpg')
+  expect(saved.answerImages).toEqual([])
   expect(await db.mistakes.count()).toBe(1)
 })

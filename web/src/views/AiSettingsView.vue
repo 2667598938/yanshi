@@ -7,18 +7,23 @@ import {
 import { aiApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
 const auth = useAuthStore()
 const { toast } = useToast()
 
 const PROVIDERS = [
-  { id: 'deepseek', label: 'DeepSeek', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
-  { id: 'moonshot', label: 'Kimi', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k' },
-  { id: 'zhipu', label: '智谱 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
-  { id: 'siliconflow', label: '硅基流动', base: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct' },
-  { id: 'openai', label: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
-  { id: 'custom', label: '自定义', base: '', model: '' },
+  { id: 'deepseek', label: 'DeepSeek', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat', tools: true, images: false },
+  { id: 'moonshot', label: 'Kimi', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', tools: true, images: false },
+  { id: 'zhipu', label: '智谱 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash', tools: true, images: true },
+  { id: 'siliconflow', label: '硅基流动', base: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct', tools: true, images: false },
+  { id: 'openai', label: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', tools: true, images: true },
+  { id: 'claude', label: 'Claude', base: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', tools: false, images: true, note: '仅对话可用，暂不支持工具调用' },
+  { id: 'gemini', label: 'Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', tools: true, images: true },
+  { id: 'qwen', label: '通义千问 Qwen', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', tools: true, images: true },
+  { id: 'doubao', label: '豆包', base: 'https://ark.cn-beijing.volces.com/api/v3', model: '', tools: true, images: true, note: '模型为火山方舟 Endpoint ID，请从列表选择' },
+  { id: 'custom', label: '自定义', base: '', model: '', tools: false, images: false },
 ]
 
 const provider = ref('deepseek')
@@ -41,8 +46,28 @@ const loading = ref(true)
 const loadError = ref('')
 const usage = ref(null)
 const contextTurns = ref(10)
+const baseManual = ref(false)
+const fetchFailed = ref(false)
+// 能力默认自动探测（服务商缺省值 + 模型目录明细），探测失败时才允许手动改。
+const detectedImages = computed(() => {
+  const detail = models.value.find((m) => m.id === model.value)
+  if (detail && detail.supports_images != null) return detail.supports_images
+  return !!currentProvider.value?.images
+})
+const detectedTools = computed(() => !!currentProvider.value?.tools)
+const showCapabilityOverride = computed(() => fetchFailed.value || provider.value === 'custom')
+const modelEditable = computed(() => fetchFailed.value || models.value.length === 0)
+const keyReady = computed(() => !!apiKey.value.trim() || canReuseKey.value)
+const step = computed(() => !keyReady.value ? 2 : !model.value.trim() ? 3 : 4)
 let catalogGeneration=0
-watch([provider,baseUrl,apiKey],()=>{if(loading.value||saving.value)return;catalogGeneration++;models.value=[];model.value='';fetching.value=false},{flush:'sync'})
+watch([provider,baseUrl,apiKey],()=>{if(loading.value||saving.value)return;catalogGeneration++;models.value=[];model.value='';fetchFailed.value=false;fetching.value=false},{flush:'sync'})
+// 第 2 步填好 Key 后自动拉取模型列表（第 3 步），不用再点“拉取列表”。
+watch(apiKey,(key)=>{if(loading.value||saving.value||deleting.value)return;if(key.trim().length>=8)fetchModels()})
+
+function applyModelCapabilities() {
+  supportsImages.value = detectedImages.value
+  supportsTools.value = detectedTools.value
+}
 
 async function saveContext() {
   try {
@@ -62,11 +87,18 @@ function pickProvider(p) {
   if (saving.value || deleting.value) return
   provider.value = p.id
   baseUrl.value = p.base || ''
+  baseManual.value = false
+  fetchFailed.value = false
   model.value = ''
   models.value = []
   apiKey.value = ''
-  supportsImages.value = false
-  supportsTools.value = false
+  supportsImages.value = !!p.images
+  supportsTools.value = !!p.tools
+}
+
+function selectModel(m) {
+  model.value = m.id
+  applyModelCapabilities()
 }
 
 async function load() {
@@ -74,7 +106,8 @@ async function load() {
   loadError.value = ''
   try {
     const cfg = await aiApi.enabled()
-    canUse.value = !!cfg.access
+    // P5：免费用户靠当日免费额度也能配 Key；额度用完才进引导。
+    canUse.value = !!cfg.access || (cfg.free_remaining ?? 0) > 0
     status.value = await aiApi.key()
     if (!canUse.value) return
     if (status.value.configured) {
@@ -112,12 +145,16 @@ async function fetchModels() {
     const details = new Map((data.details || []).map(item => [item.id, item]))
     models.value = (data.models || []).map((id) => ({ id, ...details.get(id) }))
     if (data.fallback) {
+      fetchFailed.value = true
       toast(data.error?.message || '未拉取到模型列表，可手动填写模型名')
     } else {
+      fetchFailed.value = false
       toast(`${data.cached ? '使用24小时缓存' : '已拉取'} ${models.value.length} 个模型`)
     }
     if (!model.value && models.value.length) model.value = models.value[0].id
+    applyModelCapabilities()
   } catch (e) {
+    fetchFailed.value = true
     toast(e.message)
   } finally {
     if(generation===catalogGeneration)fetching.value = false
@@ -138,7 +175,7 @@ async function save() {
       base_url: baseUrl.value.trim(),
       model: model.value.trim(),
       supports_images: supportsImages.value,
-      supports_tools: false,
+      supports_tools: supportsTools.value,
       ...(apiKey.value.trim() ? { api_key: apiKey.value.trim() } : {}),
     })
     apiKey.value = ''
@@ -154,9 +191,10 @@ async function save() {
 
 async function removeKey() {
   if (saving.value || deleting.value) return
-  if (!confirm('删除已保存的 AI Key？历史对话仍会保留。')) return
+  if (!(await askConfirm('删除已保存的 AI Key？历史对话仍会保留。'))) return
   catalogGeneration++
   fetching.value = false
+  fetchFailed.value = false
   deleting.value = true
   try {
     status.value = await aiApi.deleteKey()
@@ -188,8 +226,8 @@ onMounted(load)
 
       <div v-else-if="!canUse" class="card guide">
         <div class="guide-badge"><Crown :size="24" /></div>
-        <div class="guide-title">AI 需要 VIP 或审批授权</div>
-        <div class="guide-desc">开通 VIP 或申请并获批「AI 问答权限」后，可填写自己的 API Key 调用模型额度，站内不保存明文。</div>
+        <div class="guide-title">今日免费次数已用完</div>
+        <div class="guide-desc">今日免费 AI 次数已用完，次日北京时间零点重置；开通 VIP（月/季/年）可继续使用，开通走兑换码或管理员发放，不会自动扣费。已保存的 Key 可继续管理。</div>
         <button class="btn btn-accent btn-block" @click="router.push('/vip')">
           <Crown :size="17" />去开通 VIP
         </button>
@@ -199,7 +237,8 @@ onMounted(load)
 
       <template v-if="!loading && !loadError && canUse">
         <div v-if="usage" class="card">
-          <div>今日 AI 请求 {{ usage.requests }} / {{ usage.daily_limit }} · 剩余 {{ usage.remaining }}</div>
+          <div v-if="usage.vip_unlimited">VIP 不限量 · 今日 AI 请求 {{ usage.requests }} 次</div>
+          <div v-else>今日 AI 请求 {{ usage.requests }} / {{ usage.daily_limit }} · 剩余 {{ usage.remaining }}</div>
           <div class="field-hint">北京时间零点重置，失败尝试计入请求预算。成功 {{ usage.succeeded }} 次，失败 {{ usage.failed }} 次。</div>
           <div class="field-hint">服务商已报告的 Token：输入 {{ usage.prompt_tokens }} / 输出 {{ usage.completion_tokens }}（不含未报告用量）。</div>
           <label class="field-label">携带历史对话轮数（0–50）</label>
@@ -219,6 +258,13 @@ onMounted(load)
           </div>
         </div>
 
+        <div class="steps" aria-label="配置步骤">
+          <span :class="{ done: step > 1, on: step === 1 }">1 选服务商</span>
+          <span :class="{ done: step > 2, on: step === 2 }">2 填 Key</span>
+          <span :class="{ done: step > 3, on: step === 3 }">3 选模型</span>
+          <span :class="{ on: step === 4 }">4 保存</span>
+        </div>
+
         <div class="section-title">服务商</div>
         <div class="provider-grid">
           <button
@@ -233,11 +279,21 @@ onMounted(load)
           </button>
         </div>
 
+        <div v-if="currentProvider?.note" class="field-hint provider-note">{{ currentProvider.note }}</div>
+
         <div class="card form-card">
           <label class="field-label">服务地址</label>
-          <input v-model="baseUrl" :disabled="saving || deleting" class="input" placeholder="https://api.deepseek.com/v1" />
+          <input v-model="baseUrl" :disabled="(saving || deleting) || (currentProvider?.id !== 'custom' && !baseManual)" class="input" placeholder="https://api.deepseek.com/v1" />
           <div v-if="currentProvider?.id === 'custom'" class="field-hint">
-            兼容 OpenAI 协议的服务地址，如 OneAPI、Ollama、vLLM
+            请填写 OpenAI 兼容的服务地址，如 OneAPI、Ollama、vLLM
+          </div>
+          <div v-else-if="!baseManual" class="field-hint">
+            服务地址已自动填好，无需填写。
+            <button type="button" class="link-btn" :disabled="saving || deleting" @click="baseManual = true">手动修改地址</button>
+          </div>
+          <div v-else class="field-hint">
+            已切换为手动修改地址。
+            <button type="button" class="link-btn" :disabled="saving || deleting" @click="baseManual = false; baseUrl = currentProvider?.base || ''">恢复自动地址</button>
           </div>
 
           <label class="field-label">API Key</label>
@@ -249,15 +305,17 @@ onMounted(load)
             autocomplete="off"
             :placeholder="canReuseKey ? `已保存 ${status.key_mask}，留空继续使用` : 'sk-...'"
           />
-          <div class="field-hint">Key 使用 AES-256-GCM 加密存储，页面不回显明文。</div>
+          <div class="field-hint">Key 使用 AES-256-GCM 加密存储，页面不回显明文。填好 Key 后自动拉取模型列表。</div>
 
           <label class="field-label">模型</label>
           <div class="model-row">
-            <input v-model="model" :disabled="saving || deleting" class="input" placeholder="模型名" />
+            <input v-model="model" :disabled="(saving || deleting) || !modelEditable" class="input" :placeholder="modelEditable ? '模型名' : '请从下方列表选择模型'" />
             <button class="btn btn-outline btn-sm" :disabled="fetching || saving || deleting" @click="fetchModels">
               <RefreshCw :size="15" />{{ fetching ? '拉取中…' : '拉取列表' }}
             </button>
           </div>
+          <div v-if="fetchFailed" class="field-hint">模型列表拉取失败，可手动填写模型名。</div>
+          <div v-else-if="models.length" class="field-hint">模型名从列表选，不用手填。</div>
           <div v-if="models.length" class="model-filter">
             <input v-model="modelSearch" class="input" placeholder="搜索模型 ID" aria-label="搜索模型 ID" />
             <span class="model-count">{{ filteredModels.length }} / {{ models.length }}</span>
@@ -269,16 +327,19 @@ onMounted(load)
               class="model-chip"
               :class="{ on: model === m.id }"
               :disabled="saving || deleting"
-              @click="model = m.id"
+              @click="selectModel(m)"
             >
               {{ m.id }}{{ m.id === currentProvider?.model ? ' · 推荐' : '' }} · {{ m.supports_images == null ? '图片能力未知' : m.supports_images ? '支持图片' : '不支持图片' }} · 上下文{{ m.context_length || '未知' }}
             </button>
             <p v-if="!filteredModels.length" class="field-hint">没有匹配的模型，可直接在上方输入完整模型 ID。</p>
           </div>
 
-          <div class="field-hint">模型列表不保证提供能力信息；请根据服务商说明确认当前模型能力。</div>
-          <label class="field-label"><input v-model="supportsImages" :disabled="saving || deleting" type="checkbox" /> 该模型支持图片输入</label>
-          <label v-if="false" class="field-label"><input v-model="supportsTools" type="checkbox" /> 该模型支持工具调用</label>
+          <div class="field-hint">能力自动探测：{{ detectedImages ? '支持图片' : '不支持图片' }} · {{ detectedTools ? '支持工具' : '不支持工具' }}{{ currentProvider?.id === 'claude' ? '（Claude 仅对话，暂不支持工具调用）' : '' }}</div>
+          <template v-if="showCapabilityOverride">
+            <div class="field-hint">自动探测失败，可手动设置能力。</div>
+            <label class="field-label"><input v-model="supportsImages" :disabled="saving || deleting" type="checkbox" /> 该模型支持图片输入</label>
+            <label class="field-label"><input v-model="supportsTools" :disabled="saving || deleting" type="checkbox" /> 该模型支持工具调用</label>
+          </template>
           <button class="btn btn-primary btn-block mt16" :disabled="saving || deleting" @click="save">
             <Save :size="17" />{{ saving ? '保存中…' : '保存设置' }}
           </button>
@@ -333,6 +394,18 @@ onMounted(load)
 .status-title { font-size: 14px; font-weight: 700; }
 .status-sub { font-size: 12px; color: var(--faint); margin-top: 2px; word-break: break-all; }
 .provider-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.steps { display: flex; gap: 6px; margin-bottom: 12px; }
+.steps span {
+  flex: 1; text-align: center; font-size: 12px; font-weight: 700; color: var(--faint);
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 2px; background: #fff;
+}
+.steps span.on { border-color: var(--primary); color: var(--primary); background: #eef4fb; }
+.steps span.done { color: var(--sub); background: #f4f7fb; }
+.provider-note { margin-top: 8px; color: var(--accent-deep); }
+.link-btn {
+  border: none; background: none; color: var(--primary); font-size: 12px;
+  cursor: pointer; padding: 0; text-decoration: underline;
+}
 .provider-pill {
   border: 1.5px solid var(--line); background: #fff; color: var(--sub);
   border-radius: 11px; padding: 10px 4px; font-size: 14px; font-weight: 600; cursor: pointer;

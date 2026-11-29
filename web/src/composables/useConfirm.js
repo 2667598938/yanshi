@@ -1,0 +1,93 @@
+// 应用内确认框：替代原生 window.confirm() / window.prompt()。
+//
+// 线上实测根因：自习室创建、凭房间码加入、时间节点删除三处失败都卡在
+// 原生 confirm() 上——`if (!confirm(...)) return`，confirm 返回 false 时
+// 静默 return，没有任何提示。在原生弹窗被抑制的环境（云端浏览器 /
+// WebView / 自动化）里 confirm 不出现、直接返回 false，于是操作“点了
+// 没反应”；而不带 confirm 的操作（任务新建/完成/删除、专注、错题等）
+// 线上全部正常。本地 TestClient 完全绕过浏览器 confirm，所以 89/89
+// 通过与线上失败并不矛盾。
+// 本模块用 Vue 渲染的弹窗（ConfirmDialog.vue，全局挂在 App.vue）
+// 实现同样的“确认/取消/输入”语义，返回 Promise，不依赖原生弹窗。
+import { reactive } from 'vue'
+
+export const confirmState = reactive({
+  visible: false,
+  // 'confirm' | 'input'
+  kind: 'confirm',
+  message: '',
+  inputValue: '',
+  inputPlaceholder: '',
+  minLength: 0,
+  error: '',
+  confirmLabel: '确认',
+  cancelLabel: '取消',
+  danger: false,
+})
+
+let current = null
+const queue = []
+
+function pump() {
+  if (current || !queue.length) return
+  current = queue.shift()
+  confirmState.kind = current.kind
+  confirmState.message = current.message
+  confirmState.inputValue = current.initialValue ?? ''
+  confirmState.inputPlaceholder = current.placeholder ?? ''
+  confirmState.minLength = current.minLength ?? 0
+  confirmState.error = ''
+  confirmState.confirmLabel = current.confirmLabel ?? '确认'
+  confirmState.cancelLabel = current.cancelLabel ?? '取消'
+  confirmState.danger = current.danger ?? false
+  confirmState.visible = true
+}
+
+function finish(value) {
+  if (!current) return
+  const resolve = current.resolve
+  current = null
+  confirmState.visible = false
+  confirmState.error = ''
+  resolve(value)
+  pump()
+}
+
+/** 替代 window.confirm(msg)：返回 Promise<boolean> */
+export function askConfirm(message, opts = {}) {
+  return new Promise((resolve) => {
+    queue.push({ kind: 'confirm', message, resolve, ...opts })
+    pump()
+  })
+}
+
+/**
+ * 替代 window.prompt(msg)：返回 Promise<string|null>。
+ * 点确认返回输入内容（已 trim）；点取消 / 遮罩 / Esc 返回 null。
+ * minLength > 0 时输入不足不关闭，并显示“至少 N 字”。
+ */
+export function askInput(message, opts = {}) {
+  return new Promise((resolve) => {
+    queue.push({ kind: 'input', message, resolve, ...opts })
+    pump()
+  })
+}
+
+export function confirmOk() {
+  if (!current) return
+  if (current.kind === 'input') {
+    const value = (confirmState.inputValue || '').trim()
+    if (current.minLength && value.length < current.minLength) {
+      confirmState.error = `至少${current.minLength}字`
+      return
+    }
+    finish(value)
+    return
+  }
+  finish(true)
+}
+
+export function confirmCancel() {
+  if (!current) return
+  finish(current.kind === 'input' ? null : false)
+}

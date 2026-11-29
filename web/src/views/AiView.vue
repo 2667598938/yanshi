@@ -17,6 +17,7 @@ import { useAuthStore } from '../stores/auth'
 import { useSubjectsStore } from '../stores/subjects'
 import { useTasksStore } from '../stores/tasks'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 
 const router = useRouter()
@@ -29,6 +30,20 @@ const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
 const enabled = ref(true)
 const keyReady = ref(false)
 const access = ref(true)
+// P5：今日 AI 用量（今日已用/剩余额度），在 AI 页可见；读不到不阻塞对话。
+const usage = ref(null)
+const usageText = computed(() => {
+  const u = usage.value
+  if (!u) return ''
+  if (u.vip_unlimited) return `VIP 不限量 · 今日已用 ${u.requests} 次`
+  if (u.daily_limit == null) return `今日已用 ${u.requests} 次`
+  return `今日已用 ${u.requests} 次 · 剩余 ${u.remaining} 次`
+})
+async function refreshUsage() {
+  try {
+    if (typeof aiApi.usage === 'function') usage.value = await aiApi.usage()
+  } catch { /* 用量不可见不阻塞对话 */ }
+}
 const scenes = ref([
   { key: 'kaoyan', label: '考研答疑', icon: Cpu },
   { key: 'general', label: '通用问答', icon: MessageCircle },
@@ -307,11 +322,14 @@ async function loadConfig() {
     enabled.value = cfg.enabled
     features.value = cfg
     keyReady.value = !!cfg.enabled
-    access.value = cfg.access !== false
+    // P5：免费用户靠当日免费额度也能对话；额度用完（free_remaining=0 且无
+    // VIP/授权）才进 vip 引导，不是一刀切挡在门外。
+    access.value = cfg.access !== false || (cfg.free_remaining ?? 0) > 0
     if (access.value) {
       const k = await aiApi.key()
       keyReady.value = !!k.configured || !!cfg.enabled
     }
+    refreshUsage()
     const sc = await aiApi.scenes()
     if (Array.isArray(sc) && sc.length) {
       const iconMap = {
@@ -380,7 +398,9 @@ async function send() {
           completed = true
           reply.streaming = false
           Object.assign(reply, { prompt_tokens: evt.prompt_tokens, completion_tokens: evt.completion_tokens,
-            id: evt.message_id, suggested_tasks: evt.suggested_tasks || [], latency_ms: evt.latency_ms, tools: evt.tools || [], sources: evt.sources || [] })
+            id: evt.message_id, suggested_tasks: evt.suggested_tasks || [], draft_tasks: evt.draft_tasks || [],
+            task_source: evt.task_source || (evt.suggested_tasks?.length ? 'code_block' : 'none'),
+            latency_ms: evt.latency_ms, tools: evt.tools || [], sources: evt.sources || [] })
           if (evt.conversation_id) conversationId.value = evt.conversation_id
           if (evt.title) conversationTitle.value = evt.title
         }
@@ -404,6 +424,7 @@ async function send() {
     visualState.value = 'idle'
     scheduleIdle()
     updateFocusPoint()
+    refreshUsage()
     if (failed && alive) {
       if (!input.value) input.value = content
       if (!attachments.value.length) attachments.value = selected
@@ -435,6 +456,8 @@ function newChat(s) {
 function changeScene(s) {
   if (sending.value || loadingConversation.value) return
   scene.value = s
+  // P3-c：复盘优先走今日总结工具；工具可用时切到复盘自动勾选，用户可再取消。
+  if (s === 'review' && features.value.tools && features.value.model_tools) useTools.value = true
 }
 async function retryContextSync() {
   if (retryingSync.value) return
@@ -482,7 +505,9 @@ async function openConversation(id) {
     scene.value = data.scene || 'general'
     messages.value = (data.messages || []).map((m) => ({
       failed: !!m.failed, aborted: !!m.aborted,
-      task_import:m.task_import || {state:'not_imported'}, id: m.id, suggested_tasks: m.suggested_tasks || [], role: m.role, content: m.content, image_keys: m.image_keys || [], tools: m.tools || [], sources: m.sources || [],
+      task_import:m.task_import || {state:'not_imported'}, id: m.id, suggested_tasks: m.suggested_tasks || [],
+      draft_tasks: m.draft_tasks || [], task_source: m.task_source || (m.suggested_tasks?.length ? 'code_block' : 'none'),
+      role: m.role, content: m.content, image_keys: m.image_keys || [], tools: m.tools || [], sources: m.sources || [],
       prompt_tokens: m.prompt_tokens, completion_tokens: m.completion_tokens,
       latency_ms: m.latency_ms,
     }))
@@ -497,7 +522,7 @@ async function openConversation(id) {
 }
 
 async function removeConversation(id) {
-  if (!confirm('删除这条对话记录？删除后无法恢复。')) return
+  if (!(await askConfirm('删除这条对话记录？删除后无法恢复。'))) return
   try {
     await aiApi.deleteConversation(id)
     historyList.value = historyList.value.filter((c) => c.id !== id)
@@ -571,7 +596,7 @@ function previewTasks(message){
  taskPreview.value=message
 }
 async function undoTasks(message){
- if(importing.value||!confirm('撤销本次导入？仅删除未修改、未完成的任务，其他任务保留。'))return
+ if(importing.value||!(await askConfirm('撤销本次导入？仅删除未修改、未完成的任务，其他任务保留。')))return
  importing.value=true
  try{message.task_import=await aiApi.undoTasks(message.id);await waitForSync();await syncNow();toast(`已撤销${message.task_import.undo.deleted}项，保留${message.task_import.undo.kept.length}项（已修改、完成或删除）`)}
  catch(e){toast(e.message)}finally{importing.value=false}
@@ -671,11 +696,11 @@ async function importTasks(){
         <Crown v-else :size="26" />
       </div>
       <div class="guide-title">
-        {{ blocked === 'vip' ? 'AI 需要 VIP 或审批授权' : blocked === 'error' ? 'AI 服务暂时连不上' : '还差一步：配置你的 API Key' }}
+        {{ blocked === 'vip' ? '今日免费次数已用完' : blocked === 'error' ? 'AI 服务暂时连不上' : '还差一步：配置你的 API Key' }}
       </div>
       <div class="guide-desc">
         <template v-if="blocked === 'vip'">
-          AI 问答需要 VIP 权限，或申请「AI 问答权限」并通过审批；获得权限后仍须填写本人的模型 API Key，密钥在服务端加密保存。
+          今日免费 AI 次数已用完，次日北京时间零点重置；开通 VIP（月/季/年）可继续使用，开通走兑换码或管理员发放，不会自动扣费。
         </template>
         <template v-else-if="blocked === 'error'">
           {{ configError }}。网络恢复后点下方重新连接，不会影响已有历史对话。
@@ -697,7 +722,7 @@ async function importTasks(){
       <button v-else class="btn btn-primary btn-block" @click="router.push('/ai/settings')">
         <Settings2 :size="17" />去配置 Key
       </button>
-      <button class="guide-link" @click="router.push('/requests')">
+      <button v-if="blocked === 'vip'" class="guide-link" @click="router.push('/requests')">
         没有邀请码？提交功能申请<ChevronRight :size="15" />
       </button>
     </div>
@@ -710,7 +735,7 @@ async function importTasks(){
       </div>
       <div class="sk-msg mine"><div class="sk-lines"><i class="short"></i></div></div>
     </div>
-    <p v-if="blocked && messages.length" class="msg-usage" style="padding:8px 16px">历史记录可继续查看；恢复权限并配置可用Key后才能发送新消息。</p>
+    <p v-if="blocked && messages.length" class="msg-usage" style="padding:8px 16px">历史记录可继续查看；免费额度恢复或开通 VIP 后才能发送新消息。</p>
     <div v-if="!blocked || messages.length" ref="scrollEl" class="chat-scroll" @scroll.passive="onScroll">
       <div v-if="!messages.length && !blocked" class="chat-empty">
         <div class="empty-badge"><span class="brand-spark lg" aria-hidden="true"></span></div>
@@ -744,10 +769,11 @@ async function importTasks(){
             <button class="btn btn-outline btn-sm" :disabled="sending" @click="retry(m)">重试</button>
           </div>
           <button v-if="access && m.id && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="btn btn-outline" @click="previewTasks(m)">一键导入为系统任务</button>
+          <div v-if="m.task_source === 'tool' && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="msg-usage">AI 工具已生成 {{ m.suggested_tasks.length }} 项任务草稿，待你预览确认后才导入，未写入任务清单。</div>
           <div v-if="m.id && m.task_import?.state === 'imported'" class="msg-usage">已导入 {{m.task_import.imported_count}} 项任务 <button class="btn btn-outline" :disabled="importing" @click="undoTasks(m)">撤销本次导入</button></div>
           <div v-if="m.task_import?.state === 'undone'" class="msg-usage">已撤销 {{m.task_import.undo?.deleted}} 项；保留 {{m.task_import.undo?.kept?.length}} 项（已修改、完成或删除）</div>
           <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
-          <div v-if="m.tools?.length" class="msg-usage">已调用：{{ m.tools.map(t => `${t.name}${t.status === 'failed' ? '（失败）' : ''}`).join('、') }}</div>
+          <div v-if="m.tools?.length" class="msg-usage">已调用：{{ m.tools.map(t => `${t.name}${t.status === 'failed' ? '（失败）' : ''}`).join('、') }}<template v-if="m.tools.some(t => t.name === 'create_tasks' && t.status === 'done')">；任务草稿 {{ m.suggested_tasks?.length || 0 }} 项待确认，未写入任务清单</template></div>
           <details v-if="m.sources?.length" class="ai-sources">
             <summary>参考资料 {{ m.sources.length }} 条</summary>
             <a v-for="source in m.sources" :key="source.url" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title || '查看来源' }}</a>
@@ -780,11 +806,13 @@ async function importTasks(){
       <summary>本人学习摘要 · 私密对话<span>题图与数据说明</span></summary>
       <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple style="display:none" @change="pickImages" />
       <button class="btn btn-outline btn-sm" :disabled="sending || !features.vision" @click="fileInput?.click()">添加题图（最多4张）</button>
-      <label v-if="!features.v1_readonly"><input v-model="useTools" type="checkbox" :disabled="sending || !features.tools || !features.model_tools" />只读学习工具</label>
-      <label v-if="!features.v1_readonly"><input v-model="useSearch" type="checkbox" :disabled="sending || !features.search || !features.model_tools" />联网搜索</label>
+      <label v-if="features.tools"><input v-model="useTools" type="checkbox" :disabled="sending || !features.tools || !features.model_tools" />学习工具（含任务草稿）</label>
+      <label v-if="features.tools"><input v-model="useSearch" type="checkbox" :disabled="sending || !features.search || !features.model_tools" />联网搜索</label>
+      <div v-if="features.tools && !features.search" class="msg-usage">联网搜索未配置，当前不可用；只读学习工具仍可使用。</div>
       <div class="msg-usage">会向你选择的模型服务商发送本人已同步的任务、专注统计、少量错题文本和考试节点摘要，可能省略明细；不会读取组员或操控页面。聊天和密钥仅本人可见。</div>
       <div v-if="!features.model_vision" class="msg-usage">图片需在AI设置中确认模型支持；也可移除图片仅发送文字。</div>
-      <div v-if="useTools || useSearch" class="msg-usage">工具模式等待完整结果；仅读取本人已同步数据，最多3次模型请求，不修改学习记录。联网时关键词会发送给搜索服务。</div>
+      <div v-if="useTools || useSearch" class="msg-usage">工具模式等待完整结果；最多3次模型请求。任务工具只生成待确认草稿，不直接写入任务清单，导入需你手动确认。联网时关键词会发送给搜索服务。</div>
+      <div v-if="scene === 'review' && useTools" class="msg-usage">复盘优先调今日总结工具拿完整数据（今日专注、科目分布、任务完成、错题到期）；工具不可用时回落到账号摘要。</div>
       <div class="ai-images"><div v-for="row in attachments" :key="row.id">
         <BlobImage :blob="row.key ? null : row.blob" :src="row.key" alt="待发送题图" />
         <button :disabled="sending || row.uploading" @click="attachments = attachments.filter(x => x.id !== row.id)">移除</button>
@@ -795,6 +823,8 @@ async function importTasks(){
     <div v-if="!blocked" class="composer-meta">
       <span class="state-dot" :class="'dot-' + visualState"></span>
       {{ stateLabel }}
+      <span v-if="usageText" class="meta-spacer"></span>
+      <span v-if="usageText">{{ usageText }}</span>
       <span class="meta-spacer"></span>
       <span>Enter 发送 · Shift+Enter 换行</span>
     </div>
@@ -828,6 +858,8 @@ async function importTasks(){
     <div v-if="taskPreview" class="mask" @click.self="!importing && (taskPreview=null)">
       <div class="sheet" style="max-height:75vh;overflow:auto">
         <div class="sheet-title">导入任务前请确认</div>
+        <p v-if="taskPreview.task_source === 'tool'">来自 AI 工具 create_tasks 的草稿：仅待确认，未写入任务清单；确认后才批量导入。</p>
+        <p v-else-if="taskPreview.task_source === 'code_block'">来自回复末尾 yanshi_tasks 代码块（降级路线）。</p>
         <p>下列任务将写入你的任务清单，并遵循小组共享与隐私模式规则。同一回复只能确认一组选项；撤销后不能再次导入这批任务。如需补充或重导，请重新向AI生成清单。</p>
         <p>可以先修正内容再确认。未设日期的任务保留在“其他待办”；同一回复只能导入一次。</p>
         <div v-for="(task,i) in taskEdits" :key="i" class="card import-task-editor">

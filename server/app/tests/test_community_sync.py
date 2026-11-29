@@ -28,7 +28,7 @@ def test_post_revision_replay_conflict_and_deleted_mirror(client):
 def test_favorite_tombstone_conflict_and_full_mirror(client):
     ah = h(login(client, **ADMIN)['access_token'])
     client.put('/api/v1/admin/members/1', headers=ah,
-               json={'vip_action': 'permanent', 'note': 'test permanent grant'})
+               json={'vip_action': 'grant', 'vip_days': 30, 'note': 'test vip grant'})
     rid = client.post('/api/v1/resources', headers=ah, json={
         'title': 'study material', 'url': 'https://example.com/share/secret'}).json()['data']['id']
     url = f'/api/v1/resources/{rid}/favorite'

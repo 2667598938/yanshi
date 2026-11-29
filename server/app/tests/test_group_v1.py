@@ -346,14 +346,16 @@ def test_ai_owner_context_and_confirmed_import(client, friend, monkeypatch):
             )
         ).all()
         assert len(imported) == 1 and json.loads(imported[0].body)["estimatedMin"] == 50
-    assert (
-        client.post(
-            "/api/v1/ai/chat",
-            headers=friend,
-            json={"content": "操作页面", "use_tools": True},
-        ).status_code
-        == 403
+    # P3-a 开闸后 use_tools 不再被 403 拦在门口（旧期望已过期）：
+    # 请求进入 run_agent，本测试环境无可达的真实服务商，工具调用在连接
+    # 服务商时失败，返回 502/50201。断言“过门 + 服务商失败”即锁定 P3 行为。
+    resp = client.post(
+        "/api/v1/ai/chat",
+        headers=friend,
+        json={"content": "操作页面", "use_tools": True},
     )
+    assert resp.status_code == 502, resp.text
+    assert resp.json()["code"] == 50201
 
 
 def test_ai_malformed_task_blocks_are_not_importable():

@@ -18,6 +18,7 @@ const saving = ref(false)
 const revision=ref(null)
 const form = ref({
   title: '', url: '', code: '', category: '英语', intro: '',personal_note:'',
+  is_premium: false,
 })
 
 async function load() {
@@ -29,6 +30,7 @@ async function load() {
     form.value = {
       title: row.title, url: row.url, code: row.code || '',
       category: row.category || '其他', intro: row.intro || '',personal_note:row.personal_note||'',
+      is_premium: !!row.is_premium || !!row.premium_requested,
     }
   } catch (e) {
     toast(e.message)
@@ -47,6 +49,7 @@ async function save() {
     const payload = {
       title: f.title.trim(), url: f.url.trim(), code: f.code.trim(),
       category: f.category, intro: f.intro.trim(),personal_note:f.personal_note.trim(),
+      is_premium: !!f.is_premium,
       ...(editingId.value&&revision.value?{expected_revision:revision.value}:{}),
     }
     if (editingId.value) {
@@ -90,8 +93,9 @@ onMounted(() => {
           <input v-model="form.title" class="input" maxlength="80" placeholder="如：英语真题精析 2010-2026" />
         </label>
         <label class="field">
-          <span>网盘链接</span>
+          <span>外部网盘链接</span>
           <input v-model="form.url" class="input" maxlength="600" placeholder="https://pan.quark.cn/s/..." />
+          <span class="field-hint">站内不存储文件，只保存这个外部链接；发布后他人点击将在新窗口打开。</span>
         </label>
         <label class="field">
           <span>提取码（可空）</span>
@@ -112,6 +116,10 @@ onMounted(() => {
         <label class="field">
           <span>简介（可空）</span>
           <textarea v-model="form.intro" class="ta" rows="3" maxlength="300" placeholder="简单说明资料内容与适用阶段"></textarea>
+        </label>
+        <label class="field check-field">
+          <span><input v-model="form.is_premium" type="checkbox" /> 申请标记为精品</span>
+          <span class="field-hint">精品资料需经审核批准后才生效；批准后非 VIP 仅看得到脱敏链接与付费提示，不做新支付。</span>
         </label>
         <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
           <Check :size="17" />{{ saving ? '保存中…' : editingId ? '保存修改' : '发布' }}
@@ -137,6 +145,7 @@ onMounted(() => {
 }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 13px; }
 .field > span { font-size: 14px; color: var(--sub); }
+.field-hint { font-size: 12px !important; color: var(--faint) !important; line-height: 1.6; }
 .cat-row { display: flex; flex-wrap: wrap; gap: 7px; }
 .cat-chip {
   border: 1.5px solid var(--line);

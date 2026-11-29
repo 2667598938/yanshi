@@ -9,7 +9,7 @@ const categories=[
  {id:'learning',name:'学习设置',description:'专注休息 · 通知 · 科目',icon:SlidersHorizontal},
  {id:'content',name:'学习内容',description:'梦校 · 收藏 · 学习记录',icon:BookOpen},
  {id:'account',name:'账号与会员',description:'个人资料 · VIP · AI 设置',icon:UserRound},
- {id:'group',name:'小组与自习室',description:'小组准入 · 共享与隐私',icon:Users},
+ {id:'group',name:'一起学',description:'房间准入 · 共享与隐私',icon:Users},
  {id:'data',name:'数据与关于',description:'同步 · 备份恢复 · 协议 · 退出',icon:Database},
 ]
 </script>

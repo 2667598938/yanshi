@@ -36,7 +36,7 @@ def test_image_payload_history_and_cross_account_denied(client, friend, monkeypa
     messages = client.get(f'/api/v1/ai/conversations/{cid}', headers=friend).json()['data']['messages']
     assert messages[0]['image_keys'] == [key]
     ah = h(login(client, **ADMIN)['access_token'])
-    client.put('/api/v1/admin/members/1', headers=ah, json={'vip_action': 'permanent', 'note': 'test images entitlement'})
+    client.put('/api/v1/admin/members/1', headers=ah, json={'vip_action': 'grant', 'vip_days': 30, 'note': 'test images entitlement'})
     save_key(client, ah, images=True)
     wrong = client.post('/api/v1/ai/chat', headers=ah, json={'content': 'steal image', 'image_keys': [key]})
     assert wrong.status_code == 400
@@ -70,16 +70,25 @@ def test_same_conversation_busy_lease_and_failure_release(client, friend, monkey
         json={'content': 'after completion', 'conversation_id': cid}).status_code == 200
 
 
-@pytest.mark.parametrize('flag', ['use_tools','use_search'])
-def test_v1_rejects_general_tools_even_if_legacy_flags_enabled(client,friend,flag,monkeypatch):
-    save_key(client,friend,tools=True)
-    client.app.state.settings.ai_tools_enabled=True
-    client.app.state.settings.brave_search_api_key='legacy-config'
-    async def forbidden(*args): raise AssertionError('V1 must never invoke an agent')
-    monkeypatch.setattr('app.services.ai_agent.model_step',forbidden)
-    result=client.post('/api/v1/ai/chat',headers=friend,json={'content':'不允许自动操作',flag:True})
-    assert result.status_code==403
-    assert client.get('/api/v1/ai/usage',headers=friend).json()['data']['requests']==0
+@pytest.mark.parametrize('flag', ['use_tools', 'use_search'])
+def test_p3a_tools_no_longer_rejected_when_configured(client, friend, flag, monkeypatch):
+    # P3-a：V1 的 403 门已拆除；配好工具模型 + Brave Key 后工具请求应正常走 agent。
+    save_key(client, friend, tools=True)
+    client.app.state.settings.ai_tools_enabled = True
+    client.app.state.settings.brave_search_api_key = 'legacy-config'
+
+    async def fake_model_step(base, key, payload):
+        assert any(m.get('role') == 'user' and '允许只读工具' in str(m.get('content'))
+                   for m in payload['messages'])
+        return ({'content': 'agent answer', 'tool_calls': []},
+                {'prompt_tokens': 1, 'completion_tokens': 1})
+
+    monkeypatch.setattr('app.services.ai_agent.model_step', fake_model_step)
+    result = client.post('/api/v1/ai/chat', headers=friend,
+                         json={'content': '允许只读工具', flag: True})
+    assert result.status_code == 200, result.text
+    assert result.json()['data']['reply'] == 'agent answer'
+    assert client.get('/api/v1/ai/usage', headers=friend).json()['data']['requests'] == 1
 
 
 def test_personal_school_images_stay_private_and_reject_wrong_biz(client, friend):

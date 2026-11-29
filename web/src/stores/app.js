@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia'
-import { DEFAULT_SCHOOL_KEY, EXAM_DATE } from '../data/schools'
+import { EXAM_DATE } from '../data/schools'
 
 const APP_KEY = 'yanshi:app'
 
 const DEFAULTS = {
   nickname: '追梦人',
-  dreamSchool: DEFAULT_SCHOOL_KEY,
+  dreamSchool: '',
   dailyGoalMin: 300, // 每日专注目标，默认 5 小时
   examDate: EXAM_DATE,
   notifyEnabled: false,

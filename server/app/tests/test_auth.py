@@ -208,3 +208,33 @@ def test_email_domain_restriction(client):
         assert r.status_code == 200
     finally:
         settings.auth_email_domains = ''
+
+
+def test_profile_exam_date_is_per_user_and_validated(client):
+    """P1：考试日期按用户自定义、服务端落库（模型/接口已存在，前端只加改日期入口）。
+    全站配置 exam_date 仍是默认值；个人 exam_date 优先于全站配置。"""
+    admin = login(client, **ADMIN)
+    headers = {'Authorization': 'Bearer ' + admin['access_token']}
+    resp = client.put('/api/v1/users/me', json={'exam_date': '2028-12-23'}, headers=headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()['data']['exam_date'] == '2028-12-23'
+    me = client.get('/api/v1/auth/me', headers=headers).json()['data']
+    assert me['exam_date'] == '2028-12-23'
+    # 非法日期拒绝，且不覆盖已保存的值
+    resp = client.put('/api/v1/users/me', json={'exam_date': '2028-13-40'}, headers=headers)
+    assert resp.status_code in (400, 422), resp.text
+    me = client.get('/api/v1/auth/me', headers=headers).json()['data']
+    assert me['exam_date'] == '2028-12-23'
+
+
+def test_profile_onboarding_state_is_per_account_and_validated(client):
+    """P1 新手引导：每个账号一生只有一次（'' 未见过 | skipped 没学完 | done 已完成）。"""
+    admin = login(client, **ADMIN)
+    headers = {'Authorization': 'Bearer ' + admin['access_token']}
+    resp = client.put('/api/v1/users/me', json={'onboarding_state': 'done'}, headers=headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()['data']['onboarding_state'] == 'done'
+    me = client.get('/api/v1/auth/me', headers=headers).json()['data']
+    assert me['onboarding_state'] == 'done'
+    resp = client.put('/api/v1/users/me', json={'onboarding_state': 'bogus'}, headers=headers)
+    assert resp.status_code in (400, 422), resp.text

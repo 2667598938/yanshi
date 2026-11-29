@@ -149,14 +149,23 @@ def register(
         password_hash=hash_password(body.password),
         nickname=body.nickname,
         daily_goal_min=300,
-        exam_year=config_get(db, "exam_year", 2028),
-        exam_date=config_get(db, "exam_date", "2027-12-25"),
+        # 新用户不写全局默认 exam_date / exam_year：留空（null），
+        # 直到用户在新手引导里自己设了考研时间才落库；否则守卫
+        # 见 exam_date 非空，永不自动弹出引导。
+        exam_year=None,
+        exam_date=None,
     )
     try:
         db.add(user)
         db.flush()
     except IntegrityError:
         raise ApiError(409, 40901, "该邮箱已注册") from None
+    # SQLAlchemy 会把 INSERT 时的 None 当作“未提供”，改由列默认值填充
+    # （exam_date=''、exam_year=2028），所以这里在 flush 后显式置空；
+    # UPDATE 不走列默认值，NULL 才会真正入库，/me 才返回 null、引导守卫才触发。
+    user.exam_date = None
+    user.exam_year = None
+    db.flush()
     if invite:
         claimed = db.execute(
             update(Invite)
@@ -227,14 +236,19 @@ def email_login(
             nickname=nickname,
             password_hash=hash_password(secrets.token_urlsafe(18)),
             daily_goal_min=300,
-            exam_year=config_get(db, "exam_year", 2028),
-            exam_date=config_get(db, "exam_date", "2027-12-25"),
+            # 同上：新用户 exam_date / exam_year 留空，等引导里用户自己设。
+            exam_year=None,
+            exam_date=None,
         )
         try:
             db.add(user)
             db.flush()
         except IntegrityError:
             raise ApiError(409, 40901, "该邮箱已注册") from None
+        # 同上：INSERT 时的 None 会被列默认值覆盖，flush 后显式置空才写 NULL。
+        user.exam_date = None
+        user.exam_year = None
+        db.flush()
         registered = True
     if user.status in ("banned", "deleted"):
         db.add(

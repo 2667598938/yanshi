@@ -6,6 +6,8 @@ import { aiApi } from '../src/api'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isVip: true }) }))
+const askConfirm=vi.hoisted(()=>vi.fn())
+vi.mock('../src/composables/useConfirm',()=>({askConfirm}))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   aiApi: {
@@ -92,7 +94,7 @@ it('删除Key会清空模型目录，迟到的拉取结果不能重新填回', a
   aiApi.deleteKey.mockResolvedValue({ configured: false })
   let finish
   aiApi.models.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
-  vi.stubGlobal('confirm', () => true)
+  askConfirm.mockResolvedValue(true)
   const wrapper = mount(AiSettingsView)
   await flushPromises()
   await wrapper.findAll('button').find(b => b.text().includes('拉取列表')).trigger('click')

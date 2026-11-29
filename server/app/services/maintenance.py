@@ -101,7 +101,7 @@ def refresh_model_catalogs(session_factory, settings, secret):
                 cache_key = hashlib.sha256(f'{user_id}|{key.provider}|{base}|{plaintext}'.encode()).hexdigest()
                 cached = db.get(AIModelCache, cache_key)
                 if cached and cached.fetched_at > now - timedelta(days=7): continue
-                items = asyncio.run(ai.fetch_models(base, plaintext))
+                items = asyncio.run(ai.fetch_models(base, plaintext, key.provider))
                 if not items: continue
                 if cached:
                     cached.models_json, cached.fetched_at = json.dumps(items), now

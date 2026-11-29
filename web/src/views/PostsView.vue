@@ -111,8 +111,10 @@ onUnmounted(() => window.removeEventListener(SYNCED_EVENT, onSynced))
       </div>
 
       <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!rows.length && !pending.length" class="empty">
-        {{ tab === 'mine' ? '还没有发过动态' : '还没有动态，来第一条' }}
+      <div v-else-if="!rows.length && !pending.length" class="empty-guide">
+        <div class="empty-title">{{ tab === 'mine' ? '你还没有发过动态' : '这里还是空的' }}</div>
+        <div class="empty-sub">{{ tab === 'mine' ? '发一条，记录今天学了什么、卡在哪里，或一点小进展。' : '动态是研友们的学习记录：今天学了什么、卡在哪里、一点小进展，都可以发一条。' }}</div>
+        <button class="btn btn-primary btn-sm" @click="showCompose = true"><Plus :size="14" />发第一条动态</button>
       </div>
       <div v-else class="post-list">
         <div v-for="p in pending" :key="p.id" class="post-card is-pending">
@@ -177,6 +179,9 @@ onUnmounted(() => window.removeEventListener(SYNCED_EVENT, onSynced))
 .tabs { display: flex; gap: 6px; background: #fff; border-radius: 12px; padding: 4px; margin-bottom: 12px; box-shadow: var(--shadow-soft); }
 .tabs button { flex: 1; border: none; background: transparent; padding: 9px 0; border-radius: 9px; font-size: 14px; color: var(--sub); cursor: pointer; }
 .tabs button.on { background: var(--primary); color: #fff; font-weight: 600; }
+.empty-guide { text-align: center; padding: 30px 18px; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow-soft); }
+.empty-title { font-size: 16px; font-weight: 800; }
+.empty-sub { margin: 7px 0 14px; font-size: 14px; color: var(--sub); line-height: 1.7; }
 .post-list { display: flex; flex-direction: column; gap: 10px; }
 .post-card { text-align: left; background: #fff; border: none; border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow-soft); color: var(--ink); cursor: pointer; }
 .post-card.is-pending { border: 1px dashed #e6c98a; background: #fffdf7; cursor: default; }

@@ -21,6 +21,10 @@ class Resource(Base):
     intro = Column(String(300), default='', server_default='')
     review_status = Column(String(12), nullable=False, default='pending', server_default='pending')
     revision = Column(Integer, nullable=False, default=1, server_default='1')
+    # P5 精品资料：is_premium 只有经现有资源审核流批准后才为 True；
+    # premium_requested 是发布者申请精品的标记，审核前不对外生效。
+    is_premium = Column(Boolean, nullable=False, default=False, server_default='0')
+    premium_requested = Column(Boolean, nullable=False, default=False, server_default='0')
     approved_snapshot = Column(Text, nullable=True)
     review_note = Column(String(500), nullable=False, default='', server_default='')
     reviewed_by = Column(ForeignKey('users.id'), nullable=True)

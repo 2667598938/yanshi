@@ -1,4 +1,9 @@
-"""跨进程持久化每日请求预算；失败尝试也占预算，避免失败重试绕过限额。"""
+"""跨进程持久化每日请求预算；失败尝试也占预算，避免失败重试绕过限额。
+
+P5：limit 为 None 表示不限量（VIP 包月用户在有效期内），只计数不设上限。
+超额提示由调用方传入 exhausted_message，须明确说明是哪档额度、如何开通，
+且声明不会自动扣费；不静默扣费。
+"""
 
 from datetime import timedelta
 from sqlalchemy import update
@@ -12,8 +17,7 @@ def day_key():
     return (utcnow() + timedelta(hours=8)).date().isoformat()
 
 
-def reserve(db, user_id, limit):
-    day = day_key()
+def _ensure_row(db, user_id, day):
     if not db.get(AIUsageDaily, (user_id, day)):
         try:
             with db.begin_nested():
@@ -21,6 +25,20 @@ def reserve(db, user_id, limit):
                 db.flush()
         except IntegrityError:
             pass
+
+
+def reserve(db, user_id, limit, exhausted_message=None):
+    day = day_key()
+    _ensure_row(db, user_id, day)
+    if limit is None:
+        # 不限量档：只计数，不设上限。
+        db.execute(
+            update(AIUsageDaily)
+            .where(AIUsageDaily.user_id == user_id, AIUsageDaily.day == day)
+            .values(requests=AIUsageDaily.requests + 1)
+        )
+        db.commit()
+        return day
     changed = db.execute(
         update(AIUsageDaily)
         .where(
@@ -32,9 +50,18 @@ def reserve(db, user_id, limit):
     ).rowcount
     if changed != 1:
         db.rollback()
-        raise ApiError(429, 42901, "今日 AI 请求额度已用完，次日北京时间零点重置")
+        raise ApiError(
+            429, 42901,
+            exhausted_message
+            or "今日 AI 请求额度已用完，次日北京时间零点重置",
+        )
     db.commit()
     return day
+
+
+def used_today(db, user_id):
+    row = db.get(AIUsageDaily, (user_id, day_key()))
+    return row.requests if row else 0
 
 
 def finish(db, user_id, day, result=None):
@@ -60,11 +87,12 @@ def finish(db, user_id, day, result=None):
 def summary(db, user_id, limit):
     day = day_key()
     row = db.get(AIUsageDaily, (user_id, day))
+    used = row.requests if row else 0
     return {
         "day": day,
         "timezone": "Asia/Shanghai",
         "daily_limit": limit,
-        "remaining": max(0, limit - (row.requests if row else 0)),
+        "remaining": None if limit is None else max(0, limit - used),
         **{
             key: getattr(row, key) if row else 0
             for key in (

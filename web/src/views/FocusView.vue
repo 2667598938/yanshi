@@ -49,6 +49,12 @@ const activity = ref(timer.current?.activityType || '')
 const plan = ref(timer.current?.mode === 'timer' ? timer.current.plannedMin || settings.value.focusMin : settings.value.focusMin)
 const customOpen = ref(false)
 const customVal = ref(40)
+// P1 一键开始：默认沿用上次（科目/活动取最近一次专注，其次取最近一条记录）。
+const lastSession = computed(() => timer.lastFinished?.session || [...timer.sessions].reverse().find((s) => s?.subjectId) || null)
+const lastSubjectId = computed(() => lastSession.value?.subjectId || '')
+const lastActivityType = computed(() => lastSession.value?.activityType || '')
+const effectiveSubjectId = computed(() => timer.current?.subjectId || subjId.value || lastSubjectId.value || '')
+const moreOpen = ref(false)
 
 const sheet = ref(false) // false | 'confirm' | 'done'
 const note = ref('')
@@ -59,7 +65,7 @@ const phase = computed(() =>
 )
 const currentSubject = computed(
   () =>
-    subjects.byId[timer.current?.subjectId || subjId.value] ||
+    subjects.byId[effectiveSubjectId.value] ||
     subjects.active[0]
 )
 const currentActivity = computed(() =>
@@ -97,12 +103,12 @@ async function start() {
     toast('请先添加一个科目')
     return
   }
-  const subjectId = subjId.value || subjects.active[0].id
+  const subjectId = effectiveSubjectId.value || subjects.active[0].id
   const started = await timer.start({
     subjectId,
     mode: mode.value,
     plannedMin: plan.value,
-    activityType: activity.value,
+    activityType: activity.value || lastActivityType.value,
     learningContent: learningContent.value,
     taskId: route.query.taskId || null,
   })
@@ -227,6 +233,28 @@ watch(
       </div>
       <!-- idle 配置 -->
       <template v-if="phase === 'idle'">
+        <!-- 学什么：开始前只留这一项 + 大开始按钮 -->
+        <div class="card">
+          <label class="cfg-label" for="learning-content">这次学什么</label>
+          <input id="learning-content" v-model="learningContent" class="input" maxlength="100" list="learning-history" placeholder="如：高数第三章课后题，可选择历史内容" />
+          <datalist id="learning-history"><option v-for="item in timer.contentHistory" :key="item" :value="item" /></datalist>
+        </div>
+
+        <button
+          class="btn btn-block start-btn"
+            :disabled="timer.claiming || !!timer.remoteLease"
+          :class="mode === 'stopwatch' ? 'btn-primary' : 'btn-tomato'"
+          @click="start"
+        >
+          <Play :size="20" :stroke-width="2.6" />
+          <span>{{ timer.claiming ? '正在获取主计时权限…' : timer.remoteLease ? '主计时设备正在运行，本机仅查看' : mode === 'stopwatch' ? '开始正向计时' : `开始 ${plan} 分钟专注` }}</span>
+        </button>
+
+        <button class="btn btn-ghost btn-block more-toggle" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
+          <Settings2 :size="15" />{{ moreOpen ? '收起更多设置' : '更多设置 · 科目 / 活动 / 时长' }}
+        </button>
+
+        <div v-if="moreOpen" class="more-settings">
         <!-- 模式切换 -->
         <div class="mode-switch">
           <button
@@ -291,11 +319,6 @@ watch(
         </div>
 
         <!-- 倒计时时长（正向计时不显示） -->
-        <div class="card">
-          <label class="cfg-label" for="learning-content">自由学习内容</label>
-          <input id="learning-content" v-model="learningContent" class="input" maxlength="100" list="learning-history" placeholder="如：高数第三章课后题，可选择历史内容" />
-          <datalist id="learning-history"><option v-for="item in timer.contentHistory" :key="item" :value="item" /></datalist>
-        </div>
         <div v-if="mode === 'timer'" class="card">
           <div class="cfg-label">专注时长（分钟）</div>
           <div class="pill-row">
@@ -336,15 +359,7 @@ watch(
           <div class="range-hint">可设 {{ MIN_DURATION }}–{{ MAX_DURATION }} 分钟</div>
         </div>
 
-        <button
-          class="btn btn-block start-btn"
-            :disabled="timer.claiming || !!timer.remoteLease"
-          :class="mode === 'stopwatch' ? 'btn-primary' : 'btn-tomato'"
-          @click="start"
-        >
-          <Play :size="20" :stroke-width="2.6" />
-          <span>{{ timer.claiming ? '正在获取主计时权限…' : timer.remoteLease ? '主计时设备正在运行，本机仅查看' : mode === 'stopwatch' ? '开始正向计时' : `开始 ${plan} 分钟专注` }}</span>
-        </button>
+        </div>
       </template>
 
       <!-- 专注中的提示 -->
@@ -580,6 +595,14 @@ watch(
   margin-top: 10px;
   font-size: 14px;
   color: var(--faint);
+}
+.more-toggle {
+  margin-top: 10px;
+}
+.more-settings {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
 }
 .start-btn {
   margin-top: 14px;

@@ -37,7 +37,14 @@ function buildOptions(method, body, headers) {
 async function request(method, path, { body, query, auth = true, raw = false } = {}) {
   const authStore = useAuthStore()
   const owner=authStore.user?.id
-  const url = BASE + path + (query ? '?' + new URLSearchParams(query).toString() : '')
+  // undefined / null 的 query 值直接丢掉：URLSearchParams 会把它们拼成
+  // 字面量 "undefined" / "null"，后端 int|None 校验失败 → 400。
+  // 曾导致管理员删他人帖子必定 400（postApi.remove 不传 revision 时）。
+  // 0 / false / '' 是合法值，必须保留。
+  const cleanQuery = query
+    ? Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== null))
+    : null
+  const url = BASE + path + (cleanQuery && Object.keys(cleanQuery).length ? '?' + new URLSearchParams(cleanQuery).toString() : '')
   const headers = {}
   if (auth && authStore.accessToken) {
     headers['Authorization'] = 'Bearer ' + authStore.accessToken

@@ -3,9 +3,10 @@
 // 本组件弹层让用户选择「保留本机（覆盖云端）」或「采用云端（丢弃本机改动）」，
 // 保证冲突可收敛、不再无限重试。
 import { syncState, resolveConflict } from '../sync/engine'
+import { askConfirm } from '../composables/useConfirm'
 
-function choose(entry, choice) {
-  if(entry.invalidSession && !confirm('确认放弃这条本机无效修改？云端有效版本会保留，若云端没有则删除本机记录。'))return
+async function choose(entry, choice) {
+  if(entry.invalidSession && !(await askConfirm('确认放弃这条本机无效修改？云端有效版本会保留，若云端没有则删除本机记录。')))return
   resolveConflict(entry.id, choice)
 }
 </script>

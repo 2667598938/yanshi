@@ -1,0 +1,212 @@
+"""P3-a 开闸只读工具：/enabled 真实值、run_agent 接线、只开 current_time 与
+learning_summary、search_web 无 Brave Key 不开、上限（3 轮/6 次/120 秒）不变。
+
+全部用 mock 模型（ai_agent.model_step / ai_agent.search_web），不打真实网络，
+不用真实模型 Key。"""
+import asyncio
+import json
+
+import pytest
+
+from app.config import Settings
+from app.errors import ApiError
+from app.services import ai_agent
+from app.tests.conftest import login
+from app.tests.test_ai import friend  # noqa: F401  (复用 VIP + BYOK 的 friend fixture)
+from app.tests.test_community import h
+from app.tests.test_ai import ADMIN
+
+
+def save_key(client, headers, tools=False):
+    result = client.put('/api/v1/ai/key', headers=headers, json={'provider': 'deepseek',
+        'model': 'test-model', 'api_key': 'secret-test-key-12345',
+        'supports_images': False, 'supports_tools': tools})
+    assert result.status_code == 200, result.text
+
+
+def tool_call(call_id, name, arguments):
+    return {'id': call_id, 'type': 'function',
+            'function': {'name': name, 'arguments': json.dumps(arguments)}}
+
+
+def fake_model_step(monkeypatch, calls, final='已查到结果'):
+    """calls: 每轮返回的 tool_calls 列表；耗尽后返回 final 文本。返回捕获的 payload 列表。"""
+    captured = []
+    state = {'n': 0}
+
+    async def fake(base, key, payload):
+        captured.append(payload)
+        n = state['n']
+        state['n'] += 1
+        if n < len(calls):
+            return ({'content': None, 'tool_calls': calls[n]},
+                    {'prompt_tokens': 5, 'completion_tokens': 2})
+        return ({'content': final, 'tool_calls': []},
+                {'prompt_tokens': 5, 'completion_tokens': 3})
+
+    monkeypatch.setattr('app.services.ai_agent.model_step', fake)
+    return captured
+
+
+def sse_events(body):
+    return [json.loads(line[5:]) for line in body.splitlines() if line.startswith('data:')]
+
+
+def test_enabled_reports_real_values(client, friend):
+    save_key(client, friend, tools=True)
+    client.app.state.settings.ai_tools_enabled = True
+    client.app.state.settings.brave_search_api_key = ''
+    data = client.get('/api/v1/ai/enabled', headers=friend).json()['data']
+    assert data['tools'] is True
+    assert data['v1_readonly'] is False
+    assert data['model_tools'] is True
+    assert data['search'] is False  # 无 Brave Key：搜索不开
+    client.app.state.settings.brave_search_api_key = 'mock-brave-key'
+    assert client.get('/api/v1/ai/enabled', headers=friend).json()['data']['search'] is True
+    save_key(client, friend, tools=False)
+    assert client.get('/api/v1/ai/enabled', headers=friend).json()['data']['model_tools'] is False
+
+
+def test_use_tools_no_longer_403_and_executes_readonly_tools(client, friend, monkeypatch):
+    save_key(client, friend, tools=True)
+    client.app.state.settings.ai_tools_enabled = True
+    client.app.state.settings.brave_search_api_key = ''
+    captured = fake_model_step(monkeypatch, [[
+        tool_call('c1', 'current_time', {}),
+        tool_call('c2', 'learning_summary', {'days': 7}),
+    ]], final='现在是北京时间，近7天专注0秒。')
+    cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
+    result = client.post('/api/v1/ai/chat', headers=friend,
+        json={'content': '现在几点？我最近学了多少？', 'conversation_id': cid, 'use_tools': True})
+    assert result.status_code == 200, result.text
+    data = result.json()['data']
+    assert data['reply'] == '现在是北京时间，近7天专注0秒。'
+    assert [t['name'] for t in data['tools']] == ['current_time', 'learning_summary']
+    assert all(t['status'] == 'done' for t in data['tools'])
+    # 工具结果真的进了下一轮模型请求（不是只记了个名字）
+    tool_messages = [m for m in captured[1]['messages'] if m.get('role') == 'tool']
+    assert len(tool_messages) == 2
+    assert 'focus_seconds' in tool_messages[1]['content']
+    assert 'beijing_time' in tool_messages[0]['content']
+    # tool_trace 落库：重读会话能看到工具调用记录
+    messages = client.get(f'/api/v1/ai/conversations/{cid}', headers=friend).json()['data']['messages']
+    assert [t['name'] for t in messages[-1]['tools']] == ['current_time', 'learning_summary']
+    assert client.get('/api/v1/ai/usage', headers=friend).json()['data']['requests'] == 1
+
+
+def test_chat_stream_with_tools_executes_tools(client, friend, monkeypatch):
+    save_key(client, friend, tools=True)
+    client.app.state.settings.ai_tools_enabled = True
+    fake_model_step(monkeypatch, [[tool_call('c1', 'current_time', {})]],
+                    final='现在是北京时间。')
+    cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
+    with client.stream('POST', '/api/v1/ai/chat/stream', headers=friend,
+                       json={'content': '现在几点？', 'conversation_id': cid,
+                             'use_tools': True}) as r:
+        assert r.status_code == 200, r.text
+        assert r.headers['content-type'].startswith('text/event-stream')
+        body = ''.join(r.iter_text())
+    events = sse_events(body)
+    done = events[-1]
+    assert done['type'] == 'done'
+    assert done['reply'] == '现在是北京时间。'
+    assert [t['name'] for t in done['tools']] == ['current_time']
+    assert done['tools'][0]['status'] == 'done'
+    messages = client.get(f'/api/v1/ai/conversations/{cid}', headers=friend).json()['data']['messages']
+    assert messages[-1]['content'] == '现在是北京时间。'
+    assert [t['name'] for t in messages[-1]['tools']] == ['current_time']
+
+
+def test_use_search_without_brave_key_rejected_and_explained(client, friend):
+    save_key(client, friend, tools=True)
+    client.app.state.settings.ai_tools_enabled = True
+    client.app.state.settings.brave_search_api_key = ''
+    assert client.get('/api/v1/ai/enabled', headers=friend).json()['data']['search'] is False
+    result = client.post('/api/v1/ai/chat', headers=friend,
+                         json={'content': '搜一下考研时间', 'use_search': True})
+    assert result.status_code == 400, result.text
+    assert '搜索' in result.json()['message']
+    assert client.get('/api/v1/ai/usage', headers=friend).json()['data']['requests'] == 0
+
+
+def test_use_search_with_brave_key_runs_search_web(client, friend, monkeypatch):
+    save_key(client, friend, tools=True)
+    client.app.state.settings.ai_tools_enabled = True
+    client.app.state.settings.brave_search_api_key = 'mock-brave-key'
+
+    async def fake_search(settings, query):
+        assert query == '考研时间'
+        return {'results': [{'title': 'official', 'url': 'https://example.com/exam',
+                             'snippet': 'time'}],
+                'notice': '公开网页搜索摘要可能过时；请核对原文。'}
+
+    monkeypatch.setattr('app.services.ai_agent.search_web', fake_search)
+    fake_model_step(monkeypatch, [[tool_call('c1', 'search_web', {'query': '考研时间'})]],
+                    final='据 example.com，考试时间见原文。')
+    result = client.post('/api/v1/ai/chat', headers=friend,
+                         json={'content': '搜一下考研时间', 'use_search': True})
+    assert result.status_code == 200, result.text
+    data = result.json()['data']
+    assert [t['name'] for t in data['tools']] == ['search_web']
+    assert data['sources'] == [{'title': 'official', 'url': 'https://example.com/exam'}]
+
+
+def test_tools_require_model_supports_tools(client, friend):
+    save_key(client, friend, tools=False)
+    client.app.state.settings.ai_tools_enabled = True
+    result = client.post('/api/v1/ai/chat', headers=friend,
+                         json={'content': '现在几点？', 'use_tools': True})
+    assert result.status_code == 400, result.text
+    assert '工具' in result.json()['message']
+
+
+def test_agent_round_and_call_limits_unchanged(monkeypatch):
+    settings = Settings(_env_file=None)
+
+    async def always_tool(base, key, payload):
+        return ({'content': None, 'tool_calls': [tool_call('c1', 'current_time', {})]},
+                {'prompt_tokens': 1, 'completion_tokens': 1})
+
+    monkeypatch.setattr('app.services.ai_agent.model_step', always_tool)
+    # 3 轮都只调工具：第 3 轮（round_index==2）触发上限
+    with pytest.raises(ApiError, match='工具调用上限'):
+        asyncio.run(ai_agent.run_agent('https://provider.example/v1', 'mock-key',
+                                       'test-model', [{'role': 'user', 'content': 'hi'}],
+                                       None, settings, 1))
+
+    async def too_many(base, key, payload):
+        return ({'content': None,
+                 'tool_calls': [tool_call(f'c{i}', 'current_time', {}) for i in range(7)]},
+                {'prompt_tokens': 1, 'completion_tokens': 1})
+
+    monkeypatch.setattr('app.services.ai_agent.model_step', too_many)
+    # 单轮 7 次调用超过 6 次上限
+    with pytest.raises(ApiError, match='工具调用上限'):
+        asyncio.run(ai_agent.run_agent('https://provider.example/v1', 'mock-key',
+                                       'test-model', [{'role': 'user', 'content': 'hi'}],
+                                       None, settings, 1))
+
+
+def test_agent_timeout_limit_still_120_seconds(monkeypatch):
+    import asyncio as asyncio_module
+
+    seen = {}
+    real_timeout = asyncio_module.timeout
+
+    def recording_timeout(value):
+        seen['seconds'] = value
+        return real_timeout(value)
+
+    monkeypatch.setattr(asyncio_module, 'timeout', recording_timeout)
+    monkeypatch.setattr('app.services.ai_agent.model_step',
+                        lambda base, key, payload: _final())
+    settings = Settings(_env_file=None)
+    result = asyncio.run(ai_agent.run_agent('https://provider.example/v1', 'mock-key',
+                                            'test-model', [{'role': 'user', 'content': 'hi'}],
+                                            None, settings, 1))
+    assert result['content'] == 'ok'
+    assert seen['seconds'] == 120
+
+
+async def _final():
+    return ({'content': 'ok', 'tool_calls': []}, {'prompt_tokens': 1, 'completion_tokens': 1})

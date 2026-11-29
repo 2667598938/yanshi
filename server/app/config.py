@@ -90,11 +90,20 @@ class Settings(BaseSettings):
     volc_base_url: str = "https://ark.cn-beijing.volces.com/api/v3"
     ai_max_tokens: int = 4096
     ai_daily_limit: int = Field(default=100, ge=1, le=10000)
+    # P5：AI 按量计费。审批授权用户每天 ai_daily_limit 次；无授权的免费用户
+    # 每天 ai_free_daily_limit 次（默认 5 次）；VIP 包月用户在有效期内不限量
+    #（ai_vip_daily_limit=0 表示不限量，>0 则为 VIP 每日上限）。
+    ai_free_daily_limit: int = Field(default=5, ge=0, le=10000)
+    ai_vip_daily_limit: int = Field(default=0, ge=0, le=10000)
+    # P5：VIP 定价默认值（元）。“默认定价，用户可改”，见 services/billing.py。
+    vip_price_monthly: int = Field(default=19, ge=0)
+    vip_price_quarterly: int = Field(default=49, ge=0)
+    vip_price_yearly: int = Field(default=149, ge=0)
     ai_custom_hosts: str = ""
     ai_allow_private_hosts: bool = False
     ai_vision_enabled: bool = True
     ai_context_budget: int = 6000
-    ai_tools_enabled: bool = False
+    ai_tools_enabled: bool = True
     ai_server_vision: bool = False
     ai_server_tools: bool = False
     brave_search_api_key: str = ""

@@ -4,15 +4,66 @@ import { useSchoolsStore } from '../stores/schools'
 import SchoolBullets from '../components/SchoolBullets.vue'
 import BlobImage from '../components/BlobImage.vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ArrowLeft, MapPin, Quote, ChevronRight } from 'lucide-vue-next'
+import { ArrowLeft, MapPin, Quote, ChevronRight, Upload } from 'lucide-vue-next'
 import { SCHOOL_MAP } from '../data/schools'
+import { useAuthStore } from '../stores/auth'
+import { useAppStore } from '../stores/app'
+import { schoolApi, attachmentApi } from '../api'
+import { useToast } from '../composables/useToast'
+import { diffDayKeys, dayKey } from '../utils/date'
 
 const router = useRouter()
 const route = useRoute()
+const auth = useAuthStore()
+const app = useAppStore()
+const { toast } = useToast()
+// 梦校墙是放自己梦校的地方：轮播只转当前梦校的图；倒计时和首页同一天数。
+const dreamKey = computed(() => auth.user?.target_school || '')
+const examDate = computed(() => auth.user?.exam_date || app.examDate || '2027-12-25')
+const days = computed(() => diffDayKeys(dayKey(new Date()), examDate.value))
 const schools = ref([])
 const catalog = useSchoolsStore()
 const active = ref(null)
 const albumIndex = ref(0)
+// P2：墙上直接上传自己的梦校图（只用本地图片与用户上传，不爬取官网图片）。
+// 3 步：点上传 → 选图 → 保存后显示在墙上。上传即保存，不用再去管理页点保存。
+const uploading = ref(false)
+const dreamUploadInput = ref(null)
+const dreamSchoolRow = computed(() => schools.value.find((row) => row.key === dreamKey.value) || null)
+async function uploadDreamImages(event) {
+  const files = Array.from(event?.target?.files || [])
+  if (event?.target) event.target.value = ''
+  if (!files.length || uploading.value) return
+  if (!dreamKey.value || !dreamSchoolRow.value) {
+    toast('先选定梦校，再上传它的校园图')
+    return
+  }
+  const row = catalog.rows.find((r) => r.key === dreamKey.value)
+  if (!row) {
+    toast('先在“管理我的梦校”里添加这所学校')
+    return
+  }
+  uploading.value = true
+  try {
+    const newKeys = []
+    for (const file of files) {
+      const result = await attachmentApi.uploadImage(file, 'school')
+      if (result?.key) newKeys.push(result.key)
+    }
+    if (!newKeys.length) throw new Error('图片上传失败，请重试')
+    await schoolApi.update(dreamKey.value, {
+      name: row.name, short: row.short, logo_key: row.logo_key,
+      album_keys: [...(row.album_keys || []), ...newKeys],
+      info: row.info, sort_order: Number(row.sort_order || 0),
+    })
+    await catalog.load(true)
+    toast(`已上传 ${newKeys.length} 张，已显示在梦校墙上`)
+  } catch (e) {
+    toast(e.message || '上传失败，请重试')
+  } finally {
+    uploading.value = false
+  }
+}
 const image = computed(() => active.value?.album?.[albumIndex.value % active.value.album.length] || active.value?.view)
 let interval
 let alive = true
@@ -34,7 +85,8 @@ watch(() => catalog.rows, (rows) => {
 })
 onMounted(async () => {
   interval = setInterval(() => {
-    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && active.value && document.visibilityState === 'visible' && Date.now() - lastManual >= 10000) albumIndex.value += 1
+    // 自动轮播只属于当前梦校：点开别的学校只手动切图，不自动转。
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && active.value && active.value.key === dreamKey.value && (active.value.album?.length || 0) > 1 && document.visibilityState === 'visible' && Date.now() - lastManual >= 10000) albumIndex.value += 1
   }, 5000)
   await catalog.load()
   if (!alive) return
@@ -56,10 +108,19 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
       <div class="wall-hero">
         <div class="wh-title">把想去的地方，贴在每天看得见的地方</div>
         <div class="wh-sub">我的自由梦校墙 · 随时新增、删除与排序</div>
+        <div class="wh-countdown">考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天 · {{examDate}}</div>
       </div>
 
       <SchoolBullets />
       <button class="btn btn-primary mb16" @click="router.push('/schools/manage')">管理我的梦校</button>
+      <div v-if="dreamKey" class="dream-upload">
+        <input ref="dreamUploadInput" class="dream-upload-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden :disabled="uploading" @change="uploadDreamImages" />
+        <button class="btn btn-outline" :disabled="uploading" @click="dreamUploadInput?.click()">
+          <Upload :size="16" />{{ uploading ? '上传中…' : '上传我的梦校图' }}
+        </button>
+        <span class="upload-hint">选图即保存，第一张会成为梦校主图；只传自己的照片，不爬取官网图片。</span>
+      </div>
+      <p v-if="!dreamKey && schools.length" class="no-dream-hint">还没有选定梦校：先选定梦校，再上传它的校园图，轮播会围着它转。</p>
       <p v-if="!schools.length">还没有梦校，点击上方按钮添加。</p>
       <div class="school-grid">
         <button
@@ -70,6 +131,7 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
           @click="pickSchool(s)"
         >
           <BlobImage class="sc-view" :src="s.view" :alt="s.name" />
+          <span v-if="s.key === dreamKey" class="dream-badge">我的梦校</span>
           <div class="sc-body">
             <BlobImage class="sc-logo" :src="s.logo" :alt="s.name" />
             <div class="sc-main">
@@ -108,6 +170,13 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
 .wall-hero { border-radius: 16px; padding: 20px; background: linear-gradient(140deg, #0f1f3a, #31547f); color: #eef4ff; margin-bottom: 14px; }
 .wh-title { font-size: 16px; font-weight: 700; line-height: 1.6; }
 .wh-sub { font-size: 12px; color: rgba(238,244,255,.62); margin-top: 7px; }
+.wh-countdown { margin-top: 10px; font-size: 14px; color: #ffe9c4; }
+.wh-countdown strong { font-size: 22px; }
+.no-dream-hint { font-size: 13px; color: var(--sub); margin: 0 0 12px; }
+.dream-upload { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 12px; }
+.dream-upload .btn { display: inline-flex; align-items: center; gap: 6px; }
+.upload-hint { font-size: 12px; color: var(--faint); line-height: 1.6; }
+.dream-badge { position: absolute; top: 8px; right: 8px; z-index: 1; background: var(--accent, #f0a830); color: #3a2700; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 8px; }
 .school-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .school-card { position: relative; border: none; padding: 0; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: var(--shadow-soft); cursor: pointer; text-align: left; }
 .sc-view { width: 100%; height: 88px; object-fit: cover; display: block; }

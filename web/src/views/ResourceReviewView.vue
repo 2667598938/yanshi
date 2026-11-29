@@ -3,6 +3,7 @@ import {ref,onMounted} from 'vue'
 import {useRouter} from 'vue-router'
 import {adminApi, resourceApi} from '../api'
 import {useToast} from '../composables/useToast'
+import { askInput } from '../composables/useConfirm'
 const router=useRouter(),{toast}=useToast(),rows=ref([]),status=ref('pending'),busy=ref(false),next=ref(null),notes=ref({})
 async function load(more=false){
  busy.value=true
@@ -16,7 +17,7 @@ async function review(row,action){
  catch(e){toast(e.message);if(e.status===409)await load()}finally{busy.value=false}
 }
 async function takedown(row){
- const reason=(prompt('下架原因（必填，会通知作者）')||'').trim();if(!reason)return
+ const reason=(await askInput('下架原因（必填，会通知作者）')||'').trim();if(!reason)return
  busy.value=true;try{await resourceApi.remove(row.id,reason);toast('已下架并通知作者');await load()}catch(e){toast(e.message)}finally{busy.value=false}
 }
 onMounted(()=>load())

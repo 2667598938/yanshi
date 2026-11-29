@@ -7,6 +7,7 @@ import {
 import { resourceApi } from '../api'
 import { fmtDate } from '../utils/time'
 import { useToast } from '../composables/useToast'
+import { askConfirm, askInput } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 import { useAuthStore } from '../stores/auth'
@@ -66,10 +67,10 @@ function edit() {
 async function remove() {
   let reason = ''
   if (auth.isAdmin && row.value.owner?.id !== auth.user?.id) {
-    reason = (prompt('删除原因（必填，会通知作者）') || '').trim()
+    reason = (await askInput('删除原因（必填，会通知作者）') || '').trim()
     if (!reason) return toast('管理员删除内容必须填写原因')
   }
-  if (!confirm(`删除「${row.value.title}」？删除后不可恢复。`)) return
+  if (!(await askConfirm(`删除「${row.value.title}」？删除后不可恢复。`, { danger: true }))) return
   try {
     await resourceApi.remove(id.value, reason)
     toast('已删除')
@@ -100,6 +101,7 @@ onMounted(load)
         <div class="card">
           <div class="head">
             <span v-if="row.category" class="cat">{{ row.category }}</span>
+            <span v-if="row.is_premium" class="premium-badge">精品</span>
             <h1>{{ row.title }}</h1>
             <div class="meta">
               {{ row.owner?.nickname || '研友' }} · {{ fmtDate(row.created_at) }}
@@ -109,13 +111,14 @@ onMounted(load)
           <p v-if="row.review_status !== 'approved'">{{row.review_status==='pending'?'当前版本待审核':'当前版本未通过审核'}}{{row.has_published_version?'，其他人仍可查看上次批准的版本':'，尚未公开'}}<span v-if="row.review_note"> · {{row.review_note}}</span></p>
           <p v-if="row.personal_note">我的个人备注：{{row.personal_note}}</p>
           <div v-if="row.intro" class="intro">{{ row.intro }}</div>
+          <div class="link-note">外部网盘链接 · 站内不存储文件，点击后在新窗口打开</div>
 
           <div class="link-box" :class="{ masked: row.masked }">
             <template v-if="row.masked">
               <Lock :size="18" />
               <div class="mask-main">
                 <div class="mask-url">{{ row.url }}</div>
-                <div class="mask-tip">VIP 或经资料权限审批授权可查看完整链接与提取码</div>
+                <div class="mask-tip">{{ row.premium_hint || 'VIP 或经资料权限审批授权可查看完整链接与提取码' }}</div>
               </div>
               <button class="btn btn-accent btn-sm" @click="router.push('/vip')">开通 VIP</button>
               <button class="btn btn-outline btn-sm" @click="router.push('/requests?feature=materials')">申请查看</button>
@@ -182,8 +185,10 @@ onMounted(load)
 .mini.danger { color: var(--red); }
 .head h1 { margin: 6px 0 0; font-size: 20px; font-weight: 800; line-height: 1.4; }
 .cat { font-size: 12px; font-weight: 700; color: var(--primary); background: #eef4fb; padding: 2px 8px; border-radius: 999px; }
+.premium-badge { font-size: 12px; font-weight: 700; color: #b45309; background: #fff3df; padding: 2px 8px; border-radius: 999px; }
 .meta { font-size: 12px; color: var(--faint); margin-top: 6px; }
 .intro { margin-top: 14px; font-size: 14px; color: var(--sub); line-height: 1.75; }
+.link-note { margin-top: 14px; font-size: 12px; color: var(--faint); }
 .link-box {
   margin-top: 16px;
   display: flex;

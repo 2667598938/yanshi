@@ -38,6 +38,8 @@ class User(Base):
     exam_year = Column(Integer, default=2028, server_default="2028")
     daily_goal_min = Column(Integer, default=300, server_default="300")
     exam_date = Column(String(10), default="", server_default="")  # 空则用系统配置
+    # 新手引导：'' 未见过 | skipped 跳过（没学完）| done 已完成；每个账号自动弹出只有一次
+    onboarding_state = Column(String(16), default="", server_default="")
     notify_enabled = Column(Boolean, default=False, server_default="0", nullable=False)
     is_private_mode = Column(Boolean, default=False, server_default="0", nullable=False)
     privacy_mode = synonym("is_private_mode")

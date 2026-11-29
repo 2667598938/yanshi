@@ -7,7 +7,18 @@ from ..time import utcnow
 
 
 def is_vip(user) -> bool:
+    """VIP 是否有效：按 vip_until 到期时间判断，过期即非 VIP。
+
+    历史永久 VIP（vip_permanent=True，P5 前发放）仍判为有效，但这是显式
+    的过渡态：见 services/billing.py——标记为待管理员确认的 legacy，
+    新发永久已停售，兑换/发放会把它转为有到期时间的 VIP。
+    """
     return bool(user is not None and (user.vip_permanent or (user.vip_until and user.vip_until > utcnow())))
+
+
+def is_legacy_permanent(user) -> bool:
+    """是否为 P5 前发放的历史永久 VIP（待管理员确认转期）。"""
+    return bool(user is not None and getattr(user, "vip_permanent", False))
 
 
 def has_feature(db, user, feature: str) -> bool:

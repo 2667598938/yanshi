@@ -53,15 +53,24 @@ def _resource_dict(row, owner, user, like_count, liked, favorited, full_link=Non
             }
         )
     vip = own or (is_vip(user) if full_link is None else full_link)
+    premium = bool(source.is_premium)
     return {
         "id": row.id,
         "review_status": source.review_status if own else "approved",
         "review_note": source.review_note if own else "",
         "revision": source.revision,
+        # P5 精品资料：只标记，不做新支付；非 VIP 看到精品提示与脱敏链接。
+        "is_premium": premium,
+        "premium_hint": (
+            "精品资料：完整链接与提取码需 VIP（月/季/年）查看；"
+            "暂未接支付，开通见会员中心。"
+            if premium and not vip else ""
+        ),
         **(
             {
                 "personal_note": source.personal_note,
                 "has_published_version": bool(source.approved_snapshot),
+                "premium_requested": bool(source.premium_requested),
             }
             if own
             else {}
@@ -266,6 +275,8 @@ def create_resource(
         category=body.category.strip(),
         intro=body.intro.strip(),
         personal_note=body.personal_note,
+        # P5：is_premium 只在审核批准后才生效，这里只记申请。
+        premium_requested=bool(body.is_premium),
         review_status="pending",
         revision=1,
         created_at=now,
@@ -317,6 +328,14 @@ def update_resource(
         k in values and values[k] != getattr(row, k)
         for k in ("title", "url", "code", "category", "intro")
     )
+    # P5：申请精品走审核；取消精品立即生效（降级无需审核）。
+    if body.is_premium is True:
+        values["premium_requested"] = True
+        if not row.is_premium:
+            public_edit = True
+    elif body.is_premium is False:
+        values["premium_requested"] = False
+        values["is_premium"] = False
     values.update(revision=expected + 1, updated_at=utcnow())
     if public_edit:
         values.update(

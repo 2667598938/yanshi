@@ -12,6 +12,7 @@ from ..errors import ApiError, ok
 from ..models import FeatureRequest, Invite
 from ..schemas.account import FeatureRequestInput, VipRedeemInput
 from ..serializers import iso
+from ..services import billing
 from ..services.transient import digest
 from ..time import utcnow
 from ..services.features import is_vip as user_is_vip
@@ -29,9 +30,10 @@ FEATURE_LABELS = {
 def vip_payload(user):
     now = utcnow()
     active = user_is_vip(user)
+    legacy = bool(user.vip_permanent)
     days_left = (
         None
-        if user.vip_permanent
+        if legacy
         else math.ceil((user.vip_until - now).total_seconds() / 86400)
         if active
         else 0
@@ -39,9 +41,20 @@ def vip_payload(user):
     return {
         "is_vip": active,
         "vip_until": iso(user.vip_until),
-        "vip_permanent": bool(user.vip_permanent),
+        "vip_permanent": legacy,
+        # P5：历史永久 VIP 为待管理员确认的过渡态（见 services/billing.py），
+        # 不是可新发的永久；needs_confirmation 供前端与管理清单使用。
+        "legacy_permanent": legacy,
+        "needs_confirmation": legacy,
+        "legacy_note": billing.LEGACY_PERMANENT_NOTE if legacy else "",
         "days_left": days_left,
     }
+
+
+@router.get("/vip/plans")
+def vip_plans(request: Request):
+    """P5：VIP 月/季/年三档与默认定价；公开可见，只展示，不接支付网关。"""
+    return ok(billing.vip_plans(request.app.state.settings))
 
 
 def request_dict(row):
@@ -72,8 +85,7 @@ def redeem(
 ):
     now = utcnow()
     db.refresh(user, with_for_update=True)
-    if user.vip_permanent:
-        raise ApiError(400, 40001, "永久VIP无需兑换续期")
+    was_legacy = bool(user.vip_permanent)
     code_hash = digest(body.code.strip().upper())
     claimed = db.execute(
         update(Invite)
@@ -95,8 +107,10 @@ def redeem(
         .execution_options(populate_existing=True)
     )
     db.refresh(user, with_for_update=True)
-    if user.vip_permanent:
-        raise ApiError(400, 40001, "永久VIP无需兑换续期")
+    # P5：历史永久 VIP 兑换即转为有到期时间的 VIP，不再是永久。
+    if was_legacy:
+        user.vip_permanent = False
+        user.vip_until = now
     base = user.vip_until if (user.vip_until and user.vip_until > now) else now
     user.vip_until = base + timedelta(days=invite.vip_days)
     user.vip_expiry_notified_until = None

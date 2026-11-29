@@ -40,16 +40,20 @@ afterEach(async () => {
   await flushPromises()
   document.body.innerHTML = ''
 })
+// 注意：守卫把无任何资料（无梦校/考试日期/onboarding_state）的账号视为新用户，
+// 会重定向到 /onboarding；这里模拟的是回归老用户，所以 mock 用户带老用户资料。
+const oldUser = id => ({ id, role: 'member', target_school: 'fudan', exam_date: '2027-12-25', onboarding_state: 'done' })
+
 it('真实启动入口并行播放品牌层，等Cookie恢复后才进入本人首页', async () => {
   let resolve
   authApi.refresh.mockImplementation(() => new Promise(done => { resolve = done }))
-  authApi.me.mockResolvedValue({ id: 91, role: 'member' })
+  authApi.me.mockResolvedValue(oldUser(91))
   await import('../src/main.js?startup=valid')
   await flushPromises()
   expect(document.querySelector('.brand-opening')).not.toBeNull()
   expect(state.router.currentRoute.value.matched).toHaveLength(0)
   expect(document.getElementById('app').textContent).toBe('正在准备')
-  resolve({ access_token: 'test-access', user: { id: 91, role: 'member' } })
+  resolve({ access_token: 'test-access', user: oldUser(91) })
   await vi.waitFor(() => expect(document.getElementById('app').textContent).toContain('本人学习工作台'))
   expect(afterLogin).toHaveBeenCalledWith(91)
   expect(state.router.currentRoute.value.path).toBe('/')
@@ -63,8 +67,8 @@ it('真实启动清除已过期缓存，不曾渲染游客或旧账号首页', a
   expect(afterLogin).not.toHaveBeenCalled()
 })
 it('已在首页时会话失效，立即卸载学习内容并返回登录', async () => {
-  authApi.refresh.mockResolvedValueOnce({ access_token: 'test-access', user: { id: 93, role: 'member' } })
-  authApi.me.mockResolvedValueOnce({ id: 93, role: 'member' })
+  authApi.refresh.mockResolvedValueOnce({ access_token: 'test-access', user: oldUser(93) })
+  authApi.me.mockResolvedValueOnce(oldUser(93))
   await import('../src/main.js?startup=cleared')
   await vi.waitFor(() => expect(document.getElementById('app').textContent).toContain('本人学习工作台'))
   useAuthStore().clear()

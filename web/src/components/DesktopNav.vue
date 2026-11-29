@@ -18,8 +18,7 @@ const groups = [
     { to: '/ai', label: 'AI 助教', icon: Sparkles },
   ] },
   { title: '与研友同行', links: [
-    { to: '/rooms', label: '自习室', icon: Users },
-    { to: '/group', label: '小组学习', icon: Users },
+    { to: '/rooms', label: '一起学', icon: Users },
     { to: '/resources', label: '资料库', icon: BookOpen },
     { to: '/posts', label: '研友动态', icon: MessageSquare },
     { to: '/dream-wall', label: '我的梦校', icon: GraduationCap },

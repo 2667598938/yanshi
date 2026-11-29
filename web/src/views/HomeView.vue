@@ -2,19 +2,29 @@
 import { computed, ref } from 'vue'
 import SchoolHero from '../components/SchoolHero.vue'
 import { useRouter } from 'vue-router'
-import { Play, Pause, Square, Plus, ChevronRight, NotebookPen, Sparkles, BarChart3 } from 'lucide-vue-next'
+import { Play, Pause, Square, Plus, ChevronRight, NotebookPen, Sparkles, BarChart3, AlarmClock } from 'lucide-vue-next'
 import { useTimerStore } from '../stores/timer'
 import { useTasksStore } from '../stores/tasks'
+import { useMistakesStore } from '../stores/mistakes'
 import { useAppStore } from '../stores/app'
 import { useAuthStore } from '../stores/auth'
 import { useClockStore } from '../stores/clock'
+import { useProfileStore } from '../stores/profile'
 import { useToast } from '../composables/useToast'
 import { fmtClock, diffDayKeys } from '../utils/date'
-const router=useRouter(),timer=useTimerStore(),tasks=useTasksStore(),app=useAppStore(),auth=useAuthStore(),clock=useClockStore()
+const router=useRouter(),timer=useTimerStore(),tasks=useTasksStore(),mistakes=useMistakesStore(),app=useAppStore(),auth=useAuthStore(),clock=useClockStore(),profile=useProfileStore()
 const {toast}=useToast()
 const title=ref(''),saving=ref(false)
-const days=computed(()=>diffDayKeys(clock.today,auth.user?.exam_date || app.examDate || '2027-12-25'))
+const examDate=computed(()=>auth.user?.exam_date || app.examDate || '2027-12-25')
+const days=computed(()=>diffDayKeys(clock.today,examDate.value))
+// 改考试日期：个人 exam_date 已在服务端落库（默认沿用全站 2027-12-25），首页直接改。
+const editingExam=ref(false),examDraft=ref(''),savingExam=ref(false)
+function startEditExam(){examDraft.value=examDate.value;editingExam.value=true}
+function validExamDate(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');if(!m)return false;const d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[3]}
+async function saveExam(){if(savingExam.value)return;if(!validExamDate(examDraft.value)){toast('日期格式不对，请选一个有效日期');return}savingExam.value=true;try{await profile.save({exam_date:examDraft.value});editingExam.value=false;toast('考试日期已更新')}catch(e){toast(e.message||'保存失败，请重试')}finally{savingExam.value=false}}
 const goal=computed(()=>Math.max(1,Number(auth.user?.daily_goal_min || app.dailyGoalMin || 300)))
+// P2：错题到期提醒置顶在首页（站内提醒，不做浏览器推送）。
+const dueCount=computed(()=>mistakes.dueReview.length)
 const progress=computed(()=>Math.min(100,Math.round(timer.todayMin/goal.value*100)))
 const todayTasks=computed(()=>[...tasks.todayAll].sort((a,b)=>a.done-b.done).slice(0,4))
 async function add(){if(saving.value||!title.value.trim())return;saving.value=true;try{await tasks.add({title:title.value,dueDate:clock.today});title.value=''}catch(e){toast(e.message||'添加失败')}finally{saving.value=false}}
@@ -24,7 +34,8 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
 </script>
 <template>
  <div class="home-layout"><SchoolHero v-if="!app.heroCollapsed"/><div class="page home-dashboard"><header class="home-greeting"><div><small>今天也向梦校靠近一点</small><h1>{{auth.user?.nickname || app.nickname}}，欢迎回来</h1></div><button class="btn btn-outline" @click="app.setHeroCollapsed(!app.heroCollapsed)">{{app.heroCollapsed ? '展开梦校' : '收起梦校'}}</button></header>
-  <router-link class="exam-strip" to="/settings/time-nodes"><span>考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天</span><ChevronRight :size="16"/></router-link>
+  <div class="exam-strip"><router-link class="exam-strip-link" to="/settings/time-nodes"><span>考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天</span><span class="exam-date">{{examDate}}</span><ChevronRight :size="16"/></router-link><template v-if="editingExam"><input v-model="examDraft" class="exam-date-input" type="date" aria-label="考试日期" /><button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">保存</button><button class="btn btn-ghost" @click="editingExam=false">取消</button></template><button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">修改</button></div>
+  <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"><AlarmClock :size="18" /><span>今天有 <strong>{{ dueCount }}</strong> 道错题到期复习</span><span class="due-review-go">去复习</span><ChevronRight :size="16" /></router-link>
   <section class="card today-overview" aria-label="今日概览">
    <div><strong class="tnum">{{Math.round(timer.todayMin)}}</strong><span>今日分钟</span></div>
    <div><strong class="tnum">{{timer.todayCount}}</strong><span>专注颗数</span></div>
@@ -51,7 +62,10 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
  </div></div>
 </template>
 <style scoped>
-.home-greeting{display:flex;align-items:center;justify-content:space-between;gap:12px}.home-greeting small{color:var(--sub);font-size:12px}.home-greeting h1{font-size:20px;line-height:28px;margin:4px 0}.home-greeting .btn{font-size:12px;flex-shrink:0}.home-dashboard{display:grid;gap:12px;max-width:900px;margin:auto;padding-top:12px}.exam-strip{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;min-height:36px;border-radius:8px;background:var(--glass);color:var(--primary-deep);font-size: 14px;text-decoration:none}.exam-strip strong{font-size: 16px}
+.home-greeting{display:flex;align-items:center;justify-content:space-between;gap:12px}.home-greeting small{color:var(--sub);font-size:12px}.home-greeting h1{font-size:20px;line-height:28px;margin:4px 0}.home-greeting .btn{font-size:12px;flex-shrink:0}.home-dashboard{display:grid;gap:12px;max-width:900px;margin:auto;padding-top:12px}.exam-strip{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:48px;border-radius:8px;background:var(--glass);color:var(--primary-deep);font-size: 16px}.exam-strip-link{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none}.exam-strip strong{font-size: 28px}.exam-date{font-size:13px;color:var(--sub)}.exam-edit-btn{flex-shrink:0;font-size:12px}.exam-date-input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px;background:var(--bg);max-width:150px}.exam-save-btn{flex-shrink:0;font-size:12px;padding:6px 12px}
+.due-review-banner{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,#fff7ed,#ffe9d6);color:var(--accent-deep);font-size:14px;font-weight:600;text-decoration:none}
+.due-review-banner strong{font-size:16px}
+.due-review-go{margin-left:auto}
 .today-overview{display:grid;grid-template-columns:repeat(3,1fr);padding:12px!important;margin:0!important;text-align:center}.today-overview>div+div{border-left:1px solid var(--line)}.today-overview strong{display:block;font-size: 24px;line-height:32px}.today-overview span{font-size: 14px;color:var(--sub)}
 .focus-card{background:var(--primary);border-radius:16px;overflow:hidden}.start-focus{width:100%;min-height:76px!important;font-size: 20px!important;display:flex;gap:12px;padding:16px}.start-focus span{flex:1;text-align:left}.running-clock{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;color:#fff;text-decoration:none}.running-clock span{font-size: 14px}.running-clock strong{font-size: 24px}.focus-actions{display:flex;gap:8px;padding:0 12px 12px}.focus-actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px}.focus-actions .btn-primary{border-color:#fff}
 .goal-card{padding:0 4px}.goal-card>div:first-child{display:flex;justify-content:space-between;font-size: 14px;line-height:24px}.goal-card span{color:var(--sub)}.goal-track{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin-top:8px}.goal-track span{display:block;height:100%;background:var(--primary);border-radius:8px}

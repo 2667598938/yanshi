@@ -17,6 +17,18 @@ it('同步失败明确提示摘要过期；普通答疑不显示任务导入失�
  expect(wrapper.text()).toContain('矩阵秩代表')
 })
 
+it('切到学习复盘自动勾选学习工具，发送时带 use_tools；工具不可用时不自动勾选',async()=>{
+ aiApi.chatStream.mockImplementation(async(_body,cb)=>{cb({type:'delta',text:'收到'});cb({type:'done',message_id:102,conversation_id:41})})
+ await render()
+ await wrapper.findAll('.scene-chip').find(b=>b.text()==='学习复盘').trigger('click')
+ expect(wrapper.get('.scene-chip.on').text()).toBe('学习复盘')
+ expect(wrapper.findAll('.ai-options input[type="checkbox"]')[0].element.checked).toBe(true)
+ expect(wrapper.text()).toContain('复盘优先调今日总结工具')
+ await wrapper.get('.composer textarea').setValue('总结我今天学了什么')
+ await wrapper.get('.send-btn').trigger('click');await flushPromises()
+ expect(aiApi.chatStream.mock.calls[0][0]).toMatchObject({scene:'review',use_tools:true})
+})
+
 it('切换场景保留当前会话，已发送后仍有正确选中态',async()=>{
  aiApi.chatStream.mockImplementation(async(_body,cb)=>{cb({type:'delta',text:'收到'});cb({type:'done',message_id:102,conversation_id:41})})
  await render();await wrapper.get('.composer textarea').setValue('我只有三小时，数学二基础弱')
@@ -59,10 +71,11 @@ it('预览可修正科目、日期、标题和时长，只有确认后发送修�
  expect(aiApi.importTasks).toHaveBeenCalledWith(105,[0],[expect.objectContaining({index:0,title:'积分换序10题',subject_id:'my-math',due_date:'2030-01-01',estimated_min:45})])
  expect(wrapper.get('.context-warning').text()).toContain('任务已保存到云端，本机同步未完成')
 })
-const mocks = vi.hoisted(() => ({ toast: vi.fn(), push: vi.fn() }))
+const mocks = vi.hoisted(() => ({ toast: vi.fn(), push: vi.fn(), askConfirm: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 } }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
 vi.mock('../src/api', () => ({ aiApi: { enabled: vi.fn(), key: vi.fn(), scenes: vi.fn(), createConversation: vi.fn(), chatStream: vi.fn(), importTasks: vi.fn(), undoTasks: vi.fn(), conversations: vi.fn(), conversation: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() } }))
 let wrapper
@@ -261,10 +274,10 @@ it('可选部分任务导入，撤销必须确认并展示保留成果', async()
  const click=async(text)=>{await wrapper.findAll('button').find(b=>b.text()===text).trigger('click');await flushPromises()}
  await click('一键导入为系统任务');await wrapper.findAll('.sheet input[type="checkbox"]')[1].setValue(false);await click('确认批量导入')
  expect(aiApi.importTasks).toHaveBeenCalledExactlyOnceWith(80,[0],[{index:0,title:'数学',due_date:'',estimated_min:30,subject_id:'other',accept_criteria:''}]);expect(wrapper.text()).toContain('已导入 1 项任务')
- const confirmation=vi.fn().mockReturnValue(false);vi.stubGlobal('confirm',confirmation)
+ mocks.askConfirm.mockResolvedValue(false)
  await click('撤销本次导入');expect(aiApi.undoTasks).not.toHaveBeenCalled()
- confirmation.mockReturnValue(true);await click('撤销本次导入');expect(aiApi.undoTasks).toHaveBeenCalledExactlyOnceWith(80)
- expect(wrapper.text()).toContain('保留 1 项');vi.unstubAllGlobals()
+ mocks.askConfirm.mockResolvedValue(true);await click('撤销本次导入');expect(aiApi.undoTasks).toHaveBeenCalledExactlyOnceWith(80)
+ expect(wrapper.text()).toContain('保留 1 项')
 })
 
 it('权限到期或未配Key仍可打开并阅读本人历史，不能发送新请求',async()=>{
@@ -386,4 +399,53 @@ it('打开历史对话立即显示加载骨架，返回后渲染列表',async()=
  await flushPromises()
  expect(wrapper.find('.hist-loading').exists()).toBe(false)
  expect(wrapper.get('.hist-row').text()).toContain('旧会话')
+})
+
+it('已获权限只差 Key 时不显示“没有邀请码？提交功能申请”', async () => {
+  aiApi.enabled.mockResolvedValue({ enabled: false, access: true, vision: false, tools: false,
+    model_vision: false, model_tools: false, search: false })
+  aiApi.key.mockResolvedValue({ configured: false })
+  await render()
+  expect(wrapper.text()).toContain('还差一步：配置你的 API Key')
+  expect(wrapper.text()).not.toContain('没有邀请码？提交功能申请')
+})
+
+it('免费额度用完时才显示“没有邀请码？提交功能申请”', async () => {
+  aiApi.enabled.mockResolvedValue({ enabled: true, access: false, free_remaining: 0, vision: false, tools: false,
+    model_vision: false, model_tools: false, search: false })
+  await render()
+  expect(wrapper.text()).toContain('今日免费次数已用完')
+  expect(wrapper.text()).toContain('没有邀请码？提交功能申请')
+})
+
+it('P3-b：工具草稿一眼可见，预览标明来源，确认后才调用导入',async()=>{
+ vi.spyOn(syncEngine,'syncNow').mockResolvedValue(true)
+ const draft=[{title:'工具草稿任务',estimated_min:30,subject_id:'other',due_date:'',accept_criteria:''}]
+ aiApi.chatStream.mockImplementationOnce(async(_body,cb)=>{cb({type:'delta',text:'已生成1项任务草稿。'})
+  cb({type:'done',message_id:106,suggested_tasks:draft,draft_tasks:draft,task_source:'tool',
+   tools:[{name:'create_tasks',status:'done',arguments:{tasks:draft}}]})})
+ aiApi.importTasks.mockResolvedValue({state:'imported',imported_count:1})
+ await render();await wrapper.get('.composer textarea').setValue('排明天计划')
+ await wrapper.get('.send-btn').trigger('click');await flushPromises()
+ expect(wrapper.text()).toContain('已调用：create_tasks')
+ expect(wrapper.text()).toContain('任务草稿 1 项待确认，未写入任务清单')
+ expect(wrapper.text()).toContain('AI 工具已生成 1 项任务草稿，待你预览确认后才导入')
+ await wrapper.findAll('button').find(b=>b.text()==='一键导入为系统任务').trigger('click')
+ expect(wrapper.text()).toContain('来自 AI 工具 create_tasks 的草稿')
+ expect(aiApi.importTasks).not.toHaveBeenCalled()
+ await wrapper.findAll('button').find(b=>b.text()==='确认批量导入').trigger('click');await flushPromises()
+ expect(aiApi.importTasks).toHaveBeenCalledWith(106,[0],[expect.objectContaining({index:0,title:'工具草稿任务'})])
+})
+
+it('P3-b：代码块降级路线不标工具草稿，预览标明代码块来源',async()=>{
+ vi.spyOn(syncEngine,'syncNow').mockResolvedValue(true)
+ const tasks=[{title:'代码块任务',estimated_min:20,subject_id:'other',due_date:'',accept_criteria:''}]
+ aiApi.chatStream.mockImplementationOnce(async(_body,cb)=>{cb({type:'delta',text:'计划如下。'})
+  cb({type:'done',message_id:107,suggested_tasks:tasks,draft_tasks:[],task_source:'code_block',tools:[]})})
+ await render();await wrapper.get('.composer textarea').setValue('排明天计划')
+ await wrapper.get('.send-btn').trigger('click');await flushPromises()
+ expect(wrapper.text()).not.toContain('AI 工具已生成')
+ expect(wrapper.text()).toContain('一键导入为系统任务')
+ await wrapper.findAll('button').find(b=>b.text()==='一键导入为系统任务').trigger('click')
+ expect(wrapper.text()).toContain('来自回复末尾 yanshi_tasks 代码块')
 })

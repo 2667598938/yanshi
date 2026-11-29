@@ -92,14 +92,20 @@ def _get_or_create_user(
         nickname=name,
         password_hash=hash_password(secrets.token_urlsafe(18)),
         daily_goal_min=300,
-        exam_year=config_get(db, "exam_year", 2028),
-        exam_date=config_get(db, "exam_date", "2027-12-25"),
+        # 同 auth.py：第三方自动注册的新用户 exam_date / exam_year 留空，
+        # 等引导里用户自己设，否则守卫永不自动弹出引导。
+        exam_year=None,
+        exam_date=None,
     )
     try:
         db.add(user)
         db.flush()
     except IntegrityError:
         raise ApiError(409, 40901, "该第三方账号已绑定其他用户") from None
+    # 同 auth.py：INSERT 时的 None 会被列默认值覆盖，flush 后显式置空才写 NULL。
+    user.exam_date = None
+    user.exam_year = None
+    db.flush()
     db.add(
         UserAuth(
             user_id=user.id,

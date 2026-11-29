@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { schoolApi, attachmentApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 import { useProfileStore } from '../stores/profile'
 import BlobImage from '../components/BlobImage.vue'
 import { db, uid, localAccountScope } from '../db'
@@ -67,7 +68,7 @@ async function saveAsDream() {
   } catch (e) { toast(e.message) }
 }
 async function removeSchool(){
- if(!selected.value||!confirm('删除自己的这所梦校？其他成员的梦校不受影响。'))return
+ if(!selected.value||!(await askConfirm('删除自己的这所梦校？其他成员的梦校不受影响。')))return
  const scope=localAccountScope(), key=selected.value
  busy.value=true
  try{await schoolApi.remove(key);await catalog.updateCatalog(rows.value.filter(row=>row.key!==key),scope);choose(rows.value[0]?.key||'')}catch(e){toast(e.message)}
@@ -106,7 +107,7 @@ async function research(){
         </div>
         <div v-if="form.logo_key" class="badge-preview">
           <BlobImage class="seal-preview" :src="form.logo_key" alt="当前校徽" />
-          <span>当前校徽，保存后会在首页、自习室和梦校墙同步显示。</span>
+          <span>当前校徽，保存后会在首页、一起学和梦校墙同步显示。</span>
         </div>
         <p v-else class="upload-hint">未上传时使用内置校徽或校名首字；上传后需点击“保存院校”。</p>
       </div>

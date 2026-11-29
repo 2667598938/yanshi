@@ -3,7 +3,7 @@ from datetime import timezone
 from sqlalchemy import select
 from ..models import AITaskImport, AIMessage, AIConversation, LearningRecord, LearningOperation, User
 from ..errors import ApiError
-from .ai_tasks import proposals
+from .ai_tasks import message_tasks
 from .sync import execute_commands, sync_write_lock
 from .ai_context import subject_catalog
 
@@ -37,7 +37,7 @@ def import_tasks(db,user,mid,selected,edits=None):
         m=owned_message(db,user,mid)
         if json.loads(m.tool_trace or '{}').get('interrupted'):
             raise ApiError(400,40001,'该回答已中断，请重新生成完整任务计划后导入')
-        tasks=proposals(m.content)
+        tasks, _source = message_tasks(m.content, m.tool_trace)
         if not tasks:raise ApiError(400,40001,'没有有效的结构化任务，请重新生成可导入计划')
         indexes=list(range(len(tasks))) if selected is None else selected
         if not indexes or len(set(indexes))!=len(indexes) or any(i<0 or i>=len(tasks) for i in indexes):raise ApiError(400,40001,'选择的任务无效')

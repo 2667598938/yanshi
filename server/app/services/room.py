@@ -29,7 +29,9 @@ from ..models import (
 )
 from ..serializers import iso
 from ..time import utcnow
+from . import billing
 from . import messages as message_service
+from .features import is_vip
 
 # 中国时区固定 UTC+8（无夏令时），用固定偏移避免依赖系统时区库
 CN = timezone(timedelta(hours=8))
@@ -315,9 +317,28 @@ def room_type_options(settings, room_type, capacity, media_mode):
     return capacity, media_mode
 
 
+def _require_large_room_vip(user, room_type, capacity):
+    """P5：超出免费容量档位的房间是 VIP 高级功能；基础档位免费。
+
+    免费档：文字房 20/50 人、音视频房 6 人。管理员代建不受限（管理行为）。
+    """
+    if billing.room_capacity_requires_vip(room_type, capacity):
+        if user is not None and getattr(user, "role", None) == "admin":
+            return
+        if not is_vip(user):
+            free = billing.room_free_capacity(room_type)
+            raise ApiError(
+                403, 40301,
+                f"{capacity} 人房间为 VIP 高级功能（月/季/年），"
+                f"{room_type == 'av_room' and '音视频房' or '文字房'}免费容量为 {free} 人；"
+                "开通 VIP 见会员中心，基础房间不受影响",
+            )
+
+
 @room_write
 def create_room(db, user, name, intro, visibility, room_type="text_room", capacity=None, media_mode="mesh"):
     capacity, media_mode = room_type_options(db.info.get("settings"), room_type, capacity, media_mode)
+    _require_large_room_vip(user, room_type, capacity)
     room = Room(
         name=name.strip(),
         intro=(intro or "").strip(),
@@ -570,6 +591,7 @@ def update_room(db, user, room, name=None, intro=None, visibility=None, *, room_
         mode_changed = next_type == "av_room" and next_mode != room.media_mode
         next_capacity = capacity if capacity is not None else (None if type_changed or mode_changed else room.capacity)
         next_capacity, next_mode = room_type_options(db.info.get("settings"), next_type, next_capacity, next_mode)
+        _require_large_room_vip(user, next_type, next_capacity)
         member_count = db.scalar(select(func.count()).select_from(RoomMember).where(RoomMember.room_id == room.id)) or 0
         if member_count > next_capacity:
             raise ApiError(409, 40901, f"当前已有{member_count}位成员，所选类型最多{next_capacity}人，请先调整成员")

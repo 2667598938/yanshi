@@ -139,6 +139,7 @@ export const aiApi = {
 // ------------------------------------------------------------ 运营 / 会员
 export const vipApi = {
   status: () => http.get('/vip/status'),
+  plans: () => http.get('/vip/plans'),
   redeem: (code) => http.post('/vip/redeem', { code }),
 }
 
