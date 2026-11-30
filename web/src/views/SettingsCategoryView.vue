@@ -440,12 +440,6 @@ onMounted(() => {
             <span class="row-val">发帖 · 评论</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
-<button type="button" class="row" @click="router.push('/inspirations')">
-            <span class="row-ic c-gold"><Sparkles :size="18" /></span>
-            <span class="row-label">励志区</span>
-            <span class="row-val">投稿轮播</span>
-            <ChevronRight :size="17" class="row-arrow" />
-          </button>
 <button type="button" class="row" @click="router.push('/dream-wall')">
             <span class="row-ic c-purple"><School :size="18" /></span>
             <span class="row-label">梦校墙</span>

@@ -3,7 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import SchoolHero from '../components/SchoolHero.vue'
 import TimeNodesHome from '../components/TimeNodesHome.vue'
 import { useRouter } from 'vue-router'
-import { Play, Pause, Square, Plus, ChevronRight, NotebookPen, MessagesSquare, FolderOpen, AlarmClock, ArrowUpRight } from 'lucide-vue-next'
+import { Play, Pause, Square, Plus, ChevronRight, NotebookPen, MessagesSquare, FolderOpen, AlarmClock, ArrowUpRight, Sparkles, LayoutGrid } from 'lucide-vue-next'
+import { http } from '../api/http'
 import { useTimerStore } from '../stores/timer'
 import { useTasksStore } from '../stores/tasks'
 import { useMistakesStore } from '../stores/mistakes'
@@ -39,7 +40,108 @@ const weekHours = computed(() => (weekTotal.value / 60).toFixed(weekTotal.value 
 const weekMax = computed(() => Math.max(60, ...weekDays.value.map((day) => day.min)))
 const bestDay = computed(() => Math.max(0, ...weekDays.value.map((day) => day.min)))
 function barHeight(min) { return min ? `${Math.max(10, Math.round((min / weekMax.value) * 58))}px` : '3px' }
-onMounted(() => timer.load?.().catch(() => {}))
+onMounted(() => { timer.load?.().catch(() => {}); loadV3() })
+
+// ---- v3 今日首页：生物钟 / 请假条 / 高光打卡 / 快捷任务槽 / 结转 / 星光 ----
+// 字段口径以 server/app/routers/v3.py 的返回为准；数字一律取接口返回，不写死。
+const bioItems = ref([])
+const streakInfo = ref(null)
+const starsBalance = ref(null)
+const highlights = ref([])
+const newHighlight = ref('')
+const highlightSaving = ref(false)
+const leaveReason = ref('')
+const leaveBusy = ref(false)
+const slots = ref([])
+const newSlotTitle = ref('')
+const newSlotSubject = ref('')
+const newSlotMinutes = ref(30)
+const slotSaving = ref(false)
+const rolloverBusy = ref(false)
+const checkinBusy = ref(false)
+const bioGroups = computed(() => ['上午', '下午', '晚间']
+  .map(period => ({ period, items: bioItems.value.filter(i => i.period === period) }))
+  .filter(g => g.items.length))
+const bioDoneCount = computed(() => bioItems.value.filter(i => i.done).length)
+async function loadBioClock() { try { const d = await http.get('/v3/bio-clock'); bioItems.value = d.items || [] } catch { bioItems.value = [] } }
+async function loadStreak() { try { streakInfo.value = await http.get('/v3/streak') } catch { streakInfo.value = null } }
+async function loadStars() { try { const d = await http.get('/v3/stars'); starsBalance.value = d.balance ?? null } catch { starsBalance.value = null } }
+async function loadHighlights() { try { highlights.value = await http.get('/v3/highlights') || [] } catch { highlights.value = [] } }
+async function loadSlots() { try { slots.value = await http.get('/v3/quick-task-slots') || [] } catch { slots.value = [] } }
+async function loadV3() { await Promise.all([loadBioClock(), loadStreak(), loadStars(), loadHighlights(), loadSlots()]) }
+async function toggleBio(item) {
+  const next = !item.done, prev = item.done
+  item.done = next
+  try { await http.post('/v3/bio-clock', { item_key: item.key, done: next }) }
+  catch (e) { item.done = prev; toast(e.message || '更新失败') }
+}
+async function useLeave() {
+  if (leaveBusy.value) return
+  leaveBusy.value = true
+  try {
+    await http.post('/v3/leave-passes', { reason: leaveReason.value.trim() })
+    leaveReason.value = ''
+    toast('请假条已使用，今日不断签')
+    await loadStreak()
+  } catch (e) { toast(e.message || '请假失败') }
+  finally { leaveBusy.value = false }
+}
+async function rollover() {
+  if (rolloverBusy.value) return
+  rolloverBusy.value = true
+  try {
+    const d = await http.post('/v3/tasks/rollover', {})
+    toast(d.moved ? `已结转 ${d.moved} 项未完成任务到明天` : '今日没有未完成任务需要结转')
+  } catch (e) { toast(e.message || '结转失败') }
+  finally { rolloverBusy.value = false }
+}
+async function checkin() {
+  if (checkinBusy.value) return
+  checkinBusy.value = true
+  try {
+    const d = await http.post('/v3/checkin', {})
+    toast(d.already ? '今日已打卡' : `打卡成功${d.stars_awarded ? `，获得 ${d.stars_awarded} 星光` : ''}`)
+    await loadStreak()
+    await loadStars()
+  } catch (e) { toast(e.message || '打卡失败') }
+  finally { checkinBusy.value = false }
+}
+async function addHighlight() {
+  if (highlightSaving.value || !newHighlight.value.trim()) return
+  highlightSaving.value = true
+  try {
+    const row = await http.post('/v3/highlights', { text: newHighlight.value.trim() })
+    highlights.value.unshift(row)
+    newHighlight.value = ''
+  } catch (e) { toast(e.message || '添加失败') }
+  finally { highlightSaving.value = false }
+}
+async function removeHighlight(id) {
+  try { await http.del(`/v3/highlights/${id}`); highlights.value = highlights.value.filter(h => h.id !== id) }
+  catch (e) { toast(e.message || '删除失败') }
+}
+async function addSlot() {
+  if (slotSaving.value || !newSlotTitle.value.trim()) return
+  slotSaving.value = true
+  try {
+    const row = await http.post('/v3/quick-task-slots', { title: newSlotTitle.value.trim(), subject: newSlotSubject.value.trim() || null, minutes: Number(newSlotMinutes.value) || 0 })
+    slots.value.push(row)
+    newSlotTitle.value = ''
+    newSlotSubject.value = ''
+    newSlotMinutes.value = 30
+  } catch (e) { toast(e.message || '添加失败') }
+  finally { slotSaving.value = false }
+}
+async function removeSlot(id) {
+  try { await http.del(`/v3/quick-task-slots/${id}`); slots.value = slots.value.filter(s => s.id !== id) }
+  catch (e) { toast(e.message || '删除失败') }
+}
+async function startSlot(slot) {
+  try {
+    await http.post(`/v3/quick-task-slots/${slot.id}/start`, {})
+    toast(`已创建任务「${slot.title}」`)
+  } catch (e) { toast(e.message || '开始失败') }
+}
 async function add(){if(saving.value||!title.value.trim())return;saving.value=true;try{await tasks.add({title:title.value,dueDate:clock.today});title.value=''}catch(e){toast(e.message||'添加失败')}finally{saving.value=false}}
 async function toggle(task){try{await tasks.toggle(task.id)}catch(e){toast(e.message||'更新失败')}}
 function pause(){try{timer.isPaused?timer.resume():timer.pause()}catch(e){toast(e.message)}}
@@ -72,6 +174,7 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
    <div class="goal-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" aria-label="今日目标完成进度"><span :style="{width:progress+'%'}"></span></div>
   </section>
    <nav class="home-shortcuts" aria-label="学习快捷入口"><router-link to="/mistakes"><span class="shortcut-ic"><NotebookPen :size="20"/></span>错题复习</router-link><router-link to="/posts"><span class="shortcut-ic"><MessagesSquare :size="20"/></span>动态广场</router-link><router-link to="/resources"><span class="shortcut-ic"><FolderOpen :size="20"/></span>资料库</router-link></nav>
+   <nav class="home-shortcuts v3-entries" aria-label="AI 与总览入口"><router-link to="/ai"><span class="shortcut-ic"><Sparkles :size="20"/></span>AI 助教</router-link><router-link to="/overview"><span class="shortcut-ic"><LayoutGrid :size="20"/></span>全功能总览板</router-link></nav>
    </div>
    <div class="home-summary">
    <section class="card home-week" aria-label="近 7 天专注">
@@ -92,6 +195,64 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
   </section>
    </div>
   </div>
+  <section class="v3-home" aria-label="今日首页 v3">
+   <div class="v3-grid">
+    <section class="card v3-card v3-streak" aria-label="连续签到与星光">
+     <header><h2>连续签到 · 星光</h2></header>
+     <div class="v3-big-row">
+      <div><strong class="tnum">{{ streakInfo?.streak ?? '—' }}</strong><span>连续天数</span></div>
+      <div><strong class="tnum">{{ starsBalance ?? '—' }}</strong><span>星光余额</span></div>
+      <div><strong class="tnum">{{ streakInfo ? `${streakInfo.leave_used}/${streakInfo.leave_limit}` : '—' }}</strong><span>本月请假</span></div>
+     </div>
+     <p v-if="streakInfo?.today_valid" class="v3-note">今日已有效（打卡 / 专注 / 请假），连续天数已续上。</p>
+     <p v-else class="v3-note">今日尚未有效，打卡或专注一次即可续上。</p>
+    </section>
+    <section class="card v3-card" aria-label="考场生物钟清单">
+     <header><h2>考场生物钟清单</h2><span class="v3-count">{{ bioDoneCount }}/{{ bioItems.length }}</span></header>
+     <p v-if="!bioItems.length" class="empty">生物钟清单加载中…</p>
+     <div v-for="group in bioGroups" :key="group.period" class="v3-bio-group">
+      <h3>{{ group.period }}</h3>
+      <label v-for="item in group.items" :key="item.key" class="task-row v3-bio-row"><input type="checkbox" :checked="item.done" :aria-label="item.text" @change="toggleBio(item)" /><span :class="{ done: item.done }">{{ item.text }}</span></label>
+     </div>
+    </section>
+    <section class="card v3-card" aria-label="请假条">
+     <header><h2>请假条</h2><span class="v3-count">本月已用 {{ streakInfo?.leave_used ?? '—' }}/{{ streakInfo?.leave_limit ?? '—' }}</span></header>
+     <p class="v3-note">请假日不断签，每月限 {{ streakInfo?.leave_limit ?? 2 }} 张。</p>
+     <input v-model="leaveReason" class="v3-input" maxlength="300" placeholder="请假原因（可选）" aria-label="请假原因" />
+     <button class="btn btn-outline v3-btn" :disabled="leaveBusy" @click="useLeave">今日请假</button>
+    </section>
+    <section class="card v3-card" aria-label="任务结转">
+     <header><h2>任务结转</h2></header>
+     <p class="v3-note">把今日未完成的任务结转到明天，继续推进不断档。</p>
+     <button class="btn btn-primary v3-btn" :disabled="rolloverBusy" @click="rollover">结转今日未完成任务</button>
+    </section>
+    <section class="card v3-card" aria-label="今日高光与打卡">
+     <header><h2>今日高光</h2><button class="btn btn-primary v3-checkin" :disabled="checkinBusy" @click="checkin">打卡</button></header>
+     <form class="v3-form" @submit.prevent="addHighlight"><input v-model="newHighlight" aria-label="今日高光" maxlength="500" placeholder="写一句今日高光…" /><button class="btn btn-primary" type="submit" :disabled="highlightSaving || !newHighlight.trim()">添加</button></form>
+     <p v-if="!highlights.length" class="empty">今天还没有高光，写下第一句吧。</p>
+     <ul class="v3-list">
+      <li v-for="h in highlights" :key="h.id"><span>{{ h.text }}</span><button class="v3-del" :aria-label="`删除高光 ${h.text}`" @click="removeHighlight(h.id)">删除</button></li>
+     </ul>
+    </section>
+    <section class="card v3-card" aria-label="快捷任务槽">
+     <header><h2>快捷任务槽</h2></header>
+     <p v-if="!slots.length" class="empty">还没有快捷任务槽，先建一个常用任务。</p>
+     <ul class="v3-list">
+      <li v-for="slot in slots" :key="slot.id" class="v3-slot">
+       <span class="v3-slot-main"><strong>{{ slot.title }}</strong><small>{{ slot.subject || '未分科目' }} · {{ slot.minutes }} 分钟</small></span>
+       <button class="btn btn-primary v3-mini" @click="startSlot(slot)">开始</button>
+       <button class="v3-del" :aria-label="`删除快捷任务 ${slot.title}`" @click="removeSlot(slot.id)">删除</button>
+      </li>
+     </ul>
+     <form class="v3-slot-form" @submit.prevent="addSlot">
+      <input v-model="newSlotTitle" aria-label="槽位标题" maxlength="200" placeholder="任务标题" />
+      <input v-model="newSlotSubject" aria-label="槽位科目" maxlength="100" placeholder="科目（可选）" />
+      <input v-model.number="newSlotMinutes" type="number" min="0" max="1440" aria-label="预计分钟" />
+      <button class="btn btn-outline" type="submit" :disabled="slotSaving || !newSlotTitle.trim()">新增槽位</button>
+     </form>
+    </section>
+   </div>
+  </section>
  </div>
 </template>
 <style scoped>
@@ -115,5 +276,42 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
 .home-shortcuts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.home-shortcuts a{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-size:14px;font-weight:600;padding:16px 8px;background:var(--glass);border:1px solid rgba(255,255,255,0.88);border-radius:20px;box-shadow:var(--shadow-soft);backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%)}.shortcut-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(79,70,229,0.08);color:var(--primary)}.home-shortcuts a:nth-child(1) .shortcut-ic{background:rgba(239,68,68,0.1);color:#ef4444}.home-shortcuts a:nth-child(3) .shortcut-ic{background:rgba(245,158,11,0.12);color:#d97706}
 
 .home-week{padding:16px!important;margin:0!important;border-radius:20px}.home-week header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}.week-eyebrow{display:block;font-size:10px;font-weight:600;letter-spacing:1.5px;color:var(--faint)}.home-week h2{margin:3px 0 0;font-size:17px;line-height:24px}.home-week header strong{color:var(--primary);font-size:26px;line-height:30px}.home-week header strong small{display:inline;margin-left:2px;color:var(--sub);font-size:10px;letter-spacing:0;font-weight:500}.home-week-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin:14px 0 12px}.home-week-day{display:grid;justify-items:center;gap:5px;min-width:0}.home-week-track{display:flex;align-items:flex-end;justify-content:center;width:100%;height:60px;border-radius:8px;background:linear-gradient(180deg,rgba(79,70,229,.02),rgba(79,70,229,.065));overflow:hidden}.home-week-track i{display:block;width:100%;border-radius:7px;background:linear-gradient(180deg,#8b7cf8,#5b4bea)}.home-week-day small{font-size:9px;color:var(--faint);white-space:nowrap}.home-week footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--line);font-size:10px;color:var(--faint)}.home-week footer strong{color:var(--sub);font-size:12px}.home-week footer a{display:flex;align-items:center;gap:3px;color:var(--primary);font-size:10px;text-decoration:none}
+/* ---- v3 今日首页卡片（靛蓝 #4f46e5、渐变、玻璃卡，与 product-v1 视觉一致） ---- */
+.v3-home { display: grid; gap: 12px; }
+.v3-grid { display: grid; gap: 12px; }
+@media (min-width: 960px) { .v3-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+.v3-card { padding: 16px !important; margin: 0 !important; border-radius: 20px; }
+.v3-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.v3-card h2 { font-size: 16px; line-height: 24px; margin: 0; }
+.v3-count { font-size: 12px; color: var(--sub); font-weight: 600; }
+.v3-note { font-size: 13px; color: var(--sub); margin: 0 0 10px; line-height: 20px; }
+.v3-big-row { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 8px 0; }
+.v3-big-row > div + div { border-left: 1px solid var(--line); }
+.v3-big-row strong { display: block; font-size: 26px; line-height: 32px; color: var(--primary); }
+.v3-big-row span { font-size: 13px; color: var(--sub); }
+.v3-streak { background: linear-gradient(135deg, rgba(79, 70, 229, 0.08), rgba(139, 92, 246, 0.08)), var(--glass); }
+.v3-bio-group h3 { font-size: 13px; color: var(--primary); margin: 10px 0 2px; }
+.v3-bio-row input { width: 18px; height: 18px; accent-color: var(--primary); }
+.v3-input { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 14px; background: var(--bg); margin-bottom: 8px; }
+.v3-btn { width: 100%; }
+.v3-checkin { padding: 6px 14px; min-height: 0; font-size: 13px; }
+.v3-form { display: flex; gap: 8px; margin: 0 0 8px; }
+.v3-form > input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 14px; background: var(--bg); }
+.v3-form .btn { padding: 8px 12px; }
+.v3-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.v3-list li { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 32px; }
+.v3-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3-del { flex-shrink: 0; border: none; background: none; color: var(--faint); font-size: 12px; cursor: pointer; padding: 4px 6px; }
+.v3-del:hover { color: #b53333; }
+.v3-slot-main { flex: 1; min-width: 0; display: grid; }
+.v3-slot-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.v3-slot-main small { color: var(--sub); font-size: 12px; }
+.v3-mini { padding: 6px 12px; min-height: 0; font-size: 13px; }
+.v3-slot-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.v3-slot-form input { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 14px; background: var(--bg); }
+.v3-slot-form .btn { grid-column: 1 / -1; }
+.v3-entries { grid-template-columns: repeat(2, 1fr); }
+.v3-entries a:nth-child(1) .shortcut-ic { background: rgba(79, 70, 229, 0.1); color: #4f46e5; }
+.v3-entries a:nth-child(2) .shortcut-ic { background: rgba(139, 92, 246, 0.12); color: #8b5cf6; }
 @media(max-width:600px){.home-greeting{align-items:flex-start}.home-greeting h1{font-size:19px;line-height:26px}.exam-strip{padding:7px 9px;gap:5px;min-height:44px;font-size:13px}.exam-strip strong{font-size:22px}.exam-date{font-size:11px}.exam-edit-btn{padding:6px 8px;font-size:11px}.due-review-banner{padding:10px 11px;font-size:12px}.today-overview strong{font-size:21px}.today-overview span{font-size:12px}.start-focus{min-height:68px!important;font-size:17px!important}.home-shortcuts a{font-size:12px;gap:5px}.home-shortcuts svg{width:17px;height:17px}}
 </style>

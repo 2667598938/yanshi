@@ -49,6 +49,14 @@ const todayRate = computed(() => {
   return Math.round((all.filter((t) => t.done).length / all.length) * 100)
 })
 
+const dueLabel = computed(() => {
+  if (!fDue.value) return ''
+  try { return mdWeekLabel(fDue.value) } catch { return '' }
+})
+function stepEstimated(delta) {
+  fEstimated.value = Math.max(0, Math.min(1440, (Number(fEstimated.value) || 0) + delta))
+}
+
 function subjOf(id) {
   return subjects.byId[id] || subjects.byId.other
 }
@@ -249,9 +257,17 @@ async function remove(id) {
       <input v-model="fTitle" class="input" placeholder="如：高数极限章节习题做完" maxlength="200" />
 
       <div class="f-label">所属科目</div>
-      <select v-model="fSubject" class="select">
-        <option v-for="s in subjects.active" :key="s.id" :value="s.id">{{ s.name }}</option>
-      </select>
+      <div class="pill-row">
+        <button
+          v-for="s in subjects.active"
+          :key="s.id"
+          type="button"
+          class="pill"
+          :class="{ active: fSubject === s.id }"
+          :style="fSubject === s.id ? { background: s.color } : {}"
+          @click="fSubject = s.id"
+        ><span class="dot" :style="{ background: fSubject === s.id ? '#fff' : s.color }"></span>{{ s.name }}</button>
+      </div>
 
       <div class="f-label">考研阶段</div>
       <div class="pill-row">
@@ -277,11 +293,13 @@ async function remove(id) {
         <label class="form-field">
           <span class="f-label">截止日期</span>
           <input v-model="fDue" type="date" class="input" />
+          <span v-if="dueLabel" class="date-hint">{{ dueLabel }}</span>
         </label>
-        <label class="form-field">
-          <span class="f-label">预计用时（分钟）</span>
-          <input v-model.number="fEstimated" class="input" type="number" min="0" max="1440" placeholder="0 表示未设置" />
-        </label>
+        <div class="form-field">
+          <span class="f-label">预计用时</span>
+          <div class="stepper"><button type="button" aria-label="预计用时减 15 分钟" @click="stepEstimated(-15)">−</button><span class="tnum">{{ fEstimated || 0 }} 分钟</span><button type="button" aria-label="预计用时加 15 分钟" @click="stepEstimated(15)">＋</button></div>
+          <span class="field-hint">0 表示未设置</span>
+        </div>
       </div>
 
       <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
@@ -519,5 +537,43 @@ async function remove(id) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.date-hint {
+  display: block;
+  font-size: 13px;
+  color: var(--primary);
+  margin-top: 6px;
+}
+.field-hint {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 6px;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 4px;
+  background: #fff;
+}
+.stepper button {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 9px;
+  background: #f1f4fa;
+  color: var(--primary);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.stepper span {
+  min-width: 76px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
 }
 </style>

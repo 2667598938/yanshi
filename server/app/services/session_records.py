@@ -105,6 +105,14 @@ def refresh_facts(db, uid, primary_ids=()):
                     record_type="session",
                 )
             )
+    # v3 星光：有效专注会话（实际时长 >= 25 分钟、非冲突）首次落库时发星光。
+    # refresh_facts 只在同步写入时调用；历史会话在下一次同步时一次性补发
+    # （每会话一次，(user, source, ref) 唯一去重）。
+    from .stars import FOCUS_MIN_SECONDS, award_stars
+
+    for f in valid:
+        if not f.conflict and f.actual_sec >= FOCUS_MIN_SECONDS:
+            award_stars(db, uid, "focus", f.record_id)
     db.flush()
 
 

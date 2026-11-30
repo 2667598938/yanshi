@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// P3-d：配置页四步（选服务商 → 填 Key → 自动拉取模型列表 → 保存），模型名从列表选。
+// P3-d（v3 重做）：配置页三步（选服务商卡片 → 只填 Key → 保存即用），
+// 服务地址与默认模型按服务商自动配置好，默认收在“修改服务地址与模型”里。
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import AiSettingsView from '../src/views/AiSettingsView.vue'
@@ -29,12 +30,19 @@ function setupBase() {
 }
 
 function pickProvider(wrapper, label) {
-  const btn = wrapper.findAll('.provider-pill').find((b) => b.text().includes(label))
+  const btn = wrapper.findAll('.provider-card').find((b) => b.text().includes(label))
   expect(btn.exists(), `找不到服务商 ${label}`).toBe(true)
   return btn.trigger('click')
 }
 
-it('四步走通：选 Claude → 填 Key 自动拉取列表 → 从列表选模型 → 保存，工具自动标不支持', async () => {
+async function expandAdvanced(wrapper) {
+  const toggle = wrapper.findAll('button').find((b) => b.text().includes('修改服务地址与模型'))
+  expect(toggle.exists()).toBe(true)
+  await toggle.trigger('click')
+  await flushPromises()
+}
+
+it('三步走通：选 Claude 卡片 → 只填 Key 自动拉取列表 → 展开选模型 → 保存，工具自动标不支持', async () => {
   setupBase()
   aiApi.models.mockResolvedValue({
     models: ['claude-sonnet-4-5', 'claude-haiku-4-5'],
@@ -48,21 +56,26 @@ it('四步走通：选 Claude → 填 Key 自动拉取列表 → 从列表选模
   await flushPromises()
 
   expect(wrapper.text()).toContain('选服务商')
-  expect(wrapper.text()).toContain('填 Key')
-  expect(wrapper.text()).toContain('选模型')
-  expect(wrapper.text()).toContain('保存')
+  expect(wrapper.text()).toContain('只填 Key')
+  expect(wrapper.text()).toContain('保存即用')
+  expect(wrapper.text()).not.toContain('选模型')
 
   await pickProvider(wrapper, 'Claude')
   await flushPromises()
   expect(wrapper.text()).toContain('暂不支持工具调用')
+  // 服务地址与默认模型已自动配置好，不用填。
+  expect(wrapper.text()).toContain('已自动配置')
+  expect(wrapper.text()).toContain('https://api.anthropic.com')
+  expect(wrapper.text()).toContain('claude-sonnet-4-5')
 
   const keyInput = wrapper.find('input[type="password"]')
   await keyInput.setValue('sk-ant-test-key-12345678')
   await flushPromises()
   // 填 Key 后自动拉取模型列表，不用再点“拉取列表”
   expect(aiApi.models).toHaveBeenCalled()
-  expect(wrapper.findAll('.model-chip')).toHaveLength(2)
 
+  await expandAdvanced(wrapper)
+  expect(wrapper.findAll('.model-chip')).toHaveLength(2)
   // 列表拉取成功后模型名从列表选，不再手填
   expect(wrapper.get('.model-row input').element.disabled).toBe(true)
   await wrapper.findAll('.model-chip')[1].trigger('click')
@@ -92,6 +105,7 @@ it('列表拉取失败时才允许手填模型名，并明确提示', async () =
   await keyInput.setValue('bad-key-12345678')
   await flushPromises()
 
+  await expandAdvanced(wrapper)
   expect(wrapper.findAll('.model-chip')).toHaveLength(0)
   expect(wrapper.text()).toContain('手动填写模型名')
   const modelInput = wrapper.get('.model-row input')
@@ -101,28 +115,39 @@ it('列表拉取失败时才允许手填模型名，并明确提示', async () =
   wrapper.unmount()
 })
 
-it('内置服务商地址自动填好且默认不让改，自定义服务商才自填地址', async () => {
+it('服务地址与默认模型自动配置好：默认收起只读展示，展开后才能改；自定义服务商才自填地址', async () => {
   setupBase()
   const wrapper = mount(AiSettingsView)
   await flushPromises()
-  const baseInput = wrapper.get('.form-card > input')
+  // 默认不展开：自动配置区只读展示地址与模型，没有可改的输入框。
+  expect(wrapper.text()).toContain('已自动配置')
+  expect(wrapper.text()).toContain('https://api.deepseek.com/v1')
+  expect(wrapper.text()).toContain('deepseek-chat')
+  expect(wrapper.find('.advanced').exists()).toBe(false)
+  await expandAdvanced(wrapper)
+  const baseInput = wrapper.findAll('.advanced input')[0]
   expect(baseInput.element.value).toBe('https://api.deepseek.com/v1')
-  expect(baseInput.element.disabled).toBe(true)
-  expect(wrapper.text()).toContain('自动')
   await pickProvider(wrapper, '自定义')
   await flushPromises()
-  const customBase = wrapper.get('.form-card > input')
+  // 自定义没有默认值：选中即自动展开，地址可填。
+  expect(wrapper.find('.advanced').exists()).toBe(true)
+  const customBase = wrapper.findAll('.advanced input')[0]
+  expect(customBase.element.value).toBe('')
   expect(customBase.element.disabled).toBe(false)
   expect(wrapper.text()).toContain('OpenAI 兼容')
   wrapper.unmount()
 })
 
-it('新服务商都在列表里：Gemini、Qwen、豆包', async () => {
+it('17 个服务商都在卡片列表里：Gemini、Qwen、豆包、千帆、混元', async () => {
   setupBase()
   const wrapper = mount(AiSettingsView)
   await flushPromises()
-  const labels = wrapper.findAll('.provider-pill').map((b) => b.text())
-  expect(labels).toEqual(expect.arrayContaining(['Gemini', '豆包']))
+  const labels = wrapper.findAll('.provider-card').map((b) => b.text())
+  expect(labels).toHaveLength(17)
+  expect(labels.some((t) => t.includes('Gemini'))).toBe(true)
+  expect(labels.some((t) => t.includes('豆包'))).toBe(true)
   expect(labels.some((t) => t.includes('Qwen'))).toBe(true)
+  expect(labels.some((t) => t.includes('千帆'))).toBe(true)
+  expect(labels.some((t) => t.includes('混元'))).toBe(true)
   wrapper.unmount()
 })

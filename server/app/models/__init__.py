@@ -20,6 +20,21 @@ from .attachment import Attachment, School, DeletedBuiltinSchool
 from .ai import AIConversation, AIMessage, UserAIKey, AIUsageDaily, AIModelCache
 from .content import Resource, ResourceLike, ResourceFavorite
 from .community import Post, Comment, Inspiration
+from .v3 import (
+    AdmissionChoice,
+    AdmissionProfile,
+    BioClockCheck,
+    Checkin,
+    ClozeCard,
+    FocusReview,
+    Highlight,
+    LeavePass,
+    PaperScore,
+    QuickTaskSlot,
+    Redemption,
+    Reward,
+    StarEvent,
+)
 
 __all__ = [
     "GroupInvite",
@@ -95,4 +110,17 @@ __all__ = [
     "Post",
     "Comment",
     "Inspiration",
+    "AdmissionChoice",
+    "AdmissionProfile",
+    "BioClockCheck",
+    "Checkin",
+    "ClozeCard",
+    "FocusReview",
+    "Highlight",
+    "LeavePass",
+    "PaperScore",
+    "QuickTaskSlot",
+    "Redemption",
+    "Reward",
+    "StarEvent",
 ]

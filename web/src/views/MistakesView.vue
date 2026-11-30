@@ -394,6 +394,14 @@ async function remove() {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* 浮动“记错题”按钮（.fab-add，高 50px）固定在视口右下角，
+     手机端底边在底栏上方 18px、桌面端底边 24px，顶边分别在
+     视口底 136px / 74px 处；页面底部留白（手机 94px / 桌面 36px）
+     只够让开底栏，不够让开按钮，最后一条卡片滑到底时底部
+     约 40px 会被盖住。这里给列表容器补足留白（按钮高 + 间距，
+     再加安全区），让最后一条卡片能完全滑到按钮上方；按钮
+     本身的位置与样式不动。 */
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 .mk-card {
   display: flex;

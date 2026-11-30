@@ -11,7 +11,7 @@ import BlobImage from '../components/BlobImage.vue'
 import { fmtDate, fmtShort, fmtDateTime } from '../utils/time'
 import { SCHOOL_MAP } from '../data/schools'
 import { useToast } from '../composables/useToast'
-import { askInput } from '../composables/useConfirm'
+import { askInput, askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 
@@ -252,6 +252,8 @@ async function createInvite() {
 }
 
 async function removeInvite(id) {
+  const row = invites.value.find((x) => x.id === id)
+  if (!(await askConfirm(`删除邀请码 ${row?.code || ''}？还没用过的码删了就没了。`, { danger: true, confirmLabel: '删除' }))) return
   try {
     await adminApi.deleteInvite(id)
     invites.value = invites.value.filter((x) => x.id !== id)
@@ -311,6 +313,7 @@ async function createAnnouncement() {
   }
 }
 async function removeAnnouncement(id) {
+  if (!(await askConfirm('删除这条公告？首页就看不到了。', { danger: true, confirmLabel: '删除' }))) return
   try {
     await adminApi.deleteAnnouncement(id)
     announcements.value = announcements.value.filter((x) => x.id !== id)
@@ -396,8 +399,8 @@ async function toggleAnnouncement(row){
       <!-- 成员 -->
       <div v-if="tab === 'member'" class="card">
         <button class="btn btn-primary btn-block" @click="sheet = 'member'"><UserPlus :size="16" />直接创建账号</button>
-        <div class="desktop-table"><table><thead><tr><th>成员</th><th>邮箱</th><th>角色 / 状态</th><th>会员</th><th>账号管理</th></tr></thead><tbody><tr v-for="m in pageRows" :key="m.id"><td>{{ m.nickname }}</td><td>{{ m.email }}</td><td>{{ m.role === 'admin' ? '管理员' : '成员' }} · {{ m.status === 'banned' ? '已封禁' : m.status === 'deleted' ? '已注销' : '正常' }}</td><td>{{ m.vip_permanent ? '历史永久 VIP' : m.is_vip ? 'VIP' : '普通成员' }}</td><td><div class="table-actions"><button class="mini" title="会员调整" @click="openVip(m)"><Crown :size="15" /></button><button class="mini" title="重置密码" @click="sheet = 'reset'; resetTarget = m; newPwd = ''"><KeyRound :size="15" /></button><button v-if="m.role !== 'admin'" class="mini" title="封禁/恢复" @click="toggleBan(m)"><Ban :size="15" /></button></div></td></tr></tbody></table></div>
-        <div v-for="m in pageRows" :key="m.id" class="member-row mobile-admin-row">
+        <div v-if="!members.length" class="empty">还没有成员，先生成邀请码发给研友吧</div>
+        <div v-for="m in pageRows" :key="m.id" class="member-row">
           <div class="member-main">
             <div class="member-name">
               {{ m.nickname }}

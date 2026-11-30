@@ -9,6 +9,8 @@ import { db, activateAccount } from '../src/db'
 import { useSubjectsStore } from '../src/stores/subjects'
 import { useMistakesStore } from '../src/stores/mistakes'
 import { attachmentApi } from '../src/api'
+import { readFileSync } from 'node:fs'
+import { todayKey, mdWeekLabel } from '../src/utils/date'
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), toast: vi.fn(), query: {} }))
 vi.mock('vue-router', () => ({
@@ -127,4 +129,47 @@ it('AI 录入错题预填：查询参数只填表单，不保存', async () => {
   expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('解析')
   const { useMistakesStore } = await import('../src/stores/mistakes')
   expect(useMistakesStore().list).toHaveLength(0)
+})
+
+it('所属科目是色点胶囊：无裸 select，点胶囊切科目并随保存写入', async () => {
+  useSubjectsStore().list = [
+    { id: 'math', name: '数学', color: '#2563eb', archived: 0, order: 0 },
+    { id: 'english', name: '英语', color: '#16a34a', archived: 0, order: 1 },
+  ]
+  render()
+  await flushPromises()
+  expect(wrapper.find('select').exists()).toBe(false)
+  const pills = wrapper.findAll('.pill-row .pill').filter((b) => ['数学', '英语'].includes(b.text()))
+  expect(pills).toHaveLength(2)
+  // 未选中态圆点取科目色；选中后胶囊背景取科目色、圆点变白
+  // （样式序列化可能是 hex 也可能是 rgb，两者都接受）
+  expect(pills[1].find('.dot').element.style.background).toMatch(/16a34a|22, 163, 74/)
+  await pills[1].trigger('click')
+  expect(pills[1].classes()).toContain('active')
+  expect(pills[1].element.style.background).toMatch(/16a34a|22, 163, 74/)
+  expect(pills[1].find('.dot').element.style.background).toMatch(/fff|255, 255, 255/)
+  await contentInput().setValue('英语错题科目切换')
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  const [saved] = await db.mistakes.toArray()
+  expect(saved.subjectId).toBe('english')
+})
+
+it('归到哪一天下方有中文提示，改日期后提示跟着变', async () => {
+  render()
+  await flushPromises()
+  const dateInput = () => wrapper.get('input[type="date"]')
+  expect(dateInput().element.value).toBe(todayKey())
+  expect(wrapper.get('.date-hint').text()).toContain(`归到 ${mdWeekLabel(todayKey())}`)
+  await dateInput().setValue('2027-12-25')
+  expect(wrapper.get('.date-hint').text()).toContain(`归到 ${mdWeekLabel('2027-12-25')}`)
+})
+
+it('移动端底部留白不被无底栏规则压回 34px，日期提示不被保存栏盖住', async () => {
+  // 本页保存栏是 fixed，但祖先 .workspace-section 带 transform，
+  // 栏锚定在内容底部而非视口；全局 .app-main.no-tab .page（34px）
+  // 会以更高特异度压过本页 scoped 的 128px 规则，提示会被盖住。
+  // 本仓库 vitest 不注入 SFC <style>，按既有先例直接断言源码规则。
+  const source = readFileSync('src/views/MistakeEditView.vue', 'utf8')
+  expect(source).toContain('.app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }')
 })

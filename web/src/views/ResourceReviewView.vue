@@ -24,9 +24,31 @@ onMounted(()=>load())
 </script>
 <template><div class="page"><button class="btn btn-outline" @click="router.back()">返回后台</button><h2>资料审核</h2>
 <p>待审内容只用于审核。个人备注不会进入本页面；已批准资料编辑时保留旧版公开，待新版本批准后替换。</p>
-<select v-model="status" class="input" :disabled="busy" @change="load()"><option value="pending">待审核</option><option value="approved">已通过</option><option value="rejected">已驳回</option><option value="all">全部</option></select>
-<div v-for="row in rows" :key="row.id" class="card mt16"><strong>{{row.title}}</strong><p>作者ID {{row.user_id}} · 版本 {{row.revision}} · {{row.review_status}} {{row.has_published_version?'（有已公开版本）':''}}</p><p>{{row.category}} · {{row.intro}}</p>
+<div class="pill-row" role="group" aria-label="审核状态">
+<button class="pill" :class="{ active: status === 'pending' }" :disabled="busy" @click="status = 'pending'; load()">待审核</button>
+<button class="pill" :class="{ active: status === 'approved' }" :disabled="busy" @click="status = 'approved'; load()">已通过</button>
+<button class="pill" :class="{ active: status === 'rejected' }" :disabled="busy" @click="status = 'rejected'; load()">已驳回</button>
+<button class="pill" :class="{ active: status === 'all' }" :disabled="busy" @click="status = 'all'; load()">全部</button>
+</div>
+<div v-for="row in rows" :key="row.id" class="card mt16 review-card">
+<div class="review-top"><strong>{{row.title}}</strong><span class="tag" :class="'st-' + row.review_status">{{row.review_status === 'pending' ? '待审核' : row.review_status === 'approved' ? '已通过' : row.review_status === 'rejected' ? '已驳回' : row.review_status}}</span></div>
+<p class="review-meta">作者ID {{row.user_id}} · 版本 {{row.revision}}<span v-if="row.has_published_version"> · 有已公开版本</span></p>
+<p><span class="cat-chip">{{row.category}}</span> {{row.intro}}</p>
 <a :href="row.url" target="_blank" rel="noopener noreferrer">{{row.url}}</a><p>提取码：{{row.code||'无'}}</p><p v-if="row.review_note">审核说明：{{row.review_note}}</p>
-<template v-if="row.review_status==='pending'"><textarea v-model="notes[row.id]" class="input" maxlength="500" placeholder="驳回必须填写原因"></textarea><button class="btn btn-primary" :disabled="busy" @click="review(row,'approve')">通过并公开</button><button class="btn btn-outline" :disabled="busy" @click="review(row,'reject')">驳回</button></template><button class="btn btn-outline" :disabled="busy" @click="takedown(row)">下架资料</button></div>
-<p v-if="!rows.length">当前队列为空</p><button v-if="next" class="btn btn-outline" :disabled="busy" @click="load(true)">加载更多</button></div></template>
-<style scoped>p{font-size: 14px;line-height:1.7}a{overflow-wrap:anywhere}button{margin:5px}</style>
+<template v-if="row.review_status==='pending'"><textarea v-model="notes[row.id]" class="input" maxlength="500" placeholder="驳回必须填写原因"></textarea><div class="review-actions"><button class="btn btn-outline" :disabled="busy" @click="review(row,'reject')">驳回</button><button class="btn btn-primary" :disabled="busy" @click="review(row,'approve')">通过并公开</button></div></template><button class="btn btn-outline btn-sm takedown" :disabled="busy" @click="takedown(row)">下架资料</button></div>
+<div v-if="!rows.length" class="empty">这个队列是空的，没有等着审核的资料</div><button v-if="next" class="btn btn-outline" :disabled="busy" @click="load(true)">加载更多</button></div></template>
+<style scoped>
+.pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.review-card { overflow-wrap: anywhere; }
+.review-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.review-top strong { font-size: 15px; }
+.review-meta { color: var(--faint); }
+.tag { flex-shrink: 0; font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 700; background: #eef1f6; color: var(--sub); }
+.tag.st-approved { background: #ecfdf5; color: #10b981; }
+.tag.st-pending { background: #fff3df; color: #b06000; }
+.tag.st-rejected { background: #fdecec; color: var(--red); }
+.cat-chip { display: inline-block; background: #eef0fe; color: var(--primary); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; margin-right: 4px; }
+.review-actions { display: flex; gap: 8px; margin-top: 8px; }
+.review-actions .btn { flex: 1; }
+.takedown { margin-top: 10px; }
+p{font-size: 14px;line-height:1.7}a{overflow-wrap:anywhere}button{margin:5px}.pill-row .pill, .review-actions .btn, .takedown{margin:0}.review-card textarea{margin:5px 0 0}</style>

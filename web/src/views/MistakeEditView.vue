@@ -9,7 +9,7 @@ import { useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { errorTypeApi } from '../api'
 import { MISTAKE_REASONS, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
-import { todayKey } from '../utils/date'
+import { todayKey, mdWeekLabel } from '../utils/date'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
@@ -43,6 +43,11 @@ const reasonOptions = computed(() => {
     rows.push({ value: fReason.value, name: fReason.value })
   }
   return rows
+})
+
+const dateLabel = computed(() => {
+  if (!fDate.value) return ''
+  try { return mdWeekLabel(fDate.value) } catch { return '' }
 })
 
 onMounted(async () => {
@@ -161,9 +166,17 @@ async function save() {
   <div class="page"><p class="field-hint">纯文字记录，不再支持上传新图片；此前已上传的图片仍可查看。<router-link to="/disclaimer">查看免责声明</router-link>；隐私模式可停止小组查看。</p>
     <div class="card">
       <div class="f-label">所属科目</div>
-      <select v-model="fSubject" class="select">
-        <option v-for="s in subjects.active" :key="s.id" :value="s.id">{{ s.name }}</option>
-      </select>
+      <div class="pill-row">
+        <button
+          v-for="s in subjects.active"
+          :key="s.id"
+          type="button"
+          class="pill"
+          :class="{ active: fSubject === s.id }"
+          :style="fSubject === s.id ? { background: s.color } : {}"
+          @click="fSubject = s.id"
+        ><span class="dot" :style="{ background: fSubject === s.id ? '#fff' : s.color }"></span>{{ s.name }}</button>
+      </div>
 
       <div class="f-label">章节 / 知识点</div>
       <input v-model="fChapter" class="input" placeholder="如：极限与连续、进程调度" maxlength="30" />
@@ -256,6 +269,7 @@ async function save() {
 
       <div class="f-label">归到哪一天</div>
       <input v-model="fDate" type="date" class="input" />
+      <div v-if="dateLabel" class="date-hint">归到 {{ dateLabel }}</div>
     </div>
 
     <div class="mk-save-bar">
@@ -284,6 +298,16 @@ async function save() {
   font-size: 14px;
   font-weight: 700;
   margin: 12px 0 8px;
+}
+.date-hint {
+  font-size: 13px;
+  color: var(--primary);
+  margin-top: 6px;
+}
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .f-label:first-child {
   margin-top: 0;
@@ -421,6 +445,12 @@ async function save() {
 }
 @media (max-width: 600px) {
   .page { max-width: none; padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  /* 全局 .app-main.no-tab .page（34px）会以更高特异度压过上面这条
+     128px 规则；但本页底部是 fixed 保存栏，且祖先 .workspace-section
+     带 transform，保存栏锚定在内容底部而非视口，34px 不够让开它——
+     新加的日期提示（约 27px）正好被盖住。这里用同等祖先限定把
+     128px 顶回来，只作用于本页。 */
+  .app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
   .mk-save-bar {
     position: fixed;
     left: 0;

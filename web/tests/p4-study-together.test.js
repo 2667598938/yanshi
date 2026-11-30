@@ -123,7 +123,7 @@ it('移动底栏保留五个入口，将专注放在中央并由伴学进入自�
 
 it('桌面导航将房间、动态和资料归到统一的伴学入口', async () => {
   ;({ wrapper, router } = await mountWithRouter(DesktopNav))
-  expect(wrapper.findAll('nav a').map(link => link.text())).toEqual(['今日', '专注', '复盘与计划', '伴学与资料', 'AI 助教', '我的'])
+  expect(wrapper.findAll('nav a').map(link => link.text())).toEqual(['今日首页', '专注与模考', '复盘与真题', '伴学与资料', '我的与复试调剂工作台'])
   expect(wrapper.get('a[href="/companion"]').text()).toBe('伴学与资料')
 })
 

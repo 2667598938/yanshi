@@ -12,6 +12,7 @@ import {
   SUBJECT_COLORS, SUBJECT_ICONS, DEFAULT_SUBJECTS, DEFAULT_MAJOR_TRACK, MAJOR_TRACKS,
 } from '../data/subjects'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
 const subjects = useSubjectsStore()
@@ -86,6 +87,7 @@ async function save() {
   sheet.value = false
 }
 async function setArchived(s, archived) {
+  if (archived && !(await askConfirm(`归档「${s.name}」？归档只是隐藏，历史统计还在，随时能恢复。`, { confirmLabel: '归档' }))) return
   await subjects.setArchived(s.id, archived)
   if (archived) toast(`已归档「${s.name}」`)
   else toast(`已恢复「${s.name}」`)
@@ -122,9 +124,12 @@ async function setArchived(s, archived) {
         <span class="subj-ic" :style="{ background: s.color }">
           <SubjectIcon :name="s.icon" :size="17" />
         </span>
-        <span class="subj-name">{{ s.name }}</span>
-        <button class="row-ic" @click="openEdit(s)"><Pencil :size="16" /></button>
-        <button class="row-ic" @click="setArchived(s, 1)"><Archive :size="16" /></button>
+        <span class="subj-main">
+          <span class="subj-name">{{ s.name }}</span>
+          <span class="subj-tag">{{ s.builtin ? '内置' : '自定义' }}</span>
+        </span>
+        <button class="row-ic" title="编辑" aria-label="编辑科目" @click="openEdit(s)"><Pencil :size="16" /></button>
+        <button class="row-ic" title="归档" aria-label="归档科目" @click="setArchived(s, 1)"><Archive :size="16" /></button>
       </div>
       <div v-if="!subjects.active.length" class="empty">还没有科目，点下方添加</div>
     </div>
@@ -135,8 +140,11 @@ async function setArchived(s, archived) {
         <span class="subj-ic" :style="{ background: s.color }">
           <SubjectIcon :name="s.icon" :size="17" />
         </span>
-        <span class="subj-name">{{ s.name }}</span>
-        <button class="row-ic" @click="setArchived(s, 0)"><ArchiveRestore :size="16" /></button>
+        <span class="subj-main">
+          <span class="subj-name">{{ s.name }}</span>
+          <span class="subj-tag">已归档，历史统计仍保留</span>
+        </span>
+        <button class="row-ic" title="恢复" aria-label="恢复科目" @click="setArchived(s, 0)"><ArchiveRestore :size="16" /></button>
       </div>
     </div>
 
@@ -225,9 +233,19 @@ async function setArchived(s, archived) {
   flex-shrink: 0;
 }
 .subj-name {
-  flex: 1;
   font-size: 14px;
   font-weight: 600;
+}
+.subj-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.subj-tag {
+  font-size: 12px;
+  color: var(--faint);
 }
 .row-ic {
   width: 34px;

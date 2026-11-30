@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+// v3 重做：模型目录收在“修改服务地址与模型”高级设置里；只填 Key 即可保存，
+// 服务地址与默认模型自动配置。
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import AiSettingsView from '../src/views/AiSettingsView.vue'
@@ -20,6 +22,13 @@ vi.mock('../src/api', () => ({
   },
 }))
 
+async function expandAdvanced(wrapper) {
+  const toggle = wrapper.findAll('button').find((b) => b.text().includes('修改服务地址与模型'))
+  expect(toggle.exists()).toBe(true)
+  await toggle.trigger('click')
+  await flushPromises()
+}
+
 it('模型目录可展示第13项以后并支持搜索，手填模型 ID 保留', async () => {
   aiApi.enabled.mockResolvedValue({ access: true })
   aiApi.key.mockResolvedValue({
@@ -37,6 +46,7 @@ it('模型目录可展示第13项以后并支持搜索，手填模型 ID 保留'
   })
   const wrapper = mount(AiSettingsView)
   await flushPromises()
+  await expandAdvanced(wrapper)
   const fetchButton = wrapper.findAll('button').find((b) => b.text().includes('拉取列表'))
   await fetchButton.trigger('click')
   await flushPromises()
@@ -58,6 +68,7 @@ it('只修改模型时可复用已保存Key，无需重新输入明文', async (
   aiApi.saveKey.mockResolvedValue({ configured: true, provider: 'deepseek', base_url: 'https://api.deepseek.com/v1', model: 'model-b' })
   const wrapper = mount(AiSettingsView)
   await flushPromises()
+  await expandAdvanced(wrapper)
   await wrapper.get('.model-row input').setValue('model-b')
   await wrapper.findAll('button').find(b => b.text().includes('保存设置')).trigger('click')
   await flushPromises()
@@ -82,8 +93,10 @@ it('用量接口失败仍显示保存的服务商和模型', async () => {
   aiApi.usage.mockRejectedValueOnce(new Error('usage unavailable'))
   const wrapper = mount(AiSettingsView)
   await flushPromises()
+  expect(wrapper.text()).toContain('custom')
+  await expandAdvanced(wrapper)
   expect(wrapper.get('.model-row input').element.value).toBe('my-model')
-  expect(wrapper.get('.form-card > input').element.value).toBe('https://gateway.example/v1')
+  expect(wrapper.findAll('.advanced input')[0].element.value).toBe('https://gateway.example/v1')
   wrapper.unmount()
 })
 
@@ -97,10 +110,12 @@ it('删除Key会清空模型目录，迟到的拉取结果不能重新填回', a
   askConfirm.mockResolvedValue(true)
   const wrapper = mount(AiSettingsView)
   await flushPromises()
+  await expandAdvanced(wrapper)
   await wrapper.findAll('button').find(b => b.text().includes('拉取列表')).trigger('click')
   await wrapper.findAll('button').find(b => b.text().includes('删除 Key')).trigger('click'); await flushPromises()
   finish({ models: ['old-key-only-model'] }); await flushPromises()
   expect(wrapper.findAll('.model-chip')).toHaveLength(0)
-  expect(wrapper.get('.model-row input').element.value).toBe('')
+  // 删除后模型回到该服务商的自动默认模型，不留旧值。
+  expect(wrapper.get('.model-row input').element.value).toBe('deepseek-chat')
   wrapper.unmount()
 })

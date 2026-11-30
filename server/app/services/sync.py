@@ -274,6 +274,17 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                     .execution_options(populate_existing=True)
                 )
                 old_revision = old.revision if old else 0
+                # v3 星光：先记下旧任务的完成态（旧 body 随后会被覆盖）。
+                old_task_done = False
+                if old is not None and not old.deleted:
+                    try:
+                        _old_body = json.loads(old.body)
+                        old_task_done = (
+                            _old_body.get("type") == "task"
+                            and _old_body.get("done") == 1
+                        )
+                    except (ValueError, TypeError):
+                        old_task_done = False
                 if old_revision != expected:
                     conflict_record = None
                     if old and not old.deleted:
@@ -362,6 +373,17 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                 changed.append(
                     {"id": record_id, "record": record, "revision": new_revision}
                 )
+                # v3 星光：任务 done 0→1 跃迁时发一次星光（ref 带 revision，
+                # 取消完成后再完成可再发；删除/未完成不发）。
+                if (
+                    record
+                    and record.get("type") == "task"
+                    and record.get("done") == 1
+                    and not old_task_done
+                ):
+                    from .stars import award_stars
+
+                    award_stars(db, user_id, "task", f"{record_id}#{new_revision}")
                 db.add(
                     LearningChange(
                         user_id=user_id,

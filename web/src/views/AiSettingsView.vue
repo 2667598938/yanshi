@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ArrowLeft, KeyRound, RefreshCw, Save, Trash2, Crown, ChevronRight,
+  ArrowLeft, KeyRound, RefreshCw, Save, Trash2, Crown, ChevronRight, ChevronDown,
 } from 'lucide-vue-next'
 import { aiApi } from '../api'
 import { useAuthStore } from '../stores/auth'
@@ -13,6 +13,9 @@ const router = useRouter()
 const auth = useAuthStore()
 const { toast } = useToast()
 
+// 单一数据源：新增服务商只加一行。base / model 与后端 server/app/services/ai.py
+// 的 PROVIDERS 表逐项对齐（17 家，含 2026-12-01 W1 按官方文档核实的 7 家新增），
+// 不要凭印象加新服务商。
 const PROVIDERS = [
   { id: 'deepseek', label: 'DeepSeek', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat', tools: true, images: false },
   { id: 'moonshot', label: 'Kimi', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', tools: true, images: false },
@@ -22,8 +25,15 @@ const PROVIDERS = [
   { id: 'claude', label: 'Claude', base: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', tools: false, images: true, note: '仅对话可用，暂不支持工具调用' },
   { id: 'gemini', label: 'Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', tools: true, images: true },
   { id: 'qwen', label: '通义千问 Qwen', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', tools: true, images: true },
-  { id: 'doubao', label: '豆包', base: 'https://ark.cn-beijing.volces.com/api/v3', model: '', tools: true, images: true, note: '模型为火山方舟 Endpoint ID，请从列表选择' },
-  { id: 'custom', label: '自定义', base: '', model: '', tools: false, images: false },
+  { id: 'doubao', label: '豆包', base: 'https://ark.cn-beijing.volces.com/api/v3', model: '', tools: true, images: true, note: '模型为火山方舟 Endpoint ID，请展开下方修改模型' },
+  { id: 'qianfan', label: '文心一言（千帆）', base: 'https://qianfan.baidubce.com/v2', model: 'ernie-5.1', tools: true, images: false, note: '用新版 API Key（bce-v3/ALTAK-…），旧版 v1 OAuth 已废弃' },
+  { id: 'spark', label: '讯飞星火', base: 'https://maas-api.cn-huabei-1.xf-yun.com/v2', model: 'spark-x2.6', tools: true, images: false, note: '用星辰 MaaS API Key' },
+  { id: 'baichuan', label: '百川智能', base: 'https://api.baichuan-ai.com/v1', model: 'Baichuan4-Turbo', tools: true, images: false },
+  { id: 'minimax', label: 'MiniMax', base: 'https://api.minimaxi.com/v1', model: 'MiniMax-M3.1-Flash', tools: true, images: true, note: '大陆账号默认地址；国际账号用 api.minimax.io/v1，可展开修改' },
+  { id: 'stepfun', label: '阶跃星辰', base: 'https://api.stepfun.com/v1', model: 'step-5-preview', tools: true, images: true },
+  { id: 'hunyuan', label: '腾讯混元', base: 'https://api.hunyuan.cloud.tencent.com/v1', model: 'hunyuan-turbos-latest', tools: true, images: false, note: '用 TokenHub API Key，不是 CAM SecretId/SK' },
+  { id: 'yi', label: '零一万物 Yi', base: 'https://api.lingyiwanwu.com/v1', model: 'yi-lightning', tools: true, images: false, note: '官方文档页未直接拉取到，模型名如遇 404 请先核对' },
+  { id: 'custom', label: '自定义', base: '', model: '', tools: false, images: false, note: '请填写 OpenAI 兼容的服务地址与模型，如 OneAPI、Ollama、vLLM' },
 ]
 
 const provider = ref('deepseek')
@@ -46,8 +56,10 @@ const loading = ref(true)
 const loadError = ref('')
 const usage = ref(null)
 const contextTurns = ref(10)
-const baseManual = ref(false)
 const fetchFailed = ref(false)
+// 高级设置（服务地址与模型）默认收起：已按服务商自动配置好，不用改；
+// 自定义服务商没有默认值，选中时自动展开。
+const showAdvanced = ref(false)
 // 能力默认自动探测（服务商缺省值 + 模型目录明细），探测失败时才允许手动改。
 const detectedImages = computed(() => {
   const detail = models.value.find((m) => m.id === model.value)
@@ -58,10 +70,10 @@ const detectedTools = computed(() => !!currentProvider.value?.tools)
 const showCapabilityOverride = computed(() => fetchFailed.value || provider.value === 'custom')
 const modelEditable = computed(() => fetchFailed.value || models.value.length === 0)
 const keyReady = computed(() => !!apiKey.value.trim() || canReuseKey.value)
-const step = computed(() => !keyReady.value ? 2 : !model.value.trim() ? 3 : 4)
+const step = computed(() => !keyReady.value ? 2 : 3)
 let catalogGeneration=0
-watch([provider,baseUrl,apiKey],()=>{if(loading.value||saving.value)return;catalogGeneration++;models.value=[];model.value='';fetchFailed.value=false;fetching.value=false},{flush:'sync'})
-// 第 2 步填好 Key 后自动拉取模型列表（第 3 步），不用再点“拉取列表”。
+watch([provider,baseUrl,apiKey],()=>{if(loading.value||saving.value)return;catalogGeneration++;models.value=[];if(!currentProvider.value?.model)model.value='';fetchFailed.value=false;fetching.value=false},{flush:'sync'})
+// 第 2 步填好 Key 后自动拉取模型列表，不用再点“拉取列表”。
 watch(apiKey,(key)=>{if(loading.value||saving.value||deleting.value)return;if(key.trim().length>=8)fetchModels()})
 
 function applyModelCapabilities() {
@@ -87,13 +99,14 @@ function pickProvider(p) {
   if (saving.value || deleting.value) return
   provider.value = p.id
   baseUrl.value = p.base || ''
-  baseManual.value = false
   fetchFailed.value = false
-  model.value = ''
+  model.value = p.model || ''
   models.value = []
   apiKey.value = ''
   supportsImages.value = !!p.images
   supportsTools.value = !!p.tools
+  // 自定义没有自动配置，展开高级设置让用户填地址与模型。
+  showAdvanced.value = p.id === 'custom'
 }
 
 function selectModel(m) {
@@ -116,6 +129,11 @@ async function load() {
       model.value = status.value.model || ''
       supportsImages.value = !!status.value.supports_images
       supportsTools.value = !!status.value.supports_tools
+    } else {
+      // 未配置时按默认服务商自动填好地址与模型，只等填 Key。
+      const p = currentProvider.value
+      baseUrl.value = p?.base || ''
+      model.value = p?.model || ''
     }
     // 用量故障不应阻止本人已保存配置回填。
     try {
@@ -199,7 +217,7 @@ async function removeKey() {
   try {
     status.value = await aiApi.deleteKey()
     models.value = []
-    model.value = ''
+    model.value = currentProvider.value?.model || ''
     modelSearch.value = ''
     apiKey.value = ''
     toast('已删除')
@@ -251,8 +269,8 @@ onMounted(load)
             <div class="status-main">
               <div class="status-title">{{ configured ? '已配置' : '未配置' }}</div>
               <div class="status-sub">
-                <template v-if="configured">{{ status.key_mask }} · {{ status.model }}</template>
-                <template v-else>填写后可调用你自己的模型额度</template>
+                <template v-if="configured">{{ status.provider }} · {{ status.key_mask }} · {{ status.model }}</template>
+                <template v-else>选一个服务商，填 Key 就能用</template>
               </div>
             </div>
           </div>
@@ -260,9 +278,8 @@ onMounted(load)
 
         <div class="steps" aria-label="配置步骤">
           <span :class="{ done: step > 1, on: step === 1 }">1 选服务商</span>
-          <span :class="{ done: step > 2, on: step === 2 }">2 填 Key</span>
-          <span :class="{ done: step > 3, on: step === 3 }">3 选模型</span>
-          <span :class="{ on: step === 4 }">4 保存</span>
+          <span :class="{ done: step > 2, on: step === 2 }">2 只填 Key</span>
+          <span :class="{ on: step === 3 }">3 保存即用</span>
         </div>
 
         <div class="section-title">服务商</div>
@@ -270,33 +287,21 @@ onMounted(load)
           <button
             v-for="p in PROVIDERS"
             :key="p.id"
-            class="provider-pill"
+            class="provider-card"
             :class="{ on: provider === p.id }"
             :disabled="saving || deleting"
             @click="pickProvider(p)"
           >
-            {{ p.label }}
+            <span class="provider-name">{{ p.label }}</span>
+            <span class="provider-auto">{{ p.model ? `默认模型 ${p.model}` : '模型按需填写' }}</span>
+            <span v-if="configured && status.provider === p.id" class="provider-current">当前使用</span>
           </button>
         </div>
 
         <div v-if="currentProvider?.note" class="field-hint provider-note">{{ currentProvider.note }}</div>
 
         <div class="card form-card">
-          <label class="field-label">服务地址</label>
-          <input v-model="baseUrl" :disabled="(saving || deleting) || (currentProvider?.id !== 'custom' && !baseManual)" class="input" placeholder="https://api.deepseek.com/v1" />
-          <div v-if="currentProvider?.id === 'custom'" class="field-hint">
-            请填写 OpenAI 兼容的服务地址，如 OneAPI、Ollama、vLLM
-          </div>
-          <div v-else-if="!baseManual" class="field-hint">
-            服务地址已自动填好，无需填写。
-            <button type="button" class="link-btn" :disabled="saving || deleting" @click="baseManual = true">手动修改地址</button>
-          </div>
-          <div v-else class="field-hint">
-            已切换为手动修改地址。
-            <button type="button" class="link-btn" :disabled="saving || deleting" @click="baseManual = false; baseUrl = currentProvider?.base || ''">恢复自动地址</button>
-          </div>
-
-          <label class="field-label">API Key</label>
+          <label class="field-label">API Key<span class="field-req">（{{ currentProvider?.label }}）</span></label>
           <input
             v-model="apiKey"
             :disabled="saving || deleting"
@@ -307,39 +312,57 @@ onMounted(load)
           />
           <div class="field-hint">Key 使用 AES-256-GCM 加密存储，页面不回显明文。填好 Key 后自动拉取模型列表。</div>
 
-          <label class="field-label">模型</label>
-          <div class="model-row">
-            <input v-model="model" :disabled="(saving || deleting) || !modelEditable" class="input" :placeholder="modelEditable ? '模型名' : '请从下方列表选择模型'" />
-            <button class="btn btn-outline btn-sm" :disabled="fetching || saving || deleting" @click="fetchModels">
-              <RefreshCw :size="15" />{{ fetching ? '拉取中…' : '拉取列表' }}
-            </button>
-          </div>
-          <div v-if="fetchFailed" class="field-hint">模型列表拉取失败，可手动填写模型名。</div>
-          <div v-else-if="models.length" class="field-hint">模型名从列表选，不用手填。</div>
-          <div v-if="models.length" class="model-filter">
-            <input v-model="modelSearch" class="input" placeholder="搜索模型 ID" aria-label="搜索模型 ID" />
-            <span class="model-count">{{ filteredModels.length }} / {{ models.length }}</span>
-          </div>
-          <div v-if="models.length" class="model-list">
-            <button
-              v-for="m in filteredModels"
-              :key="m.id"
-              class="model-chip"
-              :class="{ on: model === m.id }"
-              :disabled="saving || deleting"
-              @click="selectModel(m)"
-            >
-              {{ m.id }}{{ m.id === currentProvider?.model ? ' · 推荐' : '' }} · {{ m.supports_images == null ? '图片能力未知' : m.supports_images ? '支持图片' : '不支持图片' }} · 上下文{{ m.context_length || '未知' }}
-            </button>
-            <p v-if="!filteredModels.length" class="field-hint">没有匹配的模型，可直接在上方输入完整模型 ID。</p>
+          <div class="auto-config">
+            <div class="auto-config-title">已自动配置，无需填写</div>
+            <div class="auto-config-row"><span>服务地址</span><strong>{{ baseUrl || '未自动配置，请展开下方填写' }}</strong></div>
+            <div class="auto-config-row"><span>默认模型</span><strong>{{ model || '未自动配置，请展开下方填写' }}</strong></div>
+            <div class="field-hint">能力自动探测：{{ detectedImages ? '支持图片' : '不支持图片' }} · {{ detectedTools ? '支持工具' : '不支持工具' }}{{ currentProvider?.id === 'claude' ? '（Claude 仅对话，暂不支持工具调用）' : '' }}</div>
           </div>
 
-          <div class="field-hint">能力自动探测：{{ detectedImages ? '支持图片' : '不支持图片' }} · {{ detectedTools ? '支持工具' : '不支持工具' }}{{ currentProvider?.id === 'claude' ? '（Claude 仅对话，暂不支持工具调用）' : '' }}</div>
-          <template v-if="showCapabilityOverride">
-            <div class="field-hint">自动探测失败，可手动设置能力。</div>
-            <label class="field-label"><input v-model="supportsImages" :disabled="saving || deleting" type="checkbox" /> 该模型支持图片输入</label>
-            <label class="field-label"><input v-model="supportsTools" :disabled="saving || deleting" type="checkbox" /> 该模型支持工具调用</label>
-          </template>
+          <button type="button" class="advanced-toggle" :aria-expanded="showAdvanced" :disabled="saving || deleting" @click="showAdvanced = !showAdvanced">
+            修改服务地址与模型<ChevronDown :size="15" :class="{ flipped: showAdvanced }" />
+          </button>
+          <div v-if="showAdvanced" class="advanced">
+            <label class="field-label">服务地址</label>
+            <input v-model="baseUrl" :disabled="saving || deleting" class="input" placeholder="https://api.deepseek.com/v1" />
+            <div v-if="currentProvider?.id === 'custom'" class="field-hint">
+              请填写 OpenAI 兼容的服务地址，如 OneAPI、Ollama、vLLM
+            </div>
+
+            <label class="field-label">模型</label>
+            <div class="model-row">
+              <input v-model="model" :disabled="(saving || deleting) || !modelEditable" class="input" :placeholder="modelEditable ? '模型名' : '请从下方列表选择模型'" />
+              <button class="btn btn-outline btn-sm" :disabled="fetching || saving || deleting" @click="fetchModels">
+                <RefreshCw :size="15" />{{ fetching ? '拉取中…' : '拉取列表' }}
+              </button>
+            </div>
+            <div v-if="fetchFailed" class="field-hint">模型列表拉取失败，可手动填写模型名。</div>
+            <div v-else-if="models.length" class="field-hint">模型名从列表选，不用手填。</div>
+            <div v-if="models.length" class="model-filter">
+              <input v-model="modelSearch" class="input" placeholder="搜索模型 ID" aria-label="搜索模型 ID" />
+              <span class="model-count">{{ filteredModels.length }} / {{ models.length }}</span>
+            </div>
+            <div v-if="models.length" class="model-list">
+              <button
+                v-for="m in filteredModels"
+                :key="m.id"
+                class="model-chip"
+                :class="{ on: model === m.id }"
+                :disabled="saving || deleting"
+                @click="selectModel(m)"
+              >
+                {{ m.id }}{{ m.id === currentProvider?.model ? ' · 推荐' : '' }} · {{ m.supports_images == null ? '图片能力未知' : m.supports_images ? '支持图片' : '不支持图片' }} · 上下文{{ m.context_length || '未知' }}
+              </button>
+              <p v-if="!filteredModels.length" class="field-hint">没有匹配的模型，可直接在上方输入完整模型 ID。</p>
+            </div>
+
+            <template v-if="showCapabilityOverride">
+              <div class="field-hint">自动探测失败，可手动设置能力。</div>
+              <label class="field-label"><input v-model="supportsImages" :disabled="saving || deleting" type="checkbox" /> 该模型支持图片输入</label>
+              <label class="field-label"><input v-model="supportsTools" :disabled="saving || deleting" type="checkbox" /> 该模型支持工具调用</label>
+            </template>
+          </div>
+
           <button class="btn btn-primary btn-block mt16" :disabled="saving || deleting" @click="save">
             <Save :size="17" />{{ saving ? '保存中…' : '保存设置' }}
           </button>
@@ -393,7 +416,8 @@ onMounted(load)
 .status-main { flex: 1; min-width: 0; }
 .status-title { font-size: 14px; font-weight: 700; }
 .status-sub { font-size: 12px; color: var(--faint); margin-top: 2px; word-break: break-all; }
-.provider-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.provider-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 600px) { .provider-grid { grid-template-columns: repeat(3, 1fr); } }
 .steps { display: flex; gap: 6px; margin-bottom: 12px; }
 .steps span {
   flex: 1; text-align: center; font-size: 12px; font-weight: 700; color: var(--faint);
@@ -402,19 +426,41 @@ onMounted(load)
 .steps span.on { border-color: var(--primary); color: var(--primary); background: #eef4fb; }
 .steps span.done { color: var(--sub); background: #f4f7fb; }
 .provider-note { margin-top: 8px; color: var(--accent-deep); }
-.link-btn {
-  border: none; background: none; color: var(--primary); font-size: 12px;
-  cursor: pointer; padding: 0; text-decoration: underline;
+/* 服务商独立入口卡片：靛蓝主色 + 玻璃卡（v3 原型 token） */
+.provider-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  border: 1.5px solid rgba(255,255,255,0.88); border-radius: 14px; padding: 12px;
+  background: rgba(255,255,255,0.68); color: var(--ink);
+  backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: var(--shadow-soft); cursor: pointer; text-align: left; min-width: 0;
 }
-.provider-pill {
-  border: 1.5px solid var(--line); background: #fff; color: var(--sub);
-  border-radius: 11px; padding: 10px 4px; font-size: 14px; font-weight: 600; cursor: pointer;
+.provider-card.on { border-color: var(--primary); background: #eef4fb; box-shadow: 0 0 0 1px var(--primary); }
+.provider-name { font-size: 14px; font-weight: 700; }
+.provider-auto { font-size: 11px; color: var(--faint); word-break: break-all; line-height: 1.5; }
+.provider-current {
+  font-size: 11px; font-weight: 700; color: #fff; background: var(--primary);
+  border-radius: 999px; padding: 2px 8px;
 }
-.provider-pill.on { border-color: transparent; background: var(--primary); color: #fff; }
 .form-card { margin-top: 14px; }
 .field-label { display: block; font-size: 14px; color: var(--sub); margin: 13px 2px 6px; }
 .field-label:first-child { margin-top: 0; }
+.field-req { color: var(--faint); font-size: 12px; }
 .field-hint { font-size: 12px; color: var(--faint); margin-top: 5px; line-height: 1.6; }
+.auto-config {
+  margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+  background: rgba(79,70,229,0.06); border: 1px solid rgba(79,70,229,0.14);
+}
+.auto-config-title { font-size: 13px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+.auto-config-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; line-height: 1.7; }
+.auto-config-row span { color: var(--sub); flex-shrink: 0; }
+.auto-config-row strong { font-weight: 600; word-break: break-all; text-align: right; }
+.advanced-toggle {
+  width: 100%; margin-top: 12px; border: none; background: none;
+  color: var(--primary); font-size: 13px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+}
+.advanced-toggle .flipped { transform: rotate(180deg); }
+.advanced { margin-top: 12px; padding-top: 4px; border-top: 1px dashed var(--line); }
 .model-row { display: flex; gap: 8px; }
 .model-row .input { flex: 1; }
 .model-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; max-height: 30vh; overflow-y: auto; }

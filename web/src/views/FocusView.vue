@@ -7,6 +7,7 @@ import {
   Headphones, PenLine, RotateCcw, BookMarked,
 } from 'lucide-vue-next'
 import FocusRing from '../components/FocusRing.vue'
+import FocusReviewModal from '../components/FocusReviewModal.vue'
 import MajorTrackSelect from '../components/MajorTrackSelect.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import { useTimerStore } from '../stores/timer'
@@ -14,7 +15,9 @@ import { useAppStore } from '../stores/app'
 import { useSubjectsStore } from '../stores/subjects'
 import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useNotificationPreference } from '../composables/useNotificationPreference'
+import { useAmbientSound } from '../composables/useAmbientSound'
 import { useTasksStore } from '../stores/tasks'
+import { http } from '../api/http'
 import {
   DURATIONS, MIN_DURATION, MAX_DURATION, ACTIVITIES,
   DEFAULT_MAJOR_TRACK, MAJOR_TRACKS,
@@ -45,8 +48,23 @@ const learningContent = ref(timer.current?.learningContent || String(route.query
 const ACT_ICONS = { Headphones, PenLine, RotateCcw, BookMarked }
 
 // idle 配置
+// 模式：timer 倒计时 / stopwatch 心流正向 / micro 5 分钟微起步 / mock 3 小时全真模考。
+// micro 与 mock 本质上仍是倒计时（timer.start 只认 timer/stopwatch），只在开始时换算时长。
 const queryMode = route.query.mode === 'stopwatch' ? 'stopwatch' : 'timer'
-const mode = ref(timer.current?.mode || queryMode)
+function inferMode() {
+  const c = timer.current
+  if (!c) return queryMode
+  if (c.mode === 'stopwatch') return 'stopwatch'
+  if (c.plannedMin === 180) return 'mock'
+  if (c.plannedMin === 5) return 'micro'
+  return 'timer'
+}
+const mode = ref(inferMode())
+// 真正传给 timer.start 的模式与时长
+const timerMode = computed(() => (mode.value === 'stopwatch' ? 'stopwatch' : 'timer'))
+const effectivePlan = computed(() =>
+  mode.value === 'micro' ? 5 : mode.value === 'mock' ? 180 : plan.value
+)
 const subjId = ref(timer.current?.subjectId || String(route.query.subjectId || ''))
 const activity = ref(timer.current?.activityType || '')
 // AI 预填：minutes 查询参数（1–240 夹取）优先于默认时长；已有进行中计时一律不动。
@@ -101,7 +119,7 @@ const ringProgress = computed(() => {
 const displayTime = computed(() => {
   if (timer.rest) return fmtClock(timer.restRemainingSec)
   if (phase.value === 'idle')
-    return isStopwatch.value ? '00:00' : fmtClock(plan.value * 60)
+    return isStopwatch.value ? '00:00' : fmtClock(effectivePlan.value * 60)
   if (timer.current?.mode === 'stopwatch') return fmtClock(timer.elapsedSec)
   return fmtClock(timer.remainingSec)
 })
@@ -109,6 +127,66 @@ const phaseText = computed(
   () => ({ idle: '准备开始', focusing: '专注中', paused: '已暂停',
     resting: timer.rest?.kind === 'long' ? '长休息' : '短休息', restReady: '休息结束，等待手动开始' }[phase.value])
 )
+// 3 小时全真模考节奏提示：按已过时间分段，文案只写通用答题节奏，不编具体科目分值。
+const MOCK_PACE_STAGES = [
+  { untilSec: 5 * 60, text: '开考：先通读全卷，规划好答题顺序再动笔。' },
+  { untilSec: 60 * 60, text: '选择题阶段：保持节奏，拿不准的先标记，继续往后做。' },
+  { untilSec: 120 * 60, text: '主观题阶段：按要点分条作答，字迹工整。' },
+  { untilSec: 150 * 60, text: '作文阶段：留足时间构思，写完通读一遍。' },
+  { untilSec: Infinity, text: '收尾：检查答题卡与个人信息，补做之前标记的题。' },
+]
+const mockPace = computed(() => {
+  if ((phase.value !== 'focusing' && phase.value !== 'paused') || !timer.current) return ''
+  if (timer.current.mode !== 'timer' || timer.current.plannedMin !== 180) return ''
+  const elapsed = timer.elapsedSec
+  return MOCK_PACE_STAGES.find((s) => elapsed < s.untilSec)?.text || ''
+})
+
+// 书桌环境音（WebAudio 真生成噪声）
+const ambient = useAmbientSound()
+
+// 10 秒专注复盘：同一条完成记录只弹一次；结束确认弹层开着时先暂存，等它关了再弹。
+const reviewOpen = ref(false)
+const reviewSession = ref(null)
+const pendingReview = ref(null)
+const reviewedSessionIds = new Set()
+function maybeOpenReview(lastFinished) {
+  const s = lastFinished?.session
+  if (!s?.id || !s.actualSec || reviewedSessionIds.has(s.id)) return
+  reviewedSessionIds.add(s.id)
+  if (sheet.value) {
+    pendingReview.value = s
+    return
+  }
+  reviewSession.value = s
+  reviewOpen.value = true
+}
+async function submitReview({ rating, note }) {
+  if (!reviewSession.value) return
+  try {
+    await http.post('/v3/focus-reviews', {
+      session_id: reviewSession.value.id,
+      rating,
+      note,
+    })
+    toast('复盘已记录')
+    reviewOpen.value = false
+    reviewSession.value = null
+  } catch (e) {
+    toast(e.message || '复盘提交失败，请重试')
+  }
+}
+function skipReview() {
+  reviewOpen.value = false
+  reviewSession.value = null
+}
+watch(sheet, (v) => {
+  if (!v && pendingReview.value) {
+    reviewSession.value = pendingReview.value
+    pendingReview.value = null
+    reviewOpen.value = true
+  }
+})
 
 async function start() {
   if (!subjects.active.length) {
@@ -117,14 +195,17 @@ async function start() {
   }
   const started = await timer.start({
     subjectId: effectiveSubjectId.value,
-    mode: mode.value,
-    plannedMin: plan.value,
+    mode: timerMode.value,
+    plannedMin: effectivePlan.value,
     activityType: activity.value || lastActivityType.value,
     learningContent: learningContent.value,
     taskId: route.query.taskId || null,
   })
   if(!started){if(timer.startError)toast(timer.startError);return}
-  toast(mode.value === 'stopwatch' ? '开始正向计时，大雪深埋' : '开始专注，大雪深埋')
+  toast(mode.value === 'stopwatch' ? '开始正向计时，大雪深埋'
+    : mode.value === 'micro' ? '开始 5 分钟微起步，先坐下再说'
+    : mode.value === 'mock' ? '开始 3 小时全真模考，按节奏走'
+    : '开始专注，大雪深埋')
 }
 function startNext() {
   if (effectiveSubjectId.value) timer.startNext(effectiveSubjectId.value)
@@ -157,6 +238,7 @@ async function giveup() {
 function goMistake() {
   const s = finished.value
   sheet.value = false
+  pendingReview.value = null // 去记错题，不再弹复盘
   router.push({
     path: '/mistake/edit',
     query: {
@@ -188,6 +270,7 @@ watch(
     if (!at || at === lastAt) return
     lastAt = at
     if (timer.lastFinished.auto) toast('一颗番茄完成，休息一下吧')
+    maybeOpenReview(timer.lastFinished)
   }
 )
 </script>
@@ -196,7 +279,7 @@ watch(
   <div>
     <div class="nav">
       <div>
-        <div class="nav-title">专注</div>
+        <div class="nav-title">专注与模考</div>
         <div class="nav-sub">支持按不同考研专业方向切换科目（不限 408）</div>
       </div>
       <button class="notify-btn" :disabled="notifyBusy" :aria-pressed="app.notifyEnabled" aria-label="到点浏览器通知" @click="toggleNotify">
@@ -210,7 +293,9 @@ watch(
       <div class="focus-hero" :class="{ sw: isStopwatch && phase !== 'idle' }">
         <div v-if="phase === 'idle'" class="hero-mode-switch" role="group" aria-label="计时模式">
           <button type="button" :class="{ active: mode === 'timer' }" :aria-pressed="mode === 'timer'" @click="mode = 'timer'">倒计时</button>
-          <button type="button" :class="{ active: mode === 'stopwatch' }" :aria-pressed="mode === 'stopwatch'" @click="mode = 'stopwatch'">正向计时</button>
+          <button type="button" :class="{ active: mode === 'stopwatch' }" :aria-pressed="mode === 'stopwatch'" @click="mode = 'stopwatch'">心流正向</button>
+          <button type="button" :class="{ active: mode === 'micro' }" :aria-pressed="mode === 'micro'" @click="mode = 'micro'">5分钟微起步</button>
+          <button type="button" :class="{ active: mode === 'mock' }" :aria-pressed="mode === 'mock'" @click="mode = 'mock'">3小时模考</button>
         </div>
         <FocusRing
           :progress="ringProgress"
@@ -224,6 +309,7 @@ watch(
             {{ currentSubject?.name }}<template v-if="currentActivity"> · {{ currentActivity.name }}</template>
             · {{ phaseText }}
           </div>
+          <div v-if="mockPace" class="mock-pace" aria-live="polite">{{ mockPace }}</div>
         </FocusRing>
 
         <div v-if="timer.rest" class="active-controls">
@@ -268,7 +354,7 @@ watch(
           @click="start"
         >
           <Play :size="20" :stroke-width="2.6" />
-          <span>{{ timer.claiming ? '正在获取主计时权限…' : timer.remoteLease ? '主计时设备正在运行，本机仅查看' : mode === 'stopwatch' ? '开始正向计时' : `开始 ${plan} 分钟专注` }}</span>
+          <span>{{ timer.claiming ? '正在获取主计时权限…' : timer.remoteLease ? '主计时设备正在运行，本机仅查看' : mode === 'stopwatch' ? '开始正向计时' : mode === 'micro' ? '开始 5 分钟微起步' : mode === 'mock' ? '开始 3 小时全真模考' : `开始 ${plan} 分钟专注` }}</span>
         </button>
 
         <button class="btn btn-ghost btn-block more-toggle" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
@@ -293,8 +379,26 @@ watch(
             @click="mode = 'stopwatch'"
           >
             <Timer :size="16" />
-            <span>正向计时</span>
+            <span>心流正向</span>
             <small>最多180分钟，手动结束</small>
+          </button>
+          <button
+            class="mode-btn"
+            :class="{ active: mode === 'micro' }"
+            @click="mode = 'micro'"
+          >
+            <Timer :size="16" />
+            <span>5分钟微起步</span>
+            <small>先坐下5分钟，再决定</small>
+          </button>
+          <button
+            class="mode-btn"
+            :class="{ active: mode === 'mock' }"
+            @click="mode = 'mock'"
+          >
+            <Hourglass :size="16" />
+            <span>3小时全真模考</span>
+            <small>180分钟，考场节奏提示</small>
           </button>
         </div>
 
@@ -406,6 +510,44 @@ watch(
           <span>连续天数</span>
         </div>
       </div>
+
+      <div class="card ambient-card" aria-label="书桌环境音">
+        <div class="cfg-head">
+          <div class="cfg-label">书桌环境音</div>
+          <span class="ambient-status">{{ ambient.statusLabel.value }}</span>
+        </div>
+        <div class="ambient-presets">
+          <button
+            v-for="p in ambient.presets"
+            :key="p.id"
+            class="pill"
+            :class="{ active: ambient.preset.value === p.id && ambient.playing.value }"
+            :style="ambient.preset.value === p.id && ambient.playing.value ? { background: 'var(--primary)' } : {}"
+            :aria-pressed="ambient.preset.value === p.id && ambient.playing.value"
+            @click="ambient.toggle(p.id)"
+          >
+            {{ p.name }}
+          </button>
+        </div>
+        <div class="ambient-controls">
+          <button class="btn btn-ghost btn-sm" @click="ambient.playing.value ? ambient.stop() : ambient.start()">
+            {{ ambient.playing.value ? '停止' : '播放' }}
+          </button>
+          <label class="ambient-volume">
+            <span>音量</span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              :value="Math.round(ambient.volume.value * 100)"
+              aria-label="环境音音量"
+              @input="ambient.setVolume(Number($event.target.value) / 100)"
+            />
+            <b class="tnum">{{ Math.round(ambient.volume.value * 100) }}%</b>
+          </label>
+        </div>
+        <p class="ambient-hint">浏览器本地生成噪声播放，不联网、不占流量；点预设即播，再点停止。</p>
+      </div>
       </section>
     </div>
 
@@ -447,6 +589,14 @@ watch(
         </template>
       </div>
     </div>
+
+    <!-- 10 秒专注复盘 -->
+    <FocusReviewModal
+      :open="reviewOpen"
+      :session="reviewSession"
+      @submit="submitReview"
+      @skip="skipReview"
+    />
   </div>
 </template>
 
@@ -520,16 +670,64 @@ watch(
 }
 .hero-mode-switch button {
   border: 0;
-  padding: 6px 16px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: transparent;
   color: rgba(255, 255, 255, 0.8);
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 .hero-mode-switch button.active { background: #fff; color: #4338ca; }
+.mock-pace {
+  margin-top: 12px;
+  max-width: 420px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+.ambient-card { margin-top: 12px; }
+.ambient-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.ambient-status {
+  font-size: 12px;
+  color: var(--faint);
+}
+.ambient-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.ambient-volume {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--sub);
+  min-width: 0;
+}
+.ambient-volume input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--primary);
+}
+.ambient-hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--faint);
+  line-height: 1.6;
+}
 .clock {
   font-size: 56px;
   font-weight: 800;
