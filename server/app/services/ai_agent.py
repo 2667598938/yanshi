@@ -14,6 +14,7 @@ from ..errors import ApiError
 from ..time import utcnow
 from .ai_tasks import CreateTasksArgs
 from .ai_usage import day_key
+from .session_records import display_records
 
 CN = timezone(timedelta(hours=8))
 
@@ -99,13 +100,18 @@ def learning_summary(db, user_id, days):
                   'tasks_completed_today': 0,
                   'mistakes': {'due': 0, 'reviewed_today': 0, 'unmastered': 0}}}
     today_out = result['today']
-    for row in rows:
-        data = json.loads(row.body)
-        if data['type'] == 'session' and start <= str(data.get('date', '')) <= today:
-            sec = max(0, min(10800, int(data.get('actualSec') or 0)))
+    records = [dict(json.loads(row.body), id=row.id) for row in rows]
+    for data in display_records(db, user_id, records):
+        if data['type'] == 'session':
+            if data.get('conflict_flag') or data.get('validation_issue'):
+                continue
+            day = data['date']
+            if not start <= day <= today:
+                continue
+            sec = data['actualSec']
             result['sessions'] += 1
             result['focus_seconds'] += sec
-            if str(data.get('date', '')) == today:
+            if day == today:
                 today_out['sessions'] += 1
                 today_out['focus_seconds'] += sec
                 sid = str(data.get('subjectId') or 'other')
@@ -120,12 +126,12 @@ def learning_summary(db, user_id, days):
                 today_out['tasks_completed_today'] += 1
         elif data['type'] == 'mistake':
             result['mistakes_total'] += 1
+            if _reviewed_on(data, today):
+                today_out['mistakes']['reviewed_today'] += 1
             if not data.get('mastered'):
                 today_out['mistakes']['unmastered'] += 1
                 if _mistake_due(data, today, now_ms):
                     today_out['mistakes']['due'] += 1
-                if _reviewed_on(data, today):
-                    today_out['mistakes']['reviewed_today'] += 1
     return result
 
 

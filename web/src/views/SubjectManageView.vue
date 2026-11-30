@@ -5,14 +5,17 @@ import {
   ChevronLeft, Plus, Pencil, Archive, RotateCcw, Check, ArchiveRestore,
 } from 'lucide-vue-next'
 import SubjectIcon from '../components/SubjectIcon.vue'
+import MajorTrackSelect from '../components/MajorTrackSelect.vue'
 import { useSubjectsStore } from '../stores/subjects'
+import { useLearningSettingsStore } from '../stores/learningSettings'
 import {
-  SUBJECT_COLORS, SUBJECT_ICONS, DEFAULT_SUBJECTS,
+  SUBJECT_COLORS, SUBJECT_ICONS, DEFAULT_SUBJECTS, DEFAULT_MAJOR_TRACK, MAJOR_TRACKS,
 } from '../data/subjects'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
 const subjects = useSubjectsStore()
+const settings = useLearningSettingsStore()
 const { toast } = useToast()
 
 const sheet = ref(false)
@@ -20,12 +23,36 @@ const editingId = ref(null)
 const formName = ref('')
 const formColor = ref(SUBJECT_COLORS[0])
 const formIcon = ref('BookOpen')
+const addingRecommendation = ref('')
 
 const archived = computed(() =>
   subjects.list
     .filter((x) => x.archived)
     .sort((a, b) => a.order - b.order)
 )
+const recommended = computed(() => {
+  const track = MAJOR_TRACKS[settings.value.majorTrack || DEFAULT_MAJOR_TRACK]
+  return track.subjects.map((name) => {
+    const id = `preset-subject:${name}`
+    const existing = subjects.active.find((subject) => subject.name === name) ||
+      subjects.byId[id] || archived.value.find((subject) => subject.name === name)
+    return { id, name, existing }
+  })
+})
+
+async function addRecommendation(item) {
+  if (addingRecommendation.value || (item.existing && !item.existing.archived)) return
+  addingRecommendation.value = item.id
+  try {
+    if (item.existing) await subjects.setArchived(item.existing.id, false)
+    else await subjects.add({ id: item.id, name: item.name, color: SUBJECT_COLORS[subjects.list.length % SUBJECT_COLORS.length], icon: 'BookOpen' })
+    toast(item.existing ? '已恢复科目' : '已添加科目')
+  } catch (error) {
+    toast(error.message || '保存失败，请重试')
+  } finally {
+    addingRecommendation.value = ''
+  }
+}
 
 function openAdd() {
   editingId.value = null
@@ -69,12 +96,23 @@ async function setArchived(s, archived) {
   <div class="nav">
     <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
-      <div class="nav-title">科目管理</div>
+      <div class="nav-title">专业方向与科目</div>
       <div class="nav-sub">自定义学习科目，归档后历史统计仍保留</div>
     </div>
   </div>
 
   <div class="page">
+    <section class="card track-card" aria-labelledby="recommended-subjects">
+      <MajorTrackSelect />
+      <h2 id="recommended-subjects">推荐科目</h2>
+      <div class="recommendations">
+        <button v-for="item in recommended" :key="item.id" class="btn btn-outline"
+          :disabled="!!addingRecommendation || !!(item.existing && !item.existing.archived)"
+          @click="addRecommendation(item)">
+          {{ item.name }}<small>{{ item.existing ? (item.existing.archived ? '恢复' : '已添加') : '添加' }}</small>
+        </button>
+      </div>
+    </section>
     <div class="card">
       <div
         v-for="s in subjects.active"
@@ -150,6 +188,10 @@ async function setArchived(s, archived) {
 </template>
 
 <style scoped>
+.track-card { display: grid; gap: 14px; }
+.track-card h2 { font-size: 15px; margin: 0; }
+.recommendations { display: flex; flex-wrap: wrap; gap: 8px; }
+.recommendations small { font-size: 12px; font-weight: 500; }
 .back-btn {
   width: 36px;
   height: 36px;

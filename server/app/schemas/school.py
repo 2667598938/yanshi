@@ -1,4 +1,6 @@
 """院校库入参。"""
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -23,3 +25,10 @@ class SchoolUpdate(BaseModel):
     album_keys: list[str] | None = Field(default=None)
     sort_order: int | None = None
     info: dict | None = None
+    expected_updated_at: str | None = Field(default=None, max_length=40)
+
+
+class SchoolAlbumAppend(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+
+    album_keys: list[Annotated[str, Field(min_length=1, max_length=255)]] = Field(min_length=1)

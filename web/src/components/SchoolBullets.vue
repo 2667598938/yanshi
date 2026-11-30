@@ -26,7 +26,7 @@ async function saveBullet(){
  if(saving.value)return
  saving.value=true
  try{
-  await settings.save({...settings.value,bulletText:draft.value})
+  await settings.save({bulletText:draft.value})
   showEditor.value=false
   toast(draft.value.trim()?'寄语已保存到本机，联网后自动同步':'已在本机恢复公共寄语，联网后自动同步')
  }catch(e){toast(e.message||'寄语保存失败，请重试')}
@@ -36,7 +36,7 @@ async function clearBullet(){
  if(saving.value)return
  saving.value=true
  try{
-  await settings.save({...settings.value,bulletText:''})
+  await settings.save({bulletText:''})
   draft.value=''
   showEditor.value=false
   toast('已在本机恢复公共寄语，联网后自动同步')
@@ -64,7 +64,7 @@ watch(()=>settings.value.bulletEnabled,enabled=>{
 async function toggle(){
  if(saving.value||!ready.value)return
  saving.value=true
- try{await settings.save({...settings.value,bulletEnabled:!settings.value.bulletEnabled})}
+ try{await settings.save({bulletEnabled:!settings.value.bulletEnabled})}
  catch(e){toast(e.message||'寄语设置未保存，请重试')}
  finally{saving.value=false}
 }

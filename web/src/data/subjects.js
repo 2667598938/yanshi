@@ -10,6 +10,15 @@ export const DEFAULT_SUBJECTS = [
   { id: 'other', name: '其他', color: '#64748b', icon: 'MoreHorizontal' },
 ]
 
+export const DEFAULT_MAJOR_TRACK = 'general'
+export const MAJOR_TRACKS = {
+  general: { label: '通用考研（全学科）', subjects: ['英语', '政治', '专业课一', '专业课二', '公共基础', '复试口语'] },
+  stem: { label: '理工科（数一／数二）', subjects: ['高等数学', '线性代数', '概率论', '英语一', '政治', '专业课'] },
+  econ: { label: '经管类（数三／396）', subjects: ['数学三/396', '西方经济学', '英语二', '政治', '专业课', '逻辑写作'] },
+  cs408: { label: '计算机（408方向）', subjects: ['数学一', '408', '英语一', '政治', '算法刷题', '复试项目'] },
+  edu_med: { label: '教育／医学／法硕', subjects: ['311/312/306', '专业基础', '英语', '政治', '案例分析', '背诵复盘'] },
+}
+
 // 自定义科目可选图标（lucide 名）
 export const SUBJECT_ICONS = [
   'Calculator', 'Cpu', 'BookOpen', 'Flag', 'Code2', 'Hammer',

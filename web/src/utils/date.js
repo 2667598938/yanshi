@@ -27,9 +27,8 @@ export function daysUntil(targetStr) {
 }
 
 // 取最近 n 天的日期 key（含今天，旧 -> 新）
-export function lastNDays(n) {
+export function lastNDays(n, base = todayKey()) {
   const arr = []
-  const base = todayKey()
   for (let i = n - 1; i >= 0; i--) {
     arr.push(addDaysKey(base, -i))
   }
@@ -57,8 +56,8 @@ export function fmtMinutes(min) {
 }
 
 // 计算连续打卡天数：给定有记录的日期 key 集合，从今天（或昨天）向前连续
-export function calcStreak(activeDaySet) {
-  let cursor = todayKey()
+export function calcStreak(activeDaySet, today = todayKey()) {
+  let cursor = today
   // 今天还没打卡时，从昨天起算（不中断已有 streak）
   if (!activeDaySet.has(cursor)) {
     cursor = addDaysKey(cursor, -1)

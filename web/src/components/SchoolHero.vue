@@ -1,10 +1,12 @@
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import BlobImage from './BlobImage.vue'
 import { useSchoolsStore } from '../stores/schools'
 import { MapPin } from 'lucide-vue-next'
 import { SCHOOL_MAP } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
+import { useProfileStore } from '../stores/profile'
+import { useToast } from '../composables/useToast'
 import { useRouter } from 'vue-router'
 import SchoolBullets from './SchoolBullets.vue'
 
@@ -12,6 +14,12 @@ const schools = ref([])
 const catalog = useSchoolsStore()
 const auth = useAuthStore()
 const router = useRouter()
+const profile = useProfileStore()
+const { toast } = useToast()
+const choosing = ref(false)
+const switching = ref(false)
+const schoolPicker = ref(null)
+const candidateSchool = ref('')
 // 只认用户自己选定的梦校：target_school 为空 = 还没选，不默认展示别人的学校。
 const dreamKey = computed(() => auth.user?.target_school || '')
 function mergeSchools(rows) {
@@ -60,6 +68,29 @@ watch(() => albumImages.value.length, (n) => { if (albumIndex.value >= n) albumI
 function goDreamWall(key) {
   router.push(key ? { path: '/dream-wall', query: { school: key } } : '/dream-wall')
 }
+
+async function openSchoolPicker() {
+  if (!schools.value.length) return goDreamWall()
+  candidateSchool.value = dreamKey.value
+  choosing.value = true
+  await nextTick()
+  schoolPicker.value?.focus()
+}
+
+async function selectDreamSchool() {
+  const key = candidateSchool.value
+  if (!key || key === dreamKey.value || switching.value) return
+  switching.value = true
+  try {
+    await profile.save({ target_school: key })
+    choosing.value = false
+    toast('梦校已切换')
+  } catch (error) {
+    toast(error.message || '切换失败，请重试')
+  } finally {
+    switching.value = false
+  }
+}
 </script>
 
 <template>
@@ -102,9 +133,21 @@ function goDreamWall(key) {
         <div class="hero-empty">
           <div class="hero-empty-title">还没有选定梦校</div>
           <p>先选一个目标学校，首页和梦校墙都会围着它转。</p>
-          <button class="btn btn-primary pick-dream-btn" @click="goDreamWall()">选你的梦校</button>
+          <button v-if="!choosing" class="btn btn-primary pick-dream-btn" @click="openSchoolPicker">选你的梦校</button>
         </div>
       </template>
+      <div class="hero-dream-actions">
+        <button v-if="school && !choosing" type="button" @click="openSchoolPicker">切换梦校</button>
+        <form v-if="choosing" class="hero-dream-picker" @submit.prevent="selectDreamSchool" @keydown.esc="!switching && (choosing = false)">
+          <select ref="schoolPicker" v-model="candidateSchool" aria-label="选择梦校" :disabled="switching">
+            <option value="" disabled>选择梦校</option>
+            <option v-for="option in schools" :key="option.key" :value="option.key">{{ option.name }}</option>
+          </select>
+          <button type="submit" :disabled="switching || !candidateSchool || candidateSchool === dreamKey">设为梦校</button>
+          <button type="button" :disabled="switching" @click="choosing = false">取消</button>
+        </form>
+        <button type="button" @click="router.push({ path: '/schools/manage', query: { new: '1' } })">新增梦校</button>
+      </div>
     </div>
   </div>
 </template>
@@ -119,6 +162,20 @@ function goDreamWall(key) {
   background: linear-gradient(160deg, #312e81, #1e1b4b);
   border-radius: 0 0 24px 24px;
 }
+.hero-dream-actions { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.hero-dream-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.hero-dream-actions button, .hero-dream-actions select {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, .48);
+  border-radius: 999px;
+  background: rgba(30, 27, 75, .76);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+.hero-dream-actions button:hover { background: #312e81; }
 .hero-bg {
   position: absolute;
   inset: 0;

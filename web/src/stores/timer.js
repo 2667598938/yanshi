@@ -2,10 +2,11 @@ import { timerApi } from '../api'
 import { useAuthStore } from './auth'
 import { presenceDeviceId } from '../utils/presence'
 import { defineStore } from 'pinia'
-import { dayKey, todayKey, calcStreak, lastNDays } from '../utils/date'
+import { dayKey, calcStreak, lastNDays } from '../utils/date'
 import { db, currentKey, uid } from '../db'
 import { enqueueRecord, enqueueDelete } from '../sync/engine'
 import { useLearningSettingsStore } from './learningSettings'
+import { useClockStore } from './clock'
 import { clockNow } from '../utils/clock'
 
 let ticker = null
@@ -80,10 +81,12 @@ export const useTimerStore = defineStore('timer', {
       return result
     },
     todaySessions() {
-      return this.effectiveSessions.filter((x) => x.date === todayKey())
+      const today = useClockStore().today
+      return this.effectiveSessions.filter((x) => x.date === today)
     },
     todayDone() {
-      return this.doneSessions.filter((x) => x.date === todayKey())
+      const today = useClockStore().today
+      return this.doneSessions.filter((x) => x.date === today)
     },
     todayMin() {
       return this.todaySessions.reduce((a, x) => a + x.actualSec / 60, 0)
@@ -101,10 +104,10 @@ export const useTimerStore = defineStore('timer', {
       return this.effectiveSessions.reduce((m, x) => Math.max(m, x.actualSec || 0), 0)
     },
     streak() {
-      return calcStreak(new Set(this.doneSessions.map((x) => x.date)))
+      return calcStreak(new Set(this.doneSessions.map((x) => x.date)), useClockStore().today)
     },
     last30() {
-      const days = lastNDays(30)
+      const days = lastNDays(30, useClockStore().today)
       const map = Object.fromEntries(days.map((d) => [d, 0]))
       this.effectiveSessions.forEach((x) => {
         if (x.date in map) map[x.date] += x.actualSec / 60
@@ -191,9 +194,9 @@ export const useTimerStore = defineStore('timer', {
       this.saveCycle()
       this.stopTicker()
     },
-    startNext() {
+    startNext(subjectId = this.rest?.nextFocus?.subjectId) {
       if (!this.rest?.finished) return
-      const next = { ...this.rest.nextFocus, plannedMin: useLearningSettingsStore().value.focusMin }
+      const next = { ...this.rest.nextFocus, subjectId, plannedMin: useLearningSettingsStore().value.focusMin }
       this.endRest()
       this.start(next)
     },

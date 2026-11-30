@@ -9,6 +9,7 @@ import { SCHOOL_MAP } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
 import { useAppStore } from '../stores/app'
 import { schoolApi, attachmentApi } from '../api'
+import { localAccountScope } from '../db'
 import { useToast } from '../composables/useToast'
 import { diffDayKeys, dayKey } from '../utils/date'
 
@@ -34,32 +35,33 @@ async function uploadDreamImages(event) {
   const files = Array.from(event?.target?.files || [])
   if (event?.target) event.target.value = ''
   if (!files.length || uploading.value) return
-  if (!dreamKey.value || !dreamSchoolRow.value) {
+  const key = dreamKey.value
+  if (!key || !dreamSchoolRow.value) {
     toast('先选定梦校，再上传它的校园图')
     return
   }
-  const row = catalog.rows.find((r) => r.key === dreamKey.value)
-  if (!row) {
+  if (!catalog.rows.some((row) => row.key === key)) {
     toast('先在“管理我的梦校”里添加这所学校')
     return
   }
+  const scope = localAccountScope()
+  const owner = auth.user?.id
+  const isCurrent = () => scope.isCurrent() && auth.user?.id === owner
   uploading.value = true
   try {
     const newKeys = []
     for (const file of files) {
       const result = await attachmentApi.uploadImage(file, 'school')
+      if (!isCurrent()) return
       if (result?.key) newKeys.push(result.key)
     }
     if (!newKeys.length) throw new Error('图片上传失败，请重试')
-    await schoolApi.update(dreamKey.value, {
-      name: row.name, short: row.short, logo_key: row.logo_key,
-      album_keys: [...(row.album_keys || []), ...newKeys],
-      info: row.info, sort_order: Number(row.sort_order || 0),
-    })
-    await catalog.load(true)
-    toast(`已上传 ${newKeys.length} 张，已显示在梦校墙上`)
+    const updated = await schoolApi.appendAlbum(key, newKeys)
+    if (!isCurrent()) return
+    await catalog.updateCatalog(catalog.rows.map((row) => row.key === key ? updated : row), scope)
+    if (alive && isCurrent()) toast(`已上传 ${newKeys.length} 张，已显示在梦校墙上`)
   } catch (e) {
-    toast(e.message || '上传失败，请重试')
+    if (alive && isCurrent()) toast(e.message || '上传失败，请重试')
   } finally {
     uploading.value = false
   }

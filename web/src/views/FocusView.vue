@@ -7,6 +7,7 @@ import {
   Headphones, PenLine, RotateCcw, BookMarked,
 } from 'lucide-vue-next'
 import FocusRing from '../components/FocusRing.vue'
+import MajorTrackSelect from '../components/MajorTrackSelect.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import { useTimerStore } from '../stores/timer'
 import { useAppStore } from '../stores/app'
@@ -16,6 +17,7 @@ import { useNotificationPreference } from '../composables/useNotificationPrefere
 import { useTasksStore } from '../stores/tasks'
 import {
   DURATIONS, MIN_DURATION, MAX_DURATION, ACTIVITIES,
+  DEFAULT_MAJOR_TRACK, MAJOR_TRACKS,
 } from '../data/subjects'
 import { fmtClock } from '../utils/date'
 import { useToast } from '../composables/useToast'
@@ -53,7 +55,14 @@ const customVal = ref(40)
 const lastSession = computed(() => timer.lastFinished?.session || [...timer.sessions].reverse().find((s) => s?.subjectId) || null)
 const lastSubjectId = computed(() => lastSession.value?.subjectId || '')
 const lastActivityType = computed(() => lastSession.value?.activityType || '')
-const effectiveSubjectId = computed(() => timer.current?.subjectId || subjId.value || lastSubjectId.value || '')
+const effectiveSubjectId = computed(() => timer.current?.subjectId ||
+  [timer.rest?.nextFocus?.subjectId, subjId.value, lastSubjectId.value]
+    .find((id) => subjects.active.some((subject) => subject.id === id)) ||
+  subjects.active[0]?.id || '')
+const focusSubjects = computed(() => {
+  const names = MAJOR_TRACKS[settings.value.majorTrack || DEFAULT_MAJOR_TRACK].subjects
+  return [...subjects.active].sort((a, b) => Number(names.includes(b.name)) - Number(names.includes(a.name)))
+})
 const moreOpen = ref(false)
 
 const sheet = ref(false) // false | 'confirm' | 'done'
@@ -103,9 +112,8 @@ async function start() {
     toast('请先添加一个科目')
     return
   }
-  const subjectId = effectiveSubjectId.value || subjects.active[0].id
   const started = await timer.start({
-    subjectId,
+    subjectId: effectiveSubjectId.value,
     mode: mode.value,
     plannedMin: plan.value,
     activityType: activity.value || lastActivityType.value,
@@ -114,6 +122,10 @@ async function start() {
   })
   if(!started){if(timer.startError)toast(timer.startError);return}
   toast(mode.value === 'stopwatch' ? '开始正向计时，大雪深埋' : '开始专注，大雪深埋')
+}
+function startNext() {
+  if (effectiveSubjectId.value) timer.startNext(effectiveSubjectId.value)
+  else toast('请先添加一个科目')
 }
 function toggle() {
   if (timer.leaseLost) { toast('本机已失去主计时权限，请结束本机记录后重新开始'); return }
@@ -208,7 +220,7 @@ watch(
         </FocusRing>
 
         <div v-if="timer.rest" class="active-controls">
-          <button v-if="timer.rest.finished" class="ctl-main" @click="timer.startNext()"><Play :size="20" />开始下一个番茄</button>
+          <button v-if="timer.rest.finished" class="ctl-main" @click="startNext"><Play :size="20" />开始下一个番茄</button>
           <button class="ctl-end" @click="timer.endRest()">{{ timer.rest.finished ? '返回设置' : '跳过休息' }}</button>
         </div>
         <template v-else-if="phase !== 'idle'">
@@ -233,7 +245,9 @@ watch(
       </div>
       <!-- idle 配置 -->
       <template v-if="phase === 'idle'">
-        <!-- 学什么：开始前只留这一项 + 大开始按钮 -->
+        <div class="card">
+          <MajorTrackSelect />
+        </div>
         <div class="card">
           <label class="cfg-label" for="learning-content">这次学什么</label>
           <input id="learning-content" v-model="learningContent" class="input" maxlength="100" list="learning-history" placeholder="如：高数第三章课后题，可选择历史内容" />
@@ -287,11 +301,12 @@ watch(
           </div>
           <div class="pill-row">
             <button
-              v-for="s in subjects.active"
+              v-for="s in focusSubjects"
               :key="s.id"
               class="pill"
-              :class="{ active: (subjId || subjects.active[0]?.id) === s.id }"
-              :style="(subjId || subjects.active[0]?.id) === s.id ? { background: s.color } : {}"
+              :class="{ active: effectiveSubjectId === s.id }"
+              :style="effectiveSubjectId === s.id ? { background: s.color } : {}"
+              :aria-pressed="effectiveSubjectId === s.id"
               @click="subjId = s.id"
             >
               <SubjectIcon :name="s.icon" :size="15" />

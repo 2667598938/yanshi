@@ -17,7 +17,7 @@ let wrapper
 beforeEach(()=>{
  vi.useFakeTimers();vi.clearAllMocks()
  state.auth=reactive({user:{id:1}})
- state.settings=reactive({value:{bulletEnabled:true,focusMin:25},load:vi.fn().mockResolvedValue(),save:vi.fn(async value=>{state.settings.value=value})})
+ state.settings=reactive({value:{bulletEnabled:true,focusMin:25},load:vi.fn().mockResolvedValue(),save:vi.fn(async value=>{Object.assign(state.settings.value,value)})})
  groupApi.members.mockResolvedValue([{id:2,nickname:'组员',is_private_mode:false}])
  groupApi.learning.mockResolvedValue({items:[{id:'task',type:'task',title:'原任务'}],cursor:4,next:null})
  groupApi.changes.mockResolvedValue({items:[],cursor:4,has_more:false})
@@ -66,7 +66,8 @@ it('弹幕只读文案，关闭持久化到个人设置，切账号清掉旧文�
  wrapper=mount(SchoolBullets);await flushPromises()
  expect(wrapper.text()).toContain('管理员的寄语')
  await wrapper.get('button').trigger('click');await flushPromises()
- expect(state.settings.save).toHaveBeenCalledWith({bulletEnabled:false,focusMin:25})
+ expect(state.settings.save).toHaveBeenCalledWith({bulletEnabled:false})
+ expect(state.settings.value.focusMin).toBe(25)
  expect(wrapper.find('.bullet-window').exists()).toBe(false)
  inspirationApi.bullets.mockResolvedValue([])
  state.auth.user={id:2};state.settings.value.bulletEnabled=true;await flushPromises()

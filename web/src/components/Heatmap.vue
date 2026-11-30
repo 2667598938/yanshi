@@ -33,8 +33,8 @@ function dayNum(key) {
 
 <template>
   <div class="heatmap-root">
-    <!-- 年视图 -->
-    <div v-if="view === 'year'" class="hm-year">
+    <!-- 周列热力图 -->
+    <div v-if="view === 'year' || view === 'recent'" class="hm-year" :class="{ 'hm-recent': view === 'recent' }">
       <div class="hm-months">
         <span
           v-for="ml in monthLabs"
@@ -50,6 +50,7 @@ function dayNum(key) {
             :key="cell.key"
             class="hm-cell"
             :class="[level(cell), { dim: !cell.inYear, active: selected === cell.key }]"
+            :title="`${cell.key} · ${cell.future ? '尚未到达' : fmtMinutes(cell.min)}`"
             @click="emit('select', cell.key)"
             @mouseenter="emit('select', cell.key)"
           ></div>
@@ -108,6 +109,7 @@ function dayNum(key) {
 .heatmap-root {
   width: 100%;
 }
+.hm-recent { max-width: 440px; margin: 0 auto; }
 /* 年视图 */
 .hm-months {
   position: relative;

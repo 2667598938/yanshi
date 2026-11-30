@@ -12,7 +12,8 @@ onMounted(async () => { await store.load(); Object.assign(form, store.value) })
 async function save() {
   if (saving.value) return
   saving.value = true
-  try { await store.save(form); toast('设置已保存，联网后同步'); router.back() }
+  const { focusMin, shortBreakMin, longBreakMin, longBreakEvery } = form
+  try { await store.save({ focusMin, shortBreakMin, longBreakMin, longBreakEvery }); toast('设置已保存，联网后同步'); router.back() }
   catch (error) { toast(error.message || '保存失败，请重试') }
   finally { saving.value = false }
 }

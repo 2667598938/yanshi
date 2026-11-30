@@ -45,7 +45,7 @@ const phoneAvailable = ref(false)
 onMounted(async()=>{try{phoneAvailable.value=(await publicApi.config()).enabled_auth_channels?.includes('phone') || false}catch{/* Closed by default. */}})
 onMounted(() => learningSettings.load(true).catch(() => {}))
 async function toggleBullets() {
-  try { await learningSettings.save({ ...learningSettings.value, bulletEnabled: !learningSettings.value.bulletEnabled }) }
+  try { await learningSettings.save({ bulletEnabled: !learningSettings.value.bulletEnabled }) }
   catch (e) { toast(e.message || '设置保存失败') }
 }
 const { toast } = useToast()
@@ -376,7 +376,7 @@ onMounted(() => {
 <button class="row" role="switch" :aria-checked="learningSettings.value.bulletEnabled" @click="toggleBullets"><span class="row-ic c-gold"><Sparkles :size="18" /></span><span class="row-label">梦校励志寄语</span><span class="row-val">{{ learningSettings.value.bulletEnabled ? '开启' : '关闭' }}</span></button>
 <button type="button" class="row" @click="router.push('/subjects')">
             <span class="row-ic c-purple"><BookMarked :size="18" /></span>
-            <span class="row-label">科目管理</span>
+            <span class="row-label">专业方向与科目</span>
             <span class="row-val">自定义 / 归档</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>

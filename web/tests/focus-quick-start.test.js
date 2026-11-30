@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
-// P1：番茄页一键开始——开始前只留“学什么”输入 + 大开始按钮，科目/活动/时长
-// 收进“更多设置”，默认沿用上次（25 分钟、上次科目）；新用户 2 步内开始计时。
+// 番茄页保留两步开始计时；科目、活动和时长可在「更多设置」调整。
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
 import FocusView from '../src/views/FocusView.vue'
+import SubjectManageView from '../src/views/SubjectManageView.vue'
+import { localAccountScope } from '../src/db'
+import { useLearningSettingsStore } from '../src/stores/learningSettings'
 import { useSubjectsStore } from '../src/stores/subjects'
 import { useTimerStore } from '../src/stores/timer'
 
@@ -29,12 +31,13 @@ function setupLastSession() {
   return timer
 }
 
-it('开始前只留“学什么”输入和大开始按钮，次要选项收进“更多设置”', async () => {
+it('可直接填写学习内容并开始，次要选项收进“更多设置”', async () => {
   setupSubjects()
   const wrapper = mount(FocusView)
   try {
     expect(wrapper.get('#learning-content').exists()).toBe(true)
     expect(wrapper.get('.start-btn').exists()).toBe(true)
+    expect(wrapper.get('.track-select select').findAll('option')).toHaveLength(5)
     expect(wrapper.find('.mode-switch').exists()).toBe(false)
     expect(wrapper.find('.pill-row').exists()).toBe(false)
     expect(wrapper.get('.more-toggle').text()).toContain('更多设置')
@@ -43,6 +46,38 @@ it('开始前只留“学什么”输入和大开始按钮，次要选项收进�
     expect(wrapper.find('.mode-switch').exists()).toBe(true)
     expect(wrapper.findAll('.pill').length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain('专注时长')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('最近一次科目已归档时，新计时默认使用仍启用的科目', async () => {
+  const subjects = setupSubjects()
+  subjects.list[1].archived = 1
+  const timer = setupLastSession()
+  const start = vi.spyOn(timer, 'start').mockResolvedValue(true)
+  const wrapper = mount(FocusView)
+  try {
+    await wrapper.get('.more-toggle').trigger('click')
+    expect(wrapper.get('.pill.active').text()).toBe('数学')
+    await wrapper.get('.start-btn').trigger('click')
+    await flushPromises()
+    expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ subjectId: 's1' }))
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('休息期间旧科目被归档时，下一个番茄使用仍启用的科目', async () => {
+  const subjects = setupSubjects()
+  subjects.list[1].archived = 1
+  const timer = setupLastSession()
+  timer.rest = { finished: true, kind: 'short', plannedSec: 300, nextFocus: { subjectId: 's2' } }
+  const start = vi.spyOn(timer, 'start').mockResolvedValue(true)
+  const wrapper = mount(FocusView)
+  try {
+    await wrapper.get('.ctl-main').trigger('click')
+    expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ subjectId: 's1' }))
   } finally {
     wrapper.unmount()
   }
@@ -85,6 +120,27 @@ it('新用户无上次记录时默认用第一个科目、25 分钟', async () =
       subjectId: 's1',
       plannedMin: 25,
     }))
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('切换方向只保存偏好，按需添加推荐科目并保留原有科目 ID', async () => {
+  const subjects = setupSubjects()
+  const settings = useLearningSettingsStore()
+  const { db } = localAccountScope()
+  await settings.load()
+  const wrapper = mount(SubjectManageView)
+  try {
+    await wrapper.get('.track-select select').setValue('cs408')
+    await vi.waitFor(() => expect(settings.value.majorTrack).toBe('cs408'))
+    expect((await db.kv.get('learning-settings')).value.majorTrack).toBe('cs408')
+    expect(subjects.active.map((subject) => subject.id)).toEqual(['s1', 's2'])
+
+    const recommendation = wrapper.findAll('.recommendations button').find((button) => button.text().includes('数学一'))
+    await recommendation.trigger('click')
+    await vi.waitFor(() => expect(subjects.active.map((subject) => subject.id)).toEqual(['s1', 's2', 'preset-subject:数学一']))
+    expect(recommendation.attributes('disabled')).toBeDefined()
   } finally {
     wrapper.unmount()
   }
