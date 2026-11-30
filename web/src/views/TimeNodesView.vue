@@ -1,12 +1,14 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, CalendarClock, Pencil, Plus, Trash2, X } from 'lucide-vue-next'
+import { ArrowLeft, CalendarClock, Pencil, Plus, Trash2, X, LayoutTemplate } from 'lucide-vue-next'
 import { useTimeNodesStore } from '../stores/timeNodes'
 import { useProfileStore } from '../stores/profile'
 import { useAuthStore } from '../stores/auth'
+import { http } from '../api/http'
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
+import { mdWeekLabel } from '../utils/date'
 
 const router = useRouter()
 const nodes = useTimeNodesStore()
@@ -15,9 +17,42 @@ const auth = useAuthStore()
 const { toast } = useToast()
 const editing = ref(null)
 const form = ref(null)
+const saving = ref(false)
+const dateLabel = computed(() => {
+  if (!form.value?.target_date) return ''
+  try { return mdWeekLabel(form.value.target_date) } catch { return '' }
+})
 const motto = ref(auth.user?.custom_motto || '')
+const templates = ref([])
+const templatesFailed = ref(false)
+const applyingKey = ref(null)
 
-onMounted(() => nodes.load(true))
+onMounted(() => {
+  nodes.load(true)
+  loadTemplates()
+})
+
+async function loadTemplates() {
+  try {
+    templates.value = await http.get('/v3/schedule-templates')
+  } catch {
+    templatesFailed.value = true
+  }
+}
+
+async function applyTemplate(tpl) {
+  if (applyingKey.value) return
+  applyingKey.value = tpl.key
+  try {
+    const res = await http.post(`/v3/schedule-templates/${tpl.key}/apply`, {})
+    toast(`已按考研日期生成 ${res.created} 个节点${res.skipped ? `，跳过 ${res.skipped} 个已建节点` : ''}`)
+    await nodes.load(true)
+  } catch (e) {
+    toast(e.message || '应用模板失败')
+  } finally {
+    applyingKey.value = null
+  }
+}
 
 function edit(row) {
   editing.value = row?.id || null
@@ -28,12 +63,16 @@ async function save() {
   if (!form.value.node_name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.value.target_date)) {
     return toast('请填写名称和有效日期')
   }
+  if (saving.value) return
+  saving.value = true
   try {
     await nodes.save(editing.value, { ...form.value, node_name: form.value.node_name.trim() })
     form.value = null
     toast('已保存，联网后同步至本人其他设备')
   } catch (e) {
     toast(e.message)
+  } finally {
+    saving.value = false
   }
 }
 
@@ -106,9 +145,38 @@ async function saveMotto() {
           <div class="tn-card-title">我的专属长寄语</div>
           <div class="tn-card-sub">留空则显示随机文案或节点寄语。</div>
           <textarea v-model="motto" class="input tn-motto-input" maxlength="500" rows="4" placeholder="写一句给自己看的话…"></textarea>
+          <div class="tn-count-line">{{ motto.length }}/500</div>
           <button class="btn btn-primary btn-block btn-sm" @click="saveMotto">保存寄语</button>
         </aside>
       </div>
+
+      <section class="card tn-templates">
+        <div class="tn-card-head">
+          <div>
+            <div class="tn-card-title">官方节点模板</div>
+            <div class="tn-card-sub">按考研日期换算生成真实时间节点；重复应用会跳过已建节点，不会重复生成。</div>
+          </div>
+        </div>
+        <div v-if="templates.length" class="tn-tpl-grid">
+          <div v-for="tpl in templates" :key="tpl.key" class="tn-tpl">
+            <span class="tn-tpl-ic"><LayoutTemplate :size="17" /></span>
+            <div class="tn-tpl-main">
+              <strong>{{ tpl.name }} · {{ tpl.items?.length || 0 }} 个节点</strong>
+              <p>{{ tpl.description }}</p>
+              <ul v-if="tpl.items?.length">
+                <li v-for="item in tpl.items" :key="item.title">{{ item.title }}</li>
+              </ul>
+            </div>
+            <button class="btn btn-primary btn-sm tn-tpl-apply" :disabled="applyingKey === tpl.key" @click="applyTemplate(tpl)">
+              {{ applyingKey === tpl.key ? '生成中…' : '应用模板' }}
+            </button>
+          </div>
+        </div>
+        <div v-else class="tn-empty">
+          <LayoutTemplate :size="28" />
+          <p>{{ templatesFailed ? '官方模板暂不可用，稍后再试。' : '正在加载官方模板…' }}</p>
+        </div>
+      </section>
     </div>
 
     <div v-if="form" class="mask tn-mask" @click.self="form = null">
@@ -125,22 +193,22 @@ async function saveMotto() {
           <span>名称</span>
           <input v-model="form.node_name" class="input" maxlength="80" placeholder="如：考研初试、报名截止" />
         </label>
-        <div class="tn-form-grid">
-          <label class="tn-field">
-            <span>日期</span>
-            <input v-model="form.target_date" type="date" class="input" />
-          </label>
-          <label class="tn-check">
-            <input v-model="form.show_on_home" type="checkbox" />
-            <span>在首页展示</span>
-          </label>
+        <label class="tn-field">
+          <span>日期</span>
+          <input v-model="form.target_date" type="date" class="input" />
+          <span v-if="dateLabel" class="date-hint">{{ dateLabel }}</span>
+        </label>
+        <div class="tn-switch-row">
+          <span class="tn-switch-copy"><strong>在首页展示</strong><small>开启后，首页会按日期展示这个节点</small></span>
+          <button type="button" class="switch" role="switch" :aria-checked="form.show_on_home" :class="{ on: form.show_on_home }" @click="form.show_on_home = !form.show_on_home"><i></i></button>
         </div>
         <label class="tn-field">
           <span>节点寄语（可选）</span>
           <textarea v-model="form.custom_msg" class="input" maxlength="500" rows="3" placeholder="如：这一程，走到这里就好。"></textarea>
+          <div class="tn-count-line">{{ (form.custom_msg || '').length }}/500</div>
         </label>
         <div class="tn-sheet-actions">
-          <button class="btn btn-primary" @click="save">保存节点</button>
+          <button class="btn btn-primary" :disabled="saving" @click="save">{{ saving ? '保存中…' : '保存节点' }}</button>
           <button class="btn btn-ghost" @click="form = null">取消</button>
         </div>
       </div>
@@ -177,6 +245,15 @@ async function saveMotto() {
 .tn-motto { position: sticky; top: calc(var(--notice-h, 0px) + 20px); }
 .tn-motto-input { margin-top: 10px; resize: vertical; }
 .tn-motto .btn { margin-top: 10px; }
+.tn-templates { margin-top: 18px; }
+.tn-tpl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.tn-tpl { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.tn-tpl-ic { width: 34px; height: 34px; border-radius: 10px; background: #eef0fe; color: var(--primary); display: grid; place-items: center; }
+.tn-tpl-main { flex: 1; min-width: 0; }
+.tn-tpl-main strong { font-size: 14px; }
+.tn-tpl-main p { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: var(--sub); }
+.tn-tpl-main ul { margin: 8px 0 0; padding-left: 16px; font-size: 12px; line-height: 1.8; color: var(--sub); }
+.tn-tpl-apply { align-self: flex-start; }
 .tn-mask { position: fixed; inset: 0; z-index: 200; background: rgba(15,23,42,.45); display: flex; align-items: flex-end; justify-content: center; }
 .tn-sheet { width: 100%; max-width: 560px; background: #fff; border-radius: 22px 22px 0 0; padding: 20px 18px calc(22px + env(safe-area-inset-bottom)); max-height: 88vh; overflow-y: auto; }
 .tn-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
@@ -185,8 +262,16 @@ async function saveMotto() {
 .tn-close { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--sub); display: grid; place-items: center; cursor: pointer; }
 .tn-field { display: block; margin-top: 12px; }
 .tn-field > span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--sub); }
-.tn-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
-.tn-check { display: flex; align-items: center; gap: 7px; padding: 11px 0; font-size: 14px; color: var(--sub); cursor: pointer; }
+.date-hint { display: block; font-size: 13px; color: var(--primary); margin-top: 6px; }
+.tn-count-line { text-align: right; font-size: 12px; color: var(--faint); margin-top: 4px; }
+.tn-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.tn-switch-copy { display: flex; flex-direction: column; gap: 2px; }
+.tn-switch-copy strong { font-size: 14px; color: var(--ink); }
+.tn-switch-copy small { font-size: 12px; color: var(--faint); }
+.switch { position: relative; flex-shrink: 0; width: 48px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: rgba(148, 163, 184, .4); cursor: pointer; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); transition: left .18s ease; }
+.switch.on { background: linear-gradient(135deg, #4f46e5, #8b5cf6); }
+.switch.on i { left: 23px; }
 .tn-sheet-actions { display: flex; gap: 10px; margin-top: 18px; }
 .tn-sheet-actions .btn { flex: 1; }
 @media (min-width: 960px) {
@@ -197,9 +282,8 @@ async function saveMotto() {
 }
 @media (max-width: 760px) {
   .tn-layout { grid-template-columns: 1fr; }
+  .tn-tpl-grid { grid-template-columns: 1fr; }
   .tn-motto { position: static; }
   .tn-sheet { max-width: 100%; }
-  .tn-form-grid { grid-template-columns: 1fr; gap: 0; }
-  .tn-check { padding: 4px 0 6px; }
 }
 </style>

@@ -122,7 +122,7 @@ onMounted(load)
         ></textarea>
         <div class="form-foot">
           <span class="count">{{ reason.trim().length }}/500</span>
-          <button class="btn btn-primary btn-sm" :disabled="submitting" @click="submit">
+          <button class="btn btn-primary btn-sm" :disabled="submitting || reason.trim().length < 5" @click="submit">
             <Send :size="15" />{{ submitting ? '提交中…' : '提交申请' }}
           </button>
         </div>

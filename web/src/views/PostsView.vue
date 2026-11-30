@@ -2,7 +2,7 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  ArrowLeft, Plus, MessageCircle, ChevronRight, Sparkles, Check,
+  ArrowLeft, Plus, MessageCircle, ChevronRight, Check,
 } from 'lucide-vue-next'
 import { postApi } from '../api'
 import { fmtShort } from '../utils/time'
@@ -121,15 +121,6 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="page">
-      <button class="insp-banner" @click="router.push('/inspirations')">
-        <Sparkles :size="18" />
-        <div class="ib-main">
-          <div class="ib-title">励志区 · 大雪深埋</div>
-          <div class="ib-sub">投稿一句文案或一张图，审核后轮播</div>
-        </div>
-        <ChevronRight :size="17" />
-      </button>
-
       <div class="tabs">
         <button :class="{ on: tab === 'all' }" @click="switchTab('all')">全部动态</button>
         <button :class="{ on: tab === 'mine' }" @click="switchTab('mine')">我的帖子</button>
@@ -205,10 +196,6 @@ onBeforeUnmount(() => {
 }
 .back { border: none; background: #fff; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--sub); cursor: pointer; box-shadow: var(--shadow-soft); }
 .compose-btn { margin-left: auto; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-size: 14px; font-weight: 600; padding: 9px 13px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.insp-banner { width: 100%; display: flex; align-items: center; gap: 10px; border: none; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; background: linear-gradient(135deg, #4f46e5, #312e81); color: #eef2ff; cursor: pointer; text-align: left; }
-.ib-main { flex: 1; }
-.ib-title { font-size: 14px; font-weight: 700; }
-.ib-sub { font-size: 12px; color: rgba(234, 241, 255, 0.66); margin-top: 2px; }
 .tabs { display: flex; gap: 6px; background: #fff; border-radius: 12px; padding: 4px; margin-bottom: 12px; box-shadow: var(--shadow-soft); }
 .tabs button { flex: 1; border: none; background: transparent; padding: 9px 0; border-radius: 9px; font-size: 14px; color: var(--sub); cursor: pointer; }
 .tabs button.on { background: var(--primary); color: #fff; font-weight: 600; }

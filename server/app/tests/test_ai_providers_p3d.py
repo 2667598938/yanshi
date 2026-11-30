@@ -54,6 +54,7 @@ def test_providers_cover_ten_and_claude_has_no_tools():
     assert set(ai.PROVIDERS) == {
         "deepseek", "moonshot", "zhipu", "siliconflow", "openai", "custom",
         "claude", "gemini", "qwen", "doubao",
+        "qianfan", "spark", "baichuan", "minimax", "stepfun", "hunyuan", "yi",
     }
     assert ai.PROVIDERS["claude"]["base_url"] == "https://api.anthropic.com"
     assert ai.PROVIDERS["gemini"]["base_url"] == (
@@ -63,6 +64,25 @@ def test_providers_cover_ten_and_claude_has_no_tools():
         "https://dashscope.aliyuncs.com/compatible-mode/v1"
     )
     assert ai.PROVIDERS["doubao"]["base_url"] == "https://ark.cn-beijing.volces.com/api/v3"
+    # 2026-12-01 扩展：新增 7 家的 base_url 以官方文档为准。
+    assert ai.PROVIDERS["qianfan"]["base_url"] == "https://qianfan.baidubce.com/v2"
+    assert ai.PROVIDERS["qianfan"]["default_model"] == "ernie-5.1"
+    assert ai.PROVIDERS["spark"]["base_url"] == (
+        "https://maas-api.cn-huabei-1.xf-yun.com/v2"
+    )
+    assert ai.PROVIDERS["spark"]["default_model"] == "spark-x2.6"
+    assert ai.PROVIDERS["baichuan"]["base_url"] == "https://api.baichuan-ai.com/v1"
+    assert ai.PROVIDERS["baichuan"]["default_model"] == "Baichuan4-Turbo"
+    assert ai.PROVIDERS["minimax"]["base_url"] == "https://api.minimaxi.com/v1"
+    assert ai.PROVIDERS["minimax"]["default_model"] == "MiniMax-M3.1-Flash"
+    assert ai.PROVIDERS["stepfun"]["base_url"] == "https://api.stepfun.com/v1"
+    assert ai.PROVIDERS["stepfun"]["default_model"] == "step-5-preview"
+    assert ai.PROVIDERS["hunyuan"]["base_url"] == (
+        "https://api.hunyuan.cloud.tencent.com/v1"
+    )
+    assert ai.PROVIDERS["hunyuan"]["default_model"] == "hunyuan-turbos-latest"
+    assert ai.PROVIDERS["yi"]["base_url"] == "https://api.lingyiwanwu.com/v1"
+    assert ai.PROVIDERS["yi"]["default_model"] == "yi-lightning"
     caps = ai.provider_capabilities("claude")
     assert caps["supports_tools"] is False  # Anthropic 原生工具格式与本站不兼容，仅对话
     assert caps["supports_images"] is True

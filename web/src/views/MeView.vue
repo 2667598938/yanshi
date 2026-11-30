@@ -8,6 +8,7 @@ import { useNotificationsStore } from '../stores/notifications'
 import {
   Bell, ChevronRight, SlidersHorizontal, BookOpen, UserRound, Users,
   Database, School, ArrowUpRight, Pencil, Clock3, Flame, CheckCircle2, Target,
+  Star, GraduationCap,
 } from 'lucide-vue-next'
 
 const auth = useAuthStore()
@@ -52,6 +53,14 @@ const quickGroups = [
       { to: '/me/account', name: '账号与会员', desc: '资料 · VIP · AI 设置', icon: UserRound, tone: 'blue' },
       { to: '/me/group', name: '一起学', desc: '房间 · 共享 · 隐私', icon: Users, tone: 'green' },
       { to: '/me/data', name: '数据与关于', desc: '同步 · 备份 · 退出', icon: Database, tone: 'slate' },
+    ],
+  },
+  {
+    title: '出分之后',
+    caption: '星光兑换与复试调剂',
+    items: [
+      { to: '/rewards', name: '星光奖励商店', desc: '用星光兑换奖励', icon: Star, tone: 'amber' },
+      { to: '/admission', name: '复试与调剂工作台', desc: '加权换算 · 志愿锁定', icon: GraduationCap, tone: 'indigo' },
     ],
   },
 ]

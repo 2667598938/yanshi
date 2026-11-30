@@ -3,7 +3,9 @@
 协议分两路：
 - OpenAI 兼容 /chat/completions：DeepSeek、Kimi、智谱 GLM、硅基流动、OpenAI、
   Gemini（Google 生成式 API 的 OpenAI 兼容端点）、Qwen（通义千问直连）、
-  豆包（火山方舟 OpenAI 兼容端点）、自定义。
+  豆包（火山方舟 OpenAI 兼容端点）、文心一言（百度千帆 v2）、讯飞星火
+  （星辰 MaaS）、百川智能、MiniMax、阶跃星辰、腾讯混元、零一万物 Yi、
+  自定义。
 - Anthropic 原生 Messages 接口：Claude。见 call_anthropic / stream_anthropic，
   本站的 OpenAI 风格请求在入口处转换，返回再转回本站格式。
   Claude 原生工具调用格式与本站现有 tool 格式不兼容，本轮仅对话可用，
@@ -95,6 +97,82 @@ PROVIDERS = {
         "protocol": "openai",
         "supports_tools": True,
         "supports_images": True,
+    },
+    # --- 2026-12-01 扩展：以下条目均以官方文档核实为准（见回报） ---
+    # 文心一言（百度千帆）：OpenAI 兼容 v2 端点 + Bearer API Key（bce-v3/ALTAK-…）。
+    # 旧版 v1 OAuth access_token 已被官方废弃，不再支持。默认模型 ernie-5.1 为
+    # 当前旗舰（文本输入/输出，支持工具调用，不支持图片输入）。
+    "qianfan": {
+        "label": "文心一言（千帆）",
+        "base_url": "https://qianfan.baidubce.com/v2",
+        "default_model": "ernie-5.1",
+        "protocol": "openai",
+        "supports_tools": True,
+        "supports_images": False,
+    },
+    # 讯飞星火（星辰 MaaS）：新一代接入走 MaaS  host + Bearer MaaS API Key，
+    # 模型 spark-x2.6（293B MoE 旗舰）。旧端点 spark-api-open.xf-yun.com/v1 只
+    # 对应 4.0Ultra 等老模型，不再作为默认。
+    "spark": {
+        "label": "讯飞星火（星辰 MaaS）",
+        "base_url": "https://maas-api.cn-huabei-1.xf-yun.com/v2",
+        "default_model": "spark-x2.6",
+        "protocol": "openai",
+        "supports_tools": True,
+        "supports_images": False,
+    },
+    # 百川智能：OpenAI 兼容，Bearer 鉴权；Baichuan4-Turbo 为官方示例默认模型，
+    # 支持 Function Calling（OpenAI tools 格式）。
+    "baichuan": {
+        "label": "百川智能",
+        "base_url": "https://api.baichuan-ai.com/v1",
+        "default_model": "Baichuan4-Turbo",
+        "protocol": "openai",
+        "supports_tools": True,
+        "supports_images": False,
+    },
+    # MiniMax：大陆账号默认 api.minimaxi.com/v1（国际账号为 api.minimax.io/v1，
+    # 用户可在 AI 设置里手动改 base_url）。默认模型 MiniMax-M3.1-Flash 为官方
+    # 文档当前推荐的 OpenAI 兼容模型 ID；M2 系列已于 2026-11 退役。
+    "minimax": {
+        "label": "MiniMax",
+        "base_url": "https://api.minimaxi.com/v1",
+        "default_model": "MiniMax-M3.1-Flash",
+        "protocol": "openai",
+        "supports_tools": True,
+        "supports_images": True,
+    },
+    # 阶跃星辰：OpenAI 兼容，Bearer API Key；step-5-preview 为官方推荐旗舰
+    # （1M 上下文，文本/图片/视频输入，面向多步骤 Agent 任务）。
+    "stepfun": {
+        "label": "阶跃星辰",
+        "base_url": "https://api.stepfun.com/v1",
+        "default_model": "step-5-preview",
+        "protocol": "openai",
+        "supports_tools": True,
+        "supports_images": True,
+    },
+    # 腾讯混元：OpenAI 兼容，Bearer TokenHub API Key（不是 CAM SecretId/SK）。
+    # hunyuan-turbos-latest 为腾讯云官方文档示例模型；混元正迁移至 TokenHub，
+    # 新旗舰 Hy4（模型 ID hy4）用户可在模型栏手动填写。
+    "hunyuan": {
+        "label": "腾讯混元",
+        "base_url": "https://api.hunyuan.cloud.tencent.com/v1",
+        "default_model": "hunyuan-turbos-latest",
+        "protocol": "openai",
+        "supports_tools": True,
+        "supports_images": False,
+    },
+    # 零一万物 Yi：OpenAI 兼容，Bearer API Key；yi-lightning 为高性价比旗舰，
+    # 支持 Function Calling。注：官方文档页未直接拉取，base_url 与模型 ID 由
+    # 两家独立来源一致证实（见回报），使用中如遇 404 请先核对模型名。
+    "yi": {
+        "label": "零一万物 Yi",
+        "base_url": "https://api.lingyiwanwu.com/v1",
+        "default_model": "yi-lightning",
+        "protocol": "openai",
+        "supports_tools": True,
+        "supports_images": False,
     },
     "custom": {
         "label": "自定义",

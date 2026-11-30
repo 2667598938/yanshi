@@ -1,0 +1,157 @@
+// @vitest-environment happy-dom
+import { mount, flushPromises } from '@vue/test-utils'
+import { beforeEach, afterEach, it, expect, vi } from 'vitest'
+import ClozeView from '../src/views/ClozeView.vue'
+import PapersView from '../src/views/PapersView.vue'
+import RetestView from '../src/views/RetestView.vue'
+
+const mocks = vi.hoisted(() => ({
+  http: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() },
+}))
+vi.mock('../src/api/http', () => ({ http: mocks.http }))
+
+const clozeSeed = [
+  { id: 1, front: '____ 是马克思主义中国化时代化的最新成果', answer: '习近平新时代中国特色社会主义思想', subject: '政治', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
+  { id: 2, front: '极限存在的充要条件是 ____', answer: '左右极限存在且相等', subject: '数学', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
+]
+const paperSeed = [
+  { id: 11, year: 2024, subject: '数学', score: 120, attempt: 1, created_at: '2026-12-01T00:00:00Z' },
+  { id: 12, year: 2024, subject: '数学', score: 135, attempt: 2, created_at: '2026-12-01T00:00:00Z' },
+  { id: 13, year: 2025, subject: '数学', score: 110, attempt: 1, created_at: '2026-12-01T00:00:00Z' },
+]
+
+let wrapper
+beforeEach(() => {
+  mocks.http.get.mockReset()
+  mocks.http.post.mockReset()
+  mocks.http.del.mockReset()
+  mocks.http.get.mockResolvedValue([])
+})
+afterEach(() => { wrapper?.unmount(); wrapper = null })
+
+async function mountView(View, seed) {
+  // 深拷贝：视图 add 时会 push/unshift 到返回数组，就地改会污染共享种子
+  mocks.http.get.mockResolvedValue(seed.map((r) => ({ ...r })))
+  wrapper = mount(View)
+  await flushPromises()
+  return wrapper
+}
+function buttonByText(text) {
+  return wrapper.findAll('button').find((b) => b.text().trim() === text)
+}
+
+// ---- 挖空背诵 ----
+it('挖空卡片默认隐藏答案，逐张揭示与全部揭示都生效', async () => {
+  await mountView(ClozeView, clozeSeed)
+  expect(wrapper.text()).toContain('____ 是马克思主义中国化时代化的最新成果')
+  expect(wrapper.text()).not.toContain('习近平新时代中国特色社会主义思想')
+  expect(wrapper.text()).not.toContain('左右极限存在且相等')
+  await buttonByText('揭示答案').trigger('click')
+  expect(wrapper.text()).toContain('习近平新时代中国特色社会主义思想')
+  expect(wrapper.text()).not.toContain('左右极限存在且相等')
+  await buttonByText('全部揭示').trigger('click')
+  expect(wrapper.text()).toContain('左右极限存在且相等')
+})
+
+it('新增挖空卡片调 POST，科目留空时传 null；删除调 DELETE', async () => {
+  const created = { id: 3, front: '新卡片 ____', answer: '新答案', subject: null, created_at: '', updated_at: '' }
+  mocks.http.post.mockResolvedValue(created)
+  await mountView(ClozeView, clozeSeed)
+  await wrapper.get('textarea').setValue('新卡片 ____')
+  const inputs = wrapper.findAll('.form-card .field input')
+  await inputs[0].setValue('新答案')
+  await buttonByText('新增卡片').trigger('click')
+  await flushPromises()
+  expect(mocks.http.post).toHaveBeenCalledWith('/v3/cloze-cards', { front: '新卡片 ____', answer: '新答案', subject: null })
+  expect(wrapper.text()).toContain('新卡片 ____')
+  await buttonByText('删除').trigger('click')
+  await flushPromises()
+  expect(mocks.http.del).toHaveBeenCalledWith('/v3/cloze-cards/3')
+})
+
+it('挖空卡片为空时显示真实空态，不编造演示卡片', async () => {
+  await mountView(ClozeView, [])
+  expect(wrapper.text()).toContain('还没有挖空卡片')
+  expect(wrapper.text()).not.toContain('习近平新时代')
+})
+
+// ---- 真题套卷矩阵 ----
+it('套卷矩阵按年×科目展示一刷/二刷分，均分只按真实记录算', async () => {
+  await mountView(PapersView, paperSeed)
+  expect(wrapper.text()).toContain('一刷 120')
+  expect(wrapper.text()).toContain('二刷 135')
+  expect(wrapper.text()).toContain('一刷均分')
+  // 一刷均分 = (120 + 110) / 2 = 115.0；二刷均分 = 135.0
+  expect(wrapper.text()).toContain('115.0 分')
+  expect(wrapper.text()).toContain('135.0 分')
+  expect(wrapper.text()).not.toContain('76')
+})
+
+it('点击矩阵格子预填年份科目，保存得分调 POST；记错可删除重记', async () => {
+  mocks.http.post.mockResolvedValue({ id: 14, year: 2025, subject: '数学', score: 128, attempt: 2, created_at: '' })
+  await mountView(PapersView, paperSeed)
+  // 点 2025 年数学格：已有一刷未记二刷，默认刷次应为二刷
+  const cell = wrapper.findAll('.matrix tbody td').find((td) => td.text().includes('一刷 110'))
+  await cell.trigger('click')
+  expect(wrapper.find('.form-grid select').element.value).toBe('2')
+  const inputs = wrapper.findAll('.form-grid input')
+  await inputs[2].setValue(128)
+  await buttonByText('保存得分').trigger('click')
+  await flushPromises()
+  expect(mocks.http.post).toHaveBeenCalledWith('/v3/paper-scores', { year: 2025, subject: '数学', score: 128, attempt: 2 })
+  await buttonByText('删除重记').trigger('click')
+  await flushPromises()
+  // 记录列表按年份倒序，第一条是 2025 年一刷（id 13）
+  expect(mocks.http.del).toHaveBeenCalledWith('/v3/paper-scores/13')
+})
+
+it('分数趋势是按数据画的手写 SVG，一刷/二刷各一条折线', async () => {
+  await mountView(PapersView, paperSeed)
+  const svg = wrapper.find('svg.trend')
+  expect(svg.exists()).toBe(true)
+  const lines = svg.findAll('polyline')
+  expect(lines).toHaveLength(2)
+  // 一刷两年两点，二刷一年一点
+  expect(lines[0].attributes('points').split(' ').filter(Boolean)).toHaveLength(2)
+  expect(lines[1].attributes('points').split(' ').filter(Boolean)).toHaveLength(1)
+  expect(svg.findAll('circle')).toHaveLength(3)
+  expect(lines[0].attributes('stroke')).toBe('#4f46e5')
+  expect(lines[1].attributes('stroke')).toBe('#059669')
+})
+
+it('套卷无记录时均分显示暂无记录且不画趋势', async () => {
+  await mountView(PapersView, [])
+  expect(wrapper.text()).toContain('暂无记录')
+  expect(wrapper.find('svg.trend').exists()).toBe(false)
+})
+
+// ---- 二刷 / 重测工作台 ----
+it('二刷工作台只列已有一刷的套卷，展示一刷 vs 二刷对比与变化', async () => {
+  await mountView(RetestView, paperSeed)
+  expect(wrapper.text()).toContain('2024 年 · 数学')
+  expect(wrapper.text()).toContain('2025 年 · 数学')
+  expect(wrapper.text()).toContain('二刷未记')
+  // 2024：135 - 120 = +15.0
+  expect(wrapper.text()).toContain('+15.0 分')
+  expect(wrapper.text()).toContain('已完成二刷')
+})
+
+it('进入二刷后记录二刷分调 POST attempt=2；已记二刷可删除重记', async () => {
+  mocks.http.post.mockResolvedValue({ id: 15, year: 2025, subject: '数学', score: 125, attempt: 2, created_at: '' })
+  await mountView(RetestView, paperSeed)
+  await buttonByText('进入二刷').trigger('click')
+  await wrapper.get('.score-input').setValue(125)
+  await buttonByText('保存二刷').trigger('click')
+  await flushPromises()
+  expect(mocks.http.post).toHaveBeenCalledWith('/v3/paper-scores', { year: 2025, subject: '数学', score: 125, attempt: 2 })
+  expect(wrapper.text()).toContain('二刷平均变化')
+  // 保存后 2025 年排在第一位，第一个删除按钮对应刚建的二刷记录 id 15
+  await buttonByText('删除二刷重记').trigger('click')
+  await flushPromises()
+  expect(mocks.http.del).toHaveBeenCalledWith('/v3/paper-scores/15')
+})
+
+it('二刷工作台无一刷记录时显示真实空态', async () => {
+  await mountView(RetestView, [])
+  expect(wrapper.text()).toContain('还没有一刷记录')
+})

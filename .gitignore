@@ -68,3 +68,4 @@ Thumbs.db
 
 # ---------- 本地手工备份 ----------
 .backup/
+web/node_modules

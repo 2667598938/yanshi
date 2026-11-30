@@ -78,7 +78,6 @@ onBeforeUnmount(()=>{generation++;clearInterval(timer);media?.removeEventListene
   <div class="bullet-actions">
     <button type="button" class="bullet-toggle" :disabled="saving||!ready" :aria-pressed="settings.value.bulletEnabled" @click="toggle">{{settings.value.bulletEnabled?'收起寄语':'显示寄语'}}</button>
     <button type="button" class="bullet-edit" :disabled="!ready" @click="openEditor"><PencilLine :size="12" />编辑</button>
-    <button type="button" class="bullet-link" title="在励志区投稿，或撤回自己的寄语" @click="router.push('/inspirations')">投稿/管理</button>
   </div>
  </div>
  <Teleport to="body">
@@ -88,7 +87,7 @@ onBeforeUnmount(()=>{generation++;clearInterval(timer);media?.removeEventListene
         <strong>编辑我的梦校寄语</strong>
         <button type="button" class="bs-close" aria-label="关闭寄语编辑" @click="showEditor=false">×</button>
       </div>
-      <p class="bs-hint">只在自己的账号与设备显示；留空或点“恢复公共寄语”即可回到励志区公共文案。</p>
+      <p class="bs-hint">只在自己的账号与设备显示；留空或点“恢复公共寄语”即可回到公共寄语。</p>
       <textarea v-model="draft" maxlength="80" rows="3" placeholder="写一句给自己的话…"></textarea>
       <div class="bs-count">{{ draft.length }} / 80</div>
       <button class="btn btn-primary btn-block" :disabled="saving" @click="saveBullet">保存</button>
@@ -105,7 +104,6 @@ onBeforeUnmount(()=>{generation++;clearInterval(timer);media?.removeEventListene
 .bullet.still{animation:none;white-space:normal;line-height:1.4}.bullet.paused{animation-play-state:paused}
 .bullet-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
 .bullet-toggle{flex-shrink:0;border:1px solid #ffffff60;border-radius:16px;background:rgba(30,27,75,.55);color:inherit;font-size: 12px;padding:6px 9px;cursor:pointer;transition:background-color .24s ease,border-color .24s ease}
-.bullet-link{flex-shrink:0;border:none;background:transparent;color:rgba(255,255,255,.78);font-size: 12px;text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:6px 2px}
 .bullet-edit{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;border:1px solid #ffffff55;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-size: 12px;padding:6px 8px;cursor:pointer}
 .bullet-edit:disabled{opacity:.5;cursor:not-allowed}
 .bullet-mask{position:fixed;inset:0;z-index:320;background:rgba(30,27,75,.45);display:flex;align-items:flex-end;justify-content:center;padding-top:max(8px,env(safe-area-inset-top))}

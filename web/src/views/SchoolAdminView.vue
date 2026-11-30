@@ -54,6 +54,7 @@ const previewBadge = computed(() => currentTarget.value === form.value.key && se
 const canSave = computed(() => !!form.value.name?.trim() && !busy.value)
 const isDirty = computed(() => JSON.stringify(form.value) !== baseline.value || setAsDream.value !== dreamBaseline.value)
 function onNameInput() { if (!form.value.short && form.value.name) form.value.short = form.value.name }
+function stepSort(delta) { form.value.sort_order = Math.max(1, Math.min(99, (Number(form.value.sort_order) || 1) + delta)) }
 
 function operationAccount() {
   const scope = localAccountScope()
@@ -182,7 +183,7 @@ async function removeSchool() {
   const key = selected.value
   if (!key || busy.value) return
   const { scope, isCurrent } = operationAccount()
-  if (!(await askConfirm('删除这所院校？删除后，首页与梦校墙将不再展示它。'))) return
+  if (!(await askConfirm('删除这所院校？删除后，首页与梦校墙将不再展示它。', { danger: true, confirmLabel: '删除' }))) return
   if (!alive || !isCurrent() || selected.value !== key || busy.value) return
   busy.value = true
   try {
@@ -330,7 +331,7 @@ onBeforeUnmount(() => { alive = false })
      </button>
      <div v-if="advancedOpen" class="advanced-body">
       <div class="field-grid">
-       <label class="field"><span>排序 <small>越小越靠前</small></span><input v-model.number="form.sort_order" type="number" class="input"/></label>
+       <div class="field"><span>排序 <small>越小越靠前</small></span><div class="stepper"><button type="button" aria-label="排序减 1" @click="stepSort(-1)">−</button><span class="tnum">{{ form.sort_order }}</span><button type="button" aria-label="排序加 1" @click="stepSort(1)">＋</button></div></div>
        <label class="field"><span>院校标识 <small>自动生成，不可修改</small></span><input :value="selected || '保存时自动生成'" class="input" readonly/></label>
       </div>
      </div>
@@ -395,7 +396,10 @@ onBeforeUnmount(() => { alive = false })
 .school-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
 .form-column{min-width:0;display:grid;gap:14px}.form-card{padding:19px 20px;border:1px solid rgba(255,255,255,.9);border-radius:20px;background:rgba(255,255,255,.7);box-shadow:0 8px 24px rgba(49,46,129,.06),inset 0 1px 0 rgba(255,255,255,.9);backdrop-filter:blur(16px) saturate(140%)}
 .group-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}.group-head h2{margin:0;font-size:17px;line-height:24px}.group-head p{margin:3px 0 0;color:var(--faint);font-size:11px}.group-index{display:grid;place-items:center;width:26px;height:26px;border-radius:9px;background:rgba(79,70,229,.08);color:var(--primary);font-size:11px;font-weight:800;flex-shrink:0}
-.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}.field{display:flex;flex-direction:column;gap:5px;min-width:0}.field.span2{grid-column:1 / -1}.field>span{color:var(--sub);font-size:12px;font-weight:600}.field>span i{color:var(--tomato);font-style:normal}.field>span small{font-weight:400;color:var(--faint);margin-left:4px}.field .input{margin:0;min-height:40px;border-radius:10px;background:rgba(255,255,255,.84)}textarea.input{min-height:82px;resize:vertical;padding-top:9px}
+.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}.field{display:flex;flex-direction:column;gap:5px;min-width:0}.field.span2{grid-column:1 / -1}.field>span{color:var(--sub);font-size:12px;font-weight:600}.field>span i{color:var(--tomato);font-style:normal}.field>span small{font-weight:400;color:var(--faint);margin-left:4px}.field .input{margin:0;min-height:40px;border-radius:10px;background:rgba(255,255,255,.84)}
+.stepper{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);border-radius:12px;padding:4px;background:#fff;align-self:flex-start}
+.stepper button{width:34px;height:34px;border:none;border-radius:9px;background:#f1f4fa;color:var(--primary);font-size:17px;font-weight:700;cursor:pointer}
+.stepper span{min-width:48px;text-align:center;font-size:15px;font-weight:700}textarea.input{min-height:82px;resize:vertical;padding-top:9px}
 .text-action{display:inline-flex;align-items:center;gap:5px;margin-top:12px;padding:0;border:0;background:transparent;color:var(--primary);font-size:11px;cursor:pointer}.text-action svg{opacity:.8}
 .upload-grid{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start}
 .upload-block{min-width:0}.upload-label{display:flex;align-items:baseline;gap:6px;margin-bottom:7px;color:var(--sub);font-size:12px;font-weight:700}.upload-label small{font-weight:400;color:var(--faint);font-size:10px}
