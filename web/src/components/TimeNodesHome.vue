@@ -31,7 +31,7 @@ const shown = computed(() => nodes.list
   </section>
 </template>
 <style scoped>
-.time-nodes { padding: 12px; background: var(--glass); border: 1px solid var(--line); border-radius: 16px; }
+.time-nodes { padding: 12px; background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.88); border-radius: 20px; box-shadow: var(--shadow); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); }
 header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 h2, h3 { margin: 0; font-size: 14px; line-height: 1.35; }
 a { color: var(--primary-deep); font-size: 13px; }

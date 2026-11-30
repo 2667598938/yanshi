@@ -73,9 +73,17 @@ onMounted(() => {
       sessionId.value = m.sessionId
     }
   } else {
-    fSubject.value = q.subjectId || subjects.active[0]?.id || 'other'
+    // AI 录入错题预填：只填表单，不保存；用户在页内编辑确认后才进错题本。
+    const qSubject = subjects.active.some((s) => s.id === q.subjectId)
+      ? q.subjectId
+      : (subjects.active[0]?.id || 'other')
+    fSubject.value = qSubject
     fDate.value = q.date || todayKey()
     sessionId.value = q.sessionId || null
+    fContent.value = String(q.content || '').slice(0, 4000)
+    fChapter.value = String(q.chapter || '').slice(0, 100)
+    fIdea.value = String(q.idea || '').slice(0, 4000)
+    fAnalysis.value = String(q.analysis || '').slice(0, 4000)
   }
 })
 

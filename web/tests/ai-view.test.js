@@ -449,3 +449,64 @@ it('P3-b：代码块降级路线不标工具草稿，预览标明代码块来源
  await wrapper.findAll('button').find(b=>b.text()==='一键导入为系统任务').trigger('click')
  expect(wrapper.text()).toContain('来自回复末尾 yanshi_tasks 代码块')
 })
+
+it('AI 聊天快捷前往专注：只预填科目/方式/时长，不开始计时', async () => {
+  useSubjectsStore().list = [{ id: 'math', name: '数学', archived: 0, order: 0 }]
+  await render()
+  await wrapper.findAll('.quick-prefill button').find((b) => b.text().includes('前往专注')).trigger('click')
+  expect(wrapper.find('.quick-panel').exists()).toBe(true)
+  await wrapper.get('.quick-panel input[type="number"]').setValue(45)
+  await wrapper.findAll('.quick-panel button').find((b) => b.text() === '前往专注页').trigger('click')
+  await flushPromises()
+  expect(mocks.push).toHaveBeenCalledWith({ path: '/focus', query: expect.objectContaining({ subjectId: 'math', mode: 'timer', minutes: '45' }) })
+  expect(wrapper.find('.quick-panel').exists()).toBe(true)
+})
+
+it('AI 聊天快捷录入错题：取消丢弃草稿，确认才带预填跳到错题页', async () => {
+  useSubjectsStore().list = [{ id: 'math', name: '数学', archived: 0, order: 0 }]
+  await render()
+  await wrapper.findAll('.quick-prefill button').find((b) => b.text().includes('录入错题')).trigger('click')
+  await wrapper.findAll('.quick-panel button').find((b) => b.text() === '取消').trigger('click')
+  expect(wrapper.find('.quick-panel').exists()).toBe(false)
+  expect(mocks.push).not.toHaveBeenCalled()
+  await wrapper.findAll('.quick-prefill button').find((b) => b.text().includes('录入错题')).trigger('click')
+  await wrapper.get('.quick-panel textarea').setValue('预填题干')
+  await wrapper.findAll('.quick-panel button').find((b) => b.text() === '去错题页确认').trigger('click')
+  await flushPromises()
+  expect(mocks.push).toHaveBeenCalledWith({ path: '/mistake/edit', query: expect.objectContaining({ subjectId: 'math', content: '预填题干' }) })
+})
+
+it('AI 建议的专注方案只出卡片确认：前往只预填，暂不不产生任何记录', async () => {
+  useSubjectsStore().list = [{ id: 'math', name: '数学', archived: 0, order: 0 }]
+  aiApi.chatStream.mockImplementationOnce(async (_body, cb) => {
+    cb({ type: 'delta', text: '方案已备好。' })
+    cb({ type: 'done', message_id: 108, suggested_focus: { subject: '数学', duration_min: 25, mode: 'timer', content: '高数第三章' } })
+  })
+  await render()
+  await wrapper.get('.composer textarea').setValue('我想学 25 分钟数学')
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('确认开启专注：数学 · 25 分钟')
+  expect(wrapper.text()).toContain('高数第三章')
+  await wrapper.findAll('.focus-suggest button').find((b) => b.text() === '暂不').trigger('click')
+  expect(wrapper.find('.focus-suggest').exists()).toBe(false)
+  expect(mocks.push).not.toHaveBeenCalled()
+})
+
+it('AI 建议的专注方案：点立即前往只导航不计时，重复点击只导航一次', async () => {
+  useSubjectsStore().list = [{ id: 'math', name: '数学', archived: 0, order: 0 }]
+  aiApi.chatStream.mockImplementationOnce(async (_body, cb) => {
+    cb({ type: 'delta', text: '方案已备好。' })
+    cb({ type: 'done', message_id: 109, suggested_focus: { subject: '英语', duration_min: 45, mode: 'stopwatch', content: '' } })
+  })
+  await render()
+  await wrapper.get('.composer textarea').setValue('学 45 分钟英语')
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  const go = wrapper.findAll('.focus-suggest button').find((b) => b.text() === '立即前往专注')
+  // 模拟真实双击：两次点击之间不等待，让第二次落在第一次的导航进行中。
+  await Promise.all([go.trigger('click'), go.trigger('click')])
+  await flushPromises()
+  expect(mocks.push).toHaveBeenCalledTimes(1)
+  expect(mocks.push).toHaveBeenCalledWith({ path: '/focus', query: expect.objectContaining({ subjectId: 'math', mode: 'stopwatch', minutes: '45' }) })
+})

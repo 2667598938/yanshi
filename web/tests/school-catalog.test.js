@@ -37,3 +37,27 @@ it('断网时保留内置院校作为兜底，不暴露相册字段', async () =
   expect(store.nameFor('tsinghua')).toBe('清华大学')
   expect(store.choices.every((row) => !('album_keys' in row))).toBe(true)
 })
+
+it('内置目录扩充到十二所，新增五所标照片待补、校徽与纹章占位齐全', async () => {
+  schoolApi.list.mockRejectedValue(new Error('offline'))
+  const store = useSchoolsStore()
+  await store.load()
+  expect(store.choices.length).toBe(12)
+  const keys = store.choices.map((row) => row.key)
+  expect(keys).toEqual([
+    'tsinghua', 'pku', 'nju', 'fudan', 'sjtu', 'ustc', 'zju',
+    'njust', 'qqu', 'csu', 'seu', 'buaa',
+  ])
+  const pending = store.choices.filter((row) => row.assetsPending)
+  expect(pending.map((row) => row.key)).toEqual(['njust', 'qqu', 'csu', 'seu', 'buaa'])
+  for (const row of pending) {
+    expect(row.logo).toBeTruthy()
+    expect(row.view).toContain('data:image/svg+xml')
+    expect(row.view).toContain(encodeURIComponent('校园风景照待补'))
+  }
+  expect(store.nameFor('njust')).toBe('南京理工大学')
+  expect(store.shortFor('buaa')).toBe('北航')
+  expect(store.logoFor('csu')).toBeTruthy()
+  // 原型简称“交大”，系统保留已存口径“上交”。
+  expect(store.shortFor('sjtu')).toBe('上交')
+})

@@ -45,10 +45,13 @@ const learningContent = ref(timer.current?.learningContent || String(route.query
 const ACT_ICONS = { Headphones, PenLine, RotateCcw, BookMarked }
 
 // idle 配置
-const mode = ref(timer.current?.mode || 'timer')
+const queryMode = route.query.mode === 'stopwatch' ? 'stopwatch' : 'timer'
+const mode = ref(timer.current?.mode || queryMode)
 const subjId = ref(timer.current?.subjectId || String(route.query.subjectId || ''))
 const activity = ref(timer.current?.activityType || '')
-const plan = ref(timer.current?.mode === 'timer' ? timer.current.plannedMin || settings.value.focusMin : settings.value.focusMin)
+// AI 预填：minutes 查询参数（1–240 夹取）优先于默认时长；已有进行中计时一律不动。
+const queryMinutes = Number(route.query.minutes)
+const plan = ref(timer.current?.mode === 'timer' ? timer.current.plannedMin || settings.value.focusMin : (Number.isFinite(queryMinutes) ? Math.min(MAX_DURATION, Math.max(MIN_DURATION, Math.round(queryMinutes))) : settings.value.focusMin))
 const customOpen = ref(false)
 const customVal = ref(40)
 // P1 一键开始：默认沿用上次（科目/活动取最近一次专注，其次取最近一条记录）。
@@ -194,7 +197,7 @@ watch(
     <div class="nav">
       <div>
         <div class="nav-title">专注</div>
-        <div class="nav-sub">沉潜一刻，静水流深</div>
+        <div class="nav-sub">支持按不同考研专业方向切换科目（不限 408）</div>
       </div>
       <button class="notify-btn" :disabled="notifyBusy" :aria-pressed="app.notifyEnabled" aria-label="到点浏览器通知" @click="toggleNotify">
         <component :is="app.notifyEnabled ? Bell : BellOff" :size="18" :stroke-width="2.2" />
@@ -205,6 +208,10 @@ watch(
     <div class="page focus-page">
       <!-- 计时环 -->
       <div class="focus-hero" :class="{ sw: isStopwatch && phase !== 'idle' }">
+        <div v-if="phase === 'idle'" class="hero-mode-switch" role="group" aria-label="计时模式">
+          <button type="button" :class="{ active: mode === 'timer' }" :aria-pressed="mode === 'timer'" @click="mode = 'timer'">倒计时</button>
+          <button type="button" :class="{ active: mode === 'stopwatch' }" :aria-pressed="mode === 'stopwatch'" @click="mode = 'stopwatch'">正向计时</button>
+        </div>
         <FocusRing
           :progress="ringProgress"
           :color="ringColor"
@@ -491,17 +498,38 @@ watch(
 }
 
 .focus-hero {
-  background: linear-gradient(160deg, #4c1d95 0%, #312e81 55%, #1e1b4b 100%);
-  border-radius: 26px;
+  background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%);
+  border-radius: 20px;
   padding: 26px 18px 22px;
-  box-shadow: 0 16px 34px rgba(22, 27, 46, 0.3);
+  box-shadow: 0 10px 32px rgba(79, 70, 229, 0.25);
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 .focus-hero.sw {
-  background: linear-gradient(160deg, #4338ca 0%, #312e81 55%, #1e1b4b 100%);
+  background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%);
 }
+/* Hero 顶部模式切换 pills（原型）：白底激活胶囊 */
+.hero-mode-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.hero-mode-switch button {
+  border: 0;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hero-mode-switch button.active { background: #fff; color: #4338ca; }
 .clock {
   font-size: 56px;
   font-weight: 800;

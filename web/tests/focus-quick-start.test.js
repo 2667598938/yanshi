@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // 番茄页保留两步开始计时；科目、活动和时长可在「更多设置」调整。
 import { mount, flushPromises } from '@vue/test-utils'
-import { it, expect, vi } from 'vitest'
+import { it, expect, vi, beforeEach } from 'vitest'
 import FocusView from '../src/views/FocusView.vue'
 import SubjectManageView from '../src/views/SubjectManageView.vue'
 import { localAccountScope } from '../src/db'
@@ -9,9 +9,11 @@ import { useLearningSettingsStore } from '../src/stores/learningSettings'
 import { useSubjectsStore } from '../src/stores/subjects'
 import { useTimerStore } from '../src/stores/timer'
 
-const mocks = vi.hoisted(() => ({ save: vi.fn() }))
+const mocks = vi.hoisted(() => ({ save: vi.fn(), query: {} }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: mocks.query }), useRouter: () => ({ push: vi.fn() }) }))
+
+beforeEach(() => { mocks.query = {} })
 
 function setupSubjects() {
   const subjects = useSubjectsStore()
@@ -143,5 +145,40 @@ it('切换方向只保存偏好，按需添加推荐科目并保留原有科目 
     expect(recommendation.attributes('disabled')).toBeDefined()
   } finally {
     wrapper.unmount()
+  }
+})
+
+it('AI 预填进入专注页：科目/方式/时长按查询参数预填，不自动开始计时', async () => {
+  mocks.query = { subjectId: 's2', mode: 'stopwatch', minutes: '45' }
+  setupSubjects()
+  const timer = useTimerStore()
+  const start = vi.spyOn(timer, 'start').mockResolvedValue(true)
+  const wrapper = mount(FocusView)
+  try {
+    expect(wrapper.get('.clock.tnum').text()).toBe('00:00')
+    expect(wrapper.get('.clock-phase').text()).toContain('英语')
+    expect(start).not.toHaveBeenCalled()
+    await wrapper.get('.start-btn').trigger('click')
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ subjectId: 's2', mode: 'stopwatch', plannedMin: 45 }))
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('AI 预填番茄时长：45 分钟显示 45:00，超上限 300 分钟夹取到 180 分钟', async () => {
+  mocks.query = { minutes: '45' }
+  setupSubjects()
+  const wrapper = mount(FocusView)
+  try {
+    expect(wrapper.get('.clock.tnum').text()).toBe('45:00')
+  } finally {
+    wrapper.unmount()
+  }
+  mocks.query = { minutes: '300' }
+  const wrapper2 = mount(FocusView)
+  try {
+    expect(wrapper2.get('.clock.tnum').text()).toBe('3:00:00')
+  } finally {
+    wrapper2.unmount()
   }
 })

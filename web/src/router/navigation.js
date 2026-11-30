@@ -3,6 +3,7 @@ import { BarChart3, Home, Sparkles, Timer, User, Users } from 'lucide-vue-next'
 export const workspaces = {
   review: {
     title: '复盘与计划',
+    sub: '数据统计、任务清单与错题本收拢在同一视图',
     tabs: [
       { id: 'stats', to: '/stats', label: '学习统计' },
       { id: 'tasks', to: '/tasks', label: '任务计划' },
@@ -11,6 +12,7 @@ export const workspaces = {
   },
   companion: {
     title: '伴学与资料',
+    sub: '自习室、研友动态、励志墙与资料库',
     tabs: [
       { id: 'rooms', to: '/rooms', label: '自习室' },
       { id: 'posts', to: '/posts', label: '动态' },

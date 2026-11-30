@@ -850,7 +850,11 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
     member_payload = []
     rankable = []
     online_count = 0
-    for m in members:
+    # 席位按成员加入顺序：members 已按 RoomMember.id（加入顺序）排序，
+    # seat 为 1 起的席号，房主天然是 1 号席；退出删行、重进取新号，
+    # 席位随之顺延，不留空号。容量本身不改（文字房 20/50/100、音视频房
+    # 6/25），四席是否成为硬限制是待产品拍板的事，见 docs/room-seats-rules.md。
+    for seat_no, m in enumerate(members, start=1):
         u = users.get(m.user_id)
         if u is None:
             continue
@@ -874,6 +878,8 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
         )
         g = goals.get(m.user_id)
         item = {
+            "seat": seat_no,
+            "joined_at": iso(m.joined_at),
             "user_id": u.id,
             "nickname": u.nickname,
             "avatar_key": "" if hide else (u.avatar_key or ""),

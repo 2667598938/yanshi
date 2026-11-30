@@ -11,6 +11,7 @@ const workspace = computed(() => workspaces[route.meta.workspace])
   <div class="workspace-section">
     <header class="workspace-header">
       <h1>{{ workspace.title }}</h1>
+      <p v-if="workspace.sub" class="workspace-sub">{{ workspace.sub }}</p>
       <nav class="workspace-tabs" :aria-label="workspace.title">
         <router-link
           v-for="tab in workspace.tabs"
@@ -35,19 +36,25 @@ const workspace = computed(() => workspaces[route.meta.workspace])
 }
 
 .workspace-header h1 {
-  margin: 0 0 12px;
+  margin: 0 0 4px;
   color: var(--ink);
   font-size: clamp(23px, 3vw, 30px);
   line-height: 1.3;
+}
+
+.workspace-sub {
+  margin: 0 0 12px;
+  color: var(--sub);
+  font-size: 14px;
 }
 
 .workspace-tabs {
   display: flex;
   gap: 4px;
   padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--glass);
+  border: 1px solid rgba(79, 70, 229, 0.1);
+  border-radius: 12px;
+  background: rgba(79, 70, 229, 0.07);
 }
 
 .workspace-tab {
@@ -56,7 +63,7 @@ const workspace = computed(() => workspaces[route.meta.workspace])
   place-items: center;
   min-height: 44px;
   padding: 0 5px;
-  border-radius: 10px;
+  border-radius: 9px;
   color: var(--sub);
   text-align: center;
   text-decoration: none;
@@ -69,9 +76,10 @@ const workspace = computed(() => workspaces[route.meta.workspace])
 }
 
 .workspace-tab[aria-current='page'] {
-  background: var(--primary-grad);
-  color: #fff;
-  font-weight: 650;
+  background: #fff;
+  color: #4338ca;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.08);
 }
 
 @media (min-width: 600px) {

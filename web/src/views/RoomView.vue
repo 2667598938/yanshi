@@ -122,10 +122,12 @@ function presenceText(m) {
 
 const showAllMembers=ref(false)
 const activePanel=ref('messages')
-const firstSeats=computed(()=>[...members.value].sort((a,b)=>Number(b.online)-Number(a.online) || Number(b.user_id===auth.user?.id)-Number(a.user_id===auth.user?.id)))
+// 席位按成员加入顺序展示：后端 members 已按加入顺序返回，seat 为 1 起的席号；
+// 在线状态只作徽标显示，不参与排序（在线的人不再顶到前面）。
+const orderedMembers=computed(()=>[...members.value])
 // Keep the first screen compact; the full member list remains available on demand.
 const seats = computed(() => {
-  const filled = (showAllMembers.value?firstSeats.value:firstSeats.value.slice(0,6)).map(m => ({ ...m, empty: false }))
+  const filled = (showAllMembers.value?orderedMembers.value:orderedMembers.value.slice(0,6)).map((m, i) => ({ ...m, empty: false, seat: m.seat ?? i + 1 }))
   const empties = room.value?.capacity > 0 ? Math.max(0, room.value.capacity - members.value.length) : 1
   return [...filled, ...Array.from({ length: Math.min(empties, 1) }, () => ({ empty: true }))]
 })
@@ -672,6 +674,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="seat-info">
               <div class="seat-name">
+                <span class="seat-no">{{ seat.seat || i + 1 }}号席</span>
                 {{ seat.nickname }}
                 <span v-if="seat.user_id === auth.user?.id" class="me-tag">我</span>
                 <span v-if="seat.role === 'owner'" class="admin-tag">房主</span>
@@ -926,6 +929,7 @@ onBeforeUnmount(() => {
 .seat-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #fff; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--primary); flex-shrink: 0; }
 .seat-info { display:contents; }
 .seat-name { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.seat-no { font-size: 11px; font-weight: 700; background: rgba(79, 70, 229, 0.08); color: var(--faint); border-radius: 4px; padding: 1px 5px; }
 .seat-name{grid-column:2;min-width:0;overflow-wrap:anywhere}
 .me-tag { font-size: 12px; background: var(--primary-grad); color: #fff; border-radius: 6px; padding: 2px 8px; font-weight: 600; }
 .admin-tag { font-size: 12px; background: rgba(245, 158, 11, 0.12); color: var(--accent-deep); border-radius: 6px; padding: 2px 8px; }

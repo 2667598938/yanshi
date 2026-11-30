@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from ..deps import require_enabled_feature, get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
-from ..models import School, Attachment
+from ..models import School, Attachment, DeletedBuiltinSchool
 from ..schemas.school import SchoolAlbumAppend, SchoolInput, SchoolUpdate
 from ..serializers import iso
 from ..services.write_guard import account_write
@@ -22,26 +22,46 @@ router = APIRouter(
 
 
 def initialize_schools(db, user):
-    if user.schools_initialized:
-        return
+    """首次把全局内置目录复制给本人；之后每次调用再补发缺失的内置院校。
+
+    补发规则（第二批）：只补全局目录里有、本人目录里没有、且本人没有主动
+    删过的 key。主动删过的以 deleted_builtin_schools 登记为准，不复活；
+    本人自建院校与当前梦校选择一律不动。
+    """
     with account_write(db, user.id):
         db.refresh(user)
-        if not user.schools_initialized:
-            for source in db.scalars(select(School).where(School.owner_id.is_(None))).all():
-                db.add(
-                    School(
-                        owner_id=user.id,
-                        key=source.key,
-                        name=source.name,
-                        short=source.short,
-                        logo_key=source.logo_key,
-                        album_keys=source.album_keys,
-                        info=source.info,
-                        is_builtin=source.is_builtin,
-                        sort_order=source.sort_order,
-                    )
+        existing = set(
+            db.scalars(
+                select(School.key).where(School.owner_id == user.id)
+            ).all()
+        )
+        deleted = set(
+            db.scalars(
+                select(DeletedBuiltinSchool.key).where(
+                    DeletedBuiltinSchool.user_id == user.id
                 )
-            user.schools_initialized = True
+            ).all()
+        )
+        for source in db.scalars(
+            select(School).where(School.owner_id.is_(None))
+        ).all():
+            if source.key in existing or source.key in deleted:
+                continue
+            db.add(
+                School(
+                    owner_id=user.id,
+                    key=source.key,
+                    name=source.name,
+                    short=source.short,
+                    logo_key=source.logo_key,
+                    album_keys=source.album_keys,
+                    info=source.info,
+                    is_builtin=source.is_builtin,
+                    sort_order=source.sort_order,
+                    assets_pending=source.assets_pending,
+                )
+            )
+        user.schools_initialized = True
         db.commit()
 
 
@@ -76,6 +96,7 @@ def to_dict(row: School):
         "album_keys": json.loads(row.album_keys or "[]"),
         "info": json.loads(row.info or "{}"),
         "is_builtin": bool(row.is_builtin),
+        "assets_pending": bool(row.assets_pending),
         "sort_order": row.sort_order,
         "updated_at": iso(row.updated_at),
     }
@@ -181,6 +202,14 @@ def delete_school(key: str, db=Depends(get_db), user=Depends(get_current_user)):
     initialize_schools(db, user)
     with account_write(db, user.id):
         row = owned_school(db, user, key)
+        if row.is_builtin and not db.get(
+            DeletedBuiltinSchool, (user.id, key)
+        ):
+            db.add(
+                DeletedBuiltinSchool(
+                    user_id=user.id, key=key, deleted_at=utcnow()
+                )
+            )
         db.delete(row)
         db.commit()
     return ok()

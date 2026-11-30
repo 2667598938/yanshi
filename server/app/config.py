@@ -119,10 +119,33 @@ class Settings(BaseSettings):
         return bool(self.volc_api_key)
 
     @property
+    def sms_usable(self) -> bool:
+        """短信验证码能否实际发出：判定与 services.sms.send_sms 完全一致。
+        腾讯云须六项齐全；未接提供商时仅非生产环境有控制台兜底，
+        生产环境无提供商发不出码。"""
+        if self.sms_provider == 'tencent':
+            return bool(self.sms_secret_id and self.sms_secret_key and self.sms_sdk_app_id
+                        and self.sms_sign_name and self.sms_template_id)
+        if self.sms_provider in ('', 'console'):
+            return self.environment != 'production'
+        return False
+
+    @property
     def enabled_auth_channels(self) -> list:
+        """只列出能真正完成一次登录的渠道：列了却没配凭证的渠道不出现，
+        前端就不会展示点开即 403 的按钮。OAuth 回调要 id+secret 两件，
+        只配 id 的不算可用；手机号按 sms_usable（与 send_sms 同判定）；
+        email 与未知渠道保持原有行为。"""
         if self.auth_password_only:
             return ["email"]
-        return [x.strip() for x in self.auth_channels.split(",") if x.strip() and (x.strip() != "github" or (self.github_client_id and self.github_client_secret))]
+        gates = {
+            'github': bool(self.github_client_id and self.github_client_secret),
+            'wechat': bool(self.wechat_app_id and self.wechat_app_secret),
+            'qq': bool(self.qq_app_id and self.qq_app_secret),
+            'phone': self.sms_usable,
+        }
+        return [x.strip() for x in self.auth_channels.split(",")
+                if x.strip() and gates.get(x.strip(), True)]
 
     @property
     def cors_list(self):

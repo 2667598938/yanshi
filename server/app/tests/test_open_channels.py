@@ -81,6 +81,9 @@ def test_tencent_sms_request_and_provider_errors(monkeypatch):
 def test_oauth_requires_browser_state_cookie_and_consumes_it(client, monkeypatch):
     settings = client.app.state.settings
     settings.auth_channels, settings.qq_app_id = "email,qq", "test-app"
+    # 渠道门控要求 id+secret 齐全（回调要 secret）；本用例测的是 state
+    # cookie 的消费，与门控无关，故把 secret 也配齐。
+    settings.qq_app_secret = "test-secret"
 
     async def profile(*args):
         return "provider-uid-001", "QQ学友", ""

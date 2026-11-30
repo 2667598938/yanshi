@@ -313,10 +313,11 @@ onMounted(async () => {
       <aside class="auth-intro" aria-label="关于研时">
         <div class="intro-brand" aria-label="研时">
           <span class="brand-logo"><PixelBookMark /></span>
-          <span class="brand-name">研时<small>YOUR LITTLE STUDY CORNER</small></span>
+          <span class="brand-name">研时<small>考研伴学空间</small></span>
         </div>
+        <div class="intro-badge">✨ 研时 YanShi · 考研伴学空间</div>
         <div class="intro-copy">
-          <h2>小小的进步，<br /><span>也会闪闪发光。</span></h2>
+          <h2>沉潜一日，<br /><span>功不唐捐。</span></h2>
           <p>收拾好书桌，和 AI、研友一起，<br />向理想再靠近一点点。</p>
         </div>
         <figure class="pixel-scene">
@@ -328,7 +329,7 @@ onMounted(async () => {
       </aside>
 
       <section class="auth-form-area" aria-labelledby="auth-heading">
-        <div class="mobile-brand"><span class="brand-logo"><PixelBookMark /></span><span>研时<small>你的像素学习小屋</small></span></div>
+        <div class="mobile-brand"><span class="brand-logo"><PixelBookMark /></span><span>研时<small>考研伴学空间</small></span></div>
         <div class="pixel-mobile-scene" aria-hidden="true"><img v-if="!mobileArtUnavailable" :src="pixelArt" width="1448" height="1086" alt="" @error="mobileArtUnavailable = true" /><span v-else>今天，也一起慢慢进步。</span></div>
         <div class="auth-card">
           <header class="form-heading">
@@ -387,7 +388,7 @@ onMounted(async () => {
           <div v-if="passwordOnly" class="agree"><button type="button" class="legal-link" @click="openLegal('terms')">用户协议</button><button type="button" class="legal-link" @click="openLegal('privacy')">隐私政策</button></div>
 
           <div v-if="availableProviders.length && mode !== 'forgot'" class="third-party">
-            <div class="tp-divider"><span>其他登录方式</span></div>
+            <div class="tp-divider"><span>快捷登录通道</span></div>
             <div class="tp-buttons">
               <button v-for="provider in availableProviders" :key="provider.id" type="button" class="tp-btn" :disabled="loading" @click="thirdParty(provider.id)">
                 <span class="tp-ic" :style="{ color: provider.color }"><Github v-if="provider.id === 'github'" :size="17"/><svg v-else-if="provider.id === 'wechat'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="WECHAT_PATH" /></svg><svg v-else-if="provider.id === 'qq'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="QQ_PATH" /></svg><Smartphone v-else :size="17" /></span><span>{{ provider.label }}</span>

@@ -87,6 +87,55 @@ const importDays = computed(() => {
   return [...result].map(([day, minutes]) => ({ day, minutes,
     existing: (tasksStore.open || []).filter(t => (t.dueDate || '') === day).reduce((a,t)=>a+(t.estimatedMin||0),0) }))
 })
+
+// ===== AI 快捷预填：前往专注 / 录入错题（product-v1 第二批）=====
+// 草稿只存在组件内、不写库、不进同步；点确认才带查询参数跳走，
+// 专注页由用户手动开始计时，错题页由用户编辑确认后才保存；取消即丢弃，无任何副作用。
+// 切账号时科目取当前账号的 subjects.active，旧草稿里的科目名解析不到就落到首个可用科目。
+const quickPanel = ref(null) // 'focus' | 'mistake' | null
+const qfSubject = ref('')
+const qfMode = ref('timer')
+const qfMinutes = ref(25)
+const qfContent = ref('')
+const qmSubject = ref('')
+const qmContent = ref('')
+const qmChapter = ref('')
+const qmIdea = ref('')
+const qmAnalysis = ref('')
+const focusNavBusy = ref(false)
+function openQuickPanel(kind) {
+  quickPanel.value = quickPanel.value === kind ? null : kind
+  subjects.load()
+  if (quickPanel.value === 'focus' && !qfSubject.value) qfSubject.value = subjects.active[0]?.id || ''
+  if (quickPanel.value === 'mistake' && !qmSubject.value) qmSubject.value = subjects.active[0]?.id || ''
+}
+function resolveSubjectId(name) {
+  const list = subjects.active || []
+  const byName = list.find((s) => s.name === name || s.id === name)
+  return byName?.id || list[0]?.id || 'other'
+}
+async function goFocusPrefill(draft) {
+  if (focusNavBusy.value) return
+  focusNavBusy.value = true
+  try {
+    await router.push({ path: '/focus', query: {
+      subjectId: draft.subjectId || resolveSubjectId(draft.subject),
+      mode: draft.mode === 'stopwatch' ? 'stopwatch' : 'timer',
+      minutes: String(Math.min(240, Math.max(1, Math.round(Number(draft.duration_min ?? draft.minutes) || 25)))),
+      content: String(draft.content || '').slice(0, 100),
+    }})
+  } finally { focusNavBusy.value = false }
+}
+function goMistakePrefill() {
+  if (!qmContent.value.trim()) { toast('请先写下题干或笔记'); return }
+  router.push({ path: '/mistake/edit', query: {
+    subjectId: qmSubject.value || subjects.active[0]?.id || 'other',
+    content: qmContent.value.trim().slice(0, 4000),
+    chapter: qmChapter.value.trim().slice(0, 100),
+    idea: qmIdea.value.trim().slice(0, 4000),
+    analysis: qmAnalysis.value.trim().slice(0, 4000),
+  }})
+}
 const useTools = ref(false)
 const useSearch = ref(false)
 let controller
@@ -396,6 +445,7 @@ async function send() {
           reply.streaming = false
           Object.assign(reply, { prompt_tokens: evt.prompt_tokens, completion_tokens: evt.completion_tokens,
             id: evt.message_id, suggested_tasks: evt.suggested_tasks || [], draft_tasks: evt.draft_tasks || [],
+            suggested_focus: evt.suggested_focus || null,
             task_source: evt.task_source || (evt.suggested_tasks?.length ? 'code_block' : 'none'),
             latency_ms: evt.latency_ms, tools: evt.tools || [], sources: evt.sources || [] })
           if (evt.conversation_id) conversationId.value = evt.conversation_id
@@ -503,6 +553,7 @@ async function openConversation(id) {
     messages.value = (data.messages || []).map((m) => ({
       failed: !!m.failed, aborted: !!m.aborted,
       task_import:m.task_import || {state:'not_imported'}, id: m.id, suggested_tasks: m.suggested_tasks || [],
+      suggested_focus: m.draft_focus || null,
       draft_tasks: m.draft_tasks || [], task_source: m.task_source || (m.suggested_tasks?.length ? 'code_block' : 'none'),
       role: m.role, content: m.content, image_keys: m.image_keys || [], tools: m.tools || [], sources: m.sources || [],
       prompt_tokens: m.prompt_tokens, completion_tokens: m.completion_tokens,
@@ -769,6 +820,14 @@ async function importTasks(){
           <div v-if="m.task_source === 'tool' && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="msg-usage">AI 工具已生成 {{ m.suggested_tasks.length }} 项任务草稿，待你预览确认后才导入，未写入任务清单。</div>
           <div v-if="m.id && m.task_import?.state === 'imported'" class="msg-usage">已导入 {{m.task_import.imported_count}} 项任务 <button class="btn btn-outline" :disabled="importing" @click="undoTasks(m)">撤销本次导入</button></div>
           <div v-if="m.task_import?.state === 'undone'" class="msg-usage">已撤销 {{m.task_import.undo?.deleted}} 项；保留 {{m.task_import.undo?.kept?.length}} 项（已修改、完成或删除）</div>
+          <div v-if="m.suggested_focus && !m.streaming && !m.focusDismissed" class="focus-suggest">
+            <div class="focus-suggest-title">⏱ 确认开启专注：{{ m.suggested_focus.subject }} · {{ m.suggested_focus.duration_min }} 分钟<template v-if="m.suggested_focus.mode === 'stopwatch'">（正向计时）</template><template v-if="m.suggested_focus.content"> · {{ m.suggested_focus.content }}</template></div>
+            <div class="focus-suggest-actions">
+              <button class="btn btn-primary btn-sm" :disabled="focusNavBusy" @click="goFocusPrefill(m.suggested_focus)">立即前往专注</button>
+              <button class="btn btn-outline btn-sm" @click="m.focusDismissed = true">暂不</button>
+            </div>
+            <div class="msg-usage">只预填科目、方式与时长，不会自动开始计时；开始由你在专注页手动点。</div>
+          </div>
           <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
           <div v-if="m.tools?.length" class="msg-usage">已调用：{{ m.tools.map(t => `${t.name}${t.status === 'failed' ? '（失败）' : ''}`).join('、') }}<template v-if="m.tools.some(t => t.name === 'create_tasks' && t.status === 'done')">；任务草稿 {{ m.suggested_tasks?.length || 0 }} 项待确认，未写入任务清单</template></div>
           <details v-if="m.sources?.length" class="ai-sources">
@@ -806,7 +865,7 @@ async function importTasks(){
       <label v-if="features.tools"><input v-model="useTools" type="checkbox" :disabled="sending || !features.tools || !features.model_tools" />学习工具（含任务草稿）</label>
       <label v-if="features.tools"><input v-model="useSearch" type="checkbox" :disabled="sending || !features.search || !features.model_tools" />联网搜索</label>
       <div v-if="features.tools && !features.search" class="msg-usage">联网搜索未配置，当前不可用；只读学习工具仍可使用。</div>
-      <div class="msg-usage">会向你选择的模型服务商发送本人已同步的任务、专注统计、少量错题文本和考试节点摘要，可能省略明细；不会读取组员或操控页面。聊天和密钥仅本人可见。</div>
+      <div class="msg-usage">会向你选择的模型服务商发送你本人的学习数据（任务、错题、专注、科目、专业方向、自习室、动态、资料等），可能省略明细；只读你自己的数据，不读他人或管理员数据，不会操控页面。聊天和密钥仅本人可见。</div>
       <div v-if="!features.model_vision" class="msg-usage">图片需在AI设置中确认模型支持；也可移除图片仅发送文字。</div>
       <div v-if="useTools || useSearch" class="msg-usage">工具模式等待完整结果；最多3次模型请求。任务工具只生成待确认草稿，不直接写入任务清单，导入需你手动确认。联网时关键词会发送给搜索服务。</div>
       <div v-if="scene === 'review' && useTools" class="msg-usage">复盘优先调今日总结工具拿完整数据（今日专注、科目分布、任务完成、错题到期）；工具不可用时回落到账号摘要。</div>
@@ -817,6 +876,33 @@ async function importTasks(){
         <small v-if="row.error">{{ row.error }}</small>
       </div></div>
     </details>
+    <div v-if="!blocked" class="quick-prefill">
+      <button class="btn btn-outline btn-sm" :aria-expanded="quickPanel === 'focus'" @click="openQuickPanel('focus')">⏱ 前往专注</button>
+      <button class="btn btn-outline btn-sm" :aria-expanded="quickPanel === 'mistake'" @click="openQuickPanel('mistake')">📝 录入错题</button>
+    </div>
+    <div v-if="quickPanel === 'focus'" class="quick-panel">
+      <div class="sheet-title">前往专注（仅预填，不开始计时）</div>
+      <label>科目<select v-model="qfSubject" class="select"><option v-for="s in importSubjects" :key="s.id" :value="s.id">{{ s.name }}</option></select></label>
+      <label>方式<select v-model="qfMode" class="select"><option value="timer">番茄计时</option><option value="stopwatch">正向计时</option></select></label>
+      <label>时长（分钟）<input v-model.number="qfMinutes" class="input" type="number" min="1" max="240" step="5" /></label>
+      <label>学什么（可选）<input v-model="qfContent" class="input" maxlength="100" placeholder="如：高数第三章课后题" /></label>
+      <div class="task-actions">
+        <button class="btn btn-outline" @click="quickPanel = null">取消</button>
+        <button class="btn btn-primary" :disabled="focusNavBusy" @click="goFocusPrefill({ subjectId: qfSubject, duration_min: qfMinutes, mode: qfMode, content: qfContent })">前往专注页</button>
+      </div>
+    </div>
+    <div v-if="quickPanel === 'mistake'" class="quick-panel">
+      <div class="sheet-title">录入错题（仅预填草稿，到错题页确认后才保存）</div>
+      <label>科目<select v-model="qmSubject" class="select"><option v-for="s in importSubjects" :key="s.id" :value="s.id">{{ s.name }}</option></select></label>
+      <label>题干或笔记<textarea v-model="qmContent" class="input" maxlength="4000" rows="3" placeholder="写下题目或笔记…" /></label>
+      <label>章节（可选）<input v-model="qmChapter" class="input" maxlength="100" /></label>
+      <label>我的思路（可选）<textarea v-model="qmIdea" class="input" maxlength="4000" rows="2" /></label>
+      <label>解析（可选）<textarea v-model="qmAnalysis" class="input" maxlength="4000" rows="2" /></label>
+      <div class="task-actions">
+        <button class="btn btn-outline" @click="quickPanel = null">取消</button>
+        <button class="btn btn-primary" @click="goMistakePrefill">去错题页确认</button>
+      </div>
+    </div>
     <div v-if="!blocked" class="composer-meta">
       <span class="state-dot" :class="'dot-' + visualState"></span>
       {{ stateLabel }}
@@ -912,5 +998,12 @@ async function importTasks(){
 .context-warning button {margin-left:8px;color:inherit;text-decoration:underline;background:transparent;border:0;cursor:pointer}
 .import-task-editor {padding:14px;margin:10px 0}.import-task-editor label {display:block;margin:8px 0;font-size: 14px}
 .import-load {font-size: 14px;line-height:1.7}.import-load strong{color:var(--tomato)}
+.quick-prefill { display: flex; gap: 8px; padding: 0 12px 8px; }
+.quick-panel { margin: 0 12px 10px; padding: 12px; border: 1px solid var(--border, #e5e7eb); border-radius: 12px; background: var(--ai-panel, rgba(140,130,90,.08)); }
+.quick-panel label { display: block; margin: 8px 0; font-size: 14px; }
+.quick-panel .input, .quick-panel .select { width: 100%; margin-top: 4px; }
+.focus-suggest { margin: 8px 0; padding: 12px; border-radius: 12px; border: 1px solid #c7d2fe; background: #eef2ff; }
+.focus-suggest-title { font-size: 14px; font-weight: 700; color: #312e81; }
+.focus-suggest-actions { display: flex; gap: 8px; margin-top: 8px; }
 </style>
 <style src="../assets/styles/ai-neural.css"></style>

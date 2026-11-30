@@ -16,7 +16,7 @@ from .system import (
 )
 from .learning import LearningRecord, LearningOperation, LearningChange
 from .room import Room, RoomMember, RoomPresence, RoomJoinApply, RoomMessage, RoomGoal
-from .attachment import Attachment, School
+from .attachment import Attachment, School, DeletedBuiltinSchool
 from .ai import AIConversation, AIMessage, UserAIKey, AIUsageDaily, AIModelCache
 from .content import Resource, ResourceLike, ResourceFavorite
 from .community import Post, Comment, Inspiration
