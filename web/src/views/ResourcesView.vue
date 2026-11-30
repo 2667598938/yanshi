@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft, Plus, Search, Heart, Star, Link as LinkIcon, Lock, ChevronRight, FolderOpen,
@@ -8,7 +8,7 @@ import { resourceApi } from '../api'
 import { fmtDate as formatDate } from '../utils/time'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
-import { db } from '../db'
+import { localAccountScope } from '../db'
 import { toPlain } from '../utils/plain'
 import { favoriteRows, pullCommunityMirrors } from '../sync/community'
 
@@ -31,36 +31,62 @@ const query = ref('')
 const category = ref('')
 const rows = ref([])
 const loading = ref(true)
+const loadError = ref('')
+let requestId = 0
 
 const isVip = computed(() => auth.isVip)
 
 async function load() {
-  loading.value = true
+  const id = ++requestId
+  const owner = auth.user?.id
+  const scope = localAccountScope()
+  const path = route.path
+  const selectedTab = tab.value
+  const selectedCategory = category.value
+  const search = query.value.trim()
+  const sameRequest = () => id === requestId && owner === auth.user?.id
+    && path === route.path && selectedTab === tab.value && selectedCategory === category.value
+  const isCurrent = () => sameRequest() && scope.isCurrent()
+
+  rows.value = []
+  loadError.value = ''
+  loading.value = Boolean(owner)
+  if (!owner) return
+
+  let result
   try {
-    if (tab.value === 'fav') {
+    if (selectedTab === 'fav') {
       try {
         await pullCommunityMirrors()
-        rows.value = await favoriteRows()
-        // 缓存收藏列表，断网时仍可查看
-        await db.kv.put({ key: FAV_CACHE, value: toPlain(rows.value) })
+        if (!isCurrent()) return
+        result = await favoriteRows()
+        if (!isCurrent()) return
+        await scope.db.kv.put({ key: FAV_CACHE, value: toPlain(result) })
       } catch (e) {
+        if (!isCurrent()) return
         if (e.status && e.status < 500) throw e
-        const cached = await db.kv.get(FAV_CACHE)
-        rows.value = await favoriteRows()
-        if (!rows.value.length) rows.value = cached?.value || []
+        const cached = await scope.db.kv.get(FAV_CACHE)
+        if (!isCurrent()) return
+        result = await favoriteRows()
+        if (!isCurrent()) return
+        if (!result.length) result = cached?.value || []
         toast('离线中，显示本机缓存的收藏')
       }
-    } else if (tab.value === 'mine') rows.value = await resourceApi.mine()
+    } else if (selectedTab === 'mine') result = await resourceApi.mine()
     else {
       const params = {}
-      if (query.value.trim()) params.q = query.value.trim()
-      if (category.value) params.category = category.value
-      rows.value = await resourceApi.list(params)
+      if (search) params.q = search
+      if (selectedCategory) params.category = selectedCategory
+      result = await resourceApi.list(params)
     }
+    if (isCurrent()) rows.value = result
   } catch (e) {
-    toast(e.message)
+    if (isCurrent()) loadError.value = e.message || '资料加载失败，请重试'
   } finally {
-    loading.value = false
+    if (sameRequest()) {
+      loading.value = false
+      if (!scope.isCurrent()) loadError.value = '账号数据已切换，请重新加载'
+    }
   }
 }
 
@@ -81,8 +107,9 @@ function fmtDate(v) {
   return formatDate(v)
 }
 
-watch([tab, category], load)
+watch([tab, category, () => auth.user?.id], load)
 onMounted(load)
+onBeforeUnmount(() => { requestId += 1 })
 </script>
 
 <template>
@@ -127,6 +154,10 @@ onMounted(load)
       </template>
 
       <div v-if="loading" class="empty">读取中…</div>
+      <div v-else-if="loadError" class="empty-guide" role="status">
+        <div class="empty-title">{{ loadError }}</div>
+        <button class="btn btn-outline btn-sm" @click="load">重新加载</button>
+      </div>
       <div v-else-if="!rows.length" class="empty-guide">
         <span class="empty-ic"><FolderOpen :size="28" /></span>
         <div class="empty-title">{{ tab === 'fav' ? '还没有收藏资料' : tab === 'mine' ? '你还没有发布过资料' : '还没有资料' }}</div>

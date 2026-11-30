@@ -1,38 +1,43 @@
 <script setup>
 import { onMounted, computed } from 'vue'
 import { useTimeNodesStore } from '../stores/timeNodes'
-import { useAuthStore } from '../stores/auth'
-import { randomQuote } from '../data/quotes'
 import { useClockStore } from '../stores/clock'
 import { diffDayKeys } from '../utils/date'
+
+const props = defineProps({ primaryExamDate: { type: String, default: '' } })
 const nodes = useTimeNodesStore()
-const auth = useAuthStore()
 const clock = useClockStore()
-const quote = randomQuote()
-onMounted(() => nodes.load(true))
-const shown = computed(() => nodes.list.filter(row => row.value.show_on_home))
-function distance(day) {
-  return diffDayKeys(clock.today, day)
-}
+const primaryExamNames = new Set(['考研初试', '初试'])
+onMounted(() => nodes.load().catch(() => {}))
+
+const shown = computed(() => nodes.list
+  .filter(({ value }) => value.show_on_home && !(
+    value.target_date === props.primaryExamDate && primaryExamNames.has(value.node_name.trim())
+  ))
+  .sort((a, b) => a.value.target_date.localeCompare(b.value.target_date))
+  .map(row => ({ ...row, days: diffDayKeys(clock.today, row.value.target_date) })))
 </script>
 <template>
-  <div class="time-nodes">
-    <div v-for="row in shown" :key="row.id" class="time-node">
-      <div>{{ row.value.node_name }} · {{ row.value.target_date }}</div>
-      <strong>{{ distance(row.value.target_date) < 0 ? '已过去' : '还有' }} {{ Math.abs(distance(row.value.target_date)) }} 天</strong>
-      <p>{{ row.value.custom_msg || quote }}</p>
+  <section v-if="shown.length" class="time-nodes" aria-label="时间节点">
+    <header><h2>时间节点</h2><router-link to="/settings/time-nodes">管理</router-link></header>
+    <div class="node-list">
+      <article v-for="row in shown" :key="row.id" class="time-node">
+        <h3>{{ row.value.node_name }}</h3>
+        <time :datetime="row.value.target_date">{{ row.value.target_date }}</time>
+        <strong>{{ row.days < 0 ? '已过去' : '还有' }} {{ Math.abs(row.days) }} 天</strong>
+        <p v-if="row.value.custom_msg">{{ row.value.custom_msg }}</p>
+      </article>
     </div>
-    <p v-if="!shown.length">还没有展示的时间节点，可在“我的 → 时间节点管理”添加。</p>
-    <p v-if="auth.user?.custom_motto" class="motto">{{ auth.user.custom_motto }}</p>
-    <router-link to="/settings/time-nodes">管理我的倒计时与寄语</router-link>
-  </div>
+  </section>
 </template>
 <style scoped>
-/* 首屏紧凑：压低倒计时区高度，让今日数据更早出现 */
-.time-nodes { margin: 16px 0; padding: 16px; background: var(--card,#fff); border:1px solid var(--line); border-radius:18px; color:var(--ink); }
-.time-node { padding: 8px 0; border-bottom: 1px solid var(--line); }
-strong { font-size: 20px; display: block; margin-top: 4px; line-height: 1.2; }
-p { font-size: 14px; line-height: 1.6; margin: 4px 0; white-space: pre-wrap; color: var(--sub); }
-a { color: inherit; font-size: 14px; opacity: .78; }
-.motto { border-left: 2px solid var(--primary); padding-left: 8px; }
+.time-nodes { padding: 12px; background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.88); border-radius: 20px; box-shadow: var(--shadow); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+h2, h3 { margin: 0; font-size: 14px; line-height: 1.35; }
+a { color: var(--primary-deep); font-size: 13px; }
+.node-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; }
+.time-node { display: grid; gap: 2px; padding: 9px 10px; background: var(--card, #fff); border-radius: 10px; overflow-wrap: anywhere; }
+strong { color: var(--primary-deep); font-size: 14px; }
+time, p { color: var(--sub); font-size: 12px; line-height: 1.5; }
+p { margin: 2px 0 0; white-space: pre-wrap; }
 </style>

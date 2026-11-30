@@ -9,7 +9,8 @@ function routerFor(auth) {
   router.beforeEach(to => authorizeRoute(to, auth))
   return router
 }
-const privateRoutes = routes.filter(route => !['/login', '/disclaimer'].includes(route.path) && !route.redirect)
+const privateRoutes = routes.flatMap(route => route.children || [route])
+  .filter(route => !['/login', '/disclaimer'].includes(route.path) && !route.redirect)
 it.each(privateRoutes.map(route => [route.path]))('未登录直接输入 %s 也必须回登录页', async path => {
   const router = routerFor({ isLoggedIn: false, isAdmin: false })
   const target = path.replace(':id', '1').replace(':category(learning|content|account|group|data)', 'learning')
@@ -31,6 +32,13 @@ it('未登录保留完整目标与查询参数，不进入游客首页', async (
   const router = routerFor({ isLoggedIn: false })
   await router.push('/stats?view=month')
   expect(router.currentRoute.value.query.redirect).toBe('/stats?view=month')
+})
+
+it('未登录访问伴学工作区时，保留转发到的业务目标和参数', async () => {
+  const router = routerFor({ isLoggedIn: false, isAdmin: false })
+  await router.push('/companion?source=share')
+  expect(router.currentRoute.value.path).toBe('/login')
+  expect(router.currentRoute.value.query.redirect).toBe('/rooms?source=share')
 })
 it('新用户首次进入先走新手引导，再进首页；引导页本身不重定向', async () => {
   const newUser = { isLoggedIn: true, isAdmin: false, user: { id: 1, target_school: '', exam_date: '', onboarding_state: '' } }

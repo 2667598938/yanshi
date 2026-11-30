@@ -7,8 +7,14 @@ import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 const authState = vi.hoisted(() => ({ isVip: false, isAdmin: false, user: { id: 1, nickname: '我' } }))
 const apiState = vi.hoisted(() => ({
   postList: vi.fn(), resourceList: vi.fn(), resourceMine: vi.fn(),
+  postCache: vi.fn(), favoriteRows: vi.fn(), pullMirrors: vi.fn(),
+  cacheGet: vi.fn(), cachePut: vi.fn(),
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => authState }))
+vi.mock('../src/stores/auth', async () => {
+  const { reactive } = await import('vue')
+  const auth = reactive(authState)
+  return { useAuthStore: () => auth }
+})
 vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({}) }))
 vi.mock('../src/stores/notifications', () => ({ useNotificationsStore: () => ({ unread: 0 }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
@@ -23,13 +29,16 @@ vi.mock('../src/api', () => ({
 vi.mock('../src/sync/community', () => ({
   pendingPosts: vi.fn().mockResolvedValue([]),
   queuePost: vi.fn(),
-  cachedPosts: vi.fn().mockResolvedValue([]),
-  pullCommunityMirrors: vi.fn().mockResolvedValue(undefined),
-  favoriteRows: vi.fn().mockResolvedValue([]),
+  cachedPosts: () => apiState.postCache(),
+  pullCommunityMirrors: () => apiState.pullMirrors(),
+  favoriteRows: () => apiState.favoriteRows(),
   SYNCED_EVENT: 'yanshi-synced',
 }))
 vi.mock('../src/sync/engine', () => ({ scheduleSync: vi.fn() }))
-vi.mock('../src/db', () => ({ db: { kv: { put: vi.fn().mockResolvedValue(undefined), get: vi.fn().mockResolvedValue(undefined) } } }))
+vi.mock('../src/db', () => {
+  const db = { kv: { put: apiState.cachePut, get: apiState.cacheGet } }
+  return { db, localAccountScope: () => ({ db, isCurrent: () => true }) }
+})
 
 import { routes } from '../src/router/index.js'
 import TabBar from '../src/components/TabBar.vue'
@@ -37,6 +46,7 @@ import DesktopNav from '../src/components/DesktopNav.vue'
 import MeView from '../src/views/MeView.vue'
 import PostsView from '../src/views/PostsView.vue'
 import ResourcesView from '../src/views/ResourcesView.vue'
+import { useAuthStore } from '../src/stores/auth'
 
 const Dummy = { template: '<div/>' }
 async function mountWithRouter(comp, path = '/rooms', stubs = {}) {
@@ -44,6 +54,8 @@ async function mountWithRouter(comp, path = '/rooms', stubs = {}) {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: Dummy }, { path: '/stats', component: Dummy },
+      { path: '/review', redirect: '/stats' }, { path: '/companion', redirect: '/rooms' },
+      { path: '/focus', component: Dummy },
       { path: '/rooms', component: Dummy }, { path: '/rooms/:id', component: Dummy },
       { path: '/group', component: Dummy }, { path: '/me', component: Dummy },
       { path: '/me/:id', component: Dummy }, { path: '/ai', component: Dummy },
@@ -64,43 +76,55 @@ beforeEach(() => {
   vi.clearAllMocks()
   authState.isVip = false
   authState.isAdmin = false
+  authState.user = { id: 1, nickname: '我' }
   apiState.postList.mockResolvedValue([])
   apiState.resourceList.mockResolvedValue([])
   apiState.resourceMine.mockResolvedValue([])
+  apiState.postCache.mockResolvedValue([])
+  apiState.favoriteRows.mockResolvedValue([])
+  apiState.pullMirrors.mockResolvedValue(undefined)
+  apiState.cacheGet.mockResolvedValue(undefined)
+  apiState.cachePut.mockResolvedValue(undefined)
 })
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; router = undefined })
+
+function pendingResponse() {
+  let resolve
+  const promise = new Promise(done => { resolve = done })
+  return { promise, resolve }
+}
+
+function clickButton(text) {
+  return wrapper.findAll('button').find(button => button.text() === text).trigger('click')
+}
 
 it('路由：/group 重定向到 /rooms，/room 与 /rooms 标题都是“一起学”', () => {
   const group = routes.find((r) => r.path === '/group')
   expect(group).toBeDefined()
   expect(group.redirect).toBe('/rooms')
   expect(group.component).toBeUndefined()
+  const companion = routes.find((r) => r.path === '/companion')
+  expect(companion.redirect).toBe('/rooms')
   for (const path of ['/room', '/rooms', '/rooms/:id']) {
-    const r = routes.find((x) => x.path === path)
+    const r = companion.children.find((x) => x.path === path)
     expect(r?.meta?.title).toBe('一起学')
   }
   expect(routes.find((r) => r.path === '/group/admission').redirect).toBe('/rooms')
 })
 
-it('底部 TabBar：只有一个“一起学”入口指向 /rooms，不再有“自习室/小组学习”', async () => {
+it('移动底栏保留五个入口，将专注放在中央并由伴学进入自习室', async () => {
   ;({ wrapper, router } = await mountWithRouter(TabBar))
-  const text = wrapper.text()
-  expect(text).toContain('一起学')
-  expect(text).not.toContain('自习室')
-  expect(text).not.toContain('小组学习')
-  const links = wrapper.findAll('a').filter((a) => a.text().includes('一起学'))
-  expect(links).toHaveLength(1)
-  expect(links[0].attributes('href')).toBe('/rooms')
+  const links = wrapper.findAll('a')
+  expect(links.map(link => link.text())).toEqual(['今日', '复盘', '专注', '伴学', '我的'])
+  expect(links[2].attributes('href')).toBe('/focus')
+  expect(links[2].find('.tab-fab').exists()).toBe(true)
+  expect(links[3].attributes('href')).toBe('/companion')
 })
 
-it('桌面导航：只有一个“一起学”入口，不再有“小组学习”', async () => {
+it('桌面导航将房间、动态和资料归到统一的伴学入口', async () => {
   ;({ wrapper, router } = await mountWithRouter(DesktopNav))
-  const text = wrapper.text()
-  expect(text).toContain('一起学')
-  expect(text).not.toContain('自习室')
-  expect(text).not.toContain('小组学习')
-  expect(wrapper.findAll('a[href="/group"]')).toHaveLength(0)
-  expect(wrapper.findAll('a[href="/rooms"]')).toHaveLength(1)
+  expect(wrapper.findAll('nav a').map(link => link.text())).toEqual(['今日', '专注', '复盘与计划', '伴学与资料', 'AI 助教', '我的'])
+  expect(wrapper.get('a[href="/companion"]').text()).toBe('伴学与资料')
 })
 
 it('我的页：设置分类叫“一起学”，不再叫“小组与自习室”', async () => {
@@ -146,4 +170,78 @@ it('资料空态：VIP 点“发布第一份资料”直接进发布页；收藏
   await back.trigger('click')
   for (let i = 0; i < 5; i++) await flushPromises()
   expect(wrapper.text()).toContain('发布第一份资料')
+})
+
+it('资料切换筛选后，迟到的旧列表不能覆盖当前筛选结果', async () => {
+  const previous = pendingResponse()
+  apiState.resourceList.mockReturnValueOnce(previous.promise)
+    .mockResolvedValueOnce([{ id: 2, title: '当前数学资料' }])
+  ;({ wrapper } = await mountWithRouter(ResourcesView, '/resources'))
+  await clickButton('数学')
+  await flushPromises()
+  expect(apiState.resourceList).toHaveBeenLastCalledWith({ category: '数学' })
+  expect(wrapper.text()).toContain('当前数学资料')
+  previous.resolve([{ id: 1, title: '旧的全部资料' }])
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('旧的全部资料')
+  expect(wrapper.text()).toContain('当前数学资料')
+})
+
+it('资料新标签加载失败时清除旧标签结果，并允许重试当前标签', async () => {
+  apiState.resourceList.mockResolvedValueOnce([{ id: 1, title: '旧标签资料' }])
+  apiState.resourceMine.mockRejectedValueOnce(new Error('资料服务暂不可用'))
+    .mockResolvedValueOnce([{ id: 2, title: '本人已发布资料' }])
+  ;({ wrapper } = await mountWithRouter(ResourcesView, '/resources'))
+  expect(wrapper.text()).toContain('旧标签资料')
+  await clickButton('我发布的')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('旧标签资料')
+  expect(wrapper.text()).toContain('资料服务暂不可用')
+  await clickButton('重新加载')
+  await flushPromises()
+  expect(wrapper.text()).toContain('本人已发布资料')
+})
+
+it('离开资料收藏时忽略迟到镜像，同时保留真实离线收藏回退', async () => {
+  const mirror = pendingResponse()
+  apiState.pullMirrors.mockReturnValueOnce(mirror.promise)
+  ;({ wrapper, router } = await mountWithRouter(ResourcesView, '/resources?tab=fav'))
+  await router.push('/rooms')
+  mirror.resolve()
+  await flushPromises()
+  expect(apiState.favoriteRows).not.toHaveBeenCalled()
+  expect(apiState.cachePut).not.toHaveBeenCalled()
+  wrapper.unmount()
+
+  apiState.pullMirrors.mockRejectedValueOnce(new Error('offline'))
+  apiState.cacheGet.mockResolvedValueOnce({ value: [{ id: 3, title: '离线收藏' }] })
+  ;({ wrapper } = await mountWithRouter(ResourcesView, '/resources?tab=fav'))
+  expect(wrapper.text()).toContain('离线收藏')
+})
+
+it('切换到我的动态后，迟到的公共动态不会出现在当前标签', async () => {
+  const previous = pendingResponse()
+  apiState.postList.mockReturnValueOnce(previous.promise)
+  apiState.postCache.mockResolvedValueOnce([{ id: 2, content: '我的动态结果' }])
+  ;({ wrapper } = await mountWithRouter(PostsView, '/posts', { BlobImage: true }))
+  await clickButton('我的帖子')
+  await flushPromises()
+  expect(wrapper.text()).toContain('我的动态结果')
+  previous.resolve([{ id: 1, content: '过期公共动态' }])
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('过期公共动态')
+  expect(wrapper.text()).toContain('我的动态结果')
+})
+
+it('动态账号切换时，不接收旧账号请求的结果', async () => {
+  const previous = pendingResponse()
+  apiState.postList.mockReturnValueOnce(previous.promise)
+    .mockResolvedValueOnce([{ id: 2, content: '当前账号结果' }])
+  ;({ wrapper } = await mountWithRouter(PostsView, '/posts', { BlobImage: true }))
+  useAuthStore().user = { id: 2 }
+  await flushPromises()
+  expect(wrapper.text()).toContain('当前账号结果')
+  previous.resolve([{ id: 1, content: '旧账号结果' }])
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('旧账号结果')
 })

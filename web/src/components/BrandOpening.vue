@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
 .dust.gold { background: var(--brand-accent); }
 .dust.blurred { filter: blur(.6px); }
 .campus-line { position: absolute; bottom: max(8px,env(safe-area-inset-bottom)); width: 100%; height: clamp(60px,18svh,180px); z-index: -1; color: #200205; stroke: #d6b366; fill: currentColor; stroke-width: .6; opacity: .13; pointer-events: none; }
-.opening-skip { position: absolute; top: max(18px,env(safe-area-inset-top)); right: max(22px,env(safe-area-inset-right)); display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 7px 15px; border: 1px solid #d6b36638; border-radius: 24px; background: #30060940; color: #f3ebddc9; font-size: 14px; font-weight: 400; cursor: pointer; transition: background .2s ease; }
+.opening-skip { position: absolute; top: max(18px,env(safe-area-inset-top)); right: max(22px,env(safe-area-inset-right)); display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 7px 15px; border: 1px solid #a5b4fc59; border-radius: 24px; background: #1e1b4b40; color: #f3f0ffd9; font-size: 14px; font-weight: 400; cursor: pointer; transition: background .2s ease; }
 .opening-skip:hover { background: #d6b36614; border-color: #d6b36670; }
 .opening-skip:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 4px; }
 .opening-content { width: 100%; max-width: 800px; min-width: 0; text-align: center; transform: translateY(-4svh); }

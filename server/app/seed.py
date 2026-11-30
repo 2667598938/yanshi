@@ -41,25 +41,24 @@ def seed(db, settings: Settings, echo=print):
                 OfficialEvent(title=title, event_date=date, year=year, sort_order=order)
             )
 
-    # 内置七校（基础信息；校徽/风景图用前端内置素材，复试线等半自动信息留空）
-    builtin_schools = [
-        ("tsinghua", "清华大学", "清华", 1),
-        ("pku", "北京大学", "北大", 2),
-        ("nju", "南京大学", "南大", 3),
-        ("fudan", "复旦大学", "复旦", 4),
-        ("sjtu", "上海交通大学", "上交", 5),
-        ("ustc", "中国科学技术大学", "中科大", 6),
-        ("zju", "浙江大学", "浙大", 7),
-    ]
-    for key, name, short, order in builtin_schools:
-        if not db.scalar(
-            select(School.id).where(School.key == key, School.owner_id.is_(None))
-        ):
+    # 内置十二校（集中配置表见 builtin_schools.py；只补缺失的全局行，
+    # 已有行只同步 assets_pending 标记，不动名称/简称等已存数据）
+    from .builtin_schools import BUILTIN_SCHOOLS
+
+    for item in BUILTIN_SCHOOLS:
+        row = db.scalar(
+            select(School).where(School.key == item["key"], School.owner_id.is_(None))
+        )
+        if row is None:
             db.add(
                 School(
-                    key=key, name=name, short=short, is_builtin=True, sort_order=order
+                    key=item["key"], name=item["name"], short=item["short"],
+                    is_builtin=True, sort_order=item["sort_order"],
+                    assets_pending=item["assets_pending"],
                 )
             )
+        elif bool(row.assets_pending) != bool(item["assets_pending"]):
+            row.assets_pending = item["assets_pending"]
 
     admin = db.scalar(select(User).where(User.email == settings.admin_email))
     if not admin:

@@ -51,6 +51,38 @@ def test_invalid_bullet_text_rejects_atomically(client, text):
         assert db.scalar(select(LearningRecord).where(LearningRecord.id == "invalid-task")) is None
 
 
+def test_older_preferences_update_preserves_major_track(client):
+    h = headers(client)
+    initial = preferences("")
+    initial["record"]["value"]["majorTrack"] = "econ"
+    result = send(client, h, uuid.uuid4().hex, [initial])
+    assert result.status_code == 200, result.text
+
+    legacy = preferences("从旧版保存的寄语")
+    legacy["expectedRevision"] = 1
+    result = send(client, h, uuid.uuid4().hex, [legacy])
+    assert result.status_code == 200, result.text
+    pulled = client.get("/api/v1/sync/records", headers=h).json()["data"]["records"]
+    saved = next(row for row in pulled if row["id"] == "learning-settings")
+    assert saved["record"]["value"]["majorTrack"] == "econ"
+    assert saved["record"]["value"]["bulletText"] == "从旧版保存的寄语"
+
+    reset = preferences("")
+    reset["expectedRevision"] = saved["revision"]
+    reset["record"]["value"]["majorTrack"] = "general"
+    result = send(client, h, uuid.uuid4().hex, [reset])
+    assert result.status_code == 200, result.text
+    assert result.json()["data"]["changed"][0]["record"]["value"]["majorTrack"] == "general"
+
+
+def test_invalid_major_track_is_rejected(client):
+    h = headers(client)
+    change = preferences("")
+    change["record"]["value"]["majorTrack"] = "unknown"
+    result = send(client, h, uuid.uuid4().hex, [change])
+    assert result.status_code == 400, result.text
+
+
 def test_personal_bullet_never_shared_with_group_or_other_sync_accounts(client):
     from app.tests.test_room import register_friend
 

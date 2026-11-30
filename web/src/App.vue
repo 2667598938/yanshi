@@ -126,7 +126,7 @@ watch(
     <SessionIssues v-if="isLearner" />
     <CommunityIssues v-if="isLearner" />
     <main id="main-content" class="app-main" :class="{ 'no-tab': route.meta.hideTabbar }" :data-view="route.path.split('/')[1] || 'home'" :data-page="route.name" tabindex="-1">
-      <router-view v-if="mayRenderRoute" :key="route.path" />
+      <router-view v-if="mayRenderRoute" :key="route.meta.workspace || route.path" />
       <SiteFooter v-if="mayRenderRoute" />
     </main>
     <TabBar v-if="mayRenderRoute && !auth.isSuperAdmin && !route.meta.hideTabbar" />

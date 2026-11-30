@@ -9,6 +9,7 @@ import { SCHOOL_MAP } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
 import { useAppStore } from '../stores/app'
 import { schoolApi, attachmentApi } from '../api'
+import { localAccountScope } from '../db'
 import { useToast } from '../composables/useToast'
 import { diffDayKeys, dayKey } from '../utils/date'
 
@@ -34,32 +35,33 @@ async function uploadDreamImages(event) {
   const files = Array.from(event?.target?.files || [])
   if (event?.target) event.target.value = ''
   if (!files.length || uploading.value) return
-  if (!dreamKey.value || !dreamSchoolRow.value) {
+  const key = dreamKey.value
+  if (!key || !dreamSchoolRow.value) {
     toast('先选定梦校，再上传它的校园图')
     return
   }
-  const row = catalog.rows.find((r) => r.key === dreamKey.value)
-  if (!row) {
+  if (!catalog.rows.some((row) => row.key === key)) {
     toast('先在“管理我的梦校”里添加这所学校')
     return
   }
+  const scope = localAccountScope()
+  const owner = auth.user?.id
+  const isCurrent = () => scope.isCurrent() && auth.user?.id === owner
   uploading.value = true
   try {
     const newKeys = []
     for (const file of files) {
       const result = await attachmentApi.uploadImage(file, 'school')
+      if (!isCurrent()) return
       if (result?.key) newKeys.push(result.key)
     }
     if (!newKeys.length) throw new Error('图片上传失败，请重试')
-    await schoolApi.update(dreamKey.value, {
-      name: row.name, short: row.short, logo_key: row.logo_key,
-      album_keys: [...(row.album_keys || []), ...newKeys],
-      info: row.info, sort_order: Number(row.sort_order || 0),
-    })
-    await catalog.load(true)
-    toast(`已上传 ${newKeys.length} 张，已显示在梦校墙上`)
+    const updated = await schoolApi.appendAlbum(key, newKeys)
+    if (!isCurrent()) return
+    await catalog.updateCatalog(catalog.rows.map((row) => row.key === key ? updated : row), scope)
+    if (alive && isCurrent()) toast(`已上传 ${newKeys.length} 张，已显示在梦校墙上`)
   } catch (e) {
-    toast(e.message || '上传失败，请重试')
+    if (alive && isCurrent()) toast(e.message || '上传失败，请重试')
   } finally {
     uploading.value = false
   }
@@ -107,7 +109,7 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
     <div class="page">
       <div class="wall-hero">
         <div class="wh-title">把想去的地方，贴在每天看得见的地方</div>
-        <div class="wh-sub">我的梦校清单 · 可新增、删除与排序</div>
+        <div class="wh-sub">已内置 12 所高校（含南理工、齐大、中南、东南、北航），支持自定义新增</div>
         <div class="wh-countdown">考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天 · {{examDate}}</div>
         <div class="wh-meta">{{ schools.length }} 所院校 · 当前 {{ dreamSchoolRow?.name || '未选定' }}</div>
         <SchoolBullets class="hero-bullets" />
@@ -141,6 +143,7 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
         >
           <BlobImage class="sc-view" :src="s.view" :alt="s.name" />
           <span v-if="s.key === dreamKey" class="dream-badge">我的梦校</span>
+          <span v-if="s.assetsPending" class="pending-badge" title="该校校园风景照尚未补齐，当前为纹章占位图">照片待补</span>
           <div class="sc-body">
             <BlobImage class="sc-logo" :src="s.logo" :alt="s.name" />
             <div class="sc-main">
@@ -197,6 +200,7 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
 .empty-title { font-size: 16px; font-weight: 800; }
 .empty-sub { margin: 7px 0 14px; font-size: 14px; line-height: 1.7; color: var(--sub); }
 .dream-badge { position: absolute; top: 8px; right: 8px; z-index: 1; background: var(--accent, #f0a830); color: #3a2700; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 8px; }
+.pending-badge { position: absolute; top: 8px; left: 8px; z-index: 1; background: rgba(30, 27, 75, 0.72); color: rgba(255, 255, 255, 0.9); font-size: 11px; font-weight: 700; border: 1px dashed rgba(255, 255, 255, 0.6); border-radius: 999px; padding: 3px 8px; }
 .school-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
 .school-card.is-dream { grid-column: 1 / -1; order: -1; }
 .school-card { position: relative; border: none; padding: 0; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: var(--shadow-soft); cursor: pointer; text-align: left; }

@@ -21,12 +21,12 @@ export const useSubjectsStore = defineStore('subjects', {
       this.list = rows
       this.loaded = true
     },
-    async add({ name, color, icon }) {
+    async add({ id = uid('sub_'), name, color, icon }) {
       const scope = localAccountScope()
       const orders = this.list.map((x) => x.order)
       const order = orders.length ? Math.max(...orders) + 1 : 0
       const item = {
-        id: uid('sub_'),
+        id,
         name: (name || '').trim() || '新科目',
         color,
         icon,

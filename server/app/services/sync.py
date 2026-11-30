@@ -206,6 +206,8 @@ def _validate_record(record_id: str, record):
                 ).items()
                 if v is not None and k not in {"privacy_mode", "is_private_mode"}
             }
+            if record["type"] == "preferences" and "majorTrack" not in parsed.model_fields_set:
+                record["value"].pop("majorTrack")
         except ValidationError:
             raise ApiError(400, 40004, "个人设置内容无效") from None
     return record["type"]
@@ -303,9 +305,14 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                             setattr(user, key, value)
                     # 类型不可变
                     if old and not old.deleted:
-                        old_type = json.loads(old.body).get("type")
-                        if old_type != record_type:
+                        old_record = json.loads(old.body)
+                        if old_record.get("type") != record_type:
                             raise ApiError(400, 40003, "不能修改记录类型")
+                        if record_type == "preferences" and "majorTrack" not in record["value"]:
+                            # Older clients replace preferences without sending a major track.
+                            previous_track = (old_record.get("value") or {}).get("majorTrack")
+                            if previous_track is not None:
+                                record["value"]["majorTrack"] = previous_track
                     body_text = json.dumps(
                         record, ensure_ascii=False, separators=(",", ":")
                     )

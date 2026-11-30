@@ -1,6 +1,6 @@
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { schoolApi, attachmentApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import { useToast } from '../composables/useToast'
@@ -17,6 +17,7 @@ import {
 } from 'lucide-vue-next'
 
 const router = useRouter()
+const route = useRoute()
 const { toast } = useToast()
 const profile = useProfileStore()
 const auth = useAuthStore()
@@ -33,6 +34,7 @@ const advancedOpen = ref(false)
 const homeOpen = ref(typeof window === 'undefined' || window.innerWidth >= 960)
 const baseline = ref('')
 const dreamBaseline = ref(false)
+let alive = true
 const themePresets = ['#0e419c', '#7c3aed', '#a3262e', '#16407f', '#0058a8', '#0f766e', '#b45309', '#475569']
 
 const blankForm = () => ({
@@ -52,6 +54,12 @@ const previewBadge = computed(() => currentTarget.value === form.value.key && se
 const canSave = computed(() => !!form.value.name?.trim() && !busy.value)
 const isDirty = computed(() => JSON.stringify(form.value) !== baseline.value || setAsDream.value !== dreamBaseline.value)
 function onNameInput() { if (!form.value.short && form.value.name) form.value.short = form.value.name }
+
+function operationAccount() {
+  const scope = localAccountScope()
+  const owner = auth.user?.id
+  return { scope, isCurrent: () => scope.isCurrent() && auth.user?.id === owner }
+}
 
 function defaultsFor(row) {
   const local = SCHOOL_MAP[row.key] || {}
@@ -107,16 +115,19 @@ async function upload(event, logo = false) {
   const files = Array.from(event.target.files || [])
   event.target.value = ''
   if (!files.length || busy.value) return
+  const { isCurrent } = operationAccount()
+  const draft = form.value
   busy.value = true
   try {
     for (const file of (logo ? files.slice(0, 1) : files)) {
       const result = await attachmentApi.uploadImage(file, 'school')
-      if (logo) form.value.logo_key = result.key
-      else form.value.album_keys.push(result.key)
+      if (!alive || !isCurrent() || draft !== form.value) return
+      if (logo) draft.logo_key = result.key
+      else draft.album_keys.push(result.key)
     }
     toast(logo ? '校徽已上传，保存后生效' : `已上传 ${files.length} 张校园图，保存后生效`)
   } catch (error) {
-    toast(error.message || '图片上传失败')
+    if (alive && isCurrent()) toast(error.message || '图片上传失败')
   } finally {
     busy.value = false
   }
@@ -124,56 +135,73 @@ async function upload(event, logo = false) {
 async function save() {
   if (!form.value.name?.trim()) { toast('请填写院校名称'); return }
   if (busy.value) return
+  const { scope, isCurrent } = operationAccount()
+  const key = selected.value
+  const draft = form.value
+  const wantedDream = setAsDream.value
+  const wasDream = currentTarget.value === key
   busy.value = true
   try {
     const body = {
-      name: form.value.name.trim(),
-      short: (form.value.short || form.value.name).trim(),
-      logo_key: form.value.logo_key || '',
-      album_keys: [...form.value.album_keys],
-      info: { ...form.value.info },
-      sort_order: Number(form.value.sort_order || 0),
+      name: draft.name.trim(),
+      short: (draft.short || draft.name).trim(),
+      logo_key: draft.logo_key || '',
+      album_keys: [...draft.album_keys],
+      info: { ...draft.info },
+      sort_order: Number(draft.sort_order || 0),
     }
-    const row = selected.value
-      ? await schoolApi.update(selected.value, body)
-      : await schoolApi.create({ ...body, key: form.value.key.trim() || uid('school-') })
-    const scope = localAccountScope()
+    const row = key
+      ? await schoolApi.update(key, { ...body, expected_updated_at: draft.updated_at })
+      : await schoolApi.create({ ...body, key: draft.key.trim() || uid('school-') })
+    if (!isCurrent()) return
     const next = [...rows.value.filter((item) => item.key !== row.key), row]
       .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
     await catalog.updateCatalog(next, scope)
-    const wantedDream = setAsDream.value
+    if (!isCurrent()) return
     if (wantedDream) {
       await profile.save({ target_school: row.key })
+      if (!isCurrent()) return
       app.setDreamSchool(row.key)
-    } else if (currentTarget.value === row.key) {
+    } else if (wasDream && currentTarget.value === row.key) {
       await profile.save({ target_school: '' })
+      if (!isCurrent()) return
       app.setDreamSchool('')
     }
-    choose(row.key)
-    toast(wantedDream ? '已保存，并设为首页梦校' : '院校已保存')
+    if (alive) {
+      choose(row.key)
+      toast(wantedDream ? '已保存，并设为首页梦校' : '院校已保存')
+    }
   } catch (error) {
-    toast(error.message || '保存失败，请重试')
+    if (isCurrent() && error.status === 409 && error.code === 40902) await catalog.load(true)
+    if (alive && isCurrent()) toast(error.message || '保存失败，请重试')
   } finally {
     busy.value = false
   }
 }
 async function removeSchool() {
-  if (!selected.value) return
+  const key = selected.value
+  if (!key || busy.value) return
+  const { scope, isCurrent } = operationAccount()
   if (!(await askConfirm('删除这所院校？删除后，首页与梦校墙将不再展示它。'))) return
+  if (!alive || !isCurrent() || selected.value !== key || busy.value) return
   busy.value = true
   try {
-    const key = selected.value
     const wasDream = currentTarget.value === key
     await schoolApi.remove(key)
-    await catalog.updateCatalog(rows.value.filter((row) => row.key !== key), localAccountScope())
-    if (wasDream) {
+    if (!isCurrent()) return
+    await catalog.updateCatalog(rows.value.filter((row) => row.key !== key), scope)
+    if (!isCurrent()) return
+    if (wasDream && currentTarget.value === key) {
       await profile.save({ target_school: '' })
+      if (!isCurrent()) return
       app.setDreamSchool('')
     }
-    choose(rows.value[0]?.key || '')
-    toast('院校已删除')
+    if (alive) {
+      choose(rows.value[0]?.key || '')
+      toast('院校已删除')
+    }
   } catch (error) {
-    toast(error.message || '删除失败')
+    if (alive && isCurrent()) toast(error.message || '删除失败')
   } finally {
     busy.value = false
   }
@@ -184,11 +212,15 @@ async function research() {
   router.push('/ai')
 }
 onMounted(async () => {
+  const { isCurrent } = operationAccount()
   await catalog.load(true)
+  if (!alive || !isCurrent()) return
   const target = auth.user?.target_school
-  choose(rows.value.find((row) => row.key === target)?.key || rows.value[0]?.key || '')
+  if (route.query.new === '1') startNew()
+  else choose(rows.value.find((row) => row.key === target)?.key || rows.value[0]?.key || '')
   busy.value = false
 })
+onBeforeUnmount(() => { alive = false })
 </script>
 
 <template>
@@ -211,6 +243,7 @@ onMounted(async () => {
       :key="row.key"
       type="button"
       class="school-tab"
+      :disabled="busy"
       :class="{ active: selected === row.key, target: currentTarget === row.key }"
       @click="choose(row.key)"
     >

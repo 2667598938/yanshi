@@ -16,20 +16,30 @@ from sqlalchemy import select
 
 from app.config import Settings
 from app.models import LearningRecord, User
-from app.services import ai_agent
+from app.schemas import session as session_schema
+from app.services import ai_agent, ai_context, ai_usage
+from app.services.session_records import refresh_facts
 from app.tests.conftest import login
 from app.tests.test_ai import friend, fake_ark  # noqa: F401  (复用 VIP + BYOK 的 friend fixture)
 from app.tests.test_ai_tools_p3a import fake_model_step, save_key, tool_call
 
 CN = timezone(timedelta(hours=8))
+STUDY_NOW = datetime(2026, 11, 30, 12, tzinfo=CN)
+
+
+@pytest.fixture(autouse=True)
+def fixed_study_clock(monkeypatch):
+    now_utc = STUDY_NOW.astimezone(timezone.utc).replace(tzinfo=None)
+    for module in (ai_agent, ai_context, ai_usage, session_schema):
+        monkeypatch.setattr(module, 'utcnow', lambda: now_utc)
 
 
 def beijing_today():
-    return datetime.now(CN).date()
+    return STUDY_NOW.date()
 
 
 def now_ms():
-    return int(datetime.now(timezone.utc).timestamp() * 1000)
+    return int(STUDY_NOW.timestamp() * 1000)
 
 
 def friend_id(client):
@@ -146,6 +156,47 @@ def test_learning_summary_reuses_same_today_breakdown(client, friend):
     assert result['today']['subject_seconds'] == {'math': 1800, 'english': 900}
     assert result['today']['tasks'] == {'total': 3, 'completed': 2, 'pending': 1}
     assert result['today']['mistakes'] == {'due': 2, 'reviewed_today': 1, 'unmastered': 4}
+
+
+def test_summaries_exclude_conflicted_and_invalid_sessions(client, friend):
+    uid = friend_id(client)
+    seed_today(client, uid)
+    now = now_ms()
+    session = {'type': 'session', 'mode': 'timer', 'status': 'done', 'plannedMin': 15,
+               'subjectId': 'politics', 'actualSec': 900, 'date': beijing_today().isoformat()}
+    extra = [
+        {**session, 'id': 'overlap-a', 'startedAt': now - 900_000, 'endedAt': now},
+        {**session, 'id': 'overlap-b', 'startedAt': now - 600_000, 'endedAt': now},
+        {**session, 'id': 'invalid-legacy'},
+    ]
+
+    with client.app.state.session_factory() as db:
+        db.add_all(LearningRecord(user_id=uid, id=row['id'], body=json.dumps(row)) for row in extra)
+        refresh_facts(db, uid)
+        db.commit()
+        account = ai_context.account_context(db, uid)
+        week = ai_agent.learning_summary(db, uid, 7)
+
+    today = today_summary_via_tool(client, uid)
+    assert account['session_issues']['excluded'] == 3
+    assert today['focus_seconds'] == account['today_focus_seconds'] == 2700
+    assert today['subject_seconds'] == {'math': 1800, 'english': 900}
+    assert today['sessions'] == 2
+    assert week['focus_seconds'] == 3300
+    assert week['sessions'] == 3
+
+
+def test_today_summary_counts_the_review_that_mastered_a_mistake(client, friend):
+    uid = friend_id(client)
+    row = {'id': 'm-mastered-today', 'type': 'mistake', 'mastered': 1, 'nextReviewAt': None,
+           'history': [{'date': beijing_today().isoformat(), 'at': now_ms() - 1000}]}
+    with client.app.state.session_factory() as db:
+        db.add(LearningRecord(user_id=uid, id=row['id'], body=json.dumps(row)))
+        db.commit()
+
+    assert today_summary_via_tool(client, uid)['mistakes'] == {
+        'due': 0, 'reviewed_today': 1, 'unmastered': 0,
+    }
 
 
 def test_today_summary_empty_day_reports_zeros(client, friend):

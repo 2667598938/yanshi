@@ -116,3 +116,15 @@ it('编辑保存修改原记录，保留原图片 key，不可再传新图', asy
   expect(saved.answerImages).toEqual([])
   expect(await db.mistakes.count()).toBe(1)
 })
+
+it('AI 录入错题预填：查询参数只填表单，不保存', async () => {
+  mocks.query = { subjectId: 'math', content: '预填题干', chapter: '第三章', idea: '我的思路', analysis: '解析' }
+  render()
+  await flushPromises()
+  expect(contentInput().element.value).toBe('预填题干')
+  expect(wrapper.get('input[placeholder^="如：极限"]').element.value).toBe('第三章')
+  expect(wrapper.get('textarea[placeholder^="这道题的关键"]').element.value).toBe('我的思路')
+  expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('解析')
+  const { useMistakesStore } = await import('../src/stores/mistakes')
+  expect(useMistakesStore().list).toHaveLength(0)
+})

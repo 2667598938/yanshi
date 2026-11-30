@@ -102,7 +102,7 @@ it('梦校只有一张图时静态展示，不强行轮播', async () => {
   expect(wrapper.get('.hero-bg').attributes('src')).toBe('fu-1')
 })
 
-it('没选梦校时不默认显示别人的学校，先引导选梦校', async () => {
+it('没选梦校时可直接选择并确认，保存到本人资料', async () => {
   setUser({ id: 1, target_school: '', exam_date: '2027-12-25' })
   await render()
 
@@ -112,5 +112,11 @@ it('没选梦校时不默认显示别人的学校，先引导选梦校', async (
   expect(wrapper.find('.hero-bg').exists()).toBe(false)
 
   await wrapper.get('.pick-dream-btn').trigger('click')
-  expect(mocks.push).toHaveBeenCalledWith('/dream-wall')
+  await wrapper.get('select').setValue('tsinghua')
+  expect(mocks.save).not.toHaveBeenCalled()
+  mocks.save.mockImplementationOnce(async (patch) => Object.assign(useAuthStore().user, patch))
+  await wrapper.get('.hero-dream-picker').trigger('submit')
+  await flushPromises()
+  expect(mocks.save).toHaveBeenCalledWith({ target_school: 'tsinghua' })
+  expect(wrapper.get('.hero-bg').attributes('src')).toBe('ts-1')
 })

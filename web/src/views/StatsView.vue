@@ -19,7 +19,7 @@ import {
   fmtMinutes, todayKey, addDaysKey, diffDayKeys, mdLabel,
 } from '../utils/date'
 import {
-  filterSessions, sumMin, weeklySeries, subjectBreakdown,
+  filterSessions, sumMin, dailySeries, weeklySeries, subjectBreakdown,
   buildYearWeeks, buildMonthWeeks, buildWeekDays, monthLabels,
   daySubjectDetail, firstDate, weekStartKey,
   periodBounds, contentBreakdown, STATS_GLOSSARY,
@@ -68,6 +68,9 @@ const weekRate = computed(() =>
   Math.min(100, Math.round((weekMin.value / weekGoal.value) * 100)))
 const weekTaskRate = computed(() => tasks.rangeRate(thisMonday.value, today.value))
 const weekMistakes = computed(() => mistakes.countByDateRange(thisMonday.value, today.value))
+const masteredMistakes = computed(() => mistakes.list.filter(mistake => mistake.mastered).length)
+const lastSevenDays = computed(() => dailySeries(rows.value, addDaysKey(today.value, -6), today.value))
+const dailyMax = computed(() => Math.max(1, ...lastSevenDays.value.map(day => day.min)))
 
 // ===== 科目占比 =====
 const breakdown = computed(() =>
@@ -100,7 +103,7 @@ const trendSub = ref('')
 const trendRows = computed(() =>
   filterSessions(rows.value, { subjectId: trendSub.value || undefined }))
 const trend = computed(() =>
-  weeklySeries(trendRows.value, 12).map((w) => ({
+  weeklySeries(trendRows.value, 12, today.value).map((w) => ({
     ...w,
     label: mdLabel(w.weekStart),
   }))
@@ -108,7 +111,7 @@ const trend = computed(() =>
 const trendMax = computed(() => Math.max(60, ...trend.value.map((x) => x.min)))
 
 // ===== 热力图 =====
-const view = ref('month')
+const view = ref('recent')
 const heatSub = ref('')
 const now = new Date(today.value + 'T00:00:00')
 const yCursor = ref(now.getFullYear())
@@ -128,9 +131,16 @@ const heatMinMap = computed(() => {
   })
   return map
 })
-const yearWeeks = computed(() =>
-  view.value === 'year' ? buildYearWeeks(yCursor.value, heatMinMap.value) : [])
-const yearLabs = computed(() => monthLabels(yearWeeks.value))
+const recentStart = computed(() => addDaysKey(thisMonday.value, -13 * 7))
+const heatColumns = computed(() => {
+  if (view.value === 'year') return buildYearWeeks(yCursor.value, heatMinMap.value)
+  if (view.value !== 'recent') return []
+  return Array.from({ length: 14 }, (_, index) =>
+    buildWeekDays(addDaysKey(recentStart.value, index * 7), heatMinMap.value, today.value)
+      .map(day => ({ ...day, inYear: true })),
+  )
+})
+const heatMonthLabels = computed(() => monthLabels(heatColumns.value))
 const monthWeeks = computed(() =>
   view.value === 'month'
     ? buildMonthWeeks(mCursor.value.year, mCursor.value.month, heatMinMap.value)
@@ -139,6 +149,7 @@ const weekDays = computed(() =>
   view.value === 'week' ? buildWeekDays(wCursor.value, heatMinMap.value) : [])
 
 const cursorLabel = computed(() => {
+  if (view.value === 'recent') return `${mdLabel(recentStart.value)} – ${mdLabel(today.value)}`
   if (view.value === 'year') return yCursor.value + '年'
   if (view.value === 'month') return mCursor.value.year + '年' + (mCursor.value.month + 1) + '月'
   const end = addDaysKey(wCursor.value, 6)
@@ -259,10 +270,13 @@ function exportCsv() {
     <div class="page stats-layout">
       <nav class="mobile-section-nav" aria-label="统计页快速定位">
         <a href="#stats-overview">概览</a>
-        <a href="#stats-goal">目标</a>
-        <a href="#stats-heatmap">热力</a>
-        <a href="#stats-content">内容</a>
-        <a href="#stats-trend">趋势</a>
+        <template v-if="!isEmpty">
+          <a href="#stats-goal">目标</a>
+          <a href="#stats-daily">近 7 天</a>
+          <a href="#stats-heatmap">热力</a>
+          <a href="#stats-content">内容</a>
+          <a href="#stats-trend">趋势</a>
+        </template>
         <a href="#stats-glossary">口径</a>
       </nav>
       <p v-if="invalidSessions.length" class="card invalid-sessions-note">有 {{ invalidSessions.length }} 条计时记录（共 {{ fmtMinutes(invalidMin) }}）因冲突或校验问题暂不计入统计。请联网后通过计时冲突提示处理，处理后重新计入。</p>
@@ -300,6 +314,24 @@ function exportCsv() {
           <p v-else class="content-empty">{{ periodLabel }}还没有专注记录</p>
         </div>
       </details>
+      <div id="stats-overview" class="triad">
+        <div class="tri-card">
+          <Clock3 :size="17" class="tri-ic t1" />
+          <div class="tri-num tnum">{{ fmtMinutes(weekMin) }}</div>
+          <div class="tri-cap">本周时长</div>
+        </div>
+        <router-link to="/tasks" class="tri-card">
+          <ListChecks :size="17" class="tri-ic t2" />
+          <div class="tri-num tnum">{{ weekTaskRate === null ? '—' : weekTaskRate + '%' }}</div>
+          <div class="tri-cap">任务完成</div>
+        </router-link>
+        <router-link to="/mistakes" class="tri-card">
+          <NotebookPen :size="17" class="tri-ic t3" />
+          <div class="tri-num tnum">{{ masteredMistakes }} / {{ mistakes.list.length }}</div>
+          <div class="tri-cap">错题已掌握 · 总数</div>
+          <div v-if="weekMistakes" class="tri-cap">本周新增 {{ weekMistakes }} 道</div>
+        </router-link>
+      </div>
       <!-- 空态 -->
       <div v-if="isEmpty" class="card empty-block">
         <TimerIcon :size="40" :stroke-width="1.5" class="empty-ic" />
@@ -312,7 +344,7 @@ function exportCsv() {
 
       <template v-else>
         <!-- 核心指标 -->
-        <div id="stats-overview" class="card overview">
+        <div class="card overview">
           <div class="ov-item">
             <div class="ov-ic c1"><Clock3 :size="16" /></div>
             <div class="ov-num tnum">{{ fmtMinutes(timer.totalMin) }}</div>
@@ -353,32 +385,25 @@ function exportCsv() {
           <p class="goal-note">每周目标 = 每日目标 × 7；默认每日 300 分钟，即每周 35 小时。</p>
         </div>
 
-        <!-- 防假努力三合一 -->
-        <div class="triad">
-          <div class="tri-card">
-            <Clock3 :size="17" class="tri-ic t1" />
-            <div class="tri-num tnum">{{ fmtMinutes(weekMin) }}</div>
-            <div class="tri-cap">本周时长</div>
-          </div>
-          <div class="tri-card" @click="router.push('/tasks')">
-            <ListChecks :size="17" class="tri-ic t2" />
-            <div class="tri-num tnum">{{ weekTaskRate === null ? '—' : weekTaskRate + '%' }}</div>
-            <div class="tri-cap">任务完成</div>
-          </div>
-          <div class="tri-card" @click="router.push('/mistakes')">
-            <NotebookPen :size="17" class="tri-ic t3" />
-            <div class="tri-num tnum">{{ weekMistakes }}</div>
-            <div class="tri-cap">本周错题</div>
-          </div>
-        </div>
+        <section id="stats-daily" class="card daily-focus">
+          <h2 class="card-title">近 7 天专注</h2>
+          <ol class="daily-focus-list">
+            <li v-for="day in lastSevenDays" :key="day.date">
+              <time :datetime="day.date">{{ mdLabel(day.date) }}</time>
+              <span class="daily-focus-track" aria-hidden="true"><i :style="{ width: `${day.min / dailyMax * 100}%` }"></i></span>
+              <strong>{{ fmtMinutes(day.min) }}</strong>
+            </li>
+          </ol>
+        </section>
 
         <!-- 热力图 -->
         <div id="stats-heatmap" class="card heatmap-card">
           <div class="heat-toolbar">
             <div class="seg">
-              <button :class="{ on: view === 'year' }" @click="view = 'year'">年</button>
-              <button :class="{ on: view === 'month' }" @click="view = 'month'">月</button>
-              <button :class="{ on: view === 'week' }" @click="view = 'week'">周</button>
+              <button :class="{ on: view === 'recent' }" :aria-pressed="view === 'recent'" @click="view = 'recent'">近 14 周</button>
+              <button :class="{ on: view === 'year' }" :aria-pressed="view === 'year'" @click="view = 'year'">年</button>
+              <button :class="{ on: view === 'month' }" :aria-pressed="view === 'month'" @click="view = 'month'">月</button>
+              <button :class="{ on: view === 'week' }" :aria-pressed="view === 'week'" @click="view = 'week'">周</button>
             </div>
             <div class="export-btns">
               <button class="exp" @click="exportPng"><FileImage :size="15" />图片</button>
@@ -405,15 +430,15 @@ function exportCsv() {
           <div ref="heatShotRef" class="heat-shot">
             <div class="shot-title">研时 · 专注热力</div>
             <div class="heat-nav">
-              <button :disabled="!canPrev()" @click="prev"><ChevronLeft :size="16" /></button>
+               <button v-if="view !== 'recent'" aria-label="上一个周期" :disabled="!canPrev()" @click="prev"><ChevronLeft :size="16" /></button>
               <span class="heat-cur tnum">{{ cursorLabel }}</span>
-              <button :disabled="!canNext()" @click="next"><ChevronRight :size="16" /></button>
+               <button v-if="view !== 'recent'" aria-label="下一个周期" :disabled="!canNext()" @click="next"><ChevronRight :size="16" /></button>
             </div>
             <Heatmap
               :view="view"
-              :year-weeks="yearWeeks"
+              :year-weeks="heatColumns"
               :month-weeks="monthWeeks"
-              :month-labs="yearLabs"
+              :month-labs="heatMonthLabels"
               :week-days="weekDays"
               :selected="selected"
               @select="selected = $event"
@@ -765,13 +790,21 @@ function exportCsv() {
   padding: 12px 6px;
   text-align: center;
   box-shadow: var(--shadow-soft);
-  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 100%;
 }
+a.tri-card { cursor: pointer; }
+a.tri-card:hover { background: var(--glass); }
+.daily-focus-list { display: grid; gap: 8px; list-style: none; margin: 12px 0 0; padding: 0; }
+.daily-focus-list li { display: grid; grid-template-columns: 5em minmax(0, 1fr) 6.5em; align-items: center; gap: 8px; font-size: 12px; }
+.daily-focus-list strong { text-align: right; }
+.daily-focus-track { height: 7px; overflow: hidden; border-radius: 8px; background: var(--line); }
+.daily-focus-track i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
 .tri-ic {
   margin: 0 auto 6px;
 }

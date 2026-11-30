@@ -557,6 +557,7 @@ def save_answer(db, convo, result):
         tool_trace=json.dumps(
             {"tools": result.get("tools", []), "sources": result.get("sources", []),
              **({"draft_tasks": result["draft_tasks"]} if result.get("draft_tasks") else {}),
+             **({"draft_focus": result["draft_focus"]} if result.get("draft_focus") else {}),
              **({"interrupted": True, "aborted": bool(result.get("aborted")),
                  "failed": not result.get("aborted")} if result.get("interrupted") else {})},
             ensure_ascii=False,
@@ -577,6 +578,7 @@ def answer_payload(result, body, convo):
         "suggested_tasks": tasks,
         "draft_tasks": tasks if source == "tool" else [],
         "task_source": source,
+        "suggested_focus": result.get("draft_focus") or None,
         "prompt_tokens": result.get("prompt_tokens"),
         "completion_tokens": result.get("completion_tokens"),
         "latency_ms": result.get("latency_ms"),
@@ -678,6 +680,7 @@ async def chat_stream(
                             "tools": agent_result.get("tools", []),
                             "sources": agent_result.get("sources", []),
                             "draft_tasks": agent_result.get("draft_tasks", []),
+                            "draft_focus": agent_result.get("draft_focus"),
                         }
                     else:
                         stream = ai_service.stream_model(

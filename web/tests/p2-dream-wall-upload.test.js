@@ -10,7 +10,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
 }))
 vi.mock('../src/api', () => ({
-  schoolApi: { list: vi.fn(), update: vi.fn() },
+  schoolApi: { list: vi.fn(), appendAlbum: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() },
   inspirationApi: { bullets: vi.fn() },
 }))
@@ -56,8 +56,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-27T12:00:00'))
   db.kv.get.mockResolvedValue(undefined)
   db.kv.put.mockResolvedValue(undefined)
-  schoolApi.list.mockResolvedValueOnce(ROWS).mockResolvedValue(ROWS_AFTER_UPLOAD)
-  schoolApi.update.mockResolvedValue({ ...ROWS[0], album_keys: ['fu-1', 'fu-2', 'new-key'] })
+  schoolApi.list.mockReset().mockResolvedValue(ROWS)
+  schoolApi.appendAlbum.mockReset().mockResolvedValue(ROWS_AFTER_UPLOAD[0])
   attachmentApi.uploadImage.mockResolvedValue({ key: 'new-key' })
   useAuthStore().user = { id: 1, target_school: 'fudan', exam_date: '2026-11-06' }
 })
@@ -79,15 +79,41 @@ describe('P2 梦校墙上传', () => {
     await flushPromises()
     await flushPromises()
     expect(attachmentApi.uploadImage).toHaveBeenCalledWith(file, 'school')
-    expect(schoolApi.update).toHaveBeenCalledWith(
-      'fudan',
-      expect.objectContaining({ album_keys: ['fu-1', 'fu-2', 'new-key'] }),
-    )
-    // 上传后刷新目录：点开梦校相册能看到 3 张图
+    expect(schoolApi.appendAlbum).toHaveBeenCalledWith('fudan', ['new-key'])
+    // 追加接口返回的相册立即可见。
     const card = wrapper.findAll('.school-card').find((c) => c.text().includes('复旦大学'))
     await card.trigger('click')
     await flushPromises()
     expect(wrapper.findAll('.sheet .btn-outline')).toHaveLength(3)
+  })
+
+  it('上传过程中切换梦校，图片仍追加到开始上传时选定的学校', async () => {
+    let finishUpload
+    attachmentApi.uploadImage.mockReturnValueOnce(new Promise((resolve) => { finishUpload = resolve }))
+    await render()
+    const input = wrapper.get('.dream-upload-input')
+    const file = new File(['image'], 'campus.jpg', { type: 'image/jpeg' })
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [file] })
+    await input.trigger('change')
+    useAuthStore().user = { ...useAuthStore().user, target_school: 'tsinghua' }
+    finishUpload({ key: 'new-key' })
+    await flushPromises()
+
+    expect(schoolApi.appendAlbum).toHaveBeenCalledExactlyOnceWith('fudan', ['new-key'])
+  })
+
+  it('换号后迟到的图片响应不会写入另一个账号', async () => {
+    let finishUpload
+    attachmentApi.uploadImage.mockReturnValueOnce(new Promise((resolve) => { finishUpload = resolve }))
+    await render()
+    const input = wrapper.get('.dream-upload-input')
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [new File(['photo'], 'campus.jpg')] })
+    await input.trigger('change')
+    useAuthStore().user = { id: 2, target_school: 'fudan' }
+    finishUpload({ key: 'old-account-photo' })
+    await flushPromises()
+
+    expect(schoolApi.appendAlbum).not.toHaveBeenCalled()
   })
 
   it('没选梦校时墙上没有上传入口，先引导去选梦校', async () => {

@@ -1,46 +1,56 @@
 <script setup>
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Home, BarChart3, Users, User, Timer, Sparkles } from 'lucide-vue-next'
 import { useTimerStore } from '../stores/timer'
 import { useNotificationsStore } from '../stores/notifications'
+import { activeNavigation, mobileLinks } from '../router/navigation'
 
 const route = useRoute()
 const timer = useTimerStore()
 const notifications = useNotificationsStore()
-
-const tabs = [
-  { to: '/', label: '今日', icon: Home },
-  { to: '/stats', label: '统计', icon: BarChart3 },
-  { to: '/rooms', label: '一起学', icon: Users },
-  { to: '/ai', label: 'AI', icon: Sparkles },
-  { to: '/me', label: '我的', icon: User },
-]
-
-function isActive(t) {
-  if (t.to === '/') return route.path === '/'
-  return route.path === t.to || route.path.startsWith(t.to + '/')
-}
+const active = computed(() => activeNavigation(route))
 </script>
 
 <template>
-  <nav class="tabbar">
+  <nav class="tabbar" aria-label="移动端主要功能">
     <router-link
-      v-for="t in tabs"
-      :key="t.to"
-      :to="t.to"
+      v-for="link in mobileLinks"
+      :key="link.id"
+      :to="link.to"
       class="tab-item"
-      :class="{ 'is-active': isActive(t) }"
+      :class="{ 'is-active': active === link.id, 'tab-focus': link.id === 'focus' }"
+      :aria-current="active === link.id ? 'page' : undefined"
     >
-      <component :is="t.icon" :size="21" :stroke-width="2.1" />
-      <span>{{ t.label }}</span>
-      <span v-if="t.to === '/me' && notifications.unread" class="notification-count">{{ notifications.unread > 99 ? '99+' : notifications.unread }}</span>
+      <span v-if="link.id === 'focus'" class="tab-fab">
+        <component :is="link.icon" :size="24" :stroke-width="2.1" />
+        <span v-if="timer.current" class="run-dot" aria-label="当前有专注记录正在计时" />
+      </span>
+      <component v-else :is="link.icon" :size="21" :stroke-width="2.1" />
+      <span :class="{ 'tab-label-hidden': link.id === 'focus' }">{{ link.label }}</span>
+      <span v-if="link.id === 'me' && notifications.unread" class="notification-count" :aria-label="`${notifications.unread} 条未读消息`">{{ notifications.unread > 99 ? '99+' : notifications.unread }}</span>
     </router-link>
   </nav>
 </template>
 
 <style scoped>
-.tab-item { position: relative; }.notification-count { position: absolute; top: 3px; right: 12%; background: var(--tomato); color: #fff; border-radius: 12px; font-size: 12px; padding: 1px 5px; }
-.tab-item.is-active {
-  color: var(--primary);
+.tab-item { position: relative; }
+.tab-item.tab-focus {
+  color: var(--faint);
+  padding-top: 0;
 }
+/* 原型中央专注钮：渐变圆角胶囊（无文字），非上浮圆钮 */
+.tab-item.tab-focus .tab-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: var(--primary-grad);
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(79, 70, 229, 0.28);
+}
+.tab-item.is-active { color: var(--primary); }
+/* 原型中央专注钮无可见文字：视觉隐藏，文本仍在 DOM（测试与无障碍保留） */
+.tab-label-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.notification-count { position: absolute; top: 3px; right: 12%; background: var(--tomato); color: #fff; border-radius: 12px; font-size: 12px; padding: 1px 5px; }
 </style>

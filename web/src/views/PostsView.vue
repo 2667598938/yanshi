@@ -1,6 +1,6 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft, Plus, MessageCircle, ChevronRight, Sparkles, Check,
 } from 'lucide-vue-next'
@@ -9,10 +9,12 @@ import { fmtShort } from '../utils/time'
 import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
 import { useAuthStore } from '../stores/auth'
+import { localAccountScope } from '../db'
 import { pendingPosts, queuePost, cachedPosts, pullCommunityMirrors, SYNCED_EVENT } from '../sync/community'
 import { scheduleSync } from '../sync/engine'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const { toast } = useToast()
 
@@ -20,9 +22,11 @@ const tab = ref('all')
 const rows = ref([])
 const pending = ref([])
 const loading = ref(true)
+const loadError = ref('')
 const showCompose = ref(false)
 const draft = ref('')
 const posting = ref(false)
+let requestId = 0
 
 function fmtTime(v) {
   return fmtShort(v)
@@ -32,22 +36,40 @@ function fmtLocal(ms) {
   return fmtShort(new Date(ms).toISOString())
 }
 
-async function loadPending() {
-  pending.value = await pendingPosts()
-}
-
 async function load() {
-  loading.value = true
-  await loadPending()
+  const id = ++requestId
+  const owner = auth.user?.id
+  const scope = localAccountScope()
+  const path = route.path
+  const selectedTab = tab.value
+  const sameRequest = () => id === requestId && owner === auth.user?.id
+    && path === route.path && selectedTab === tab.value
+  const isCurrent = () => sameRequest() && scope.isCurrent()
+
+  rows.value = []
+  loadError.value = ''
+  loading.value = Boolean(owner)
+  if (!owner) return
+
   try {
-    if (tab.value === 'mine') {
+    const drafts = await pendingPosts()
+    if (!isCurrent()) return
+    pending.value = drafts
+
+    let result
+    if (selectedTab === 'mine') {
       await pullCommunityMirrors().catch(() => {})
-      rows.value = await cachedPosts()
-    } else rows.value = await postApi.list()
+      if (!isCurrent()) return
+      result = await cachedPosts()
+    } else result = await postApi.list()
+    if (isCurrent()) rows.value = result
   } catch (e) {
-    toast(e.message)
+    if (isCurrent()) loadError.value = e.message || '动态加载失败，请重试'
   } finally {
-    loading.value = false
+    if (sameRequest()) {
+      loading.value = false
+      if (!scope.isCurrent()) loadError.value = '账号数据已切换，请重新加载'
+    }
   }
 }
 
@@ -76,15 +98,18 @@ async function publish() {
   }
 }
 
-async function onSynced() {
-  await load()
-}
-
 onMounted(() => {
   load()
-  window.addEventListener(SYNCED_EVENT, onSynced)
+  window.addEventListener(SYNCED_EVENT, load)
 })
-onUnmounted(() => window.removeEventListener(SYNCED_EVENT, onSynced))
+watch(() => auth.user?.id, () => {
+  pending.value = []
+  load()
+})
+onBeforeUnmount(() => {
+  requestId += 1
+  window.removeEventListener(SYNCED_EVENT, load)
+})
 </script>
 
 <template>
@@ -110,13 +135,17 @@ onUnmounted(() => window.removeEventListener(SYNCED_EVENT, onSynced))
         <button :class="{ on: tab === 'mine' }" @click="switchTab('mine')">我的帖子</button>
       </div>
 
+      <div v-if="loadError" class="empty-guide" role="status">
+        <div class="empty-title">{{ loadError }}</div>
+        <button class="btn btn-outline btn-sm" @click="load">重新加载</button>
+      </div>
       <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!rows.length && !pending.length" class="empty-guide">
+      <div v-else-if="!loadError && !rows.length && !pending.length" class="empty-guide">
         <div class="empty-title">{{ tab === 'mine' ? '你还没有发过动态' : '这里还是空的' }}</div>
         <div class="empty-sub">{{ tab === 'mine' ? '发一条，记录今天学了什么、卡在哪里，或一点小进展。' : '动态是研友们的学习记录：今天学了什么、卡在哪里、一点小进展，都可以发一条。' }}</div>
         <button class="btn btn-primary btn-sm" @click="showCompose = true"><Plus :size="14" />发第一条动态</button>
       </div>
-      <div v-else class="post-list">
+      <div v-else-if="rows.length || pending.length" class="post-list">
         <div v-for="p in pending" :key="p.id" class="post-card is-pending">
           <div class="post-head">
             <BlobImage class="p-avatar" :src="auth.user?.avatar_key" :fallback="''" />

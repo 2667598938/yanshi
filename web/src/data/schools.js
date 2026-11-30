@@ -1,4 +1,9 @@
 // 七所梦校配置：校徽、校园雪景、主题色、校训
+// 第二批扩充到十二所：新增 5 所的校徽暂用纹章占位（与北航同款做法）。
+// 原因：4 张 JPG 校徽（南理工/齐大/中南/东南）因 GitHub 连接器只传 UTF-8 文本、
+// 传二进制会损坏字节，无法随分支推送；本地 JPG 文件留着不动，拿到可传的途径后再换回实拍校徽。
+// 风景照原型里没有真图（12 所共用 7 张照片轮换），先用纹章占位并标 assetsPending，
+// 待真实照片补齐后把 view 换成实拍、去掉标记。不要拿别校照片冒充。
 import logoTsinghua from '../assets/schools/logo-tsinghua.jpg'
 import logoPku from '../assets/schools/logo-pku.jpg'
 import logoNju from '../assets/schools/logo-nju.jpg'
@@ -13,6 +18,16 @@ import viewFudan from '../assets/schools/view-fudan.jpg'
 import viewSjtu from '../assets/schools/view-sjtu.jpg'
 import viewUstc from '../assets/schools/view-ustc.jpg'
 import viewZju from '../assets/schools/view-zju.jpg'
+
+// 纹章占位图（原型 fallbackLogo 的做法）：品牌底色 + 简称白字，明确不是实拍。
+function crest(short, color, w = 1200, h = 750) {
+  const font = Math.round(Math.min(w / (short.length + 1.2), h / 3.2))
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">`
+    + `<rect width="100%" height="100%" fill="${color}"/>`
+    + `<text x="50%" y="52%" font-size="${font}" fill="#fff" text-anchor="middle" dominant-baseline="middle" font-family="serif">${short}</text>`
+    + `<text x="50%" y="88%" font-size="${Math.round(h / 22)}" fill="rgba(255,255,255,.75)" text-anchor="middle" font-family="sans-serif">校园风景照待补</text></svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
 
 export const SCHOOLS = [
   {
@@ -84,6 +99,64 @@ export const SCHOOLS = [
     view: viewZju,
     color: '#0058a8',
     motto: '求是创新',
+  },
+  // 第二批新增 5 所：风景照待补（assetsPending）；校徽 5 所全用纹章占位
+  // （北航在原型里没有 logo 链接；其余 4 所的 JPG 校徽因连接器无法传二进制、
+  // 暂不引用本地 JPG 文件，拿到可传的途径后再换回实拍校徽）。
+  {
+    key: 'njust',
+    name: '南京理工大学',
+    short: '南理工',
+    city: '南京',
+    logo: crest('南理工', '#5b21b6', 400, 400),
+    view: crest('南理工', '#5b21b6'),
+    color: '#5b21b6',
+    motto: '进德修业，志道鼎新',
+    assetsPending: true,
+  },
+  {
+    key: 'qqu',
+    name: '齐齐哈尔大学',
+    short: '齐大',
+    city: '齐齐哈尔',
+    logo: crest('齐大', '#1d4ed8', 400, 400),
+    view: crest('齐大', '#1d4ed8'),
+    color: '#1d4ed8',
+    motto: '养正毓德，精存自生',
+    assetsPending: true,
+  },
+  {
+    key: 'csu',
+    name: '中南大学',
+    short: '中南',
+    city: '长沙',
+    logo: crest('中南', '#0369a1', 400, 400),
+    view: crest('中南', '#0369a1'),
+    color: '#0369a1',
+    motto: '知行合一，经世致用',
+    assetsPending: true,
+  },
+  {
+    key: 'seu',
+    name: '东南大学',
+    short: '东南',
+    city: '南京',
+    logo: crest('东南', '#0f766e', 400, 400),
+    view: crest('东南', '#0f766e'),
+    color: '#0f766e',
+    motto: '止于至善',
+    assetsPending: true,
+  },
+  {
+    key: 'buaa',
+    name: '北京航空航天大学',
+    short: '北航',
+    city: '北京',
+    logo: crest('北航', '#1e40af', 400, 400),
+    view: crest('北航', '#1e40af'),
+    color: '#1e40af',
+    motto: '德才兼备，知行合一',
+    assetsPending: true,
   },
 ]
 

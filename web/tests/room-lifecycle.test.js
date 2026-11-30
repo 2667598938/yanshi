@@ -56,3 +56,24 @@ it('删除留言失败时不能覆盖轮询期间新到的其他留言', async (
   expect(wrapper.text()).toContain('轮询新到的留言')
  } finally {wrapper.unmount();vi.useRealTimers()}
 })
+
+it('席位按加入顺序展示并标席号，在线不顶到前面', async () => {
+ // 加入顺序：先到（离线）→ 后到（在线）→ 我（在线）。旧逻辑按在线/本人重排，
+ // 会把后到顶到前面；新逻辑保持加入顺序，席号 1/2/3 与后端 seat 一致。
+ const members=[
+  {user_id:2,seat:1,nickname:'先到',role:'member',online:false,presence:{status:'offline'},today_sec:0,streak:0,target_school:'',figure_id:'figure-1',avatar_key:''},
+  {user_id:3,seat:2,nickname:'后到',role:'member',online:true,presence:{status:'online',subject_name:'数学'},today_sec:600,streak:2,target_school:'',figure_id:'figure-1',avatar_key:''},
+  {user_id:1,seat:3,nickname:'我',role:'member',online:true,presence:{status:'focusing',subject_name:'英语',focus_sec:300},today_sec:900,streak:1,target_school:'',figure_id:'figure-1',avatar_key:''},
+ ]
+ roomApi.get.mockResolvedValue({room:{id:1,capacity:20,my_role:'member'},joined:true,members,ranking:{today:[],week:[],all:[]},messages:[]})
+ const wrapper=mount(RoomView,{global:{stubs:{BlobImage:true}}})
+ await flushPromises()
+ expect(wrapper.findAll('.seat-no').map(el=>el.text())).toEqual(['1号席','2号席','3号席'])
+ const names=wrapper.findAll('.seat-name').map(el=>el.text())
+ expect(names[0]).toContain('先到')
+ expect(names[1]).toContain('后到')
+ expect(names[2]).toContain('我')
+ expect(wrapper.findAll('.seat-card.filled')).toHaveLength(2) // 本人那席是 .me，不是 .filled
+ expect(wrapper.findAll('.seat-card.me')).toHaveLength(1)
+ wrapper.unmount()
+})

@@ -47,5 +47,17 @@ class School(Base):
     info = Column(Text, default='{}', server_default='{}')
     is_builtin = Column(Boolean, default=False, server_default='0', nullable=False)
     sort_order = Column(Integer, default=0, server_default='0')
+    # 内置院校风景照待补标记（第二批：新增 5 所只有校徽、风景照未到，先标待定）
+    assets_pending = Column(Boolean, default=False, server_default='0', nullable=False)
     created_at = Column(DateTime, default=now, nullable=False)
     updated_at = Column(DateTime, default=now, nullable=False)
+
+
+class DeletedBuiltinSchool(Base):
+    """用户主动删除过的内置院校登记：补发新内置院校时跳过这些 key，
+    不把用户亲手删掉的学校又塞回来。自建院校删除不记这里。"""
+    __tablename__ = 'deleted_builtin_schools'
+
+    user_id = Column(ForeignKey('users.id'), primary_key=True)
+    key = Column(String(40), primary_key=True)
+    deleted_at = Column(DateTime, default=now, nullable=False)

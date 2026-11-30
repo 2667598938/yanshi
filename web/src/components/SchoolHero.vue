@@ -1,17 +1,32 @@
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import BlobImage from './BlobImage.vue'
 import { useSchoolsStore } from '../stores/schools'
-import { MapPin } from 'lucide-vue-next'
+import { MapPin, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { SCHOOL_MAP } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
+import { useAppStore } from '../stores/app'
+import { useClockStore } from '../stores/clock'
+import { useTimeNodesStore } from '../stores/timeNodes'
+import { diffDayKeys } from '../utils/date'
+import { useProfileStore } from '../stores/profile'
+import { useToast } from '../composables/useToast'
 import { useRouter } from 'vue-router'
 import SchoolBullets from './SchoolBullets.vue'
 
 const schools = ref([])
 const catalog = useSchoolsStore()
 const auth = useAuthStore()
+const app = useAppStore()
+const clock = useClockStore()
+const nodes = useTimeNodesStore()
 const router = useRouter()
+const profile = useProfileStore()
+const { toast } = useToast()
+const choosing = ref(false)
+const switching = ref(false)
+const schoolPicker = ref(null)
+const candidateSchool = ref('')
 // 只认用户自己选定的梦校：target_school 为空 = 还没选，不默认展示别人的学校。
 const dreamKey = computed(() => auth.user?.target_school || '')
 function mergeSchools(rows) {
@@ -45,6 +60,18 @@ function pickAlbum(i) {
   albumIndex.value = i
   albumManualAt = Date.now()
 }
+function stepAlbum(delta) {
+  if (!albumImages.value.length) return
+  pickAlbum((albumIndex.value + delta + albumImages.value.length) % albumImages.value.length)
+}
+// Hero 内倒计时（原型）：考研初试大字 + 下一个时间节点，接真实数据。
+const examDate = computed(() => auth.user?.exam_date || app.examDate || '2027-12-25')
+const examDays = computed(() => diffDayKeys(clock.today, examDate.value))
+const primaryExamNames = new Set(['考研初试', '初试'])
+const nextNode = computed(() => nodes.list
+  .filter(({ value }) => value.show_on_home && !(value.target_date === examDate.value && primaryExamNames.has(value.node_name.trim())))
+  .sort((a, b) => a.value.target_date.localeCompare(b.value.target_date))
+  .map((row) => ({ ...row, days: diffDayKeys(clock.today, row.value.target_date) }))[0] || null)
 onMounted(async () => {
   albumTimer = setInterval(() => {
     if (albumPaused.value || albumImages.value.length < 2) return
@@ -53,12 +80,36 @@ onMounted(async () => {
     albumIndex.value = (albumIndex.value + 1) % albumImages.value.length
   }, 5000)
   await catalog.load()
+  await nodes.load().catch(() => {})
 })
 onBeforeUnmount(() => { clearInterval(albumTimer) })
 watch(() => school.value?.key, () => { albumIndex.value = 0 })
 watch(() => albumImages.value.length, (n) => { if (albumIndex.value >= n) albumIndex.value = 0 })
 function goDreamWall(key) {
   router.push(key ? { path: '/dream-wall', query: { school: key } } : '/dream-wall')
+}
+
+async function openSchoolPicker() {
+  if (!schools.value.length) return goDreamWall()
+  candidateSchool.value = dreamKey.value
+  choosing.value = true
+  await nextTick()
+  schoolPicker.value?.focus()
+}
+
+async function selectDreamSchool(key) {
+  const target = typeof key === 'string' ? key : candidateSchool.value
+  if (!target || target === dreamKey.value || switching.value) return
+  switching.value = true
+  try {
+    await profile.save({ target_school: target })
+    choosing.value = false
+    toast('梦校已切换')
+  } catch (error) {
+    toast(error.message || '切换失败，请重试')
+  } finally {
+    switching.value = false
+  }
 }
 </script>
 
@@ -80,21 +131,46 @@ function goDreamWall(key) {
             </div>
           </div>
           <span class="dream-tag">我的梦校</span>
+          <span v-if="school.assetsPending" class="pending-tag" title="该校校园风景照尚未补齐，当前为纹章占位图">照片待补</span>
+        </div>
+
+        <div class="hero-countdown">
+          <div class="hero-count-main"><span>考研初试 · {{ examDate }}</span><strong class="tnum">还有 {{ Math.abs(examDays) }} 天</strong></div>
+          <div v-if="nextNode" class="hero-count-next"><span>{{ nextNode.value.node_name }} · {{ nextNode.value.target_date }}</span><strong class="tnum">还有 {{ Math.abs(nextNode.days) }} 天</strong></div>
         </div>
 
         <div class="hero-bullets"><SchoolBullets /></div>
-        <div class="hero-bottom">
-          <div v-if="albumImages.length > 1" class="album-dots">
-            <span class="album-count">校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span>
+        <div class="hero-foot">
+          <div v-if="schools.length" class="hero-school-pills no-scrollbar" aria-label="梦校快捷切换">
             <button
-              v-for="(img, i) in albumImages"
-              :key="img"
+              v-for="option in schools"
+              :key="option.key"
               type="button"
-              class="album-dot"
-              :class="{ on: i === albumIndex }"
-              :aria-label="`查看第 ${i + 1} 张校园图`"
-              @click.stop="pickAlbum(i)"
-            ></button>
+              class="hero-school-pill"
+              :class="{ on: option.key === dreamKey }"
+              :aria-pressed="option.key === dreamKey"
+              :disabled="switching"
+              @click="selectDreamSchool(option.key)"
+            >
+              <BlobImage v-if="option.logo" class="hero-pill-logo" :src="option.logo" :alt="option.name + '校徽'" />
+              <span>{{ option.short || option.name }}</span>
+            </button>
+          </div>
+          <div class="hero-foot-row">
+            <div v-if="albumImages.length > 1" class="album-dots">
+              <button type="button" class="album-nav" aria-label="上一张校园图" @click.stop="stepAlbum(-1)"><ChevronLeft :size="14" /></button>
+              <span class="album-count">校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span>
+              <button type="button" class="album-nav" aria-label="下一张校园图" @click.stop="stepAlbum(1)"><ChevronRight :size="14" /></button>
+              <button
+                v-for="(img, i) in albumImages"
+                :key="img"
+                type="button"
+                class="album-dot"
+                :class="{ on: i === albumIndex }"
+                :aria-label="`查看第 ${i + 1} 张校园图`"
+                @click.stop="pickAlbum(i)"
+              ></button>
+            </div>
           </div>
         </div>
       </template>
@@ -102,9 +178,21 @@ function goDreamWall(key) {
         <div class="hero-empty">
           <div class="hero-empty-title">还没有选定梦校</div>
           <p>先选一个目标学校，首页和梦校墙都会围着它转。</p>
-          <button class="btn btn-primary pick-dream-btn" @click="goDreamWall()">选你的梦校</button>
+          <button v-if="!choosing" class="btn btn-primary pick-dream-btn" @click="openSchoolPicker">选你的梦校</button>
         </div>
       </template>
+      <div class="hero-dream-actions">
+        <button v-if="school && !choosing" type="button" @click="openSchoolPicker">切换梦校</button>
+        <form v-if="choosing" class="hero-dream-picker" @submit.prevent="selectDreamSchool()" @keydown.esc="!switching && (choosing = false)">
+          <select ref="schoolPicker" v-model="candidateSchool" aria-label="选择梦校" :disabled="switching">
+            <option value="" disabled>选择梦校</option>
+            <option v-for="option in schools" :key="option.key" :value="option.key">{{ option.name }}</option>
+          </select>
+          <button type="submit" :disabled="switching || !candidateSchool || candidateSchool === dreamKey">设为梦校</button>
+          <button type="button" :disabled="switching" @click="choosing = false">取消</button>
+        </form>
+        <button type="button" @click="router.push({ path: '/schools/manage', query: { new: '1' } })">新增梦校</button>
+      </div>
     </div>
   </div>
 </template>
@@ -112,13 +200,55 @@ function goDreamWall(key) {
 <style scoped>
 .hero {
   position: relative;
-  min-height: 288px;
+  min-height: 300px;
   color: #fff;
   overflow: hidden;
   /* 与蓝紫主题同源的深靛色，避免藏青割裂 */
   background: linear-gradient(160deg, #312e81, #1e1b4b);
-  border-radius: 0 0 24px 24px;
+  border-radius: 20px;
+  box-shadow: 0 10px 32px rgba(79, 70, 229, 0.09), 0 2px 8px rgba(17, 24, 39, 0.03);
 }
+.hero-dream-actions { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.hero-dream-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.hero-dream-actions button, .hero-dream-actions select {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+.hero-dream-actions button:hover { background: rgba(255, 255, 255, 0.28); }
+/* Hero 内倒计时（原型）：左下双倒计时，大字天数 */
+.hero-countdown { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 18px; }
+.hero-count-main, .hero-count-next { display: flex; flex-direction: column; gap: 2px; }
+.hero-count-main span, .hero-count-next span { font-size: 12px; color: rgba(255, 255, 255, 0.78); }
+.hero-count-main strong { font-size: 30px; line-height: 1.15; font-weight: 800; }
+.hero-count-next strong { font-size: 18px; line-height: 1.3; font-weight: 700; }
+/* 12 校 pills 行（原型 hero 底部）：玻璃 pill，当前校高亮 */
+.hero-foot { margin-top: auto; }
+.hero-school-pills {
+  display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 4px;
+  scrollbar-width: none;
+}
+.hero-school-pills::-webkit-scrollbar { display: none; }
+.hero-school-pill {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  min-height: 32px; padding: 4px 12px 4px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16); color: #fff;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.hero-school-pill:hover { background: rgba(255, 255, 255, 0.28); }
+.hero-school-pill.on { background: #fff; color: var(--primary); border-color: #fff; }
+.hero-pill-logo { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: #fff; }
+.hero-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .hero-bg {
   position: absolute;
   inset: 0;
@@ -153,7 +283,7 @@ function goDreamWall(key) {
   position: relative;
   z-index: 2;
   padding: 16px;
-  min-height: 288px;
+  min-height: 300px;
   display: flex;
   flex-direction: column;
 }
@@ -213,6 +343,19 @@ function goDreamWall(key) {
   font-size: 12px;
   font-weight: 600;
 }
+.pending-tag {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px dashed rgba(255, 255, 255, 0.55);
+  background: rgba(30, 27, 75, 0.55);
+  color: rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
 .hero-empty {
   flex: 1;
   display: flex;
@@ -232,13 +375,18 @@ function goDreamWall(key) {
   font-size: 14px;
   color: rgba(255, 255, 255, 0.8);
 }
-.hero-bullets { margin-top: auto; min-width: 0; }
+.hero-bullets { margin-top: 12px; min-width: 0; }
 .album-dots {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
   padding: 4px 2px 0;
+}
+.album-nav {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px; background: rgba(255, 255, 255, 0.16); color: #fff; cursor: pointer;
 }
 .album-count {
   margin-right: 2px;

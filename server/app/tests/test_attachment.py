@@ -120,8 +120,9 @@ def test_school_library_and_admin(client):
     f = register_friend(client, a, 'img4@test.com', '择校同学')
 
     rows = client.get('/api/v1/schools', headers=f).json()['data']
-    assert len(rows) == 7
-    assert {s['key'] for s in rows} == {'tsinghua', 'pku', 'nju', 'fudan', 'sjtu', 'ustc', 'zju'}
+    assert len(rows) == 12
+    assert {s['key'] for s in rows} == {'tsinghua', 'pku', 'nju', 'fudan', 'sjtu', 'ustc', 'zju',
+                                        'njust', 'qqu', 'csu', 'seu', 'buaa'}
     fudan = client.get('/api/v1/schools/fudan', headers=f).json()['data']
     assert fudan['name'] == '复旦大学'
 
@@ -136,7 +137,7 @@ def test_school_library_and_admin(client):
                           'info': {'cutoff': ''}})
     assert r.status_code == 200, r.text
     rows = client.get('/api/v1/schools', headers=f).json()['data']
-    assert len(rows) == 8
+    assert len(rows) == 13
 
 
 def test_school_image_not_visible_to_others(client):

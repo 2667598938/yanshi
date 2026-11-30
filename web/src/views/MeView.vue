@@ -65,7 +65,7 @@ onMounted(() => timer.load?.().catch(() => {}))
    <div class="me-heading">
     <p class="eyebrow"><span></span>个人空间</p>
     <h1>我的</h1>
-    <p class="me-sub">把学习节奏、梦校和账号放在一页里。</p>
+    <p class="me-sub">账号、梦校、VIP 与系统设置</p>
    </div>
    <div class="me-actions">
     <router-link class="round-action" to="/messages" aria-label="消息中心">

@@ -37,6 +37,7 @@ import { db, activateAccount } from '../src/db'
 import { useSubjectsStore } from '../src/stores/subjects'
 import { useMistakesStore } from '../src/stores/mistakes'
 import { useTimerStore } from '../src/stores/timer'
+import { useTasksStore } from '../src/stores/tasks'
 import { useClockStore } from '../src/stores/clock'
 import { useAppStore } from '../src/stores/app'
 import { todayKey, addDaysKey, calcStreak } from '../src/utils/date'
@@ -153,6 +154,21 @@ describe('P2 统计口径：规则写死、可查', () => {
     expect(note.text()).toContain('1 条')
     expect(note.text()).toContain('30 分钟')
     expect(wrapper.text()).not.toContain('本周期')
+  })
+
+  it('没有专注记录时，仍能独立看到任务完成与错题掌握情况', () => {
+    const today = useClockStore().today
+    useTasksStore().list = [{ id: 'task', dueDate: today, done: 1 }]
+    useMistakesStore().list = [
+      { id: 'one', sourceDate: today, mastered: 1 },
+      { id: 'two', sourceDate: today, mastered: 0 },
+    ]
+    wrapper = mount(StatsView, {
+      global: { plugins: [getActivePinia()], stubs: { Heatmap: true, RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    expect(wrapper.text()).toContain('还没有专注记录')
+    expect(wrapper.get('#stats-overview').text()).toContain('100%')
+    expect(wrapper.get('#stats-overview').text()).toContain('1 / 2')
   })
 })
 

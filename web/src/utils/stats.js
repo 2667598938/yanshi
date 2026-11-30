@@ -16,7 +16,7 @@ export const STATS_GLOSSARY = {
   '最长单次': '单次有效计时里实际专注最长的一次（done 与 quit 都算）。',
   '本周时长': '与「本周」同一口径：本周一到今天的有效计时总时长。',
   '任务完成': '本周一到今天到期任务里已完成任务的占比；本周无到期任务时显示 —。',
-  '本周错题': '本周一到今天收录的错题道数（按错题归属日期算）。',
+  '错题已掌握 · 总数': '已掌握的错题数与错题本总数。本周新增按错题归属日期统计。',
   '学习内容分布': '所选周期内按「学什么」内容分组的有效时长占比；饼图中央是该周期总专注。',
   '热力图': '每天的有效专注分钟数（done 与 quit 都算）；点一天看当天各科明细、错题与任务。',
   '无效计时': '有冲突标记或校验问题的计时不计入任何统计数字，但会在本页单独列出条数与被排除的总分钟数；处理后重新计入。',
@@ -84,15 +84,14 @@ export function dailySeries(rows, startKey, endKey) {
 
 // 某日期所在周的周一 key
 export function weekStartKey(key) {
-  const d = new Date(key + 'T00:00:00')
-  const day = (d.getDay() + 6) % 7 // 周一=0
-  d.setDate(d.getDate() - day)
-  return dayKey(d)
+  const date = new Date(`${key}T00:00:00Z`)
+  const weekday = (date.getUTCDay() + 6) % 7
+  return addDaysKey(key, -weekday)
 }
 
 // 最近 n 周按周聚合（周一开始）
-export function weeklySeries(rows, nWeeks) {
-  const thisWeek = weekStartKey(todayKey())
+export function weeklySeries(rows, nWeeks, today = todayKey()) {
+  const thisWeek = weekStartKey(today)
   const starts = []
   for (let i = nWeeks - 1; i >= 0; i--) starts.push(addDaysKey(thisWeek, -i * 7))
   const map = Object.fromEntries(starts.map((s) => [s, 0]))
@@ -216,8 +215,7 @@ export function buildMonthWeeks(year, month, minMap) {
 }
 
 // 周视图：7 天（周一→周日）
-export function buildWeekDays(weekStart, minMap) {
-  const today = todayKey()
+export function buildWeekDays(weekStart, minMap, today = todayKey()) {
   const out = []
   for (let i = 0; i < 7; i++) {
     const k = addDaysKey(weekStart, i)
