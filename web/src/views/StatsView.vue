@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Clock3, Timer as TimerIcon, Flame, CalendarDays, Play,
-  ChevronLeft, ChevronRight, Download, FileImage, CheckCircle2,
+  ChevronLeft, ChevronRight, ChevronDown, Download, FileImage, CheckCircle2,
   NotebookPen, Target, ListChecks,
 } from 'lucide-vue-next'
 import Heatmap from '../components/Heatmap.vue'
@@ -43,6 +43,7 @@ const today = computed(() => clock.today)
 const thisMonday = computed(() => weekStartKey(today.value))
 const isEmpty = computed(() => timer.totalMin === 0)
 const contentPeriod = ref('day')
+const contentOpen = ref(typeof window === 'undefined' || window.innerWidth >= 960)
 // 饼图标题随当前周期动态显示：默认周期是“日”。
 const periodLabel = computed(() => ({ day: '今日', week: '本周', month: '本月', year: '今年' }[contentPeriod.value] || '今日'))
 const contentDate = ref(today.value)
@@ -256,9 +257,20 @@ function exportCsv() {
     </div>
 
     <div class="page stats-layout">
+      <nav class="mobile-section-nav" aria-label="统计页快速定位">
+        <a href="#stats-overview">概览</a>
+        <a href="#stats-goal">目标</a>
+        <a href="#stats-heatmap">热力</a>
+        <a href="#stats-content">内容</a>
+        <a href="#stats-trend">趋势</a>
+        <a href="#stats-glossary">口径</a>
+      </nav>
       <p v-if="invalidSessions.length" class="card invalid-sessions-note">有 {{ invalidSessions.length }} 条计时记录（共 {{ fmtMinutes(invalidMin) }}）因冲突或校验问题暂不计入统计。请联网后通过计时冲突提示处理，处理后重新计入。</p>
-      <div class="card content-summary">
-        <div class="card-title">学习内容分布</div>
+      <details id="stats-content" v-if="!isEmpty" class="card content-summary" :class="{ empty: !contentStats.length }" :open="contentOpen" @toggle="contentOpen = $event.target.open">
+        <summary class="content-summary-head">
+          <span class="card-title">学习内容分布</span>
+          <ChevronDown class="summary-chevron" :size="18" />
+        </summary>
         <div class="pill-row"><button v-for="[key, label] in [['day','日'],['week','周'],['month','月'],['year','年']]" :key="key" class="pill" :class="{ active: contentPeriod === key }" @click="contentPeriod = key">{{ label }}</button></div>
         <div class="date-field">
           <CalendarDays :size="16" />
@@ -287,7 +299,7 @@ function exportCsv() {
           </div>
           <p v-else class="content-empty">{{ periodLabel }}还没有专注记录</p>
         </div>
-      </div>
+      </details>
       <!-- 空态 -->
       <div v-if="isEmpty" class="card empty-block">
         <TimerIcon :size="40" :stroke-width="1.5" class="empty-ic" />
@@ -300,7 +312,7 @@ function exportCsv() {
 
       <template v-else>
         <!-- 核心指标 -->
-        <div class="card overview">
+        <div id="stats-overview" class="card overview">
           <div class="ov-item">
             <div class="ov-ic c1"><Clock3 :size="16" /></div>
             <div class="ov-num tnum">{{ fmtMinutes(timer.totalMin) }}</div>
@@ -325,7 +337,7 @@ function exportCsv() {
         <p class="ov-note">连续天数只计已完成（done）的专注，断 1 天归零；本周日均 = 本周时长 ÷ 本周一到今天的天数。</p>
 
         <!-- 本周目标 -->
-        <div class="goal-card">
+        <div id="stats-goal" class="goal-card">
           <div class="goal-top">
             <div>
               <div class="goal-label">本周目标（{{ fmtMinutes(weekGoal) }}）</div>
@@ -361,7 +373,7 @@ function exportCsv() {
         </div>
 
         <!-- 热力图 -->
-        <div class="card heatmap-card">
+        <div id="stats-heatmap" class="card heatmap-card">
           <div class="heat-toolbar">
             <div class="seg">
               <button :class="{ on: view === 'year' }" @click="view = 'year'">年</button>
@@ -370,7 +382,7 @@ function exportCsv() {
             </div>
             <div class="export-btns">
               <button class="exp" @click="exportPng"><FileImage :size="15" />图片</button>
-              <button class="exp" @click="exportCsv"><Download :size="15" />CSV</button>
+              <button class="exp" title="CSV 导出当前科目筛选下的全部有效计时（不受年/月/周定位影响）" @click="exportCsv"><Download :size="15" />CSV</button>
             </div>
           </div>
 
@@ -388,7 +400,6 @@ function exportCsv() {
               <SubjectIcon :name="s.icon" :size="12" />{{ s.name }}
             </button>
           </div>
-          <p class="export-scope">CSV 导出当前科目筛选下的全部有效计时（不受年/月/周定位影响）。</p>
 
           <!-- 截图区域 -->
           <div ref="heatShotRef" class="heat-shot">
@@ -472,7 +483,7 @@ function exportCsv() {
         </div>
 
         <!-- 12 周趋势 -->
-        <div class="card">
+        <div id="stats-trend" class="card">
           <div class="card-title">
             近 12 周投入
             <select v-model="trendSub" class="trend-select">
@@ -497,7 +508,7 @@ function exportCsv() {
       </template>
 
       <!-- 统计口径说明书：本页每个数字的定义都在这里 -->
-      <details class="card stats-glossary">
+      <details id="stats-glossary" class="card stats-glossary">
         <summary class="glossary-summary">统计口径说明</summary>
         <dl>
           <div v-for="[term, def] in glossaryEntries" :key="term" class="glossary-row">
@@ -511,7 +522,84 @@ function exportCsv() {
 </template>
 
 <style scoped>
+@media (max-width: 959px) {
+  .mobile-section-nav {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    gap: 6px;
+    margin: 0 -4px 10px;
+    padding: 8px 4px;
+    overflow-x: auto;
+    background: rgba(247, 249, 252, 0.92);
+    backdrop-filter: blur(12px);
+    scrollbar-width: none;
+  }
+  .mobile-section-nav::-webkit-scrollbar { display: none; }
+  .mobile-section-nav a {
+    flex: 0 0 auto;
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--line);
+    color: var(--sub);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .stats-layout [id] { scroll-margin-top: 72px; }
+  .stats-layout { display: flex; flex-direction: column; }
+  .stats-layout > .card,
+  .stats-layout > .stats-glossary { order: 6; }
+  .stats-layout > .invalid-sessions-note { order: 0; }
+  .stats-layout > .overview { order: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-layout > .ov-note { order: 1; margin-top: 0; }
+  .stats-layout > .goal-card { order: 2; }
+  .stats-layout > .triad { order: 3; }
+  .stats-layout > .heatmap-card { order: 4; }
+  .stats-layout > .content-summary,
+  .stats-layout > .empty-block { order: 5; }
+  .overview { padding: 12px 6px; gap: 2px; }
+  .ov-ic { width: 30px; height: 30px; margin-bottom: 5px; }
+  .ov-num { font-size: 15px; }
+  .ov-label { font-size: 11px; }
+  .ov-note { font-size: 11px; line-height: 1.55; }
+  .goal-card { padding: 13px 14px; margin-top: 10px; border-radius: 16px; }
+  .goal-num { font-size: 22px; }
+  .goal-ring { width: 52px; height: 52px; }
+  .ring-inner { width: 40px; height: 40px; font-size: 13px; }
+  .goal-note { font-size: 11px; line-height: 1.55; }
+  .triad { gap: 8px; margin-top: 10px; }
+  .tri-card { padding: 10px 4px; border-radius: 14px; }
+  .tri-ic { margin-bottom: 4px; }
+  .tri-num { font-size: 15px; }
+  .tri-cap { font-size: 11px; }
+  .heatmap-card { padding: 14px; }
+  .day-detail { margin-top: 12px; padding-top: 12px; }
+}
+.mobile-section-nav { display: none; }
 .content-summary { padding: 18px; }
+.content-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.content-summary-head::-webkit-details-marker { display: none; }
+.content-summary-head .card-title { margin: 0; }
+.summary-chevron { color: var(--primary); transition: transform 0.2s ease; }
+.content-summary[open] .summary-chevron { transform: rotate(180deg); }
+.content-summary.empty .content-chart { display: none; }
+@media (max-width: 959px) {
+  .content-summary { padding: 15px 16px; }
+  .content-summary:not([open]) { padding-bottom: 15px; }
+}
 .date-field { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--primary); }
 .date-field .input { flex: 1; min-width: 0; margin-top: 0; height: 44px; }
 .date-today { flex-shrink: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(79, 70, 229, 0.06); color: var(--primary); font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -547,7 +635,7 @@ function exportCsv() {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  padding: 16px 10px;
+  padding: 13px 8px;
 }
 .ov-item {
   text-align: center;
@@ -579,8 +667,9 @@ function exportCsv() {
 .goal-card {
   background: linear-gradient(135deg, #eef5fb, #e3edf7);
   border-radius: 18px;
-  padding: 16px 18px;
+  padding: 14px 16px;
   margin-top: 12px;
+  align-self: stretch;
 }
 .goal-top {
   display: flex;
@@ -592,10 +681,10 @@ function exportCsv() {
   color: var(--sub);
 }
 .goal-num {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   color: var(--primary-deep);
-  margin-top: 2px;
+  margin-top: 1px;
 }
 .goal-unit {
   font-size: 14px;
@@ -603,16 +692,16 @@ function exportCsv() {
   color: var(--faint);
 }
 .goal-ring {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .ring-inner {
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: #fff;
   display: flex;
@@ -623,10 +712,10 @@ function exportCsv() {
   color: var(--primary-deep);
 }
 .goal-bar {
-  height: 7px;
+  height: 6px;
   border-radius: 999px;
   background: #d7e3ef;
-  margin-top: 12px;
+  margin-top: 10px;
   overflow: hidden;
 }
 .goal-fill {
@@ -668,14 +757,20 @@ function exportCsv() {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin-top: 12px;
+  align-self: stretch;
 }
 .tri-card {
   background: #fff;
   border-radius: 16px;
-  padding: 14px 8px;
+  padding: 12px 6px;
   text-align: center;
   box-shadow: var(--shadow-soft);
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
 }
 .tri-ic {
   margin: 0 auto 6px;
@@ -697,7 +792,7 @@ function exportCsv() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .seg {
   display: inline-flex;
@@ -739,19 +834,9 @@ function exportCsv() {
 }
 .filter-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin-bottom: 12px;
-}
-.filter-row::-webkit-scrollbar {
-  display: none;
-}
-.export-scope {
-  margin: -4px 0 12px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--faint);
+  margin-bottom: 8px;
 }
 .fpill {
   display: inline-flex;
@@ -785,7 +870,7 @@ function exportCsv() {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .heat-nav button {
   border: 1px solid var(--line);

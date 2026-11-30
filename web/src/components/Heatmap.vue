@@ -151,10 +151,16 @@ function dayNum(key) {
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 5px;
+  gap: 4px;
+}
+.cal-grid {
+  /* 月历保持约 59px 的可点格子；再大就会把统计首屏占满。 */
+  max-width: 420px;
+  margin: 0 auto;
 }
 .cal-dow {
-  margin-bottom: 6px;
+  max-width: 420px;
+  margin: 0 auto 6px;
 }
 .cal-dow span {
   text-align: center;

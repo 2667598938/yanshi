@@ -77,19 +77,19 @@ async function mountWithRouter(comp, path) {
   return wrapper
 }
 
-it('会员中心展示月/季/年三档默认定价与未接支付网关说明', async () => {
+it('会员中心展示月/季/年三档价格与邀请码开通说明', async () => {
   const wrapper = await mountWithRouter(VipView, '/vip')
   await flushPromises()
   const text = wrapper.text()
   expect(text).toContain('月卡 · ¥19')
   expect(text).toContain('季卡 · ¥49')
   expect(text).toContain('年卡 · ¥149')
-  expect(text).toContain('默认定价')
-  expect(text).toContain('暂未接支付网关')
+  expect(text).toContain('当前套餐展示价')
+  expect(text).toContain('使用邀请码')
   wrapper.unmount()
 })
 
-it('历史永久 VIP 明确标为待确认转期，不再写永久有效', async () => {
+it('历史永久 VIP 不再暴露 P5 内部转期话术', async () => {
   vipApi.status.mockResolvedValue({
     is_vip: true, vip_until: null, vip_permanent: true, legacy_permanent: true,
     needs_confirmation: true, legacy_note: '历史永久 VIP（P5 前发放），待管理员确认并按月/季/年转为有到期时间的 VIP；新发永久已停售。',
@@ -98,6 +98,8 @@ it('历史永久 VIP 明确标为待确认转期，不再写永久有效', async
   const wrapper = await mountWithRouter(VipView, '/vip')
   await flushPromises()
   expect(wrapper.text()).toContain('历史永久')
+  expect(wrapper.text()).not.toContain('P5')
+  expect(wrapper.text()).not.toContain('待管理员确认')
   expect(wrapper.text()).not.toContain('永久VIP')
   expect(wrapper.text()).not.toContain('永久有效')
   wrapper.unmount()

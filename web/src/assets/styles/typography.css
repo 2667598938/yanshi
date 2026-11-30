@@ -1,0 +1,208 @@
+/* ============================================================
+   研时 · Typography System：中文优先、数字对齐、移动端可读
+   不引入远程字体，优先使用系统内置字体，避免加载延迟和授权风险
+   ============================================================ */
+:root {
+  --font-sans:
+    Inter, 'MiSans VF', 'Noto Sans SC', -apple-system, BlinkMacSystemFont,
+    'SF Pro Text', 'Segoe UI', 'HarmonyOS Sans SC', 'PingFang SC',
+    'Hiragino Sans GB', 'Noto Sans CJK SC', 'Source Han Sans SC',
+    'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  --font-number:
+    Inter, 'MiSans VF', 'Noto Sans SC', 'SF Pro Text', 'Segoe UI',
+    Roboto, -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 26px;
+  --text-3xl: 32px;
+  --text-display: 40px;
+
+  --leading-tight: 1.25;
+  --leading-snug: 1.45;
+  --leading-normal: 1.65;
+  --leading-relaxed: 1.8;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.04em;
+}
+
+/* ---------- 基础文本 ---------- */
+html body {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  letter-spacing: 0.1px;
+  text-rendering: optimizeLegibility;
+  font-synthesis: none;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  margin: 0;
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+h1 { font-size: var(--text-2xl); line-height: var(--leading-tight); }
+h2 { font-size: var(--text-xl); line-height: var(--leading-tight); }
+h3 { font-size: var(--text-lg); line-height: var(--leading-snug); }
+h4 { font-size: var(--text-md); line-height: var(--leading-snug); }
+h5 { font-size: var(--text-base); line-height: var(--leading-snug); }
+h6 { font-size: var(--text-sm); line-height: var(--leading-snug); }
+
+p { margin: 0; }
+small { font-size: var(--text-xs); line-height: var(--leading-snug); }
+b, strong { font-weight: var(--weight-bold); }
+
+button, input, textarea, select {
+  font-family: inherit;
+}
+
+input, textarea, select {
+  font-size: var(--text-md);
+  line-height: var(--leading-snug);
+}
+
+/* 16px 可避免 iOS Safari 聚焦输入框时自动放大 */
+@media (max-width: 600px) {
+  input, textarea, select {
+    font-size: var(--text-md);
+  }
+}
+
+/* ---------- 数字：等宽、对齐、少跳动 ---------- */
+.num,
+.tnum {
+  font-family: var(--font-number);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* ---------- 长文本阅读宽度 ---------- */
+:where(.about-body, .modal-body, .empty-sub, .room-empty, .sheet-tip) {
+  max-width: 680px;
+}
+
+/* ---------- 高频组件层级：双类名提升优先级，覆盖 scoped 硬编码 ---------- */
+html body .nav-title.nav-title {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.2px;
+}
+
+html body .nav-sub.nav-sub {
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  font-weight: var(--weight-regular);
+}
+
+html body .section-title.section-title {
+  font-size: var(--text-md);
+  line-height: var(--leading-snug);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-normal);
+}
+
+html body .sheet-title.sheet-title,
+html body .modal-title.modal-title {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+  font-weight: var(--weight-bold);
+}
+
+html body .sheet-tip.sheet-tip {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+html body .f-label.f-label {
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  font-weight: var(--weight-semibold);
+}
+
+html body .btn.btn {
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-normal);
+}
+
+html body .btn-sm.btn-sm,
+html body .btn.btn:where(.btn-sm) {
+  font-size: var(--text-sm);
+}
+
+html body :where(.pill, .fpill, .cat-chip) {
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+html body .empty.empty {
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+html body .empty-title.empty-title {
+  font-size: var(--text-md);
+  line-height: var(--leading-snug);
+  font-weight: var(--weight-bold);
+}
+
+html body .empty-sub.empty-sub {
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+html body .task-title.task-title {
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+  font-weight: var(--weight-bold);
+}
+
+html body .task-crit.task-crit,
+html body .task-meta.task-meta {
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+html body .tab-item.tab-item {
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+}
+
+html body .card.card {
+  font-size: var(--text-base);
+}
+
+/* ---------- 桌面端保持更稳的标题和阅读节奏 ---------- */
+@media (min-width: 960px) {
+  h1 { font-size: var(--text-3xl); }
+  h2 { font-size: var(--text-2xl); }
+
+  html body .nav-title.nav-title {
+    font-size: var(--text-2xl);
+  }
+
+  html body .sheet-title.sheet-title,
+  html body .modal-title.modal-title {
+    font-size: var(--text-2xl);
+  }
+
+  :where(.about-body, .modal-body, .empty-sub) {
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
+  }
+}

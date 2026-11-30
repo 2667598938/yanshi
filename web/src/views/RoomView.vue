@@ -1068,4 +1068,44 @@ onBeforeUnmount(() => {
   50% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .state-dot.live { animation: none; } }
+
+@media (max-width: 959px) {
+  .room-layout { display: flex; flex-direction: column; gap: 10px; }
+  .room-head { padding: 14px; border-radius: 18px; }
+  .room-icon { width: 40px; height: 40px; border-radius: 11px; }
+  .room-stat { margin-top: 12px; padding-top: 12px; }
+  .rs-num { font-size: 18px; }
+  .rs-label { font-size: 11px; }
+  .room-secondary-tabs {
+    order: -1;
+    position: sticky;
+    top: 8px;
+    z-index: 18;
+    gap: 6px;
+    margin: 2px 0 0;
+    padding: 5px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.82);
+    backdrop-filter: blur(12px);
+    box-shadow: var(--shadow-soft);
+  }
+  .room-secondary-tabs button {
+    padding: 9px 6px;
+    border-radius: 10px;
+    font-size: 13px;
+    border: none;
+  }
+  .co-study-controls { margin-top: 0; padding: 14px; }
+  .room-focus-heading strong { font-size: 15px; }
+  .room-focus-heading .tnum { font-size: 21px; }
+  .co-study-controls p { margin-bottom: 10px; }
+  .seat-grid { gap: 8px; margin-top: 0; }
+  .seat-card { min-height: 112px; border-radius: 16px; }
+  .seat-card.me, .seat-card.filled { padding: 10px; gap: 7px; }
+  .seat-avatar { width: 38px; height: 38px; }
+  .seat-state { font-size: 12px; margin-top: 2px; }
+  .seat-min { font-size: 11px; }
+  .full-banner, .apply-card { border-radius: 14px; }
+  .rank-card, .goal-wall, .msg-card { margin-top: 0; }
+}
 </style>

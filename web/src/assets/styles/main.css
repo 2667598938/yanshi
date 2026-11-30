@@ -537,3 +537,535 @@ html.ai-neural-dark .privacy-banner {
   outline: 2px solid rgba(79, 70, 229, 0.45);
   outline-offset: 2px;
 }
+
+/* ---------- 视觉精修：柔光背景、层次卡片、轻量反馈 ---------- */
+:root {
+  --card: rgba(255, 255, 255, 0.78);
+  --glass: rgba(255, 255, 255, 0.76);
+  --primary-grad: linear-gradient(135deg, #4338ca 0%, #6366f1 48%, #8b5cf6 100%);
+  --shadow: 0 14px 34px rgba(49, 46, 129, 0.1), 0 3px 10px rgba(15, 23, 42, 0.04);
+  --shadow-soft: 0 8px 22px rgba(49, 46, 129, 0.07), 0 1px 5px rgba(15, 23, 42, 0.03);
+}
+
+body {
+  background:
+    radial-gradient(900px 480px at 8% -12%, rgba(99, 102, 241, 0.16), transparent 60%),
+    radial-gradient(760px 420px at 96% 4%, rgba(139, 92, 246, 0.13), transparent 58%),
+    linear-gradient(180deg, #fbfcff 0%, #f6f8ff 48%, #f7f9fd 100%);
+  background-attachment: fixed;
+}
+
+.card {
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 42px rgba(49, 46, 129, 0.13), 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+}
+
+.btn-primary,
+.btn-tomato {
+  box-shadow:
+    0 12px 26px rgba(79, 70, 229, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.btn-outline,
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 4px 14px rgba(49, 46, 129, 0.06);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px) scale(1.01);
+    filter: brightness(1.03);
+  }
+}
+
+.input,
+.select {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.input:focus,
+.select:focus {
+  border-color: rgba(99, 102, 241, 0.58);
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+}
+
+.pill {
+  box-shadow: 0 3px 10px rgba(49, 46, 129, 0.05);
+}
+
+.tabbar {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  border-top-color: rgba(79, 70, 229, 0.1);
+}
+
+.toast {
+  background: rgba(30, 27, 75, 0.92);
+  box-shadow: 0 12px 30px rgba(30, 27, 75, 0.28);
+}
+
+/* ---------- 小按钮与图标精修 ---------- */
+html body :where(.back, .back-btn, .round-action, .switch-btn, .exp, .date-today, .fpill, .icon-cell) {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease,
+    border-color 0.18s ease, color 0.18s ease;
+}
+
+html body :where(.back, .back-btn, .round-action) {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  border: 1px solid rgba(79, 70, 229, 0.14);
+  background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(247,249,255,.9));
+  color: var(--primary);
+  box-shadow: 0 8px 20px rgba(49, 46, 129, 0.09), inset 0 1px 0 rgba(255,255,255,.95);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html body :where(.switch-btn, .exp, .date-today) {
+  min-height: 36px;
+  border-radius: 12px;
+  border: 1px solid rgba(79, 70, 229, 0.14);
+  background: rgba(255,255,255,.86);
+  color: var(--primary);
+  box-shadow: 0 6px 16px rgba(49, 46, 129, 0.07);
+}
+
+html body .switch-btn {
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html body .exp {
+  height: 36px;
+  padding: 0 11px;
+  gap: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html body .date-today {
+  height: 38px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html body .fpill {
+  border-color: rgba(79, 70, 229, 0.15);
+  background: rgba(255,255,255,.88);
+  box-shadow: 0 5px 14px rgba(49, 46, 129, 0.06);
+}
+
+html body .icon-cell {
+  border-radius: 14px;
+  border: 1px solid rgba(79, 70, 229, 0.12);
+  background: rgba(255,255,255,.82);
+}
+
+html body .fpill.on {
+  border-color: transparent;
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.2);
+}
+
+html body .icon-cell:hover {
+  border-color: rgba(99, 102, 241, 0.32);
+  background: rgba(238, 242, 255, 0.9);
+  transform: translateY(-1px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html body :where(.back, .back-btn, .round-action, .switch-btn, .exp, .date-today, .fpill):hover {
+    border-color: rgba(99, 102, 241, 0.3);
+    background: rgba(238, 242, 255, 0.92);
+    box-shadow: 0 10px 24px rgba(49, 46, 129, 0.12);
+    transform: translateY(-1px);
+  }
+}
+
+html body :where(.back, .back-btn, .round-action, .switch-btn, .exp, .date-today, .fpill, .icon-cell):active {
+  transform: scale(0.96);
+}
+
+html body :where(.back, .back-btn, .round-action) svg {
+  stroke-width: 2.2;
+}
+
+/* ---------- 小按钮与图标二次精修 ---------- */
+:root {
+  --control-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 248, 255, 0.92));
+  --control-border: rgba(79, 70, 229, 0.14);
+  --control-shadow: 0 8px 20px rgba(49, 46, 129, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --control-shadow-hover: 0 12px 26px rgba(49, 46, 129, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+html body .notify-btn[class],
+html body .step-btn[class],
+html body .mini[class],
+html body .ra-btn[class],
+html body .x-btn[class],
+html body .task-row .edit[class],
+html body .task-row .del[class],
+html body .am-btn[class] {
+  border: 1px solid var(--control-border);
+  background: var(--control-bg);
+  box-shadow: var(--control-shadow);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease,
+    border-color 0.18s ease, color 0.18s ease;
+}
+
+html body .notify-btn[class],
+html body .step-btn[class] {
+  color: var(--primary);
+  border-radius: 13px;
+}
+
+html body .mini[class],
+html body .ra-btn[class] {
+  color: var(--primary);
+}
+
+html body .x-btn[class] {
+  color: var(--sub);
+  border-radius: 12px;
+}
+
+html body .task-row .edit[class] {
+  color: var(--primary);
+  border-radius: 11px;
+}
+
+html body .task-row .del[class],
+html body .mini.danger[class],
+html body .ra-btn.danger[class] {
+  color: var(--tomato-deep);
+  border-color: rgba(239, 68, 68, 0.2);
+  background: linear-gradient(180deg, rgba(255, 251, 251, 0.98), rgba(254, 242, 242, 0.92));
+}
+
+html body .am-btn.ok[class] {
+  border-color: transparent;
+  background: var(--primary-grad);
+  color: #fff;
+  box-shadow: 0 10px 22px rgba(79, 70, 229, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+html body .am-btn.no[class] {
+  color: var(--sub);
+}
+
+html body .check[class] {
+  border-width: 2px;
+  border-color: rgba(99, 102, 241, 0.35);
+  box-shadow: 0 3px 9px rgba(49, 46, 129, 0.08);
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+html body .check.on[class] {
+  border-color: transparent;
+  background: var(--success-grad);
+  box-shadow: 0 6px 14px rgba(16, 185, 129, 0.24);
+}
+
+html body .pill[class],
+html body .cat-chip[class] {
+  border-color: rgba(79, 70, 229, 0.15);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 5px 14px rgba(49, 46, 129, 0.06);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease,
+    border-color 0.18s ease, color 0.18s ease;
+}
+
+html body .pill.active[class],
+html body .cat-chip.on[class] {
+  border-color: transparent;
+  background: var(--primary-grad);
+  color: #fff;
+  box-shadow: 0 9px 20px rgba(79, 70, 229, 0.22);
+}
+
+html body .mode-btn[class] {
+  border-color: rgba(79, 70, 229, 0.14);
+  background: var(--control-bg);
+  box-shadow: 0 6px 16px rgba(49, 46, 129, 0.06);
+}
+
+html body .mode-btn.active[class] {
+  border-color: rgba(79, 70, 229, 0.48);
+  background: linear-gradient(180deg, rgba(238, 242, 255, 0.98), rgba(224, 231, 255, 0.92));
+  color: var(--primary);
+  box-shadow: 0 9px 20px rgba(79, 70, 229, 0.12);
+}
+
+html body .fab-add[class] {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #8b5cf6 100%);
+  box-shadow: 0 16px 32px rgba(79, 70, 229, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+html body .code-btn[class] {
+  border: 1px solid rgba(79, 70, 229, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(238, 242, 255, 0.92));
+  box-shadow: 0 6px 16px rgba(49, 46, 129, 0.07);
+}
+
+html body .text-action[class],
+html body .link-btn[class] {
+  border-radius: 10px;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+html body .tn-act[class] {
+  border-radius: 9px;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html body .notify-btn[class]:hover,
+  html body .step-btn[class]:hover,
+  html body .mini[class]:hover,
+  html body .ra-btn[class]:hover,
+  html body .x-btn[class]:hover,
+  html body .task-row .edit[class]:hover,
+  html body .task-row .del[class]:hover,
+  html body .am-btn[class]:hover,
+  html body .pill[class]:hover,
+  html body .cat-chip[class]:hover,
+  html body .mode-btn[class]:hover,
+  html body .code-btn[class]:hover {
+    border-color: rgba(99, 102, 241, 0.32);
+    box-shadow: var(--control-shadow-hover);
+    transform: translateY(-1px);
+  }
+
+  html body .check[class]:hover {
+    border-color: var(--primary);
+    transform: translateY(-1px);
+  }
+
+  html body .fab-add[class]:hover {
+    box-shadow: 0 18px 36px rgba(79, 70, 229, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    transform: translateY(-2px);
+  }
+
+  html body .text-action[class]:hover,
+  html body .link-btn[class]:hover {
+    background: rgba(238, 242, 255, 0.9);
+    box-shadow: 0 6px 14px rgba(49, 46, 129, 0.08);
+  }
+
+  html body .tn-act[class]:hover {
+    background: rgba(238, 242, 255, 0.92);
+  }
+}
+
+html body .notify-btn[class]:active,
+html body .step-btn[class]:active,
+html body .mini[class]:active,
+html body .ra-btn[class]:active,
+html body .x-btn[class]:active,
+html body .task-row .edit[class]:active,
+html body .task-row .del[class]:active,
+html body .am-btn[class]:active,
+html body .pill[class]:active,
+html body .cat-chip[class]:active,
+html body .mode-btn[class]:active,
+html body .check[class]:active,
+html body .fab-add[class]:active,
+html body .code-btn[class]:active,
+html body .tn-act[class]:active {
+  transform: scale(0.96);
+}
+
+/* ---------- 小按钮与图标三版精修：彩色柔光 ---------- */
+:root {
+  --lux-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(238, 242, 255, 0.94) 100%);
+  --lux-border: rgba(99, 102, 241, 0.22);
+  --lux-shadow: 0 10px 22px rgba(79, 70, 229, 0.12), 0 2px 6px rgba(17, 24, 39, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --lux-shadow-hover: 0 14px 28px rgba(79, 70, 229, 0.16), 0 4px 10px rgba(17, 24, 39, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  --rose-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 228, 230, 0.92) 100%);
+  --rose-border: rgba(244, 63, 94, 0.24);
+  --rose-shadow: 0 10px 22px rgba(225, 29, 72, 0.1), 0 2px 6px rgba(17, 24, 39, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+html body .back[class],
+html body .back-btn[class],
+html body .round-action[class],
+html body .notify-btn[class],
+html body .step-btn[class],
+html body .mini[class],
+html body .ra-btn[class],
+html body .code-btn[class],
+html body .task-row .edit[class],
+html body .exp[class],
+html body .date-today[class],
+html body .switch-btn[class],
+html body .icon-cell[class] {
+  border: 1px solid var(--lux-border);
+  background: var(--lux-bg);
+  color: #4338ca;
+  box-shadow: var(--lux-shadow);
+}
+
+html body .x-btn[class] {
+  border: 1px solid rgba(100, 116, 139, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(241, 245, 249, 0.94));
+  color: #475569;
+  box-shadow: 0 9px 20px rgba(51, 65, 85, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+html body .task-row .del[class],
+html body .mini.danger[class],
+html body .ra-btn.danger[class] {
+  border-color: var(--rose-border);
+  background: var(--rose-bg);
+  color: #e11d48;
+  box-shadow: var(--rose-shadow);
+}
+
+html body .am-btn.ok[class] {
+  border-color: transparent;
+  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 52%, #8b5cf6 100%);
+  color: #fff;
+  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.28), 0 4px 10px rgba(124, 58, 237, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+html body .check[class] {
+  border-color: rgba(129, 140, 248, 0.62);
+  background: linear-gradient(180deg, #ffffff, #eef2ff);
+  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.1);
+}
+
+html body .check.on[class] {
+  border-color: transparent;
+  background: linear-gradient(135deg, #059669, #34d399);
+  box-shadow: 0 8px 18px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+html body .fpill[class],
+html body .pill[class],
+html body .cat-chip[class] {
+  border-color: rgba(99, 102, 241, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(238, 242, 255, 0.88));
+  color: #4b5563;
+  box-shadow: 0 7px 16px rgba(79, 70, 229, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+html body .fpill.on[class],
+html body .pill.active[class],
+html body .cat-chip.on[class] {
+  border-color: transparent;
+  background: linear-gradient(135deg, #4338ca 0%, #6d28d9 52%, #8b5cf6 100%);
+  color: #fff;
+  box-shadow: 0 11px 22px rgba(79, 70, 229, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+html body .mode-btn[class] {
+  border-color: rgba(99, 102, 241, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(245, 247, 255, 0.94));
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.08);
+}
+
+html body .mode-btn.active[class] {
+  border-color: rgba(99, 102, 241, 0.38);
+  background: linear-gradient(180deg, rgba(238, 242, 255, 0.98), rgba(221, 214, 254, 0.94));
+  color: #4338ca;
+  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+html body .fab-add[class] {
+  border-color: transparent;
+  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 52%, #a855f7 100%);
+  box-shadow: 0 0 0 6px rgba(139, 92, 246, 0.12), 0 18px 34px rgba(79, 70, 229, 0.32),
+    0 8px 18px rgba(124, 58, 237, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+html body .switch[class] {
+  background: rgba(148, 163, 184, 0.26);
+  box-shadow: inset 0 1px 2px rgba(30, 27, 75, 0.1), 0 2px 8px rgba(49, 46, 129, 0.06);
+}
+
+html body .switch.on[class] {
+  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+  box-shadow: 0 7px 16px rgba(79, 70, 229, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html body .back[class]:hover,
+  html body .back-btn[class]:hover,
+  html body .round-action[class]:hover,
+  html body .notify-btn[class]:hover,
+  html body .step-btn[class]:hover,
+  html body .mini[class]:hover,
+  html body .ra-btn[class]:hover,
+  html body .code-btn[class]:hover,
+  html body .task-row .edit[class]:hover,
+  html body .task-row .del[class]:hover,
+  html body .exp[class]:hover,
+  html body .date-today[class]:hover,
+  html body .switch-btn[class]:hover,
+  html body .icon-cell[class]:hover,
+  html body .x-btn[class]:hover,
+  html body .fpill[class]:hover,
+  html body .pill[class]:hover,
+  html body .cat-chip[class]:hover,
+  html body .mode-btn[class]:hover,
+  html body .am-btn[class]:hover {
+    border-color: rgba(79, 70, 229, 0.34);
+    box-shadow: var(--lux-shadow-hover);
+    transform: translateY(-2px);
+  }
+
+  html body .fab-add[class]:hover {
+    box-shadow: 0 0 0 8px rgba(139, 92, 246, 0.14), 0 22px 40px rgba(79, 70, 229, 0.36),
+      0 10px 22px rgba(124, 58, 237, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    transform: translateY(-3px);
+  }
+}
+
+html body button:focus-visible,
+html body a:focus-visible,
+html body .switch:focus-visible {
+  outline: 2px solid rgba(99, 102, 241, 0.55);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body :where(.back, .back-btn, .round-action, .notify-btn, .step-btn, .mini, .ra-btn,
+    .code-btn, .exp, .date-today, .switch-btn, .icon-cell, .fpill, .pill, .cat-chip, .mode-btn,
+    .fab-add, .check, .am-btn, .x-btn, .tn-act, .link-btn, .text-action) {
+    transition-duration: 0.01ms;
+  }
+
+  html body :where(.back, .back-btn, .round-action, .notify-btn, .step-btn, .mini, .ra-btn,
+    .code-btn, .exp, .date-today, .switch-btn, .icon-cell, .fpill, .pill, .cat-chip, .mode-btn,
+    .fab-add, .check, .am-btn, .x-btn, .tn-act):hover,
+  html body :where(.back, .back-btn, .round-action, .notify-btn, .step-btn, .mini, .ra-btn,
+    .code-btn, .exp, .date-today, .switch-btn, .icon-cell, .fpill, .pill, .cat-chip, .mode-btn,
+    .fab-add, .check, .am-btn, .x-btn, .tn-act):active {
+    transform: none;
+  }
+}

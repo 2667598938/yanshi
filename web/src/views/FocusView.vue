@@ -369,6 +369,21 @@ watch(
         </span>
         <span v-else>已暂停，随时继续。</span>
       </div>
+
+      <div class="focus-stats" aria-label="专注概况">
+        <div class="fs-item">
+          <b class="tnum">{{ Math.round(timer.todayMin) }}</b>
+          <span>今日分钟</span>
+        </div>
+        <div class="fs-item">
+          <b class="tnum">{{ timer.todaySessions.length }}</b>
+          <span>今日次数</span>
+        </div>
+        <div class="fs-item">
+          <b class="tnum">{{ timer.streak }}</b>
+          <span>连续天数</span>
+        </div>
+      </div>
       </section>
     </div>
 
@@ -414,6 +429,35 @@ watch(
 </template>
 
 <style scoped>
+.focus-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.fs-item {
+  padding: 12px 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.fs-item b {
+  display: block;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.fs-item span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--faint);
+}
+@media (max-width: 959px) {
+  .focus-page { padding-bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset-bottom)); }
+  .focus-stats { margin-bottom: 8px; }
+}
 .focus-page {
   padding-top: 4px;
 }

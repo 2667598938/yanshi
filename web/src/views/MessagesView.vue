@@ -143,6 +143,10 @@ onMounted(load)
 </template>
 
 <style scoped>
+@media (min-width: 960px) {
+  .nav, .page { max-width: 900px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .nav { padding-top: 28px; padding-bottom: 8px; }
+}
 .back {
   border: none;
   background: #fff;

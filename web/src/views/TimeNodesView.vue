@@ -1,46 +1,205 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { ArrowLeft, CalendarClock, Pencil, Plus, Trash2, X } from 'lucide-vue-next'
 import { useTimeNodesStore } from '../stores/timeNodes'
 import { useProfileStore } from '../stores/profile'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
-const router=useRouter(), nodes=useTimeNodesStore(), profile=useProfileStore(), auth=useAuthStore()
-const {toast}=useToast()
-const editing=ref(null), form=ref(null), motto=ref(auth.user?.custom_motto || '')
-onMounted(()=>nodes.load(true))
+
+const router = useRouter()
+const nodes = useTimeNodesStore()
+const profile = useProfileStore()
+const auth = useAuthStore()
+const { toast } = useToast()
+const editing = ref(null)
+const form = ref(null)
+const motto = ref(auth.user?.custom_motto || '')
+
+onMounted(() => nodes.load(true))
+
 function edit(row) {
-  editing.value=row?.id || null
-  form.value=row ? {...row.value} : {node_name:'',target_date:'',show_on_home:true,custom_msg:''}
+  editing.value = row?.id || null
+  form.value = row ? { ...row.value } : { node_name: '', target_date: '', show_on_home: true, custom_msg: '' }
 }
+
 async function save() {
-  if (!form.value.node_name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.value.target_date)) return toast('请填写名称和有效日期')
-  try { await nodes.save(editing.value,{...form.value,node_name:form.value.node_name.trim()});form.value=null;toast('已保存，联网后同步至本人其他设备') }
-  catch(e){toast(e.message)}
+  if (!form.value.node_name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.value.target_date)) {
+    return toast('请填写名称和有效日期')
+  }
+  try {
+    await nodes.save(editing.value, { ...form.value, node_name: form.value.node_name.trim() })
+    form.value = null
+    toast('已保存，联网后同步至本人其他设备')
+  } catch (e) {
+    toast(e.message)
+  }
 }
+
 async function remove(row) {
   if (!(await askConfirm('删除这个时间节点？'))) return
-  try {await nodes.remove(row.id)} catch(e){toast(e.message)}
+  try {
+    await nodes.remove(row.id)
+  } catch (e) {
+    toast(e.message)
+  }
 }
-async function saveMotto(){try{await profile.save({custom_motto:motto.value});toast('个人寄语已保存')}catch(e){toast(e.message)}}
+
+async function saveMotto() {
+  try {
+    await profile.save({ custom_motto: motto.value })
+    toast('个人寄语已保存')
+  } catch (e) {
+    toast(e.message)
+  }
+}
 </script>
+
 <template>
-  <div class="page"><button class="btn btn-outline" @click="router.back()">返回</button><h2>我的时间节点</h2>
-    <p>仅本人可见，不参与小组共享。预置日期是可修改、可删除的示例。</p>
-    <button class="btn btn-primary" @click="edit(null)">新增节点</button>
-    <div v-for="row in nodes.list" :key="row.id" class="card mt16">
-      <strong>{{row.value.node_name}}</strong> · {{row.value.target_date}} · {{row.value.show_on_home?'首页显示':'仅此处保留'}}
-      <p>{{row.value.custom_msg}}</p><button class="btn btn-outline btn-sm" @click="edit(row)">编辑</button><button class="btn btn-outline btn-sm" @click="remove(row)">删除</button>
+  <div class="tn-shell">
+    <div class="nav tn-nav">
+      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <div>
+        <div class="nav-title">我的时间节点</div>
+        <div class="nav-sub">仅本人可见，不参与小组共享</div>
+      </div>
+      <button class="btn btn-primary btn-sm tn-add" @click="edit(null)"><Plus :size="15" />新增节点</button>
     </div>
-    <div v-if="form" class="card mt16">
-      <label>名称<input v-model="form.node_name" class="input" maxlength="80" /></label>
-      <label>日期<input v-model="form.target_date" type="date" class="input" /></label>
-      <label><input v-model="form.show_on_home" type="checkbox" />在首页展示</label>
-      <label>节点寄语<textarea v-model="form.custom_msg" class="input" maxlength="500"></textarea></label>
-      <button class="btn btn-primary" @click="save">保存节点</button><button class="btn btn-outline" @click="form=null">取消</button>
+
+    <div class="page tn-page">
+      <div class="tn-layout">
+        <section class="card tn-list-card">
+          <div class="tn-card-head">
+            <div>
+              <div class="tn-card-title">节点列表</div>
+              <div class="tn-card-sub">预置日期是可修改、可删除的示例。</div>
+            </div>
+            <span class="tn-count">{{ nodes.list.length }} 个</span>
+          </div>
+
+          <div v-if="nodes.list.length" class="tn-list">
+            <div v-for="row in nodes.list" :key="row.id" class="tn-row">
+              <div class="tn-row-ic"><CalendarClock :size="17" /></div>
+              <div class="tn-row-main">
+                <div class="tn-row-title">
+                  <span>{{ row.value.node_name }}</span>
+                  <em :class="{ on: row.value.show_on_home }">{{ row.value.show_on_home ? '首页显示' : '仅此处' }}</em>
+                </div>
+                <div class="tn-row-date tnum">{{ row.value.target_date }}</div>
+                <div v-if="row.value.custom_msg" class="tn-row-msg">{{ row.value.custom_msg }}</div>
+              </div>
+              <div class="tn-row-actions">
+                <button class="tn-act" @click="edit(row)"><Pencil :size="13" />编辑</button>
+                <button class="tn-act danger" @click="remove(row)"><Trash2 :size="13" />删除</button>
+              </div>
+            </div>
+          </div>
+          <div v-else class="tn-empty">
+            <CalendarClock :size="28" />
+            <p>还没有时间节点，添加考试、报名或阶段目标后，首页会按日期推进。</p>
+            <button class="btn btn-outline btn-sm" @click="edit(null)"><Plus :size="14" />添加第一个节点</button>
+          </div>
+        </section>
+
+        <aside class="card tn-motto">
+          <div class="tn-card-title">我的专属长寄语</div>
+          <div class="tn-card-sub">留空则显示随机文案或节点寄语。</div>
+          <textarea v-model="motto" class="input tn-motto-input" maxlength="500" rows="4" placeholder="写一句给自己看的话…"></textarea>
+          <button class="btn btn-primary btn-block btn-sm" @click="saveMotto">保存寄语</button>
+        </aside>
+      </div>
     </div>
-    <div class="card mt16"><label>我的专属长寄语<textarea v-model="motto" class="input" maxlength="500" placeholder="留空只显示随机文案或节点寄语"></textarea></label><button class="btn btn-primary" @click="saveMotto">保存寄语</button></div>
+
+    <div v-if="form" class="mask tn-mask" @click.self="form = null">
+      <div class="sheet tn-sheet">
+        <div class="tn-sheet-head">
+          <div>
+            <div class="tn-sheet-title">{{ editing ? '编辑节点' : '新增节点' }}</div>
+            <div class="tn-sheet-sub">日期到达后，首页会显示对应节点。</div>
+          </div>
+          <button class="tn-close" aria-label="关闭" @click="form = null"><X :size="18" /></button>
+        </div>
+
+        <label class="tn-field">
+          <span>名称</span>
+          <input v-model="form.node_name" class="input" maxlength="80" placeholder="如：考研初试、报名截止" />
+        </label>
+        <div class="tn-form-grid">
+          <label class="tn-field">
+            <span>日期</span>
+            <input v-model="form.target_date" type="date" class="input" />
+          </label>
+          <label class="tn-check">
+            <input v-model="form.show_on_home" type="checkbox" />
+            <span>在首页展示</span>
+          </label>
+        </div>
+        <label class="tn-field">
+          <span>节点寄语（可选）</span>
+          <textarea v-model="form.custom_msg" class="input" maxlength="500" rows="3" placeholder="如：这一程，走到这里就好。"></textarea>
+        </label>
+        <div class="tn-sheet-actions">
+          <button class="btn btn-primary" @click="save">保存节点</button>
+          <button class="btn btn-ghost" @click="form = null">取消</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
-<style scoped>label{display:block;margin:12px 0} p{font-size: 14px;line-height:1.7}button{margin:4px}</style>
+
+<style scoped>
+.tn-shell { min-width: 0; }
+.back { border: none; background: #fff; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--sub); cursor: pointer; box-shadow: var(--shadow-soft); flex-shrink: 0; }
+.tn-add { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.tn-nav { flex-wrap: wrap; }
+.tn-page { max-width: 960px; margin: 0 auto; }
+.tn-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr); gap: 18px; align-items: start; }
+.tn-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.tn-card-title { font-size: 15px; font-weight: 800; }
+.tn-card-sub { font-size: 12px; line-height: 1.6; color: var(--faint); margin-top: 3px; }
+.tn-count { flex-shrink: 0; font-size: 12px; color: var(--primary); background: #eef0fe; border-radius: 999px; padding: 3px 9px; }
+.tn-list { margin-top: 8px; }
+.tn-row { display: flex; align-items: flex-start; gap: 10px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.tn-row:last-child { border-bottom: none; padding-bottom: 2px; }
+.tn-row-ic { width: 34px; height: 34px; border-radius: 10px; background: #eef4fb; color: var(--primary); display: grid; place-items: center; flex-shrink: 0; }
+.tn-row-main { flex: 1; min-width: 0; }
+.tn-row-title { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 14px; font-weight: 700; }
+.tn-row-title em { font-style: normal; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 7px; color: var(--sub); background: #f1f4f8; }
+.tn-row-title em.on { color: var(--primary); background: #eef0fe; }
+.tn-row-date { margin-top: 3px; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.tn-row-msg { margin: 5px 0 0; font-size: 12px; line-height: 1.6; color: var(--sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tn-row-actions { display: flex; gap: 2px; flex-shrink: 0; }
+.tn-act { border: none; background: transparent; color: var(--primary); font-size: 12px; padding: 5px 4px; display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
+.tn-act.danger { color: var(--tomato-deep); }
+.tn-empty { text-align: center; padding: 28px 12px 16px; color: var(--faint); }
+.tn-empty p { max-width: 320px; margin: 10px auto 12px; font-size: 13px; line-height: 1.7; color: var(--sub); }
+.tn-motto { position: sticky; top: calc(var(--notice-h, 0px) + 20px); }
+.tn-motto-input { margin-top: 10px; resize: vertical; }
+.tn-motto .btn { margin-top: 10px; }
+.tn-mask { position: fixed; inset: 0; z-index: 200; background: rgba(15,23,42,.45); display: flex; align-items: flex-end; justify-content: center; }
+.tn-sheet { width: 100%; max-width: 560px; background: #fff; border-radius: 22px 22px 0 0; padding: 20px 18px calc(22px + env(safe-area-inset-bottom)); max-height: 88vh; overflow-y: auto; }
+.tn-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.tn-sheet-title { font-size: 17px; font-weight: 800; }
+.tn-sheet-sub { margin-top: 4px; font-size: 12px; color: var(--faint); }
+.tn-close { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--sub); display: grid; place-items: center; cursor: pointer; }
+.tn-field { display: block; margin-top: 12px; }
+.tn-field > span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--sub); }
+.tn-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.tn-check { display: flex; align-items: center; gap: 7px; padding: 11px 0; font-size: 14px; color: var(--sub); cursor: pointer; }
+.tn-sheet-actions { display: flex; gap: 10px; margin-top: 18px; }
+.tn-sheet-actions .btn { flex: 1; }
+@media (min-width: 960px) {
+  .tn-nav, .tn-page { padding-left: 0; padding-right: 0; }
+  .tn-nav { padding-top: 28px; max-width: 960px; margin: 0 auto; }
+  .tn-mask { align-items: center; padding: 24px; }
+  .tn-sheet { border-radius: 20px; }
+}
+@media (max-width: 760px) {
+  .tn-layout { grid-template-columns: 1fr; }
+  .tn-motto { position: static; }
+  .tn-sheet { max-width: 100%; }
+  .tn-form-grid { grid-template-columns: 1fr; gap: 0; }
+  .tn-check { padding: 4px 0 6px; }
+}
+</style>

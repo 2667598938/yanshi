@@ -137,11 +137,8 @@ function syncAppChrome() {
 }
 watch(theme, syncAppChrome, { immediate: true })
 const greeting = computed(() => {
-  const h = new Date().getHours()
-  if (h < 6) return '夜深了，先解决哪一道题？'
-  if (h < 12) return '早上好，今天想先解决什么？'
-  if (h < 18) return '下午好，今天想先解决什么？'
-  return '晚上好，今天想先解决什么？'
+  // 不再按设备小时猜“早上/深夜”：浏览器时区和用户所在地不一致时会明显错位。
+  return '今天想先解决什么？'
 })
 
 function raf(cb) {

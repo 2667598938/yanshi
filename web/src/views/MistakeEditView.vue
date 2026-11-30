@@ -218,7 +218,7 @@ async function save() {
       </div>
     </div>
 
-    <div class="card">
+    <div class="card mk-main-card">
       <div class="f-label">题干摘要 / 笔记</div>
       <textarea
         v-model="fContent"
@@ -227,29 +227,34 @@ async function save() {
         placeholder="题目、正确思路、自己卡在哪……"
       ></textarea>
 
-      <div class="f-label">主要思路</div>
-      <textarea
-        v-model="fIdea"
-        class="big-input"
-        rows="2"
-        placeholder="这道题的关键切入点、为什么这么做"
-      ></textarea>
+      <details class="advanced" :open="!!(fIdea || fAnalysis)">
+        <summary>补充思路与解析（可选）</summary>
+        <div class="f-label">主要思路</div>
+        <textarea
+          v-model="fIdea"
+          class="big-input"
+          rows="2"
+          placeholder="这道题的关键切入点、为什么这么做"
+        ></textarea>
 
-      <div class="f-label">答案解析</div>
-      <textarea
-        v-model="fAnalysis"
-        class="big-input"
-        rows="3"
-        placeholder="标准答案或自己的解析，便于复习时对照"
-      ></textarea>
+        <div class="f-label">答案解析</div>
+        <textarea
+          v-model="fAnalysis"
+          class="big-input"
+          rows="3"
+          placeholder="标准答案或自己的解析，便于复习时对照"
+        ></textarea>
+      </details>
 
       <div class="f-label">归到哪一天</div>
       <input v-model="fDate" type="date" class="input" />
     </div>
 
-    <button class="btn btn-tomato btn-block mt12" :disabled="saving" :aria-busy="saving" @click="save">
-      <NotebookPen :size="18" />{{ saving ? '保存中…' : editingId ? '保存修改' : '收录错题' }}
-    </button>
+    <div class="mk-save-bar">
+      <button class="btn btn-tomato btn-block" :disabled="saving" :aria-busy="saving" @click="save">
+        <NotebookPen :size="18" />{{ saving ? '保存中…' : editingId ? '保存修改' : '收录错题' }}
+      </button>
+    </div>
   </div>
 </template>
 
@@ -377,5 +382,47 @@ async function save() {
 }
 .big-input:focus {
   border-color: var(--primary);
+}
+.page { max-width: 760px; margin: 0 auto; padding-bottom: 88px; }
+.advanced {
+  margin-top: 14px;
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+}
+.advanced summary {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sub);
+  cursor: pointer;
+}
+.advanced[open] summary { margin-bottom: 4px; }
+.mk-save-bar {
+  position: sticky;
+  bottom: 10px;
+  z-index: 2;
+  padding-top: 8px;
+  background: linear-gradient(180deg, rgba(247,248,250,0), var(--bg, #f7f8fa) 32%);
+}
+.mk-save-bar .btn-tomato {
+  background: var(--primary-grad);
+  box-shadow: 0 8px 20px rgba(79, 70, 229, .24);
+}
+@media (min-width: 960px) {
+  .nav { max-width: 760px; margin: 0 auto; padding-left: 0; padding-right: 0; padding-top: 28px; }
+  .mk-save-bar { background: transparent; }
+}
+@media (max-width: 600px) {
+  .page { max-width: none; padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  .mk-save-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(247,248,250,0), rgba(247,248,250,.94) 34%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .mk-save-bar .btn { max-width: 760px; margin: 0 auto; min-height: 46px; box-shadow: 0 12px 26px rgba(79, 70, 229, .24); }
 }
 </style>

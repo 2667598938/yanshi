@@ -7,10 +7,10 @@ export const DEFAULT_LEARNING_SETTINGS = Object.freeze({
 })
 export function validateLearningSettings(value) {
   const bounds = { focusMin: [5, 180], shortBreakMin: [1, 60], longBreakMin: [1, 180], longBreakEvery: [1, 8] }
-  if (value.bulletEnabled !== undefined && typeof value.bulletEnabled !== 'boolean') throw new Error('弹幕开关必须为布尔值')
-  if (value.bulletText !== undefined && typeof value.bulletText !== 'string') throw new Error('弹幕内容必须是文字')
+  if (value.bulletEnabled !== undefined && typeof value.bulletEnabled !== 'boolean') throw new Error('寄语开关必须为布尔值')
+  if (value.bulletText !== undefined && typeof value.bulletText !== 'string') throw new Error('寄语内容必须是文字')
   const bulletText = String(value.bulletText || '').trim()
-  if (bulletText.length > 80) throw new Error('弹幕最多 80 个字')
+  if (bulletText.length > 80) throw new Error('寄语最多 80 个字')
   const clean = { bulletEnabled: value.bulletEnabled ?? true, bulletText }
   for (const [key, [min, max]] of Object.entries(bounds)) {
     const number = Number(value[key])

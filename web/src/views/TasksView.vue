@@ -129,7 +129,7 @@ async function remove(id) {
     <!-- 今日完成率 -->
     <div class="rate-card">
       <div class="rate-l">
-        <div class="rate-num tnum">{{ todayRate === null ? '—' : todayRate + '%' }}</div>
+        <div class="rate-num tnum" :class="{ 'is-empty': todayRate === null }">{{ todayRate === null ? '暂无' : todayRate + '%' }}</div>
         <div class="rate-cap">今日计划完成率（按截止日）</div>
         <small>今天实际完成 {{tasks.doneCountBetween(today,today)}} 项，包含补做的旧任务</small>
       </div>
@@ -273,9 +273,16 @@ async function remove(id) {
         placeholder="如：极限章节课后习题全做完、错题能独立讲清"
       ></textarea>
 
-      <div class="f-label">截止日期</div>
-      <label>预计用时（分钟，0为未设）</label><input v-model.number="fEstimated" class="input" type="number" min="0" max="1440" />
-      <input v-model="fDue" type="date" class="input" />
+      <div class="form-grid">
+        <label class="form-field">
+          <span class="f-label">截止日期</span>
+          <input v-model="fDue" type="date" class="input" />
+        </label>
+        <label class="form-field">
+          <span class="f-label">预计用时（分钟）</span>
+          <input v-model.number="fEstimated" class="input" type="number" min="0" max="1440" placeholder="0 表示未设置" />
+        </label>
+      </div>
 
       <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
         <Check :size="18" />保存
@@ -283,11 +290,41 @@ async function remove(id) {
       <button class="btn btn-ghost btn-block mt8" @click="sheet = false">取消</button>
     </div>
   </div>
-  <aside v-if="!sheet" class="workspace-placeholder"><ListChecks :size="32" /><h3>把目标拆成今天能完成的事</h3><p>点击任务编辑，或新增一个带验收标准的任务。</p><button class="btn btn-primary" @click="openAdd">新建任务</button></aside>
+  <aside v-if="!sheet" class="workspace-placeholder"><ListChecks :size="32" /><h3>把目标拆成今天能完成的事</h3><p>从左侧列表选一个任务开始编辑，或点上方「新建任务」写清验收标准。右侧不会再重复一个入口。</p><div class="ws-kpis"><div><b>{{ todayTasks.length }}</b><span>今日任务</span></div><div><b>{{ todayTasks.filter((t) => t.done).length }}</b><span>今日完成</span></div><div><b>{{ overdue.length }}</b><span>逾期</span></div></div></aside>
   </div>
 </template>
 
 <style scoped>
+.form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.ws-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 18px;
+}
+.ws-kpis div {
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: #f7f9fd;
+  text-align: center;
+}
+.ws-kpis b { display: block; font-size: 17px; color: var(--ink); }
+.ws-kpis span { display: block; margin-top: 2px; font-size: 11px; color: var(--faint); }
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.form-field .f-label { margin: 0; }
+@media (max-width: 520px) {
+  .form-grid { grid-template-columns: 1fr; gap: 8px; }
+}
 .back-btn {
   width: 36px;
   height: 36px;
@@ -314,6 +351,10 @@ async function remove(id) {
   font-size: 32px;
   font-weight: 800;
   line-height: 1;
+}
+.rate-num.is-empty {
+  font-size: 22px;
+  font-weight: 700;
 }
 .rate-cap {
   font-size: 14px;

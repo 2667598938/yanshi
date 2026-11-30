@@ -209,8 +209,8 @@ async function remove() {
       </div>
     </div>
 
-    <button class="fab-add" @click="router.push('/mistake/edit')">
-      <Plus :size="24" />
+    <button class="fab-add" aria-label="记一道错题" @click="router.push('/mistake/edit')">
+      <Plus :size="19" /><span>记错题</span>
     </button>
   </div>
 
@@ -356,13 +356,9 @@ async function remove() {
 }
 .filter-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
   padding: 14px 2px 4px;
-  scrollbar-width: none;
-}
-.filter-row::-webkit-scrollbar {
-  display: none;
 }
 .fpill {
   display: inline-flex;
@@ -500,11 +496,12 @@ async function remove() {
 }
 .fab-add {
   position: fixed;
-  right: calc(50% - 260px + 20px);
-  bottom: 92px;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
+  right: max(20px, calc(50% - 260px + 20px));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  height: 50px;
+  min-width: 112px;
+  padding: 0 18px;
+  border-radius: 999px;
   border: none;
   background: var(--primary-grad);
   color: #fff;
@@ -512,12 +509,17 @@ async function remove() {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
+  z-index: 30;
 }
 @media (max-width: 520px) {
-  .fab-add {
-    right: 20px;
-  }
+  .fab-add { right: 20px; }
+}
+@media (min-width: 960px) {
+  .fab-add { right: 28px; bottom: 24px; }
 }
 
 /* 详情弹层 */

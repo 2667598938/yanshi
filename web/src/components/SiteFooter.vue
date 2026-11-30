@@ -5,7 +5,7 @@ const ICP_NUMBER = '豫ICP备2026056816号'
 
 // 公安联网备案：审核通过后把号码填入 MPS_NUMBER（留空则不显示）
 const MPS_URL = 'https://beian.mps.gov.cn/'
-const MPS_NUMBER = ''
+const MPS_NUMBER = '豫公网安备41162702000343号'
 </script>
 
 <template>
@@ -15,11 +15,12 @@ const MPS_NUMBER = ''
     </a>
     <a
       v-if="MPS_NUMBER"
-      class="footer-link"
+      class="footer-link police-link"
       :href="MPS_URL"
       target="_blank"
       rel="noopener noreferrer"
     >
+      <img class="police-icon" src="/police-beian.png" alt="" />
       {{ MPS_NUMBER }}
     </a>
   </footer>
@@ -34,10 +35,20 @@ const MPS_NUMBER = ''
   gap: 6px;
 }
 .footer-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   font-size: 11px;
   line-height: 1.5;
   color: var(--faint);
   text-decoration: none;
+}
+.police-icon {
+  width: auto;
+  height: 14px;
+  display: block;
+  border-radius: 2px;
 }
 .footer-link:active {
   opacity: 0.7;

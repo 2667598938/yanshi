@@ -1,8 +1,8 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import SchoolHero from '../components/SchoolHero.vue'
 import { useRouter } from 'vue-router'
-import { Play, Pause, Square, Plus, ChevronRight, NotebookPen, Sparkles, BarChart3, AlarmClock } from 'lucide-vue-next'
+import { Play, Pause, Square, Plus, ChevronRight, NotebookPen, Sparkles, BarChart3, AlarmClock, ArrowUpRight } from 'lucide-vue-next'
 import { useTimerStore } from '../stores/timer'
 import { useTasksStore } from '../stores/tasks'
 import { useMistakesStore } from '../stores/mistakes'
@@ -27,13 +27,39 @@ const goal=computed(()=>Math.max(1,Number(auth.user?.daily_goal_min || app.daily
 const dueCount=computed(()=>mistakes.dueReview.length)
 const progress=computed(()=>Math.min(100,Math.round(timer.todayMin/goal.value*100)))
 const todayTasks=computed(()=>[...tasks.todayAll].sort((a,b)=>a.done-b.done).slice(0,4))
+const week = computed(() => (timer.last30 || []).slice(-7))
+const weekLabels = ['日', '一', '二', '三', '四', '五', '六']
+const weekDays = computed(() => week.value.map((row) => {
+  const date = new Date(`${row.date}T00:00:00`)
+  return { ...row, label: Number.isNaN(date.getTime()) ? row.date.slice(-2) : `周${weekLabels[date.getDay()]}`, min: Math.round(row.min || 0) }
+}))
+const weekTotal = computed(() => weekDays.value.reduce((sum, day) => sum + day.min, 0))
+const weekHours = computed(() => (weekTotal.value / 60).toFixed(weekTotal.value % 60 ? 1 : 0))
+const weekMax = computed(() => Math.max(60, ...weekDays.value.map((day) => day.min)))
+const bestDay = computed(() => Math.max(0, ...weekDays.value.map((day) => day.min)))
+function barHeight(min) { return min ? `${Math.max(10, Math.round((min / weekMax.value) * 58))}px` : '3px' }
+onMounted(() => timer.load?.().catch(() => {}))
 async function add(){if(saving.value||!title.value.trim())return;saving.value=true;try{await tasks.add({title:title.value,dueDate:clock.today});title.value=''}catch(e){toast(e.message||'添加失败')}finally{saving.value=false}}
 async function toggle(task){try{await tasks.toggle(task.id)}catch(e){toast(e.message||'更新失败')}}
 function pause(){try{timer.isPaused?timer.resume():timer.pause()}catch(e){toast(e.message)}}
 async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||'保存失败，请重试')}}
 </script>
 <template>
- <div class="home-layout"><SchoolHero v-if="!app.heroCollapsed"/><div class="page home-dashboard"><header class="home-greeting"><div><small>今天也向梦校靠近一点</small><h1>{{auth.user?.nickname || app.nickname}}，欢迎回来</h1></div><button class="btn btn-outline" @click="app.setHeroCollapsed(!app.heroCollapsed)">{{app.heroCollapsed ? '展开梦校' : '收起梦校'}}</button></header>
+ <div class="home-layout" :class="{ 'hero-collapsed': app.heroCollapsed }">
+  <div v-if="!app.heroCollapsed" class="home-rail">
+   <SchoolHero />
+   <section class="card home-week" aria-label="本周专注">
+    <header><div><small>WEEKLY RHYTHM</small><h2>本周专注</h2></div><strong class="tnum">{{ weekHours }}<small>小时</small></strong></header>
+    <div class="home-week-bars">
+     <div v-for="d in weekDays" :key="d.date" class="home-week-day">
+      <span class="home-week-track"><i :style="{ height: barHeight(d.min) }"></i></span>
+      <small>{{ d.label }}</small>
+     </div>
+    </div>
+    <footer><span>最佳一天 <strong>{{ bestDay }}</strong> 分钟</span><router-link to="/stats">完整统计 <ArrowUpRight :size="14"/></router-link></footer>
+   </section>
+  </div>
+  <div class="page home-dashboard"><header class="home-greeting"><div><small>今天也向梦校靠近一点</small><h1>{{auth.user?.nickname || app.nickname}}，欢迎回来</h1></div><button class="btn btn-outline" @click="app.setHeroCollapsed(!app.heroCollapsed)">{{app.heroCollapsed ? '展开梦校' : '收起梦校'}}</button></header>
   <div class="exam-strip"><router-link class="exam-strip-link" to="/settings/time-nodes"><span>考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天</span><span class="exam-date">{{examDate}}</span><ChevronRight :size="16"/></router-link><template v-if="editingExam"><input v-model="examDraft" class="exam-date-input" type="date" aria-label="考试日期" /><button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">保存</button><button class="btn btn-ghost" @click="editingExam=false">取消</button></template><button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">修改</button></div>
   <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"><AlarmClock :size="18" /><span>今天有 <strong>{{ dueCount }}</strong> 道错题到期复习</span><span class="due-review-go">去复习</span><ChevronRight :size="16" /></router-link>
   <section class="card today-overview" aria-label="今日概览">
@@ -62,7 +88,7 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
  </div></div>
 </template>
 <style scoped>
-.home-greeting{display:flex;align-items:center;justify-content:space-between;gap:12px}.home-greeting small{color:var(--sub);font-size:12px}.home-greeting h1{font-size:20px;line-height:28px;margin:4px 0}.home-greeting .btn{font-size:12px;flex-shrink:0}.home-dashboard{display:grid;gap:12px;max-width:900px;margin:auto;padding-top:12px}.exam-strip{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:48px;border-radius:8px;background:var(--glass);color:var(--primary-deep);font-size: 16px}.exam-strip-link{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none}.exam-strip strong{font-size: 28px}.exam-date{font-size:13px;color:var(--sub)}.exam-edit-btn{flex-shrink:0;font-size:12px}.exam-date-input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px;background:var(--bg);max-width:150px}.exam-save-btn{flex-shrink:0;font-size:12px;padding:6px 12px}
+.home-greeting{display:flex;align-items:center;justify-content:space-between;gap:12px}.home-greeting small{color:var(--sub);font-size:12px}.home-greeting h1{font-size:20px;line-height:28px;margin:4px 0}.home-greeting .btn{font-size:12px;flex-shrink:0}.home-dashboard{display:grid;gap:12px;width:100%;max-width:900px;margin:auto;padding-top:12px;min-width:0}.exam-strip{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:48px;border-radius:8px;background:var(--glass);color:var(--primary-deep);font-size: 16px}.exam-strip-link{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none}.exam-strip strong{font-size: 28px}.exam-date{font-size:13px;color:var(--sub)}.exam-edit-btn{flex-shrink:0;font-size:12px}.exam-date-input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px;background:var(--bg);max-width:150px}.exam-save-btn{flex-shrink:0;font-size:12px;padding:6px 12px}
 .due-review-banner{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,#fff7ed,#ffe9d6);color:var(--accent-deep);font-size:14px;font-weight:600;text-decoration:none}
 .due-review-banner strong{font-size:16px}
 .due-review-go{margin-left:auto}
@@ -71,5 +97,9 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
 .goal-card{padding:0 4px}.goal-card>div:first-child{display:flex;justify-content:space-between;font-size: 14px;line-height:24px}.goal-card span{color:var(--sub)}.goal-track{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin-top:8px}.goal-track span{display:block;height:100%;background:var(--primary);border-radius:8px}
 .today-tasks{padding:12px!important;margin:0!important}.today-tasks header{display:flex;justify-content:space-between;align-items:center;gap:8px}.today-tasks h1{font-size: 16px;line-height:24px;margin:0}.today-tasks header a{display:flex;align-items:center;font-size: 14px;color:var(--sub);text-decoration:none}.empty{font-size: 14px;color:var(--sub);margin:12px 0}.task-row{display:flex;align-items:center;gap:8px;min-height:36px;font-size: 14px}.task-row input{width:18px;height:18px;accent-color:var(--primary)}.task-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.done{text-decoration:line-through;color:var(--sub)}form{display:flex;gap:8px;margin-top:8px}form>input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size: 14px;background:var(--bg)}form .btn{padding:8px 12px}
 .home-shortcuts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.home-shortcuts a{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--primary);font-size: 14px;padding:8px 0}
+
+.home-rail{display:grid;gap:16px;min-width:0}.home-week{padding:16px!important;margin:0!important;border-radius:20px}.home-week header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}.home-week header small{display:block;color:var(--faint);font-size:9px;letter-spacing:.16em;font-weight:700}.home-week h2{margin:3px 0 0;font-size:17px;line-height:24px}.home-week header strong{color:var(--primary);font-size:26px;line-height:30px}.home-week header strong small{display:inline;margin-left:2px;color:var(--sub);font-size:10px;letter-spacing:0;font-weight:500}.home-week-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin:14px 0 12px}.home-week-day{display:grid;justify-items:center;gap:5px;min-width:0}.home-week-track{display:flex;align-items:flex-end;justify-content:center;width:100%;height:60px;border-radius:8px;background:linear-gradient(180deg,rgba(79,70,229,.02),rgba(79,70,229,.065));overflow:hidden}.home-week-track i{display:block;width:100%;border-radius:7px;background:linear-gradient(180deg,#8b7cf8,#5b4bea)}.home-week-day small{font-size:9px;color:var(--faint);white-space:nowrap}.home-week footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--line);font-size:10px;color:var(--faint)}.home-week footer strong{color:var(--sub);font-size:12px}.home-week footer a{display:flex;align-items:center;gap:3px;color:var(--primary);font-size:10px;text-decoration:none}
 @media(min-width:1024px){.home-dashboard{gap:16px;padding-top:24px}.start-focus{min-height:96px!important}.today-tasks{padding:16px!important}}
+@media(max-width:900px){.home-week{display:none}}
+@media(max-width:600px){.home-greeting{align-items:flex-start}.home-greeting h1{font-size:19px;line-height:26px}.exam-strip{padding:7px 9px;gap:5px;min-height:44px;font-size:13px}.exam-strip strong{font-size:22px}.exam-date{font-size:11px}.exam-edit-btn{padding:6px 8px;font-size:11px}.due-review-banner{padding:10px 11px;font-size:12px}.today-overview strong{font-size:21px}.today-overview span{font-size:12px}.start-focus{min-height:68px!important;font-size:17px!important}.home-shortcuts a{font-size:12px;gap:5px}.home-shortcuts svg{width:17px;height:17px}}
 </style>

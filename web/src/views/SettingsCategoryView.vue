@@ -354,7 +354,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div>
+  <div class="settings-shell" :class="{ 'account-shell': category === 'account' }">
     <input ref="backupInput" type="file" accept="application/json,.json" hidden @change="readBackup" />
     <div v-if="restorePreview" class="mask" @click.self="!restoring && (restorePreview = null)">
       <div class="sheet">
@@ -368,12 +368,12 @@ onMounted(() => {
     </div>
     <div class="nav"><router-link to="/me" class="btn btn-outline">返回我的</router-link><div class="nav-title">{{ categoryNames[category] }}</div></div>
 
-    <div class="page settings-layout">
+    <div class="page settings-layout" :class="{ 'account-layout': category === 'account' }">
       <!-- 个人卡 -->
       <ProfileCard v-if="category === 'account'" @edit="open('profile')" />
 
       <section v-if="category === 'learning'" class="group"><div class="card menu">
-<button class="row" role="switch" :aria-checked="learningSettings.value.bulletEnabled" @click="toggleBullets"><span class="row-ic c-gold"><Sparkles :size="18" /></span><span class="row-label">梦校励志弹幕</span><span class="row-val">{{ learningSettings.value.bulletEnabled ? '开启' : '关闭' }}</span></button>
+<button class="row" role="switch" :aria-checked="learningSettings.value.bulletEnabled" @click="toggleBullets"><span class="row-ic c-gold"><Sparkles :size="18" /></span><span class="row-label">梦校励志寄语</span><span class="row-val">{{ learningSettings.value.bulletEnabled ? '开启' : '关闭' }}</span></button>
 <button type="button" class="row" @click="router.push('/subjects')">
             <span class="row-ic c-purple"><BookMarked :size="18" /></span>
             <span class="row-label">科目管理</span>

@@ -82,18 +82,20 @@ function goDreamWall(key) {
           <span class="dream-tag">我的梦校</span>
         </div>
 
-        <SchoolBullets />
-        <div v-if="albumImages.length > 1" class="album-dots">
-          <span class="album-count">校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span>
-          <button
-            v-for="(img, i) in albumImages"
-            :key="img"
-            type="button"
-            class="album-dot"
-            :class="{ on: i === albumIndex }"
-            :aria-label="`查看第 ${i + 1} 张校园图`"
-            @click.stop="pickAlbum(i)"
-          ></button>
+        <div class="hero-bullets"><SchoolBullets /></div>
+        <div class="hero-bottom">
+          <div v-if="albumImages.length > 1" class="album-dots">
+            <span class="album-count">校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span>
+            <button
+              v-for="(img, i) in albumImages"
+              :key="img"
+              type="button"
+              class="album-dot"
+              :class="{ on: i === albumIndex }"
+              :aria-label="`查看第 ${i + 1} 张校园图`"
+              @click.stop="pickAlbum(i)"
+            ></button>
+          </div>
         </div>
       </template>
       <template v-else>
@@ -230,6 +232,7 @@ function goDreamWall(key) {
   font-size: 14px;
   color: rgba(255, 255, 255, 0.8);
 }
+.hero-bullets { margin-top: auto; min-width: 0; }
 .album-dots {
   display: flex;
   align-items: center;
@@ -256,5 +259,12 @@ function goDreamWall(key) {
 .album-dot.on {
   width: 18px;
   background: #fff;
+}
+
+@media (max-height: 560px) and (min-width: 600px) {
+  .hero, .hero-inner { min-height: 210px; }
+  .hero-inner { padding: 12px 16px; }
+  .hero-top .seal { width: 42px; height: 42px; }
+  .album-dots { padding-bottom: 2px; }
 }
 </style>

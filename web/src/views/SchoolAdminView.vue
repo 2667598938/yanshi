@@ -1,155 +1,390 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { schoolApi, attachmentApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
 import { useProfileStore } from '../stores/profile'
+import { useAuthStore } from '../stores/auth'
+import { useAppStore } from '../stores/app'
 import BlobImage from '../components/BlobImage.vue'
 import { db, uid, localAccountScope } from '../db'
+import { SCHOOL_MAP } from '../data/schools'
+import {
+  ArrowLeft, Plus, Upload, Trash2, Sparkles, MapPin, Check, ImagePlus, X,
+  Palette, School, ChevronDown,
+} from 'lucide-vue-next'
+
 const router = useRouter()
 const { toast } = useToast()
 const profile = useProfileStore()
+const auth = useAuthStore()
+const app = useAppStore()
 const catalog = useSchoolsStore()
 const rows = computed(() => catalog.rows)
-const selected = ref(''), busy = ref(true)
-const logoInput = ref(null), albumInput = ref(null)
-const form = ref({ key: '', name: '', short: '', logo_key: '', album_keys: [], info: {} })
-function choose(key) {
-  selected.value = key
-  const row = rows.value.find(row => row.key === key)
-  form.value = row ? JSON.parse(JSON.stringify(row)) : { key: '', name: '', short: '', logo_key: '', album_keys: [], info: {} }
-  form.value.logo_key = form.value.logo_key || ''
-  form.value.album_keys = form.value.album_keys || []
-  form.value.info = { city: '', motto: '', color: '#526484', ...form.value.info }
+const selected = ref('')
+const busy = ref(true)
+const logoInput = ref(null)
+const albumInput = ref(null)
+const railEl = ref(null)
+const setAsDream = ref(false)
+const advancedOpen = ref(false)
+const homeOpen = ref(typeof window === 'undefined' || window.innerWidth >= 960)
+const baseline = ref('')
+const dreamBaseline = ref(false)
+const themePresets = ['#0e419c', '#7c3aed', '#a3262e', '#16407f', '#0058a8', '#0f766e', '#b45309', '#475569']
+
+const blankForm = () => ({
+  key: '', name: '', short: '', logo_key: '', album_keys: [],
+  info: { city: '', motto: '', color: '#0e419c', description: '' },
+  sort_order: rows.value.length + 1,
+})
+const form = ref(blankForm())
+const builtin = computed(() => SCHOOL_MAP[form.value.key] || {})
+const previewLogo = computed(() => form.value.logo_key || builtin.value.logo || '')
+const previewImage = computed(() => form.value.album_keys?.[0] || builtin.value.view || '')
+const previewInitial = computed(() => (form.value.short || form.value.name || '梦').trim().slice(0, 1))
+const themeColor = computed(() => form.value.info?.color || '#0e419c')
+const currentTarget = computed(() => auth.user?.target_school || '')
+const previewMeta = computed(() => [form.value.info?.city, form.value.short].filter(Boolean).join(' · ') || '城市待补充')
+const previewBadge = computed(() => currentTarget.value === form.value.key && setAsDream.value ? '我的梦校' : (setAsDream.value ? '待保存' : '预览'))
+const canSave = computed(() => !!form.value.name?.trim() && !busy.value)
+const isDirty = computed(() => JSON.stringify(form.value) !== baseline.value || setAsDream.value !== dreamBaseline.value)
+function onNameInput() { if (!form.value.short && form.value.name) form.value.short = form.value.name }
+
+function defaultsFor(row) {
+  const local = SCHOOL_MAP[row.key] || {}
+  const saved = row.info || {}
+  const filled = Object.fromEntries(Object.entries(saved).filter(([, value]) => value !== '' && value !== null && value !== undefined))
+  return { city: local.city || '', motto: local.motto || '', color: local.color || '#526484', description: '', ...filled }
 }
-function makeCover(i) {
-  if (i <= 0 || i >= form.value.album_keys.length) return
-  const [key] = form.value.album_keys.splice(i, 1)
+function captureBaseline() { baseline.value = JSON.stringify(form.value); dreamBaseline.value = setAsDream.value }
+function revealActiveTab() {
+  nextTick(() => {
+    const tab = railEl.value?.querySelector('.school-tab.active')
+    tab?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+  })
+}
+function choose(key) {
+  const row = rows.value.find((item) => item.key === key)
+  selected.value = row?.key || ''
+  if (!row) {
+    form.value = blankForm()
+    setAsDream.value = !currentTarget.value
+    captureBaseline()
+    revealActiveTab()
+    return
+  }
+  form.value = {
+    ...JSON.parse(JSON.stringify(row)),
+    short: row.short || row.name,
+    album_keys: [...(row.album_keys || [])],
+    info: defaultsFor(row),
+    sort_order: Number(row.sort_order || 0),
+  }
+  setAsDream.value = currentTarget.value === row.key
+  captureBaseline()
+  revealActiveTab()
+}
+function startNew() {
+  selected.value = ''
+  form.value = blankForm()
+  setAsDream.value = !currentTarget.value
+  advancedOpen.value = false
+  homeOpen.value = window.innerWidth >= 960
+  captureBaseline()
+}
+function makeCover(index) {
+  if (index <= 0 || index >= form.value.album_keys.length) return
+  const [key] = form.value.album_keys.splice(index, 1)
   form.value.album_keys.unshift(key)
 }
-onMounted(async () => { await catalog.load(true); choose(rows.value[0]?.key || ''); busy.value = false })
+function removeImage(index) {
+  form.value.album_keys.splice(index, 1)
+}
 async function upload(event, logo = false) {
-  const files = Array.from(event.target.files || []); event.target.value = ''; busy.value = true
+  const files = Array.from(event.target.files || [])
+  event.target.value = ''
+  if (!files.length || busy.value) return
+  busy.value = true
   try {
     for (const file of (logo ? files.slice(0, 1) : files)) {
-
       const result = await attachmentApi.uploadImage(file, 'school')
       if (logo) form.value.logo_key = result.key
       else form.value.album_keys.push(result.key)
     }
-    if (logo) toast('校徽已上传，点击“保存院校”后生效')
-    else if (files.length) toast(`已上传 ${files.length} 张校园图，点击“保存院校”后在首页生效`)
-  } catch (e) { toast(e.message) }
-  finally { busy.value = false }
+    toast(logo ? '校徽已上传，保存后生效' : `已上传 ${files.length} 张校园图，保存后生效`)
+  } catch (error) {
+    toast(error.message || '图片上传失败')
+  } finally {
+    busy.value = false
+  }
 }
 async function save() {
-  const scope = localAccountScope()
-  if (!form.value.name.trim()) { toast('请填写院校名'); return null }
+  if (!form.value.name?.trim()) { toast('请填写院校名称'); return }
+  if (busy.value) return
   busy.value = true
   try {
-    const body = { name: form.value.name.trim(), short: form.value.short, logo_key: form.value.logo_key,
-      album_keys: form.value.album_keys, info: form.value.info, sort_order: Number(form.value.sort_order || 0) }
-    const row = selected.value ? await schoolApi.update(selected.value, body)
+    const body = {
+      name: form.value.name.trim(),
+      short: (form.value.short || form.value.name).trim(),
+      logo_key: form.value.logo_key || '',
+      album_keys: [...form.value.album_keys],
+      info: { ...form.value.info },
+      sort_order: Number(form.value.sort_order || 0),
+    }
+    const row = selected.value
+      ? await schoolApi.update(selected.value, body)
       : await schoolApi.create({ ...body, key: form.value.key.trim() || uid('school-') })
-    await catalog.updateCatalog([...rows.value.filter(r => r.key !== row.key), row], scope)
-    choose(row.key); toast('已保存，返回首页即可看到新校徽与校园图轮播')
-    return row
-  } catch (e) { toast(e.message); return null }
-  finally { busy.value = false }
+    const scope = localAccountScope()
+    const next = [...rows.value.filter((item) => item.key !== row.key), row]
+      .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
+    await catalog.updateCatalog(next, scope)
+    const wantedDream = setAsDream.value
+    if (wantedDream) {
+      await profile.save({ target_school: row.key })
+      app.setDreamSchool(row.key)
+    } else if (currentTarget.value === row.key) {
+      await profile.save({ target_school: '' })
+      app.setDreamSchool('')
+    }
+    choose(row.key)
+    toast(wantedDream ? '已保存，并设为首页梦校' : '院校已保存')
+  } catch (error) {
+    toast(error.message || '保存失败，请重试')
+  } finally {
+    busy.value = false
+  }
 }
-async function saveAsDream() {
-  const row = await save()
-  if (!row) return
+async function removeSchool() {
+  if (!selected.value) return
+  if (!(await askConfirm('删除这所院校？删除后，首页与梦校墙将不再展示它。'))) return
+  busy.value = true
   try {
-    await profile.save({ target_school: row.key })
-    toast('已保存并设为今日梦校，返回首页即可看到')
-  } catch (e) { toast(e.message) }
+    const key = selected.value
+    const wasDream = currentTarget.value === key
+    await schoolApi.remove(key)
+    await catalog.updateCatalog(rows.value.filter((row) => row.key !== key), localAccountScope())
+    if (wasDream) {
+      await profile.save({ target_school: '' })
+      app.setDreamSchool('')
+    }
+    choose(rows.value[0]?.key || '')
+    toast('院校已删除')
+  } catch (error) {
+    toast(error.message || '删除失败')
+  } finally {
+    busy.value = false
+  }
 }
-async function removeSchool(){
- if(!selected.value||!(await askConfirm('删除自己的这所梦校？其他成员的梦校不受影响。')))return
- const scope=localAccountScope(), key=selected.value
- busy.value=true
- try{await schoolApi.remove(key);await catalog.updateCatalog(rows.value.filter(row=>row.key!==key),scope);choose(rows.value[0]?.key||'')}catch(e){toast(e.message)}
- finally{busy.value=false}
+async function research() {
+  if (!form.value.name.trim()) return toast('请先填写学校名称')
+  await db.kv.put({ key: 'ai:draft', value: { content: `请辅助整理${form.value.name}的学校简介和可供核实的官方公开信息。只提供文本建议，不自动修改院校；无法联网核实时请明确说明。`, images: [] } })
+  router.push('/ai')
 }
-async function research(){
- if(!form.value.name.trim())return toast('请先填写学校名称')
- await db.kv.put({key:'ai:draft',value:{content:`请辅助整理${form.value.name}的学校简介和可供核实的官方公开信息。只提供文本建议，不自动修改院校；无法联网核实时请明确说明。`,images:[]}})
- router.push('/ai')
-}
+onMounted(async () => {
+  await catalog.load(true)
+  const target = auth.user?.target_school
+  choose(rows.value.find((row) => row.key === target)?.key || rows.value[0]?.key || '')
+  busy.value = false
+})
 </script>
+
 <template>
-  <div class="page">
-    <button class="btn btn-outline" @click="router.back()">返回</button><h2>我的梦校与校园相册</h2>
-    <select class="input" :value="selected" :disabled="busy" @change="choose($event.target.value)">
-      <option v-for="row in rows" :key="row.key" :value="row.key">{{ row.name }}</option><option value="">新增院校</option>
-    </select>
-    <div class="card mt16">
-      <label>院校标识<input v-model="form.key" class="input" :disabled="!!selected || busy" maxlength="32" placeholder="英文字母、数字、下划线或连字符" /></label>
-      <label>院校名<input v-model="form.name" class="input" maxlength="80" /></label>
-      <button class="btn btn-outline" @click="research">AI辅助整理信息（手动核实录入）</button>
-      <p class="upload-hint">将学校名称带入 AI 对话，请使用自己的 Key。此入口提供文字建议，不自动联网核实或回填；录入前请核对学校官网。</p>
-      <button v-if="selected" class="btn btn-outline" :disabled="busy" @click="removeSchool">删除本校</button>
-      <label>简称<input v-model="form.short" class="input" maxlength="40" /></label>
-      <label>简介<textarea v-model="form.info.description" class="input" maxlength="2000"></textarea></label>
-      <label>排序（小值靠前）<input v-model.number="form.sort_order" type="number" class="input" /></label>
-      <label>城市<input v-model="form.info.city" class="input" maxlength="40" /></label>
-      <label>校训<input v-model="form.info.motto" class="input" maxlength="120" /></label>
-      <label>主题色<input v-model="form.info.color" type="color" /></label>
-      <div class="upload-block">
-        <div class="upload-label">校徽图片</div>
-        <input ref="logoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden :disabled="busy" @change="upload($event, true)" />
-        <div class="upload-row">
-          <button class="btn btn-outline btn-sm" :disabled="busy" @click="logoInput?.click()">{{ busy ? '上传中…' : (form.logo_key ? '更换校徽图片' : '选择校徽图片') }}</button>
-          <button v-if="form.logo_key" class="btn btn-ghost btn-sm" :disabled="busy" @click="form.logo_key = ''">使用默认校徽</button>
-        </div>
-        <div v-if="form.logo_key" class="badge-preview">
-          <BlobImage class="seal-preview" :src="form.logo_key" alt="当前校徽" />
-          <span>当前校徽，保存后会在首页、一起学和梦校墙同步显示。</span>
-        </div>
-        <p v-else class="upload-hint">未上传时使用内置校徽或校名首字；上传后需点击“保存院校”。</p>
+ <div class="page school-page">
+  <header class="school-head">
+   <button class="back-btn" aria-label="返回梦校墙" @click="router.back()"><ArrowLeft :size="18"/></button>
+   <div class="school-title">
+    <p class="eyebrow">DREAM SCHOOL</p>
+    <h1>我的梦校</h1>
+    <p>管理首页主视觉、校园相册和梦校墙展示。保存后立即同步。</p>
+   </div>
+   <button class="btn btn-primary new-btn" :disabled="busy" @click="startNew"><Plus :size="16"/>新增院校</button>
+  </header>
+
+  <section class="school-rail-wrap" aria-label="选择院校">
+   <div class="rail-head"><span>我的院校</span><small>{{ rows.length }} 所 · 选中后编辑</small></div>
+   <div ref="railEl" class="school-rail">
+    <button
+      v-for="row in rows"
+      :key="row.key"
+      type="button"
+      class="school-tab"
+      :class="{ active: selected === row.key, target: currentTarget === row.key }"
+      @click="choose(row.key)"
+    >
+     <span class="tab-logo">
+      <BlobImage v-if="row.logo_key || SCHOOL_MAP[row.key]?.logo" :src="row.logo_key || SCHOOL_MAP[row.key]?.logo" :alt="row.name"/>
+      <span v-else>{{ (row.short || row.name).slice(0, 1) }}</span>
+     </span>
+     <span class="tab-copy"><strong>{{ row.name }}</strong><small>{{ row.short || row.name }}<template v-if="row.info?.city"> · {{ row.info.city }}</template></small></span>
+     <span v-if="currentTarget === row.key" class="tab-star" aria-label="当前梦校"><Check :size="12"/></span>
+    </button>
+   </div>
+  </section>
+
+  <div class="school-layout">
+   <main class="form-column" :class="{ 'has-save': !selected || isDirty }">
+    <section class="form-card">
+     <div class="group-head"><div><h2>基本信息</h2><p>先让学生认得出这所学校。</p></div><span class="group-index">01</span></div>
+     <div class="field-grid">
+      <label class="field span2"><span>院校名称 <i>*</i></span><input v-model="form.name" class="input" maxlength="80" placeholder="例如：复旦大学" @input="onNameInput"/></label>
+      <label class="field"><span>简称</span><input v-model="form.short" class="input" maxlength="40" placeholder="例如：复旦"/></label>
+      <label class="field"><span>城市</span><input v-model="form.info.city" class="input" maxlength="40" placeholder="例如：上海"/></label>
+      <label class="field span2"><span>校训</span><input v-model="form.info.motto" class="input" maxlength="120" placeholder="例如：博学而笃志，切问而近思"/></label>
+      <label class="field span2"><span>简介 <small>选填，展示在梦校墙</small></span><textarea v-model="form.info.description" class="input" rows="3" maxlength="2000" placeholder="写一句你为什么想去这里，或一段学校介绍。"></textarea></label>
+     </div>
+     <button type="button" class="text-action" @click="research"><Sparkles :size="14"/>AI 帮我整理简介（手动核实后录入）</button>
+    </section>
+
+    <section class="form-card home-card">
+     <button type="button" class="home-toggle" :aria-expanded="homeOpen" @click="homeOpen = !homeOpen">
+      <span><span class="group-index small">02</span><strong>首页展示</strong><small>校徽、校园图、主题色与首页梦校</small></span>
+      <ChevronDown :size="17" :class="{ rotate: homeOpen }"/>
+     </button>
+     <div v-if="homeOpen" class="home-body">
+     <div class="upload-grid">
+      <div class="upload-block logo-block">
+       <div class="upload-label">校徽</div>
+       <input ref="logoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden :disabled="busy" @change="upload($event, true)"/>
+       <button type="button" class="logo-drop" :disabled="busy" @click="logoInput?.click()">
+        <BlobImage v-if="previewLogo" :src="previewLogo" alt="校徽预览"/>
+        <span v-else class="logo-empty">{{ previewInitial }}</span>
+        <i><Upload :size="13"/></i>
+       </button>
+       <div class="upload-meta"><strong>{{ form.logo_key ? '已上传校徽' : '使用默认或校名首字' }}</strong><small>点击更换，保存后生效</small>
+        <button v-if="form.logo_key" type="button" class="link-btn" @click="form.logo_key = ''">恢复默认</button>
+       </div>
       </div>
-      <div class="upload-block">
-        <div class="upload-label">校园图（可多选）</div>
-        <input ref="albumInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden :disabled="busy" @change="upload($event)" />
-        <div class="upload-row">
-          <button class="btn btn-outline btn-sm" :disabled="busy" @click="albumInput?.click()">{{ busy ? '上传中…' : '选择校园图' }}</button>
-          <span class="upload-hint">一次可选多张；第一张作为今日主图，其余会在首页自动轮播。校徽请用上方入口，不要重复选进校园图。</span>
+      <div class="upload-block album-block">
+       <div class="upload-label">校园图 <small>第一张作为首页主图</small></div>
+       <input ref="albumInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden :disabled="busy" @change="upload($event)"/>
+       <div class="album-row">
+        <div v-for="(key, index) in form.album_keys" :key="key + index" class="album-thumb">
+         <BlobImage :src="key" alt="校园图"/>
+         <span v-if="index === 0" class="cover-flag">主图</span>
+         <div class="thumb-actions">
+          <button v-if="index > 0" type="button" :disabled="busy" aria-label="设为主图" @click="makeCover(index)"><Check :size="12"/></button>
+          <button type="button" :disabled="busy" aria-label="移除图片" @click="removeImage(index)"><X :size="12"/></button>
+         </div>
         </div>
-        <div v-if="form.album_keys.length" class="album">
-          <div v-for="(key, i) in form.album_keys" :key="key + i" class="album-item">
-            <BlobImage class="preview" :src="key" alt="校园图" />
-            <span v-if="i === 0" class="cover-tag">主图</span>
-            <div class="album-actions">
-              <button v-if="i > 0" class="btn btn-ghost btn-sm" :disabled="busy" @click="makeCover(i)">设为主图</button>
-              <button class="btn btn-ghost btn-sm" :disabled="busy" @click="form.album_keys.splice(i, 1)">移除</button>
-            </div>
-          </div>
-        </div>
-        <p v-else class="upload-hint">还没有校园图；上传后可在今日首页看到校园图轮播。</p>
+        <button type="button" class="album-add" :disabled="busy" @click="albumInput?.click()"><ImagePlus :size="20"/><span>添加图片</span></button>
+       </div>
+       <p class="upload-hint">支持 JPG / PNG / WebP，可一次选多张；第一张轮播主图。</p>
       </div>
-      <p class="upload-hint save-hint">上传只是暂存，必须点击下方“保存院校”才会同步到首页。</p>
-      <button class="btn btn-primary btn-block mt16" :disabled="busy" @click="save">{{ busy ? '处理中…' : '保存院校' }}</button>
-      <button class="btn btn-outline btn-block mt8" :disabled="busy" @click="saveAsDream">保存并设为今日梦校</button>
+     </div>
+
+     <div class="theme-row">
+      <div class="theme-label"><Palette :size="15"/><span>主题色</span><small>用于梦校标签与首页蒙层</small></div>
+      <div class="swatches">
+       <button v-for="color in themePresets" :key="color" type="button" class="swatch" :class="{ on: themeColor === color }" :style="{ background: color }" :aria-label="`主题色 ${color}`" @click="form.info.color = color"><Check v-if="themeColor === color" :size="12"/></button>
+       <label class="swatch custom" aria-label="自定义主题色"><input v-model="form.info.color" type="color"/><Plus :size="13"/></label>
+      </div>
+     </div>
+
+     <label class="switch-row">
+      <span class="switch-copy"><strong>设为首页梦校</strong><small>保存后，今日页 hero 与梦校墙会围绕它展示</small></span>
+      <button type="button" class="switch" role="switch" :aria-checked="setAsDream" :class="{ on: setAsDream }" @click="setAsDream = !setAsDream"><i></i></button>
+     </label>
+     </div>
+    </section>
+
+    <section class="form-card advanced-card">
+     <button type="button" class="advanced-toggle" :aria-expanded="advancedOpen" @click="advancedOpen = !advancedOpen">
+      <span><span class="group-index small">03</span><strong>高级设置</strong><small>排序与院校标识</small></span>
+      <ChevronDown :size="17" :class="{ rotate: advancedOpen }"/>
+     </button>
+     <div v-if="advancedOpen" class="advanced-body">
+      <div class="field-grid">
+       <label class="field"><span>排序 <small>越小越靠前</small></span><input v-model.number="form.sort_order" type="number" class="input"/></label>
+       <label class="field"><span>院校标识 <small>自动生成，不可修改</small></span><input :value="selected || '保存时自动生成'" class="input" readonly/></label>
+      </div>
+     </div>
+    </section>
+
+    <div v-if="!selected || isDirty" class="save-bar">
+     <div class="save-hint"><span>{{ !selected ? '新院校尚未保存' : isDirty ? '有未保存的修改' : '所有修改已保存' }}</span><small>{{ selected ? '保存后会同步到首页与梦校墙' : '填写名称后即可保存' }}</small></div>
+     <div class="save-actions">
+      <button type="button" class="btn btn-ghost" :disabled="busy" @click="selected ? choose(selected) : startNew()">重置</button>
+      <button type="button" class="btn btn-primary" :disabled="!canSave" @click="save">{{ busy ? '保存中…' : '保存院校' }}</button>
+     </div>
     </div>
+
+    <section v-if="selected" class="danger-zone">
+     <div><strong>删除这所院校</strong><small>只删除你自己的副本，不影响其他成员。</small></div>
+     <button type="button" class="btn danger-btn" :disabled="busy" @click="removeSchool"><Trash2 :size="14"/>删除</button>
+    </section>
+   </main>
+
+   <aside class="preview-column">
+    <div class="preview-sticky">
+     <div class="preview-head"><span>首页预览</span><small>实时更新</small></div>
+     <div class="hero-preview" :style="{ '--sc': themeColor }">
+      <BlobImage v-if="previewImage" class="preview-bg" :src="previewImage" alt="校园图预览"/>
+      <div v-else class="preview-bg preview-empty-bg"></div>
+      <div class="preview-veil"></div>
+      <div class="preview-content">
+       <div class="preview-seal">
+        <BlobImage v-if="previewLogo" :src="previewLogo" alt="校徽"/>
+        <span v-else>{{ previewInitial }}</span>
+       </div>
+       <div class="preview-name"><strong>{{ form.name || '院校名称' }}</strong><small><MapPin :size="10"/> {{ previewMeta }}</small></div>
+       <span class="preview-tag" :class="{ pending: previewBadge === '待保存' }">{{ previewBadge }}</span>
+      </div>
+      <div class="preview-bottom">
+       <p>{{ form.info.motto || '把校训写在这里' }}</p>
+       <h3>{{ form.short || form.name || '梦校' }}，等我。</h3>
+      </div>
+     </div>
+     <div class="preview-note"><School :size="14"/><span>首页会使用这张校园图作为背景；有多张时自动轮播。</span></div>
+    </div>
+   </aside>
   </div>
+ </div>
 </template>
+
 <style scoped>
-label { display: block; margin: 12px 0; font-size: 14px; }
-label .input { margin-top: 6px; }
-.upload-block { margin: 16px 0; padding-top: 12px; border-top: 1px dashed var(--line); }
-.upload-label { font-size: 14px; font-weight: 600; }
-.upload-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.upload-hint { font-size: 12px; color: var(--faint); line-height: 1.6; margin: 6px 0 0; }
-.badge-preview { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--sub); line-height: 1.6; }
-.seal-preview { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: #fff; border: 1px solid var(--line); flex-shrink: 0; }
-.album { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-.album-item { position: relative; display: flex; flex-direction: column; gap: 4px; width: 96px; }
-.album-item .preview { width: 96px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
-.cover-tag { position: absolute; top: 4px; left: 4px; padding: 2px 6px; border-radius: 999px; background: rgba(79, 70, 229, 0.9); color: #fff; font-size: 12px; font-weight: 700; }
-.album-actions { display: flex; gap: 2px; flex-wrap: wrap; }
-.album-actions .btn { padding: 2px 4px; font-size: 12px; min-height: 0; }
-.save-hint { margin-top: 12px; }
+.school-page{max-width:1180px;margin:0 auto;padding-bottom:24px}
+.school-head{display:flex;align-items:flex-start;gap:14px;margin:2px 0 18px}
+.back-btn{display:grid;place-items:center;flex-shrink:0;width:40px;height:40px;margin-top:2px;border:1px solid rgba(255,255,255,.9);border-radius:13px;background:var(--glass);color:var(--sub);cursor:pointer;box-shadow:var(--shadow-soft)}
+.school-title{min-width:0;flex:1}.eyebrow{margin:0 0 4px;color:var(--faint);font-size:10px;font-weight:700;letter-spacing:.14em}.school-title h1{margin:0;font-size:26px;line-height:32px;letter-spacing:-.3px}.school-title p{margin:5px 0 0;color:var(--sub);font-size:13px}
+.new-btn{flex-shrink:0;height:40px;padding:0 15px;border-radius:12px}
+.school-rail-wrap{margin-bottom:18px}
+.rail-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px 7px}.rail-head span{font-size:13px;font-weight:700;color:var(--sub)}.rail-head small{font-size:11px;color:var(--faint)}
+.school-rail{display:flex;gap:9px;overflow-x:auto;padding:1px 2px 5px;scrollbar-width:none;scroll-snap-type:x proximity}.school-rail::-webkit-scrollbar{display:none}
+@media (min-width:1100px){.school-rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));overflow:visible}.school-tab{flex:initial;min-width:0}}
+.school-tab{position:relative;display:flex;align-items:center;gap:9px;flex:0 0 178px;padding:9px 11px;border:1px solid rgba(255,255,255,.9);border-radius:14px;background:rgba(255,255,255,.62);color:var(--ink);text-align:left;cursor:pointer;box-shadow:var(--shadow-soft);backdrop-filter:blur(12px);scroll-snap-align:start;transition:border-color .2s,background .2s,box-shadow .2s}
+.school-tab:hover{background:rgba(255,255,255,.85)}.school-tab.active{border-color:rgba(79,70,229,.38);background:rgba(238,240,255,.9);box-shadow:0 8px 18px rgba(79,70,229,.12)}
+.tab-logo{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:10px;background:#fff;overflow:hidden;color:var(--primary);font-size:15px;font-weight:800;border:1px solid rgba(79,70,229,.12)}.tab-logo img{display:block;width:100%;height:100%;object-fit:contain;padding:3px}
+.tab-copy{min-width:0;display:flex;flex-direction:column;gap:1px}.tab-copy strong{font-size:12px;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tab-copy small{font-size:10px;line-height:15px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab-star{position:absolute;right:7px;top:7px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--primary);color:#fff}
+.school-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.form-column{min-width:0;display:grid;gap:14px}.form-card{padding:19px 20px;border:1px solid rgba(255,255,255,.9);border-radius:20px;background:rgba(255,255,255,.7);box-shadow:0 8px 24px rgba(49,46,129,.06),inset 0 1px 0 rgba(255,255,255,.9);backdrop-filter:blur(16px) saturate(140%)}
+.group-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}.group-head h2{margin:0;font-size:17px;line-height:24px}.group-head p{margin:3px 0 0;color:var(--faint);font-size:11px}.group-index{display:grid;place-items:center;width:26px;height:26px;border-radius:9px;background:rgba(79,70,229,.08);color:var(--primary);font-size:11px;font-weight:800;flex-shrink:0}
+.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}.field{display:flex;flex-direction:column;gap:5px;min-width:0}.field.span2{grid-column:1 / -1}.field>span{color:var(--sub);font-size:12px;font-weight:600}.field>span i{color:var(--tomato);font-style:normal}.field>span small{font-weight:400;color:var(--faint);margin-left:4px}.field .input{margin:0;min-height:40px;border-radius:10px;background:rgba(255,255,255,.84)}textarea.input{min-height:82px;resize:vertical;padding-top:9px}
+.text-action{display:inline-flex;align-items:center;gap:5px;margin-top:12px;padding:0;border:0;background:transparent;color:var(--primary);font-size:11px;cursor:pointer}.text-action svg{opacity:.8}
+.upload-grid{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start}
+.upload-block{min-width:0}.upload-label{display:flex;align-items:baseline;gap:6px;margin-bottom:7px;color:var(--sub);font-size:12px;font-weight:700}.upload-label small{font-weight:400;color:var(--faint);font-size:10px}
+.logo-drop{position:relative;display:grid;place-items:center;width:92px;height:92px;padding:0;border:1px dashed rgba(79,70,229,.24);border-radius:16px;background:rgba(238,240,255,.45);overflow:hidden;cursor:pointer;color:var(--primary)}
+.logo-drop img{width:100%;height:100%;object-fit:cover}.logo-empty{font-size:28px;font-weight:800}.logo-drop i{position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--primary);box-shadow:0 2px 6px rgba(49,46,129,.16)}
+.upload-meta{display:flex;flex-direction:column;gap:2px;margin-top:7px;max-width:150px}.upload-meta strong{font-size:10px;color:var(--sub)}.upload-meta small{font-size:10px;color:var(--faint);line-height:1.4}.link-btn{align-self:flex-start;padding:0;border:0;background:transparent;color:var(--primary);font-size:10px;cursor:pointer}
+.album-row{display:flex;flex-wrap:wrap;gap:8px}.album-thumb{position:relative;width:94px;height:70px;border-radius:10px;overflow:hidden;border:1px solid rgba(79,70,229,.12);background:#eef0ff}.album-thumb img{width:100%;height:100%;object-fit:cover}.cover-flag{position:absolute;left:4px;top:4px;padding:1px 5px;border-radius:5px;background:rgba(79,70,229,.9);color:#fff;font-size:9px;font-weight:700}.thumb-actions{position:absolute;right:3px;bottom:3px;display:flex;gap:3px}.thumb-actions button{display:grid;place-items:center;width:19px;height:19px;padding:0;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(17,24,39,.55);color:#fff;cursor:pointer}.thumb-actions button:disabled{opacity:.5}
+.album-add{display:grid;place-items:center;align-content:center;gap:4px;width:94px;height:70px;border:1px dashed rgba(79,70,229,.24);border-radius:10px;background:rgba(238,240,255,.35);color:var(--primary);font-size:10px;cursor:pointer}.album-add:disabled{opacity:.5}
+.upload-hint{margin:7px 0 0;color:var(--faint);font-size:10px;line-height:1.5}
+.theme-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}.theme-label{display:flex;align-items:center;gap:5px;color:var(--sub);font-size:12px;font-weight:600;min-width:0}.theme-label svg{color:var(--primary)}.theme-label small{color:var(--faint);font-size:10px;font-weight:400;white-space:nowrap}
+.swatches{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.swatch{position:relative;display:grid;place-items:center;width:24px;height:24px;padding:0;border:2px solid transparent;border-radius:50%;color:#fff;cursor:pointer;box-shadow:0 2px 5px rgba(17,24,39,.12)}.swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--primary),0 2px 5px rgba(17,24,39,.16)}.swatch.custom{overflow:hidden;background:#eef0ff;color:var(--primary);border:1px dashed rgba(79,70,229,.32)}.swatch.custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding-top:15px;border-top:1px dashed var(--line)}.switch-copy{display:flex;flex-direction:column;gap:2px}.switch-copy strong{font-size:13px;color:var(--ink)}.switch-copy small{font-size:11px;color:var(--faint)}.switch{position:relative;flex-shrink:0;width:40px;height:23px;padding:0;border:0;border-radius:999px;background:#d6d8e4;cursor:pointer;transition:background .2s}.switch.on{background:var(--primary)}.switch i{position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(17,24,39,.2);transition:transform .2s}.switch.on i{transform:translateX(17px)}
+.home-card,.advanced-card{padding:0;overflow:hidden}.home-toggle,.advanced-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 19px;border:0;background:transparent;cursor:pointer;text-align:left}.home-toggle>span,.advanced-toggle>span{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:13px}.home-toggle .group-index,.advanced-toggle .group-index{width:22px;height:22px;font-size:9px}.home-toggle strong,.advanced-toggle strong{font-weight:700}.home-toggle small,.advanced-toggle small{color:var(--faint);font-weight:400;font-size:11px}.home-toggle svg,.advanced-toggle svg{color:var(--faint);transition:transform .2s}.home-toggle svg.rotate,.advanced-toggle svg.rotate{transform:rotate(180deg)}.home-body{padding:0 19px 17px}.advanced-body{padding:0 19px 17px}
+.save-bar{position:sticky;bottom:10px;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px;padding:10px 12px;border:1px solid rgba(255,255,255,.95);border-radius:16px;background:rgba(255,255,255,.9);box-shadow:0 12px 30px rgba(49,46,129,.14);backdrop-filter:blur(20px) saturate(160%)}.save-hint{display:flex;flex-direction:column;gap:2px;min-width:0}.save-hint span{font-size:12px;font-weight:700;color:var(--ink)}.save-hint small{font-size:10px;color:var(--faint)}.save-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}.save-actions .btn{height:38px;padding:0 14px;border-radius:10px;font-size:12px}
+.danger-zone{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px;padding:14px 16px;border:1px solid rgba(239,68,68,.14);border-radius:16px;background:rgba(255,247,247,.7)}.danger-zone strong{display:block;font-size:12px;color:#9f1239}.danger-zone small{display:block;margin-top:2px;color:#b18a91;font-size:10px}.danger-btn{height:34px;padding:0 11px;border-radius:9px;background:rgba(239,68,68,.08);color:#b91c1c;font-size:11px}.danger-btn:hover{background:rgba(239,68,68,.14)}
+.preview-column{min-width:0}.preview-sticky{position:sticky;top:calc(var(--notice-h,0px) + 20px)}.preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px 7px}.preview-head span{font-size:13px;font-weight:700}.preview-head small{font-size:10px;color:var(--faint)}
+.hero-preview{position:relative;overflow:hidden;isolation:isolate;min-height:286px;border-radius:20px;background:linear-gradient(150deg,var(--sc),#1e1b4b);color:#fff;box-shadow:0 18px 38px rgba(30,27,75,.2);border:1px solid rgba(255,255,255,.32)}
+.preview-bg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover}.preview-empty-bg{background:radial-gradient(120% 120% at 12% 8%,rgba(124,110,245,.82),transparent 55%),radial-gradient(90% 90% at 92% 94%,rgba(196,181,253,.24),transparent 56%),linear-gradient(150deg,var(--sc),#1e1b4b)}.preview-veil{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(30,27,75,.3),rgba(17,24,39,.72))}
+.preview-content{display:flex;align-items:center;gap:9px;padding:14px 14px 0}.preview-seal{display:grid;place-items:center;flex-shrink:0;width:38px;height:38px;border:2px solid rgba(255,255,255,.7);border-radius:50%;overflow:hidden;background:rgba(255,255,255,.9);color:var(--sc);font-size:16px;font-weight:800}.preview-seal img{width:100%;height:100%;object-fit:cover}.preview-name{min-width:0;flex:1}.preview-name strong{display:block;font-size:14px;line-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.preview-name small{display:flex;align-items:center;gap:2px;margin-top:1px;color:rgba(255,255,255,.72);font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.preview-tag{flex-shrink:0;padding:4px 7px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:rgba(255,255,255,.18);font-size:9px;white-space:nowrap}
+.preview-bottom{padding:60px 16px 16px}.preview-bottom p{margin:0 0 5px;color:rgba(255,255,255,.66);font-size:10px;line-height:1.5}.preview-bottom h3{margin:0;font-size:20px;line-height:26px;letter-spacing:-.2px}
+.preview-note{display:flex;align-items:flex-start;gap:6px;margin-top:9px;padding:0 2px;color:var(--faint);font-size:10px;line-height:1.6}.preview-note svg{flex-shrink:0;color:var(--primary)}
+@media (max-width:1099px){.school-layout{grid-template-columns:minmax(0,1fr)}.preview-column{order:-1}.preview-sticky{position:static}.hero-preview{min-height:220px}.preview-bottom{padding-top:42px}.upload-grid{grid-template-columns:140px minmax(0,1fr)}}
+@media (max-width:600px){.school-page{padding-left:16px;padding-right:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}.school-head{gap:10px;margin-bottom:14px}.back-btn{width:36px;height:36px}.school-title h1{font-size:22px;line-height:28px}.school-title p{font-size:11px;line-height:1.5}.new-btn{height:36px;padding:0 10px;font-size:12px}.new-btn svg{display:none}.school-tab{flex-basis:150px;padding:8px 9px}.school-rail-wrap{margin-bottom:12px}.form-card{padding:15px;border-radius:17px}.group-head{margin-bottom:12px}.group-head h2{font-size:15px}.group-head p{display:none}.field-grid{grid-template-columns:minmax(0,1fr);gap:10px}.field.span2{grid-column:auto}.upload-grid{grid-template-columns:1fr;gap:14px}.logo-block{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.logo-block .upload-label{width:100%;margin-bottom:0}.logo-block .upload-meta{margin-top:0;max-width:calc(100% - 104px)}.album-row{gap:6px}.album-thumb,.album-add{width:calc((100% - 18px)/4);height:62px;min-width:62px}.preview-column{order:-1}.preview-head{padding-top:0}.hero-preview{min-height:190px;border-radius:17px}.preview-content{padding:11px 11px 0}.preview-seal{width:32px;height:32px;font-size:13px}.preview-name strong{font-size:12px}.preview-tag{font-size:8px;padding:3px 5px}.preview-bottom{padding:28px 12px 12px}.preview-bottom h3{font-size:17px;line-height:23px}.preview-bottom p{font-size:9px}.theme-row{display:block}.swatches{justify-content:flex-start;margin-top:9px}.switch-copy small{max-width:230px;line-height:1.4}.save-bar{bottom:8px;padding:8px 9px;border-radius:13px;gap:8px}.save-hint small{display:none}.save-actions .btn{height:36px;padding:0 12px}.home-toggle,.advanced-toggle{padding:13px 15px}.home-body,.advanced-body{padding:0 15px 14px}.danger-zone{padding:12px}.danger-zone small{display:none}.danger-btn{height:32px}}
+@media (max-width:959px){.save-bar{position:fixed;left:16px;right:16px;bottom:calc(8px + env(safe-area-inset-bottom));margin:0;z-index:30}.form-column.has-save{padding-bottom:92px}}
 </style>

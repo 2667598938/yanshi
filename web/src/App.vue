@@ -27,7 +27,7 @@ const app = useAppStore()
 const subjects = useSubjectsStore()
 const route = useRoute()
 const router = useRouter()
-const showDesktopNav = computed(() => auth.isLoggedIn !== false && !auth.isSuperAdmin && !['login', 'disclaimer'].includes(route.name))
+const showDesktopNav = computed(() => auth.isLoggedIn !== false && !auth.isSuperAdmin && !['login', 'disclaimer', 'onboarding'].includes(route.name))
 const auth = useAuthStore()
 const isLearner = computed(() => auth.isLoggedIn && !auth.isSuperAdmin)
 const mayRenderRoute = computed(() => PUBLIC_PAGES.has(route.path) || auth.isLoggedIn !== false)
@@ -112,7 +112,7 @@ watch(
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'with-desktop-nav': showDesktopNav, 'auth-shell': !showDesktopNav && !auth.isSuperAdmin, 'admin-shell': auth.isSuperAdmin, 'login-shell': route.name === 'login' }" :style="{ '--notice-h': noticeH + 'px' }">
+  <div class="app-shell" :class="{ 'with-desktop-nav': showDesktopNav, 'auth-shell': !showDesktopNav && !auth.isSuperAdmin, 'admin-shell': auth.isSuperAdmin, 'login-shell': route.name === 'login', 'onboarding-shell': route.name === 'onboarding' }" :style="{ '--notice-h': noticeH + 'px' }">
     <a href="#main-content" class="skip-link">跳到主要内容</a>
     <DesktopNav v-if="showDesktopNav" />
     <AdminNav v-if="auth.isSuperAdmin && route.meta.requiresAdmin" />
@@ -138,5 +138,11 @@ watch(
 
 <style>
 .app-shell.admin-shell{max-width:none;box-shadow:none}.admin-shell .app-main{padding-bottom:24px}.admin-shell .page{max-width:1400px;margin:auto}
+/* 新手引导不进入工作台侧栏，独立居中，避免桌面被侧栏切成两半。 */
+@media (min-width:960px){
+ .app-shell.auth-shell.onboarding-shell{max-width:760px;margin:0 auto;box-shadow:none}
+ .app-shell.onboarding-shell .app-main{max-width:none;padding-bottom:0;min-height:calc(100dvh - var(--notice-h,0px))}
+ .app-shell.onboarding-shell .page{max-width:640px;margin:0 auto;padding:40px 0 32px}
+}
 .privacy-banner{position:sticky;top:0;z-index:220;background:#eee9f5;color:#67527d;font-size: 14px;padding:7px 12px;text-align:center}
 </style>

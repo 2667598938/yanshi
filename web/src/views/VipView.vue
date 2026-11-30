@@ -67,11 +67,11 @@ onMounted(load)
         </div>
         <div class="vh-state">
           <template v-if="loading">读取中…</template>
-          <template v-else-if="status?.legacy_permanent">VIP（历史永久，待管理员确认转期）</template>
+          <template v-else-if="status?.legacy_permanent">VIP · 历史永久权益</template>
           <template v-else-if="isVip">VIP 有效期至 {{ untilText }} · 剩余 {{ status.days_left }} 天</template>
           <template v-else>尚未开通 VIP</template>
         </div>
-        <div v-if="status?.legacy_permanent" class="vh-legacy">{{ status.legacy_note }}</div>
+        <div v-if="status?.legacy_permanent" class="vh-legacy">账号记录为历史永久 VIP；当前权益按站点会员状态使用，如需续期可使用邀请码。</div>
         <div class="vh-actions">
           <button class="btn btn-accent" @click="router.push('/vip/redeem')">
             <Ticket :size="17" />{{ isVip ? '邀请码续期' : '邀请码开通' }}
@@ -92,7 +92,7 @@ onMounted(load)
             <div class="benefit-sub">有效期 {{ p.days }} 天</div>
           </div>
         </div>
-        <div v-if="plans.length" class="plan-note">{{ plans[0].note }}</div>
+        <div v-if="plans.length" class="plan-note">以上为当前套餐展示价；开通或续期使用邀请码，不自动扣费。</div>
       </div>
 
       <!-- 权益 -->

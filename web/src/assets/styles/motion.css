@@ -1,0 +1,283 @@
+/* ============================================================
+   研时 · Motion System：轻量、克制、可降级
+   只使用 transform / opacity / background-position 等低成本属性
+   ============================================================ */
+:root {
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --motion-slow: 340ms;
+  --motion-page: 420ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---------- 页面与模块入场 ---------- */
+  html body .app-main > :first-child {
+    animation: page-soft-enter var(--motion-page) var(--ease-out) both;
+  }
+
+  html body :where(.page, .panel, .form-grid) > * {
+    animation: motion-rise var(--motion-slow) var(--ease-out) both;
+  }
+
+  html body :where(.page, .panel, .form-grid) > *:nth-child(1) { animation-delay: 0ms; }
+  html body :where(.page, .panel, .form-grid) > *:nth-child(2) { animation-delay: 42ms; }
+  html body :where(.page, .panel, .form-grid) > *:nth-child(3) { animation-delay: 84ms; }
+  html body :where(.page, .panel, .form-grid) > *:nth-child(4) { animation-delay: 126ms; }
+  html body :where(.page, .panel, .form-grid) > *:nth-child(5) { animation-delay: 168ms; }
+  html body :where(.page, .panel, .form-grid) > *:nth-child(6) { animation-delay: 210ms; }
+  html body :where(.page, .panel, .form-grid) > *:nth-child(7) { animation-delay: 252ms; }
+  html body :where(.page, .panel, .form-grid) > *:nth-child(8) { animation-delay: 294ms; }
+  html body :where(.page, .panel, .form-grid) > *:nth-child(n + 9) { animation-delay: 336ms; }
+
+  html body :where(.card, .row, .room-card, .task-row, .quick-card) {
+    animation: motion-rise var(--motion-slow) var(--ease-out) both;
+  }
+
+  /* ---------- 按钮基础反馈 ---------- */
+  html body :where(button, .btn, [role='button'], .fpill, .pill, .cat-chip) {
+    transition:
+      transform var(--motion-base) var(--ease-smooth),
+      box-shadow var(--motion-base) var(--ease-smooth),
+      background-color var(--motion-base) var(--ease-smooth),
+      background var(--motion-base) var(--ease-smooth),
+      border-color var(--motion-base) var(--ease-smooth),
+      color var(--motion-base) var(--ease-smooth),
+      filter var(--motion-base) var(--ease-smooth);
+  }
+
+  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item) {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(120deg, transparent 0%, rgba(255, 255, 255, 0.32) 48%, transparent 72%);
+    opacity: 0;
+    transform: translateX(-130%) skewX(-16deg);
+  }
+
+  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at center, rgba(255, 255, 255, 0.36), transparent 62%);
+    opacity: 0;
+    transform: scale(0.38);
+  }
+
+  html body :where(.btn-primary, .btn-tomato, .fab-add):not(:disabled):hover::before {
+    animation: shine-sweep 900ms var(--ease-smooth) both;
+  }
+
+  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item):active::after {
+    animation: press-ripple 320ms var(--ease-smooth) both;
+  }
+
+  html body :where(button, .btn, [role='button']):not(:disabled):active {
+    transform: scale(0.965);
+  }
+
+  html body :where(button, .btn, [role='button']) :where(svg, .lucide) {
+    transition: transform var(--motion-base) var(--ease-spring);
+    transform-origin: center;
+  }
+
+  html body :where(.back, .back-btn, .round-action, .icon-cell, .notify-btn, .step-btn):hover :where(svg, .lucide) {
+    transform: rotate(-6deg) scale(1.08);
+  }
+
+  html body :where(.btn-primary, .btn-tomato):hover :where(svg, .lucide) {
+    transform: scale(1.08);
+  }
+
+  html body :where(button, .btn, [role='button']):active :where(svg, .lucide) {
+    transform: scale(0.94);
+  }
+
+  /* ---------- 底部导航微交互 ---------- */
+  html body .tab-item {
+    overflow: visible;
+  }
+
+  html body .tab-item::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 50px;
+    height: 28px;
+    border-radius: 999px;
+    background: rgba(99, 102, 241, 0.13);
+    opacity: 0;
+    transform: scale(0.72) translateY(7px);
+    transition: opacity var(--motion-base) var(--ease-smooth), transform var(--motion-base) var(--ease-spring);
+  }
+
+  html body .tab-item:where(.is-active, .router-link-active)::before {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  html body .tab-item :where(svg, .lucide) {
+    transition: transform var(--motion-slow) var(--ease-spring);
+  }
+
+  html body .tab-item:where(.is-active, .router-link-active) :where(svg, .lucide) {
+    transform: translateY(-2px) scale(1.14);
+  }
+
+  html.ai-neural-dark .tab-item::before {
+    background: rgba(138, 180, 248, 0.15);
+  }
+
+  html body .notification-count {
+    animation: badge-pop 320ms var(--ease-spring) both;
+  }
+
+  /* ---------- 弹层入场 ---------- */
+  html body :where(.mask, .modal-mask, .bullet-mask, .copy-mask, .cf-mask, .session-mask) {
+    animation: mask-fade 220ms var(--ease-smooth) both;
+  }
+
+  html body .sheet,
+  html body .modal {
+    animation: sheet-up 300ms var(--ease-out) both;
+  }
+
+  html body .modal {
+    animation-name: modal-pop;
+  }
+
+  /* ---------- 浮动按钮呼吸光 ---------- */
+  html body .fab-add {
+    animation: fab-aura 2.8s ease-in-out infinite;
+  }
+
+  /* ---------- 骨架屏流光 ---------- */
+  html body :where(.sk-list, .page-skeleton, .skeleton-list) i {
+    background: linear-gradient(90deg, rgba(99, 102, 241, 0.08) 25%, rgba(139, 92, 246, 0.18) 38%, rgba(99, 102, 241, 0.08) 52%);
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.45s linear infinite;
+  }
+
+  /* ---------- 开关、进度与图标 ---------- */
+  html body .switch {
+    transition: background var(--motion-base) var(--ease-smooth), box-shadow var(--motion-base) var(--ease-smooth);
+  }
+
+  html body .switch :where(i, .knob) {
+    transition: transform var(--motion-slow) var(--ease-spring);
+  }
+
+  html body :where(.goal-track span, .bar-track span, .progress span, [class*='track'] > span) {
+    transition: width 520ms var(--ease-out), height 520ms var(--ease-out);
+  }
+
+  html body :where(.heat-cell, .heatmap i, .calendar-day) {
+    transition: transform var(--motion-fast) var(--ease-spring), background-color var(--motion-base) var(--ease-smooth), box-shadow var(--motion-base) var(--ease-smooth);
+  }
+
+  html body :where(.heat-cell, .heatmap i, .calendar-day):hover {
+    transform: scale(1.08);
+  }
+
+  html body .toast {
+    animation: toast-pop 280ms var(--ease-spring) both;
+  }
+
+  /* ---------- 可复用工具类 ---------- */
+  .animate-rise { animation: motion-rise var(--motion-slow) var(--ease-out) both; }
+  .animate-pop { animation: modal-pop var(--motion-slow) var(--ease-spring) both; }
+  .animate-float { animation: float-soft 3.2s ease-in-out infinite; }
+  .animate-pulse { animation: quiet-pulse 2.4s ease-in-out infinite; }
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes page-soft-enter {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.99); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes motion-rise {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes shine-sweep {
+  0% { opacity: 0; transform: translateX(-130%) skewX(-16deg); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(130%) skewX(-16deg); }
+}
+
+@keyframes press-ripple {
+  0% { opacity: 0.7; transform: scale(0.38); }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+
+@keyframes mask-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheet-up {
+  from { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes modal-pop {
+  from { opacity: 0; transform: scale(0.92) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes badge-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes fab-aura {
+  0%, 100% { box-shadow: 0 0 0 6px rgba(139, 92, 246, 0.12), 0 18px 34px rgba(79, 70, 229, 0.32); }
+  50% { box-shadow: 0 0 0 10px rgba(139, 92, 246, 0.18), 0 22px 42px rgba(124, 58, 237, 0.4); }
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@keyframes toast-pop {
+  0% { opacity: 0; transform: translateY(12px) scale(0.96); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes quiet-pulse {
+  0%, 100% { opacity: 0.72; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+
+/* ---------- 降级：系统要求减少动态效果时只保留即时状态变化 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

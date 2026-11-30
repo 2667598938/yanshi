@@ -107,26 +107,35 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
     <div class="page">
       <div class="wall-hero">
         <div class="wh-title">把想去的地方，贴在每天看得见的地方</div>
-        <div class="wh-sub">我的自由梦校墙 · 随时新增、删除与排序</div>
+        <div class="wh-sub">我的梦校清单 · 可新增、删除与排序</div>
         <div class="wh-countdown">考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天 · {{examDate}}</div>
+        <div class="wh-meta">{{ schools.length }} 所院校 · 当前 {{ dreamSchoolRow?.name || '未选定' }}</div>
+        <SchoolBullets class="hero-bullets" />
       </div>
 
-      <SchoolBullets />
-      <button class="btn btn-primary mb16" @click="router.push('/schools/manage')">管理我的梦校</button>
-      <div v-if="dreamKey" class="dream-upload">
-        <input ref="dreamUploadInput" class="dream-upload-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden :disabled="uploading" @change="uploadDreamImages" />
-        <button class="btn btn-outline" :disabled="uploading" @click="dreamUploadInput?.click()">
-          <Upload :size="16" />{{ uploading ? '上传中…' : '上传我的梦校图' }}
-        </button>
-        <span class="upload-hint">选图即保存，第一张会成为梦校主图；只传自己的照片，不爬取官网图片。</span>
+      <div class="wall-tools">
+        <button class="btn btn-primary" @click="router.push('/schools/manage')">管理我的梦校</button>
+        <div v-if="dreamKey" class="dream-upload">
+          <input ref="dreamUploadInput" class="dream-upload-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden :disabled="uploading" @change="uploadDreamImages" />
+          <button class="btn btn-outline" :disabled="uploading" @click="dreamUploadInput?.click()">
+            <Upload :size="16" />{{ uploading ? '上传中…' : '上传我的梦校图' }}
+          </button>
+          <span class="upload-hint">选图即保存，第一张会成为梦校主图；只传自己的照片，不爬取官网图片。</span>
+        </div>
+        <p v-else-if="schools.length" class="no-dream-hint">还没有选定梦校：先选定梦校，再上传它的校园图，轮播会围着它转。</p>
       </div>
-      <p v-if="!dreamKey && schools.length" class="no-dream-hint">还没有选定梦校：先选定梦校，再上传它的校园图，轮播会围着它转。</p>
-      <p v-if="!schools.length">还没有梦校，点击上方按钮添加。</p>
-      <div class="school-grid">
+      <div v-if="!schools.length" class="card wall-empty">
+        <span class="wall-empty-ic"><MapPin :size="26" /></span>
+        <div class="empty-title">还没有梦校</div>
+        <div class="empty-sub">先添加一所想去的学校，倒计时、校园图和每天的第一眼都会围着它转。</div>
+        <button class="btn btn-primary btn-sm" @click="router.push('/schools/manage')">添加第一所梦校</button>
+      </div>
+      <div v-else class="school-grid">
         <button
           v-for="s in schools"
           :key="s.key"
           class="school-card"
+          :class="{ 'is-dream': s.key === dreamKey }"
           :style="{ '--sc': s.color }"
           @click="pickSchool(s)"
         >
@@ -167,19 +176,31 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
 
 <style scoped>
 .back { border: none; background: #fff; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--sub); cursor: pointer; box-shadow: var(--shadow-soft); }
-.wall-hero { border-radius: 16px; padding: 20px; background: linear-gradient(140deg, #0f1f3a, #31547f); color: #eef4ff; margin-bottom: 14px; }
-.wh-title { font-size: 16px; font-weight: 700; line-height: 1.6; }
+.wall-hero { border-radius: 20px; padding: 22px 24px 16px; background: linear-gradient(140deg, #0f1f3a, #31547f); color: #eef4ff; margin-bottom: 14px; overflow: hidden; }
+.wh-title { font-size: 17px; font-weight: 700; line-height: 1.6; }
 .wh-sub { font-size: 12px; color: rgba(238,244,255,.62); margin-top: 7px; }
 .wh-countdown { margin-top: 10px; font-size: 14px; color: #ffe9c4; }
-.wh-countdown strong { font-size: 22px; }
-.no-dream-hint { font-size: 13px; color: var(--sub); margin: 0 0 12px; }
-.dream-upload { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 12px; }
+.wh-countdown strong { font-size: 24px; }
+.wh-meta { margin-top: 5px; font-size: 12px; color: rgba(238,244,255,.56); }
+.hero-bullets { margin-top: 8px; }
+.hero-bullets :deep(.bullet-actions) { justify-content: flex-start !important; }
+.hero-bullets :deep(.bullet-window) { height: 24px; }
+.hero-bullets :deep(.bullet) { line-height: 24px; }
+.no-dream-hint { font-size: 13px; color: var(--sub); margin: 0; }
+.wall-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.wall-tools > .btn { flex-shrink: 0; }
+.dream-upload { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dream-upload .btn { display: inline-flex; align-items: center; gap: 6px; }
 .upload-hint { font-size: 12px; color: var(--faint); line-height: 1.6; }
+.wall-empty { text-align: center; padding: 40px 20px; }
+.wall-empty-ic { width: 58px; height: 58px; border-radius: 17px; margin: 0 auto 12px; display: grid; place-items: center; color: var(--primary); background: #eef0fe; }
+.empty-title { font-size: 16px; font-weight: 800; }
+.empty-sub { margin: 7px 0 14px; font-size: 14px; line-height: 1.7; color: var(--sub); }
 .dream-badge { position: absolute; top: 8px; right: 8px; z-index: 1; background: var(--accent, #f0a830); color: #3a2700; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 8px; }
-.school-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.school-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.school-card.is-dream { grid-column: 1 / -1; order: -1; }
 .school-card { position: relative; border: none; padding: 0; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: var(--shadow-soft); cursor: pointer; text-align: left; }
-.sc-view { width: 100%; height: 88px; object-fit: cover; display: block; }
+.sc-view { width: 100%; height: 104px; object-fit: cover; display: block; }
 .sc-body { display: flex; align-items: center; gap: 8px; padding: 9px 10px; background: #fff; }
 .sc-logo { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--sc); }
 .sc-main { flex: 1; min-width: 0; }
@@ -195,4 +216,13 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
 .big-city { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--faint); margin-top: 2px; }
 .motto { display: flex; align-items: flex-start; gap: 6px; margin: 14px 18px; font-size: 14px; line-height: 1.7; color: var(--sc); font-weight: 600; }
 .sheet .btn { width: calc(100% - 36px); margin: 0 18px; }
+@media (min-width: 960px) {
+  .nav, .page { max-width: 1180px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .school-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .school-card.is-dream { grid-column: span 2; order: -1; }
+}
+@media (max-width: 600px) {
+  .hero-bullets :deep(.bullet) { animation: none; white-space: normal; line-height: 1.7; }
+  .hero-bullets :deep(.bullet-window) { height: auto; }
+}
 </style>

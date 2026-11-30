@@ -28,8 +28,8 @@ async function saveBullet(){
  try{
   await settings.save({...settings.value,bulletText:draft.value})
   showEditor.value=false
-  toast(draft.value.trim()?'弹幕已保存到本机，联网后自动同步':'已在本机恢复公共弹幕，联网后自动同步')
- }catch(e){toast(e.message||'弹幕保存失败，请重试')}
+  toast(draft.value.trim()?'寄语已保存到本机，联网后自动同步':'已在本机恢复公共寄语，联网后自动同步')
+ }catch(e){toast(e.message||'寄语保存失败，请重试')}
  finally{saving.value=false}
 }
 async function clearBullet(){
@@ -39,8 +39,8 @@ async function clearBullet(){
   await settings.save({...settings.value,bulletText:''})
   draft.value=''
   showEditor.value=false
-  toast('已在本机恢复公共弹幕，联网后自动同步')
- }catch(e){toast(e.message||'弹幕保存失败，请重试')}
+  toast('已在本机恢复公共寄语，联网后自动同步')
+ }catch(e){toast(e.message||'寄语保存失败，请重试')}
  finally{saving.value=false}
 }
 let timer, generation=0
@@ -65,7 +65,7 @@ async function toggle(){
  if(saving.value||!ready.value)return
  saving.value=true
  try{await settings.save({...settings.value,bulletEnabled:!settings.value.bulletEnabled})}
- catch(e){toast(e.message||'弹幕设置未保存，请重试')}
+ catch(e){toast(e.message||'寄语设置未保存，请重试')}
  finally{saving.value=false}
 }
 onBeforeUnmount(()=>{generation++;clearInterval(timer);media?.removeEventListener('change',motionChanged);document.removeEventListener('visibilitychange',visible)})
@@ -76,24 +76,24 @@ onBeforeUnmount(()=>{generation++;clearInterval(timer);media?.removeEventListene
    <span :key="index" class="bullet" :class="{still:reduced,paused:paused||hidden}">{{text}}</span>
   </div>
   <div class="bullet-actions">
-    <button type="button" class="bullet-toggle" :disabled="saving||!ready" :aria-pressed="settings.value.bulletEnabled" @click="toggle">{{settings.value.bulletEnabled?'关闭梦校弹幕':'开启梦校弹幕'}}</button>
+    <button type="button" class="bullet-toggle" :disabled="saving||!ready" :aria-pressed="settings.value.bulletEnabled" @click="toggle">{{settings.value.bulletEnabled?'收起寄语':'显示寄语'}}</button>
     <button type="button" class="bullet-edit" :disabled="!ready" @click="openEditor"><PencilLine :size="12" />编辑</button>
-    <button type="button" class="bullet-link" title="在励志区投稿，或撤回自己的弹幕" @click="router.push('/inspirations')">投稿/管理</button>
+    <button type="button" class="bullet-link" title="在励志区投稿，或撤回自己的寄语" @click="router.push('/inspirations')">投稿/管理</button>
   </div>
  </div>
  <Teleport to="body">
   <div v-if="showEditor" class="bullet-mask" @click.self="showEditor=false">
     <div class="bullet-sheet">
       <div class="bs-head">
-        <strong>编辑我的梦校弹幕</strong>
-        <button type="button" class="bs-close" aria-label="关闭弹幕编辑" @click="showEditor=false">×</button>
+        <strong>编辑我的梦校寄语</strong>
+        <button type="button" class="bs-close" aria-label="关闭寄语编辑" @click="showEditor=false">×</button>
       </div>
-      <p class="bs-hint">只在自己的账号与设备显示；留空或点“恢复公共弹幕”即可回到励志区公共文案。</p>
+      <p class="bs-hint">只在自己的账号与设备显示；留空或点“恢复公共寄语”即可回到励志区公共文案。</p>
       <textarea v-model="draft" maxlength="80" rows="3" placeholder="写一句给自己的话…"></textarea>
       <div class="bs-count">{{ draft.length }} / 80</div>
       <button class="btn btn-primary btn-block" :disabled="saving" @click="saveBullet">保存</button>
       <button class="btn btn-ghost btn-block mt8" :disabled="saving" @click="showEditor=false">取消</button>
-      <button v-if="settings.value.bulletText" class="btn btn-ghost btn-block mt8" :disabled="saving" @click="clearBullet">恢复公共弹幕</button>
+      <button v-if="settings.value.bulletText" class="btn btn-ghost btn-block mt8" :disabled="saving" @click="clearBullet">恢复公共寄语</button>
     </div>
   </div>
  </Teleport>
@@ -117,4 +117,9 @@ onBeforeUnmount(()=>{generation++;clearInterval(timer);media?.removeEventListene
 .bs-count{text-align:right;font-size: 12px;color:var(--faint);margin:6px 0 12px}
 @keyframes school-bullet{from{transform:translateX(240px)}to{transform:translateX(-100%)}}
 @media(prefers-reduced-motion:reduce){.bullet{animation:none;white-space:normal;line-height:1.4}.bullet-window{height:auto}}
+@media(max-width:600px){
+  .bullet{animation:none;white-space:normal;line-height:1.7}
+  .bullet-window{height:auto}
+  .bullet-actions{justify-content:flex-start}
+}
 </style>

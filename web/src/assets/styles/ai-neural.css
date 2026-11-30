@@ -226,7 +226,9 @@
   .neural .bubble { font-size: 14px; }
   .neural .composer-dock { padding:0 14px max(12px,env(safe-area-inset-bottom)); }
   .neural .composer { padding:8px 9px 8px 18px; }
-  .neural .composer-meta { margin:5px 10px; font-size: 12px; }
+  .neural .composer-meta { margin:5px 10px; font-size: 12px; flex-wrap: wrap; row-gap: 2px; }
+  .neural .composer-meta .meta-spacer { display:none; }
+  .neural .composer-meta > span:last-child { display:none; }
   .neural .spectrum-tail { width:320px; height:150px; filter:blur(80px); }
   .neural .think-particles i:nth-child(n+4) { display:none; }
 }

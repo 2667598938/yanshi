@@ -87,7 +87,8 @@ onMounted(() => {
 
     <div class="page">
       <div v-if="loading" class="empty">读取中…</div>
-      <div v-else class="card"><p>资料需审核通过后公开。修改已有公开资料时，旧版保留到新版通过。</p><label class="field"><span>个人备注（仅本人可见）</span><textarea v-model="form.personal_note" class="input" maxlength="1000"></textarea></label>
+      <div v-else class="card edit-card">
+        <p class="edit-lead">资料需审核通过后公开。修改已有公开资料时，旧版保留到新版通过。</p>
         <label class="field">
           <span>标题</span>
           <input v-model="form.title" class="input" maxlength="80" placeholder="如：英语真题精析 2010-2026" />
@@ -97,31 +98,40 @@ onMounted(() => {
           <input v-model="form.url" class="input" maxlength="600" placeholder="https://pan.quark.cn/s/..." />
           <span class="field-hint">站内不存储文件，只保存这个外部链接；发布后他人点击将在新窗口打开。</span>
         </label>
-        <label class="field">
-          <span>提取码（可空）</span>
-          <input v-model="form.code" class="input" maxlength="20" placeholder="如 x7k2" />
-        </label>
-        <label class="field">
-          <span>分类</span>
-          <div class="cat-row">
-            <button
-              v-for="c in CATEGORIES"
-              :key="c"
-              class="cat-chip"
-              :class="{ on: form.category === c }"
-              @click="form.category = c"
-            >{{ c }}</button>
+        <div class="form-row">
+          <label class="field">
+            <span>提取码（可空）</span>
+            <input v-model="form.code" class="input" maxlength="20" placeholder="如 x7k2" />
+          </label>
+          <div class="field">
+            <span>分类</span>
+            <div class="cat-row">
+              <button
+                v-for="c in CATEGORIES"
+                :key="c"
+                class="cat-chip"
+                :class="{ on: form.category === c }"
+                @click="form.category = c"
+              >{{ c }}</button>
+            </div>
           </div>
-        </label>
+        </div>
         <label class="field">
           <span>简介（可空）</span>
           <textarea v-model="form.intro" class="ta" rows="3" maxlength="300" placeholder="简单说明资料内容与适用阶段"></textarea>
+        </label>
+        <label class="field">
+          <span>个人备注（仅本人可见）</span>
+          <textarea v-model="form.personal_note" class="ta" rows="2" maxlength="1000" placeholder="记给自己看的版本、来源或补充说明"></textarea>
         </label>
         <label class="field check-field">
           <span><input v-model="form.is_premium" type="checkbox" /> 申请标记为精品</span>
           <span class="field-hint">精品资料需经审核批准后才生效；批准后非 VIP 仅看得到脱敏链接与付费提示，不做新支付。</span>
         </label>
-        <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
+      </div>
+
+      <div class="save-bar">
+        <button class="btn btn-primary btn-block" :disabled="saving" @click="save">
           <Check :size="17" />{{ saving ? '保存中…' : editingId ? '保存修改' : '发布' }}
         </button>
       </div>
@@ -130,6 +140,32 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.page { padding-bottom: 96px; }
+.edit-card { max-width: 760px; margin: 0 auto; }
+.edit-lead { margin: 0 0 14px; font-size: 13px; line-height: 1.7; color: var(--sub); }
+.form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .8fr); gap: 14px; }
+.form-row .field { margin-bottom: 13px; }
+.save-bar { position: sticky; bottom: 12px; z-index: 2; max-width: 760px; margin: 14px auto 0; padding-top: 6px; background: linear-gradient(180deg, rgba(247,248,250,0), var(--bg, #f7f8fa) 35%); }
+@media (min-width: 960px) {
+  .nav { max-width: 760px; margin: 0 auto; padding-left: 0; padding-right: 0; padding-top: 28px; }
+  .save-bar { background: transparent; }
+}
+@media (max-width: 600px) {
+  .form-row { grid-template-columns: 1fr; gap: 0; }
+  .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  .save-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(247,248,250,0), rgba(247,248,250,.94) 34%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .save-bar .btn { max-width: 760px; margin: 0 auto; min-height: 46px; box-shadow: 0 12px 26px rgba(79, 70, 229, .24); }
+}
 .back {
   border: none;
   background: #fff;

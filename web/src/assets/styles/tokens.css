@@ -13,5 +13,5 @@ body .btn:disabled{opacity:.55;cursor:not-allowed}
 body .sheet .sheet-title,body .modal .modal-title{font-size:var(--font-title);font-weight:700;line-height:28px}
 body .card .mini-title{font-size:var(--font-card);font-weight:700}
 body .sheet .input,body .sheet textarea{font-size:var(--font-body)}
-body .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:calc(var(--tabbar-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--glass);border-top:1px solid rgba(255,255,255,.8);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%)}
+body .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:calc(var(--tabbar-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(248,250,255,.995);border-top:1px solid rgba(79,70,229,.12);box-shadow:0 -10px 30px rgba(30,27,75,.08);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%)}
 body .tab-item{height:var(--tabbar-h);display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;font-size:14px;transform:none}

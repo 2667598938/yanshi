@@ -142,7 +142,7 @@ async function takedownInspiration() {
   try {
     const next = await inspirationApi.takedown(takedownTarget.value.id, takedownNote.value.trim())
     Object.assign(takedownTarget.value, next)
-    toast('已下架，新的列表与弹幕请求不会再返回')
+    toast('已下架，新的列表与寄语请求不会再返回')
     sheet.value = null
     takedownTarget.value = null
     await loadInspirations(inspFilter.value)
@@ -582,7 +582,7 @@ async function toggleAnnouncement(row){
           <div class="vip-current">{{ takedownTarget?.user?.nickname }}：{{ takedownTarget?.content }}</div>
           <label class="sf">
             <span>下架原因（至少5字，投稿人可见）</span>
-            <textarea v-model="takedownNote" class="ta" rows="3" maxlength="300" placeholder="下架后会从励志区和弹幕池移除"></textarea>
+            <textarea v-model="takedownNote" class="ta" rows="3" maxlength="300" placeholder="下架后会从励志区和寄语池移除"></textarea>
           </label>
           <button class="btn btn-danger btn-block mt16" @click="takedownInspiration">确认下架</button>
           <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>

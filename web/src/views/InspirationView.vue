@@ -84,7 +84,7 @@ function statusCls(s) {
 }
 
 async function withdraw(row) {
-  if (!(await askConfirm('撤回后将从励志区和梦校弹幕池移除，且不能直接恢复。确认撤回？'))) return
+  if (!(await askConfirm('撤回后将从励志区和梦校寄语池移除，且不能直接恢复。确认撤回？'))) return
   try {
     await inspirationApi.withdraw(row.id)
     toast('已撤回')
@@ -110,7 +110,7 @@ onBeforeUnmount(() => clearInterval(timer))
     </div>
 
     <div class="page">
-      <p class="contribution-note">每位成员都可以投稿；审核通过后，将进入励志区和梦校弹幕池。弹幕最多展示前80字。</p>
+      <p class="contribution-note">每位成员都可以投稿；审核通过后，将进入励志区和梦校寄语池。寄语最多展示前80字。</p>
       <div class="hero">
         <div class="hero-top">
           <span class="hero-tag">大雪深埋</span>

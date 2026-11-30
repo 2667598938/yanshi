@@ -131,15 +131,22 @@ onMounted(async () => { await catalog.load() })
     <section v-else-if="step === 3" class="card ob-step ob-step-3">
       <h1>科目和每日目标</h1>
       <p class="ob-hint">先加一个最常学的科目；每天想专注多久，默认 300 分钟（5 小时）。</p>
-      <label class="cfg-label" for="ob-subject-name">科目</label>
-      <div class="ob-subject-row">
-        <input id="ob-subject-name" v-model="subjectName" class="ob-subject-name input" maxlength="20" placeholder="如：数学" @keyup.enter="addSubject" />
-        <button class="btn btn-outline ob-subject-add" :disabled="saving" @click="addSubject">添加</button>
+      <div class="ob-two-col">
+        <div class="ob-field">
+          <label class="cfg-label" for="ob-subject-name">科目</label>
+          <div class="ob-subject-row">
+            <input id="ob-subject-name" v-model="subjectName" class="ob-subject-name input" maxlength="20" placeholder="如：数学" @keyup.enter="addSubject" />
+            <button class="btn btn-outline ob-subject-add" :disabled="saving" @click="addSubject">添加</button>
+          </div>
+          <p v-if="addedSubjects.length" class="ob-picked">已加：{{ addedSubjects.join('、') }}</p>
+          <p v-else-if="subjects.active.length" class="ob-picked">已有 {{ subjects.active.length }} 个科目：{{ subjects.active.map((s) => s.name).join('、') }}</p>
+        </div>
+        <div class="ob-field">
+          <label class="cfg-label" for="ob-daily-goal">每日专注目标（分钟）</label>
+          <input id="ob-daily-goal" v-model.number="dailyGoal" class="ob-daily-goal input" type="number" min="1" max="1440" />
+          <p class="ob-goal-hint">建议从 120–300 分钟开始，按实际状态再调。</p>
+        </div>
       </div>
-      <p v-if="addedSubjects.length" class="ob-picked">已加：{{ addedSubjects.join('、') }}</p>
-      <p v-else-if="subjects.active.length" class="ob-picked">已有 {{ subjects.active.length }} 个科目：{{ subjects.active.map((s) => s.name).join('、') }}</p>
-      <label class="cfg-label" for="ob-daily-goal">每日专注目标（分钟）</label>
-      <input id="ob-daily-goal" v-model.number="dailyGoal" class="ob-daily-goal input" type="number" min="1" max="1440" />
       <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">下一步</button>
     </section>
 
@@ -158,7 +165,14 @@ onMounted(async () => { await catalog.load() })
 </template>
 
 <style scoped>
-.onboarding { max-width: 560px; }
+.ob-two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ob-field { min-width: 0; }
+.ob-field .cfg-label { margin-top: 0; }
+.ob-goal-hint { margin: 7px 0 0; font-size: 12px; line-height: 1.6; color: var(--faint); }
+@media (max-width: 600px) {
+  .ob-two-col { grid-template-columns: 1fr; gap: 4px; }
+}
+.onboarding { max-width: 620px; }
 .ob-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ob-progress { margin: 12px 0 6px; font-size: 13px; color: var(--sub); }
 .ob-track { height: 6px; background: var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 14px; }

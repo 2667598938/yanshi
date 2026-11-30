@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  ArrowLeft, Plus, Search, Heart, Star, Link as LinkIcon, Lock, ChevronRight,
+  ArrowLeft, Plus, Search, Heart, Star, Link as LinkIcon, Lock, ChevronRight, FolderOpen,
 } from 'lucide-vue-next'
 import { resourceApi } from '../api'
 import { fmtDate as formatDate } from '../utils/time'
@@ -128,6 +128,7 @@ onMounted(load)
 
       <div v-if="loading" class="empty">读取中…</div>
       <div v-else-if="!rows.length" class="empty-guide">
+        <span class="empty-ic"><FolderOpen :size="28" /></span>
         <div class="empty-title">{{ tab === 'fav' ? '还没有收藏资料' : tab === 'mine' ? '你还没有发布过资料' : '还没有资料' }}</div>
         <div class="empty-sub">{{ tab === 'fav' ? '看到喜欢的资料就点收藏，它会出现在这里。' : '资料库收录研友分享的学习资料，每份资料都附一个外部网盘链接，站内不存文件。成为第一位分享者吧。' }}</div>
         <button v-if="tab === 'fav'" class="btn btn-primary btn-sm" @click="tab = 'all'">去资料库看看</button>
@@ -161,6 +162,19 @@ onMounted(load)
 </template>
 
 <style scoped>
+@media (min-width: 960px) {
+  .nav { max-width: 1100px; margin: 0 auto; padding-left: 0; padding-right: 0; padding-top: 28px; }
+}
+.empty-ic {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 10px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: #eef0fe;
+}
 .back {
   border: none;
   background: #fff;
@@ -208,7 +222,14 @@ onMounted(load)
   color: var(--faint);
 }
 .search-box input { flex: 1; height: 40px; border: none; background: none; outline: none; font-size: 14px; }
-.cat-row { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+.cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  overflow: visible;
+  padding-bottom: 4px;
+  margin-bottom: 12px;
+}
 .cat-chip {
   border: 1.5px solid var(--line);
   background: #fff;
