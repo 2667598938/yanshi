@@ -204,7 +204,7 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
 .sc-body { display: flex; align-items: center; gap: 8px; padding: 9px 10px; background: #fff; }
 .sc-logo { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--sc); }
 .sc-main { flex: 1; min-width: 0; }
-.sc-name { font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-name { font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sc-city { display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--faint); margin-top: 1px; }
 .sc-arrow { color: #c9d2df; flex-shrink: 0; }
 .mask { position: fixed; inset: 0; background: rgba(15,23,42,.5); display: flex; align-items: flex-end; justify-content: center; z-index: 150; }

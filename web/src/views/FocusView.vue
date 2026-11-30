@@ -55,6 +55,8 @@ const lastSubjectId = computed(() => lastSession.value?.subjectId || '')
 const lastActivityType = computed(() => lastSession.value?.activityType || '')
 const effectiveSubjectId = computed(() => timer.current?.subjectId || subjId.value || lastSubjectId.value || '')
 const moreOpen = ref(false)
+const recentToday = computed(() => [...timer.todaySessions].reverse().slice(0, 4))
+const subjColor = (id) => subjects.byId[id]?.color || 'var(--primary)'
 
 const sheet = ref(false) // false | 'confirm' | 'done'
 const note = ref('')
@@ -197,7 +199,8 @@ watch(
           :progress="ringProgress"
           :color="ringColor"
           :start-color="ringStart"
-          :size="264"
+          :size="288"
+          track="rgba(79,70,229,.12)"
         >
           <div class="clock tnum">{{ displayTime }}</div>
           <div class="clock-phase">
@@ -384,6 +387,18 @@ watch(
           <span>连续天数</span>
         </div>
       </div>
+
+      <div class="card recent-card" aria-label="最近专注">
+        <div class="cfg-label">最近专注</div>
+        <div v-if="recentToday.length" class="recent-list">
+          <div v-for="s in recentToday" :key="s.id" class="recent-row">
+            <span class="recent-dot" :style="{ background: subjColor(s.subjectId) }"></span>
+            <span class="recent-content">{{ s.learningContent || '未命名专注' }}</span>
+            <b class="tnum">{{ Math.round((s.actualSec || 0) / 60) }} 分钟</b>
+          </div>
+        </div>
+        <p v-else class="recent-empty">今天还没有专注记录，开始第一次专注吧。</p>
+      </div>
       </section>
     </div>
 
@@ -454,6 +469,13 @@ watch(
   font-size: 12px;
   color: var(--faint);
 }
+.recent-card { margin-top: 12px; }
+.recent-list { display: grid; gap: 8px; margin-top: 10px; }
+.recent-row { display: flex; align-items: center; gap: 8px; font-size: 14px; min-width: 0; }
+.recent-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.recent-content { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-row b { font-size: 13px; color: var(--sub); white-space: nowrap; }
+.recent-empty { margin: 8px 0 0; font-size: 13px; color: var(--faint); }
 @media (max-width: 959px) {
   .focus-page { padding-bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset-bottom)); }
   .focus-stats { margin-bottom: 8px; }
@@ -474,30 +496,31 @@ watch(
   justify-content: center;
   cursor: pointer;
 }
+/* 两个按钮共用 .notify-btn：margin-left:auto 会被两个按钮平分空闲空间，
+   桌面端两按钮相距 500px+；只有第一个按钮吃 auto，第二个紧贴其后。 */
+.notify-btn + .notify-btn { margin-left: 0; }
 
 .focus-hero {
-  background: linear-gradient(160deg, #4c1d95 0%, #312e81 55%, #1e1b4b 100%);
+  background: #fff;
+  border: 1px solid var(--line);
   border-radius: 26px;
   padding: 26px 18px 22px;
-  box-shadow: 0 16px 34px rgba(22, 27, 46, 0.3);
+  box-shadow: var(--shadow-soft);
   display: flex;
   flex-direction: column;
   align-items: center;
 }
-.focus-hero.sw {
-  background: linear-gradient(160deg, #4338ca 0%, #312e81 55%, #1e1b4b 100%);
-}
 .clock {
   font-size: 56px;
   font-weight: 800;
-  color: #fff;
+  color: var(--ink);
   letter-spacing: 1px;
   line-height: 1.1;
 }
 .clock-phase {
   margin-top: 8px;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--sub);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -534,10 +557,10 @@ watch(
 }
 .ctl-end {
   width: 104px;
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  border: 1.5px solid var(--line);
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: var(--glass);
+  color: var(--sub);
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;

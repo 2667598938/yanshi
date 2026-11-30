@@ -142,9 +142,9 @@ onMounted(load)
                 <span v-else-if="r.joined" class="tag tag-joined">已加入</span>
               </div>
               <div class="rc-sub">
-                {{ r.visibility === 'private' ? '私密房间' : '公开房间' }}
-                · 成员 {{ r.member_count }} · {{ r.capacity > 0 ? r.capacity + '人上限' : '不限人数' }}
-                <span> · {{ r.online_count || 0 }} 连接</span>
+                <span class="rc-seg">{{ r.visibility === 'private' ? '私密房间' : '公开房间' }}</span>
+                <span class="rc-seg"> · 成员 {{ r.member_count }} · {{ r.capacity > 0 ? r.capacity + '人上限' : '不限人数' }}</span>
+                <span class="rc-seg"> · {{ r.online_count || 0 }} 连接</span>
               </div>
             </div>
             <ChevronRight :size="17" class="rc-arrow" />
@@ -258,6 +258,7 @@ onMounted(load)
 .rc-main { flex: 1; min-width: 0; }
 .rc-name { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .rc-sub { font-size: 14px; color: var(--faint); margin-top: 4px; }
+.rc-seg { white-space: nowrap; }
 .rc-arrow { color: #c3c8dd; }
 .rc-intro { margin-top: 8px; font-size: 14px; color: var(--sub); line-height: 1.6; }
 .rc-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; color: var(--faint); }

@@ -48,7 +48,7 @@
       filter var(--motion-base) var(--ease-smooth);
   }
 
-  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item) {
+  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item):not(.fab-add) {
     position: relative;
     overflow: hidden;
     isolation: isolate;

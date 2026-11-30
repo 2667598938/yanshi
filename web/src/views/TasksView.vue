@@ -12,6 +12,7 @@ import { useTimerStore } from '../stores/timer'
 import { PHASES, PHASE_MAP } from '../data/subjects'
 import { todayKey, mdWeekLabel } from '../utils/date'
 import { useToast } from '../composables/useToast'
+import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
 const tasks = useTasksStore()
@@ -48,6 +49,14 @@ const todayRate = computed(() => {
   if (!all.length) return null
   return Math.round((all.filter((t) => t.done).length / all.length) * 100)
 })
+
+const dueLabel = computed(() => {
+  if (!fDue.value) return ''
+  try { return mdWeekLabel(fDue.value) } catch { return '' }
+})
+function stepEstimated(delta) {
+  fEstimated.value = Math.max(0, Math.min(1440, (Number(fEstimated.value) || 0) + delta))
+}
 
 function subjOf(id) {
   return subjects.byId[id] || subjects.byId.other
@@ -110,6 +119,7 @@ async function save() {
   finally { saving.value = false }
 }
 async function remove(id) {
+  if (!(await askConfirm('删除这个任务？删除后无法恢复。', { danger: true, confirmLabel: '删除' }))) return
   await tasks.remove(id)
   toast('已删除任务')
 }
@@ -249,9 +259,17 @@ async function remove(id) {
       <input v-model="fTitle" class="input" placeholder="如：高数极限章节习题做完" maxlength="200" />
 
       <div class="f-label">所属科目</div>
-      <select v-model="fSubject" class="select">
-        <option v-for="s in subjects.active" :key="s.id" :value="s.id">{{ s.name }}</option>
-      </select>
+      <div class="pill-row">
+        <button
+          v-for="s in subjects.active"
+          :key="s.id"
+          type="button"
+          class="pill"
+          :class="{ active: fSubject === s.id }"
+          :style="fSubject === s.id ? { background: s.color } : {}"
+          @click="fSubject = s.id"
+        ><span class="dot" :style="{ background: fSubject === s.id ? '#fff' : s.color }"></span>{{ s.name }}</button>
+      </div>
 
       <div class="f-label">考研阶段</div>
       <div class="pill-row">
@@ -277,11 +295,13 @@ async function remove(id) {
         <label class="form-field">
           <span class="f-label">截止日期</span>
           <input v-model="fDue" type="date" class="input" />
+          <span v-if="dueLabel" class="date-hint">{{ dueLabel }}</span>
         </label>
-        <label class="form-field">
-          <span class="f-label">预计用时（分钟）</span>
-          <input v-model.number="fEstimated" class="input" type="number" min="0" max="1440" placeholder="0 表示未设置" />
-        </label>
+        <div class="form-field">
+          <span class="f-label">预计用时</span>
+          <div class="stepper"><button type="button" aria-label="预计用时减 15 分钟" @click="stepEstimated(-15)">−</button><span class="tnum">{{ fEstimated || 0 }} 分钟</span><button type="button" aria-label="预计用时加 15 分钟" @click="stepEstimated(15)">＋</button></div>
+          <span class="field-hint">0 表示未设置</span>
+        </div>
       </div>
 
       <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
@@ -290,7 +310,7 @@ async function remove(id) {
       <button class="btn btn-ghost btn-block mt8" @click="sheet = false">取消</button>
     </div>
   </div>
-  <aside v-if="!sheet" class="workspace-placeholder"><ListChecks :size="32" /><h3>把目标拆成今天能完成的事</h3><p>从左侧列表选一个任务开始编辑，或点上方「新建任务」写清验收标准。右侧不会再重复一个入口。</p><div class="ws-kpis"><div><b>{{ todayTasks.length }}</b><span>今日任务</span></div><div><b>{{ todayTasks.filter((t) => t.done).length }}</b><span>今日完成</span></div><div><b>{{ overdue.length }}</b><span>逾期</span></div></div></aside>
+  <aside v-if="!sheet" class="workspace-placeholder"><ListChecks :size="32" /><h3>把目标拆成今天能完成的事</h3><p>从左侧列表选一个任务开始编辑，或直接新建一个任务。</p><div class="ws-kpis"><div><b>{{ todayTasks.length }}</b><span>今日任务</span></div><div><b>{{ todayTasks.filter((t) => t.done).length }}</b><span>今日完成</span></div><div><b>{{ overdue.length }}</b><span>逾期</span></div></div><div class="ws-actions"><button class="btn btn-primary" @click="openAdd">新建任务</button><button class="btn btn-outline" @click="router.push('/focus')">开始专注</button></div></aside>
   </div>
 </template>
 
@@ -315,6 +335,13 @@ async function remove(id) {
 }
 .ws-kpis b { display: block; font-size: 17px; color: var(--ink); }
 .ws-kpis span { display: block; margin-top: 2px; font-size: 11px; color: var(--faint); }
+.ws-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+}
+.ws-actions .btn { flex: 1; min-height: 40px; }
 .form-field {
   display: flex;
   flex-direction: column;
@@ -339,10 +366,11 @@ async function remove(id) {
   flex-shrink: 0;
 }
 .rate-card {
-  background: linear-gradient(135deg, var(--night2), var(--night));
+  background: rgba(79,70,229,.07);
+  border: 1px solid rgba(79,70,229,.16);
   border-radius: 18px;
   padding: 18px 20px;
-  color: #fff;
+  color: var(--ink);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -358,17 +386,17 @@ async function remove(id) {
 }
 .rate-cap {
   font-size: 14px;
-  opacity: 0.75;
+  color: var(--sub);
   margin-top: 5px;
 }
 .rate-r {
   font-size: 14px;
   text-align: right;
-  opacity: 0.9;
+  color: var(--sub);
 }
 .overdue {
   margin-top: 6px;
-  color: #ffb4ab;
+  color: var(--red);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -519,5 +547,43 @@ async function remove(id) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.date-hint {
+  display: block;
+  font-size: 13px;
+  color: var(--primary);
+  margin-top: 6px;
+}
+.field-hint {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 6px;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 4px;
+  background: #fff;
+}
+.stepper button {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 9px;
+  background: #f1f4fa;
+  color: var(--primary);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.stepper span {
+  min-width: 76px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
 }
 </style>

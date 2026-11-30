@@ -158,7 +158,7 @@ async function saveMotto() {
 .tn-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
 .tn-card-title { font-size: 15px; font-weight: 800; }
 .tn-card-sub { font-size: 12px; line-height: 1.6; color: var(--faint); margin-top: 3px; }
-.tn-count { flex-shrink: 0; font-size: 12px; color: var(--primary); background: #eef0fe; border-radius: 999px; padding: 3px 9px; }
+.tn-count { flex-shrink: 0; font-size: 12px; color: var(--primary); background: #eef0fe; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
 .tn-list { margin-top: 8px; }
 .tn-row { display: flex; align-items: flex-start; gap: 10px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .tn-row:last-child { border-bottom: none; padding-bottom: 2px; }

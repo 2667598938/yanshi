@@ -44,17 +44,16 @@ const thisMonday = computed(() => weekStartKey(today.value))
 const isEmpty = computed(() => timer.totalMin === 0)
 const contentPeriod = ref('day')
 const contentOpen = ref(typeof window === 'undefined' || window.innerWidth >= 960)
-// 饼图标题随当前周期动态显示：默认周期是“日”。
+// 内容分布标题随当前周期动态显示：默认周期是“日”。
 const periodLabel = computed(() => ({ day: '今日', week: '本周', month: '本月', year: '今年' }[contentPeriod.value] || '今日'))
 const contentDate = ref(today.value)
 const contentStats = computed(() => contentBreakdown(filterSessions(rows.value, periodBounds(contentPeriod.value, contentDate.value || today.value))))
 const contentTotal = computed(() => contentStats.value.reduce((sum, row) => sum + row.sec, 0))
 const totalLabel = computed(() => `${Math.round(contentTotal.value / 60)} 分钟`)
-const pieStyle = computed(() => {
-  let offset = 0
-  const slices = contentStats.value.map((row) => { const start = offset; offset += row.pct; return `${row.color} ${start}% ${offset}%` })
-  return { background: slices.length ? `conic-gradient(${slices.join(',')})` : '#e2e8f0' }
-})
+// 饼图改为条形榜后按科目分组：同一批有效计时、同一周期筛选，只换分组维度，
+// 与下方全量时间的“各科投入占比”不同（这里是所选日/周/月/年的科目投入）。
+const contentSubjectStats = computed(() =>
+  subjectBreakdown(filterSessions(rows.value, periodBounds(contentPeriod.value, contentDate.value || today.value)), subjects))
 
 // ===== 本周 =====
 const weekRows = computed(() => filterSessions(rows.value, { start: thisMonday.value, end: today.value }))
@@ -110,6 +109,8 @@ const trendMax = computed(() => Math.max(60, ...trend.value.map((x) => x.min)))
 // ===== 热力图 =====
 const view = ref('month')
 const heatSub = ref('')
+const showAllSubs = ref(false)
+const visibleHeatSubjects = computed(() => (showAllSubs.value ? subjects.active : subjects.active.slice(0, 3)))
 const now = new Date(today.value + 'T00:00:00')
 const yCursor = ref(now.getFullYear())
 const mCursor = ref({ year: now.getFullYear(), month: now.getMonth() })
@@ -266,9 +267,9 @@ function exportCsv() {
         <a href="#stats-glossary">口径</a>
       </nav>
       <p v-if="invalidSessions.length" class="card invalid-sessions-note">有 {{ invalidSessions.length }} 条计时记录（共 {{ fmtMinutes(invalidMin) }}）因冲突或校验问题暂不计入统计。请联网后通过计时冲突提示处理，处理后重新计入。</p>
-      <details id="stats-content" v-if="!isEmpty" class="card content-summary" :class="{ empty: !contentStats.length }" :open="contentOpen" @toggle="contentOpen = $event.target.open">
+      <details id="stats-content" v-if="!isEmpty" class="card content-summary" :open="contentOpen" @toggle="contentOpen = $event.target.open">
         <summary class="content-summary-head">
-          <span class="card-title">学习内容分布</span>
+          <span class="card-title">科目投入分布</span>
           <ChevronDown class="summary-chevron" :size="18" />
         </summary>
         <div class="pill-row"><button v-for="[key, label] in [['day','日'],['week','周'],['month','月'],['year','年']]" :key="key" class="pill" :class="{ active: contentPeriod === key }" @click="contentPeriod = key">{{ label }}</button></div>
@@ -278,23 +279,19 @@ function exportCsv() {
           <button type="button" class="date-today" @click="contentDate = today">今天</button>
         </div>
         <div class="content-chart">
-          <div class="content-pie-wrap">
-            <div
-              class="content-pie"
-              :class="{ empty: !contentStats.length }"
-              role="img"
-              :aria-label="`${periodLabel}专注${Math.round(contentTotal / 60)}分钟`"
-              :style="contentStats.length ? pieStyle : {}"
-            />
-            <div class="content-pie-center">
-              <strong>{{ contentStats.length ? totalLabel : '暂无' }}</strong>
-              <small>{{ contentStats.length ? '总专注' : periodLabel }}</small>
-            </div>
+          <div v-if="contentStats.length" class="content-total">
+            <span>{{ periodLabel }}总专注</span>
+            <strong class="tnum">{{ totalLabel }}</strong>
           </div>
-          <div v-if="contentStats.length" class="content-legend">
-            <div v-for="item in contentStats" :key="item.name" class="legend-row">
-              <span class="legend-name"><i :style="{ background: item.color }"></i>{{ item.name }}</span>
-              <small>{{ (item.sec / 60).toFixed(1) }} 分钟 · {{ item.pct.toFixed(1) }}%</small>
+          <div v-if="contentStats.length" class="content-bars">
+            <div v-for="item in contentSubjectStats" :key="item.subjectId" class="content-bar-row">
+              <div class="content-bar-head">
+                <span class="content-bar-name"><i :style="{ background: item.color }"></i>{{ item.name }}</span>
+                <span class="content-bar-val tnum">{{ fmtMinutes(item.min) }} · {{ item.pct }}%</span>
+              </div>
+              <div class="content-bar-track">
+                <div class="content-bar-fill" :style="{ width: item.pct + '%', background: item.color }"></div>
+              </div>
             </div>
           </div>
           <p v-else class="content-empty">{{ periodLabel }}还没有专注记录</p>
@@ -343,14 +340,12 @@ function exportCsv() {
               <div class="goal-label">本周目标（{{ fmtMinutes(weekGoal) }}）</div>
               <div class="goal-num tnum">{{ fmtMinutes(weekMin) }} <span class="goal-unit">/ {{ fmtMinutes(weekGoal) }}</span></div>
             </div>
-            <div class="goal-ring" :style="{ background: `conic-gradient(var(--primary) ${weekRate * 3.6}deg, #e3edf7 0deg)` }">
-              <div class="ring-inner tnum">{{ weekRate }}%</div>
-            </div>
+            <div class="goal-rate tnum">{{ weekRate }}%</div>
           </div>
           <div class="goal-bar">
             <div class="goal-fill" :style="{ width: weekRate + '%' }"></div>
           </div>
-          <p class="goal-note">每周目标 = 每日目标 × 7；默认每日 300 分钟，即每周 35 小时。</p>
+          <p class="goal-note">每周目标 = 每日目标（{{ fmtMinutes(dailyGoalMin) }}）× 7。</p>
         </div>
 
         <!-- 防假努力三合一 -->
@@ -381,8 +376,8 @@ function exportCsv() {
               <button :class="{ on: view === 'week' }" @click="view = 'week'">周</button>
             </div>
             <div class="export-btns">
-              <button class="exp" @click="exportPng"><FileImage :size="15" />图片</button>
-              <button class="exp" title="CSV 导出当前科目筛选下的全部有效计时（不受年/月/周定位影响）" @click="exportCsv"><Download :size="15" />CSV</button>
+              <button class="exp" title="导出图片" aria-label="导出图片" @click="exportPng"><FileImage :size="15" /></button>
+              <button class="exp" title="CSV 导出当前科目筛选下的全部有效计时（不受年/月/周定位影响）" aria-label="导出 CSV" @click="exportCsv"><Download :size="15" /></button>
             </div>
           </div>
 
@@ -390,7 +385,7 @@ function exportCsv() {
           <div class="filter-row">
             <button class="fpill" :class="{ on: !heatSub }" @click="heatSub = ''">全部</button>
             <button
-              v-for="s in subjects.active"
+              v-for="s in visibleHeatSubjects"
               :key="s.id"
               class="fpill"
               :class="{ on: heatSub === s.id }"
@@ -399,6 +394,7 @@ function exportCsv() {
             >
               <SubjectIcon :name="s.icon" :size="12" />{{ s.name }}
             </button>
+            <button v-if="subjects.active.length > 3" class="fpill more-pill" :aria-expanded="showAllSubs" @click="showAllSubs = !showAllSubs">{{ showAllSubs ? '收起 ▴' : '更多 ▾' }}</button>
           </div>
 
           <!-- 截图区域 -->
@@ -570,8 +566,7 @@ function exportCsv() {
   .ov-note { font-size: 11px; line-height: 1.55; }
   .goal-card { padding: 13px 14px; margin-top: 10px; border-radius: 16px; }
   .goal-num { font-size: 22px; }
-  .goal-ring { width: 52px; height: 52px; }
-  .ring-inner { width: 40px; height: 40px; font-size: 13px; }
+  .goal-rate { font-size: 20px; }
   .goal-note { font-size: 11px; line-height: 1.55; }
   .triad { gap: 8px; margin-top: 10px; }
   .tri-card { padding: 10px 4px; border-radius: 14px; }
@@ -595,7 +590,6 @@ function exportCsv() {
 .content-summary-head .card-title { margin: 0; }
 .summary-chevron { color: var(--primary); transition: transform 0.2s ease; }
 .content-summary[open] .summary-chevron { transform: rotate(180deg); }
-.content-summary.empty .content-chart { display: none; }
 @media (max-width: 959px) {
   .content-summary { padding: 15px 16px; }
   .content-summary:not([open]) { padding-bottom: 15px; }
@@ -603,20 +597,17 @@ function exportCsv() {
 .date-field { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--primary); }
 .date-field .input { flex: 1; min-width: 0; margin-top: 0; height: 44px; }
 .date-today { flex-shrink: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(79, 70, 229, 0.06); color: var(--primary); font-size: 14px; font-weight: 600; cursor: pointer; }
-.content-chart { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; margin-top: 18px; }
-.content-pie-wrap { position: relative; width: 144px; height: 144px; flex-shrink: 0; }
-.content-pie { width: 100%; height: 100%; border-radius: 50%; position: relative; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04); }
-.content-pie::after { content: ''; position: absolute; inset: 26%; border-radius: 50%; background: #fff; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08); }
-.content-pie.empty { background: #eef2f7; }
-.content-pie.empty::after { inset: 24%; border: 1px dashed #cbd5e1; background: #fff; }
-.content-pie-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-.content-pie-center strong { font-size: 16px; font-weight: 800; color: var(--ink); letter-spacing: -0.3px; }
-.content-pie-center small { margin-top: 2px; font-size: 12px; color: var(--faint); }
-.content-legend { flex: 1; min-width: 160px; display: grid; gap: 10px; font-size: 14px; }
-.legend-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 10px; background: #f8faff; }
-.legend-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
-.legend-name i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.legend-row small { flex-shrink: 0; color: var(--sub); font-variant-numeric: tabular-nums; }
+.content-chart { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+.content-total { display: flex; align-items: baseline; gap: 8px; font-size: 14px; color: var(--sub); }
+.content-total strong { font-size: 18px; font-weight: 800; color: var(--ink); letter-spacing: -0.3px; }
+.content-bars { display: flex; flex-direction: column; gap: 14px; }
+.content-bar-row { min-width: 0; }
+.content-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.content-bar-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-size: 14px; font-weight: 600; }
+.content-bar-name i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.content-bar-val { flex-shrink: 0; font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.content-bar-track { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.content-bar-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
 .content-empty { margin: 0; color: var(--faint); font-size: 14px; }
 .empty-block {
   text-align: center;
@@ -691,25 +682,11 @@ function exportCsv() {
   font-weight: 600;
   color: var(--faint);
 }
-.goal-ring {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.ring-inner {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
+.goal-rate {
+  font-size: 22px;
   font-weight: 800;
   color: var(--primary-deep);
+  white-space: nowrap;
 }
 .goal-bar {
   height: 6px;
@@ -825,7 +802,7 @@ function exportCsv() {
   color: var(--sub);
   font-size: 14px;
   font-weight: 600;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border-radius: 9px;
   display: inline-flex;
   align-items: center;

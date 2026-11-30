@@ -150,6 +150,10 @@ onMounted(load)
   color: rgba(240, 168, 48, 0.14);
   pointer-events: none;
 }
+/* 手机上卡片变窄，92px 水印会压到「功能申请」按钮上；小屏改小、挪开。 */
+@media (max-width: 600px) {
+  .vip-hero::after { font-size: 48px; bottom: -10px; right: 2px; }
+}
 .vh-top {
   display: flex;
   align-items: center;

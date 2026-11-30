@@ -201,8 +201,9 @@ async function remove() {
             <span v-else class="mk-next">{{ dueLabel(m.nextReviewAt) }}</span>
           </div>
           <div v-if="m.content" class="mk-content">{{ m.content }}</div>
-          <div class="mk-line2">
-            <span class="mk-reason">{{ REASON_MAP[m.reason]?.name || m.reason }}</span>
+          <div v-else-if="!m.images?.length" class="mk-content mk-content-empty">（这道错题还没有题目内容）</div>
+          <div v-if="(REASON_MAP[m.reason]?.name || m.reason) || (m.tags || []).length" class="mk-line2">
+            <span v-if="REASON_MAP[m.reason]?.name || m.reason" class="mk-reason">{{ REASON_MAP[m.reason]?.name || m.reason }}</span>
             <span v-for="t in (m.tags || []).slice(0, 3)" :key="t" class="mk-tag">{{ t }}</span>
           </div>
         </div>
@@ -290,7 +291,7 @@ async function remove() {
       </div>
     </div>
   </div>
-  <aside v-if="!detail" class="workspace-placeholder"><BookOpenCheck :size="32" /><h3>选择一道错题，开始复习</h3><p>在左侧选择题目，在这里查看题图、思路与解析。</p></aside>
+  <aside v-if="!detail" class="workspace-placeholder"><BookOpenCheck :size="32" /><h3>选择一道错题，开始复习</h3><p>在左侧选择题目，在这里查看题图、思路与解析。</p><div class="ws-kpis"><div><b>{{ dueList.length }}</b><span>到期复习</span></div><div><b>{{ mistakes.list.length }}</b><span>全部错题</span></div><div><b>{{ mistakes.active.length }}</b><span>仍需复习</span></div></div><div class="ws-actions"><button class="btn btn-primary" @click="router.push('/mistake/edit')">记错题</button><button v-if="dueList.length" class="btn btn-outline" @click="open(dueList[0])">去复习</button></div></aside>
   </div>
   <div v-if="aiImageChoice" class="mask" @click.self="aiImageChoice=null">
     <div class="sheet ai-image-picker">
@@ -389,6 +390,28 @@ async function remove() {
   align-items: center;
   gap: 10px;
 }
+.ws-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 18px;
+}
+.ws-kpis div {
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: #f7f9fd;
+  text-align: center;
+}
+.ws-kpis b { display: block; font-size: 17px; color: var(--ink); }
+.ws-kpis span { display: block; margin-top: 2px; font-size: 11px; color: var(--faint); }
+.ws-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+}
+.ws-actions .btn { flex: 1; min-height: 40px; }
 .mk-list {
   margin-top: 12px;
   display: flex;
@@ -473,6 +496,8 @@ async function remove() {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* 旧格式记录可能没有题目内容：给一行弱化占位文案，不留空卡。 */
+.mk-content-empty { color: var(--faint); }
 .mk-line2 {
   display: flex;
   align-items: center;
@@ -521,6 +546,9 @@ async function remove() {
 @media (min-width: 960px) {
   .fab-add { right: 28px; bottom: 24px; }
 }
+
+/* 浮动按钮常驻右下角：列表底部留出空位，最后一张卡片不被按钮盖住。 */
+.mistake-workspace > .page { padding-bottom: 96px; }
 
 /* 详情弹层 */
 .mask {

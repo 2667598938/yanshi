@@ -156,6 +156,55 @@ describe('P2 统计口径：规则写死、可查', () => {
   })
 })
 
+describe('统计页：饼图改条形榜（任务 A）', () => {
+  function renderStats() {
+    wrapper = mount(StatsView, {
+      global: { plugins: [getActivePinia()], stubs: { Heatmap: true, SubjectIcon: true } },
+    })
+    return wrapper
+  }
+
+  it('科目投入分布是横向条形榜：无饼图、无圆环，总专注在条榜上方', async () => {
+    const today = todayKey()
+    useTimerStore().sessions = [
+      { id: 's1', date: today, status: 'done', actualSec: 3600, subjectId: 'math' },
+      { id: 's2', date: today, status: 'done', actualSec: 1800, subjectId: 'math' },
+    ]
+    renderStats()
+    await flushPromises()
+    expect(wrapper.find('.content-pie').exists()).toBe(false)
+    expect(wrapper.find('.content-pie-center').exists()).toBe(false)
+    expect(wrapper.find('.goal-ring').exists()).toBe(false)
+    expect(wrapper.find('.ring-inner').exists()).toBe(false)
+    const total = wrapper.get('.content-total')
+    expect(total.text()).toContain('总专注')
+    expect(total.text()).toContain('90 分钟')
+    const bars = wrapper.findAll('.content-bar-row')
+    expect(bars).toHaveLength(1)
+    expect(bars[0].text()).toContain('数学')
+    expect(bars[0].text()).toContain('100%')
+    expect(bars[0].find('.content-bar-fill').attributes('style')).toContain('width: 100%')
+    // 本周目标改线性进度条 + 百分比数字
+    expect(wrapper.find('.goal-rate').exists()).toBe(true)
+    expect(wrapper.find('.goal-bar').exists()).toBe(true)
+    expect(wrapper.find('.goal-rate').text()).toMatch(/%$/)
+  })
+
+  it('所选周期无记录时只显示一句空态文案，不画灰盘', async () => {
+    const today = todayKey()
+    useTimerStore().sessions = [
+      { id: 's1', date: today, status: 'done', actualSec: 3600, subjectId: 'math' },
+    ]
+    renderStats()
+    await flushPromises()
+    await wrapper.find('input[type="date"]').setValue('2020-01-01')
+    await flushPromises()
+    expect(wrapper.find('.content-pie').exists()).toBe(false)
+    expect(wrapper.findAll('.content-bar-row')).toHaveLength(0)
+    expect(wrapper.get('.content-empty').text()).toContain('还没有专注记录')
+  })
+})
+
 describe('P2 首页到期提醒', () => {
   function renderHome() {
     wrapper = mount(HomeView, {

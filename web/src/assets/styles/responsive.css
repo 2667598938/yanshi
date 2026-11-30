@@ -27,17 +27,17 @@ body .mask.mask { z-index: 400; }
   .app-shell.auth-shell { max-width: 520px; margin: 0 auto; }
   .app-shell.auth-shell.login-shell { max-width: none; margin: 0; }
   .desktop-nav { display: block; position: fixed; inset: 0 auto 0 0; width: var(--desktop-nav-w); overflow-y: auto; padding: 24px 12px; background: rgba(255,255,255,.88); border-right: 1px solid var(--line); z-index: 250; }
-  .desktop-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 22px; color: var(--ink); font-size: 20px; font-weight: 800; text-decoration: none; }
+  .desktop-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 14px; color: var(--ink); font-size: 20px; font-weight: 800; text-decoration: none; }
   .brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: #fff; background: var(--primary-grad); font-size: 20px; }
-  .desktop-brand small { display: block; color: var(--faint); font-size: 12px; font-weight: 400; letter-spacing: .5px; }
-  .desktop-nav-group + .desktop-nav-group { margin-top: 20px; }
-  .desktop-nav-caption { padding: 0 12px 6px; font-size: 12px; color: var(--faint); }
-  .desktop-link { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 3px 0; padding: 8px 12px; color: var(--sub); border-radius: 10px; font-size: 14px; text-decoration: none; }
+  .desktop-brand small { display: block; color: var(--faint); font-size: 11px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
+  .desktop-nav-group + .desktop-nav-group { margin-top: 14px; }
+  .desktop-nav-caption { padding: 0 12px 4px; font-size: 12px; color: var(--faint); }
+  .desktop-link { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 3px 0; padding: 7px 12px; color: var(--sub); border-radius: 10px; font-size: 14px; text-decoration: none; }
   .desktop-link:hover, .desktop-link.active { color: var(--primary); background: rgba(79,70,229,.08); }
   .desktop-link.active { font-weight: 700; }
   .desktop-count { margin-left: auto; padding: 0 5px; border-radius: 8px; background: var(--tomato); color: white; font-size: 12px; }
   .with-desktop-nav .tabbar { display: none; }
-  .with-desktop-nav .app-main { max-width: 1440px; margin: 0 auto; padding-bottom: 0; min-height: calc(100dvh - var(--notice-h, 0px)); }
+  .with-desktop-nav .app-main { max-width: 1560px; margin: 0 auto; padding-bottom: 0; min-height: calc(100dvh - var(--notice-h, 0px)); }
   .with-desktop-nav .app-main .page { padding: 24px 28px 36px; }
   .with-desktop-nav .app-main .nav { padding: 28px 28px 8px; gap: 12px; }
   .with-desktop-nav .nav .nav-title { font-size: 25px; }
@@ -62,7 +62,8 @@ body .mask.mask { z-index: 400; }
 
   /* 任务编辑与错题详情常驻右区；手机仍使用原来的底部弹层。 */
   .app-main .task-workspace, .app-main .mistake-workspace { display: grid; grid-template-columns: minmax(0,1fr) minmax(300px,.85fr); gap: 24px; padding: 24px 28px 36px; align-items: start; }
-  .app-main .task-workspace { grid-template-columns: minmax(0,1.15fr) minmax(320px,.85fr); max-width: 1180px; margin: 0 auto; }
+  .app-main .task-workspace { grid-template-columns: minmax(0,1.15fr) minmax(320px,.85fr); max-width: 1360px; margin: 0 auto; }
+  .app-main .mistake-workspace { max-width: 1360px; margin: 0 auto; }
   .app-main .task-workspace > .page, .app-main .mistake-workspace > .page { padding: 0; }
   .app-main .workspace-placeholder { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 280px; padding: 32px; color: var(--sub); background: rgba(255,255,255,.65); border: 1px dashed var(--line); border-radius: 20px; }
   .workspace-placeholder h3 { margin-bottom: 0; color: var(--ink); }
@@ -76,13 +77,13 @@ body .mask.mask { z-index: 400; }
   .app-main[data-page="mistake-detail"] .img-grid { grid-template-columns: repeat(auto-fill,minmax(110px,1fr)); }
 
   /* 专注：左边计时，右边科目、任务、时长及开始操作。 */
-  .app-main[data-view="focus"] .focus-page { display: grid; grid-template-columns: minmax(0,1.16fr) minmax(360px,.84fr); gap: 24px; align-items: start; max-width: 1120px; margin: 0 auto; }
-  .app-main[data-view="focus"] .focus-hero { position: sticky; top: calc(var(--notice-h, 0px) + 24px); min-height: 520px; justify-content: center; }
+  .app-main[data-view="focus"] .focus-page { display: grid; grid-template-columns: minmax(0,1.16fr) minmax(360px,.84fr); gap: 24px; align-items: start; max-width: 1280px; margin: 0 auto; }
+  .app-main[data-view="focus"] .focus-hero { position: sticky; top: calc(var(--notice-h, 0px) + 24px); min-height: 400px; justify-content: center; }
   .app-main[data-view="focus"] .mode-switch { margin-top: 0; }
   .app-main[data-view="focus"] .focus-configuration { min-width: 0; }
 
   /* 统计：指标与图表组成网格，热力图保留完整横向空间。 */
-  .app-main[data-view="stats"] .stats-layout { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start; max-width: 1180px; margin: 0 auto; }
+  .app-main[data-view="stats"] .stats-layout { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start; max-width: 1360px; margin: 0 auto; }
   .app-main[data-view="stats"] .stats-layout > .card { margin-top: 0; }
   .app-main[data-view="stats"] .stats-layout > :where(.overview,.heatmap-card,.triad,.empty-block,p) { grid-column: 1 / -1; }
   .app-main[data-view="stats"] .overview { order: -4; }
@@ -107,33 +108,27 @@ body .mask.mask { z-index: 400; }
   .app-main .room-layout .msg-list { max-height: 420px; }
   .app-main[data-view="rooms"] .room-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(320px,1fr)); gap: 18px; }
   .app-main[data-view="rooms"] .room-card { margin-top: 0; }
-  .app-main[data-view="rooms"] .page { max-width: 1100px; margin: 0 auto; }
-  .app-main[data-view="rooms"] .nav { max-width: 1100px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="rooms"] .page { max-width: 1240px; margin: 0 auto; }
+  .app-main[data-view="rooms"] .nav { max-width: 1240px; margin: 0 auto; padding-left: 0; padding-right: 0; }
 
   /* 我的设置：普通分类保持单栏阅读宽度；账号页才用名片 + 菜单双栏。 */
-  .app-main[data-view="me"] .settings-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; align-items: start; max-width: 900px; margin: 0 auto; }
-  .app-main[data-view="me"] .settings-shell .nav { max-width: 900px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="me"] .settings-shell.account-shell .nav { max-width: 1100px; }
-  .app-main[data-view="me"] .settings-layout.account-layout { grid-template-columns: minmax(300px,360px) minmax(0,1fr); gap: 24px; max-width: 1100px; }
+  .app-main[data-view="me"] .settings-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; align-items: start; max-width: 1000px; margin: 0 auto; }
+  .app-main[data-view="me"] .settings-shell .nav { max-width: 1000px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="me"] .settings-shell.account-shell .nav { max-width: 1200px; }
+  .app-main[data-view="me"] .settings-layout.account-layout { grid-template-columns: minmax(300px,360px) minmax(0,1fr); gap: 24px; max-width: 1200px; }
   .app-main[data-view="me"] .settings-layout > .group { margin-top: 0; }
   .app-main[data-view="me"] .settings-layout.account-layout > .profile-card { grid-column: 1; grid-row: 1; max-width: none; }
   .app-main[data-view="me"] .settings-layout.account-layout > .group { grid-column: 2; grid-row: 1; min-width: 0; }
   .app-main[data-view="me"] .row { width: 100%; flex-wrap: wrap; }
   .app-main[data-view="me"] .row-val { overflow-wrap: anywhere; }
 
-  /* 管理员有桌面数据表与独立导航；业务权限仍由原接口校验。 */
+  /* 管理员用卡片列表；业务权限仍由原接口校验。 */
   .app-main[data-view="admin"] .admin-subnav { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 28px 0; }
   .app-main[data-view="admin"] .ov-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
   .app-main[data-view="admin"] .ov { padding: 20px 12px; }
   .app-main[data-view="admin"] .ov-n { font-size: 25px; }
   .app-main[data-view="admin"] .tabs { position: sticky; top: calc(var(--notice-h, 0px) + 8px); z-index: 5; }
   .app-main[data-view="admin"] .tabs button { padding: 12px 16px; }
-  .app-main[data-view="admin"] .mobile-admin-row { display: none; }
-  .desktop-table { display: block; overflow-x: auto; margin-top: 16px; }
-  .desktop-table table { border-collapse: collapse; width: 100%; min-width: 620px; text-align: left; font-size: 14px; }
-  .desktop-table :where(th,td) { padding: 14px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
-  .desktop-table th { background: var(--bg); color: var(--sub); font-size: 14px; font-weight: 600; }
-  .desktop-table .table-actions { display: flex; gap: 6px; }
   .admin-list-tools { display: flex; gap: 12px; align-items: center; margin: 16px 0; }
   .admin-list-tools .input { max-width: 360px; }
   .admin-pagination { display: flex; gap: 16px; align-items: center; justify-content: flex-end; padding: 20px 0; }
@@ -142,23 +137,23 @@ body .mask.mask { z-index: 400; }
   /* 内容浏览扩展为卡片网格，长表单控制阅读宽度。 */
   .app-main[data-view="dream-wall"] .school-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .app-main[data-view="resources"] :where(.res-list,.resource-list) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
-  .app-main[data-view="resources"] .page { max-width: 1100px; margin: 0 auto; }
-  .app-main[data-view="resources"] .nav { max-width: 1100px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="messages"] .page { max-width: 900px; margin: 0 auto; }
-  .app-main[data-view="messages"] .nav { max-width: 900px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="vip"] .page { max-width: 900px; margin: 0 auto; }
-  .app-main[data-view="vip"] .nav { max-width: 900px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="dream-wall"] .page { max-width: 1180px; margin: 0 auto; }
-  .app-main[data-view="dream-wall"] .nav { max-width: 1180px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="schools"] .nav { max-width: 1180px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="stats"] .nav { max-width: 1180px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="focus"] .nav { max-width: 1120px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="tasks"] .nav { max-width: 1180px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-page="resource-new"] .nav, .app-main[data-page="resource-edit"] .nav { max-width: 760px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="mistake"] .nav { max-width: 760px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="posts"] .page { max-width: 960px; margin: 0 auto; }
-  .app-main[data-view="posts"] .nav { max-width: 960px; margin: 0 auto; padding-left: 0; padding-right: 0; }
-  .app-main[data-view="schools"] .page, .app-main[data-view="settings"] .page, .app-main[data-view="ai"][data-page="ai-settings"] .page { max-width: 960px; margin: 0 auto; }
+  .app-main[data-view="resources"] .page { max-width: 1240px; margin: 0 auto; }
+  .app-main[data-view="resources"] .nav { max-width: 1240px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="messages"] .page { max-width: 1000px; margin: 0 auto; }
+  .app-main[data-view="messages"] .nav { max-width: 1000px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="vip"] .page { max-width: 1000px; margin: 0 auto; }
+  .app-main[data-view="vip"] .nav { max-width: 1000px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="dream-wall"] .page { max-width: 1360px; margin: 0 auto; }
+  .app-main[data-view="dream-wall"] .nav { max-width: 1360px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="schools"] .nav { max-width: 1360px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="stats"] .nav { max-width: 1360px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="focus"] .nav { max-width: 1280px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="tasks"] .nav { max-width: 1360px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-page="resource-new"] .nav, .app-main[data-page="resource-edit"] .nav { max-width: 820px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="mistake"] .nav { max-width: 820px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="posts"] .page { max-width: 1080px; margin: 0 auto; }
+  .app-main[data-view="posts"] .nav { max-width: 1080px; margin: 0 auto; padding-left: 0; padding-right: 0; }
+  .app-main[data-view="schools"] .page, .app-main[data-view="settings"] .page, .app-main[data-view="ai"][data-page="ai-settings"] .page { max-width: 1080px; margin: 0 auto; }
 }
 @media (min-width: 1280px) {
   .app-main[data-view="home"] .home-layout:not(.hero-collapsed) { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(300px,1fr); gap: 28px; align-items: start; }
@@ -171,7 +166,6 @@ body .mask.mask { z-index: 400; }
   .app-main[data-view="dream-wall"] .school-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media (max-width: 959px) {
-  .desktop-table { display: none; }
   .admin-list-tools { margin: 12px 0; }
   .admin-list-tools .sub { display: block; margin-top: 6px; }
   .admin-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
@@ -179,45 +173,26 @@ body .mask.mask { z-index: 400; }
 
 /* 梦校管理使用更宽的表单 + 预览双栏 */
 @media (min-width: 960px) {
-  .app-main[data-view="schools"] .page { max-width: 1180px; }
+  .app-main[data-view="schools"] .page { max-width: 1360px; }
 }
 
 /* ============================================================
    桌面端纵向空间平衡：短页面不再把大块空白裸露在底部
+   （首页、任务/错题工作区不再拉伸卡片撑满视口，卡片贴内容高度；
+     原因是拉伸出的卡内大片空白正是“太空”的来源。）
    ============================================================ */
 @media (min-width: 960px) {
-  .app-main[data-view="home"] .home-layout {
-    min-height: calc(100dvh - 56px);
-    align-items: stretch;
-  }
-
-  .app-main[data-view="home"] .home-rail,
-  .app-main[data-view="home"] .home-dashboard {
-    height: 100%;
-  }
-
-  .app-main[data-view="home"] .home-rail {
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
   .app-main[data-view="home"] .home-week {
-    align-self: stretch;
+    align-self: start;
   }
 
-  .app-main .task-workspace {
-    min-height: calc(100dvh - 148px);
-    align-items: stretch;
-  }
 
-  .app-main .task-workspace > .page {
-    min-height: 100%;
-  }
-
-  .app-main .workspace-placeholder {
-    min-height: 100%;
-  }
-
-  .app-main[data-view="rooms"] .page {
+  /* 只作用于一起学列表页（data-page="rooms"）：/rooms/:id 自习房详情页
+     同属 data-view="rooms"，但它的 .page 是 .room-layout，本应走上面
+     ≥960px 的两栏 grid；这里的 display:flex 若不限定，会以同特异度、
+     后出现胜出，把详情页压成单栏窄列（grid 规则残留的 align-items:start
+     再让各区缩成内容宽）。 */
+  .app-main[data-view="rooms"][data-page="rooms"] .page {
     display: flex;
     flex-direction: column;
     min-height: calc(100dvh - 132px);
@@ -226,7 +201,11 @@ body .mask.mask { z-index: 400; }
   .app-main[data-view="rooms"] .room-sections {
     flex: 1;
     min-height: calc(100dvh - 220px);
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    /* 两行等高会把没内容的分组也撑到半屏高（空分组一张大白卡）；
+       改按内容高，两组各贴自己内容；align-content:start 防止 grid
+       把剩余高度再摊回各行（auto 行默认会被拉伸）。 */
+    grid-template-rows: auto auto;
+    align-content: start;
     gap: 18px;
   }
 
@@ -290,8 +269,10 @@ body .mask.mask { z-index: 400; }
   }
 
   .app-main[data-view="resources"] .empty-guide {
-    flex: 1;
-    min-height: calc(100dvh - 396px);
+    /* 空态卡之前 flex:1 + min-height:100dvh-396px，桌面端被拉成 630px+ 高
+       的大白卡；改贴内容高，留 300px 保底即可。 */
+    flex: none;
+    min-height: 300px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -320,10 +301,10 @@ body .mask.mask { z-index: 400; }
 
   .app-main[data-view="focus"] .focus-page {
     min-height: calc(100dvh - 140px);
-    align-items: stretch;
+    align-items: start;
   }
 
   .app-main[data-view="focus"] .focus-hero {
-    min-height: calc(100dvh - 200px);
+    min-height: 400px;
   }
 }

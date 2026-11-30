@@ -380,7 +380,7 @@ body .sheet.sheet > .btn:nth-last-of-type(2) {
   text-align: center;
   color: var(--faint);
   font-size: 14px;
-  padding: 24px 8px;
+  padding: 12px 8px;
 }
 
 /* 横向滚动条隐藏 */
