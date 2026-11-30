@@ -1,5 +1,7 @@
 // 七所梦校配置：校徽、校园雪景、主题色、校训
-// 第二批扩充到十二所：新增 5 所的校徽来自原型引用的官方地址（已下载），
+// 第二批扩充到十二所：新增 5 所的校徽暂用纹章占位（与北航同款做法）。
+// 原因：4 张 JPG 校徽（南理工/齐大/中南/东南）因 GitHub 连接器只传 UTF-8 文本、
+// 传二进制会损坏字节，无法随分支推送；本地 JPG 文件留着不动，拿到可传的途径后再换回实拍校徽。
 // 风景照原型里没有真图（12 所共用 7 张照片轮换），先用纹章占位并标 assetsPending，
 // 待真实照片补齐后把 view 换成实拍、去掉标记。不要拿别校照片冒充。
 import logoTsinghua from '../assets/schools/logo-tsinghua.jpg'
@@ -9,10 +11,6 @@ import logoFudan from '../assets/schools/logo-fudan.jpg'
 import logoSjtu from '../assets/schools/logo-sjtu.jpg'
 import logoUstc from '../assets/schools/logo-ustc.jpg'
 import logoZju from '../assets/schools/logo-zju.jpg'
-import logoNjust from '../assets/schools/logo-njust.jpg'
-import logoQqu from '../assets/schools/logo-qqu.jpg'
-import logoCsu from '../assets/schools/logo-csu.jpg'
-import logoSeu from '../assets/schools/logo-seu.jpg'
 import viewTsinghua from '../assets/schools/view-tsinghua.jpg'
 import viewPku from '../assets/schools/view-pku.jpg'
 import viewNju from '../assets/schools/view-nju.jpg'
@@ -102,14 +100,15 @@ export const SCHOOLS = [
     color: '#0058a8',
     motto: '求是创新',
   },
-  // 第二批新增 5 所：风景照待补（assetsPending），logo 为原型引用的官方校徽，
-  // 北航在原型里没有 logo 链接，校徽也用纹章占位。
+  // 第二批新增 5 所：风景照待补（assetsPending）；校徽 5 所全用纹章占位
+  // （北航在原型里没有 logo 链接；其余 4 所的 JPG 校徽因连接器无法传二进制、
+  // 暂不引用本地 JPG 文件，拿到可传的途径后再换回实拍校徽）。
   {
     key: 'njust',
     name: '南京理工大学',
     short: '南理工',
     city: '南京',
-    logo: logoNjust,
+    logo: crest('南理工', '#5b21b6', 400, 400),
     view: crest('南理工', '#5b21b6'),
     color: '#5b21b6',
     motto: '进德修业，志道鼎新',
@@ -120,7 +119,7 @@ export const SCHOOLS = [
     name: '齐齐哈尔大学',
     short: '齐大',
     city: '齐齐哈尔',
-    logo: logoQqu,
+    logo: crest('齐大', '#1d4ed8', 400, 400),
     view: crest('齐大', '#1d4ed8'),
     color: '#1d4ed8',
     motto: '养正毓德，精存自生',
@@ -131,7 +130,7 @@ export const SCHOOLS = [
     name: '中南大学',
     short: '中南',
     city: '长沙',
-    logo: logoCsu,
+    logo: crest('中南', '#0369a1', 400, 400),
     view: crest('中南', '#0369a1'),
     color: '#0369a1',
     motto: '知行合一，经世致用',
@@ -142,7 +141,7 @@ export const SCHOOLS = [
     name: '东南大学',
     short: '东南',
     city: '南京',
-    logo: logoSeu,
+    logo: crest('东南', '#0f766e', 400, 400),
     view: crest('东南', '#0f766e'),
     color: '#0f766e',
     motto: '止于至善',
