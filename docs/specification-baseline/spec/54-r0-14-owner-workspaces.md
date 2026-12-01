@@ -1,5 +1,5 @@
 # R0-14 Owner统一工作台、功能及操作目录
-状态 Proposed；Yanshi（研时），非Yanxu；OWN-D01、HOME-D03–09、AUTH-D09、MEM-D02/03及各领域产品原则已批准。2026-12-01。全部not_run。
+状态：R0-14产品原则 Approved；派生工程细则 Proposed；Yanshi（研时），非Yanxu；OWN-D01、HOME-D03–09、AUTH-D09、MEM-D02/03及各领域产品原则已批准。2026-12-01。全部not_run。
 ## 旧源码证据与目标
 远程a58fd03：AdminView.vue 668行，36–47对已加载列表客户端筛选分页，51–58用户/邀请码/密码/期限表单；AdminOperationsView.vue 73行，14–15配置读取及expected_revision保存，24–46站点/邀请码/诊断/日志混排；admin.py:242–245注册开关受auth_password_only及固定考试日期影响，420–426直接设置密码hash与token_version；backup.py:21–31/59–81已有备份、哈希与恢复入口；SchoolHero.vue:50–88及HomeView.vue:191–194保留轮播。继承审计、版本校验、批量处理及备份校验；静态审查未运行、未证明安全缺陷被利用。
 ## 统一后台信息架构

@@ -34,3 +34,50 @@
 | LEG-11 | AdminView、AdminOperations、SchoolAdmin、EmailJobs、PhoneSettings、Auth | 保留合法运营、渠道任务、用户管理、恢复及认证；统一Owner，不直接改密码 |
 | LEG-12 | DisclaimerView、Onboarding、Rewards | 保留协议/引导及星光独立账本，明确版本、确认与不重复发奖 |
 完整旧功能矩阵须逐路由、组件、业务操作、历史数据及权限对照；本表为第一轮保留清单，遗漏未识别不等于批准删除。
+
+## 旧视图逐项追踪（输入树清单级，非行为全量审计）
+| 旧页面 | 对应领域/工作区 | 处置 |
+|---|---|---|
+| AdminOperationsView | 54–56 W13/W14/W15 | 替换为发布、运行及审计工作流 |
+| AdminView | 54 W02/W07/W08/W11 | 按领域分拆，不保留万能大表单 |
+| AdmissionView | 52 PREF-U11 | 保留复试调剂辅助，真实规则和个人状态 |
+| AiSettingsView | 39–42；54 W06 | 保留模型选择和偏好；移除首发BYOK依赖 |
+| AiView | 39–42 | 保留并升级为独立/全局/上下文AI |
+| ClozeView | 34–35 | 复用复习引擎，任意卡组 |
+| DisclaimerView | 14、51、56 | 保留条款/隐私及版本确认 |
+| DreamWallView | 52 | 私人愿景，首页轮播另保留 |
+| EmailJobsView | 56 W11/W14 | 渠道任务、重试及审计 |
+| ErrorTypesView | 30–32 | 私人错因分类，引用修订 |
+| FocusView | 26–29 | 计时模式、声音、后台恢复 |
+| GroupLearningView | 43–44 | 房间共享投影；不恢复退役全站小组 |
+| HomeView | 17、55 | 行动优先及校园轮播 |
+| LearningSettingsView | 51 | 分层偏好 |
+| MeView | 51、53 | 私人工作台、统一统计 |
+| MessagesView | 44 | 消息/通知独立 |
+| MistakeEditView | 30 | 图文/原题/草稿版本 |
+| MistakesView | 30–32 | 私人错题及正式复习 |
+| OnboardingView | 15 | 可跳过/恢复/模板 |
+| OverviewBoardView | 17、53 | 总览入口候选，统一数据投影 |
+| PapersView | 33–35 | 任意考试尝试 |
+| PhoneSettingsView | 14、61 | 受控联系方式与认证 |
+| PostDetailView | 44 | 授权内容、评论、治理 |
+| PostsView | 44 | 学习社区 |
+| RequestsView | 54 W11 | 功能请求/工单候选，不继承VIP免审 |
+| ResourceDetailView | 34 | 权限、私人及公共版本 |
+| ResourceEditView | 34 | 私人资料和投稿 |
+| ResourceReviewView | 34、44、54 W10 | 审核与撤回 |
+| ResourcesView | 34 | 搜索、收藏、资料 |
+| RetestView | 33、52 | 复刷不限两次 |
+| RewardsView | 45 | 星光账本与个人奖励 |
+| RoomView | 43–46 | 房间、在线状态、计时、隐私 |
+| RoomsView | 43–46 | 房间发现及准入 |
+| SchoolAdminView | 20–22、54 W04 | 招生目录、来源、审核 |
+| SettingsCategoryView | 51 | 设置分域、数据权利 |
+| StatsView | 36–38 | 统一指标及快照 |
+| SubjectManageView | 20–21、23 | 科目/标签/个人分类 |
+| TasksView | 23–25 | 计划与任务 |
+| TimeNodesView | 52 | 版本节点和倒计时 |
+| VipRedeemView | 47–50 | 独立兑换、历史权益 |
+| VipView | 47–50 | 等级权益及范围Token |
+| auth/AuthView | 14、61 | 统一登录注册、显式首次确认 |
+42个旧视图均已在清单级映射。待进一步逐组件/按钮/状态/API/数据迁移确认，不能将此表当作完整旧功能无遗漏证明。

@@ -1,5 +1,5 @@
 # R0-14 配置控制平面与Product Studio
-状态 Proposed；复用06、17、39–42、47–50，不另造权威源。HOME-D09 Approved。
+状态：R0-14产品原则 Approved；派生工程细则 Proposed；复用06、17、39–42、47–50，不另造权威源。HOME-D09 Approved。
 ## 配置目录与有效策略
 分类：启动/基础设施（部署或受控secret管理）、领域政策（已注册业务参数）、体验manifest（已注册组件）、安全不变量（代码与测试，不可关闭）。config_definition含key、schema/version、type/unit、bounds、domain、risk、dependency、allowed_scopes、merge/conflict_policy、default、secret_ref_only、validation_refs、effective_mode、readiness；config_revision为不可变内容hash；release_bundle记录依赖版本、基线、审批、发布时间及环境。一个key只有一个权威编辑源。Owner可热配注册/邮件短信策略、模板、房间、环境素材、等级权益、范围额度、价格、模型、工具、活动、通知及可用布局；新算法、协议、组件、数据库迁移仍需开发。secret只存引用，不进公开manifest或AI。
 有效规则优先：硬安全/权限/真实可用能力→紧急停用→领域合同/已接受run/已付承诺→确定性分群政策→全局→默认。体验层仅允许白名单用户个性化覆盖，隐私/无障碍不被营销锁定；不得用统一覆盖逻辑替代钱包、会员、授权的领域计算。显示desired/effective/source/version/reason/readiness；未知安全决策拒绝，新付费功能未就绪不可售。
