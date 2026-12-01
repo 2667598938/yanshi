@@ -1,5 +1,5 @@
 # R0-08 个人资料、挖空背诵与AI学习辅助
-状态 Proposed；Yanshi（研时），非Yanxu。所有验收 not_run。与33/30/31/29/04/05一致。
+状态：R0-08产品决策 Approved；工程细则 Proposed；Yanshi（研时），非Yanxu。所有验收 not_run。与33/30/31/29/04/05一致。
 
 ## MAT-A 旧证据
 web/src/views/ResourceEditView.vue 20、46、50、98：资源表单核心为标题、HTTP(S)链接、提取码、分类、介绍、个人备注。server/app/routers/resources.py mask_url、_resource_dict、_lists、list_resources：已批准快照可见，完整链接与材料权限关联；私人备注仅作者返回。需要分离个人资料保存与公共发布、共享访问与商业资格；保留批准快照、收藏和审核等原则。web/src/views/ClozeView.vue 17、47–56、83–124 以front/answer/subject录入、揭示和删除；server/app/models/v3.py ClozeCard 及routers/v3.py _cloze_payload/list_cloze/create_cloze/update_cloze：单答案500字、列表200条、直接更新/删除，无正式练习事件。旧行为不等于实际运行缺陷。
@@ -25,3 +25,6 @@ web/src/views/ResourceEditView.vue 20、46、50、98：资源表单核心为标�
 
 ## MAT-03 逻辑接口
 material_items, material_versions, attachment_refs, material_annotations, reading_positions, share_grants, publication_versions, note_refs, cloze_cards, cloze_versions, cloze_blanks, card_decks, deck_memberships, recitation_attempts（也可复用review_attempts子类型）。GET /materials；POST /materials/upload-intents；POST /materials/{id}/versions；POST /annotations；POST /share-grants；POST /cloze/drafts；POST /cloze/confirm；POST /recitation/attempts；POST /review/occurrences/{id}/settle（共用）。路径及表为候选；服务端权限、并发版本、幂等、文件验证、任务回执、撤销及失败态必须一致。
+
+## v1.8 计量统一（Approved）
+BILL-D01适用于本专题：用户AI低/高费档扣个人研时Token，普通非AI免费，显式活动与Owner专用后台例外；以05/16为准。

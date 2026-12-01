@@ -1,6 +1,6 @@
-# 研时 Yanshi — Specification Baseline v1.7
+# 研时 Yanshi — Specification Baseline v1.8
 
-状态：部分批准（R0-01 八项、R0-02 七项及新增 OWN-D01、AUTH-D09 Approved；HOME-D01–08 Approved（累计25项）；CAT-D01–10 Approved（累计35项，09–10按补充修订）；R0-05 PLAN-D01–09 Approved（累计44项）；R0-06 FOCUS-D01–10 Approved（累计54项）；R0-07 Approved；其余未批准条款仍为 Proposed）；2026-12-01。旧代码快照：yanshi-main-4aaa00e(1).zip / yanshi-4aaa00e。本文档仓库不是产品代码，不修改旧业务代码；本目录为规范快照。除明确标注的旧项目证据外，全部 SHALL/MUST 表述都是新项目目标规范，不代表现状已实现或已验收。
+状态：部分批准（R0-01 八项、R0-02 七项及新增 OWN-D01、AUTH-D09 Approved；HOME-D01–08 Approved（累计25项）；CAT-D01–10 Approved（累计35项，09–10按补充修订）；R0-05 PLAN-D01–09 Approved（累计44项）；R0-06 FOCUS-D01–10 Approved（累计54项）；R0-07 Approved（累计64项）；R0-08及BILL-D01 Approved（累计75项）；R0-09 Proposed；其余未批准条款仍为 Proposed）；2026-12-01。旧代码快照：yanshi-main-4aaa00e(1).zip / yanshi-4aaa00e。本文档仓库不是产品代码，不修改旧业务代码；本目录为规范快照。除明确标注的旧项目证据外，全部 SHALL/MUST 表述都是新项目目标规范，不代表现状已实现或已验收。
 
 ## 产品宪章
 研时是 AI 原生的考研备考操作系统：学习者通过目标—计划—执行—记录—评估—调整闭环管理备考；AI 是可独立调用又嵌入每个领域的受控能力；Owner 是运营、商业、AI、内容、体验和运行治理的控制中心。不得把产品做成番茄钟+聊天页面+CRUD 后台的拼盘。默认考研优先，复试调剂延伸，不替用户做录取承诺。
@@ -30,7 +30,7 @@
 - [14 认证与准入专题](spec/14-r0-01-auth.md)：AUTH-D01–08 已批准；其余安全、接口、实现方案为候选派生规范。
 - [15 新用户引导与备考初始化](spec/15-r0-02-onboarding.md)：ONB-D01–07 已批准；派生实现细则仍待核定。
 - [16 决策与冲突登记](spec/16-decision-log.md)：逐项记录批准范围及尚待决策的问题。
-- 历史版本曾取代 v1.5，当前以v1.7为准；旧版本留档。R0-02 不覆盖已经批准的身份规则。全文禁止把候选设计标为已确认。
+- 历史版本曾取代 v1.5，当前以v1.8为准；旧版本留档。R0-02 不覆盖已经批准的身份规则。全文禁止把候选设计标为已确认。
 
 - [17 R0-03 工作台与 Product Studio](spec/17-r0-03-workspace-studio.md)：HOME-D01–08 已批准；派生实现和验收仍待审。
 - [18 Owner 账号恢复补充规范](spec/18-owner-account-recovery.md)：AUTH-D09/HOME-D08 已批准，恢复凭证与安全流程细节仍为候选。
@@ -68,7 +68,13 @@ R0-06 FOCUS-D01–10 Approved，50项既有测试均未运行。跨日按有效�
 R0-07十项全部获Owner批准；共64项。技术细则仍候选，所有测试not_run。
 
 ## v1.7 R0-08 研究增量
-R0-07 REV-D01–10 Approved，累计64项；R0-08十项决策 Proposed，所有50项新增验收 not_run。当前工作基线为v1.7，取代v1.6.1；不改变既有代码。
+R0-07 REV-D01–10 Approved，累计64项；R0-08十项决策 Approved，所有50项新增验收 not_run。历史工作基线v1.7，现由v1.8取代；不改变既有代码。
 - [33 真题与模考](spec/33-r0-08-paper-exam.md)
 - [34 个人资料与挖空背诵](spec/34-r0-08-material-cloze.md)
 - [35 Owner、交互、决策与验收](spec/35-r0-08-ux-governance.md)
+
+## v1.8 R0-09 研究增量
+R0-08十项与BILL-D01已批准，累计75项；R0-09十项Proposed，55项候选验收not_run。全局AI计费以05/16批准条款为准。
+- [36 统计事实、指标与计算合同](spec/36-r0-09-statistics.md)
+- [37 个人复盘、评估与AI分析](spec/37-r0-09-review-assessment.md)
+- [38 用户端、Owner与验收](spec/38-r0-09-ux-governance.md)

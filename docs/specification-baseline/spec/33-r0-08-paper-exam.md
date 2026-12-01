@@ -1,5 +1,5 @@
 # R0-08 真题、试卷与模考领域
-状态：Proposed；2026-12-01；Yanshi（研时），非Yanxu。依赖CAT-D01–10、PLAN-D01–09、FOCUS-D01–10、REV-D01–10。本文不开发代码，全部测试 not_run。
+状态：R0-08产品决策 Approved；工程细则 Proposed；2026-12-01；Yanshi（研时），非Yanxu。依赖CAT-D01–10、PLAN-D01–09、FOCUS-D01–10、REV-D01–10。本文不开发代码，全部测试 not_run。
 
 ## EXM-A 旧快照审计
 证据基线 4aaa00e713c0c5e5201ff937afec19adad0bd534。web/src/views/PapersView.vue 54–56、68–92、136–167：按年份/科目字符串/一二刷录分，0–1000、直接平均、矩阵仅两刷。server/app/models/v3.py PaperScore 对 user_id/year/subject/attempt 唯一；routers/v3.py PaperInput attempt≤2、create_paper 重复时报先删再记，新增即 award_stars，delete_paper 删除本行。现状不能直接表达试卷版本、答题、评分细则及修订。旧版矩阵、趋势与快速纸笔录分是有价值的交互，应保留并纠正口径。静态审查不等于运行复现。
@@ -28,3 +28,6 @@ paper_attempt_id 独立标识一次尝试；kind=paper_offline/online_strict/onl
 逻辑实体（非冻结ERD）：papers, paper_versions, paper_items, paper_sources, exam_groups, paper_attempts, attempt_answers, attempt_submissions, scoring_rules, score_revisions, score_items；引用focus_session、task、personal_problem与review_attempt。草稿/正式成绩状态分离。接口族：GET /papers、POST /papers/drafts、POST /papers/{id}/versions、POST /attempts/start、PUT /attempts/{id}/answers/{item}、POST /attempts/{id}/submit、POST /attempts/{id}/score-drafts、POST /attempts/{id}/scores/confirm、POST /attempts/{id}/mistake-drafts、POST /attempts/{id}/redo-plan；路径为候选而非最终OpenAPI。所有写命令由服务端验证身份、owner/tenant、版本、试卷快照、时限、幂等；返回accepted/conflict/expired/pending等可理解状态，统一领域错误。
 - 迁移：旧 v3_paper_scores 迁入 legacy_score/manual_score；保留原ID、年份、科目字符串、刷次、录入时间。未确认满分、真实作答时间、评分来源及卷版本不得补造。旧奖励保留其历史来源，不从迁移重新发奖。重复或异常待人工核对。只迁移可证实字段。
 - 用户端常态：卷库、年份矩阵、导入向导、答题台、交卷确认、批改工作台、成绩复盘、二刷草稿；状态含未配置/无数据/部分成绩/网络故障/过期/草稿/权限不足。详见35。
+
+## v1.8 计量统一（Approved）
+BILL-D01适用于本专题：用户AI低/高费档扣个人研时Token，普通非AI免费，显式活动与Owner专用后台例外；以05/16为准。

@@ -23,3 +23,6 @@ R0-06 未批准前不得直接开发；不得通过通用CRUD伪造学习事实�
 ---
 
 R0-08（33–35）尚未批准。禁止将候选模考/资料/背诵设计直接编码或视为已验收；不得开发Yanxu教学库；先完成Owner决策与工程合同。Github当前规范目录docs/specification-baseline。
+
+## v1.8 交接
+R0-08及BILL-D01已批准，STAT-D01–10待批准；不开发代码；Yanshi非Yanxu。所有用户AI默认扣个人Token，本地低档、外部较高档。

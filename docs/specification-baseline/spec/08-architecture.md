@@ -77,3 +77,6 @@ R0-07个人题目、错题、答案版本、复习occurrence/attempt及附件生
 
 ## R0-08 逻辑模型（Proposed）
 review拥有试卷、考试尝试、评分、背诵事实；content/附件域拥有私人资料、共享权限与公共发布版本；learning拥有唯一计时时间事实。33–34列候选实体及接口，正式ERD待核定；独立数据所有权和不可变历史快照。
+
+## R0-09（Proposed）
+analytics只读指标定义及可重建投影，不拥有事实；消费各领域事务outbox，按事件幂等、revision、防乱序；快照、水位及重建generation见36–38。
