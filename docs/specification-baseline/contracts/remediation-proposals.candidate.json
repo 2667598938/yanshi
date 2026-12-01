@@ -1,0 +1,16 @@
+{
+ "source_commit":"83d0587636eb7e22866eeac67c9df06369513daa",
+ "status":"pending-user-review; not-applied",
+ "proposed_metadata_changes":[
+  {"operationId":"profile.preference.update","x-yanshi-state":"blocked-pending-registered-schema"},
+  {"operationId":"exam.admission.simulate","x-yanshi-state":"blocked-pending-registered-schema"},
+  {"operationId":"operations.config.draft","x-yanshi-state":"blocked-pending-registered-schema"},
+  {"operationId":"operations.studio.draft","x-yanshi-state":"blocked-pending-registered-schema"},
+  {"operationId":"operations.ai.provider_draft","x-yanshi-state":"blocked-pending-registered-schema"}
+ ],
+ "new_operation_priority":"spec/99-f3-field-and-interface-remediation.md",
+ "event_registry_review":"spec/100-f3-event-consumers.tsv",
+ "configuration_review":"spec/101-f3-config-entitlement-semantics.md",
+ "tool_review":"spec/102-f3-ai-tool-expansion.md",
+ "notes":"Metadata alone does not enforce safety. No remote mutation. All new routes, parameters, event consumer keys, schemas and entitlement merge policies are proposed; approval to push documents does not freeze implementation or authorize business code."
+}

@@ -174,3 +174,14 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 
 ## v2.7.5 字段来源初审
 258 HTTP操作、295实体实际重读；2439字段出现位置，32个关键字段人工合同命中，全部分类留痕；不代表完整语义映射。 [96 字段来源初审](spec/96-f3-field-audit.md)。F3仍未冻结，不开发业务代码/DDL。
+
+## v2.7.6 研究草案方向获用户确认（2026-12-02）
+用户明确批准：555项候选原子要求及稳定编号；31行优先整改队列；权威字段/派生来源/逐对象权限映射；80种事件消费者设计方向（禁止递归及重复消费）；18组权益逐项合并、到期、超额及恢复（数值未核）；23项新增工具继续细化且正式写需确认；保留阻断直到完整合同及标准验证。仅授权本轮审阅草案入库，未批准业务开发、具体接口/字段冻结或真实迁移。后续每次推送必须再次明确授权。
+原审阅14文件原文保留，原草案README移至[审阅记录](spec/98-f3-v2.7.6-review.md)，原manifest移至[校验清单](contracts/review-v2.7.6.manifest.json)，其原路径按此映射；原status为历史审阅状态，非当前推送状态。原完整README保留。五项metadata整改仍仅提案，未改现有OpenAPI。154产品决策、12工程方向及原F0阻断不变。
+- [98 原子要求](spec/98-f3-atomic-requirements.tsv) · [稳定编号JSON](contracts/atomic-requirements.candidate.json)
+- [99 字段语义与31行接口整改](spec/99-f3-field-and-interface-remediation.md)
+- [100 事件消费者](spec/100-f3-event-consumers.tsv) · [协议](spec/100-f3-event-protocol.md)
+- [101 配置权益](spec/101-f3-config-entitlement-semantics.md)
+- [102 AI工具](spec/102-f3-ai-tool-expansion.md)
+- [103 验证](spec/103-f3-schema-validation.md) · [23个实际Schema抽样结果](contracts/schema-sample-results.json)
+下一轮v2.7.7从31行接口整改、字段及事件消费者细化开始，单独审阅授权后才能推送。

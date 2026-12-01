@@ -1,0 +1,338 @@
+{
+  "source_commit": "83d0587636eb7e22866eeac67c9df06369513daa",
+  "scope": "7 request schemas manually copied from exact connector extraction with local $ref expanded; not whole OpenAPI validation",
+  "validator": "jsonschema 4.26.0 Draft202012Validator with FormatChecker",
+  "cases": [
+    {
+      "id": "F3-SCHEMA-01",
+      "operation": "identity.login",
+      "case": "验证码凭证形式",
+      "input": {
+        "verification_ticket": "sample-ticket"
+      },
+      "expected_semantic_accept": true,
+      "schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-02",
+      "operation": "identity.login",
+      "case": "密码形式",
+      "input": {
+        "identifier": "sample",
+        "password": "sample"
+      },
+      "expected_semantic_accept": true,
+      "schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-03",
+      "operation": "identity.login",
+      "case": "空载荷",
+      "input": {},
+      "expected_semantic_accept": false,
+      "schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-04",
+      "operation": "identity.login",
+      "case": "混合两种证明",
+      "input": {
+        "verification_ticket": "sample",
+        "identifier": "sample",
+        "password": "sample"
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-05",
+      "operation": "identity.login",
+      "case": "空凭证",
+      "input": {
+        "verification_ticket": ""
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": true,
+      "result": "schema-accepts-invalid-semantics"
+    },
+    {
+      "id": "F3-SCHEMA-06",
+      "operation": "identity.registration.confirm",
+      "case": "有效结构",
+      "input": {
+        "intent_ticket": "sample",
+        "accepted_document_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_semantic_accept": true,
+      "schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-07",
+      "operation": "identity.registration.confirm",
+      "case": "空协议集合（存在必签协议场景）",
+      "input": {
+        "intent_ticket": "sample",
+        "accepted_document_ids": []
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": true,
+      "result": "schema-accepts-invalid-semantics"
+    },
+    {
+      "id": "F3-SCHEMA-08",
+      "operation": "identity.registration.confirm",
+      "case": "重复协议版本",
+      "input": {
+        "intent_ticket": "sample",
+        "accepted_document_ids": [
+          "11111111-1111-4111-8111-111111111111",
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": true,
+      "result": "schema-accepts-invalid-semantics"
+    },
+    {
+      "id": "F3-SCHEMA-09",
+      "operation": "identity.registration.confirm",
+      "case": "非法UUID",
+      "input": {
+        "intent_ticket": "sample",
+        "accepted_document_ids": [
+          "bad"
+        ]
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-10",
+      "operation": "exam.answer.save",
+      "case": "文本候选",
+      "input": {
+        "write_epoch": "9007199254740993",
+        "expected_answer_revision": "0",
+        "response": {
+          "kind": "text",
+          "text": "答案"
+        }
+      },
+      "expected_semantic_accept": true,
+      "schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-11",
+      "operation": "exam.answer.save",
+      "case": "混合文本及选择载荷",
+      "input": {
+        "write_epoch": "9007199254740993",
+        "expected_answer_revision": "0",
+        "response": {
+          "kind": "text",
+          "text": "答案",
+          "choice_keys": [
+            "A"
+          ]
+        }
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": true,
+      "result": "schema-accepts-invalid-semantics"
+    },
+    {
+      "id": "F3-SCHEMA-12",
+      "operation": "exam.answer.save",
+      "case": "未知答题kind",
+      "input": {
+        "write_epoch": "9007199254740993",
+        "expected_answer_revision": "0",
+        "response": {
+          "kind": "arbitrary"
+        }
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": true,
+      "result": "schema-accepts-invalid-semantics"
+    },
+    {
+      "id": "F3-SCHEMA-13",
+      "operation": "exam.answer.save",
+      "case": "文本kind缺失正文",
+      "input": {
+        "write_epoch": "9007199254740993",
+        "expected_answer_revision": "0",
+        "response": {
+          "kind": "text"
+        }
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": true,
+      "result": "schema-accepts-invalid-semantics"
+    },
+    {
+      "id": "F3-SCHEMA-14",
+      "operation": "exam.answer.save",
+      "case": "数字型大整数epoch",
+      "input": {
+        "write_epoch": 9007199254740993,
+        "expected_answer_revision": "0",
+        "response": {
+          "kind": "text",
+          "text": "答案"
+        }
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-15",
+      "operation": "exam.answer.save",
+      "case": "负revision",
+      "input": {
+        "write_epoch": "9007199254740993",
+        "expected_answer_revision": "-1",
+        "response": {
+          "kind": "text",
+          "text": "答案"
+        }
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-16",
+      "operation": "ai.quote.create",
+      "case": "仅本地候选",
+      "input": {
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "prompt": "解释错题",
+        "route": "local_only"
+      },
+      "expected_semantic_accept": true,
+      "schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-17",
+      "operation": "ai.quote.create",
+      "case": "无效分支ID",
+      "input": {
+        "branch_id": "not-uuid",
+        "prompt": "解释错题",
+        "route": "local_only"
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-18",
+      "operation": "ai.quote.create",
+      "case": "伪造actor",
+      "input": {
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "prompt": "解释错题",
+        "route": "local_only",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-19",
+      "operation": "ai.quote.create",
+      "case": "未注册route",
+      "input": {
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "prompt": "解释错题",
+        "route": "arbitrary-route"
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": true,
+      "result": "schema-accepts-invalid-semantics"
+    },
+    {
+      "id": "F3-SCHEMA-20",
+      "operation": "ai.owner.quote.create",
+      "case": "Owner候选结构",
+      "input": {
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "prompt": "解释错题",
+        "route": "local_only"
+      },
+      "expected_semantic_accept": true,
+      "schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-21",
+      "operation": "profile.preference.update",
+      "case": "未知注册值",
+      "input": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "0",
+        "value": {
+          "schema_key": "unknown-key",
+          "schema_version": "1",
+          "value": {
+            "arbitrary": true
+          }
+        }
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": true,
+      "result": "schema-accepts-invalid-semantics"
+    },
+    {
+      "id": "F3-SCHEMA-22",
+      "operation": "operations.config.draft",
+      "case": "未知注册值",
+      "input": {
+        "scope_key": "global",
+        "value": {
+          "schema_key": "unknown-key",
+          "schema_version": "1",
+          "value": {
+            "arbitrary": true
+          }
+        }
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": true,
+      "result": "schema-accepts-invalid-semantics"
+    },
+    {
+      "id": "F3-SCHEMA-23",
+      "operation": "operations.config.draft",
+      "case": "多余根字段",
+      "input": {
+        "scope_key": "global",
+        "value": {
+          "schema_key": "unknown-key",
+          "schema_version": "1",
+          "value": {
+            "arbitrary": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_semantic_accept": false,
+      "schema_accept": false,
+      "result": "matches-expected"
+    }
+  ]
+}

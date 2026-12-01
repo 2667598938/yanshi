@@ -1,0 +1,81 @@
+事件	生产权威域	真实产生条件	消费者及效果（候选）	顺序、补偿或特殊门控
+AccountCreated	identity	建号、协议及证明消费同事务提交	commerce.registration_benefit:核验礼包资格; profile.bootstrap:初始化必要默认	礼包按账户与活动稳定资格键；不强造档案；F0
+IdentityBindingChanged	identity	绑定/换绑/解绑正式提交	identity.session_guard:同步撤权; notification.security:安全告知	当前授权先于投影，旧身份不能复活
+SessionRevoked	identity	会话撤销及epoch持久化	ai.stream_guard:关闭受影响流; social.presence:移除连接; notification.security:告知	服务端同步拒绝旧凭据，不等待消费
+AccountRecovered	identity	恢复证明消费及新凭据生效	identity.session_guard:撤旧会话; notification.security:告知	F0阻断；不复用旧凭据
+AccountDeletionRequested	identity	注销请求及访问阻断持久化	operations.erasure_orchestrator:逐域清理	与DataDeletionRequested共用请求ID，不重复删；保留合法义务
+OnboardingApplied	profile	确认草稿并保存档案后	planning.workspace_projection:刷新默认展示	不自动生成未确认任务；缺专用payload
+GoalVersionAdopted	profile	用户明确采纳目标版本	planning.goal_projection:显示变更; analytics.goal_projection:新目标版本	旧任务、考试事实不重写
+PreferenceChanged	profile	允许字段CAS修改提交	operations.experience_projection:刷新受众; notification.preference:更新投递策略	运行中规则锁定；隐私撤销同步生效
+CatalogReleasePublished	catalog	已核验目录版本实际激活	catalog.search_projection:重建索引; notification.catalog_updates:按订阅提醒	按release版本去重，不强制采纳
+TaskCreated	planning	任务创建提交	analytics.task_projection:新增实际任务; notification.task_reminder:调度提醒	不凭任务创建产生时长
+TaskRescheduled	planning	当前排期变更提交	analytics.task_projection:更新实时排期; notification.task_reminder:取消旧提醒重排	原承诺分母不变；旧提醒不得迟发
+TaskCompleted	planning	当前任务真实完成提交	analytics.task_projection:计实际完成	不生成focus/review/exam事实；重开触发重算
+TaskReopened	planning	重开提交	analytics.task_projection:更新当前状态	保留历史完成事实，禁止逆写原事件
+SeriesVersionApplied	planning	系列版本与实例变更提交	planning.series_materializer:生成未来实例; notification.task_reminder:重排	稳定原occurrence键，不克隆已存在实例
+FocusLeaseGranted	focus	主设备授权fence持久化	focus.mirror_projection:新主设备; social.focus_status:受权镜像	旧fence同步拒绝，消费不授予写权
+FocusSegmentChanged	focus	有效状态迁移及片段持久化	focus.mirror_projection:刷新相位; social.focus_status:刷新可见状态	暂停非结束，不改变模考deadline
+FocusClosed	focus	会话终态与接受事实提交	analytics.focus_projection:按有效区间重算; incentive.focus_qualification:核验资格	合规在线来源才默认竞争，休息不计
+FocusFactRevised	focus	事实新版本获准提交	analytics.focus_projection:重算; incentive.focus_qualification:冲正旧资格并核新	旧版本不覆盖新；非负星光
+MistakeCaptured	review	原题及条目真实保存	analytics.review_projection:更新错题量	不自动推进正式复习；缺专门payload
+ReviewSettled	review	唯一正式轮次结算提交	analytics.review_projection:更新复习证据; incentive.review_qualification:核验可用规则; notification.review_reminder:下一轮提醒	仅正式轮次，复刷/候选不伪装
+ExamStarted	exam	固定卷尝试正式建立	focus.exam_link:关联而非自动重复计时; exam.deadline_worker:安排严格截止	截止不依赖worker是否在线；服务端读写守卫
+ExamAnswerSaved	exam	截止前合法主写答案版本提交	exam.answer_projection:同步镜像	同题revision顺序；不泄露答案给其他用户
+ExamSubmitted	exam	唯一答案集合封存提交	exam.scoring_worker:按策略评分候选; analytics.exam_projection:记录尝试	不假造分数，客观评分另真实事实
+ExamScoreRevised	exam	独立分数版本确认提交	analytics.exam_projection:可比成绩重算	原答卷不变，旧分数留历史
+AttachmentReady	attachment	扫描确实通过并标ready	material.attachment_projection:刷新可见状态; review.attachment_projection:刷新引用	扫描通过不等于公开授权，逐业务引用检查
+CardVersionCreated	material	卡片版本保存	review.card_version_projection:允许明确纳入复习; analytics.card_projection:更新卡片数量	不自动造回忆证据或改变旧轮次
+ProjectionActivated	analytics	完整投影校验后指针激活	operations.metric_health:更新水位; analytics.read_cache:失效	不得触发无限自建投影循环
+AiRunReserved	ai	用户run及商业预约真实提交	ai.dispatch_scheduler:准备执行	与QuotaReserved只选一个dispatch触发；Owner不得发
+AiCancellationRequested	ai	取消意图持久化	ai.cancel_dispatch:受控取消供应商请求	取消意图非终态；未知先核对，不重复发送
+AiProposalConfirmed	ai	最终版本hash和当前授权确认持久化	ai.proposal_executor:编排已确认组	组幂等，失败组重新确认，不重跑成功组
+AiProposalApplied	ai	正式执行组回执持久化	ai.proposal_projection:显示真实逐组结果	部分结果不显示全部成功；不再扣确认费
+QuotaReserved	commerce	可行范围预约及分配真实写入	commerce.wallet_projection:更新可用及预占	不重复dispatch；过期/取消按账本释放
+AiRunSettled	commerce	真实交付计量及唯一结算提交	ai.billing_projection:收据; commerce.cost_projection:计量/成本	Owner仅计量；不二次扣费
+FriendshipCreated	social	双向关系真实激活	social.friend_projection:刷新列表; notification.friend:告知	不自动共享私人历史，不恢复旧授权
+RoomMemberJoined	social	成员真实激活	social.room_projection:刷新成员; notification.room:告知	申请事件不能替代入房；容量先核
+RoomPositionChanged	social	唯一共学位置epoch提交	social.presence_projection:更新位置; analytics.room_projection:计算授权归属交集	不改focus时长，不推断在线
+ShareRevoked	social	共享权撤销及epoch提交	ai.context_projection:清派生; attachment.access_projection:清授权缓存; social.share_projection:刷新	同步授权门先拒绝；旧下载无法召回
+ContentReviewDecided	content	审核决定真实提交	operations.moderation_queue:更新待办; notification.moderation:告知作者	审核通过不是公开发布
+StarsGranted	incentive	唯一资格及星光账本发放	incentive.balance_projection:余额刷新; notification.reward:通知	同资格唯一，不转Token或现金
+StarsReversed	incentive	合法冲正账本提交	incentive.balance_projection:重算; incentive.rank_projection:重算	非负，未决冲正独立
+HabitChecked	habit	习惯实例实际打卡	habit.progress_projection:自报记录; analytics.habit_projection:计数	不得生成focus时长或自动任务完成
+OrderCreated	commerce	锁报价及订单创建成功	commerce.order_projection:更新状态	不发权益，不自动付款
+PaymentVerified	commerce	真实交易验签查单后持久化	commerce.fulfillment_worker:唯一订单履约; commerce.reconciliation:财务核对	唯一渠道交易及order履约；重复到账单独退款核对
+OrderFulfilled	commerce	真实会员/额度履约同事务完成	commerce.entitlement_projection:刷新; notification.order:告知	不因通知重复发权益
+CycleQuotaGranted	commerce	稳定cycle slot资格及账本发额完成	commerce.wallet_projection:刷新; notification.quota:可选提醒	政策版本变更不得重复发同slot
+RefundSubmitted	commerce	真实渠道已提交证据可核验	commerce.refund_reconciler:查单; commerce.refund_projection:更新状态	不是到账；未知保持冻结
+RefundResolved	commerce	渠道退款终态核验及账本处理提交	commerce.reconciliation:对账; notification.refund:告知	成功冲正一次，明确失败释放；unknown非终态
+CampaignActivated	commerce	实际活动版本/预算生效	commerce.offer_projection:新报价; operations.campaign_monitor:监测预算	已授权run不改价，耗尽重新报价
+ReleaseActivated	operations	依赖、审批及指针原子激活	operations.experience_projection:发布manifest; 各域:重新读有效版本	缓存只读版本；安全停用优先；不复制域事实
+ReleaseRolledBack	operations	兼容的新回滚版本真实激活	operations.experience_projection:刷新; 各域:重新读版本	不回滚交易、学习事实或撤权
+WorkItemResolved	operations	工单处理回执真实提交	operations.queue_projection:移出待办; notification.support:告知	工单关闭不替代领域命令
+JobRetryScheduled	operations	安全重试意图持久化	operations.job_dispatcher:按原业务key调度	unknown外部操作先核对，不盲重发
+DataExportRequested	operations	本人导出请求持久化	operations.export_worker:逐域授权导出	下载重新鉴权，不输出无权对象
+DataImportResolved	operations	导入结果逐组真实提交	operations.import_projection:汇总回执	不二次导入成功组，不复活墓碑/钱包
+DataDeletionRequested	operations	逐域删除请求及撤权持久化	operations.erasure_orchestrator:分域调度	按request/item稳定键与注销请求去重
+NotificationDeliveryChanged	notification	实际发送状态或核对证据变更	notification.delivery_projection:更新回执	站内消息不等于外部送达；unknown先查
+AiAttemptDispatched	ai	已持久化尝试的实际dispatch证据	ai.run_projection:刷新尝试状态; commerce.cost_projection:记录观察	不以发送即成功或扣款；unknown另核
+DataItemErased	operations	领域确认删除/保留裁决回执	operations.erasure_orchestrator:汇总; analytics.erasure_projection:重建	墓碑优先，未删除项标原因；不假称全量完成
+EventConsumed	operations	消费回执或观测记录	operations.observability:非递归观测	禁止为每个EventConsumed再发EventConsumed；建议移出业务Outbox
+AiOwnerRunAccepted	ai	Owner独立run及成本预算接受	ai.dispatch_scheduler:准备执行	无用户wallet预约；audience隔离
+PersonalTagCreated	profile	私人标签保存	profile.tag_projection:刷新列表	不能成为公共分类
+MistakeBookCreated	review	私人错题本保存	review.book_projection:刷新	不复制错题或正式轮次
+MistakeBookItemAdded	review	唯一条目关联保存	review.book_projection:刷新成员	关系幂等，不造新错题
+ExamCombinationCreated	exam	私人组合保存	exam.combination_projection:刷新	不生成考试尝试
+ExamCombinationItemAdded	exam	组合尝试引用保存	exam.combination_projection:刷新	成绩可比性另判，不复制成绩
+ReadingPositionUpdated	material	授权版本定位CAS提交	material.reading_projection:同步位置	不生成学习时长
+MaterialFavorited	material	收藏关系真实保存	material.favorite_projection:刷新	收藏不是永久访问权
+CardDeckCreated	material	卡组保存	material.deck_projection:刷新	不创建正式复习轮次
+CardDeckItemAdded	material	卡组引用真实保存	material.deck_projection:刷新	多个组不复制同一卡片调度
+DiagnosticDismissed	analytics	用户关闭诊断提交	analytics.diagnostic_projection:隐藏提示	不改变原指标证据
+MatchPreferenceDisabled	social	本人撤销匹配许可	 social.match_projection:移出候选池	同步门控优先，不恢复陌生私信
+RoomTransferRequested	social	房主发起真实请求	 notification.room_transfer:通知受邀人	尚未切换房主，过期/拒绝不转让
+RoomTransferAccepted	social	新旧房主原子切换提交	 social.room_projection:更新权限; notification.room_transfer:告知	旧owner权限撤销同步生效
+MessageReadCursorAdvanced	social	读游标合法单调推进	social.thread_projection:未读更新	不代表外部送达，已读隐私另核
+RoomGoalCreated	social	私人/授权房间目标保存	social.room_goal_projection:刷新	不生成有效时长
+PersonalRewardCreated	incentive	个人自定义激励保存	incentive.personal_reward_projection:刷新	不承诺平台奖品或星光发放
+RefundIntentRecorded	commerce	原交易资格核验及指定额度冻结提交	commerce.refund_dispatcher:按批准政策提交候选; commerce.wallet_projection:刷新	真实渠道及独审未核关闭；不发Submitted
+RefundDispatchUnknown	commerce	退款dispatch结果无法确认且持久化	commerce.refund_reconciler:查询真实状态	保持冻结，禁止盲重发
+RoomJoinRequested	social	准入申请保存	operations.room_queue:审核待办; notification.room:通知房主	拒绝/撤回不产生MemberJoined
+PublicationPublished	content	公开授权和版本指针真实激活	content.feed_projection:索引; notification.publication:告知	撤权同步拒读，索引清理异步；审核非发布
