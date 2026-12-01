@@ -80,3 +80,6 @@ review拥有试卷、考试尝试、评分、背诵事实；content/附件域拥
 
 ## R0-09（Proposed）
 analytics只读指标定义及可重建投影，不拥有事实；消费各领域事务outbox，按事件幂等、revision、防乱序；快照、水位及重建generation见36–38。
+
+## R0-10（Proposed）
+ai域拥有conversation/message/run/attempt/tool invocation/proposal/event stream/usage observation；commerce拥有钱包及receipt，业务域拥有事实和写命令；Owner控制面拥有配置版本，credential保管与适配器隔离。39–41规定租约epoch、幂等、outbox、重放及接口候选。

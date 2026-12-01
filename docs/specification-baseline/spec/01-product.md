@@ -62,3 +62,6 @@ R0-05 PLAN-D01–09 已批准，累计44项；R0-06 专注及环境十项原则�
 
 ## v1.8 决策
 R0-08 EXM-D01–06、MAT-D01–03、CLZ-D01 Approved；BILL-D01全局计费Approved，适用于全部专题。R0-09统一统计、证据复盘与Owner治理Proposed。
+
+## v1.9 决策
+STAT-D01–10 Approved，累计85项；AI-D01–12 Proposed。研时AI中枢为备考管理，不是Yanxu教学库、通用电脑操作代理或自主交易系统。

@@ -1,5 +1,5 @@
 # R0-09 用户端、Owner与验收
-状态 Proposed；Yanshi（研时）。全部not_run；依36、37及BILL-D01。
+状态：R0-09产品原则 Approved；派生工程细则 Proposed；Yanshi（研时）。全部not_run；依36、37及BILL-D01。
 ## 十类用户工作区
 | ID | 页面 | 交互 |
 |---|---|---|
@@ -24,7 +24,7 @@
 metric_definitions/version、projection_generation、daily_fact_slices（复用focus_day_slices）、metric_snapshot、projection_receipts、report_templates/version、reflection_reports/revisions、assessment_policy_version、report_share_grants。GET /analytics/metrics、POST /analytics/query、GET /analytics/drilldown、POST /reports/drafts、POST /reports/confirm、POST /reports/exports、POST /reports/share-grants；Owner独立权限。请求scope/profile、metric_ids、range/timezone、source_filter、as_of、metric_version；返回snapshot_id、watermark/generation、data_state、value/unit/numerator/denominator、coverage/source_breakdown、pending/excluded、evidence_refs、precision；快照分页一致，不信任客户端user_id，导出重新授权。AI同一接口，普通业务免费。
 ## 跨域冲突
 统一首页/统计/AI/导出；实际与估时分开；跨午夜与历史时区固定；在线自报和竞争独立；缺失不补0；父子与标签不加总；目标版本和覆盖；延期取消不改基线；复习不等于掌握；部分分不当全卷；AI事实与假设分离；普通业务与AI扣费按BILL-D01；Owner仅授权聚合；Studio不改事实；删除优先历史快照；配置回滚不追溯改账本。
-## 产品决策（Proposed）
+## 产品决策（Approved）
 | ID | 建议 |
 |---|---|
 | STAT-D01 | 统一服务端指标、快照、首页AI导出一致、来源及下钻 |

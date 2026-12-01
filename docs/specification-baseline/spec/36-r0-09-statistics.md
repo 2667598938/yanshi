@@ -1,5 +1,5 @@
 # R0-09 统计事实与指标合同
-状态 Proposed；Yanshi（研时），非Yanxu。依赖PLAN-D07、FOCUS-D05–07、REV-D05–07、EXM-D04、BILL-D01。全部验收not_run。
+状态：R0-09产品原则 Approved；派生工程细则 Proposed；Yanshi（研时），非Yanxu。依赖PLAN-D07、FOCUS-D05–07、REV-D05–07、EXM-D04、BILL-D01。全部验收not_run。
 
 ## 旧项目证据
 远程af83a2d读取旧源码，原代码基线4aaa00e。web/src/utils/stats.js:5–22术语表值得保留；14默认300×7；25–33、65–80按s.date与actualSec聚合不支持跨日；79缺值回退0且取整；116、136各比例取整；147无历史返回today；247–248 dayCount仅按done非番茄模式。StatsView.vue:41–44使用本地store/effectiveSessions判断空；65–66回退300、乘7；69按当前rangeRate；71 mastered布尔值；76–79过滤无匹配科目；125–133再次独立聚合热力。Heatmap.vue:53、92区分未来及显示时长但没有同步完整性。静态风险，未运行复现；保留术语表、趋势、热力、下钻与异常提示，重建统一口径。

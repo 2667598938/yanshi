@@ -82,3 +82,6 @@ R0-07正式复习命令必须对occurrence唯一结算及revision检查，通用
 
 ## R0-09（Proposed）
 同一scope、metric_version、as_of、水位及事实版本得一致结果；返回分母、来源、缺失及下钻引用。待同步估计不可直接加至确认量；导出固定快照，AI统一调用并计费。
+
+## R0-10（Proposed）
+创建run与流订阅分离，run idempotency及scope校验，seq重放/快照补齐，取消与结算独立，草稿hash/revision/显式确认后走统一命令；SSE UTF-8，终态非EOF推断；见40–41。
