@@ -27,10 +27,10 @@ deploy/                # 组合部署、备份、回滚、运行手册
 | identity | admin_principals, roles, permissions, role_bindings | 后台独立主体；unique principal-role-scope；权限版本 |
 | learning | goals, subjects, exam_nodes, learning_preferences | owner、stage、date/source、sort；(owner,id) 关联；删除科目不损历史 |
 | learning | tasks, task_events, plans, plan_items | owner、subject、status、criteria、due、estimate、source_ref、revision；命令事件唯一 |
-| learning | focus_sessions, focus_pauses, timer_leases | accepted seconds、trust/conflict、study_date、fencing token；one lease/user；暂停区间不重叠 |
+| learning | focus_sessions, focus_pauses, timer_leases | UTC有效区间、accepted seconds、trust/conflict、档案时区及归日版本、fencing token；one lease/user；日切片为投影，legacy study_date独立；暂停区间不重叠 |
 | review | mistakes, mistake_attachments, review_policies, review_events | 原图引用、掌握状态、due、policy_version；unique scheduled occurrence outcome |
 | review | papers, paper_items, paper_attempts, attempt_scores, cloze_cards | total/score非负且≤max，unique attempt/item；历史尝试不可覆盖 |
-| learning | reward_events, reward_items, redemptions, checkins, leave_passes | 积分独立、幂等来源；不混AI/钱；unique user/date checkin |
+| incentive / habit | reward_events, reward_items, redemptions, checkins, leave_passes | 积分独立、幂等来源；不混AI/钱；unique user/date checkin |
 | social | rooms, room_members, room_applications, share_consents | unique room/user member；room visibility、容量；scope/version/revocation；邀请哈希、有效期 |
 | social | presence_sessions, room_messages, room_goals | per device/presence lease，expires；留言作者与房间关系；排行投影非事实 |
 | content | posts, comments, resources, resource_versions, moderation_cases, favorites, likes | 作者归属、发布指针、审核状态、approved_revision；(user,resource) 唯一；评论深度 |
@@ -40,13 +40,13 @@ deploy/                # 组合部署、备份、回滚、运行手册
 | ai | proposals, proposal_items, confirmations | actor、risk、payload_hash、expires、expected_revisions、status；unique proposal/version confirmation |
 | commerce | sku_versions, entitlement_definitions, subscriptions, subscription_cycles, entitlement_grants | SKU版本、周期锚点、权益独立；unique sub/cycle_start |
 | commerce | orders, payment_transactions, payment_events, refunds | quote snapshot、amount/currency；unique provider event/txn；退款累计不超已付款 |
-| commerce | wallets, quota_buckets, ledger_events, reservations | principal=user；available,reserved≥0；unique scope/idempotency；余额投影与事件可对账 |
+| commerce | wallets, quota_buckets, ledger_events, reservations | principal=user；bucket scope_version/eligible_meter_keys/route_class，原子范围分配；available,reserved≥0；unique scope/idempotency；余额投影与事件可对账 |
 | commerce | ai_usage_records, settlement_receipts, reconciliation_cases | 原始用量与平台额度、owner/user、exact/estimated/unknown；unique run settlement |
 | operations | segments, config_schemas, config_versions, releases, campaigns, campaign_reservations | 发布状态、版本、窗口、优先级、受众、budget；引用不可变版本 |
 | platform | sync_operations, change_events, device_cursors, outbox_events, consumer_receipts | unique owner/device op_id（或 owner/op_id）；commit有序游标；unique consumer/event_id |
 | platform | notifications, delivery_jobs, audit_events, data_requests, backup_jobs | 任务状态/重试、actor/target/reason/before-after脱敏、trace_id；敏感访问审计 |
 
-领域所有权：learning 拥有任务、专注事实；review 拥有复习与真题；commerce 拥有余额/支付/权益；ai 拥有 run/草稿而不拥有正式任务；operations 拥有发布规则而不直接写账本；content 拥有审核版本；social 拥有共享关系而非学习数据；identity 拥有主体和会话。统计与 Owner 报表以事件/事实生成可复算投影，异步滞后明确标注。
+领域所有权：learning 拥有任务、专注事实；review 拥有复习、错题及正式复习结算；exam 拥有试卷、尝试、评分；material 拥有私人资料及卡组，卡复习引用review；incentive 拥有挑战及星光；habit 拥有习惯事实；commerce 拥有余额/支付/权益；ai 拥有 run/草稿而不拥有正式任务；operations 拥有发布规则而不直接写账本；content 拥有审核版本；social 拥有共享关系而非学习数据；identity 拥有主体和会话。统计与 Owner 报表以事件/事实生成可复算投影，异步滞后明确标注。
 
 ## ARC-03 事务与状态机边界
 - task 命令：锁任务或 CAS expected_revision，写任务+事件+change+outbox 一事务；AI确认批量操作默认全原子，若产品明确允许部分成功则每项独立幂等并回执，不宣称全成功。
@@ -83,3 +83,6 @@ analytics只读指标定义及可重建投影，不拥有事实；消费各领�
 
 ## R0-10（Proposed）
 ai域拥有conversation/message/run/attempt/tool invocation/proposal/event stream/usage observation；commerce拥有钱包及receipt，业务域拥有事实和写命令；Owner控制面拥有配置版本，credential保管与适配器隔离。39–41规定租约epoch、幂等、outbox、重放及接口候选。
+
+## v2.4 领域所有权修订
+上表是早期逻辑实体示意，不是完整物理ERD。60的所有权与领域合同映射用于后续设计，补齐catalog/profile、exam、material、habit、incentive、授权及发布的版本实体。禁止用早期goals、study_date、通用bucket等简写覆盖后续已批准规则。候选模块可同库部署，边界不等于微服务。

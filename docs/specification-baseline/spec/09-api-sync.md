@@ -1,7 +1,7 @@
 # 09 API、同步、幂等与流式接口合同
 
 ## API-01 通用契约
-REST `/api/v1` 用户与 `/api/v1/owner` 后台独立认证 audience；服务端鉴权而非前端隐藏。UTC ISO8601 带Z，日期 YYYY-MM-DD，北京时间业务日；金额分与额度整数；UUID等ID字符串；分页 cursor+limit，稳定排序 tie-breaker id；所有写请求支持 Idempotency-Key（涉及金额/AI/同步/确认必需）及 expected_revision/If-Match。成功返回 data、request_id、server_time、revision（适用）；错误 error.code、message、field_errors、retryable、trace_id、current_revision（适用）。敏感不存在/无权限可统一404，认证401，明确权限403，版本/幂等冲突409，语义422，额度不足专用 `QUOTA_INSUFFICIENT`（候选 HTTP402），限流429，模型未就绪503。前端不得按中文错误文案做判断。401自动刷新一次只在命令具备幂等时重放；相同 key 不同语义 hash 409；幂等记录与事务业务结果同存。
+REST `/api/v1` 用户与 `/api/v1/owner` 后台独立认证 audience；服务端鉴权而非前端隐藏。UTC ISO8601 带Z，日期 YYYY-MM-DD，学习日按档案时区与历史规则版本；订阅周期按UTC+8合同锚点；房间/活动榜按各自已发布周期时区；金额分与额度整数；UUID等ID字符串；分页 cursor+limit，稳定排序 tie-breaker id；所有写请求支持 Idempotency-Key（涉及金额/AI/同步/确认必需）及 expected_revision/If-Match。成功返回 data、request_id、server_time、revision（适用）；错误 error.code、message、field_errors、retryable、trace_id、current_revision（适用）。敏感不存在/无权限可统一404，认证401，明确权限403，版本/幂等冲突409，语义422，额度不足专用 `QUOTA_INSUFFICIENT`（候选 HTTP402），限流429，模型未就绪503。前端不得按中文错误文案做判断。401自动刷新一次只在命令具备幂等时重放；相同 key 不同语义 hash 409；幂等记录与事务业务结果同存。
 
 ## API-02 接口族（最低必备合同；R0/Rn实现前输出完整OpenAPI，禁止空端点）
 | 资源 | 方法与路径（省略 /api/v1） | 请求/返回重点 |
@@ -18,7 +18,7 @@ REST `/api/v1` 用户与 `/api/v1/owner` 后台独立认证 audience；服务端
 | AI | POST /ai/quotes; POST /ai/runs; GET /ai/runs/{id}; GET /ai/runs/{id}/events; POST /ai/runs/{id}/cancel | quote/政策、run_id、序号、terminal、usage/receipt |
 | 对话 | GET/POST /ai/conversations; GET /ai/conversations/{id}/messages; PATCH/DELETE /ai/conversations/{id} | 历史、分页、本人隔离 |
 | 草稿 | GET /ai/proposals/{id}; PATCH /ai/proposals/{id}; POST /ai/proposals/{id}/confirm; POST /ai/proposals/{id}/undo | hash、risk、revision、expires、selected_ids、回执 |
-| 商业 | GET /wallet, /wallet/ledger, /subscriptions/current; POST /orders/quotes; POST /orders; GET /orders/{id}; POST /orders/{id}/refund-request | 版本、金额/币种、周期、状态、幂等发放 |
+| 商业 | GET /wallet（分范围）、/wallet/buckets、/wallet/ledger, /subscriptions/current; POST /orders/quotes; POST /orders; GET /orders/{id}; POST /orders/{id}/refund-request | 版本、金额/币种、周期、状态、幂等发放 |
 | 支付回调 | POST /payments/webhooks/{provider} | 签名验证、原始体、事件唯一；不信浏览器 |
 | 房间 | GET/POST /rooms; POST /rooms/{id}/applications; POST /rooms/join-code; POST /rooms/{id}/enter, /leave-presence, /leave-membership; PATCH /rooms/{id}/share-consent | 成员与位置区分；授权范围及版本 |
 | 共学 | POST /presence/heartbeat; GET /rooms/{id}/members, /ranking, /messages; POST /rooms/{id}/messages | 心跳设备、隐私、可信排行 |
@@ -59,7 +59,7 @@ data: {"run_id":"r1","seq":4,"type":"proposal_ready","data":{"proposal_id":"p1",
 POST /ai/proposals/p1/confirm {"hash":"...","selected_ids":["item-1"],"expected_revision":1}
 -> {"state":"applied","created_ids":["task-a"],"receipt_id":"receipt-1"}
 ```
-quote 与输入/主体/模型范围绑定，不能改 body 复用低报价；实际路由发生变更且超预算/授权则要求新报价。事件无秘密，断线只恢复 GET；客户端重连不重发 POST。JSON 示例省略完整公共 envelope，不能原样用于生产。确认的 hash 来自服务端 canonical payload，前端不能自行伪造确认有效性。
+quote 与输入/主体/模型范围及各计量用途预算绑定，不能改 body 复用低报价；实际路由发生变更且超预算/授权则要求新报价。事件无秘密，断线只恢复 GET；客户端重连不重发 POST。JSON 示例省略完整公共 envelope，不能原样用于生产。确认的 hash 来自服务端 canonical payload，前端不能自行伪造确认有效性。
 
 认证接口族应覆盖验证码发送/核验、身份绑定与解绑、渠道发现、会话列表/撤销、游客入口与独立 Owner MFA；具体 OpenAPI 尚未冻结。引导草稿/预览/提交接口候选见 R0-02。
 
@@ -85,3 +85,6 @@ R0-07正式复习命令必须对occurrence唯一结算及revision检查，通用
 
 ## R0-10（Proposed）
 创建run与流订阅分离，run idempotency及scope校验，seq重放/快照补齐，取消与结算独立，草稿hash/revision/显式确认后走统一命令；SSE UTF-8，终态非EOF推断；见40–41。
+
+## v2.4 API归并约束
+本文及专题路径均为候选，不可逐表机械生成不同端点。60列出命令族与命名冲突待冻结；同一命令只能有一个规范operation_id及application service，兼容别名须有显式迁移合同。Owner audience独立；所有范围钱包、授权撤销、版本化确认、离线裁决及真实支付需在正式OpenAPI中逐一追踪。

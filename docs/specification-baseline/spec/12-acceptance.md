@@ -1,6 +1,6 @@
 # 12 验收矩阵与发布判定
 
-状态字段：spec_status（proposed/approved）、implementation_status（not_started/in_progress/implemented）、verification_status（not_run/pass/fail/blocked）、release_status（disabled/staging/published）。当前 AUTH-D01–08 决策 approved，其余未批准需求 proposed；全部实现与验证状态仍为 not_started / not_run / disabled（新项目未开发），旧项目测试报告不能替代新项目。以下用例是最小强制集合；实现前还需生成完整需求→API→表→UI→测试追踪行。所有模拟价格仅测试，不作产品报价。
+状态字段：spec_status（proposed/approved）、implementation_status（not_started/in_progress/implemented）、verification_status（not_run/pass/fail/blocked）、release_status（disabled/staging/published）。当前16登记154项产品决策approved；未明确批准的派生技术参数与需求仍proposed；全部实现与验证状态仍为 not_started / not_run / disabled（新项目未开发），旧项目测试报告不能替代新项目。以下用例是最小强制集合；实现前还需生成完整需求→API→表→UI→测试追踪行。所有模拟价格仅测试，不作产品报价。
 
 | 用例 ID | 关联规范 | 前置与动作 | 通过条件 |
 |---|---|---|---|
@@ -19,7 +19,7 @@
 | QA-13 | BILL-06 | 余额1000，两个并发预占700，成功者用450，重放settle | 一个成功，另一个不请求供应商；余额550，重放不变；不负数 |
 | QA-14 | BILL-07 | 未发出、上游失败无结果、部分输出取消、未知计量 | 按已公示规则释放/结算，费用/估计与用户扣减分列，核对超时有处置 |
 | QA-15 | BILL-07 OWN-06 | Owner 查询运营数据、提出活动草稿；普通账号运行同类AI | Owner记录usage、成本且无钱包事件，普通账号按规则计费；高风险仍确认 |
-| QA-16 | BILL-02/03 | 会员月/季/年周期、短月/闰年、重复发放、到期；同时有购买桶 | 每周期一次；订阅赠额到期，购买余额仍有效；先扣最早到期 |
+| QA-16 | BILL-02/03 | 会员月/季/年周期、短月/闰年、重复发放、到期；同时有购买桶 | 每周期一次；订阅赠额到期，购买余额仍有效；先在用途兼容的桶中按最早到期，混合预算原子分配 |
 | QA-17 | BILL-04 OWN-03 | 改月度额度、费率、当前报价后确认，已发额度检查 | 新政策按规则生效，已锁价/已发余额不暗扣；追加记录原因 |
 | QA-18 | BILL-08 | 重复/乱序/伪造支付回调、金额不匹配、已支付履约失败重试 | 仅真实匹配款一次发放，异常告警；前端跳转不授予权益 |
 | QA-19 | BILL-08 | 未用/部分使用额度退款，回调失败，重复退款 | 不超可退金额；成功才冲正；不负余额、不二次退款 |
@@ -91,3 +91,6 @@ ENV-T01–14、REV-T01–50 均 not_run，见29/32；QA-05按复习正式事件�
 
 ## R0-14候选验收
 57 OWN14-T01–72全部not_run，含HOME-D09轮播、跨域配置、Owner操作权限、财务/AI/客服、监控和灾备。
+
+## v2.4 R0-15
+59列已有测试索引及154项决策的专题级追踪；58、60新增跨域契约验证要求。用例存在不等于覆盖充分，更不等于pass。正式冻结时逐项建立decision→requirement→operation_id→entity/constraint→page/state→case_id，执行状态未变。
