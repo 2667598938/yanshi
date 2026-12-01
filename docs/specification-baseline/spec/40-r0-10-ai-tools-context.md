@@ -1,5 +1,5 @@
 # R0-10 工具注册、受控执行、上下文及记忆
-状态 Proposed；已批准HOME-D06、BILL-D01、STAT-D08、EXM-D02保持不变。
+状态：R0-10产品原则 Approved；派生工程细则 Proposed；已批准HOME-D06、BILL-D01、STAT-D08、EXM-D02保持不变。
 ## 40.1 工具不是裸CRUD
 工具登记 tool_id/version,domain,actor_type,scope,permission,read_or_proposal,risk,input/output_schema,required_context,max_rows,egress,sensitivity,meter_key,timeout,idempotency,confirmation_policy,allowed_states,errors,owner,enabled。认证主体由服务端注入，模型无权指定其他user_id；每次实际读取及确认重新鉴权（不是仅会话开头）。返回稳定ID、字段级数据、来源、版本、as_of、水位、缺失、分页和可解释错误，不返回无关隐私。Owner只能看已授权聚合、审核内容及脱敏诊断；用户与Owner工具命名空间隔离。工具定义暴露最小必要子集，未注册/禁用/权限不明拒绝。模型的JSON Schema约束只保证结构候选，不替代业务校验。禁止任意SQL、Shell、任意HTTP请求、DOM操作、账号密码/密钥/支付凭据读取及修改；禁止跨账户冒用、直接改账本、绕过严格模考。
 | 域 | 读取候选 | 草稿候选（确认后领域命令） |

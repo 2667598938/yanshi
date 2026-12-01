@@ -1,6 +1,6 @@
-# 研时 Yanshi — Specification Baseline v1.9
+# 研时 Yanshi — Specification Baseline v2.0
 
-状态：部分批准（R0-01 八项、R0-02 七项及新增 OWN-D01、AUTH-D09 Approved；HOME-D01–08 Approved（累计25项）；CAT-D01–10 Approved（累计35项，09–10按补充修订）；R0-05 PLAN-D01–09 Approved（累计44项）；R0-06 FOCUS-D01–10 Approved（累计54项）；R0-07 Approved（累计64项）；R0-08及BILL-D01 Approved（累计75项）；R0-09 Approved（累计85项）；R0-10 Proposed；其余未批准条款仍为 Proposed）；2026-12-01。旧代码快照：yanshi-main-4aaa00e(1).zip / yanshi-4aaa00e。本文档仓库不是产品代码，不修改旧业务代码；本目录为规范快照。除明确标注的旧项目证据外，全部 SHALL/MUST 表述都是新项目目标规范，不代表现状已实现或已验收。
+状态：部分批准（R0-01 八项、R0-02 七项及新增 OWN-D01、AUTH-D09 Approved；HOME-D01–08 Approved（累计25项）；CAT-D01–10 Approved（累计35项，09–10按补充修订）；R0-05 PLAN-D01–09 Approved（累计44项）；R0-06 FOCUS-D01–10 Approved（累计54项）；R0-07 Approved（累计64项）；R0-08及BILL-D01 Approved（累计75项）；R0-09 Approved（累计85项）；R0-10 Approved（累计97项）；R0-11 Proposed；其余未批准条款仍为 Proposed）；2026-12-01。旧代码快照：yanshi-main-4aaa00e(1).zip / yanshi-4aaa00e。本文档仓库不是产品代码，不修改旧业务代码；本目录为规范快照。除明确标注的旧项目证据外，全部 SHALL/MUST 表述都是新项目目标规范，不代表现状已实现或已验收。
 
 ## 产品宪章
 研时是 AI 原生的考研备考操作系统：学习者通过目标—计划—执行—记录—评估—调整闭环管理备考；AI 是可独立调用又嵌入每个领域的受控能力；Owner 是运营、商业、AI、内容、体验和运行治理的控制中心。不得把产品做成番茄钟+聊天页面+CRUD 后台的拼盘。默认考研优先，复试调剂延伸，不替用户做录取承诺。
@@ -30,7 +30,7 @@
 - [14 认证与准入专题](spec/14-r0-01-auth.md)：AUTH-D01–08 已批准；其余安全、接口、实现方案为候选派生规范。
 - [15 新用户引导与备考初始化](spec/15-r0-02-onboarding.md)：ONB-D01–07 已批准；派生实现细则仍待核定。
 - [16 决策与冲突登记](spec/16-decision-log.md)：逐项记录批准范围及尚待决策的问题。
-- 历史版本曾取代 v1.5，当前以v1.9为准；旧版本留档。R0-02 不覆盖已经批准的身份规则。全文禁止把候选设计标为已确认。
+- 历史版本曾取代 v1.5，当前以v2.0为准；旧版本留档。R0-02 不覆盖已经批准的身份规则。全文禁止把候选设计标为已确认。
 
 - [17 R0-03 工作台与 Product Studio](spec/17-r0-03-workspace-studio.md)：HOME-D01–08 已批准；派生实现和验收仍待审。
 - [18 Owner 账号恢复补充规范](spec/18-owner-account-recovery.md)：AUTH-D09/HOME-D08 已批准，恢复凭证与安全流程细节仍为候选。
@@ -80,8 +80,15 @@ R0-08十项与BILL-D01已批准，累计75项；R0-09十项现已Approved，55�
 - [38 用户端、Owner与验收](spec/38-r0-09-ux-governance.md)
 
 ## v1.9 R0-10 AI原生能力中枢
-R0-09十项明确批准，累计85项。R0-10十二项Proposed；64项新增验收全部not_run；不修改业务代码。BILL-D01适用于全部AI入口。
+R0-09十项明确批准，累计85项。R0-10十二项现已Approved；64项新增验收全部not_run；不修改业务代码。BILL-D01适用于全部AI入口。
 - [39 AI运行时、能力目录与模型网关](spec/39-r0-10-ai-runtime.md)
 - [40 工具授权、确认、上下文与记忆](spec/40-r0-10-ai-tools-context.md)
 - [41 流式协议、计量与可靠性](spec/41-r0-10-ai-protocol.md)
 - [42 AI交互、Owner控制及验收](spec/42-r0-10-ai-governance.md)
+
+## v2.0 R0-11 共学、社区与学习激励
+R0-10十二项明确批准，累计97项。R0-11十二项Proposed；64项候选验收全部not_run。文字共学优先，音视频及实物/商业权益商城独立发布门。未修改业务代码。
+- [43 好友、房间与实时共学](spec/43-r0-11-social-rooms.md)
+- [44 社区、共享、消息及安全](spec/44-r0-11-community-privacy.md)
+- [45 排行、挑战与星光激励](spec/45-r0-11-incentives.md)
+- [46 用户端、Owner、决策与验收](spec/46-r0-11-ux-governance.md)

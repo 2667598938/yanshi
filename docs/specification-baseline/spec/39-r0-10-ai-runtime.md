@@ -1,5 +1,5 @@
 # R0-10 AI运行时、能力目录与模型网关
-状态 Proposed；Yanshi（研时），非Yanxu；依HOME-D06、BILL-D01、STAT-D08及EXM-D02等已批准原则。日期2026-12-01。无代码开发，验收not_run。
+状态：R0-10产品原则 Approved；派生工程细则 Proposed；Yanshi（研时），非Yanxu；依HOME-D06、BILL-D01、STAT-D08及EXM-D02等已批准原则。日期2026-12-01。无代码开发，验收not_run。
 
 ## 39.1 旧源码审查
 远程7c9107a（业务代码基线4aaa00e）：server/app/routers/ai.py:1–6、115–137 BYOK及免费请求额度；services/ai_usage.py:30–49按每日次数预约，67–81每日汇总；web/src/views/AiSettingsView.vue:19–39与后端services/ai.py:28独立供应商目录，258–260 VIP不限量/日重置；ai_agent.py:425–434工具模式先发模型请求，398特定provider分支，449轮次限制；ai.py:231–236按字符截JSON；ai_context.py:106–108按字节预算，尚非模型特定上下文；AiView.vue:873工具模式完整结果、871广泛数据外发说明、823–825已有草稿及撤销、421有同步警告；models/ai.py:11/24/40/55/66会话、消息、用户Key、每日用量、缓存。保留权限检查、适配、草稿确认及撤销、预算限额、同步提示；替换BYOK首发主路径、次数商业额度、VIP不限量及固定双目录。静态审查不是漏洞复现或乱码根因确认。

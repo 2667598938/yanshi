@@ -1,5 +1,5 @@
 # R0-10 流式协议、计量及故障恢复
-状态 Proposed；BILL-D01与05既有规则Approved；具体失败计费、额度及价格R0-12核定。
+状态：R0-10产品原则 Approved；派生工程细则 Proposed；BILL-D01与05既有规则Approved；具体失败计费、额度及价格R0-12核定。
 ## 41.1 独立状态
 run created→authorized→reserved→queued→running→succeeded/failed/canceled/interrupted；interrupted在worker失联时进入reconciling，确认原请求状态后安全终结，不盲目再发。proposal状态独立见40；billing_state not_required/reserved/settlement_pending/settled/released/disputed，不能因回复完成就假设扣费完成。provider_attempt prepared→dispatching→accepted/unknown→streaming→completed/failed/canceled/unknown；记录provider request ID、model、policy、usage、latency、error。tool invocation独立稳定ID，重复读取可缓存当前授权快照；草稿生成幂等，不能由事件重放再执行。worker lease及递增epoch隔离失效worker，重启不重复上游请求。请求发送前持久化attempt与预算；外部请求不持数据库长事务，超时未知成本核对。run终态、消息快照、事件outbox原子写，结算在commerce幂等命令中完成；跨域失败待恢复，不虚假宣告已结算。
 ## 41.2 流协议
