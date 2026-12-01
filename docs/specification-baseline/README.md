@@ -168,3 +168,6 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 
 ## v2.7.3 F3配置与工具注册候选
 新增44项配置注册、18组权益结构、39个AI工具候选，20项验收not_run。无批准默认值，全部候选禁用/待验证。F0、商业及通用Registered未决保持。 [92配置](spec/92-f3-owner-config-registry.md) · [93工具](spec/93-f3-ai-tool-contracts.md) · [94验收](spec/94-f3-config-tool-gates.md)。
+
+## v2.7.4 状态机与事件边界
+42组状态机初审，新增4个领域事件候选（累计80），8项验收not_run；[95 状态机追踪](spec/95-f3-state-transition-audit.md)、[97 事件验收](spec/97-f3-event-boundary-cases.md)。F0和F3剩余阻断保持。

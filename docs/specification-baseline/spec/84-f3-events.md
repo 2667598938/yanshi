@@ -63,3 +63,9 @@
 | EventConsumed | operations | operations.outbox.consume | aggregate_ref:u revision:l change_kind:s | minimal-ref-pending |
 | AiOwnerRunAccepted | ai | ai.run.start owner audience | run_id:u quote_id:u | typed-core |
 event_id唯一、schema_version及event_type判别、aggregate_revision及UTC occurred/effective/ingested、correlation/causation、receipt；不含私密正文、OTP、密钥、原支付报文。Outbox与事实同事务，至少一次传输；Inbox(consumer,event_id)与消费者效果同事务；同revision可有多事件，不按revision直接丢弃。单聚合顺序，缺口补齐；未知版本隔离告警，外部效果持久intent，不能承诺全局exactly-once。AccountCreated唯一礼包；FocusClosed/FactRevised统计及资格重算；ReviewSettled正式唯一；PaymentVerified→唯一履约；OrderFulfilled通知；ShareRevoked/SessionRevoked先同步阻断权限再清投影；ReleaseActivated重读active manifest；DataDeletionRequested逐域删除；AiRunSettled更新收据不再扣款。完整消费者拓扑、事件语义及保留待核。内部事件不得直接公开广播。
+## v2.7.4 事件产生点修订（优先于历史F1示例）
+- RefundIntentRecorded：确认并实际完成冻结后；不代表已向渠道提交
+- RefundDispatchUnknown：渠道提交结果未知，保持冻结并核对
+- RoomJoinRequested：申请已持久化而非已入房
+- PublicationPublished：实际发布指针成功激活，不是审核通过
+RefundSubmitted须由真实渠道提交证据产生；RoomMemberJoined须真实成员激活；审核通过不等于PublicationPublished。详95。统一事件集合80个候选，消费者与专门payload仍未完全闭合。

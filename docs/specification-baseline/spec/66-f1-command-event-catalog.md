@@ -77,3 +77,5 @@ event_id、event_type、schema_version、producer_domain、aggregate_id/type/rev
 | ReleaseActivated | 各注册域,studio | 失效通知；消费时重验有效指针 | release_id,manifest_hash,dependency_versions |
 | DataDeletionRequested | identity,social,material,review,planning,focus,exam,analytics,ai,attachment | 先阻断相关访问再分域删除 | request_id,scope_ref,permission_epoch |
 其余事件至少携带聚合引用/版本/变更类型与回执，具体payload逐事件在F3 schema冻结，不把任意JSON作为合同。AiProposalConfirmed不代表领域写成功；只有目标域回执支持展示已执行。PaymentVerified不代表履约；OrderFulfilled不代表财务日终对账。通知/统计/星光失败不回滚已确认源事实。读取投影必须显示水位与未知；撤销权限不依赖消费者及时性。
+## v2.7.4 事件边界勘误
+commerce.refund.confirm仅在真实冻结后产生RefundIntentRecorded，RefundSubmitted由渠道提交事实产生；social.room.join申请只产生RoomJoinRequested，激活后才RoomMemberJoined；content.publication.review仅ContentReviewDecided，实际发布产生PublicationPublished。历史表事件示例不得作为提前发事件依据。详95。
