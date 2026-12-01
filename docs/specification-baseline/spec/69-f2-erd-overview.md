@@ -1,12 +1,12 @@
 # F2 字段级ERD总体合同与关系索引
-日期2026-12-01，输入commit 75240dc66203b3d28b6ca7cf7924fa71deaddd81。Yanshi（研时），非Yanxu。ENG-D01–06方向Approved；本轮字段、键、索引与事务实现均Proposed。294个候选逻辑表、2850个字段（含展开公共列）、609条显式FK候选；计数为本字典结构，不代表最终物理表数量或完整原子需求覆盖。F0仍阻断。未运行DB、未生成DDL/迁移脚本。
+日期2026-12-01，输入commit 75240dc66203b3d28b6ca7cf7924fa71deaddd81。Yanshi（研时），非Yanxu。ENG-D01–06方向Approved；本轮字段、键、索引与事务实现均Proposed。295个候选逻辑表、2867个字段（含展开公共列）、613条显式FK候选；计数为本字典结构，不代表最终物理表数量或完整原子需求覆盖。F0仍阻断。未运行DB、未生成DDL/迁移脚本。
 ## 命名、类型、主键与空值
 - 每表稳定UUID id（生成版本待核）；created_at TIMESTAMPTZ服务端UTC；revision BIGINT正数默认1候选， mutable聚合CAS，追加事件表revision是来源或序号，不表示可以改事件。全量字典直接展开这三列。需要更新时间的表可由修订事件或明确updated_at字段提供；不隐式假设所有表有updated_at。
 - 作用域u为account_id→accounts.id必填；p为principal_id→principals.id必填；全局g仍须角色/对象检查，不代表公开。u/p均额外UNIQUE(scope_id,id)，供组合FK。账号与主体不可混用；owner身份不属于普通accounts；跨作用域关系必须显式桥接accounts.principal_id并核验subject kind。游客数据仅在设备本地，确认导入后新建用户域对象。
 - @关系UUID；所有?可空，否则非空。FK默认RESTRICT/NO ACTION（具体DDL待批），不得默认CASCADE删除学习事实、账本、审计。引用可空但不以SET NULL擦除必要历史；内容删除分域处理。
 - TEXT不代表无限输入；长度/格式/枚举/编码预算在F3登记。金额用整数最小货币单位和币种，Token/秒整数；NUMERIC用于成绩/费率原始量，精度、舍入与上限待核，不使用浮点保存账本。JSONB只用于版本化结构（答案、规则、草稿、事件等），不得成为任意业务EAV表或动态代码；F3补具体schema。时间采用TIMESTAMPTZ、DATE、IANA时区及版本；半开区间；未知不是0。
 ## 外键、所有权与删除
-同scope私有表关系必须使用(scope_id, foreign_id)→(scope_id,id)复合约束（或等价经验证的事务约束）；跨scope/跨主体如room host、公开content审核、支付渠道、附件、AI与钱包通过业务授权桥及专门命令校验，不把任意FK等同于授权。FK列默认索引候选，显式查询索引见各表。以下关系索引列出显式FK，包含公共account/principal关系。引用方到目标1或0..1；反向默认0..N，普通唯一键覆盖引用列时为0..1。循环关系（对话/分支等）分两步创建并验证归属；不允许跨账号循环。多态target_ref/source_ref必须有已注册类型、同主体验证、修订快照及删除传播，不能建立任意ID直查，F3/F5逐项补注册字典。
+同scope且同一私人所有权关系必须使用(scope_id, foreign_id)→(scope_id,id)复合约束（或等价经验证的事务约束）；跨scope/跨主体如room host、公开content审核、支付渠道、附件、AI与钱包通过业务授权桥及专门命令校验，不把任意FK等同于授权。FK列默认索引候选，显式查询索引见各表。以下关系索引列出显式FK，包含公共account/principal关系。引用方到目标1或0..1；反向默认0..N，普通唯一键覆盖引用列时为0..1。循环关系（对话/分支等）分两步创建并验证归属；不允许跨账号循环。多态target_ref/source_ref必须有已注册类型、同主体验证、修订快照及删除传播，不能建立任意ID直查，F3/F5逐项补注册字典。
 ## 关系图（领域级，详细边见下）
 ```mermaid
 erDiagram
@@ -33,10 +33,10 @@ erDiagram
  RELEASE_BUNDLES ||--o{ RELEASE_ITEMS : activates
 ```
 ## 分卷索引
-- [身份、档案及招生目录：54表](70-f2-identity-profile-catalog.md)
+- [身份、档案及招生目录：55表](70-f2-identity-profile-catalog.md)
 - [计划、专注、错题、考试及资料：66表](71-f2-learning-exam-material.md)
-- [AI运行、上下文、统计及报告：34表](72-f2-ai-analytics.md)
-- [共学、社区、星光、习惯及内容：48表](73-f2-social-incentive-content.md)
+- [AI运行、上下文、统计及报告：33表](72-f2-ai-analytics.md)
+- [共学、社区、星光、习惯及内容：49表](73-f2-social-incentive-content.md)
 - [会员、范围化Token、活动及支付：45表](74-f2-commerce-wallet-payment.md)
 - [Owner控制面、附件、通知、同步及审计：47表](75-f2-control-infrastructure.md)
 ## 全字段关系索引
@@ -60,6 +60,7 @@ erDiagram
 | verification_deliveries | provider_version_id | auth_provider_versions | 1 | g |
 | registration_intents | challenge_id | verification_challenges | 1 | g |
 | registration_intents | account_id | accounts | 0..1 | g |
+| registration_intents | confirmation_receipt_id | command_receipts | 0..1 | g |
 | legal_acceptances | principal_id | principals | 1 | p |
 | legal_acceptances | document_id | legal_documents | 1 | p |
 | legal_acceptances | intent_id | registration_intents | 0..1 | p |
@@ -132,6 +133,9 @@ erDiagram
 | catalog_claims | document_id | source_documents | 1 | g |
 | catalog_import_jobs | source_id | sources | 1 | g |
 | catalog_import_jobs | release_id | catalog_releases | 0..1 | g |
+| goal_daily_versions | account_id | accounts | 1 | u |
+| goal_daily_versions | profile_id | study_profiles | 1 | u |
+| goal_daily_versions | subject_id | study_subjects | 0..1 | u |
 | plans | account_id | accounts | 1 | u |
 | plans | profile_id | study_profiles | 1 | u |
 | plans | parent_id | plans | 0..1 | u |
@@ -243,20 +247,18 @@ erDiagram
 | review_schedule_events | account_id | accounts | 1 | u |
 | review_schedule_events | cycle_id | review_cycles | 1 | u |
 | review_schedule_events | occurrence_id | review_occurrences | 0..1 | u |
-| papers | account_id | accounts | 1 | u |
-| papers | profile_id | study_profiles | 0..1 | u |
-| papers | subject_id | study_subjects | 0..1 | u |
-| paper_versions | account_id | accounts | 1 | u |
-| paper_versions | paper_id | papers | 1 | u |
-| paper_sections | account_id | accounts | 1 | u |
-| paper_sections | paper_version_id | paper_versions | 1 | u |
-| paper_items | account_id | accounts | 1 | u |
-| paper_items | paper_version_id | paper_versions | 1 | u |
-| paper_items | section_id | paper_sections | 0..1 | u |
-| paper_items | parent_id | paper_items | 0..1 | u |
-| paper_item_images | account_id | accounts | 1 | u |
-| paper_item_images | item_id | paper_items | 1 | u |
-| paper_item_images | object_id | objects | 1 | u |
+| papers | owner_account_id | accounts | 0..1 | g |
+| papers | profile_id | study_profiles | 0..1 | g |
+| papers | subject_id | study_subjects | 0..1 | g |
+| papers | source_document_id | source_documents | 0..1 | g |
+| papers | exam_unit_version_id | exam_unit_versions | 0..1 | g |
+| paper_versions | paper_id | papers | 1 | g |
+| paper_sections | paper_version_id | paper_versions | 1 | g |
+| paper_items | paper_version_id | paper_versions | 1 | g |
+| paper_items | section_id | paper_sections | 0..1 | g |
+| paper_items | parent_id | paper_items | 0..1 | g |
+| paper_item_images | item_id | paper_items | 1 | g |
+| paper_item_images | object_id | objects | 1 | g |
 | exam_attempts | account_id | accounts | 1 | u |
 | exam_attempts | profile_id | study_profiles | 1 | u |
 | exam_attempts | paper_version_id | paper_versions | 1 | u |
@@ -386,9 +388,6 @@ erDiagram
 | reflections | account_id | accounts | 1 | u |
 | reflections | report_id | report_snapshots | 0..1 | u |
 | reflections | profile_id | study_profiles | 1 | u |
-| goal_daily_versions | account_id | accounts | 1 | u |
-| goal_daily_versions | profile_id | study_profiles | 1 | u |
-| goal_daily_versions | subject_id | study_subjects | 0..1 | u |
 | diagnostic_observations | account_id | accounts | 1 | u |
 | diagnostic_observations | report_id | report_snapshots | 0..1 | u |
 | diagnostic_observations | metric_snapshot_id | metric_snapshots | 0..1 | u |
@@ -491,6 +490,9 @@ erDiagram
 | leaderboard_generations | challenge_version_id | challenge_versions | 0..1 | g |
 | leaderboard_entries | account_id | accounts | 1 | u |
 | leaderboard_entries | generation_id | leaderboard_generations | 1 | u |
+| paper_publication_approvals | paper_version_id | paper_versions | 1 | g |
+| paper_publication_approvals | source_document_id | source_documents | 0..1 | g |
+| paper_publication_approvals | reviewer_id | principals | 1 | g |
 | tier_versions | tier_id | membership_tiers | 1 | g |
 | tier_entitlements | tier_version_id | tier_versions | 1 | g |
 | tier_entitlements | definition_id | entitlement_definitions | 1 | g |
@@ -516,6 +518,7 @@ erDiagram
 | order_fulfillments | account_id | accounts | 1 | u |
 | order_fulfillments | order_id | purchase_orders | 1 | u |
 | order_fulfillments | receipt_id | command_receipts | 0..1 | u |
+| order_fulfillments | payment_transaction_id | payment_transactions | 0..1 | u |
 | subscriptions | account_id | accounts | 1 | u |
 | subscriptions | tier_id | membership_tiers | 1 | u |
 | subscription_terms | account_id | accounts | 1 | u |
@@ -572,6 +575,7 @@ erDiagram
 | refund_requests | account_id | accounts | 1 | u |
 | refund_requests | order_id | purchase_orders | 1 | u |
 | refund_requests | reviewed_by | principals | 0..1 | u |
+| refund_requests | payment_transaction_id | payment_transactions | 1 | u |
 | refund_freezes | account_id | accounts | 1 | u |
 | refund_freezes | refund_id | refund_requests | 1 | u |
 | refund_freezes | bucket_id | wallet_buckets | 1 | u |
@@ -653,3 +657,15 @@ erDiagram
 | migration_exceptions | run_id | migration_runs | 1 | g |
 ## 完整性限制
 字典已静态检查表名/字段名重复、类型、显式FK目标、普通唯一/索引列存在性。未执行PostgreSQL建表、外键类型/条件唯一/排斥约束、RLS或并发测试；多态及跨主体约束须在76和F3落实。候选实体覆盖64的18领域/基础设施及通用命令事件；未证明全部154决策已逐字段追踪，F5补齐。
+
+## 语义复核：跨主体关系白名单（候选）
+普通私有复合FK不能机械套用于以下合法跨主体引用；逐对象权限、目标版本及当前状态必须独立校验：
+| 关系 | 校验 |
+|---|---|
+| 公开卷/题与私人attempt、problem | papers.scope_kind、owner_account_id、content.paper_publication_approvals当前授权，attempt固定版本；答案/评分细则独立权限 |
+| 评论、反应、收藏、申诉 | 作者仍为本人；公开目标可跨作者，parent必须同帖；申诉仅受处置主体 |
+| 房间、好友、拉黑、分享 | 明确双方关系、成员资格、权限epoch；不能按私人同owner外键拒绝跨主体互动 |
+| User账户与p作用域AI/设备/命令回执 | accounts.principal_id桥接，校验kind/audience及真实actor；Owner不得写普通钱包 |
+| 公开素材、附件与授权引用 | 审核、rights scope、业务引用及当前权限；物理object_id不等于访问权 |
+| 公共目录与个人档案/计划 | 引用权威公开版本，用户采纳与历史快照独立 |
+未在白名单或注册合同中明确的跨主体读取/写入默认拒绝。此表非最终完整授权矩阵，F3逐操作细化。

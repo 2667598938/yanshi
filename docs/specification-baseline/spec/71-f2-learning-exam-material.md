@@ -128,8 +128,9 @@
 | occurred_at | TIMESTAMPTZ | NO | 按字段名及本表规则；JSON须注册schema |
 | recorded_at | TIMESTAMPTZ | NO | 按字段名及本表规则；JSON须注册schema |
 | reason | TEXT | YES | 按字段名及本表规则；JSON须注册schema |
+| event_ordinal | INTEGER | NO | 同一task revision内稳定事件序号 |
 
-业务唯一键：task_id,revision。候选索引：task_id,occurred_at;account_id,occurred_at。约束：追加事件；完成不等于专注。
+业务唯一键：task_id,revision,event_ordinal。候选索引：task_id,occurred_at;account_id,occurred_at。约束：追加事件；完成不等于专注。
 
 ## planning.schedule_blocks
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -437,7 +438,7 @@
 | title | TEXT | YES | 按字段名及本表规则；JSON须注册schema |
 | current_version | BIGINT | NO | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：account_id,created_at。约束：私有原题身份；仅授权引用公共卷。
+业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：account_id,created_at。约束：私有原题身份；仅授权引用公共卷；exam_item_id通过试卷父级及公共批准或私有归属核验，撤权后的来源仅保留允许的事实。
 
 ## review.problem_versions
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -665,31 +666,32 @@
 业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：cycle_id,occurred_at。约束：延期/暂停/恢复/冲正可追溯。
 
 ## exam.papers
-作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
+作用域：全局或跨主体受控。PK=id；私有卷按owner_account_id授权，公共卷按content批准版本授权。
 | 字段 | 类型 | NULL | 关系/说明 |
 |---|---|---|---|
 | id | UUID | NO | PK；稳定ID |
 | created_at | TIMESTAMPTZ | NO | 服务端创建UTC |
 | revision | BIGINT | NO | CAS/事实版本；事件表用于源版本，不通用更新 |
-| account_id | UUID | NO | FK→accounts.id |
+| owner_account_id | UUID | YES | FK→accounts.id |
 | profile_id | UUID | YES | FK→study_profiles.id |
 | subject_id | UUID | YES | FK→study_subjects.id |
-| public_source_ref | UUID | YES | 按字段名及本表规则；JSON须注册schema |
+| scope_kind | TEXT | NO | private/public；公共根可无普通用户owner |
+| source_document_id | UUID | YES | FK→source_documents.id |
+| exam_unit_version_id | UUID | YES | FK→exam_unit_versions.id |
 | title | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 | source_kind | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 | paper_year | INTEGER | YES | 按字段名及本表规则；JSON须注册schema |
 | state | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：account_id,paper_year;subject_id。约束：个人卷；公共来源经content授权索引，不全科题库。
+业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：owner_account_id,paper_year;subject_id;scope_kind,state;exam_unit_version_id。约束：单一试卷权威；private必须有owner_account_id；public不继承私人profile/subject，正式公共版本须有独立批准及合法来源；用户从公共卷创建个人尝试只引用固定paper_version_id，不复制成另一份公共真题权威；自建副本须显式私有来源，不全科教学库。
 
 ## exam.paper_versions
-作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
+作用域：全局或跨主体受控。PK=id；权限通过所属papers及固定版本判定。
 | 字段 | 类型 | NULL | 关系/说明 |
 |---|---|---|---|
 | id | UUID | NO | PK；稳定ID |
 | created_at | TIMESTAMPTZ | NO | 服务端创建UTC |
 | revision | BIGINT | NO | CAS/事实版本；事件表用于源版本，不通用更新 |
-| account_id | UUID | NO | FK→accounts.id |
 | paper_id | UUID | NO | FK→papers.id |
 | version | BIGINT | NO | 按字段名及本表规则；JSON须注册schema |
 | max_score | NUMERIC（精度待核） | YES | 按字段名及本表规则；JSON须注册schema |
@@ -698,31 +700,29 @@
 | evidence_state | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 | state | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：paper_id,version。候选索引：paper_id,state。约束：仅录分可未知满分；结构化考试必须正满分及合法规则。
+业务唯一键：paper_id,version。候选索引：paper_id,state。约束：仅录分可未知满分；结构化考试必须正满分及合法规则；通过父级试卷校验归属/版本/授权；严格考试只返回允许的题面，答案/细则不随普通题目投影输出。
 
 ## exam.paper_sections
-作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
+作用域：全局或跨主体受控。PK=id；权限通过所属papers及固定版本判定。
 | 字段 | 类型 | NULL | 关系/说明 |
 |---|---|---|---|
 | id | UUID | NO | PK；稳定ID |
 | created_at | TIMESTAMPTZ | NO | 服务端创建UTC |
 | revision | BIGINT | NO | CAS/事实版本；事件表用于源版本，不通用更新 |
-| account_id | UUID | NO | FK→accounts.id |
 | paper_version_id | UUID | NO | FK→paper_versions.id |
 | title | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 | ordinal | INTEGER | NO | 按字段名及本表规则；JSON须注册schema |
 | selection_rule | JSONB（注册结构） | YES | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：paper_version_id,ordinal。候选索引：paper_version_id。约束：选做约束明确。
+业务唯一键：paper_version_id,ordinal。候选索引：paper_version_id。约束：选做约束明确；通过父级试卷校验归属/版本/授权；严格考试只返回允许的题面，答案/细则不随普通题目投影输出。
 
 ## exam.paper_items
-作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
+作用域：全局或跨主体受控。PK=id；权限通过所属papers及固定版本判定。
 | 字段 | 类型 | NULL | 关系/说明 |
 |---|---|---|---|
 | id | UUID | NO | PK；稳定ID |
 | created_at | TIMESTAMPTZ | NO | 服务端创建UTC |
 | revision | BIGINT | NO | CAS/事实版本；事件表用于源版本，不通用更新 |
-| account_id | UUID | NO | FK→accounts.id |
 | paper_version_id | UUID | NO | FK→paper_versions.id |
 | section_id | UUID | YES | FK→paper_sections.id |
 | parent_id | UUID | YES | FK→paper_items.id |
@@ -733,21 +733,20 @@
 | answer_schema | JSONB（注册结构） | YES | 按字段名及本表规则；JSON须注册schema |
 | scoring_rubric | JSONB（注册结构） | YES | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：paper_version_id,ordinal。候选索引：section_id;parent_id。约束：同版本父子题；公开答案不向严格考试泄露。
+业务唯一键：paper_version_id,ordinal。候选索引：section_id;parent_id。约束：同版本父子题；公开答案不向严格考试泄露；通过父级试卷校验归属/版本/授权；严格考试只返回允许的题面，答案/细则不随普通题目投影输出。
 
 ## exam.paper_item_images
-作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
+作用域：全局或跨主体受控。PK=id；权限通过所属papers及固定版本判定。
 | 字段 | 类型 | NULL | 关系/说明 |
 |---|---|---|---|
 | id | UUID | NO | PK；稳定ID |
 | created_at | TIMESTAMPTZ | NO | 服务端创建UTC |
 | revision | BIGINT | NO | CAS/事实版本；事件表用于源版本，不通用更新 |
-| account_id | UUID | NO | FK→accounts.id |
 | item_id | UUID | NO | FK→paper_items.id |
 | object_id | UUID | NO | FK→objects.id |
 | ordinal | INTEGER | NO | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：item_id,ordinal。候选索引：object_id。约束：题图隔离与权限。
+业务唯一键：item_id,ordinal。候选索引：object_id。约束：题图隔离与权限；通过父级试卷校验归属/版本/授权；严格考试只返回允许的题面，答案/细则不随普通题目投影输出。
 
 ## exam.exam_attempts
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -770,7 +769,7 @@
 | writer_device_id | UUID | YES | FK→devices.id |
 | current_score_version | BIGINT | YES | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：account_id,started_at;paper_version_id,retry_index;account_id,state。约束：独立尝试，无两次上限；严格模式deadline必有；并发分配retry序号待核。
+业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：account_id,started_at;paper_version_id,retry_index;account_id,state。约束：独立尝试，无两次上限；严格模式deadline必有；并发分配retry序号待核；paper_version_id可以引用已批准公共卷或本人的私人卷；开始时核验发布权限，历史尝试不自动获得后续下载/外发授权。
 
 ## exam.exam_answer_versions
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -788,7 +787,7 @@
 | received_at | TIMESTAMPTZ | NO | 按字段名及本表规则；JSON须注册schema |
 | client_at | TIMESTAMPTZ | YES | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：attempt_id,item_id,answer_revision。候选索引：attempt_id,received_at。约束：题目属于固定卷；严格deadline前接受。
+业务唯一键：attempt_id,item_id,answer_revision。候选索引：attempt_id,received_at。约束：题目属于固定卷；严格deadline前接受；item_id必须属于attempt固定paper_version；不能靠客户端传入另卷item。
 
 ## exam.exam_submissions
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -818,7 +817,7 @@
 | answer_id | UUID | NO | FK→exam_answer_versions.id |
 | item_id | UUID | NO | FK→paper_items.id |
 
-业务唯一键：submission_id,item_id。候选索引：answer_id。约束：明确封存答案版本，不读最新答案。
+业务唯一键：submission_id,item_id。候选索引：answer_id。约束：明确封存答案版本，不读最新答案；answer_id必须属于该submission的attempt及同一item，封存精确版本。
 
 ## exam.exam_score_versions
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -855,7 +854,7 @@
 | evidence | TEXT | YES | 按字段名及本表规则；JSON须注册schema |
 | ai_suggested_score | NUMERIC（精度待核） | YES | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：score_version_id,item_id。候选索引：item_id。约束：客观规则/人工确认；AI建议非正式成绩。
+业务唯一键：score_version_id,item_id。候选索引：item_id。约束：客观规则/人工确认；AI建议非正式成绩；item_id必须属于评分版本对应attempt固定paper_version；跨卷分值拒绝。
 
 ## exam.exam_combinations
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。

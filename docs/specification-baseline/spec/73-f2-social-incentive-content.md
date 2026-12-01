@@ -1,5 +1,5 @@
 # F2 共学、社区、星光、习惯及内容 · 字段字典
-状态：Proposed（ENG-D01–06方向Approved）。48个候选逻辑表。所有字段默认NOT NULL，?为可空；公共字段及类型见69。字段逐项列明，物理列长度、枚举成员、保留期、约束实现及索引实测仍需冻结。无DDL。
+状态：Proposed（ENG-D01–06方向Approved）。49个候选逻辑表。所有字段默认NOT NULL，?为可空；公共字段及类型见69。字段逐项列明，物理列长度、枚举成员、保留期、约束实现及索引实测仍需冻结。无DDL。
 ## social.friend_requests
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
 | 字段 | 类型 | NULL | 关系/说明 |
@@ -393,7 +393,7 @@
 | body | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 | state | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：publication_id,created_at。约束：同帖父子评论；深度待核。
+业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：publication_id,created_at。约束：同帖父子评论；深度待核；publication_id与parent_id可跨作者，仅在目标可读且parent属于同publication时合法，不能以同账号复合FK拒绝正常公开评论；作者account_id仍不可伪造。
 
 ## content.content_reactions
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -406,7 +406,7 @@
 | publication_id | UUID | NO | FK→publications.id |
 | reaction_kind | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：account_id,publication_id,reaction_kind。候选索引：publication_id,reaction_kind。约束：点赞幂等。
+业务唯一键：account_id,publication_id,reaction_kind。候选索引：publication_id,reaction_kind。约束：点赞幂等；publication_id是有权限的跨作者公共引用，不要求publication作者等于反应人。
 
 ## content.content_favorites
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -418,7 +418,7 @@
 | account_id | UUID | NO | FK→accounts.id |
 | publication_id | UUID | NO | FK→publications.id |
 
-业务唯一键：account_id,publication_id。候选索引：account_id,created_at。约束：私人收藏。
+业务唯一键：account_id,publication_id。候选索引：account_id,created_at。约束：私人收藏；publication_id是有权限的跨作者公共引用，不将收藏权视作永续内容访问授权。
 
 ## content.reports
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -468,7 +468,7 @@
 | state | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 | resolved_at | TIMESTAMPTZ | YES | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：account_id,state;action_id,state。约束：重大处置独立复核门。
+业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：account_id,state;action_id,state。约束：重大处置独立复核门；action_id可能由其他主体执行；只允许本处置受影响主体提交。
 
 ## content.asset_catalog
 作用域：全局或跨主体受控。PK=id；领域守卫见下。
@@ -766,4 +766,22 @@
 | value_count | BIGINT | YES | 按字段名及本表规则；JSON须注册schema |
 | eligibility_state | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：generation_id,account_id。候选索引：generation_id,value_seconds。约束：隐藏者不从排序/计数推断；只合规证据。
+业务唯一键：generation_id,account_id。候选索引：generation_id,value_seconds。约束：隐藏者不从排序/计数推断；只合规证据；排名读请求重新检查viewer及当前授权，不以历史generation作访问凭证。
+
+## content.paper_publication_approvals
+作用域：全局或跨主体受控。PK=id；领域守卫见下。
+| 字段 | 类型 | NULL | 关系/说明 |
+|---|---|---|---|
+| id | UUID | NO | PK；稳定ID |
+| created_at | TIMESTAMPTZ | NO | 服务端创建UTC |
+| revision | BIGINT | NO | CAS/事实版本；事件表用于源版本，不通用更新 |
+| paper_version_id | UUID | NO | FK→paper_versions.id |
+| source_document_id | UUID | YES | FK→source_documents.id |
+| reviewer_id | UUID | NO | FK→principals.id |
+| rights_scope | JSONB（注册结构） | NO | 展示/作答/下载/AI外发权限分别核定 |
+| evidence_ref | TEXT | NO | 授权及来源证据引用 |
+| state | TEXT | NO | 审核与撤回状态 |
+| approved_at | TIMESTAMPTZ | YES | 真实批准时间 |
+| withdrawn_at | TIMESTAMPTZ | YES | 当前撤回时间 |
+
+业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：paper_version_id,state;reviewer_id,approved_at。约束：仅public卷的固定版本在证据及使用授权通过后可发布；同版本至多一条当前生效批准，撤回阻断新增访问/下载/AI外发；已有私人考试成绩和本人作答按个人数据权利保留，不能继续泄露已撤权的题面或参考答案；审核不修改试卷事实。

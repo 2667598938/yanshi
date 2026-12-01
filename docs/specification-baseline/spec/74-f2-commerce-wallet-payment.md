@@ -249,8 +249,10 @@
 | state | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 | fulfilled_at | TIMESTAMPTZ | YES | 按字段名及本表规则；JSON须注册schema |
 | receipt_id | UUID | YES | FK→command_receipts.id |
+| payment_transaction_id | UUID | YES | FK→payment_transactions.id |
+| fulfillment_basis | TEXT | NO | verified_payment；authorized_zero_order仅在独立政策验收后允许 |
 
-业务唯一键：order_id,benefit_key,cycle_key。候选索引：state,created_at。约束：唯一履约，不等待日终对账。
+业务唯一键：order_id,benefit_key,cycle_key。候选索引：state,created_at。约束：唯一履约，不等待日终对账；正价订单必须引用同owner同order的真实核验交易，重复支付不得重复履约；零价权益不伪造付款，独立授权零价路径未验收则关闭。
 
 ## commerce.subscriptions
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -435,7 +437,7 @@
 | reserved_at | TIMESTAMPTZ | NO | 按字段名及本表规则；JSON须注册schema |
 | closed_at | TIMESTAMPTZ | YES | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：run_id。候选索引：wallet_id,state。约束：每run唯一预约；Owner无此行。
+业务唯一键：run_id。候选索引：wallet_id,state。约束：每run唯一预约；Owner无此行；run_id及quote_id为p作用域；account.principal_id必须等于run/quote.principal_id且kind=user，禁止Owner使用普通钱包。
 
 ## commerce.reservation_authorizations
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -470,7 +472,7 @@
 | released_tokens | BIGINT | NO | 按字段名及本表规则；JSON须注册schema |
 | expired_tokens | BIGINT | NO | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：authorization_id,bucket_id,quote_budget_id。候选索引：reservation_id,bucket_id;bucket_id。约束：整数全局可行分配；逐项范围兼容，余额守恒。
+业务唯一键：authorization_id,bucket_id,quote_budget_id。候选索引：reservation_id,bucket_id;bucket_id。约束：整数全局可行分配；逐项范围兼容，余额守恒；allocation的reservation/authorization/bucket同account，quote_budget经授权quote及principal桥校验；不能用不同报价或账户的预算占桶。
 
 ## commerce.meter_events
 作用域：认证主体（用户/Owner/服务按权限）。PK=id；另UNIQUE(principal_id,id)，领域守卫见下。
@@ -507,7 +509,7 @@
 | finalized_at | TIMESTAMPTZ | YES | 按字段名及本表规则；JSON须注册schema |
 | receipt_hash | BYTEA | YES | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：run_id。候选索引：principal_id,finalized_at。约束：一次终结；Owner无预约且扣0；未知未终结。
+业务唯一键：run_id。候选索引：principal_id,finalized_at。约束：一次终结；Owner无预约且扣0；未知未终结；用户run的reservation通过account.principal_id核验，Owner run禁止有reservation；账本写入和计量结算独立而原子关联。
 
 ## commerce.settlement_allocations
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -567,8 +569,9 @@
 | requested_at | TIMESTAMPTZ | NO | 按字段名及本表规则；JSON须注册schema |
 | reviewed_by | UUID | YES | FK→principals.id |
 | submitted_at | TIMESTAMPTZ | YES | 按字段名及本表规则；JSON须注册schema |
+| payment_transaction_id | UUID | NO | FK→payment_transactions.id |
 
-业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：order_id,state;account_id,requested_at。约束：真实合同/法定退款规则待核；累积不超实付。
+业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：order_id,state;account_id,requested_at。约束：真实合同/法定退款规则待核；累积不超实付；核对同订单同账户同渠道原交易，单笔已退+未决申请不超实际交易金额；重复到账退款不挪用正常履约桶。
 
 ## commerce.refund_freezes
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。

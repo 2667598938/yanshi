@@ -1,5 +1,5 @@
 # F2 身份、档案及招生目录 · 字段字典
-状态：Proposed（ENG-D01–06方向Approved）。54个候选逻辑表。所有字段默认NOT NULL，?为可空；公共字段及类型见69。字段逐项列明，物理列长度、枚举成员、保留期、约束实现及索引实测仍需冻结。无DDL。
+状态：Proposed（ENG-D01–06方向Approved）。55个候选逻辑表。所有字段默认NOT NULL，?为可空；公共字段及类型见69。字段逐项列明，物理列长度、枚举成员、保留期、约束实现及索引实测仍需冻结。无DDL。
 ## identity.principals
 作用域：全局或跨主体受控。PK=id；领域守卫见下。
 | 字段 | 类型 | NULL | 关系/说明 |
@@ -241,8 +241,11 @@
 | expires_at | TIMESTAMPTZ | NO | 按字段名及本表规则；JSON须注册schema |
 | confirmed_at | TIMESTAMPTZ | YES | 按字段名及本表规则；JSON须注册schema |
 | account_id | UUID | YES | FK→accounts.id |
+| confirm_key | TEXT | YES | 仅验证后的意图可用；意图内幂等键 |
+| confirm_hash | BYTEA | YES | 最终注册确认载荷hash |
+| confirmation_receipt_id | UUID | YES | FK→command_receipts.id |
 
-业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：status,expires_at;verified_identity_digest。约束：本人确认前不建号；created时account_id必有。
+业务唯一键：challenge_id。候选索引：status,expires_at;verified_identity_digest。约束：本人确认前不建号；created时account_id必有；同一challenge唯一注册意图；确认事务锁intent/challenge/身份唯一键；已消费证明仅允许同一受控意图授权查询回执，不返回原刷新令牌或凭据；创建主体后将回执关联该主体，禁止用未认证客户端伪造actor。
 
 ## identity.legal_acceptances
 作用域：认证主体（用户/Owner/服务按权限）。PK=id；另UNIQUE(principal_id,id)，领域守卫见下。
@@ -569,7 +572,7 @@
 | value | JSONB（注册结构） | NO | 按字段名及本表规则；JSON须注册schema |
 | explicit | BOOLEAN | NO | 按字段名及本表规则；JSON须注册schema |
 
-业务唯一键：account_id,definition_id,scope_kind,scope_key。候选索引：account_id,scope_kind,scope_key。约束：account/profile/device作用域FK由专门命令核验；scope_key非空避免NULL唯一漏洞。
+业务唯一键：account_id,definition_id,scope_kind,scope_key。候选索引：account_id,scope_kind,scope_key。约束：account/profile/device作用域FK由专门命令核验；scope_key非空避免NULL唯一漏洞；scope_kind=account时scope_key=account_id；profile/device分别校验真实档案归属或account.principal_id对应设备；禁止通过scope切换覆盖隐私/计费。
 
 ## profile.vision_boards
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
@@ -901,3 +904,20 @@
 | release_id | UUID | YES | FK→catalog_releases.id |
 
 业务唯一键：source_id,input_hash,dry_run。候选索引：state,created_at。约束：只暂存，核对后发布；不得直接污染线上。
+
+## profile.goal_daily_versions
+作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
+| 字段 | 类型 | NULL | 关系/说明 |
+|---|---|---|---|
+| id | UUID | NO | PK；稳定ID |
+| created_at | TIMESTAMPTZ | NO | 服务端创建UTC |
+| revision | BIGINT | NO | CAS/事实版本；事件表用于源版本，不通用更新 |
+| account_id | UUID | NO | FK→accounts.id |
+| profile_id | UUID | NO | FK→study_profiles.id |
+| subject_id | UUID | YES | FK→study_subjects.id |
+| study_day | DATE | NO | 按字段名及本表规则；JSON须注册schema |
+| version | BIGINT | NO | 按字段名及本表规则；JSON须注册schema |
+| target_seconds | BIGINT | YES | 按字段名及本表规则；JSON须注册schema |
+| state | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
+
+业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：profile_id,study_day,version。约束：profile拥有原始目标版本，analytics仅引用与投影；科目NULL需分支唯一或规范key；已确认历史目标不随默认值更新。

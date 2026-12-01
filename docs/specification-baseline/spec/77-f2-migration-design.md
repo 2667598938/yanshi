@@ -26,7 +26,7 @@
 | messages/email_jobs/audit_logs | notifications/deliveries/audit_events | 旧投递不重发，审计最小化与留存核验，未知不造送达 |
 | device_presence、ai_task_imports | 不迁活跃状态；任务来源/回执证据 | 已导入任务避免重复，旧草稿不自动执行 |
 ## 映射与质量
-旧主键不能跨表/owner重用；legacy_id_maps以source_system+source_table+source_owner_key+source_pk+target_kind唯一；一源拆多个同kind目标需稳定子键（F3迁移映射schema待补，禁止不确定重复）。保留来源hash、映射版本、源快照水位、源行数与结果；迁移版本改变不自动生成新ID。发现不同owner同ID、空邮箱、重复第三方、损坏JSON、缺附件、时间不明、负星光差、未知永久权益、旧公共授权缺证据，写migration_exceptions，未解决P0不切换。旧密码、密钥、token不出受限快照；目标用最小字段。
+旧主键不能跨表/owner重用；legacy_id_maps以source_system+source_table+source_owner_key+source_pk+target_kind+target_subkey唯一；同源拆多个同kind目标使用固定规则生成稳定子键，单一映射用明确固定值；多个源合并同一事实须保留各自映射及独立证据。子键生成算法和真实数据验证待核，禁止不确定重复。保留来源hash、映射版本、源快照水位、源行数与结果；迁移版本改变不自动生成新ID。发现不同owner同ID、空邮箱、重复第三方、损坏JSON、缺附件、时间不明、负星光差、未知永久权益、旧公共授权缺证据，写migration_exceptions，未解决P0不切换。旧密码、密钥、token不出受限快照；目标用最小字段。
 ## 迁移阶段和回滚
 M0盘点：生产只读快照、schema revision、对象清单、字符集、UTC/本地时间证据、数据权利墓碑；明确历史会员承诺。M1映射设计：字段转换规则与拒绝原因、ID稳定映射、授权策略、未知标签。M2隔离dry-run A：创建影子环境（实际执行需后续授权），依赖顺序identity→profile/catalog→planning/focus/review/exam/material→social/content/incentive→AI/商业历史证据→operations/投影；循环FK采用分阶段引用补齐；所有真实支付/通知/AI关闭。M3对账：源目标按owner/类型、时间、金额/星光/次数、附件hash、公开授权、孤儿记录、唯一键及异常；报告不能以总数相等掩盖错owner。M4 dry-run B：同快照同映射重复运行，比较ID/哈希/聚合/异常差异；应无非预期变化，新增/删除事件单独核对。M5停写窗口与增量：明确最终水位、旧端写权关闭、同步/租约失效，完成增量对账；真实用户认证重建。M6切换：只在P0清零及Owner批准后变更读写路由；初始生产观察与事件对账。M7回滚：未有新写可退路由；已有新写/支付则先停止相关新增、保存新事实、反向迁移/合并并核对，不直接恢复旧库覆盖新事实。保留不可变源备份及受控销毁期限待核。
 ## 验收门

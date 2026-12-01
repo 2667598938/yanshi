@@ -758,8 +758,9 @@
 | target_id | UUID | NO | 按字段名及本表规则；JSON须注册schema |
 | status | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
 | source_hash | BYTEA | NO | 按字段名及本表规则；JSON须注册schema |
+| target_subkey | TEXT | NO | 同源拆多个同类型目标的稳定子键；单一映射使用明确固定值 |
 
-业务唯一键：source_system,source_table,source_owner_key,source_pk,target_kind。候选索引：target_kind,target_id。约束：迁移映射含原owner，不能按名字合并。
+业务唯一键：source_system,source_table,source_owner_key,source_pk,target_kind,target_subkey。候选索引：target_kind,target_id。约束：迁移映射含原owner及稳定子键，不能按名字合并；同源多目标重跑使用同子键，多个源合并同一事实仅经明确对账与映射证据。
 
 ## operations.migration_runs
 作用域：全局或跨主体受控。PK=id；领域守卫见下。

@@ -1,5 +1,5 @@
 # F2 AI运行、上下文、统计及报告 · 字段字典
-状态：Proposed（ENG-D01–06方向Approved）。34个候选逻辑表。所有字段默认NOT NULL，?为可空；公共字段及类型见69。字段逐项列明，物理列长度、枚举成员、保留期、约束实现及索引实测仍需冻结。无DDL。
+状态：Proposed（ENG-D01–06方向Approved）。33个候选逻辑表。所有字段默认NOT NULL，?为可空；公共字段及类型见69。字段逐项列明，物理列长度、枚举成员、保留期、约束实现及索引实测仍需冻结。无DDL。
 ## ai.ai_providers
 作用域：全局或跨主体受控。PK=id；领域守卫见下。
 | 字段 | 类型 | NULL | 关系/说明 |
@@ -532,23 +532,6 @@
 | recorded_at | TIMESTAMPTZ | NO | 按字段名及本表规则；JSON须注册schema |
 
 业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：profile_id,recorded_at。约束：手写反思与事实独立。
-
-## analytics.goal_daily_versions
-作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
-| 字段 | 类型 | NULL | 关系/说明 |
-|---|---|---|---|
-| id | UUID | NO | PK；稳定ID |
-| created_at | TIMESTAMPTZ | NO | 服务端创建UTC |
-| revision | BIGINT | NO | CAS/事实版本；事件表用于源版本，不通用更新 |
-| account_id | UUID | NO | FK→accounts.id |
-| profile_id | UUID | NO | FK→study_profiles.id |
-| subject_id | UUID | YES | FK→study_subjects.id |
-| study_day | DATE | NO | 按字段名及本表规则；JSON须注册schema |
-| version | BIGINT | NO | 按字段名及本表规则；JSON须注册schema |
-| target_seconds | BIGINT | YES | 按字段名及本表规则；JSON须注册schema |
-| state | TEXT | NO | 按字段名及本表规则；JSON须注册schema |
-
-业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：profile_id,study_day,version。约束：逐日目标版本；科目NULL需分支唯一或规范key。
 
 ## analytics.diagnostic_observations
 作用域：用户账户。PK=id；另UNIQUE(account_id,id)，领域守卫见下。
