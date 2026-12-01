@@ -66,21 +66,24 @@
 | commerce.referral.qualify | referral_attributions | 单层归因与真实资格；规则待核 |
 
 ## 新事件候选
-- ProfileTagCreate：profile.tag.create → personal_tags；核心引用及版本，业务专门载荷待冻结。
-- ReviewBookCreate：review.book.create → mistake_books；核心引用及版本，业务专门载荷待冻结。
-- ReviewBookItemAdd：review.book.item.add → mistake_book_items；核心引用及版本，业务专门载荷待冻结。
-- ExamCombinationCreate：exam.combination.create → exam_combinations；核心引用及版本，业务专门载荷待冻结。
-- ExamCombinationItemAdd：exam.combination.item.add → exam_combination_items；核心引用及版本，业务专门载荷待冻结。
-- MaterialReading_positionSet：material.reading_position.set → reading_positions；核心引用及版本，业务专门载荷待冻结。
-- MaterialFavoriteAdd：material.favorite.add → material_favorites；核心引用及版本，业务专门载荷待冻结。
-- MaterialDeckCreate：material.deck.create → card_decks；核心引用及版本，业务专门载荷待冻结。
-- MaterialDeckItemAdd：material.deck.item.add → card_deck_items；核心引用及版本，业务专门载荷待冻结。
-- AnalyticsDiagnosticDismiss：analytics.diagnostic.dismiss → diagnostic_observations；核心引用及版本，业务专门载荷待冻结。
-- SocialMatchDisable：social.match.disable → match_preferences；核心引用及版本，业务专门载荷待冻结。
-- SocialRoomTransferRequest：social.room.transfer.request → room_transfer_requests；核心引用及版本，业务专门载荷待冻结。
-- SocialRoomTransferAccept：social.room.transfer.accept → room_transfer_requests；核心引用及版本，业务专门载荷待冻结。
-- SocialMessageRead：social.message.read → message_reads；核心引用及版本，业务专门载荷待冻结。
-- SocialRoomGoalCreate：social.room.goal.create → room_goals；核心引用及版本，业务专门载荷待冻结。
-- IncentivePersonal_rewardCreate：incentive.personal_reward.create → personal_rewards；核心引用及版本，业务专门载荷待冻结。
+- PersonalTagCreated：profile.tag.create → personal_tags；核心引用及版本，业务专门载荷待冻结。
+- MistakeBookCreated：review.book.create → mistake_books；核心引用及版本，业务专门载荷待冻结。
+- MistakeBookItemAdded：review.book.item.add → mistake_book_items；核心引用及版本，业务专门载荷待冻结。
+- ExamCombinationCreated：exam.combination.create → exam_combinations；核心引用及版本，业务专门载荷待冻结。
+- ExamCombinationItemAdded：exam.combination.item.add → exam_combination_items；核心引用及版本，业务专门载荷待冻结。
+- ReadingPositionUpdated：material.reading_position.set → reading_positions；核心引用及版本，业务专门载荷待冻结。
+- MaterialFavorited：material.favorite.add → material_favorites；核心引用及版本，业务专门载荷待冻结。
+- CardDeckCreated：material.deck.create → card_decks；核心引用及版本，业务专门载荷待冻结。
+- CardDeckItemAdded：material.deck.item.add → card_deck_items；核心引用及版本，业务专门载荷待冻结。
+- DiagnosticDismissed：analytics.diagnostic.dismiss → diagnostic_observations；核心引用及版本，业务专门载荷待冻结。
+- MatchPreferenceDisabled：social.match.disable → match_preferences；核心引用及版本，业务专门载荷待冻结。
+- RoomTransferRequested：social.room.transfer.request → room_transfer_requests；核心引用及版本，业务专门载荷待冻结。
+- RoomTransferAccepted：social.room.transfer.accept → room_transfer_requests；核心引用及版本，业务专门载荷待冻结。
+- MessageReadCursorAdvanced：social.message.read → message_reads；核心引用及版本，业务专门载荷待冻结。
+- RoomGoalCreated：social.room.goal.create → room_goals；核心引用及版本，业务专门载荷待冻结。
+- PersonalRewardCreated：incentive.personal_reward.create → personal_rewards；核心引用及版本，业务专门载荷待冻结。
 
 [补充OpenAPI](../contracts/openapi-f3-supplement.json) · [事件Schema](../contracts/supplement-events.schema.json)
+
+## 统一事件信封勘误
+补充事件采用84同一信封（aggregate_kind、correlation/causation、owner_scope_ref等），事件名改为已发生事实；统一收录于domain-events.schema.json；补充分卷仅为同一集合子集。新Owner实时票据POST /owner/realtime/tickets，独立audience与role_grants；F0/票据阻断保持。

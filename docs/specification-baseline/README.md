@@ -162,3 +162,6 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 - [89 补充接口与内部合同](spec/89-f3-supplement-operations.md)
 - [90 字段来源与53项差距处置](spec/90-f3-field-trace-supplement.md)
 - [补充OpenAPI](contracts/openapi-f3-supplement.json)
+
+## v2.7.2 F3 P0合同深化（候选）
+统一76事件候选信封，修复注册意图ticket、登录请求互斥、退款quote定位及Owner实时票据；四项离线命令具体Schema，仍关闭未验证能力。累计258 HTTP候选（含1渠道占位），28内部候选；新增16 P0验收not_run。[91 P0绑定合同](spec/91-f3-p0-binding-contracts.md)。所有真实业务、认证/商业阻断保留。

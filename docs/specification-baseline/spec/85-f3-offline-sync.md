@@ -10,3 +10,5 @@
 | 严格考试 | 本地候选作答 | 截止/封存不覆盖 |
 | 社交、AI、支付、权限、Owner发布 | 禁止离线正式执行 | 联网重新授权/报价 |
 初始可设计白名单planning.task.create/edit/reschedule、focus.candidate.submit；其他本地草稿不等于已接受操作；具体payload schema与时间/权限规则未核，sync.push保持关闭。离线隐私撤销显示待同步，不能伪造云端成功。
+## v2.7.2补充
+四项具体oneOf命令替代通用Registered；CAS位于操作信封。DAG、语义、权限及一致快照未验证，push继续关闭。

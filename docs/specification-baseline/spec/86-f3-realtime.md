@@ -37,3 +37,5 @@ WS候选wss /api/v1/realtime/ws及独立Owner路径；短时ticket首帧认证�
 | permission_revoked | subscription_id:u reason:s |
 | resync_required | subscription_id:u reason:s |
 | error | code:s trace_id:s |
+## v2.7.2补充
+SSE固定候选schema_version=1，增加snapshot_required；WS增加authenticated帧和独立Owner票据入口，未认证不订阅。仍受票据及撤权阻断。
