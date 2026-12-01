@@ -24,6 +24,18 @@ const newChoice = ref({ school: '', major: '' })
 const loading = ref(true)
 const savingProfile = ref(false)
 const calculating = ref(false)
+const simulation = ref({ initial: 0, retest: 0 })
+const simulatedPercent = computed(() => (
+  50 * simulation.value.initial / profile.value.initial_full +
+  50 * simulation.value.retest / profile.value.retest_full
+).toFixed(2))
+
+function resetSimulation() {
+  simulation.value = {
+    initial: Math.min(profile.value.initial_full, Math.max(0, profile.value.initial_total ?? 0)),
+    retest: Math.min(profile.value.retest_full, Math.max(0, profile.value.retest_total ?? 0)),
+  }
+}
 
 const targetDiff = computed(() => {
   if (!calcResult.value || profile.value.target_total === null || profile.value.target_total === undefined) return null
@@ -38,6 +50,7 @@ async function loadAll() {
       http.get('/v3/admission/choices'),
     ])
     profile.value = { ...profile.value, ...profileRes }
+    resetSimulation()
     choices.value = choicesRes
   } catch (e) {
     toast(e.message || '加载失败')
@@ -67,6 +80,7 @@ async function saveProfile() {
     }
     if (body.initial_weight < 0 || body.initial_weight > 1) return toast('初试权重须在 0 到 1 之间')
     profile.value = await http.put('/v3/admission/profile', body)
+    resetSimulation()
     toast('档案已保存')
   } catch (e) {
     toast(e.message || '保存失败')
@@ -76,9 +90,9 @@ async function saveProfile() {
 }
 
 async function calc() {
-  const initialScore = Number(calcForm.value.initial_score)
-  const retestScore = Number(calcForm.value.retest_score)
-  if (Number.isNaN(initialScore) || Number.isNaN(retestScore)) return toast('请填写初试与复试分数')
+  const initialScore = numOrNull(calcForm.value.initial_score)
+  const retestScore = numOrNull(calcForm.value.retest_score)
+  if (initialScore === null || retestScore === null) return toast('请填写初试与复试分数')
   calculating.value = true
   try {
     calcResult.value = await http.post('/v3/admission/calc', {
@@ -159,6 +173,18 @@ function fmtDate(value) {
     </div>
 
     <div class="page ad-page">
+      <section class="card ad-simulation" aria-label="初复试 5:5 模拟">
+        <div class="ad-sec-head">
+          <h2 class="ad-sec-title">初复试加权模拟（5:5）</h2>
+          <output class="tnum" aria-live="polite">{{ simulatedPercent }} 分</output>
+        </div>
+        <label>初试得分 <strong>{{ simulation.initial }} / {{ profile.initial_full }}</strong>
+          <input v-model.number="simulation.initial" type="range" min="0" :max="profile.initial_full" :disabled="loading" />
+        </label>
+        <label>复试得分 <strong>{{ simulation.retest }} / {{ profile.retest_full }}</strong>
+          <input v-model.number="simulation.retest" type="range" min="0" :max="profile.retest_full" :disabled="loading" />
+        </label>
+      </section>
       <section class="card">
         <div class="ad-sec-head">
           <div>
@@ -275,7 +301,7 @@ function fmtDate(value) {
         <div v-else-if="!loading" class="ad-empty-note">还没有调剂志愿，先加一个心仪的院校专业。</div>
       </section>
 
-      <router-link class="card ad-mock-link" to="/ai">
+      <router-link class="card ad-mock-link" to="/ai?scene=interview">
         <span class="ad-mock-ic"><MessagesSquare :size="19" /></span>
         <span class="ad-mock-main">
           <strong>复试模拟面试官</strong>
@@ -288,6 +314,10 @@ function fmtDate(value) {
 </template>
 
 <style scoped>
+.ad-simulation label { display: block; margin-top: 12px; font-size: 13px; color: var(--sub); }
+.ad-simulation label strong { float: right; color: var(--primary-deep); }
+.ad-simulation input { display: block; width: 100%; accent-color: var(--primary); }
+.ad-simulation output { color: var(--primary-deep); font-size: 21px; font-weight: 750; }
 .ad-shell { min-width: 0; }
 .back { border: none; background: #fff; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--sub); cursor: pointer; box-shadow: var(--shadow-soft); flex-shrink: 0; }
 .ad-page { max-width: 960px; margin: 0 auto; display: grid; gap: 18px; }

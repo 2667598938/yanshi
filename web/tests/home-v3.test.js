@@ -73,6 +73,7 @@ vi.mock('../src/api/http', () => {
 
 import { http } from '../src/api/http'
 import { useClockStore } from '../src/stores/clock'
+import { useTasksStore } from '../src/stores/tasks'
 import HomeView from '../src/views/HomeView.vue'
 import OverviewBoardView from '../src/views/OverviewBoardView.vue'
 
@@ -112,6 +113,17 @@ async function renderHome() {
 }
 
 describe('W2 今日首页 v3 卡片', () => {
+  it('首页快捷添加按所选时段保存任务，旧任务归入未分时段', async () => {
+    useTasksStore().list = [{ id: 'old', title: '旧任务', dueDate: useClockStore().today, done: 0 }]
+    const add = vi.spyOn(useTasksStore(), 'add').mockResolvedValue({ id: 'new' })
+    await renderHome()
+    expect(wrapper.get('.task-period-group h3').text()).toBe('未分时段')
+    await wrapper.get('[aria-label="任务时段"]').setValue('evening')
+    await wrapper.get('[aria-label="新任务"]').setValue('晚间复习')
+    await wrapper.get('.today-tasks form').trigger('submit')
+    expect(add).toHaveBeenCalledWith({ title: '晚间复习', dueDate: useClockStore().today, dayPeriod: 'evening' })
+    add.mockRestore()
+  })
   it('加载后展示接口返回的真实数字：连续 5 天、星光 37、请假 1/2、生物钟与高光、快捷槽', async () => {
     await renderHome()
     const text = wrapper.text()
@@ -210,7 +222,7 @@ describe('W2 今日首页 v3 卡片', () => {
 
   it('任务结转：调用 POST /tasks/rollover 并提示结转项数', async () => {
     await renderHome()
-    await wrapper.find('.v3-card[aria-label="任务结转"] button').trigger('click')
+    await wrapper.get('.task-heading-actions button').trigger('click')
     await flushPromises()
     expect(http.post).toHaveBeenCalledWith('/v3/tasks/rollover', {})
     expect(state.toast).toHaveBeenCalledWith('已结转 3 项未完成任务到明天')

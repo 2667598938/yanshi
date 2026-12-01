@@ -85,6 +85,24 @@ const focusSubjects = computed(() => {
   return [...subjects.active].sort((a, b) => Number(names.includes(b.name)) - Number(names.includes(a.name)))
 })
 const moreOpen = ref(false)
+const subjectFormOpen = ref(false)
+const newSubjectName = ref('')
+const savingSubject = ref(false)
+
+async function addFocusSubject() {
+  const name = newSubjectName.value.trim()
+  if (!name || savingSubject.value) return
+  const existing = subjects.list.find(subject => subject.name.toLowerCase() === name.toLowerCase())
+  savingSubject.value = true
+  try {
+    if (existing?.archived) await subjects.setArchived(existing.id, false)
+    const subject = existing || await subjects.add({ name, color: '#6366f1', icon: 'BookOpen' })
+    subjId.value = subject.id
+    newSubjectName.value = ''
+    subjectFormOpen.value = false
+  } catch (error) { toast(error.message || '添加科目失败') }
+  finally { savingSubject.value = false }
+}
 
 const sheet = ref(false) // false | 'confirm' | 'done'
 const note = ref('')
@@ -298,6 +316,7 @@ watch(
           <button type="button" :class="{ active: mode === 'mock' }" :aria-pressed="mode === 'mock'" @click="mode = 'mock'">3小时模考</button>
         </div>
         <FocusRing
+          :class="{ 'ring-running': phase === 'focusing' }"
           :progress="ringProgress"
           :color="ringColor"
           :start-color="ringStart"
@@ -339,7 +358,7 @@ watch(
       <!-- idle 配置 -->
       <template v-if="phase === 'idle'">
         <div class="card">
-          <MajorTrackSelect />
+          <MajorTrackSelect pills />
         </div>
         <div class="card">
           <label class="cfg-label" for="learning-content">这次学什么</label>
@@ -406,10 +425,15 @@ watch(
         <div class="card">
           <div class="cfg-head">
             <div class="cfg-label">选择科目</div>
-            <button class="cfg-manage" @click="router.push('/subjects')">
-              <Settings2 :size="13" />管理
-            </button>
+            <div class="subject-tools">
+              <button type="button" class="cfg-manage" :aria-expanded="subjectFormOpen" @click="subjectFormOpen = !subjectFormOpen">+ 自定义科目</button>
+              <button type="button" class="cfg-manage" @click="router.push('/subjects')"><Settings2 :size="13" />管理</button>
+            </div>
           </div>
+          <form v-if="subjectFormOpen" class="subject-quick-form" @submit.prevent="addFocusSubject">
+            <input v-model="newSubjectName" class="input" maxlength="12" aria-label="新科目名称" placeholder="输入新科目名称" />
+            <button type="submit" class="btn btn-primary" :disabled="savingSubject || !newSubjectName.trim()">确认</button>
+          </form>
           <div class="pill-row">
             <button
               v-for="s in focusSubjects"
@@ -601,6 +625,13 @@ watch(
 </template>
 
 <style scoped>
+.subject-tools, .subject-quick-form { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.subject-quick-form { margin: 8px 0 12px; }
+.subject-quick-form input { flex: 1 1 120px; min-width: 0; width: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .ring-running { animation: active-focus-glow 2.4s ease-in-out infinite; }
+  @keyframes active-focus-glow { 50% { filter: drop-shadow(0 0 12px rgba(167, 139, 250, .55)); } }
+}
 .focus-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -23,6 +23,7 @@ const nodes = useTimeNodesStore()
 const router = useRouter()
 const profile = useProfileStore()
 const { toast } = useToast()
+defineProps({ compact: Boolean, admission: { type: Object, default: null } })
 const choosing = ref(false)
 const switching = ref(false)
 const schoolPicker = ref(null)
@@ -70,8 +71,8 @@ const examDays = computed(() => diffDayKeys(clock.today, examDate.value))
 const primaryExamNames = new Set(['考研初试', '初试'])
 const nextNode = computed(() => nodes.list
   .filter(({ value }) => value.show_on_home && !(value.target_date === examDate.value && primaryExamNames.has(value.node_name.trim())))
-  .sort((a, b) => a.value.target_date.localeCompare(b.value.target_date))
-  .map((row) => ({ ...row, days: diffDayKeys(clock.today, row.value.target_date) }))[0] || null)
+  .map((row) => ({ ...row, days: diffDayKeys(clock.today, row.value.target_date) }))
+  .filter(row => row.days >= 0).sort((a, b) => a.days - b.days)[0] || null)
 onMounted(async () => {
   albumTimer = setInterval(() => {
     if (albumPaused.value || albumImages.value.length < 2) return
@@ -114,7 +115,7 @@ async function selectDreamSchool(key) {
 </script>
 
 <template>
-  <div class="hero" :style="{ '--sc': school?.color || '#312e81' }" @mouseenter="albumPaused = true" @mouseleave="albumPaused = false">
+  <div class="hero" :class="{ 'hero-compact': compact, 'hero-choosing': choosing }" :style="{ '--sc': school?.color || '#312e81' }" @mouseenter="albumPaused = true" @mouseleave="albumPaused = false">
     <BlobImage v-if="school" :key="school.key + campusImage" class="hero-bg" :src="campusImage" :alt="school.name" />
     <div class="hero-veil"></div>
 
@@ -124,19 +125,23 @@ async function selectDreamSchool(key) {
           <BlobImage class="seal" :src="school.logo" :alt="school.name + '校徽'" />
           <div class="school-meta">
             <button class="school-name" style="background:transparent;border:none;color:inherit" @click="goDreamWall(school.key)">{{ school.name }} · 查看相册</button>
-            <div class="school-motto">{{ school.motto }}</div>
+            <div class="school-motto">{{ school.motto }}<template v-if="compact && school.city"> · {{ school.city }}</template></div>
             <div class="school-city">
               <MapPin :size="11" :stroke-width="2.4" />
               <span>{{ school.city }}</span>
             </div>
           </div>
-          <span class="dream-tag">我的梦校</span>
+          <span v-if="!compact" class="dream-tag">我的梦校</span>
           <span v-if="school.assetsPending" class="pending-tag" title="该校校园风景照尚未补齐，当前为纹章占位图">照片待补</span>
         </div>
 
         <div class="hero-countdown">
-          <div class="hero-count-main"><span>考研初试 · {{ examDate }}</span><strong class="tnum">还有 {{ Math.abs(examDays) }} 天</strong></div>
+          <div class="hero-count-main"><span>考研初试 · {{ examDate }}</span><strong class="tnum">{{ examDays < 0 ? '已过去' : '还有' }} {{ Math.abs(examDays) }} 天</strong></div>
           <div v-if="nextNode" class="hero-count-next"><span>{{ nextNode.value.node_name }} · {{ nextNode.value.target_date }}</span><strong class="tnum">还有 {{ Math.abs(nextNode.days) }} 天</strong></div>
+          <router-link v-if="compact" class="hero-node-link" to="/settings/time-nodes">考试节点</router-link>
+          <router-link v-if="compact && admission?.target_total != null" class="hero-node-link hero-score" to="/admission">
+            目标 {{ admission.target_total }} 分<template v-if="admission.initial_total != null"> · 初试 {{ admission.initial_total }} 分</template>
+          </router-link>
         </div>
 
         <div class="hero-bullets"><SchoolBullets /></div>
@@ -157,7 +162,7 @@ async function selectDreamSchool(key) {
             </button>
           </div>
           <div class="hero-foot-row">
-            <div v-if="albumImages.length > 1" class="album-dots">
+            <div v-if="albumImages.length > 1 && !compact" class="album-dots">
               <button type="button" class="album-nav" aria-label="上一张校园图" @click.stop="stepAlbum(-1)"><ChevronLeft :size="14" /></button>
               <span class="album-count">校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span>
               <button type="button" class="album-nav" aria-label="下一张校园图" @click.stop="stepAlbum(1)"><ChevronRight :size="14" /></button>
@@ -182,7 +187,7 @@ async function selectDreamSchool(key) {
         </div>
       </template>
       <div class="hero-dream-actions">
-        <button v-if="school && !choosing" type="button" @click="openSchoolPicker">切换梦校</button>
+        <button v-if="school && !choosing" type="button" aria-label="切换梦校" @click="openSchoolPicker">{{ compact ? '切换' : '切换梦校' }}</button>
         <form v-if="choosing" class="hero-dream-picker" @submit.prevent="selectDreamSchool()" @keydown.esc="!switching && (choosing = false)">
           <select ref="schoolPicker" v-model="candidateSchool" aria-label="选择梦校" :disabled="switching">
             <option value="" disabled>选择梦校</option>
@@ -191,7 +196,7 @@ async function selectDreamSchool(key) {
           <button type="submit" :disabled="switching || !candidateSchool || candidateSchool === dreamKey">设为梦校</button>
           <button type="button" :disabled="switching" @click="choosing = false">取消</button>
         </form>
-        <button type="button" @click="router.push({ path: '/schools/manage', query: { new: '1' } })">新增梦校</button>
+        <button type="button" aria-label="新增梦校" @click="router.push({ path: '/schools/manage', query: { new: '1' } })">{{ compact ? '+ 自定义' : '新增梦校' }}</button>
       </div>
     </div>
   </div>
@@ -224,6 +229,39 @@ async function selectDreamSchool(key) {
   font-size: 13px;
 }
 .hero-dream-actions button:hover { background: rgba(255, 255, 255, 0.28); }
+.hero-node-link { align-self: center; color: #f1edff; font-size: 12px; }
+.hero.hero-compact { min-height: 150px; }
+.hero-compact .hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'school actions' 'countdown countdown' 'bullets bullets' 'album album';
+  align-items: center;
+  min-height: 150px;
+  gap: 4px 8px;
+  padding: 10px 12px;
+}
+.hero-compact.hero-choosing .hero-inner { grid-template-areas: 'school school' 'countdown countdown' 'bullets bullets' 'album album' 'actions actions'; }
+.hero-compact :is(.hero-top, .hero-empty) { grid-area: school; min-width: 0; }
+.hero-compact .hero-countdown { grid-area: countdown; align-items: end; gap: 4px 12px; margin: 0; }
+.hero-compact .hero-bullets { grid-area: bullets; margin: 0; }
+.hero-compact .hero-foot { grid-area: album; margin: 0; min-width: 0; }
+.hero-compact .school-city { display: none; }
+.hero-compact .school-name { font-size: 14px; }
+.hero-compact .school-motto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-compact .hero-count-main strong { font-size: clamp(18px, 3vw, 25px); }
+.hero-compact .hero-count-next strong { font-size: 14px; }
+.hero-compact .hero-top .seal { width: 35px; height: 35px; }
+.hero-compact .hero-school-pills { padding: 0 2px 2px; gap: 5px; }
+.hero-compact .hero-school-pill { min-height: 27px; padding-top: 2px; padding-bottom: 2px; }
+.hero-compact .hero-pill-logo { width: 18px; height: 18px; }
+.hero-compact .hero-dream-actions { grid-area: actions; justify-content: flex-end; margin: 0; gap: 5px; }
+.hero-compact .hero-dream-actions button { min-height: 30px; padding: 3px 8px; font-size: 11px; }
+.hero-compact .hero-bullets :deep(.school-bullets) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin: 0; }
+.hero-compact .hero-bullets :deep(.bullet-actions) { grid-column: 2; flex-wrap: nowrap; }
+.hero-compact .hero-bullets :deep(.bullet-window) { grid-column: 1; grid-row: 1; }
+.hero-compact .hero-bullets :deep(.bullet-actions button) { font-size: 11px; padding: 4px 6px; }
+.hero-compact .hero-veil { background: linear-gradient(180deg, rgba(15, 23, 42, .44), rgba(30, 27, 75, .56) 50%, rgba(15, 23, 42, .92)); }
+@media (max-width: 520px) { .hero-compact .hero-count-next { display: none; } }
 /* Hero 内倒计时（原型）：左下双倒计时，大字天数 */
 .hero-countdown { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 18px; }
 .hero-count-main, .hero-count-next { display: flex; flex-direction: column; gap: 2px; }

@@ -50,6 +50,7 @@ export const useTasksStore = defineStore('tasks', {
         title,
         subjectId: payload.subjectId || 'other',
         phase: payload.phase || 'custom',
+        ...(payload.dayPeriod ? { dayPeriod: payload.dayPeriod } : {}),
         acceptCriteria: payload.acceptCriteria || '',
         dueDate: payload.dueDate ?? todayKey(),
         estimatedMin: Math.max(0, Math.min(1440, Math.trunc(Number(payload.estimatedMin)||0))),

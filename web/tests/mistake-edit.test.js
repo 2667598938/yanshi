@@ -8,7 +8,8 @@ import MistakeEditView from '../src/views/MistakeEditView.vue'
 import { db, activateAccount } from '../src/db'
 import { useSubjectsStore } from '../src/stores/subjects'
 import { useMistakesStore } from '../src/stores/mistakes'
-import { attachmentApi } from '../src/api'
+import { useAuthStore } from '../src/stores/auth'
+import { aiApi, attachmentApi } from '../src/api'
 import { readFileSync } from 'node:fs'
 import { todayKey, mdWeekLabel } from '../src/utils/date'
 
@@ -19,7 +20,8 @@ vi.mock('vue-router', () => ({
 }))
 vi.mock('../src/api', () => ({
   errorTypeApi: { list: vi.fn().mockResolvedValue({ custom: [] }) },
-  attachmentApi: { uploadImage: vi.fn() },
+  aiApi: { enabled: vi.fn().mockResolvedValue({ enabled: false }), extractMistake: vi.fn() },
+  attachmentApi: { uploadImage: vi.fn(), remove: vi.fn().mockResolvedValue({}) },
 }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
 vi.mock('../src/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
@@ -43,6 +45,26 @@ function render() {
 }
 const saveButton = () => wrapper.get('button.btn-tomato')
 const contentInput = () => wrapper.get('textarea[placeholder^="题目"]')
+
+it('支持图片的账号可识别截图，核对并应用后仍要手动保存错题', async () => {
+  useAuthStore().user = { id: 1 }
+  aiApi.enabled.mockResolvedValueOnce({ enabled: true, vision: true, model_vision: true })
+  aiApi.extractMistake.mockResolvedValueOnce({ content: '求不定积分', reason: 'method' })
+  attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'ai/current-screenshot' })
+  render()
+  await flushPromises()
+  const picker = wrapper.get('input[type="file"]')
+  Object.defineProperty(picker.element, 'files', { value: [new File(['demo'], 'exercise.png', { type: 'image/png' })] })
+  await picker.trigger('change')
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+  await wrapper.get('.capture button').trigger('click')
+  await flushPromises()
+  expect(aiApi.extractMistake).toHaveBeenCalledWith('ai/current-screenshot')
+  expect(attachmentApi.remove).toHaveBeenCalledWith('ai/current-screenshot')
+  await wrapper.get('.capture .result button').trigger('click')
+  expect(contentInput().element.value).toBe('求不定积分')
+  expect(await db.mistakes.count()).toBe(0)
+})
 
 it('点击收录保存文字内容与标签，不等待网络上传', async () => {
   render()

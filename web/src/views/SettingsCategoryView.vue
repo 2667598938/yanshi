@@ -248,6 +248,10 @@ async function logout() {
   router.replace('/login')
 }
 
+async function switchAccount() {
+  if (await askConfirm('退出当前账号并返回登录页？未同步的学习数据会保留在当前账号的本机存储。')) await logout()
+}
+
 async function openLegal(tab) {
   legalTab.value = tab
   if (!legal.value) {
@@ -489,6 +493,7 @@ onMounted(() => {
             <ChevronRight :size="17" class="row-arrow" />
           </button>
 <button class="row" @click="router.push('/ai/settings')"><span class="row-label">AI 设置与本人密钥</span><ChevronRight :size="17"/></button>
+<button type="button" class="row" @click="switchAccount"><span class="row-ic c-gray"><LogOut :size="18" /></span><span class="row-label">切换账号</span><ChevronRight :size="17" /></button>
 </div></section>
       <section v-if="category === 'group'" class="group"><div class="card menu">
 <button class="row" @click="router.push('/rooms')"><span class="row-label">进入一起学</span><ChevronRight :size="17"/></button>

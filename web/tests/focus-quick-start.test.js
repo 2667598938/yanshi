@@ -39,7 +39,7 @@ it('可直接填写学习内容并开始，次要选项收进“更多设置”'
   try {
     expect(wrapper.get('#learning-content').exists()).toBe(true)
     expect(wrapper.get('.start-btn').exists()).toBe(true)
-    expect(wrapper.get('.track-select select').findAll('option')).toHaveLength(5)
+    expect(wrapper.get('.track-select').findAll('button')).toHaveLength(5)
     expect(wrapper.find('.mode-switch').exists()).toBe(false)
     expect(wrapper.find('.pill-row').exists()).toBe(false)
     expect(wrapper.get('.more-toggle').text()).toContain('更多设置')

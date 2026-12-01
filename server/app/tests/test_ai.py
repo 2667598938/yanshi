@@ -214,4 +214,4 @@ def test_chat_stream_sse(client, friend, monkeypatch):
 def test_scenes(client, friend):
     rows = client.get("/api/v1/ai/scenes", headers=friend).json()["data"]
     keys = {s["key"] for s in rows}
-    assert keys == {"general", "kaoyan", "essay", "plan", "review"}
+    assert keys == {"general", "kaoyan", "essay", "plan", "review", "interview"}
