@@ -19,3 +19,6 @@
 F2候选补充建议（不擅自改295表）：AI报价持久化canonical_request_hash、branch_id、context_grant_id及授权版本，追加预算绑定原run；退款试算独立quote版本或refund_requests.draft版本，绑定原交易和期限，不能信客户端hash或预先标冻结；预认证及WS票据单次摘要、用途、消费/撤销状态及期限；严格考试离线答卷候选与正式answer_versions隔离。先评审再改字段，不生成DDL。Owner无钱包预占，AiOwnerRunAccepted独立；AttachmentReady只实际扫描后。当前候选OpenAPI只使用显式DTO，不自动把ORM敏感字段暴露。
 ## v2.7.2进展
 91补充G01/G03/G04/G05/G08/G09/G11的候选绑定及OpenAPI勘误，不代表阻断关闭；具体数据模型、认证证据、真实测试及商业参数未核。原53项实体已定位见90，仍缺全量字段/原子需求追踪。
+
+## v2.7.3
+92–94对G02/G07/G11补充候选配置、权益及工具注册，具体参数、全站逐键schema、跨域依赖、工具最小输出、运行验证未关闭；不开放通用Registered写入。

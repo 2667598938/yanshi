@@ -1,0 +1,2022 @@
+{
+  "version": "2.7.3-draft",
+  "status": "proposed",
+  "description": "登记结构及权威引用；无批准默认值，不是可执行配置；安全约束不可配置",
+  "definitions": [
+    {
+      "key": "identity.registration.policy",
+      "domain": "identity",
+      "workspace": "W02",
+      "authority": "auth policy version / config reference",
+      "effective_mode": "new_intent",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "require_admission_grant": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "require_admission_grant"
+        ]
+      },
+      "guard": "不能关闭协议确认、最后方式保护；F0证据待核",
+      "source": "14,62",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "identity.challenge.limits",
+      "domain": "identity",
+      "workspace": "W02",
+      "authority": "verification policy version",
+      "effective_mode": "new_challenge",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ttl_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "resend_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_attempts": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "ttl_seconds",
+          "resend_seconds",
+          "max_attempts"
+        ]
+      },
+      "guard": "上下限、风控及F0未核；不将候选数值作默认",
+      "source": "62",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "identity.provider.availability",
+      "domain": "identity",
+      "workspace": "W02",
+      "authority": "auth_provider_versions",
+      "effective_mode": "new_authentication",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider_version_id",
+          "enabled"
+        ]
+      },
+      "guard": "真实供应商验收及保留可信方式",
+      "source": "62,70",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "profile.onboarding.flow",
+      "domain": "profile",
+      "workspace": "W03",
+      "authority": "template_versions",
+      "effective_mode": "new_onboarding",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "template_version_id",
+          "enabled"
+        ]
+      },
+      "guard": "可跳过、未知目标不伪造",
+      "source": "15",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "profile.preference.defaults",
+      "domain": "profile",
+      "workspace": "W03",
+      "authority": "preference_definitions / config_versions",
+      "effective_mode": "new_default",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "default_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "definition_id",
+          "default_version_id"
+        ]
+      },
+      "guard": "仅注册偏好；不覆盖个人显式值及隐私",
+      "source": "51,55",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "catalog.release.selection",
+      "domain": "catalog",
+      "workspace": "W04",
+      "authority": "catalog_releases",
+      "effective_mode": "new_read",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "release_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "release_id"
+        ]
+      },
+      "guard": "证据及合法来源核验；个人采纳不自动变更",
+      "source": "20,22",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "planning.schedule.policy",
+      "domain": "planning",
+      "workspace": "W03",
+      "authority": "planning policy config_versions",
+      "effective_mode": "new_draft",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "buffer_ratio": {
+            "type": "string",
+            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+          },
+          "max_daily_budget_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "buffer_ratio",
+          "max_daily_budget_seconds"
+        ]
+      },
+      "guard": "不改变旧计划原承诺；上限/默认未定",
+      "source": "24",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "planning.template.selection",
+      "domain": "planning",
+      "workspace": "W03",
+      "authority": "template_versions",
+      "effective_mode": "new_adoption",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "template_version_ids"
+        ]
+      },
+      "guard": "显式采纳，模板不代替私人任务",
+      "source": "25",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "focus.mode.policy",
+      "domain": "focus",
+      "workspace": "W03",
+      "authority": "focus_policies",
+      "effective_mode": "new_session",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "pomodoro",
+              "countdown",
+              "countup",
+              "micro_start",
+              "mock",
+              "rest"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "policy_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "mode",
+          "enabled",
+          "policy_version_id"
+        ]
+      },
+      "guard": "基本计时及休息保留，运行中版本锁定",
+      "source": "26",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "focus.lease.policy",
+      "domain": "focus",
+      "workspace": "W03",
+      "authority": "focus lease config_versions",
+      "effective_mode": "new_lease",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lease_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "heartbeat_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "lease_seconds",
+          "heartbeat_seconds"
+        ]
+      },
+      "guard": "实际设备/并发验证，heartbeat小于lease；旧fence拒绝",
+      "source": "27",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "focus.environment.catalog",
+      "domain": "content",
+      "workspace": "W10",
+      "authority": "asset_collections",
+      "effective_mode": "new_read",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "collection_version_ids"
+        ]
+      },
+      "guard": "仅授权素材；普通播放免费，不影响计时",
+      "source": "29",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "focus.environment.mix",
+      "domain": "profile",
+      "workspace": "W03",
+      "authority": "preference_definitions / config_versions",
+      "effective_mode": "new_default",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_tracks": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "default_gain": {
+            "type": "string",
+            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+          }
+        },
+        "required": [
+          "max_tracks",
+          "default_gain"
+        ]
+      },
+      "guard": "实际播放限制待核；用户主动播放，静音独立",
+      "source": "29",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "review.schedule.policy",
+      "domain": "review",
+      "workspace": "W03",
+      "authority": "review_policy_versions",
+      "effective_mode": "new_cycle",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "policy_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "policy_version_id",
+          "enabled"
+        ]
+      },
+      "guard": "旧轮保留；可暂停，自适应未验不开放",
+      "source": "31",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "exam.mode.policy",
+      "domain": "exam",
+      "workspace": "W03",
+      "authority": "paper_versions / domain rule",
+      "effective_mode": "new_attempt",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "strict_enabled": {
+            "type": "boolean"
+          },
+          "policy_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "strict_enabled",
+          "policy_version_id"
+        ]
+      },
+      "guard": "不得放松严格截止、本场AI禁止及唯一交卷",
+      "source": "33",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "material.capacity.policy",
+      "domain": "material",
+      "workspace": "W03",
+      "authority": "entitlement_definitions / domain hard cap",
+      "effective_mode": "new_write",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_object_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "total_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_object_bytes",
+          "total_bytes"
+        ]
+      },
+      "guard": "超限不删数据；实际成本及基础容量待核",
+      "source": "34,47",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "analytics.metric.selection",
+      "domain": "analytics",
+      "workspace": "W12",
+      "authority": "metric_versions",
+      "effective_mode": "new_projection",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "metric_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "metric_version_ids"
+        ]
+      },
+      "guard": "统一指标，未知非零，旧报告快照不改",
+      "source": "36",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "analytics.report.template",
+      "domain": "analytics",
+      "workspace": "W03",
+      "authority": "template_versions",
+      "effective_mode": "new_report",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "template_version_ids"
+        ]
+      },
+      "guard": "普通非AI模板免费，不虚构评估",
+      "source": "37",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "ai.provider.policy",
+      "domain": "ai",
+      "workspace": "W06",
+      "authority": "ai_provider_versions",
+      "effective_mode": "new_run",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider_version_id",
+          "enabled"
+        ]
+      },
+      "guard": "真实能力及密钥引用，不接收任意URL或明文",
+      "source": "39,42",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "ai.route.policy",
+      "domain": "ai",
+      "workspace": "W06",
+      "authority": "ai_route_versions",
+      "effective_mode": "new_quote",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "route_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "route_version_id"
+        ]
+      },
+      "guard": "仅本地不得外发；升级重新报价；已接受run锁定",
+      "source": "39",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "ai.tool.policy",
+      "domain": "ai",
+      "workspace": "W06",
+      "authority": "ai_tool_versions",
+      "effective_mode": "new_invocation",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tool_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_calls": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_rows": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "tool_version_id",
+          "enabled",
+          "max_calls",
+          "max_rows"
+        ]
+      },
+      "guard": "不得扩大权限、跳确认或新增任意工具；急停优先",
+      "source": "40,42",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "ai.prompt.policy",
+      "domain": "ai",
+      "workspace": "W06",
+      "authority": "ai_prompt_versions",
+      "effective_mode": "new_run",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "prompt_version_id"
+        ]
+      },
+      "guard": "提示词不能覆盖硬安全、严格考试及权限",
+      "source": "40",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "ai.runtime.budget",
+      "domain": "ai",
+      "workspace": "W06",
+      "authority": "ai runtime policy config_versions",
+      "effective_mode": "new_run",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_tool_calls": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_output_tokens": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "timeout_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_tool_calls",
+          "max_output_tokens",
+          "timeout_seconds"
+        ]
+      },
+      "guard": "具体上限实测；Owner独立成本预算",
+      "source": "41,42",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "ai.context.policy",
+      "domain": "ai",
+      "workspace": "W06",
+      "authority": "ai context policy config_versions",
+      "effective_mode": "new_grant",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_context_tokens": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "external_allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "max_context_tokens",
+          "external_allowed"
+        ]
+      },
+      "guard": "全局允许仍需本人外发授权；不能使撤权失效",
+      "source": "40",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "social.room.capacity",
+      "domain": "social",
+      "workspace": "W09",
+      "authority": "room policy config_versions",
+      "effective_mode": "new_join",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "member_limit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "online_limit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "media_limit": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        },
+        "required": [
+          "member_limit",
+          "online_limit",
+          "media_limit"
+        ]
+      },
+      "guard": "在线不大于成员；媒体独立；不踢现有成员",
+      "source": "43",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "social.match.policy",
+      "domain": "social",
+      "workspace": "W09",
+      "authority": "match policy config_versions",
+      "effective_mode": "new_match",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "guard": "本人自愿；关闭不恢复陌生私信",
+      "source": "43",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "social.media.policy",
+      "domain": "social",
+      "workspace": "W09",
+      "authority": "media policy config_versions",
+      "effective_mode": "new_media_grant",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "voice_enabled": {
+            "type": "boolean"
+          },
+          "video_enabled": {
+            "type": "boolean"
+          },
+          "screen_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "voice_enabled",
+          "video_enabled",
+          "screen_enabled"
+        ]
+      },
+      "guard": "默认关闭原则；独立实际发布门，不强制监督",
+      "source": "43",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "social.presence.policy",
+      "domain": "social",
+      "workspace": "W09",
+      "authority": "presence policy config_versions",
+      "effective_mode": "new_connection",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "heartbeat_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "stale_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "heartbeat_seconds",
+          "stale_seconds"
+        ]
+      },
+      "guard": "隐私中及待确认不得伪装离线；状态区域不可移除",
+      "source": "43,46",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "incentive.challenge.policy",
+      "domain": "incentive",
+      "workspace": "W09",
+      "authority": "challenge_versions",
+      "effective_mode": "new_enrollment",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challenge_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "challenge_version_id"
+        ]
+      },
+      "guard": "自愿、规则锁定、合规事实",
+      "source": "45",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "incentive.reward.policy",
+      "domain": "incentive",
+      "workspace": "W09",
+      "authority": "reward_versions",
+      "effective_mode": "new_redemption",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reward_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reward_version_id",
+          "enabled"
+        ]
+      },
+      "guard": "星光独立，禁止兑换Token/现金",
+      "source": "45",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "habit.template.selection",
+      "domain": "habit",
+      "workspace": "W03",
+      "authority": "template_versions",
+      "effective_mode": "new_adoption",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "template_version_ids"
+        ]
+      },
+      "guard": "打卡不伪造学习时长",
+      "source": "52",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "commerce.tier.offer",
+      "domain": "commerce",
+      "workspace": "W07",
+      "authority": "tier_versions / sku_versions",
+      "effective_mode": "new_quote",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tier_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "tier_version_id",
+          "sku_version_ids"
+        ]
+      },
+      "guard": "真实可售及已付承诺下限；不覆盖余额",
+      "source": "47",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "commerce.tier.grant",
+      "domain": "commerce",
+      "workspace": "W07",
+      "authority": "tier_grant_policies",
+      "effective_mode": "future_eligible_cycle",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tier_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grant_policy_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "tier_version_id",
+          "grant_policy_id"
+        ]
+      },
+      "guard": "基础款仅本地；未来合法调整；追加独立grant",
+      "source": "47,48",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "commerce.meter.policy",
+      "domain": "commerce",
+      "workspace": "W07",
+      "authority": "meter_versions",
+      "effective_mode": "new_quote",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "meter_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "meter_version_id"
+        ]
+      },
+      "guard": "低高档计量，参数/舍入待核；已接受run不变",
+      "source": "48",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "commerce.payment.channel",
+      "domain": "commerce",
+      "workspace": "W07",
+      "authority": "payment_channels",
+      "effective_mode": "new_payment",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel_id",
+          "enabled"
+        ]
+      },
+      "guard": "真实支付渠道验收，退款查单不可随意停",
+      "source": "49",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "commerce.campaign.selection",
+      "domain": "commerce",
+      "workspace": "W08",
+      "authority": "campaign_versions",
+      "effective_mode": "new_quote",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaign_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "campaign_version_id"
+        ]
+      },
+      "guard": "独立成本与减免预算，耗尽重新报价",
+      "source": "50",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "content.assets.selection",
+      "domain": "content",
+      "workspace": "W10",
+      "authority": "asset_collections",
+      "effective_mode": "new_read",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "collection_version_ids"
+        ]
+      },
+      "guard": "授权素材、撤权立即门控",
+      "source": "29,55",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "content.editorial.selection",
+      "domain": "content",
+      "workspace": "W10",
+      "authority": "editorial_versions",
+      "effective_mode": "new_read",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "editorial_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "editorial_version_ids"
+        ]
+      },
+      "guard": "公告/励志来源核验，可关闭非核心励志",
+      "source": "52",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "notification.delivery.policy",
+      "domain": "notification",
+      "workspace": "W11",
+      "authority": "notification policy config_versions",
+      "effective_mode": "new_delivery",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "template_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "enabled",
+          "template_version_id"
+        ]
+      },
+      "guard": "尊重隐私与勿扰；安全必要通知另审",
+      "source": "51,56",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "operations.studio.manifest",
+      "domain": "operations",
+      "workspace": "W05",
+      "authority": "studio_manifests",
+      "effective_mode": "new_render",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "manifest_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "manifest_id"
+        ]
+      },
+      "guard": "注册组件；必达入口、校园轮播、在线状态不得删除",
+      "source": "55",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "operations.home.carousel",
+      "domain": "operations",
+      "workspace": "W05",
+      "authority": "studio manifest component props",
+      "effective_mode": "new_render",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "risk": "normal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "interval_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "autoplay": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "interval_seconds",
+          "autoplay"
+        ]
+      },
+      "guard": "用户暂停及减少动效优先；无授权图空态；不提供永久隐藏字段",
+      "source": "55",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "operations.rollout.policy",
+      "domain": "operations",
+      "workspace": "W13",
+      "authority": "segments / release_bundles",
+      "effective_mode": "new_release",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rollout_ratio": {
+            "type": "string",
+            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+          }
+        },
+        "required": [
+          "rollout_ratio"
+        ]
+      },
+      "guard": "稳定分流、基线及依赖验收；非权限授予",
+      "source": "55",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "operations.job.retry_policy",
+      "domain": "operations",
+      "workspace": "W14",
+      "authority": "job policy config_versions",
+      "effective_mode": "new_job_attempt",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_attempts": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "retry_delay_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_attempts",
+          "retry_delay_seconds"
+        ]
+      },
+      "guard": "unknown外部副作用先核对，不盲重试",
+      "source": "56",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "operations.audit.retention",
+      "domain": "operations",
+      "workspace": "W15",
+      "authority": "retention policy config_versions",
+      "effective_mode": "future_retention_job",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "retention_days": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "retention_days"
+        ]
+      },
+      "guard": "法务、删除墓碑、财务义务未核，禁止执行",
+      "source": "56",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    },
+    {
+      "key": "attachment.scan.policy",
+      "domain": "attachment",
+      "workspace": "W14",
+      "authority": "scan policy config_versions",
+      "effective_mode": "new_upload",
+      "allowed_scope": [
+        "global"
+      ],
+      "risk": "high",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_object_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "scan_version": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "max_object_bytes",
+          "scan_version"
+        ]
+      },
+      "guard": "扫描隔离不可关闭；mime真实检查",
+      "source": "34,56",
+      "readiness": "blocked-until-domain-validation",
+      "default": null,
+      "parameter_status": "not-approved",
+      "release_operation": "operations.release.publish"
+    }
+  ],
+  "entitlement_groups": [
+    {
+      "id": "E01",
+      "key": "ai_monthly_grant",
+      "domain": "commerce",
+      "authority": "tier_grant_policies",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "scope_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "amount",
+          "scope_version_id"
+        ]
+      },
+      "guard": "基础会员月额仅本地专用；不预设金额",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E02",
+      "key": "ai_model_access",
+      "domain": "ai",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "model_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "model_version_ids"
+        ]
+      },
+      "guard": "模型真实就绪及扣费独立",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E03",
+      "key": "ai_execution_budget",
+      "domain": "ai",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "context_tokens": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "concurrent_runs": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "attachment_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "context_tokens",
+          "concurrent_runs",
+          "attachment_bytes"
+        ]
+      },
+      "guard": "不得绕过系统硬上限",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E04",
+      "key": "theme_packs",
+      "domain": "profile",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "asset_collection_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "asset_collection_ids"
+        ]
+      },
+      "guard": "基础主题及无障碍免费",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E05",
+      "key": "focus_environment",
+      "domain": "focus",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "asset_collection_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "max_presets": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "asset_collection_ids",
+          "max_presets"
+        ]
+      },
+      "guard": "基础背景白噪音与计时保留",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E06",
+      "key": "study_templates",
+      "domain": "planning",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "max_presets": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "template_version_ids",
+          "max_presets"
+        ]
+      },
+      "guard": "基础模板及自建保留",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E07",
+      "key": "advanced_planning",
+      "domain": "planning",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scenario_compare": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scenario_compare"
+        ]
+      },
+      "guard": "普通计划及确定性调度免费",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E08",
+      "key": "advanced_analytics",
+      "domain": "analytics",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "custom_dashboard": {
+            "type": "boolean"
+          },
+          "multi_period_compare": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "custom_dashboard",
+          "multi_period_compare"
+        ]
+      },
+      "guard": "核心统计保留",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E09",
+      "key": "report_design",
+      "domain": "analytics",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "scheduled_reports": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "template_version_ids",
+          "scheduled_reports"
+        ]
+      },
+      "guard": "本人数据导出免费",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E10",
+      "key": "material_capacity",
+      "domain": "material",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "total_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_object_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "total_bytes",
+          "max_object_bytes"
+        ]
+      },
+      "guard": "到期超额只限制新增",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E11",
+      "key": "review_enhancements",
+      "domain": "review",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_organize": {
+            "type": "boolean"
+          },
+          "print_layout": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "batch_organize",
+          "print_layout"
+        ]
+      },
+      "guard": "普通错题及复习免费",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E12",
+      "key": "exam_enhancements",
+      "domain": "exam",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "multi_attempt_compare": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "template_version_ids",
+          "multi_attempt_compare"
+        ]
+      },
+      "guard": "严格模考、录分及复刷基础保留",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E13",
+      "key": "cloze_enhancements",
+      "domain": "material",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_import": {
+            "type": "boolean"
+          },
+          "deck_theme_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "batch_import",
+          "deck_theme_ids"
+        ]
+      },
+      "guard": "手工制卡及复习免费",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E14",
+      "key": "room_enhancements",
+      "domain": "social",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "member_limit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "theme_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "member_limit",
+          "theme_ids"
+        ]
+      },
+      "guard": "在线状态、基础共学免费，不踢成员",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E15",
+      "key": "media_capacity",
+      "domain": "social",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "media_limit": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        },
+        "required": [
+          "media_limit"
+        ]
+      },
+      "guard": "独立媒体发布门，未验不售",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E16",
+      "key": "profile_presets",
+      "domain": "profile",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_presets": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_goal_candidates": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_presets",
+          "max_goal_candidates"
+        ]
+      },
+      "guard": "单当前档案，历史保留",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E17",
+      "key": "support_priority",
+      "domain": "operations",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ordinary_queue_priority": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ordinary_queue_priority"
+        ]
+      },
+      "guard": "安全恢复及数据权利不分会员优先",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    },
+    {
+      "id": "E18",
+      "key": "membership_decoration",
+      "domain": "profile",
+      "authority": "tier_entitlements",
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "badge_asset_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "badge_asset_ids"
+        ]
+      },
+      "guard": "允许隐藏会员身份",
+      "readiness": "not-verified-not-for-sale",
+      "defaults": null
+    }
+  ]
+}

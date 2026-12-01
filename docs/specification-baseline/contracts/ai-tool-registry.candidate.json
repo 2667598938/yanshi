@@ -1,0 +1,4163 @@
+{
+  "version": "2.7.3-draft",
+  "status": "proposed",
+  "description": "不对模型开放真实HTTP写入口；proposal仅创建草稿。所有工具禁用直到权限、具体schema和质量验收。",
+  "tools": [
+    {
+      "tool_key": "user.catalog.search",
+      "version": "1",
+      "domain": "catalog",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "catalog.institutions.list",
+      "permission_key": "u:catalog.institutions.list",
+      "scope": "public",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "canonical_name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "canonical_name",
+                "kind",
+                "status"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "release_id"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "目录查询，不虚构覆盖",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.catalog.compare",
+      "version": "1",
+      "domain": "catalog",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "catalog.compare",
+      "permission_key": "u:catalog.compare",
+      "scope": "public",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "version_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "version_ids"
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "major_code": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "major_name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "direction_name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "evidence_state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "major_code",
+                "major_name",
+                "direction_name",
+                "evidence_state"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "比较已发布证据，不含私人资料",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.profile.get",
+      "version": "1",
+      "domain": "profile",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "profile.profiles.list",
+      "permission_key": "u:profile.profiles.list",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "admissions_year": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "admissions_year",
+                "state"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "仅本人档案",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.profile.subjects",
+      "version": "1",
+      "domain": "profile",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "profile.subjects.list",
+      "permission_key": "u:profile.subjects.list",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "profile_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "status"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "仅本人科目",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.profile.target.propose",
+      "version": "1",
+      "domain": "profile",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "profile.target.adopt",
+      "permission_key": "u:profile.target.adopt",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "offering_version_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "custom_name": {
+                "type": "string"
+              },
+              "is_primary": {
+                "type": "boolean"
+              },
+              "target_score": {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+              }
+            },
+            "required": [
+              "expected_revision",
+              "is_primary"
+            ]
+          }
+        },
+        "required": [
+          "profile_id",
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "采纳目标草稿；不覆盖历史",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.plans.list",
+      "version": "1",
+      "domain": "planning",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "planning.plans.list",
+      "permission_key": "u:planning.plans.list",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "start_day": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "end_day": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "start_day",
+                "end_day",
+                "state",
+                "revision"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "本人计划",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.tasks.list",
+      "version": "1",
+      "domain": "planning",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "planning.tasks.list",
+      "permission_key": "u:planning.tasks.list",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduled_day": {
+            "type": "string",
+            "format": "date"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "subject_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "original_day": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "scheduled_day": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "due_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "completed_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "estimate_min": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "subject_id",
+                "original_day",
+                "scheduled_day",
+                "due_at",
+                "completed_at",
+                "estimate_min",
+                "state",
+                "revision"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "本人任务",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.task.create.propose",
+      "version": "1",
+      "domain": "planning",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "planning.task.create",
+      "permission_key": "u:planning.task.create",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              },
+              "plan_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "subject_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "estimate_min": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "scheduled_day": {
+                "type": "string",
+                "format": "date"
+              },
+              "due_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "profile_id",
+              "title"
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "生成任务草稿",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.task.edit.propose",
+      "version": "1",
+      "domain": "planning",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "planning.task.edit",
+      "permission_key": "u:planning.task.edit",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "criteria": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "estimate_min": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "expected_revision"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "只允许已注册字段",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.task.reschedule.propose",
+      "version": "1",
+      "domain": "planning",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "planning.task.reschedule",
+      "permission_key": "u:planning.task.reschedule",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "scheduled_day": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "due_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "expected_revision",
+              "scheduled_day"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "不改原承诺",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.task.complete.propose",
+      "version": "1",
+      "domain": "planning",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "planning.task.complete",
+      "permission_key": "u:planning.task.complete",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              }
+            },
+            "required": [
+              "expected_revision"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "需用户明确确认，不造时长",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.task.cancel.propose",
+      "version": "1",
+      "domain": "planning",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "planning.task.cancel",
+      "permission_key": "u:planning.task.cancel",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "expected_revision"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "保留承诺及历史",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.focus.current",
+      "version": "1",
+      "domain": "focus",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "focus.current.get",
+      "permission_key": "u:focus.current.get",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "phase": {
+                    "type": "string"
+                  },
+                  "authority_state": {
+                    "type": "string"
+                  },
+                  "review_state": {
+                    "type": "string"
+                  },
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "accepted_seconds": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "started_at": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ended_at": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "mode",
+                  "phase",
+                  "authority_state",
+                  "review_state",
+                  "source_kind",
+                  "accepted_seconds",
+                  "started_at",
+                  "ended_at",
+                  "revision"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server_now": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "session",
+          "server_now"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "读取本人状态，不授写权",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.focus.history",
+      "version": "1",
+      "domain": "focus",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "focus.history.list",
+      "permission_key": "u:focus.history.list",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "phase": {
+                  "type": "string"
+                },
+                "authority_state": {
+                  "type": "string"
+                },
+                "review_state": {
+                  "type": "string"
+                },
+                "source_kind": {
+                  "type": "string"
+                },
+                "accepted_seconds": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "started_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ended_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "id",
+                "mode",
+                "phase",
+                "authority_state",
+                "review_state",
+                "source_kind",
+                "accepted_seconds",
+                "started_at",
+                "ended_at",
+                "revision"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "只读来源区分的事实",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.mistakes.list",
+      "version": "1",
+      "domain": "review",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "review.mistakes.list",
+      "permission_key": "u:review.mistakes.list",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "problem_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string"
+                },
+                "evidence_level": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "id",
+                "problem_id",
+                "subject_id",
+                "state",
+                "evidence_level",
+                "revision"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "不默认外发图文",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.review.queue",
+      "version": "1",
+      "domain": "review",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "review.queue.get",
+      "permission_key": "u:review.queue.get",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "occurrence_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "target_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "due_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "occurrence_id",
+                "target_id",
+                "due_at",
+                "state",
+                "revision"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "不含参考答案",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.mistake.capture.propose",
+      "version": "1",
+      "domain": "review",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "review.entry.capture",
+      "permission_key": "u:review.entry.capture",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "subject_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "stem": {
+                "type": "string"
+              },
+              "image_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "source_item_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "actual_response": {
+                "type": "string"
+              },
+              "answer": {
+                "type": "string"
+              },
+              "explanation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "profile_id"
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "纯图/文字来源，附件授权",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.exam.papers",
+      "version": "1",
+      "domain": "exam",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "exam.papers.list",
+      "permission_key": "u:exam.papers.list",
+      "scope": "self_or_authorized_public",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "paper_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "scope_kind": {
+                  "type": "string"
+                },
+                "source_kind": {
+                  "type": "string"
+                },
+                "max_score": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "duration_seconds": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "evidence_state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "paper_id",
+                "version_id",
+                "title",
+                "scope_kind",
+                "source_kind",
+                "max_score",
+                "duration_seconds",
+                "evidence_state"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "不提供严格模考本场答疑",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.exam.attempt",
+      "version": "1",
+      "domain": "exam",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "exam.attempt.get",
+      "permission_key": "u:exam.attempt.get",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "attempt_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "paper_version_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "retry_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string"
+              },
+              "deadline_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "total_score": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              }
+            },
+            "required": [
+              "id",
+              "paper_version_id",
+              "kind",
+              "retry_index",
+              "state",
+              "deadline_at",
+              "total_score",
+              "revision"
+            ]
+          }
+        },
+        "required": [
+          "attempt"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "考试状态门控及成绩权限",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.exam.prepare.propose",
+      "version": "1",
+      "domain": "exam",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "exam.paper.create",
+      "permission_key": "u:exam.paper.create",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "profile_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "subject_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "paper_year": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "max_score": {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+              },
+              "duration_seconds": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              }
+            },
+            "required": [
+              "title"
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "仅私人卷准备，不自动开始严格考试",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.material.list",
+      "version": "1",
+      "domain": "material",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "material.library.list",
+      "permission_key": "u:material.library.list",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "version_id",
+                "title",
+                "kind",
+                "state"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "仅授权资料元数据",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.material.annotation.propose",
+      "version": "1",
+      "domain": "material",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "material.annotation.create",
+      "permission_key": "u:material.annotation.create",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "locator": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "start_offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "end_offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "anchor": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "body": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "locator"
+            ]
+          }
+        },
+        "required": [
+          "version_id",
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "仅本人版本批注",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.cloze.create.propose",
+      "version": "1",
+      "domain": "material",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "material.card.publish",
+      "permission_key": "u:material.card.publish",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "subject_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "blanks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "blank_key": {
+                      "type": "string"
+                    },
+                    "ordinal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "answers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "hint": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "blank_key",
+                    "ordinal",
+                    "answers"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "prompt",
+              "kind",
+              "blanks"
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "草稿确认后制卡",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.analytics.query",
+      "version": "1",
+      "domain": "analytics",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "analytics.query",
+      "permission_key": "u:analytics.query",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "metric_keys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "timezone": {
+                "type": "string"
+              },
+              "as_of": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "profile_id",
+              "metric_keys",
+              "from",
+              "to",
+              "timezone"
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "metric_key": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "snapshot_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "data_state": {
+                  "type": "string"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "numerator": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "denominator": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "as_of": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "metric_key",
+                "version",
+                "snapshot_id",
+                "data_state",
+                "value",
+                "numerator",
+                "denominator",
+                "unit",
+                "as_of"
+              ]
+            }
+          },
+          "generation": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "watermark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "generation",
+          "watermark"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "统一指标及水位",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.analytics.evidence",
+      "version": "1",
+      "domain": "analytics",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "analytics.drilldown",
+      "permission_key": "u:analytics.drilldown",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "domain": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "contribution": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "domain",
+                "id",
+                "revision",
+                "contribution"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "当前授权证据",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.report.create.propose",
+      "version": "1",
+      "domain": "analytics",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "analytics.report.create",
+      "permission_key": "u:analytics.report.create",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "snapshot_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "profile_id",
+              "kind",
+              "from",
+              "to",
+              "snapshot_ids"
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "快照草稿",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.rooms.list",
+      "version": "1",
+      "domain": "social",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "social.rooms.list",
+      "permission_key": "u:social.rooms.list",
+      "scope": "authorized",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "room_kind": {
+                  "type": "string"
+                },
+                "discoverability": {
+                  "type": "string"
+                },
+                "admission_mode": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "room_kind",
+                "discoverability",
+                "admission_mode",
+                "state"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "不泄露私密房存在",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.room.members",
+      "version": "1",
+      "domain": "social",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "social.room.members.list",
+      "permission_key": "u:social.room.members.list",
+      "scope": "authorized",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "room_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "account_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "nickname": {
+                  "type": "string"
+                },
+                "online_state": {
+                  "type": "string"
+                },
+                "learning_state": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "role": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "account_id",
+                "nickname",
+                "online_state",
+                "learning_state",
+                "role"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "最小字段；隐私中/待确认真实状态",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.post.propose",
+      "version": "1",
+      "domain": "content",
+      "audience": "user",
+      "kind": "proposal",
+      "operation_id": "content.publication.create",
+      "permission_key": "u:content.publication.create",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "material_version_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "object_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "仅创建草稿，公开发布另确认",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "user.wallet.summary",
+      "version": "1",
+      "domain": "commerce",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "commerce.wallet.get",
+      "permission_key": "u:commerce.wallet.get",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "scope_key": {
+                  "type": "string"
+                },
+                "available": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "reserved": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "scope_key",
+                "available",
+                "reserved"
+              ]
+            }
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "scopes",
+          "as_of"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "范围余额不等于外部可用",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.order.get",
+      "version": "1",
+      "domain": "commerce",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "commerce.order.get",
+      "permission_key": "u:commerce.order.get",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "order": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "order_no": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "payable_minor": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "paid_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fulfillment_state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "order_no",
+              "state",
+              "payable_minor",
+              "currency",
+              "paid_at",
+              "fulfillment_state"
+            ]
+          }
+        },
+        "required": [
+          "order"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "不付款或退款",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "user.preferences.get",
+      "version": "1",
+      "domain": "profile",
+      "audience": "user",
+      "kind": "read",
+      "operation_id": "profile.preferences.get",
+      "permission_key": "u:profile.preferences.get",
+      "scope": "self",
+      "risk": "bounded",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scope_kind": {
+            "type": "string"
+          },
+          "scope_key": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "scope_kind",
+          "scope_key"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "definition_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "schema_key": {
+                      "type": "string"
+                    },
+                    "schema_version": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    },
+                    "value": {
+                      "description": "未冻结占位，须按注册键及版本选择实际schema；对应写操作关闭"
+                    }
+                  },
+                  "required": [
+                    "schema_key",
+                    "schema_version",
+                    "value"
+                  ]
+                },
+                "effective_source": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "definition_id",
+                "value",
+                "effective_source",
+                "revision"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "BILL-D01_run_meter_no_double_charge",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "仅可读的偏好，不外发敏感信息",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "owner.metrics.query",
+      "version": "1",
+      "domain": "operations",
+      "audience": "owner",
+      "kind": "read",
+      "operation_id": "operations.analytics.summary",
+      "permission_key": "o:operations.analytics.summary",
+      "scope": "delegated",
+      "risk": "elevated",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "metric_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "metric_keys"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "metric_key": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "snapshot_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "data_state": {
+                  "type": "string"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "numerator": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "denominator": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "as_of": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "metric_key",
+                "version",
+                "snapshot_id",
+                "data_state",
+                "value",
+                "numerator",
+                "denominator",
+                "unit",
+                "as_of"
+              ]
+            }
+          },
+          "watermark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "watermark"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "owner_meter_only",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "脱敏聚合及水位",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "owner.capabilities.list",
+      "version": "1",
+      "domain": "operations",
+      "audience": "owner",
+      "kind": "read",
+      "operation_id": "operations.capabilities.list",
+      "permission_key": "o:operations.capabilities.list",
+      "scope": "delegated",
+      "risk": "elevated",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "capability_key": {
+                  "type": "string"
+                },
+                "domain_key": {
+                  "type": "string"
+                },
+                "readiness": {
+                  "type": "string"
+                },
+                "risk_level": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "capability_key",
+                "domain_key",
+                "readiness",
+                "risk_level"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "owner_meter_only",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "真实就绪状态",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "owner.config.list",
+      "version": "1",
+      "domain": "operations",
+      "audience": "owner",
+      "kind": "read",
+      "operation_id": "operations.config.list",
+      "permission_key": "o:operations.config.list",
+      "scope": "delegated",
+      "risk": "elevated",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "domain_key": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "config_key": {
+                  "type": "string"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "domain_key": {
+                  "type": "string"
+                },
+                "risk_level": {
+                  "type": "string"
+                },
+                "readiness": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "config_key",
+                "schema_version",
+                "domain_key",
+                "risk_level",
+                "readiness"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "owner_meter_only",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "脱敏定义，不含密钥",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "owner.jobs.list",
+      "version": "1",
+      "domain": "operations",
+      "audience": "owner",
+      "kind": "read",
+      "operation_id": "operations.jobs.list",
+      "permission_key": "o:operations.jobs.list",
+      "scope": "delegated",
+      "risk": "elevated",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "job_kind": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "attempts": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "run_after": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "job_kind",
+                "state",
+                "attempts",
+                "run_after"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "owner_meter_only",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "none_read_only",
+      "guard": "最小故障诊断",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY"
+      ]
+    },
+    {
+      "tool_key": "owner.policy.propose",
+      "version": "1",
+      "domain": "operations",
+      "audience": "owner",
+      "kind": "proposal",
+      "operation_id": "operations.config.draft",
+      "permission_key": "o:operations.config.draft",
+      "scope": "delegated",
+      "risk": "elevated",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope_key": {
+                "type": "string"
+              },
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "schema_key": {
+                    "type": "string"
+                  },
+                  "schema_version": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  },
+                  "value": {
+                    "description": "未冻结占位，须按注册键及版本选择实际schema；对应写操作关闭"
+                  }
+                },
+                "required": [
+                  "schema_key",
+                  "schema_version",
+                  "value"
+                ]
+              }
+            },
+            "required": [
+              "scope_key",
+              "value"
+            ]
+          }
+        },
+        "required": [
+          "definition_id",
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "owner_meter_only",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "仅注册配置草稿，禁止直接发布",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "owner.release.prepare.propose",
+      "version": "1",
+      "domain": "operations",
+      "audience": "owner",
+      "kind": "proposal",
+      "operation_id": "operations.release.create",
+      "permission_key": "o:operations.release.create",
+      "scope": "delegated",
+      "risk": "elevated",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "base_release_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "config_version_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "scope_key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "config_version_ids",
+              "scope_key"
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "owner_meter_only",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "仅草稿；专门审批/MFA",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    },
+    {
+      "tool_key": "owner.studio.propose",
+      "version": "1",
+      "domain": "operations",
+      "audience": "owner",
+      "kind": "proposal",
+      "operation_id": "operations.studio.draft",
+      "permission_key": "o:operations.studio.draft",
+      "scope": "delegated",
+      "risk": "elevated",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "instances": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "component_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "instance_key": {
+                      "type": "string"
+                    },
+                    "slot_key": {
+                      "type": "string"
+                    },
+                    "ordinal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "props": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "schema_key": {
+                          "type": "string"
+                        },
+                        "schema_version": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9][0-9]*)$"
+                        },
+                        "value": {
+                          "description": "未冻结占位，须按注册键及版本选择实际schema；对应写操作关闭"
+                        }
+                      },
+                      "required": [
+                        "schema_key",
+                        "schema_version",
+                        "value"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "component_id",
+                    "instance_key",
+                    "slot_key",
+                    "ordinal",
+                    "props"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "instances"
+            ]
+          }
+        },
+        "required": [
+          "page_id",
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string"
+          },
+          "state": {
+            "const": "ready"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "state",
+          "expires_at"
+        ]
+      },
+      "context": "explicit_current_grant",
+      "egress": "deny_by_default",
+      "meter_policy": "owner_meter_only",
+      "timeout": null,
+      "max_rows": null,
+      "max_calls": null,
+      "confirmation": "versioned_hash_ui_confirmation",
+      "guard": "仅已注册组件、合成预览",
+      "readiness": "proposed-disabled",
+      "errors": [
+        "PERMISSION_DENIED",
+        "RESOURCE_NOT_FOUND",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "REVISION_CONFLICT",
+        "PROPOSAL_STALE"
+      ]
+    }
+  ]
+}

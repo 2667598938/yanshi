@@ -165,3 +165,6 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 
 ## v2.7.2 F3 P0合同深化（候选）
 统一76事件候选信封，修复注册意图ticket、登录请求互斥、退款quote定位及Owner实时票据；四项离线命令具体Schema，仍关闭未验证能力。累计258 HTTP候选（含1渠道占位），28内部候选；新增16 P0验收not_run。[91 P0绑定合同](spec/91-f3-p0-binding-contracts.md)。所有真实业务、认证/商业阻断保留。
+
+## v2.7.3 F3配置与工具注册候选
+新增44项配置注册、18组权益结构、39个AI工具候选，20项验收not_run。无批准默认值，全部候选禁用/待验证。F0、商业及通用Registered未决保持。 [92配置](spec/92-f3-owner-config-registry.md) · [93工具](spec/93-f3-ai-tool-contracts.md) · [94验收](spec/94-f3-config-tool-gates.md)。
