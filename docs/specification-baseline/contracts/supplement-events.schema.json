@@ -1,0 +1,1000 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Supplemental candidate event payloads",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ProfileTagCreate"
+    },
+    {
+      "$ref": "#/$defs/ReviewBookCreate"
+    },
+    {
+      "$ref": "#/$defs/ReviewBookItemAdd"
+    },
+    {
+      "$ref": "#/$defs/ExamCombinationCreate"
+    },
+    {
+      "$ref": "#/$defs/ExamCombinationItemAdd"
+    },
+    {
+      "$ref": "#/$defs/MaterialReading_positionSet"
+    },
+    {
+      "$ref": "#/$defs/MaterialFavoriteAdd"
+    },
+    {
+      "$ref": "#/$defs/MaterialDeckCreate"
+    },
+    {
+      "$ref": "#/$defs/MaterialDeckItemAdd"
+    },
+    {
+      "$ref": "#/$defs/AnalyticsDiagnosticDismiss"
+    },
+    {
+      "$ref": "#/$defs/SocialMatchDisable"
+    },
+    {
+      "$ref": "#/$defs/SocialRoomTransferRequest"
+    },
+    {
+      "$ref": "#/$defs/SocialRoomTransferAccept"
+    },
+    {
+      "$ref": "#/$defs/SocialMessageRead"
+    },
+    {
+      "$ref": "#/$defs/SocialRoomGoalCreate"
+    },
+    {
+      "$ref": "#/$defs/IncentivePersonal_rewardCreate"
+    }
+  ],
+  "$defs": {
+    "ProfileTagCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ProfileTagCreate"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "profile"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ReviewBookCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ReviewBookCreate"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "review"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ReviewBookItemAdd": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ReviewBookItemAdd"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "review"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ExamCombinationCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ExamCombinationCreate"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "exam"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ExamCombinationItemAdd": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ExamCombinationItemAdd"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "exam"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "MaterialReading_positionSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "MaterialReading_positionSet"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "material"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "MaterialFavoriteAdd": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "MaterialFavoriteAdd"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "material"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "MaterialDeckCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "MaterialDeckCreate"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "material"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "MaterialDeckItemAdd": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "MaterialDeckItemAdd"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "material"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "AnalyticsDiagnosticDismiss": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "AnalyticsDiagnosticDismiss"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "analytics"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "SocialMatchDisable": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "SocialMatchDisable"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "social"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "SocialRoomTransferRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "SocialRoomTransferRequest"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "social"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "SocialRoomTransferAccept": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "SocialRoomTransferAccept"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "social"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "SocialMessageRead": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "SocialMessageRead"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "social"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "SocialRoomGoalCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "SocialRoomGoalCreate"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "social"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "IncentivePersonal_rewardCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "IncentivePersonal_rewardCreate"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "incentive"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entity_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "entity_id",
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    }
+  }
+}

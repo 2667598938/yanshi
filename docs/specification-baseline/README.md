@@ -156,3 +156,9 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 - [spec/87-f3-contract-gaps.md](spec/87-f3-contract-gaps.md)
 - [spec/88-f3-f2-traceability-gates.md](spec/88-f3-f2-traceability-gates.md)
 - [OpenAPI与事件/实时合同目录](contracts/)
+
+## v2.7.1 F3第二轮深化（候选）
+新增45个HTTP操作候选、12个内部合同候选；原53个未关联实体均完成候选定位。新增228条字段及参数来源映射、16个最小事件候选。全量逐字段、事件消费者、未决参数及真实验收仍未关闭。
+- [89 补充接口与内部合同](spec/89-f3-supplement-operations.md)
+- [90 字段来源与53项差距处置](spec/90-f3-field-trace-supplement.md)
+- [补充OpenAPI](contracts/openapi-f3-supplement.json)
