@@ -1,5 +1,5 @@
 # R0-13 梦校墙、时间节点、习惯与复试调剂辅助
-状态 Proposed；依CAT/PLAN/FOCUS/STAT/EXM/SOC/AI已批准原则；全部not_run。
+状态：R0-13产品原则 Approved；派生工程细则 Proposed；依CAT/PLAN/FOCUS/STAT/EXM/SOC/AI已批准原则；全部not_run。
 ## 旧证据与边界
 DreamWallView.vue:22–24 exam_date回退固定2027-12-25，52–61上传school附件并appendAlbum，需核实私人/目录分离，91已有减少动效检查；TimeNodesView.vue:47应用模板、59/63自建日期、157重复跳过设计值得保留；quotes.js:53–56固定前端按日期轮换，Owner不能配置；RetestView.vue:75–92按year|subject及一/二刷计算平均差，不能支持任意尝试与可比性；AdmissionView.vue:176–178固定5:5模拟（独立计算器另有权重输入），121–142本地调剂志愿/锁定，不能冒充官方状态。以上静态审查。
 ## 梦校与目标展示
@@ -17,3 +17,6 @@ Owner内容库管理原创/授权句子、来源/作者（未知不乱署名）�
 - AI可查询已授权档案与来源、解释公式、生成复试计划/材料清单/模拟问答，用户确认后走工具，按BILL-D01；不得伪造招生公告、面试评价、官方申请及录取结果；无外部数据许可不外发私人材料。
 ## 候选实体/接口
 vision_boards/albums, milestone_definitions/instances/versions, motivation_content/versions, habits/occurrences/check_events, admission_profiles/rule_versions/scenarios, transfer_watchlist/notes；GET /milestones/summary、POST /milestone-templates/preview/confirm、/habits/{id}/check、/admission/scenarios/calculate、/transfer-watchlist；身份、revision、来源、幂等及数据权利。物理ERD/OpenAPI未冻结。
+
+## v2.3 首页校园轮播补充
+HOME-D09（Approved）：保留首页校园风景轮播，不得因重构、行动优先布局或梦校墙而删除。注册稳定组件home.campus_carousel，默认可见、免费，不受会员资格限制；允许用户主动收起/暂停/手动切换，Owner可调整已注册槽位、图源、比例、顺序及间隔，但不得永久取消核心能力。候选图源优先当前档案明确选定的私人授权相册、已核验公共院校相册、标明通用的授权校园素材、真实缺图空态；未知目标不虚构院校。私人图片不进入公共目录及Owner预览。减少动效、离页停止、键盘焦点/悬停暂停、显式播放停止、替代文本、移动端手动切换，图片失效回退不阻塞任务/AI/计时。与梦校墙共用授权素材引用及权威节点，不另建目标/倒计时事实。参考W3C https://www.w3.org/WAI/tutorials/carousels/ 。旧SchoolHero.vue:50–88、165–173有相册轮播、手动索引、减少动效；HomeView.vue:191–194可收起，但compact下手动控件需验收，SchoolHero.vue:69固定日期回退不继承。

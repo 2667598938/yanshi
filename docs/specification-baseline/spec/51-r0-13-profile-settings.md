@@ -1,5 +1,5 @@
 # R0-13 个人中心、偏好、数据权利
-状态 Proposed；Yanshi（研时），非Yanxu；依AUTH、ONB、HOME、SOC、STAT、COM已批准原则。2026-12-01。全部not_run。
+状态：R0-13产品原则 Approved；派生工程细则 Proposed；Yanshi（研时），非Yanxu；依AUTH、ONB、HOME、SOC、STAT、COM已批准原则。2026-12-01。全部not_run。
 ## 旧源码审查
 远程9a47fc1业务快照：MeView.vue:21–36在客户端独立计算周时长/最佳日及今日完成；SettingsCategoryView.vue:37五大类别，93恢复预览，309–330清缓存/云删除同流程但已有保留未同步记录思路，659–663云删除复选框；LearningSettingsView.vue:9/19–20表单与四计时参数；stores/learningSettings.js:4–18固定专业方向默认及有限枚举，30–45账号作用域/本地事务outbox值得保留；models/account.py:34–45目标学校、空考试日期系统回退、通知布尔与隐私别名混存。backup.js:4–20本地科目、会话、任务、错题、图及v5/ownerId；restore.js:5–25固定表及字段允许表、校验账号和数量，45–80事务恢复与overwrite；旧备份范围不等于全系统数据。静态审查，不证明运行错误。
 ## 个人工作台

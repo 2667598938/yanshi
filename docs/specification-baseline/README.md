@@ -1,6 +1,6 @@
-# 研时 Yanshi — Specification Baseline v2.2
+# 研时 Yanshi — Specification Baseline v2.3
 
-状态：部分批准（R0-01 八项、R0-02 七项及新增 OWN-D01、AUTH-D09 Approved；HOME-D01–08 Approved（累计25项）；CAT-D01–10 Approved（累计35项，09–10按补充修订）；R0-05 PLAN-D01–09 Approved（累计44项）；R0-06 FOCUS-D01–10 Approved（累计54项）；R0-07 Approved（累计64项）；R0-08及BILL-D01 Approved（累计75项）；R0-09 Approved（累计85项）；R0-10 Approved（累计97项）；R0-11及SOC-D13/MEM-D01 Approved（累计111项）；R0-12及MEM-D02/03 Approved（累计127项）；R0-13 Proposed；其余未批准条款仍为 Proposed）；2026-12-01。旧代码快照：yanshi-main-4aaa00e(1).zip / yanshi-4aaa00e。本文档仓库不是产品代码，不修改旧业务代码；本目录为规范快照。除明确标注的旧项目证据外，全部 SHALL/MUST 表述都是新项目目标规范，不代表现状已实现或已验收。
+状态：部分批准（R0-01 八项、R0-02 七项及新增 OWN-D01、AUTH-D09 Approved；HOME-D01–08 Approved（累计25项）；CAT-D01–10 Approved（累计35项，09–10按补充修订）；R0-05 PLAN-D01–09 Approved（累计44项）；R0-06 FOCUS-D01–10 Approved（累计54项）；R0-07 Approved（累计64项）；R0-08及BILL-D01 Approved（累计75项）；R0-09 Approved（累计85项）；R0-10 Approved（累计97项）；R0-11及SOC-D13/MEM-D01 Approved（累计111项）；R0-12及MEM-D02/03 Approved（累计127项）；R0-13及HOME-D09 Approved（累计140项）；R0-14 Proposed；其余未批准条款仍为 Proposed）；2026-12-01。旧代码快照：yanshi-main-4aaa00e(1).zip / yanshi-4aaa00e。本文档仓库不是产品代码，不修改旧业务代码；本目录为规范快照。除明确标注的旧项目证据外，全部 SHALL/MUST 表述都是新项目目标规范，不代表现状已实现或已验收。
 
 ## 产品宪章
 研时是 AI 原生的考研备考操作系统：学习者通过目标—计划—执行—记录—评估—调整闭环管理备考；AI 是可独立调用又嵌入每个领域的受控能力；Owner 是运营、商业、AI、内容、体验和运行治理的控制中心。不得把产品做成番茄钟+聊天页面+CRUD 后台的拼盘。默认考研优先，复试调剂延伸，不替用户做录取承诺。
@@ -105,3 +105,10 @@ R0-12十四项及MEM-D02/03明确批准，累计127项；R0-13十二项Proposed�
 - [51 个人中心、偏好及数据权利](spec/51-r0-13-profile-settings.md)
 - [52 梦校、时间节点、习惯及复试调剂](spec/52-r0-13-study-utilities.md)
 - [53 用户端、Owner、决策及验收](spec/53-r0-13-ux-governance.md)
+
+## v2.3 R0-14 Owner全局控制中心与安全治理
+R0-13十二项及HOME-D09批准，累计140项；R0-14十四项Proposed。首页校园轮播保留。新增72项候选验收全部not_run；仅规范，无业务代码修改。
+- [54 Owner统一工作台与能力矩阵](spec/54-r0-14-owner-workspaces.md)
+- [55 配置控制平面与Product Studio](spec/55-r0-14-control-plane.md)
+- [56 权限、客服、安全与运行治理](spec/56-r0-14-security-ops.md)
+- [57 交互、决策与验收](spec/57-r0-14-governance-acceptance.md)

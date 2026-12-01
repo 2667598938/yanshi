@@ -1,0 +1,15 @@
+# R0-14 配置控制平面与Product Studio
+状态 Proposed；复用06、17、39–42、47–50，不另造权威源。HOME-D09 Approved。
+## 配置目录与有效策略
+分类：启动/基础设施（部署或受控secret管理）、领域政策（已注册业务参数）、体验manifest（已注册组件）、安全不变量（代码与测试，不可关闭）。config_definition含key、schema/version、type/unit、bounds、domain、risk、dependency、allowed_scopes、merge/conflict_policy、default、secret_ref_only、validation_refs、effective_mode、readiness；config_revision为不可变内容hash；release_bundle记录依赖版本、基线、审批、发布时间及环境。一个key只有一个权威编辑源。Owner可热配注册/邮件短信策略、模板、房间、环境素材、等级权益、范围额度、价格、模型、工具、活动、通知及可用布局；新算法、协议、组件、数据库迁移仍需开发。secret只存引用，不进公开manifest或AI。
+有效规则优先：硬安全/权限/真实可用能力→紧急停用→领域合同/已接受run/已付承诺→确定性分群政策→全局→默认。体验层仅允许白名单用户个性化覆盖，隐私/无障碍不被营销锁定；不得用统一覆盖逻辑替代钱包、会员、授权的领域计算。显示desired/effective/source/version/reason/readiness；未知安全决策拒绝，新付费功能未就绪不可售。
+## 发布事务与跨域协调
+draft→validating→ready→approved→scheduled/publishing→published/superseded；failed可重试但须重新验证基线，rollback为新版本，非改旧记录。草稿expected_revision；差异含字段、依赖、作用范围、影响人数（估计/精确区分）、成本/权限/已售影响、设备状态预览。审批绑定canonical hash/actor/scope/version/expiry，修改使旧批准失效；发布时重验权限、依赖及并发基线，定时任务不能覆盖后续变更。单领域事务提交指针、审计及outbox；同数据库可原子激活兼容集合。跨服务/领域不能假设分布式原子事务：先prepare不可见版本、就绪检查，再由统一release manifest激活依赖集合；若某领域尚未生效则依赖门控拒绝受影响新动作/保留安全旧路径，禁止活动横幅先宣称生效。失败按预案停止新增与补偿，已发生事实和已接受报价不回滚。示例免费AI活动依赖39运行时、48费率/预算、50活动及17首页槽；先验收预算和有效政策，再展示，不用Studio改变价格。公开客户端仅取得适用结果，服务端每次关键动作核验有效版本。
+灰度按稳定hash(subject_id,experiment_id)及合法分群；访客稳定匿名标识不与私人画像绑定；重登不任意换组，分组规则变更新版本；先合成预览再小范围真实发布。审批与实验禁止用敏感画像作未经授权差别待遇；付费条款、风险不变量一致。传播候选健康在线客户端P95≤5s，分母、离线、版本不兼容及失败单列；未测不承诺。紧急安全停用服务端拒绝新动作，缓存不得恢复权限；普通视觉切换保留草稿/计时/AI流。回滚校验现有schema和依赖，不回滚账本、支付、学习、删除墓碑或已售权益。运行中配置按各域快照。
+## Studio工作区
+沿用17 O14a–j：左页面树/组件与搜索，中同一用户端渲染器画布（非复制截图），右属性、条件、绑定、版本，顶栏设备/身份/分群/草稿/线上对比/预检。已注册页面逐步接入，页面状态标未接入/可编辑/只读；不声称全站任意无代码。page_registry声明必达路径、保护组件、槽位和响应式限制；component_registry声明版本、props schema、可绑定数据投影、允许动作、依赖能力、空/错/加载状态、无障碍要求。manifest引用已部署组件和安全素材；禁止自填JS/HTML/CSS/SQL、任意外链/脚本SVG、任意支付动作、开放重定向。拖拽及键盘移动、草稿撤销重做、PC/平板/手机预览；配置导入只接受同schema安全结构，版本不兼容明确失败。素材授权/类型/大小/hash/alt/引用/失效检查，删除前查引用；替换不自动改变私人相册。
+预览沙箱合成账号、模拟普通/基础会员/其他等级/访客、低余额/本地专用与通用、未设置目标、隐私成员、满房、支付故障、模型不可用、运行计时、离线等。写动作仅模拟回执，不访问真实用户库，不发真实付款、AI、邮件/短信、通知；联调环境单独账号和预算。不得提供“登录为任意用户”。高风险发布真实测试与合成预览分开，预览通过不等于运行验收。
+## 首页校园轮播
+HOME-D09（Approved）：保留首页校园风景轮播，不得因重构、行动优先布局或梦校墙而删除。注册稳定组件home.campus_carousel，默认可见、免费，不受会员资格限制；允许用户主动收起/暂停/手动切换，Owner可调整已注册槽位、图源、比例、顺序及间隔，但不得永久取消核心能力。候选图源优先当前档案明确选定的私人授权相册、已核验公共院校相册、标明通用的授权校园素材、真实缺图空态；未知目标不虚构院校。私人图片不进入公共目录及Owner预览。减少动效、离页停止、键盘焦点/悬停暂停、显式播放停止、替代文本、移动端手动切换，图片失效回退不阻塞任务/AI/计时。与梦校墙共用授权素材引用及权威节点，不另建目标/倒计时事实。参考W3C https://www.w3.org/WAI/tutorials/carousels/ 。旧SchoolHero.vue:50–88、165–173有相册轮播、手动索引、减少动效；HomeView.vue:191–194可收起，但compact下手动控件需验收，SchoolHero.vue:69固定日期回退不继承。
+## 发布接口候选
+/config/definitions、/config/effective、/releases/drafts、/validate、/preview、/approve、/publish、/rollback、/releases/{id}/activation-status；/studio/pages、/components、/preview-sessions、/assets。actor/expected_revision/idempotency/scope/hash；事务回执、状态查询、冲突diff及审计；物理ERD/OpenAPI待R0-15后核定。
