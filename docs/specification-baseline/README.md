@@ -1,4 +1,4 @@
-# 研时 Yanshi — Specification Baseline v2.5
+# 研时 Yanshi — Specification Baseline v2.6
 
 状态：部分批准（R0-01 八项、R0-02 七项及新增 OWN-D01、AUTH-D09 Approved；HOME-D01–08 Approved（累计25项）；CAT-D01–10 Approved（累计35项，09–10按补充修订）；R0-05 PLAN-D01–09 Approved（累计44项）；R0-06 FOCUS-D01–10 Approved（累计54项）；R0-07 Approved（累计64项）；R0-08及BILL-D01 Approved（累计75项）；R0-09 Approved（累计85项）；R0-10 Approved（累计97项）；R0-11及SOC-D13/MEM-D01 Approved（累计111项）；R0-12及MEM-D02/03 Approved（累计127项）；R0-13及HOME-D09 Approved（累计140项）；R0-14 OWN-D02–15 Approved（累计154项）；R0-15审计完成首轮、工程合同未冻结；其余未批准条款仍为 Proposed）；2026-12-01。旧代码快照：yanshi-main-4aaa00e(1).zip / yanshi-4aaa00e。本文档仓库不是产品代码，不修改旧业务代码；本目录为规范快照。除明确标注的旧项目证据外，全部 SHALL/MUST 表述都是新项目目标规范，不代表现状已实现或已验收。
 
@@ -129,3 +129,16 @@ R0-13十二项及HOME-D09批准，累计140项；R0-14十四项Proposed。首页
 - [66 F1业务命令及事件字典](spec/66-f1-command-event-catalog.md)
 - [67 F1安全不变量及跨域协议](spec/67-f1-invariants-protocols.md)
 - [68 F1冲突收口、准入及验收](spec/68-f1-gate-review.md)
+
+## v2.6 F2数据合同
+输入75240dc66203b3d28b6ca7cf7924fa71deaddd81；ENG-D01–06工程方向已批准，覆盖15项ADR方向；154项产品决策不变。294个候选逻辑表、2850个展开字段、609条显式FK候选，46项新增验收not_run。F0及参数阻断保持，无业务代码/DDL/迁移脚本。69–78为候选设计，不是最终数据库。
+- [69 数据模型总体及全关系索引](spec/69-f2-erd-overview.md)
+- [身份、档案及招生目录字段字典](spec/70-f2-identity-profile-catalog.md)
+- [计划、专注、错题、考试及资料字段字典](spec/71-f2-learning-exam-material.md)
+- [AI运行、上下文、统计及报告字段字典](spec/72-f2-ai-analytics.md)
+- [共学、社区、星光、习惯及内容字段字典](spec/73-f2-social-incentive-content.md)
+- [会员、范围化Token、活动及支付字段字典](spec/74-f2-commerce-wallet-payment.md)
+- [Owner控制面、附件、通知、同步及审计字段字典](spec/75-f2-control-infrastructure.md)
+- [76 约束、事务及索引](spec/76-f2-transactions-constraints.md)
+- [77 旧数据迁移设计](spec/77-f2-migration-design.md)
+- [78 静态复核及准入](spec/78-f2-review-gates.md)
