@@ -1,4 +1,4 @@
-# 研时 Yanshi — Specification Baseline v2.6
+# 研时 Yanshi — Specification Baseline v2.7
 
 状态：部分批准（R0-01 八项、R0-02 七项及新增 OWN-D01、AUTH-D09 Approved；HOME-D01–08 Approved（累计25项）；CAT-D01–10 Approved（累计35项，09–10按补充修订）；R0-05 PLAN-D01–09 Approved（累计44项）；R0-06 FOCUS-D01–10 Approved（累计54项）；R0-07 Approved（累计64项）；R0-08及BILL-D01 Approved（累计75项）；R0-09 Approved（累计85项）；R0-10 Approved（累计97项）；R0-11及SOC-D13/MEM-D01 Approved（累计111项）；R0-12及MEM-D02/03 Approved（累计127项）；R0-13及HOME-D09 Approved（累计140项）；R0-14 OWN-D02–15 Approved（累计154项）；R0-15审计完成首轮、工程合同未冻结；其余未批准条款仍为 Proposed）；2026-12-01。旧代码快照：yanshi-main-4aaa00e(1).zip / yanshi-4aaa00e。本文档仓库不是产品代码，不修改旧业务代码；本目录为规范快照。除明确标注的旧项目证据外，全部 SHALL/MUST 表述都是新项目目标规范，不代表现状已实现或已验收。
 
@@ -142,3 +142,17 @@ R0-13十二项及HOME-D09批准，累计140项；R0-14十四项Proposed。首页
 - [76 约束、事务及索引](spec/76-f2-transactions-constraints.md)
 - [77 旧数据迁移设计](spec/77-f2-migration-design.md)
 - [78 静态复核及准入](spec/78-f2-review-gates.md)
+
+## v2.7 F3 API候选
+ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十份规范及8份机器可读合同；212个HTTP操作（含1渠道阻断占位）、16内部条目、56/56 F1命令映射、60事件候选、295实体逐项追踪（53未直接关联）、46新增候选验收not_run。F0及未决参数阻断保持，不开发业务代码/DDL/实际迁移。
+- [spec/79-f3-api-contract-overview.md](spec/79-f3-api-contract-overview.md)
+- [spec/80-f3-operation-register.md](spec/80-f3-operation-register.md)
+- [spec/81-f3-permission-matrix.md](spec/81-f3-permission-matrix.md)
+- [spec/82-f3-error-catalog.md](spec/82-f3-error-catalog.md)
+- [spec/83-f3-idempotency-transactions.md](spec/83-f3-idempotency-transactions.md)
+- [spec/84-f3-events.md](spec/84-f3-events.md)
+- [spec/85-f3-offline-sync.md](spec/85-f3-offline-sync.md)
+- [spec/86-f3-realtime.md](spec/86-f3-realtime.md)
+- [spec/87-f3-contract-gaps.md](spec/87-f3-contract-gaps.md)
+- [spec/88-f3-f2-traceability-gates.md](spec/88-f3-f2-traceability-gates.md)
+- [OpenAPI与事件/实时合同目录](contracts/)
