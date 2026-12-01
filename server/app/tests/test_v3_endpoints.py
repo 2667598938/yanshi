@@ -1,6 +1,11 @@
 """v3 端点：CRUD、鉴权隔离、校验、兑换、请假限额、打卡幂等、结转、总览。"""
 
 from datetime import datetime, timedelta, timezone
+import json
+
+from sqlalchemy import select
+
+from app.models import LearningRecord
 
 from app.tests.test_attachment import register_friend
 from app.tests.test_group_v1 import headers, push
@@ -311,13 +316,17 @@ def test_rollover_moves_today_tasks(client):
     task = {
         "id": "task-roll", "type": "task", "title": "做数学卷",
         "subjectId": "math", "dueDate": today(), "estimatedMin": 60,
-        "acceptCriteria": "", "done": 0,
+        "acceptCriteria": "", "done": 0, "dayPeriod": "afternoon",
     }
     done_task = dict(task, id="task-done", title="已完成", done=1)
     other = dict(task, id="task-tomorrow", title="明天的", dueDate="2999-01-01")
     push(client, me, [task, done_task, other])
     result = client.post(f"{BASE}/tasks/rollover", headers=me).json()["data"]
     assert result["moved"] == 1 and result["task_ids"] == ["task-roll"]
+    with client.app.state.session_factory() as db:
+        task_body = json.loads(db.scalar(select(LearningRecord.body).where(LearningRecord.id == "task-roll")))
+    assert task_body["dayPeriod"] == "afternoon"
+    assert task_body["dueDate"] == result["to"]
     assert client.get(f"{BASE}/overview", headers=me).json()["data"]["tasks_total"] == 1
     again = client.post(f"{BASE}/tasks/rollover", headers=me).json()["data"]
     assert again["moved"] == 0

@@ -2,7 +2,7 @@
 from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
-Scene = Literal['general', 'kaoyan', 'essay', 'plan', 'review']
+Scene = Literal['general', 'kaoyan', 'essay', 'plan', 'review', 'interview']
 Provider = Literal['deepseek', 'moonshot', 'zhipu', 'siliconflow', 'openai', 'custom',
                   'claude', 'gemini', 'qwen', 'doubao']
 
@@ -17,6 +17,17 @@ class ChatInput(BaseModel):
     use_tools: bool = False
     use_search: bool = False
     context: Optional[dict] = None      # 复盘等场景附带的本地统计数据
+
+
+class MistakeExtractInput(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    image_key: str = Field(min_length=1, max_length=200)
+
+
+class MistakeExtraction(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    content: str = Field(min_length=1, max_length=4000)
+    reason: Literal['calc', 'concept', 'review', 'method', 'careless', 'other'] = 'other'
 
 
 class ConversationCreate(BaseModel):

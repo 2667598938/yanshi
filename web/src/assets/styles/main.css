@@ -100,6 +100,23 @@ button {
   padding-bottom: 34px;
 }
 
+@media (max-width: 959px) {
+  .app-main:not(.no-tab) { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 22px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-main > .page, .workspace-section .page {
+    animation: page-arrive .24s cubic-bezier(.22, 1, .36, 1) both;
+  }
+  @keyframes page-arrive {
+    from { opacity: .72; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled) { box-shadow: 0 8px 22px rgba(79, 70, 229, .26); }
+  }
+}
+
 /* ---------- 页面骨架 ---------- */
 /* 开场与已预载页面交叉淡化；覆盖层结束后恢复正常文档布局。 */
 html.brand-opening-active #app { opacity: 0; transition: opacity var(--brand-crossfade-ms,700ms) ease; }

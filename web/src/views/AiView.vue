@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import {
   Sparkles, MessageCircle, Send, Plus, History, Sigma, Cpu,
   PenLine, CalendarClock, RotateCcw, Settings2, Crown, ChevronRight, Square, ArrowDown,
-  Copy, RefreshCw, X, Moon, Sun, Monitor, ArrowLeft, Play,
+  Copy, RefreshCw, X, Moon, Sun, Monitor, ArrowLeft, Play, GraduationCap,
 } from 'lucide-vue-next'
 import { aiApi, attachmentApi } from '../api'
 import { renderMarkdown } from '../utils/markdown'
@@ -50,8 +50,9 @@ const scenes = ref([
   { key: 'essay', label: '作文批改', icon: PenLine },
   { key: 'plan', label: '计划生成', icon: CalendarClock },
   { key: 'review', label: '学习复盘', icon: RotateCcw },
+  { key: 'interview', label: '复试模拟面试', icon: GraduationCap },
 ])
-const scene = ref('kaoyan')
+const scene = ref(router.currentRoute?.value?.query?.scene === 'interview' ? 'interview' : 'kaoyan')
 const conversationId = ref(null)
 const conversationTitle = ref('')
 const messages = ref([])
@@ -287,6 +288,7 @@ const welcome = computed(
     essay: '把英语作文贴进来，我从语法、结构、得分点给你批改。',
     plan: '告诉我你的目标和剩余时间，帮你排复习计划。',
     review: '说说今天学了什么，帮你复盘效率和问题。',
+    interview: '选择中文或英文，告诉我报考专业，逐轮练习问答。',
   }[scene.value] || '')
 )
 
@@ -297,6 +299,7 @@ const suggestions = computed(() => ({
   essay: ['帮我批改一篇英语大作文', '作文开头怎么写更稳？'],
   plan: ['我 10 月才开始复习，帮我排个计划', '帮我安排这周的 408 复习'],
   review: ['帮我复盘今天的学习', '最近效率下降，帮我找原因'],
+  interview: ['用中文开始复试模拟，请先问我报考专业', '用英文开始复试模拟，从自我介绍开始'],
 }[scene.value] || []))
 
 const composerEl = ref(null)
@@ -380,7 +383,7 @@ async function loadConfig() {
     if (Array.isArray(sc) && sc.length) {
       const iconMap = {
         general: MessageCircle, kaoyan: Cpu, essay: PenLine,
-        plan: CalendarClock, review: RotateCcw,
+        plan: CalendarClock, review: RotateCcw, interview: GraduationCap,
       }
       scenes.value = sc.map((x) => ({ ...x, icon: iconMap[x.key] || Sparkles }))
     }

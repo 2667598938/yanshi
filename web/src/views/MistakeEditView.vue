@@ -5,6 +5,7 @@ import {
   ChevronLeft, Check, X, NotebookPen,
 } from 'lucide-vue-next'
 import BlobImage from '../components/BlobImage.vue'
+import MistakeImageCapture from '../components/MistakeImageCapture.vue'
 import { useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { errorTypeApi } from '../api'
@@ -113,6 +114,11 @@ function removeAnswerImg(i) {
   answerImages.value.splice(i, 1)
 }
 
+function applyExtraction(extraction) {
+  fContent.value = extraction.content
+  fReason.value = extraction.reason
+}
+
 async function save() {
   if (saving.value) return
   // P2：纯文字记录，不再支持上传新图片；题干必填。
@@ -163,7 +169,7 @@ async function save() {
     </div>
   </div>
 
-  <div class="page"><p class="field-hint">纯文字记录，不再支持上传新图片；此前已上传的图片仍可查看。<router-link to="/disclaimer">查看免责声明</router-link>；隐私模式可停止小组查看。</p>
+  <div class="page"><p class="field-hint">错题以纯文字记录。AI 截图识别需启用支持图片的模型，此前已上传的图片仍可查看。<router-link to="/disclaimer">查看免责声明</router-link>；隐私模式可停止小组查看。</p>
     <div class="card">
       <div class="f-label">所属科目</div>
       <div class="pill-row">
@@ -240,6 +246,7 @@ async function save() {
     </div>
 
     <div class="card mk-main-card">
+      <MistakeImageCapture :replacing="!!fContent.trim()" @apply="applyExtraction" />
       <div class="f-label">题干摘要 / 笔记</div>
       <textarea
         v-model="fContent"

@@ -50,7 +50,7 @@ const quickGroups = [
     title: '账号与系统',
     caption: '资料、共享与本地数据管理',
     items: [
-      { to: '/me/account', name: '账号与会员', desc: '资料 · VIP · AI 设置', icon: UserRound, tone: 'blue' },
+      { to: '/me/account', name: '账号与会员', desc: '账号安全 · 登录 · VIP · AI 设置', icon: UserRound, tone: 'blue' },
       { to: '/me/group', name: '一起学', desc: '房间 · 共享 · 隐私', icon: Users, tone: 'green' },
       { to: '/me/data', name: '数据与关于', desc: '同步 · 备份 · 退出', icon: Database, tone: 'slate' },
     ],

@@ -17,6 +17,21 @@ def save_key(client, headers, images=False, tools=False):
     assert result.status_code == 200, result.text
 
 
+def test_mistake_capture_uses_only_the_owned_screenshot(client, friend, monkeypatch):
+    save_key(client, friend, images=True)
+    key = upload(client, '/api/v1/attachments/image', friend, 'ai').json()['data']['key']
+    async def call(base, key, model, messages, max_tokens):
+        assert [m['role'] for m in messages] == ['system', 'user']
+        assert messages[1]['content'][1]['image_url']['url'].startswith('data:image/jpeg;base64,')
+        return {'content': '```json\n{"content":"求不定积分","reason":"method"}\n```'}
+    monkeypatch.setattr('app.services.ai.call_openai', call)
+    result = client.post('/api/v1/ai/mistake-extract', headers=friend, json={'image_key': key})
+    assert result.status_code == 200, result.text
+    assert result.json()['data'] == {'content': '求不定积分', 'reason': 'method'}
+    assert not client.get('/api/v1/ai/conversations', headers=friend).json()['data']
+    assert client.get('/api/v1/ai/usage', headers=friend).json()['data']['requests'] == 1
+
+
 def test_image_payload_history_and_cross_account_denied(client, friend, monkeypatch):
     save_key(client, friend, images=True)
     key = upload(client, '/api/v1/attachments/image', friend, 'ai').json()['data']['key']

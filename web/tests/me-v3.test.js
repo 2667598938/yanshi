@@ -265,7 +265,7 @@ describe('复试与调剂工作台', () => {
     expect(wrapper.text()).toContain('复试模拟面试官')
     expect(wrapper.text()).toContain('本页不直接面试')
     expect(wrapper.text()).toContain('模拟在 AI 助教里进行')
-    expect(wrapper.find('a[href="/ai"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/ai?scene=interview"]').exists()).toBe(true)
     wrapper.unmount()
   })
 })

@@ -14,6 +14,7 @@ import { useClockStore } from '../stores/clock'
 import { useProfileStore } from '../stores/profile'
 import { useToast } from '../composables/useToast'
 import { fmtClock, diffDayKeys } from '../utils/date'
+import { syncNow, waitForSync } from '../sync/engine'
 const router=useRouter(),timer=useTimerStore(),tasks=useTasksStore(),mistakes=useMistakesStore(),app=useAppStore(),auth=useAuthStore(),clock=useClockStore(),profile=useProfileStore()
 const {toast}=useToast()
 const title=ref(''),saving=ref(false)
@@ -28,7 +29,21 @@ const goal=computed(()=>Math.max(1,Number(auth.user?.daily_goal_min || app.daily
 // P2：错题到期提醒置顶在首页（站内提醒，不做浏览器推送）。
 const dueCount=computed(()=>mistakes.dueReview.length)
 const progress=computed(()=>Math.min(100,Math.round(timer.todayMin/goal.value*100)))
-const todayTasks=computed(()=>[...tasks.todayAll].sort((a,b)=>a.done-b.done).slice(0,4))
+const periods = [
+  { id: 'morning', label: '上午' },
+  { id: 'afternoon', label: '下午' },
+  { id: 'evening', label: '晚间' },
+]
+const taskPeriod = ref(periods[0].id)
+const celebratedTask = ref('')
+const taskGroups = computed(() => {
+  const ids = new Set(periods.map(period => period.id))
+  const rows = [...tasks.todayAll].sort((a, b) => a.done - b.done).slice(0, 4)
+  return [...periods, { id: '', label: '未分时段' }].map(period => ({
+    ...period,
+    rows: rows.filter(task => (ids.has(task.dayPeriod) ? task.dayPeriod : '') === period.id),
+  })).filter(group => group.rows.length)
+})
 const week = computed(() => timer.last30.slice(-7))
 const weekLabels = ['日', '一', '二', '三', '四', '五', '六']
 const weekDays = computed(() => week.value.map((row) => {
@@ -46,6 +61,7 @@ onMounted(() => { timer.load?.().catch(() => {}); loadV3() })
 // 字段口径以 server/app/routers/v3.py 的返回为准；数字一律取接口返回，不写死。
 const bioItems = ref([])
 const streakInfo = ref(null)
+const admission = ref(null)
 const starsBalance = ref(null)
 const highlights = ref([])
 const newHighlight = ref('')
@@ -68,7 +84,10 @@ async function loadStreak() { try { streakInfo.value = await http.get('/v3/strea
 async function loadStars() { try { const d = await http.get('/v3/stars'); starsBalance.value = d.balance ?? null } catch { starsBalance.value = null } }
 async function loadHighlights() { try { highlights.value = await http.get('/v3/highlights') || [] } catch { highlights.value = [] } }
 async function loadSlots() { try { slots.value = await http.get('/v3/quick-task-slots') || [] } catch { slots.value = [] } }
-async function loadV3() { await Promise.all([loadBioClock(), loadStreak(), loadStars(), loadHighlights(), loadSlots()]) }
+async function loadAdmission() {
+  try { admission.value = await http.get('/v3/admission/profile') } catch { admission.value = null }
+}
+async function loadV3() { await Promise.all([loadBioClock(), loadStreak(), loadStars(), loadHighlights(), loadSlots(), loadAdmission()]) }
 async function toggleBio(item) {
   const next = !item.done, prev = item.done
   item.done = next
@@ -90,7 +109,12 @@ async function rollover() {
   if (rolloverBusy.value) return
   rolloverBusy.value = true
   try {
+    if (auth.isLoggedIn) {
+      await waitForSync()
+      if (!(await syncNow())) throw new Error('今日任务尚未同步，请联网后再顺延')
+    }
     const d = await http.post('/v3/tasks/rollover', {})
+    if (d.moved && auth.isLoggedIn) await syncNow()
     toast(d.moved ? `已结转 ${d.moved} 项未完成任务到明天` : '今日没有未完成任务需要结转')
   } catch (e) { toast(e.message || '结转失败') }
   finally { rolloverBusy.value = false }
@@ -142,25 +166,42 @@ async function startSlot(slot) {
     toast(`已创建任务「${slot.title}」`)
   } catch (e) { toast(e.message || '开始失败') }
 }
-async function add(){if(saving.value||!title.value.trim())return;saving.value=true;try{await tasks.add({title:title.value,dueDate:clock.today});title.value=''}catch(e){toast(e.message||'添加失败')}finally{saving.value=false}}
-async function toggle(task){try{await tasks.toggle(task.id)}catch(e){toast(e.message||'更新失败')}}
+async function add() {
+  if (saving.value || !title.value.trim()) return
+  saving.value = true
+  try {
+    await tasks.add({ title: title.value, dueDate: clock.today, dayPeriod: taskPeriod.value })
+    title.value = ''
+  } catch (error) { toast(error.message || '添加失败') }
+  finally { saving.value = false }
+}
+async function toggle(task) {
+  try {
+    await tasks.toggle(task.id)
+    celebratedTask.value = task.done ? '' : task.id
+  } catch (error) { toast(error.message || '更新失败') }
+}
 function pause(){try{timer.isPaused?timer.resume():timer.pause()}catch(e){toast(e.message)}}
 async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||'保存失败，请重试')}}
 </script>
 <template>
  <div class="page home-layout">
-  <header class="home-greeting"><div class="home-greeting-text"><span>今天也向梦校靠近一点</span><h1>{{auth.user?.nickname || app.nickname}}，欢迎回来</h1></div><button class="btn btn-glass" :aria-expanded="!app.heroCollapsed" aria-controls="home-dream-school" @click="app.setHeroCollapsed(!app.heroCollapsed)">{{app.heroCollapsed ? '展开梦校' : '收起梦校'}}</button></header>
-  <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school"><SchoolHero /></div>
-  <div class="exam-strip"><router-link class="exam-strip-link" to="/settings/time-nodes"><span>考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天</span><span class="exam-date">{{examDate}}</span><ChevronRight :size="16"/></router-link><template v-if="editingExam"><input v-model="examDraft" class="exam-date-input" type="date" aria-label="考试日期" /><button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">保存</button><button class="btn btn-ghost" @click="editingExam=false">取消</button></template><button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">修改</button></div>
-  <TimeNodesHome :primary-exam-date="examDate" />
-  <div class="home-dashboard">
-   <div class="home-main">
-  <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"><AlarmClock :size="18" /><span>今天有 <strong>{{ dueCount }}</strong> 道错题到期复习</span><span class="due-review-go">去复习</span><ChevronRight :size="16" /></router-link>
-  <section class="card today-overview" aria-label="今日概览">
+  <header class="home-greeting">
+   <h1>{{ auth.user?.nickname || app.nickname }}，欢迎回来</h1>
+   <button class="btn btn-glass" :aria-expanded="!app.heroCollapsed" aria-controls="home-dream-school"
+    @click="app.setHeroCollapsed(!app.heroCollapsed)">{{ app.heroCollapsed ? '展开梦校' : '收起梦校' }}</button>
+  </header>
+  <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school"><SchoolHero compact :admission="admission" /></div>
+  <section class="card today-card" aria-label="今日进度与专注">
+  <section class="today-overview" aria-label="今日概览">
    <div><strong class="tnum">{{Math.round(timer.todayMin)}}</strong><span>今日分钟</span></div>
    <div><strong class="tnum">{{timer.todayCount}}</strong><span>专注颗数</span></div>
-   <div><strong class="tnum">{{timer.streak}}</strong><span>连续天数</span></div>
+   <div><strong class="tnum">{{streakInfo?.streak ?? timer.streak}}</strong><span>连续天数</span></div>
    <router-link class="due-stat" to="/mistakes"><strong class="tnum">{{ dueCount }}</strong><span>到期复习</span></router-link>
+  </section>
+  <section class="goal-card" aria-label="今日目标">
+   <div><strong>今日目标</strong><span>{{(timer.todayMin/60).toFixed(1)}} / {{goal/60}} 小时 ({{progress}}%)</span></div>
+   <div class="goal-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" aria-label="今日目标完成进度"><span :style="{width:progress+'%'}"></span></div>
   </section>
   <section class="focus-card" aria-label="专注计时">
    <template v-if="timer.current">
@@ -169,14 +210,41 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
    </template>
    <button v-else class="btn btn-primary start-focus" @click="router.push('/focus')"><Play :size="24"/><span>{{timer.isResting?'休息中 · 查看计时':'开始一次专注'}}</span><ChevronRight :size="20"/></button>
   </section>
-  <section class="goal-card" aria-label="今日目标">
-   <div><strong>今日目标</strong><span>{{(timer.todayMin/60).toFixed(1)}} / {{goal/60}} 小时 ({{progress}}%)</span></div>
-   <div class="goal-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" aria-label="今日目标完成进度"><span :style="{width:progress+'%'}"></span></div>
+
   </section>
+  <section class="card today-tasks" aria-label="考场生物钟清单">
+   <header>
+    <h2>考场生物钟清单</h2>
+    <div class="task-heading-actions">
+     <button type="button" class="btn btn-glass" :disabled="rolloverBusy" @click="rollover">顺延未完成</button>
+     <router-link to="/tasks">全部 {{ tasks.todayAll.length }} 项 <ChevronRight :size="16" /></router-link>
+    </div>
+   </header>
+   <p v-if="!taskGroups.length" class="empty">写下今天要攻克的小目标。</p>
+   <div v-for="group in taskGroups" :key="group.id" class="task-period-group">
+    <h3>{{ group.label }}</h3>
+    <label v-for="task in group.rows" :key="task.id" class="task-row">
+     <input type="checkbox" :checked="!!task.done" @change="toggle(task)" />
+     <span :class="{ done: task.done }">{{ task.title }}</span>
+     <span v-if="celebratedTask === task.id" class="task-celebration" aria-hidden="true">✦</span>
+    </label>
+   </div>
+   <form @submit.prevent="add">
+    <select v-model="taskPeriod" aria-label="任务时段" class="task-period-select">
+     <option v-for="period in periods" :key="period.id" :value="period.id">{{ period.label }}</option>
+    </select>
+    <input v-model="title" aria-label="新任务" maxlength="200" placeholder="写下今天要攻克的小目标" />
+    <button class="btn btn-primary" type="submit" :disabled="saving || !title.trim()" aria-label="添加任务"><Plus :size="20" /></button>
+   </form>
+  </section>
+  <details class="home-more card">
+   <summary>学习工具与详细进度</summary>
+   <div class="home-more-content">
+  <div class="exam-strip"><router-link class="exam-strip-link" to="/settings/time-nodes"><span>考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天</span><span class="exam-date">{{examDate}}</span><ChevronRight :size="16"/></router-link><template v-if="editingExam"><input v-model="examDraft" class="exam-date-input" type="date" aria-label="考试日期" /><button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">保存</button><button class="btn btn-ghost" @click="editingExam=false">取消</button></template><button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">修改</button></div>
+  <TimeNodesHome :primary-exam-date="examDate" />
+  <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"><AlarmClock :size="18" /><span>今天有 <strong>{{ dueCount }}</strong> 道错题到期复习</span><span class="due-review-go">去复习</span><ChevronRight :size="16" /></router-link>
    <nav class="home-shortcuts" aria-label="学习快捷入口"><router-link to="/mistakes"><span class="shortcut-ic"><NotebookPen :size="20"/></span>错题复习</router-link><router-link to="/posts"><span class="shortcut-ic"><MessagesSquare :size="20"/></span>动态广场</router-link><router-link to="/resources"><span class="shortcut-ic"><FolderOpen :size="20"/></span>资料库</router-link></nav>
    <nav class="home-shortcuts v3-entries" aria-label="AI 与总览入口"><router-link to="/ai"><span class="shortcut-ic"><Sparkles :size="20"/></span>AI 助教</router-link><router-link to="/overview"><span class="shortcut-ic"><LayoutGrid :size="20"/></span>全功能总览板</router-link></nav>
-   </div>
-   <div class="home-summary">
    <section class="card home-week" aria-label="近 7 天专注">
     <header><div><span class="week-eyebrow">WEEKLY RHYTHM</span><h2>近 7 天专注</h2></div><strong class="tnum">{{ weekHours }}<small>小时</small></strong></header>
     <div class="home-week-bars">
@@ -187,14 +255,6 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
     </div>
     <footer><span>最佳一天 <strong>{{ bestDay }}</strong> 分钟</span><router-link to="/stats">完整统计 <ArrowUpRight :size="14"/></router-link></footer>
    </section>
-  <section class="card today-tasks">
-   <header><h2>今日任务</h2><router-link to="/tasks">全部 {{tasks.todayAll.length}} 项 <ChevronRight :size="16"/></router-link></header>
-   <p v-if="!todayTasks.length" class="empty">写下一个小目标，开始今天的学习。</p>
-   <label v-for="task in todayTasks" :key="task.id" class="task-row"><input type="checkbox" :checked="!!task.done" @change="toggle(task)"/><span :class="{done:task.done}">{{task.title}}</span></label>
-   <form @submit.prevent="add"><input v-model="title" aria-label="新任务" maxlength="200" placeholder="添加今天要完成的事"/><button class="btn btn-primary" type="submit" :disabled="saving||!title.trim()" aria-label="添加任务"><Plus :size="20"/></button></form>
-  </section>
-   </div>
-  </div>
   <section class="v3-home" aria-label="今日首页 v3">
    <div class="v3-grid">
     <section class="card v3-card v3-streak" aria-label="连续签到与星光">
@@ -220,11 +280,6 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
      <p class="v3-note">请假日不断签，每月限 {{ streakInfo?.leave_limit ?? 2 }} 张。</p>
      <input v-model="leaveReason" class="v3-input" maxlength="300" placeholder="请假原因（可选）" aria-label="请假原因" />
      <button class="btn btn-outline v3-btn" :disabled="leaveBusy" @click="useLeave">今日请假</button>
-    </section>
-    <section class="card v3-card" aria-label="任务结转">
-     <header><h2>任务结转</h2></header>
-     <p class="v3-note">把今日未完成的任务结转到明天，继续推进不断档。</p>
-     <button class="btn btn-primary v3-btn" :disabled="rolloverBusy" @click="rollover">结转今日未完成任务</button>
     </section>
     <section class="card v3-card" aria-label="今日高光与打卡">
      <header><h2>今日高光</h2><button class="btn btn-primary v3-checkin" :disabled="checkinBusy" @click="checkin">打卡</button></header>
@@ -253,18 +308,28 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
     </section>
    </div>
   </section>
+   </div>
+  </details>
  </div>
 </template>
 <style scoped>
 .home-layout { display: grid; gap: 12px; width: 100%; max-width: 1160px; margin: 0 auto; }
-.home-dashboard, .home-main, .home-summary { display: grid; gap: 12px; min-width: 0; align-content: start; }
 .home-dream-school { border-radius: 22px; overflow: hidden; }
 .home-dream-school :deep(.hero) { border-radius: inherit; }
 @media (min-width: 960px) {
   .home-layout { padding: 24px 28px 36px; gap: 16px; }
-  .home-dashboard { grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 20px; }
-  .home-main, .home-summary { gap: 16px; }
 }
+.today-card { display: grid; gap: 10px; padding: 10px; margin: 0; }
+.home-more { margin: 0; }
+.home-more > summary { cursor: pointer; color: var(--primary-deep); font-size: 13px; font-weight: 700; }
+.home-more-content { display: grid; gap: 12px; margin-top: 14px; min-width: 0; }
+.task-heading-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.task-heading-actions .btn { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+.task-period-group h3 { color: var(--primary-deep); font-size: 12px; margin: 8px 0 0; }
+.task-period-select { max-width: 90px; color: var(--primary-deep); background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px; font-size: 13px; }
+.task-celebration { color: #8b5cf6; animation: task-spark 620ms ease-out both; }
+@keyframes task-spark { 0% { opacity: 0; transform: translateY(3px) scale(.65); } 32% { opacity: 1; transform: translateY(-3px) scale(1.3); } 100% { opacity: 0; transform: translateY(-9px) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .task-celebration { display: none; } }
 .home-greeting{display:flex;align-items:center;justify-content:space-between;gap:12px}.home-greeting-text span{display:block;font-size:12px;color:var(--sub)}.home-greeting h1{font-size:20px;line-height:28px;margin:4px 0}.home-greeting .btn{font-size:12px;flex-shrink:0}.btn-glass{background:rgba(255,255,255,0.68);border:1px solid rgba(255,255,255,0.88);border-radius:999px;color:var(--primary);backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);box-shadow:var(--shadow-soft)}.exam-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;min-height:48px;border-radius:20px;background:var(--glass);border:1px solid rgba(255,255,255,0.88);backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);box-shadow:var(--shadow);color:var(--primary-deep);font-size: 16px}.exam-strip-link{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none}.exam-strip strong{font-size: 28px}.exam-date{font-size:13px;color:var(--sub)}.exam-edit-btn{flex-shrink:0;font-size:12px}.exam-date-input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px;background:var(--bg);max-width:150px}.exam-save-btn{flex-shrink:0;font-size:12px;padding:6px 12px}
 .due-review-banner{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,#fff7ed,#ffe9d6);color:var(--accent-deep);font-size:14px;font-weight:600;text-decoration:none}
 .due-review-banner strong{font-size:16px}
