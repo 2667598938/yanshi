@@ -1,0 +1,105 @@
+{
+  "source_commit": "68a8279803bf0ec964a56b7ce3ed35bf020d2706",
+  "scope": "4 actual registry key shapes, 8 synthetic structure/comparison cases; no live config/permission/publish validation; not runtime defaults",
+  "cases": [
+    {
+      "key": "focus.lease.policy",
+      "case": "synthetic-valid",
+      "value": {
+        "lease_seconds": "60",
+        "heartbeat_seconds": "15"
+      },
+      "schema_accept": true,
+      "local_predicate_accept": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "key": "focus.lease.policy",
+      "case": "synthetic-invalid",
+      "value": {
+        "lease_seconds": "15",
+        "heartbeat_seconds": "60"
+      },
+      "schema_accept": true,
+      "local_predicate_accept": false,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "key": "material.capacity.policy",
+      "case": "synthetic-valid",
+      "value": {
+        "max_object_bytes": "10",
+        "total_bytes": "100"
+      },
+      "schema_accept": true,
+      "local_predicate_accept": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "key": "material.capacity.policy",
+      "case": "synthetic-invalid",
+      "value": {
+        "max_object_bytes": "100",
+        "total_bytes": "10"
+      },
+      "schema_accept": true,
+      "local_predicate_accept": false,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "key": "social.room.capacity",
+      "case": "synthetic-valid",
+      "value": {
+        "member_limit": "10",
+        "online_limit": "5",
+        "media_limit": "0"
+      },
+      "schema_accept": true,
+      "local_predicate_accept": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "key": "social.room.capacity",
+      "case": "synthetic-invalid",
+      "value": {
+        "member_limit": "5",
+        "online_limit": "10",
+        "media_limit": "0"
+      },
+      "schema_accept": true,
+      "local_predicate_accept": false,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "key": "operations.home.carousel",
+      "case": "synthetic-valid",
+      "value": {
+        "interval_seconds": "10",
+        "autoplay": false
+      },
+      "schema_accept": true,
+      "local_predicate_accept": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "key": "operations.home.carousel",
+      "case": "synthetic-invalid",
+      "value": {
+        "interval_seconds": "10",
+        "autoplay": false,
+        "hide": true
+      },
+      "schema_accept": false,
+      "local_predicate_accept": false,
+      "expected": false,
+      "actual": false
+    }
+  ]
+}

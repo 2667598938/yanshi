@@ -1,0 +1,206 @@
+operationId	位置	字段（根级）	权威字段/派生来源或缺口	状态
+ai.owner.conversation.create	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+ai.owner.conversation.create	request	title	ai_conversations.title	candidate-contract
+ai.owner.conversation.create	response	conversation_id	ai_conversations.id	candidate-contract
+ai.owner.conversation.create	response	branch_id	ai_branches.id	candidate-contract
+ai.owner.conversation.create	response	revision	ai_conversations.revision	candidate-contract
+ai.owner.messages.list	path	branch_id	ai_branches.id	candidate-contract
+ai.owner.messages.list	query	cursor	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+ai.owner.messages.list	query	limit	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+ai.owner.messages.list	response	items	ai_messages explicit projection, body_blocks registered/sanitized	candidate-contract
+ai.owner.messages.list	response	next_cursor	opaque principal/branch/permission-bound cursor	candidate-contract
+ai.owner.context.authorize	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+ai.owner.context.authorize	request	conversation_id	ai_context_grants.conversation_id -> current Owner conversation	candidate-contract
+ai.owner.context.authorize	request	refs	ai_context_grants.scope_schema validated candidate registry	candidate-contract
+ai.owner.context.authorize	request	external_allowed	ai_context_grants.external_allowed (explicit, further egress guard)	candidate-contract
+ai.owner.context.authorize	response	grant_id	ai_context_grants.id	candidate-contract
+ai.owner.context.authorize	response	permission_epoch	principals.permission_epoch snapshot, ai_context_grants.permission_epoch	candidate-contract
+ai.owner.context.authorize	response	expires_at	ai_context_grants.expires_at	candidate-contract
+ai.conversations.list	query	cursor	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+ai.conversations.list	query	limit	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+ai.conversations.list	response	items	ai_conversations explicit metadata projection	candidate-contract
+ai.conversations.list	response	next_cursor	principal/audience-bound cursor	candidate-contract
+ai.memory.save	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+ai.memory.save	request	body	ai_memory_items.body	candidate-contract
+ai.memory.save	request	consent_version	ai_memory_items.consent_version (server verifies current consent, not trusted)	candidate-contract
+ai.memory.save	response	memory_id	ai_memory_items.id	candidate-contract
+ai.memory.save	response	revision	ai_memory_items.revision	candidate-contract
+planning.task.start	path	task_id	tasks.id	candidate-contract
+planning.task.start	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+planning.task.start	request	expected_revision	tasks.revision	candidate-contract
+planning.task.start	response	state	tasks.state	candidate-contract
+planning.task.start	response	revision	tasks.revision after CAS	candidate-contract
+planning.task.pause	path	task_id	tasks.id	candidate-contract
+planning.task.pause	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+planning.task.pause	request	expected_revision	tasks.revision	candidate-contract
+planning.task.pause	response	state	tasks.state	candidate-contract
+planning.task.pause	response	revision	tasks.revision after CAS	candidate-contract
+planning.task.archive	path	task_id	tasks.id	candidate-contract
+planning.task.archive	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+planning.task.archive	request	expected_revision	tasks.revision	candidate-contract
+planning.task.archive	response	revision	tasks.revision after CAS	candidate-contract
+planning.task.archive	response	archived_at	tasks.archived_at	candidate-contract
+planning.task.split.preview	path	task_id	tasks.id	candidate-contract
+planning.task.split.preview	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+planning.task.split.preview	request	expected_revision	tasks.revision	candidate-contract
+planning.task.split.preview	request	parts	planning_drafts.payload registered split version (unique part key, validated bounds)	candidate-contract
+planning.task.split.preview	response	draft_id	planning_drafts.id	candidate-contract
+planning.task.split.preview	response	hash	planning_drafts.payload_hash encoding pending	candidate-contract
+planning.task.split.preview	response	revision	planning_drafts.revision	candidate-contract
+planning.task.split.preview	response	expires_at	planning_drafts.expires_at	candidate-contract
+planning.task.split.preview	response	parts	planning_drafts.payload registered split version (unique part key, validated bounds)	candidate-contract
+planning.task.split.preview	response	unallocated	deterministic preview of unresolved/remaining work	candidate-contract
+planning.task.split.apply	path	draft_id	planning_drafts.id	candidate-contract
+planning.task.split.apply	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+planning.task.split.apply	request	hash	planning_drafts.payload_hash	candidate-contract
+planning.task.split.apply	request	expected_revision	planning_drafts.revision plus stored target revisions	candidate-contract
+planning.task.split.apply	response	task_ids	new tasks.id	candidate-contract
+planning.task.split.apply	response	obligation_ids	existing plan_obligations.id; not new denominator	candidate-contract
+planning.task.split.apply	response	revision	planning_drafts.revision after consume	candidate-contract
+planning.series.create	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+planning.series.create	request	profile_id	recurring_series.profile_id	candidate-contract
+planning.series.create	request	title	recurring_series.title	candidate-contract
+planning.series.create	request	timezone	recurring_series.timezone	candidate-contract
+planning.series.create	request	recurrence	series_versions.rule_schema registered candidate	candidate-contract
+planning.series.create	request	effective_from	series_versions.effective_from	candidate-contract
+planning.series.create	response	series_id	recurring_series.id	candidate-contract
+planning.series.create	response	version_id	series_versions.id	candidate-contract
+planning.series.create	response	revision	recurring_series.revision	candidate-contract
+focus.fact.revise	path	session_id	focus_sessions.id	candidate-contract
+focus.fact.revise	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+focus.fact.revise	request	expected_revision	focus_sessions.revision	candidate-contract
+focus.fact.revise	request	intervals	focus_candidates.evidence; accepted intervals only upon verdict	candidate-contract
+focus.fact.revise	request	reason	focus_fact_versions.reason or registered candidate evidence	candidate-contract
+focus.fact.revise	response	candidate_id	focus_candidates.id	candidate-contract
+focus.fact.revise	response	fact_id	focus_fact_versions.id when accepted	candidate-contract
+focus.fact.revise	response	review_state	derived candidate/fact disposition; separate from focus_sessions.phase	candidate-contract
+focus.fact.revise	response	revision	focus_sessions.revision (changed only on actual aggregate revision)	candidate-contract
+focus.fact.delete	path	session_id	focus_sessions.id	candidate-contract
+focus.fact.delete	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+focus.fact.delete	request	expected_revision	focus_sessions.revision	candidate-contract
+focus.fact.delete	request	confirmation	91 purpose-bound confirmation candidate	candidate-contract
+focus.fact.delete	response	fact_id	focus_fact_versions.id (new void version)	candidate-contract
+focus.fact.delete	response	review_state	focus_fact_versions.review_state	candidate-contract
+focus.fact.delete	response	revision	focus_sessions.revision	candidate-contract
+review.cycle.pause	path	cycle_id	review_cycles.id	candidate-contract
+review.cycle.pause	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+review.cycle.pause	request	expected_revision	review_cycles.revision	candidate-contract
+review.cycle.pause	response	state	review_cycles.state	candidate-contract
+review.cycle.pause	response	revision	review_cycles.revision	candidate-contract
+review.cycle.resume	path	cycle_id	review_cycles.id	candidate-contract
+review.cycle.resume	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+review.cycle.resume	request	expected_revision	review_cycles.revision	candidate-contract
+review.cycle.resume	response	state	review_cycles.state	candidate-contract
+review.cycle.resume	response	revision	review_cycles.revision	candidate-contract
+review.history.list	path	target_id	review_targets.id	candidate-contract
+review.history.list	query	cursor	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+review.history.list	query	limit	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+review.history.list	response	attempts	review_attempts metadata	candidate-contract
+review.history.list	response	settlements	review_settlements linked to page attempt IDs	candidate-contract
+review.history.list	response	next_cursor	snapshot/target/permission-scoped cursor	candidate-contract
+review.plan.preview	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+review.plan.preview	request	profile_id	planning_drafts.profile_id	candidate-contract
+review.plan.preview	request	budget_seconds	planning_drafts.payload budget constraint, not learning fact	candidate-contract
+review.plan.preview	request	filters	registered planning_drafts.payload filters	candidate-contract
+review.plan.preview	response	draft_id	planning_drafts.id	candidate-contract
+review.plan.preview	response	hash	planning_drafts.payload_hash	candidate-contract
+review.plan.preview	response	revision	planning_drafts.revision	candidate-contract
+review.plan.preview	response	expires_at	planning_drafts.expires_at	candidate-contract
+review.plan.preview	response	selected_occurrence_ids	derived review_occurrences.id ordered by valid schedule	candidate-contract
+review.plan.preview	response	unallocated_occurrence_ids	derived unresolved/over-budget eligible IDs	candidate-contract
+exam.writer.takeover	path	attempt_id	exam_attempts.id	candidate-contract
+exam.writer.takeover	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+exam.writer.takeover	request	device_id	devices.id -> exam_attempts.writer_device_id	candidate-contract
+exam.writer.takeover	request	expected_revision	exam_attempts.revision	candidate-contract
+exam.writer.takeover	request	confirmation	91 purpose-bound proof candidate	candidate-contract
+exam.writer.takeover	response	write_epoch	exam_attempts.write_epoch	candidate-contract
+exam.writer.takeover	response	deadline_at	exam_attempts.deadline_at unchanged	candidate-contract
+exam.writer.takeover	response	revision	exam_attempts.revision	candidate-contract
+exam.answer.candidate.submit	path	attempt_id	exam_attempts.id	candidate-contract
+exam.answer.candidate.submit	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+exam.answer.candidate.submit	request	item_id	paper_items.id under attempt.paper_version_id	candidate-contract
+exam.answer.candidate.submit	request	client_key	candidate.client_op_id (new F2)	candidate-contract
+exam.answer.candidate.submit	request	device_id	candidate.device_id (new F2), verified session device	candidate-contract
+exam.answer.candidate.submit	request	claimed_writer_epoch	candidate.claimed_writer_epoch (new F2)	candidate-contract
+exam.answer.candidate.submit	request	observed_at	candidate.client_observed_at (new F2), untrusted	candidate-contract
+exam.answer.candidate.submit	request	response	candidate.response (new F2) typed answer	candidate-contract
+exam.answer.candidate.submit	request	evidence	candidate.evidence_refs (new F2), no raw secrets	candidate-contract
+exam.answer.candidate.submit	response	candidate_id	candidate.id (new F2)	candidate-contract
+exam.answer.candidate.submit	response	state	candidate.adjudication_state (new F2)	candidate-contract
+exam.answer.candidate.submit	response	revision	candidate.revision (new F2)	candidate-contract
+exam.answer.candidate.resolve	path	candidate_id	candidate.id (new F2)	candidate-contract
+exam.answer.candidate.resolve	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+exam.answer.candidate.resolve	request	expected_revision	candidate.revision (new F2)	candidate-contract
+exam.answer.candidate.resolve	request	decision	candidate.adjudication_state transition	candidate-contract
+exam.answer.candidate.resolve	response	candidate_id	candidate.id (new F2)	candidate-contract
+exam.answer.candidate.resolve	response	state	candidate.adjudication_state	candidate-contract
+exam.answer.candidate.resolve	response	revision	candidate.revision	candidate-contract
+exam.score.suggest	path	attempt_id	exam_attempts.id	candidate-contract
+exam.score.suggest	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+exam.score.suggest	request	confirmed_run_id	ai_runs.id validated scope and billing evidence	candidate-contract
+exam.score.suggest	request	source_refs	ai_proposal_versions.payload fixed sources and scoring version (registry pending)	candidate-contract
+exam.score.suggest	response	proposal_id	ai_proposals.id	candidate-contract
+exam.score.suggest	response	version_id	ai_proposal_versions.id	candidate-contract
+exam.score.suggest	response	hash	ai_proposal_versions.canonical_hash	candidate-contract
+material.selection.get	path	version_id	material_versions.id	candidate-contract
+material.selection.get	request	locator	registered immutable page/text/rect locator; source content hash	candidate-contract
+material.selection.get	request	context_grant_id	ai_context_grants.id if used, principal and scope validated	candidate-contract
+material.selection.get	response	state	derived extraction availability	candidate-contract
+material.selection.get	response	excerpt	authorized text from object/text_body under version hash	candidate-contract
+material.selection.get	response	source	material_versions.id/content_hash + validated locator	candidate-contract
+material.bookmark.create	path	version_id	material_annotations.version_id -> material_versions.id	candidate-contract
+material.bookmark.create	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+material.bookmark.create	request	locator	material_annotations.locator registered candidate	candidate-contract
+material.bookmark.create	response	bookmark_id	material_annotations.id	candidate-contract
+material.bookmark.create	response	revision	material_annotations.revision	candidate-contract
+sync.snapshot.get	path	snapshot_id	data_requests.id kind sync_snapshot (candidate discriminator)	candidate-contract
+sync.snapshot.get	response	state	derived request/artifact readiness; not raw state	candidate-contract
+sync.snapshot.get	response	watermark	consistent snapshot cursor/watermark binding (F2 gap)	candidate-contract
+sync.snapshot.get	response	download_id	existing download_grants.id under current permission or null	candidate-contract
+social.friend.remove	path	friendship_id	friendships.id	candidate-contract
+social.friend.remove	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+social.friend.remove	request	expected_revision	friendships.revision	candidate-contract
+social.friend.remove	response	state	friendships.state (ended candidate enum)	candidate-contract
+social.friend.remove	response	revision	friendships.revision	candidate-contract
+social.room.dissolve	path	room_id	rooms.id	candidate-contract
+social.room.dissolve	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+social.room.dissolve	request	expected_revision	rooms.revision	candidate-contract
+social.room.dissolve	request	confirmation_hash	server-validated confirmation binding, not arbitrary text	candidate-contract
+social.room.dissolve	response	state	rooms.state (dissolved candidate enum)	candidate-contract
+social.room.dissolve	response	revision	rooms.revision	candidate-contract
+incentive.challenge.withdraw	path	version_id	challenge_participants.challenge_version_id	candidate-contract
+incentive.challenge.withdraw	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+incentive.challenge.withdraw	request	expected_revision	challenge_participants.revision	candidate-contract
+incentive.challenge.withdraw	response	state	challenge_participants.state (withdrawn candidate)	candidate-contract
+incentive.challenge.withdraw	response	revision	challenge_participants.revision	candidate-contract
+commerce.subscription.renew_quote	path	subscription_id	subscriptions.id -> renewal quote binding (F2 gap)	candidate-contract
+commerce.subscription.renew_quote	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+commerce.subscription.renew_quote	request	sku_version_id	order_quotes.sku_version_id	candidate-contract
+commerce.subscription.renew_quote	response	quote_id	order_quotes.id	candidate-contract
+commerce.subscription.renew_quote	response	hash	order_quotes.quote_hash	candidate-contract
+commerce.subscription.renew_quote	response	currency	order_quotes.currency	candidate-contract
+commerce.subscription.renew_quote	response	payable_minor	order_quotes.payable_minor	candidate-contract
+commerce.subscription.renew_quote	response	expires_at	order_quotes.expires_at	candidate-contract
+commerce.subscription.renew_quote	response	proposed_start	derived fixed last valid subscription_terms.ends_at/anchor; persist binding	candidate-contract
+commerce.subscription.renew_quote	response	proposed_end	derived calendar service_months under fixed policy; persist binding	candidate-contract
+commerce.subscription.cancel_renewal	path	subscription_id	subscriptions.id	candidate-contract
+commerce.subscription.cancel_renewal	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+commerce.subscription.cancel_renewal	request	expected_revision	subscriptions.revision	candidate-contract
+commerce.subscription.cancel_renewal	response	renewal_state	derived renewal_mode plus future mandate state (not present)	candidate-contract
+commerce.subscription.cancel_renewal	response	revision	subscriptions.revision; unchanged if no-op	candidate-contract
+operations.release.diff	path	release_id	release_bundles.id	candidate-contract
+operations.release.diff	response	base_release_id	release_bundles.base_release_id	candidate-contract
+operations.release.diff	response	manifest_hash	release_bundles.manifest_hash	candidate-contract
+operations.release.diff	response	changes	release_items/config_versions/config_definitions derived diff with redaction	candidate-contract
+operations.release.diff	response	dependency_readiness	release_readiness current evidence projection	candidate-contract
+operations.work_items.list	query	state	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+operations.work_items.list	query	cursor	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+operations.work_items.list	query	limit	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+operations.work_items.list	response	items	work_items explicit minimal metadata projection	candidate-contract
+operations.work_items.list	response	next_cursor	opaque filter/assignment/permission-scoped cursor	candidate-contract
+profile.preference.reset	header	Idempotency-Key	protocol: cursor/limit/idempotency key; current permission & stable snapshot	candidate-contract
+profile.preference.reset	request	scope_kind	preference_values.scope_kind	candidate-contract
+profile.preference.reset	request	scope_key	preference_values.scope_key, account/profile/device ownership	candidate-contract
+profile.preference.reset	request	targets	preference_definitions.id + preference_values.revision per key	candidate-contract
+profile.preference.reset	response	reset_definition_ids	actual reset definitions, no fabricated changes	candidate-contract
+profile.preference.reset	response	effective_values_changed	derived comparison after effective precedence resolution	candidate-contract

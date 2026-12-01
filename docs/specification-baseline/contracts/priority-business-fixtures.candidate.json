@@ -1,0 +1,513 @@
+{
+  "source_commit": "68a8279803bf0ec964a56b7ce3ed35bf020d2706",
+  "cases": [
+    {
+      "id": "F3-277-01-P",
+      "operation": "ai.owner.conversation.create",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Owner principal/audience from validated session; create root branch and conversation atomically; no wallet and no model call. Conversation creation alone is ordinary UI operation.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-01-N",
+      "operation": "ai.owner.conversation.create",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Owner session MFA and delegated permissions remain F0; validate active_branch composite lineage.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-02-P",
+      "operation": "ai.owner.messages.list",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Current Owner principal must own branch and conversation audience owner; redact secret-bearing blocks; no user chat lookup; stable sequence order and cursor scope; system/tool private internals not returned.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-02-N",
+      "operation": "ai.owner.messages.list",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Complete Owner block-kind projection and redaction policy still missing.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-03-P",
+      "operation": "ai.owner.context.authorize",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Allow registered operations metadata only; purpose and current delegation verified; never grants user private content, raw secrets or privilege escalation; external flag alone does not authorize egress; recheck every tool read and external transfer.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-03-N",
+      "operation": "ai.owner.context.authorize",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Owner context reference registry, purpose/provider binding and dedicated egress consent lifecycle need approval.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-04-P",
+      "operation": "ai.conversations.list",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Current user principal only; cursor scoped to stable creation ordering plus id; no Owner conversations; only metadata; branch id must belong to same conversation.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-04-N",
+      "operation": "ai.conversations.list",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；当前状态及权限拒绝",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-05-P",
+      "operation": "ai.memory.save",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Explicit user action, current consent version and policy, no automatic sensitive-memory capture; memory item kind set by server; no external transmission by save; delete/revoke blocks future context.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-05-N",
+      "operation": "ai.memory.save",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Consent version evidence link, expiry and permitted memory categories need dedicated registry.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-06-P",
+      "operation": "planning.task.start",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Own task and current profile scope; only todo; no implicit timer start/pause/stop, no due/original date change; archive uses archived_at separate from state; same-key replay only; running focus not silently altered.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-06-N",
+      "operation": "planning.task.start",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；当前状态及权限拒绝",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-07-P",
+      "operation": "planning.task.pause",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Own task and current profile scope; only in_progress; no implicit timer start/pause/stop, no due/original date change; archive uses archived_at separate from state; same-key replay only; running focus not silently altered.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-07-N",
+      "operation": "planning.task.pause",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；当前状态及权限拒绝",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-08-P",
+      "operation": "planning.task.archive",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Own task and current profile scope; only terminal done/canceled (candidate restriction; active tasks require explicit resolution); no implicit timer start/pause/stop, no due/original date change; archive uses archived_at separate from state; same-key replay only; running focus not silently altered.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-08-N",
+      "operation": "planning.task.archive",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Archive allowed source-state choice is candidate; active-task archive semantics need decision.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-09-P",
+      "operation": "planning.task.split.preview",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Original task remains history; preview checks unique client_part_key, own task, actual remaining work and existing facts; parts never duplicate completed work; no formal task write. Estimate null remains unknown, not zero.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-09-N",
+      "operation": "planning.task.split.preview",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；obligation_parts lacks allocation weight/criterion and split lineage contract; no frozen formula for original obligation fulfillment; preview+apply blocked.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-10-P",
+      "operation": "planning.task.split.apply",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Recheck draft expiry/hash, draft revision and source task revisions; atomic creation of children and original obligation mapping; preserve historical task and time evidence; no duplicate denominator; no auto redistribution of completed evidence.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-10-N",
+      "operation": "planning.task.split.apply",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Same allocation/lineage model gap as preview; no implementation until accounting and partial fulfillment rule verified.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-11-P",
+      "operation": "planning.series.create",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Validate profile, timezone IANA, recurrence intervals and exclusive end/count, missing monthly day and DST candidate policy; atomic root + version; worker finite materialization by stable occurrence key, not synchronous unbounded generation.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-11-N",
+      "operation": "planning.series.create",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Task template construction, local time/DST behavior, skipped dates, horizon and max recurrence remain candidate; no arbitrary RRULE execution.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-12-P",
+      "operation": "focus.fact.revise",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Only own closed fact; server checks positive half-open intervals, time rule, overlap with all current effective intervals and original source. Candidate evidence cannot become server_observed because it was edited; accepted old fact remains effective until explicit atomic replacement. Awards reconsidered independently.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-12-N",
+      "operation": "focus.fact.revise",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Candidate source/version binding and old fact retention/eligibility policy must be fixed before enabling.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-13-P",
+      "operation": "focus.fact.delete",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Void effective fact and revoke relevant sharing synchronously, preserve lawful minimum audit/tombstone; no active-session hard-delete shortcut; affected dates and competition eligibility recompute, never negative balance; actual erasure separate request.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-13-N",
+      "operation": "focus.fact.delete",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Legal retention/authorization ordering and confirmation proof not frozen.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-14-P",
+      "operation": "review.cycle.pause",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Current cycle belongs to caller; active->paused; target→cycle lock serializes with settle and defer; preserve original_due/current due and existing official outcomes. Resume does not create duplicate occurrence or automatically mark overdue failure.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-14-N",
+      "operation": "review.cycle.pause",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；当前状态及权限拒绝",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-15-P",
+      "operation": "review.cycle.resume",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Current cycle belongs to caller; paused->active; target→cycle lock serializes with settle and defer; preserve original_due/current due and existing official outcomes. Resume does not create duplicate occurrence or automatically mark overdue failure.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-15-N",
+      "operation": "review.cycle.resume",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；当前状态及权限拒绝",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-16-P",
+      "operation": "review.history.list",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Only own review target; no answer body by default; attempts (including free/redo/candidate) and settlements distinct. Cursor pages attempts by received_at/id; include only settlements tied to returned attempts, not separately paginated totals.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-16-N",
+      "operation": "review.history.list",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；当前状态及权限拒绝",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-17-P",
+      "operation": "review.plan.preview",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Deterministic query/preview free; only own profile targets, current policy and eligible due items; unknown time separate; no formal review result, no duplicate task, no new focus fact. Adoption separate confirmed plan command with source-key uniqueness.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-17-N",
+      "operation": "review.plan.preview",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Review target-to-profile join/filter and estimate source, stable adoption/uniqueness and draft schema need detail.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-18-P",
+      "operation": "exam.writer.takeover",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Active attempt only; current verified device belongs to principal; purpose-bound confirmation binds old epoch, new device and current revision; atomic monotonic epoch update; never extend deadline or erase answers; post-deadline cannot regain write authority.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-18-N",
+      "operation": "exam.writer.takeover",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；F0/confirmation mechanism and deadline/takeover race still untested.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-19-P",
+      "operation": "exam.answer.candidate.submit",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Own attempt fixed paper item; evidence refs authorized; client time/epoch not trusted. Unique attempt/device/client key; never touch official answer_versions, submission manifest or score. Candidate available after cutoff subject to retention; no automatic strict credit.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-19-N",
+      "operation": "exam.answer.candidate.submit",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Independent exam_answer_candidates model not in 295-table F2 baseline; candidate retention and strict scoring rule not approved.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-20-P",
+      "operation": "exam.answer.candidate.resolve",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Only candidate owner, explicit choice; preserve sealed official answers and score; candidate may be retained as non-strict evidence, not promoted to strict official answer. Any score revision separate confirmed domain command.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-20-N",
+      "operation": "exam.answer.candidate.resolve",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；New candidate entity and policy not approved; do not accept a promote-to-strict action.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-21-P",
+      "operation": "exam.score.suggest",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Only after submission and strict answer-access eligibility; confirmed_run_id must be own, approved purpose, eligible completed delivery and sources fixed to attempt; no new AI charge, no re-dispatch, no official score write; user confirms separately.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-21-N",
+      "operation": "exam.score.suggest",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Run purpose/attempt binding, scoring rubric schema and proposal-specific target fields still require approval.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-22-P",
+      "operation": "material.selection.get",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Read-only deterministic extraction; current version, object and field permission, exact text-layer bounds; no external AI or OCR on ordinary query; grant is additional scope not substitute for ownership; no text layer means unavailable, not hallucinated.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-22-N",
+      "operation": "material.selection.get",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Locator offset unit/codepoint normalization, page count/bounds and extractor version need approval; no URL-fetch shortcut.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-23-P",
+      "operation": "material.bookmark.create",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Reuse annotations kind=bookmark; caller owns bookmark (not necessarily shared source), source access rechecked; no original document mutation; fixed source version; after source revoke hide inaccessible excerpt; bookmark is not perpetual grant.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-23-N",
+      "operation": "material.bookmark.create",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Cross-owner shared material annotation reference must be explicitly permitted with ABAC, not naive same-account FK.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-24-P",
+      "operation": "sync.snapshot.get",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Snapshot request owned and scoped to same device/stream/epoch; only ready artifact from same consistent read/watermark can be downloaded. GET must not create grant; download_id only preexisting valid grant or null; separate explicit authorize command may be required. Preserve queued local ops on expired snapshot.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-24-N",
+      "operation": "sync.snapshot.get",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；F2 lacks persistent snapshot-watermark/device/stream binding and separate authorization endpoint; keep closed.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-25-P",
+      "operation": "social.friend.remove",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Caller is one of account_low/high, lock both subjects; revoke only relationship-dependent sharing grants, not unrelated public grants; pending requests cannot become accepted via old proof; no automatic block or restore on re-friend.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-25-N",
+      "operation": "social.friend.remove",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Dependency provenance for relationship-derived grants not explicit in share_grants; precise revocation scope needs F2.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-26-P",
+      "operation": "social.room.dissolve",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Current host only, explicit confirmation binds room revision and consequences; revoke admission, invites, roles, positions, media and room-scoped grants; authority denial atomic before async cleanup; historical personal focus and records remain; never silently terminate personal timer.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-26-N",
+      "operation": "social.room.dissolve",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Large-room cleanup strategy, shared authority epoch/confirmation proof and room terminal enum need validation.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-27-P",
+      "operation": "incentive.challenge.withdraw",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Own enrollment by account+version; CAS participant not challenge version. Stop new competition participation and public projection; keep personal facts. Existing earned awards governed by locked policy, not automatically confiscated; reward adjudication independent.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-27-N",
+      "operation": "incentive.challenge.withdraw",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Boundary of earned vs unearned rewards on withdrawal and privacy suppression must be approved.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-28-P",
+      "operation": "commerce.subscription.renew_quote",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Only own subscription, same compatible tier; active or eligible expired renewal policy separately defined; use last valid term boundary/calendar anchor, lock price and promised terms; quote is not payment, no entitlement or token grant. Accept order must honor same target subscription and term revisions, not recalc silently.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-28-N",
+      "operation": "commerce.subscription.renew_quote",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；order_quotes lacks purpose,target_subscription_id, source term revisions, proposed boundaries, compatibility policy; no real sale until added/validated.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-29-P",
+      "operation": "commerce.subscription.cancel_renewal",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "First release manual only; if no auto mandate, idempotent not_enabled and preserve terms. Future auto mode must revoke actual provider mandate, unknown remains cancel_pending, never say canceled before provider evidence. No refund or term truncation.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-29-N",
+      "operation": "commerce.subscription.cancel_renewal",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Auto-renew mandate entity/provider proof and consent not approved; operation remains closed for auto mode.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-30-P",
+      "operation": "operations.release.diff",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Current delegated release scope and environment; compare recorded base and candidate versions, not current mutable arbitrary state. Redact secrets and sensitive segments; typed domain dependencies readiness not inferred from config refs; unknown remains unknown.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-30-N",
+      "operation": "operations.release.diff",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Typed domain dependency references and safe value/impact diff missing; only metadata candidate.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-31-P",
+      "operation": "operations.work_items.list",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "Only assigned/authorized domain work items, not all user histories; subject account and domain receipt omitted by default; separate scoped evidence query; state filter registered; stable cursor tied to scope and permission epoch.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-31-N",
+      "operation": "operations.work_items.list",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；当前状态及权限拒绝",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-32-P",
+      "operation": "profile.preference.reset",
+      "scenario": "授权主体、真实目标、合法状态和已核依赖",
+      "expected": "All targets unique by definition ID (semantic), scope identity verified, safe registered settings only. All-or-nothing CAS reset to inherit defaults; never delete business data or silently re-enable privacy/permission/fees; sensitive preference dedicated flow; emit only actually changed keys.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-32-N",
+      "operation": "profile.preference.reset",
+      "scenario": "跨主体/过期授权或旧CAS；依赖未就绪",
+      "expected": "隐藏无权资源；无正式事实、无费用、无重复事件，返回明确错误；Explicit reset marker/version, absent row CAS and default/inheritance semantics must prevent stale offline resurrection.",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X01",
+      "scenario": "任务拆分与完成竞争",
+      "expected": "保留一个原承诺，版本冲突不复制已完成证据",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X02",
+      "scenario": "复习暂停与正式settle竞争",
+      "expected": "同cycle/occurrence锁序，唯一正式结果；暂停不推进",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X03",
+      "scenario": "计时修订重叠与删除竞争",
+      "expected": "当前有效区间不重复，旧事实保留到裁决；删除后不复活",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X04",
+      "scenario": "模考接管与截止/迟到答案竞争",
+      "expected": "旧epoch禁止正式写，唯一封存；候选不改严格成绩",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X05",
+      "scenario": "续费报价与另一笔真实付款",
+      "expected": "旧基线重报价或明确受控履约，不重复授予",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X06",
+      "scenario": "解散房间与正在计时/入房竞争",
+      "expected": "撤权后不新入，私人计时持续；不重复释放",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X07",
+      "scenario": "配置差异与发布基线变化",
+      "expected": "展示旧base，不隐式修改当前有效值",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X08",
+      "scenario": "快照生成与撤权/离线队列",
+      "expected": "下载重新鉴权，未同步队列保持",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X09",
+      "scenario": "重置偏好与离线旧值",
+      "expected": "版本冲突或显式裁决，不复活隐私设置",
+      "state": "not_run"
+    },
+    {
+      "id": "F3-277-X10",
+      "scenario": "Owner AI外发与授权撤销",
+      "expected": "当前grant拒绝，已发字节不能召回，停止后续输出",
+      "state": "not_run"
+    }
+  ]
+}

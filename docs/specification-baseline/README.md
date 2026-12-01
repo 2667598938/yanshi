@@ -185,3 +185,10 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 - [102 AI工具](spec/102-f3-ai-tool-expansion.md)
 - [103 验证](spec/103-f3-schema-validation.md) · [23个实际Schema抽样结果](contracts/schema-sample-results.json)
 下一轮v2.7.7从31行接口整改、字段及事件消费者细化开始，单独审阅授权后才能推送。
+
+## v2.7.7 用户已确认的研究增量（2026-12-02）
+已批准32个独立HTTP候选、13组F2缺口整改方向、原承诺及学习事实保护、独立考试离线候选、80+17候选事件双重去重、注册配置及最小AI工具输出、保留全部未决阻断。具体字段、接口、事件、数值及实施尚未冻结，不开发业务代码或实际迁移。原始审阅包18份内容不变，原README移至[审阅记录](spec/104-f3-v2.7.7-review.md)，manifest移至[摘要清单](contracts/review-v2.7.7.manifest.json)，清单中的README按上述路径映射；原README与87只追加。候选OpenAPI分卷独立，不并入现有七卷，不启用。F2/F0不改。
+- [104 接口合同](spec/104-f3-priority-operation-contracts.md) · [字段追踪](spec/104-f3-priority-field-trace.tsv) · [独立OpenAPI](contracts/openapi-f3-priority.candidate.json)
+- [105 原子追踪](spec/105-f3-atomic-trace.md) · [106 模型缺口](spec/106-f3-f2-model-gaps.md) · [107 Schema回归](spec/107-f3-schema-regression.md)
+- [108 事件合同](spec/108-f3-event-consumer-refinement.md) · [109 工具及配置](spec/109-f3-tool-config-closure.md)
+下一轮v2.7.8继续F3深化，单独批准后才能推送；F3尚未冻结。

@@ -1,0 +1,1532 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Yanshi F3 17 additional fact events, candidate only",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AiConversationCreated"
+    },
+    {
+      "$ref": "#/$defs/AiContextGranted"
+    },
+    {
+      "$ref": "#/$defs/AiMemorySaved"
+    },
+    {
+      "$ref": "#/$defs/TaskStarted"
+    },
+    {
+      "$ref": "#/$defs/TaskPaused"
+    },
+    {
+      "$ref": "#/$defs/TaskArchived"
+    },
+    {
+      "$ref": "#/$defs/TaskSplitApplied"
+    },
+    {
+      "$ref": "#/$defs/SeriesCreated"
+    },
+    {
+      "$ref": "#/$defs/ReviewCyclePaused"
+    },
+    {
+      "$ref": "#/$defs/ReviewCycleResumed"
+    },
+    {
+      "$ref": "#/$defs/ExamWriterTakenOver"
+    },
+    {
+      "$ref": "#/$defs/ExamAnswerCandidateRecorded"
+    },
+    {
+      "$ref": "#/$defs/ExamAnswerCandidateResolved"
+    },
+    {
+      "$ref": "#/$defs/MaterialBookmarkCreated"
+    },
+    {
+      "$ref": "#/$defs/FriendshipRemoved"
+    },
+    {
+      "$ref": "#/$defs/RoomDissolved"
+    },
+    {
+      "$ref": "#/$defs/ChallengeParticipationWithdrawn"
+    }
+  ],
+  "$defs": {
+    "AiConversationCreated": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "AiConversationCreated"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "ai"
+        },
+        "aggregate_kind": {
+          "const": "ai_conversation"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "conversation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "branch_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "conversation_id",
+            "branch_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "AiContextGranted": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "AiContextGranted"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "ai"
+        },
+        "aggregate_kind": {
+          "const": "ai_context_grant"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "grant_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "permission_epoch": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "grant_id",
+            "permission_epoch"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "AiMemorySaved": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "AiMemorySaved"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "ai"
+        },
+        "aggregate_kind": {
+          "const": "ai_memory_item"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "memory_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "consent_version": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "memory_id",
+            "consent_version"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "TaskStarted": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "TaskStarted"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "planning"
+        },
+        "aggregate_kind": {
+          "const": "task"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "task_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "TaskPaused": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "TaskPaused"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "planning"
+        },
+        "aggregate_kind": {
+          "const": "task"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "task_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "TaskArchived": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "TaskArchived"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "planning"
+        },
+        "aggregate_kind": {
+          "const": "task"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "archived_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "task_id",
+            "archived_at"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "TaskSplitApplied": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "TaskSplitApplied"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "planning"
+        },
+        "aggregate_kind": {
+          "const": "planning_draft"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "draft_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "source_task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "child_task_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "obligation_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          "required": [
+            "draft_id",
+            "source_task_id",
+            "child_task_ids",
+            "obligation_ids"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "SeriesCreated": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "SeriesCreated"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "planning"
+        },
+        "aggregate_kind": {
+          "const": "recurring_series"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "series_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "series_id",
+            "version_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ReviewCyclePaused": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ReviewCyclePaused"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "review"
+        },
+        "aggregate_kind": {
+          "const": "review_cycle"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cycle_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "cycle_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ReviewCycleResumed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ReviewCycleResumed"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "review"
+        },
+        "aggregate_kind": {
+          "const": "review_cycle"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cycle_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "cycle_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ExamWriterTakenOver": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ExamWriterTakenOver"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "exam"
+        },
+        "aggregate_kind": {
+          "const": "exam_attempt"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "attempt_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "write_epoch": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "attempt_id",
+            "write_epoch"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ExamAnswerCandidateRecorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ExamAnswerCandidateRecorded"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "exam"
+        },
+        "aggregate_kind": {
+          "const": "exam_answer_candidate"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "attempt_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "candidate_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "attempt_id",
+            "candidate_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ExamAnswerCandidateResolved": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ExamAnswerCandidateResolved"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "exam"
+        },
+        "aggregate_kind": {
+          "const": "exam_answer_candidate"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "candidate_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "attempt_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "rejected",
+                "retained_non_strict"
+              ]
+            }
+          },
+          "required": [
+            "candidate_id",
+            "attempt_id",
+            "state"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "MaterialBookmarkCreated": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "MaterialBookmarkCreated"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "material"
+        },
+        "aggregate_kind": {
+          "const": "material_annotation"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "bookmark_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "bookmark_id",
+            "version_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "FriendshipRemoved": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "FriendshipRemoved"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "social"
+        },
+        "aggregate_kind": {
+          "const": "friendship"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "friendship_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "friendship_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "RoomDissolved": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "RoomDissolved"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "social"
+        },
+        "aggregate_kind": {
+          "const": "room"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "room_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "room_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    },
+    "ChallengeParticipationWithdrawn": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "const": "ChallengeParticipationWithdrawn"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "producer_domain": {
+          "const": "incentive"
+        },
+        "aggregate_kind": {
+          "const": "challenge_participant"
+        },
+        "aggregate_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "aggregate_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ingested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "owner_scope_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_receipt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "participant_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "challenge_version_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "participant_id",
+            "challenge_version_id"
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "producer_domain",
+        "aggregate_kind",
+        "aggregate_id",
+        "aggregate_revision",
+        "occurred_at",
+        "payload"
+      ]
+    }
+  }
+}

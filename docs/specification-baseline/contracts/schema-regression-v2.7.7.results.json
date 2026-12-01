@@ -1,0 +1,2386 @@
+{
+  "source_commit": "68a8279803bf0ec964a56b7ce3ed35bf020d2706",
+  "validator": "jsonschema 4.26.0 Draft202012Validator + FormatChecker",
+  "scope": "local candidate schemas and synthetic structural tests, not server or full OAS validation",
+  "candidate_schema_count": 58,
+  "candidate_tests": [
+    {
+      "operation": "ai.owner.conversation.create",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "conversation_id": "11111111-1111-4111-8111-111111111111",
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "ai.owner.conversation.create",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "conversation_id": "11111111-1111-4111-8111-111111111111",
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "ai.owner.conversation.create",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "ai.owner.conversation.create",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {}
+    },
+    {
+      "operation": "ai.owner.conversation.create",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "ai.owner.messages.list",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "items": [],
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "operation": "ai.owner.messages.list",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "items": [],
+        "next_cursor": "sample",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "ai.owner.messages.list",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "operation": "ai.owner.context.authorize",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "grant_id": "11111111-1111-4111-8111-111111111111",
+        "permission_epoch": "1",
+        "expires_at": "2026-12-02T01:00:00Z"
+      }
+    },
+    {
+      "operation": "ai.owner.context.authorize",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "grant_id": "11111111-1111-4111-8111-111111111111",
+        "permission_epoch": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "ai.owner.context.authorize",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "permission_epoch": "1",
+        "expires_at": "2026-12-02T01:00:00Z"
+      }
+    },
+    {
+      "operation": "ai.owner.context.authorize",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "refs": [
+          {
+            "kind": "config_definition",
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "external_allowed": false
+      }
+    },
+    {
+      "operation": "ai.owner.context.authorize",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "refs": [
+          {
+            "kind": "config_definition",
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "external_allowed": false,
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "ai.owner.context.authorize",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "external_allowed": false
+      }
+    },
+    {
+      "operation": "ai.conversations.list",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "items": [],
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "operation": "ai.conversations.list",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "items": [],
+        "next_cursor": "sample",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "ai.conversations.list",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "operation": "ai.memory.save",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "memory_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "ai.memory.save",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "memory_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "ai.memory.save",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "ai.memory.save",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "body": "sample",
+        "consent_version": "1"
+      }
+    },
+    {
+      "operation": "ai.memory.save",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "body": "sample",
+        "consent_version": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "ai.memory.save",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "consent_version": "1"
+      }
+    },
+    {
+      "operation": "planning.task.start",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "state": "in_progress",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.start",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "in_progress",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.start",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.start",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.start",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.start",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "planning.task.pause",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "state": "paused",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.pause",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "paused",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.pause",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.pause",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.pause",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.pause",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "planning.task.archive",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "revision": "1",
+        "archived_at": "2026-12-02T01:00:00Z"
+      }
+    },
+    {
+      "operation": "planning.task.archive",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1",
+        "archived_at": "2026-12-02T01:00:00Z",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.archive",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "archived_at": "2026-12-02T01:00:00Z"
+      }
+    },
+    {
+      "operation": "planning.task.archive",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.archive",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.archive",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "planning.task.split.preview",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "draft_id": "11111111-1111-4111-8111-111111111111",
+        "hash": "sample",
+        "revision": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "parts": [],
+        "unallocated": []
+      }
+    },
+    {
+      "operation": "planning.task.split.preview",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "draft_id": "11111111-1111-4111-8111-111111111111",
+        "hash": "sample",
+        "revision": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "parts": [],
+        "unallocated": [],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.split.preview",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "hash": "sample",
+        "revision": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "parts": [],
+        "unallocated": []
+      }
+    },
+    {
+      "operation": "planning.task.split.preview",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1",
+        "parts": [
+          {
+            "client_part_key": "sample",
+            "title": "sample"
+          },
+          {
+            "client_part_key": "part-2",
+            "title": "sample"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "planning.task.split.preview",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "parts": [
+          {
+            "client_part_key": "sample",
+            "title": "sample"
+          },
+          {
+            "client_part_key": "part-2",
+            "title": "sample"
+          }
+        ],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.split.preview",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "parts": [
+          {
+            "client_part_key": "sample",
+            "title": "sample"
+          },
+          {
+            "client_part_key": "part-2",
+            "title": "sample"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "planning.task.split.apply",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "task_ids": [],
+        "obligation_ids": [],
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.split.apply",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "task_ids": [],
+        "obligation_ids": [],
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.split.apply",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "obligation_ids": [],
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.split.apply",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "hash": "sample",
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "planning.task.split.apply",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "hash": "sample",
+        "expected_revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.task.split.apply",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "planning.series.create",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "series_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "planning.series.create",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "series_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.series.create",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "planning.series.create",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "title": "sample",
+        "timezone": "sample",
+        "recurrence": {
+          "frequency": "daily",
+          "interval": 1
+        },
+        "effective_from": "2026-12-02"
+      }
+    },
+    {
+      "operation": "planning.series.create",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "title": "sample",
+        "timezone": "sample",
+        "recurrence": {
+          "frequency": "daily",
+          "interval": 1
+        },
+        "effective_from": "2026-12-02",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "planning.series.create",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "title": "sample",
+        "timezone": "sample",
+        "recurrence": {
+          "frequency": "daily",
+          "interval": 1
+        },
+        "effective_from": "2026-12-02"
+      }
+    },
+    {
+      "operation": "focus.fact.revise",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "candidate_id": "11111111-1111-4111-8111-111111111111",
+        "fact_id": "11111111-1111-4111-8111-111111111111",
+        "review_state": "pending",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "focus.fact.revise",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "candidate_id": "11111111-1111-4111-8111-111111111111",
+        "fact_id": "11111111-1111-4111-8111-111111111111",
+        "review_state": "pending",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "focus.fact.revise",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "fact_id": "11111111-1111-4111-8111-111111111111",
+        "review_state": "pending",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "focus.fact.revise",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1",
+        "intervals": [
+          {
+            "start_at": "2026-12-02T01:00:00Z",
+            "end_at": "2026-12-02T01:00:00Z"
+          }
+        ],
+        "reason": "sample"
+      }
+    },
+    {
+      "operation": "focus.fact.revise",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "intervals": [
+          {
+            "start_at": "2026-12-02T01:00:00Z",
+            "end_at": "2026-12-02T01:00:00Z"
+          }
+        ],
+        "reason": "sample",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "focus.fact.revise",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "intervals": [
+          {
+            "start_at": "2026-12-02T01:00:00Z",
+            "end_at": "2026-12-02T01:00:00Z"
+          }
+        ],
+        "reason": "sample"
+      }
+    },
+    {
+      "operation": "focus.fact.delete",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "fact_id": "11111111-1111-4111-8111-111111111111",
+        "review_state": "voided",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "focus.fact.delete",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "fact_id": "11111111-1111-4111-8111-111111111111",
+        "review_state": "voided",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "focus.fact.delete",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "review_state": "voided",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "focus.fact.delete",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1",
+        "confirmation": "sample"
+      }
+    },
+    {
+      "operation": "focus.fact.delete",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "confirmation": "sample",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "focus.fact.delete",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "confirmation": "sample"
+      }
+    },
+    {
+      "operation": "review.cycle.pause",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "state": "paused",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "review.cycle.pause",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "paused",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "review.cycle.pause",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "review.cycle.pause",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "review.cycle.pause",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "review.cycle.pause",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "review.cycle.resume",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "state": "active",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "review.cycle.resume",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "active",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "review.cycle.resume",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "review.cycle.resume",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "review.cycle.resume",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "review.cycle.resume",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "review.history.list",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "attempts": [],
+        "settlements": [],
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "operation": "review.history.list",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "attempts": [],
+        "settlements": [],
+        "next_cursor": "sample",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "review.history.list",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "settlements": [],
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "operation": "review.plan.preview",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "draft_id": "11111111-1111-4111-8111-111111111111",
+        "hash": "sample",
+        "revision": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "selected_occurrence_ids": [],
+        "unallocated_occurrence_ids": []
+      }
+    },
+    {
+      "operation": "review.plan.preview",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "draft_id": "11111111-1111-4111-8111-111111111111",
+        "hash": "sample",
+        "revision": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "selected_occurrence_ids": [],
+        "unallocated_occurrence_ids": [],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "review.plan.preview",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "hash": "sample",
+        "revision": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "selected_occurrence_ids": [],
+        "unallocated_occurrence_ids": []
+      }
+    },
+    {
+      "operation": "review.plan.preview",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "budget_seconds": "1",
+        "filters": {}
+      }
+    },
+    {
+      "operation": "review.plan.preview",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "budget_seconds": "1",
+        "filters": {},
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "review.plan.preview",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "budget_seconds": "1",
+        "filters": {}
+      }
+    },
+    {
+      "operation": "exam.writer.takeover",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "write_epoch": "1",
+        "deadline_at": "2026-12-02T01:00:00Z",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "exam.writer.takeover",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "write_epoch": "1",
+        "deadline_at": "2026-12-02T01:00:00Z",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "exam.writer.takeover",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "deadline_at": "2026-12-02T01:00:00Z",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "exam.writer.takeover",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "device_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "confirmation": "sample"
+      }
+    },
+    {
+      "operation": "exam.writer.takeover",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "device_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "confirmation": "sample",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "exam.writer.takeover",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "confirmation": "sample"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.submit",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "candidate_id": "11111111-1111-4111-8111-111111111111",
+        "state": "pending",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.submit",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "candidate_id": "11111111-1111-4111-8111-111111111111",
+        "state": "pending",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.submit",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "pending",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.submit",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "item_id": "11111111-1111-4111-8111-111111111111",
+        "client_key": "sample",
+        "device_id": "11111111-1111-4111-8111-111111111111",
+        "claimed_writer_epoch": "1",
+        "observed_at": "2026-12-02T01:00:00Z",
+        "response": {
+          "kind": "text",
+          "text": "sample"
+        },
+        "evidence": []
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.submit",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "item_id": "11111111-1111-4111-8111-111111111111",
+        "client_key": "sample",
+        "device_id": "11111111-1111-4111-8111-111111111111",
+        "claimed_writer_epoch": "1",
+        "observed_at": "2026-12-02T01:00:00Z",
+        "response": {
+          "kind": "text",
+          "text": "sample"
+        },
+        "evidence": [],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.submit",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "client_key": "sample",
+        "device_id": "11111111-1111-4111-8111-111111111111",
+        "claimed_writer_epoch": "1",
+        "observed_at": "2026-12-02T01:00:00Z",
+        "response": {
+          "kind": "text",
+          "text": "sample"
+        },
+        "evidence": []
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.resolve",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "candidate_id": "11111111-1111-4111-8111-111111111111",
+        "state": "rejected",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.resolve",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "candidate_id": "11111111-1111-4111-8111-111111111111",
+        "state": "rejected",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.resolve",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "rejected",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.resolve",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1",
+        "decision": "reject"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.resolve",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "decision": "reject",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "exam.answer.candidate.resolve",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "decision": "reject"
+      }
+    },
+    {
+      "operation": "exam.score.suggest",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "hash": "sample"
+      }
+    },
+    {
+      "operation": "exam.score.suggest",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "hash": "sample",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "exam.score.suggest",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "hash": "sample"
+      }
+    },
+    {
+      "operation": "exam.score.suggest",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "confirmed_run_id": "11111111-1111-4111-8111-111111111111",
+        "source_refs": [
+          {
+            "kind": "sample",
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "exam.score.suggest",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "confirmed_run_id": "11111111-1111-4111-8111-111111111111",
+        "source_refs": [
+          {
+            "kind": "sample",
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "exam.score.suggest",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "source_refs": [
+          {
+            "kind": "sample",
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "material.selection.get",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "state": "available",
+        "excerpt": "sample",
+        "source": {
+          "version_id": "11111111-1111-4111-8111-111111111111",
+          "locator": {
+            "kind": "page",
+            "page": 1
+          },
+          "content_hash": "sample"
+        }
+      }
+    },
+    {
+      "operation": "material.selection.get",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "available",
+        "excerpt": "sample",
+        "source": {
+          "version_id": "11111111-1111-4111-8111-111111111111",
+          "locator": {
+            "kind": "page",
+            "page": 1
+          },
+          "content_hash": "sample"
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "material.selection.get",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "excerpt": "sample",
+        "source": {
+          "version_id": "11111111-1111-4111-8111-111111111111",
+          "locator": {
+            "kind": "page",
+            "page": 1
+          },
+          "content_hash": "sample"
+        }
+      }
+    },
+    {
+      "operation": "material.selection.get",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "locator": {
+          "kind": "page",
+          "page": 1
+        }
+      }
+    },
+    {
+      "operation": "material.selection.get",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "locator": {
+          "kind": "page",
+          "page": 1
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "material.selection.get",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "material.bookmark.create",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "bookmark_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "material.bookmark.create",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "bookmark_id": "11111111-1111-4111-8111-111111111111",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "material.bookmark.create",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "material.bookmark.create",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "locator": {
+          "kind": "page",
+          "page": 1
+        }
+      }
+    },
+    {
+      "operation": "material.bookmark.create",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "locator": {
+          "kind": "page",
+          "page": 1
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "material.bookmark.create",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "sync.snapshot.get",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "state": "pending",
+        "watermark": "sample",
+        "download_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "sync.snapshot.get",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "pending",
+        "watermark": "sample",
+        "download_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "sync.snapshot.get",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "watermark": "sample",
+        "download_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "social.friend.remove",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "state": "ended",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "social.friend.remove",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "ended",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "social.friend.remove",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "social.friend.remove",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "social.friend.remove",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "social.friend.remove",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "social.room.dissolve",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "state": "dissolved",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "social.room.dissolve",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "dissolved",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "social.room.dissolve",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "social.room.dissolve",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1",
+        "confirmation_hash": "sample"
+      }
+    },
+    {
+      "operation": "social.room.dissolve",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "confirmation_hash": "sample",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "social.room.dissolve",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "confirmation_hash": "sample"
+      }
+    },
+    {
+      "operation": "incentive.challenge.withdraw",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "state": "withdrawn",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "incentive.challenge.withdraw",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "state": "withdrawn",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "incentive.challenge.withdraw",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "incentive.challenge.withdraw",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "incentive.challenge.withdraw",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "incentive.challenge.withdraw",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "commerce.subscription.renew_quote",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "quote_id": "11111111-1111-4111-8111-111111111111",
+        "hash": "sample",
+        "currency": "sample",
+        "payable_minor": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "proposed_start": "2026-12-02T01:00:00Z",
+        "proposed_end": "2026-12-02T01:00:00Z"
+      }
+    },
+    {
+      "operation": "commerce.subscription.renew_quote",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "quote_id": "11111111-1111-4111-8111-111111111111",
+        "hash": "sample",
+        "currency": "sample",
+        "payable_minor": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "proposed_start": "2026-12-02T01:00:00Z",
+        "proposed_end": "2026-12-02T01:00:00Z",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "commerce.subscription.renew_quote",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "hash": "sample",
+        "currency": "sample",
+        "payable_minor": "1",
+        "expires_at": "2026-12-02T01:00:00Z",
+        "proposed_start": "2026-12-02T01:00:00Z",
+        "proposed_end": "2026-12-02T01:00:00Z"
+      }
+    },
+    {
+      "operation": "commerce.subscription.renew_quote",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "sku_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "commerce.subscription.renew_quote",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "sku_version_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "commerce.subscription.renew_quote",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "commerce.subscription.cancel_renewal",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "renewal_state": "not_enabled",
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "commerce.subscription.cancel_renewal",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "renewal_state": "not_enabled",
+        "revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "commerce.subscription.cancel_renewal",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "revision": "1"
+      }
+    },
+    {
+      "operation": "commerce.subscription.cancel_renewal",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "expected_revision": "1"
+      }
+    },
+    {
+      "operation": "commerce.subscription.cancel_renewal",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "expected_revision": "1",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "commerce.subscription.cancel_renewal",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {}
+    },
+    {
+      "operation": "operations.release.diff",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "base_release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "sample",
+        "changes": [],
+        "dependency_readiness": []
+      }
+    },
+    {
+      "operation": "operations.release.diff",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "base_release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "sample",
+        "changes": [],
+        "dependency_readiness": [],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "operations.release.diff",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "manifest_hash": "sample",
+        "changes": [],
+        "dependency_readiness": []
+      }
+    },
+    {
+      "operation": "operations.work_items.list",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "items": [],
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "operation": "operations.work_items.list",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "items": [],
+        "next_cursor": "sample",
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "operations.work_items.list",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "operation": "profile.preference.reset",
+      "phase": "response-data",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "reset_definition_ids": [],
+        "effective_values_changed": false
+      }
+    },
+    {
+      "operation": "profile.preference.reset",
+      "phase": "response-data",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "reset_definition_ids": [],
+        "effective_values_changed": false,
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "profile.preference.reset",
+      "phase": "response-data",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "effective_values_changed": false
+      }
+    },
+    {
+      "operation": "profile.preference.reset",
+      "phase": "request",
+      "case": "synthetic-positive",
+      "expected": true,
+      "actual": true,
+      "input": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "targets": [
+          {
+            "definition_id": "11111111-1111-4111-8111-111111111111",
+            "expected_revision": "1"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "profile.preference.reset",
+      "phase": "request",
+      "case": "forged-extra-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "targets": [
+          {
+            "definition_id": "11111111-1111-4111-8111-111111111111",
+            "expected_revision": "1"
+          }
+        ],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "operation": "profile.preference.reset",
+      "phase": "request",
+      "case": "missing-required-field",
+      "expected": false,
+      "actual": false,
+      "input": {
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "targets": [
+          {
+            "definition_id": "11111111-1111-4111-8111-111111111111",
+            "expected_revision": "1"
+          }
+        ]
+      }
+    }
+  ],
+  "regression_of_23_reviewed_cases": [
+    {
+      "id": "F3-SCHEMA-01",
+      "operation": "identity.login",
+      "expected_semantic_accept": true,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-02",
+      "operation": "identity.login",
+      "expected_semantic_accept": true,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-03",
+      "operation": "identity.login",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": false,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-04",
+      "operation": "identity.login",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": false,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-05",
+      "operation": "identity.login",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-06",
+      "operation": "identity.registration.confirm",
+      "expected_semantic_accept": true,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-07",
+      "operation": "identity.registration.confirm",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": true,
+      "result": "requires-domain-validator-or-registry"
+    },
+    {
+      "id": "F3-SCHEMA-08",
+      "operation": "identity.registration.confirm",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-09",
+      "operation": "identity.registration.confirm",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": false,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-10",
+      "operation": "exam.answer.save",
+      "expected_semantic_accept": true,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-11",
+      "operation": "exam.answer.save",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-12",
+      "operation": "exam.answer.save",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-13",
+      "operation": "exam.answer.save",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-14",
+      "operation": "exam.answer.save",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": false,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-15",
+      "operation": "exam.answer.save",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": false,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-16",
+      "operation": "ai.quote.create",
+      "expected_semantic_accept": true,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-17",
+      "operation": "ai.quote.create",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": false,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-18",
+      "operation": "ai.quote.create",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": false,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-19",
+      "operation": "ai.quote.create",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-20",
+      "operation": "ai.owner.quote.create",
+      "expected_semantic_accept": true,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": true,
+      "result": "matches-expected"
+    },
+    {
+      "id": "F3-SCHEMA-21",
+      "operation": "profile.preference.update",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": true,
+      "result": "requires-domain-validator-or-registry"
+    },
+    {
+      "id": "F3-SCHEMA-22",
+      "operation": "operations.config.draft",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": true,
+      "candidate_schema_accept": true,
+      "result": "requires-domain-validator-or-registry"
+    },
+    {
+      "id": "F3-SCHEMA-23",
+      "operation": "operations.config.draft",
+      "expected_semantic_accept": false,
+      "previous_schema_accept": false,
+      "candidate_schema_accept": false,
+      "result": "matches-expected"
+    }
+  ],
+  "extra_cases": [
+    {
+      "case": "route/model required",
+      "input": {
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "prompt": "x",
+        "route": "model_required"
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "route/local with model",
+      "input": {
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "prompt": "x",
+        "route": "local_only",
+        "model_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "route/model required valid",
+      "input": {
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "prompt": "x",
+        "route": "model_required",
+        "model_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected": true,
+      "actual": true
+    },
+    {
+      "case": "answer explicit unanswered",
+      "input": {
+        "kind": "unanswered"
+      },
+      "expected": true,
+      "actual": true
+    },
+    {
+      "case": "answer empty choice",
+      "input": {
+        "kind": "choice",
+        "choice_keys": []
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "recurrence both end/count",
+      "input": {
+        "frequency": "daily",
+        "interval": 1,
+        "until": "2026-12-03",
+        "count": 2
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "unknown recurrence",
+      "input": {
+        "frequency": "yearly",
+        "interval": 1
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "case": "invalid page zero",
+      "input": {
+        "kind": "page",
+        "page": 0
+      },
+      "expected": false,
+      "actual": false
+    }
+  ],
+  "domain_tests": "not_run"
+}

@@ -1,0 +1,74 @@
+{
+  "base": "68a8279803bf0ec964a56b7ce3ed35bf020d2706",
+  "status": "local-review-only",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "5933546cbed426720d761f662ac1992249fc36052ccce08c74d4b8b3c5e40c89"
+    },
+    {
+      "path": "contracts/ai-tool-expansion-v2.7.7.candidate.json",
+      "sha256": "65cee467f6279ac6f59daee52eb5956430b785f52da02fa97b363adb4e62a560"
+    },
+    {
+      "path": "contracts/atomic-trace-v2.7.7.candidate.json",
+      "sha256": "4df6533c590420edf0aabbce8e530981c08f60513f65e3fb23bb11c4c16e1783"
+    },
+    {
+      "path": "contracts/config-constraint-samples.results.json",
+      "sha256": "88cdefd9567ab33010ed7c4fd793d4ec6b5d4d68c2098de7142757ccbb7e8b68"
+    },
+    {
+      "path": "contracts/event-consumer-registry-v2.7.7.candidate.json",
+      "sha256": "0eb51f311cbf2aee95a8abc85c7baeeb5d031ecb7c54a857116516b5849557f7"
+    },
+    {
+      "path": "contracts/f3-new-events.candidate.schema.json",
+      "sha256": "b067965039c4f32938a9952c5e7e5e4b71b1ed2b96e648d193fe616f1e204b28"
+    },
+    {
+      "path": "contracts/openapi-f3-priority.candidate.json",
+      "sha256": "11f47be95c776fbc5ac905126f675099ae3b8c01be4cac57a9d7ebdbaaa09c1d"
+    },
+    {
+      "path": "contracts/priority-business-fixtures.candidate.json",
+      "sha256": "81ac8ca769164339adcb7cbffdbb6d5f7137dd09b2051078965e5874e58a8c8f"
+    },
+    {
+      "path": "contracts/schema-regression-v2.7.7.results.json",
+      "sha256": "989335967be4697dea202219e9551850af2d3cfac67542bada4c996246fe8e85"
+    },
+    {
+      "path": "contracts/schema-remediation.candidate.json",
+      "sha256": "97f019a6a59ab8cc60be5f658ac22d3d55ed39f19bad54aedb263d61eb461009"
+    },
+    {
+      "path": "spec/104-f3-priority-field-trace.tsv",
+      "sha256": "db0898668a14c7ea4cae27df8cc82b1ffe7c1b4696c9d5a54402c144ab1c78c0"
+    },
+    {
+      "path": "spec/104-f3-priority-operation-contracts.md",
+      "sha256": "8890a4e2191dc8d2a161f1a9485c37d0ac992bbfb49ef160c8dcde942f67a33e"
+    },
+    {
+      "path": "spec/105-f3-atomic-trace.md",
+      "sha256": "82a72fbc0cb8132e1061e550a788b705d7e4f13be3d8b5893f4764cc325e2cca"
+    },
+    {
+      "path": "spec/106-f3-f2-model-gaps.md",
+      "sha256": "4423237b4f90e78b37b1e3b8e2c13e61daa6c03945de1da827c111af6be53323"
+    },
+    {
+      "path": "spec/107-f3-schema-regression.md",
+      "sha256": "6a788d9cefcc94faa975fb3016fd6e1dc46ce455ede23501b9d605c28b2e2fad"
+    },
+    {
+      "path": "spec/108-f3-event-consumer-refinement.md",
+      "sha256": "b22f691c5e531c818672dfea8d424bba735213e67fc6689c681b8135737df6a9"
+    },
+    {
+      "path": "spec/109-f3-tool-config-closure.md",
+      "sha256": "e9556d74502de43f5fdfdbc824b3cec77f96617bb6387317406495a8d7400c55"
+    }
+  ]
+}
