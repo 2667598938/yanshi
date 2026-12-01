@@ -88,3 +88,6 @@ R0-07正式复习命令必须对occurrence唯一结算及revision检查，通用
 
 ## v2.4 API归并约束
 本文及专题路径均为候选，不可逐表机械生成不同端点。60列出命令族与命名冲突待冻结；同一命令只能有一个规范operation_id及application service，兼容别名须有显式迁移合同。Owner audience独立；所有范围钱包、授权撤销、版本化确认、离线裁决及真实支付需在正式OpenAPI中逐一追踪。
+
+## v2.5 F1命令事件入口
+66为56个核心命令族及对应事件候选，含统一actor/幂等/CAS/receipt与event envelope；F3必须将组合命令拆为明确操作并补齐缺失命令、查询与事件schema，旧路径只是候选映射。不可将此目录当完整OpenAPI。

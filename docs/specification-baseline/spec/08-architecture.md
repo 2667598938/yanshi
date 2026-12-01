@@ -86,3 +86,6 @@ ai域拥有conversation/message/run/attempt/tool invocation/proposal/event strea
 
 ## v2.4 领域所有权修订
 上表是早期逻辑实体示意，不是完整物理ERD。60的所有权与领域合同映射用于后续设计，补齐catalog/profile、exam、material、habit、incentive、授权及发布的版本实体。禁止用早期goals、study_date、通用bucket等简写覆盖后续已批准规则。候选模块可同库部署，边界不等于微服务。
+
+## v2.5 F1候选合同入口
+63架构ADR、64领域所有权、65状态机、66命令及事件、67不变量与P0协议。旧实体清单仅作初步逻辑示意；F2须核对全部候选ADR批准、字段/索引/外键/事务及迁移。不得据早期简表直接生成数据库。
