@@ -1,4 +1,4 @@
-# 研时 Yanshi — Specification Baseline v2.4
+# 研时 Yanshi — Specification Baseline v2.5
 
 状态：部分批准（R0-01 八项、R0-02 七项及新增 OWN-D01、AUTH-D09 Approved；HOME-D01–08 Approved（累计25项）；CAT-D01–10 Approved（累计35项，09–10按补充修订）；R0-05 PLAN-D01–09 Approved（累计44项）；R0-06 FOCUS-D01–10 Approved（累计54项）；R0-07 Approved（累计64项）；R0-08及BILL-D01 Approved（累计75项）；R0-09 Approved（累计85项）；R0-10 Approved（累计97项）；R0-11及SOC-D13/MEM-D01 Approved（累计111项）；R0-12及MEM-D02/03 Approved（累计127项）；R0-13及HOME-D09 Approved（累计140项）；R0-14 OWN-D02–15 Approved（累计154项）；R0-15审计完成首轮、工程合同未冻结；其余未批准条款仍为 Proposed）；2026-12-01。旧代码快照：yanshi-main-4aaa00e(1).zip / yanshi-4aaa00e。本文档仓库不是产品代码，不修改旧业务代码；本目录为规范快照。除明确标注的旧项目证据外，全部 SHALL/MUST 表述都是新项目目标规范，不代表现状已实现或已验收。
 
@@ -119,3 +119,13 @@ R0-13十二项及HOME-D09批准，累计140项；R0-14十四项Proposed。首页
 - [59 154项决策追踪及测试索引](spec/59-r0-15-traceability.md)
 - [60 研发准入、领域所有权及交付门](spec/60-r0-15-readiness.md)
 - [61 认证专项证据与旧功能保留](spec/61-r0-15-auth-legacy.md)
+
+## v2.5 F0–F1 工程合同候选
+输入dbe1ec5fe694b77a0b9ed638eb1b6e348b496252；63份规范全部重新获取，按专题抽取合同复核。154项Approved保持，F0部分阻断（跨项目认证证据隔离），F1形成候选合同而非批准技术实现。62–68为本轮设计；68为R0-15跟踪状态增量，58保留历史审计。所有新增用例not_run。禁止业务编码及进入真实发布。
+- [62 F0认证证据及身份合同](spec/62-f0-auth-evidence-contract.md)
+- [63 F1架构ADR](spec/63-f1-architecture-adr.md)
+- [64 F1权威领域及边界](spec/64-f1-domain-ownership.md)
+- [65 F1状态机](spec/65-f1-state-machines.md)
+- [66 F1业务命令及事件字典](spec/66-f1-command-event-catalog.md)
+- [67 F1安全不变量及跨域协议](spec/67-f1-invariants-protocols.md)
+- [68 F1冲突收口、准入及验收](spec/68-f1-gate-review.md)
