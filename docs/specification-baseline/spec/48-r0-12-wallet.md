@@ -1,8 +1,8 @@
 # R0-12 Token钱包、计量与成本
-状态 Proposed；BILL-D01 Approved。所有例数非正式价；not_run。
+状态：R0-12产品原则 Approved；派生工程细则 Proposed；BILL-D01 Approved。所有例数非正式价；not_run。
 ## 三量及桶
 provider usage exact/estimated/unknown、local_units、研时Token、实际成本分开；星光独立不可互换。用户每次主动AI默认计量，本地低档、接入模型较高档；普通非AI及同run重连/确认不收费，显式活动例外；Owner专用AI只统计，不扣个人钱包或产生应付账款。所有账户拥有独立钱包，不允许共享余额或角色逃费。
-bucket来源：subscription_cycle（当服务月结束未用到期）、purchased（建议无固定到期且会员过期不影响，退款/终止服务按合同处理）、registration/promotion/manual（明确领取时有效期和规则）。赠额不得伪装已购；同一注册资格幂等，绑定/重新引导不重复赠送。最早到期优先，无期限最后，同到期按已发布固定排序；付费/赠送分桶，消费收据逐桶可查。余额available/reserved/consumed/expired/refunded分开；整数单位及整数分、定点有理倍率，不浮点。
+bucket来源：subscription_cycle（当服务月结束未用到期）、purchased（无固定到期且会员过期不影响，退款/终止服务按合同处理）、registration/promotion/manual（明确领取时有效期和规则）。赠额不得伪装已购；同一注册资格幂等，绑定/重新引导不重复赠送。最早到期优先，无期限最后，同到期按已发布固定排序；付费/赠送分桶，消费收据逐桶可查。余额available/reserved/consumed/expired/refunded分开；整数单位及整数分、定点有理倍率，不浮点。
 ## 计量
 每能力meter_key、计量源、最低正额度（成功AI且非免扣活动）、倍率分子分母、单位、上限、组合及舍入规则、版本。外部input/output/cache/reasoning是否重叠按协议归一，累计usage取最终可靠值，不逐delta累加；无外部调用不得伪造provider token。按run汇总可收费组件后依发布规则舍入；本地和外部组合不重复计同一能力。会员折扣和活动规则明确不叠加/叠加，免费活动不免限流及成本。报价显示最大额度、实际估算、route/model、政策、折扣及余额；低档/高档是同类费档，不保证任意复杂本地请求比任意极短外部便宜。价格更新不影响已接受run及未过期有效报价。
 ## 并发及结算
@@ -14,3 +14,6 @@ bucket来源：subscription_cycle（当服务月结束未用到期）、purchase
 Owner可设置每模型/能力费率及成本预算，但正式价格须真实供应商usage/账单、汇率、税费、支付手续费、存储、带宽、媒体、客服等成本验证。订阅收入、充值收款、未履约负债、退款、实际结算成本、优惠补贴、收入确认区分；Token数不是人民币；同一订阅收款不能按月重复计收入。示例假设月收入20元、渠道费0.2、模型成本6、其他可变成本2，贡献11.8元（未含税及固定成本），非利润承诺；低/中/高消费情景、会员额度充分使用、促销/退款/重度用户压力测试。Owner后台AI独立成本预算、并发熔断，不涉及用户扣费。
 ## 接口候选
 wallet_accounts/buckets/ledger/reservations/allocations、meter_events、pricing_versions、usage_receipts、cost_observations、reconciliation_cases；GET /wallet、/wallet/buckets、/wallet/ledger、/ai/runs/{id}/receipt；POST /ai/quotes、/ai/runs；Owner调账专门预览、MFA/审批、原因、审计及唯一命令。
+
+## v2.2 范围化钱包
+范围化Token（MEM-D02/03 Approved原则的派生Proposed）：同一用户钱包的bucket增加scope_version及eligible_meter_keys/route_class；local_only、general、指定活动能力范围独立，不可擅自扩大或缩小已发桶范围。基础月额仅支持不调用已接入大模型的D0/D1/D3本地计量项；Owner从已注册低档能力选允许项。自托管但登记为接入大模型仍属接入模型计量，不能以物理部署位置绕过。通用购买桶可支付已授权的本地与接入模型，购买包无固定到期。混合run报价按范围列出每类预算，原子分配先保证受限用途的预算可满足（例如外部只能通用，先保留外部所需通用额），再在每个可用集合中按最早到期、固定次序分配；不能先消耗通用导致外部预占不足或将本地专用桶付外部。按实际能力和原分配规则结算一次、释放未用；超范围升级前重新报价与原子预占，失败不得调用。例本地专用10000、通用2000；本地100、外部2500的请求余额虽合计12000仍拒绝外部预算；本地100、外部1000可执行，按真实用量分别扣各合格桶，不能将本地赠额转换为通用。余额页面展示各类可用、预占、到期及当前能力可花余额，合计非所有模型可花；退款仅对应原购买桶及范围。
