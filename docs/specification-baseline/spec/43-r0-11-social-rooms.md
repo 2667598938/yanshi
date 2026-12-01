@@ -1,5 +1,5 @@
 # R0-11 好友、房间与实时共学
-状态 Proposed；Yanshi（研时），非Yanxu；依FOCUS-D03–07、STAT-D01/02/10、AI-D04–06。全部not_run。
+状态：R0-11产品原则 Approved；派生工程细则 Proposed；Yanshi（研时），非Yanxu；依FOCUS-D03–07、STAT-D01/02/10、AI-D04–06。全部not_run。
 ## 旧源码审查
 远程c27be87：models/room.py:22/45/61/84/108/122已分房间、成员、状态、申请、消息、目标；presence.py:9/54–77按活跃设备选择房间投影，101–137接收room_id；room.py:298–337固定容量20/50/100、mesh6及另一媒体配置25与VIP门槛；693–740按北京时间和SessionFact.study_date聚合成员全站记录，未限制房间归属；839–932共享后返回院校、年份、科目、精确开始、时长、streak及目标，需字段级授权；RoomView.vue:682/701–721显示院校和排名；room_media.py:1/16/51单worker内存信令，29–33/39/59–81已有成员、Origin及逐消息校验。保留原有成员/状态分离、申请、共享同意及信令鉴权。静态审查未复现故障。
 ## 关系及匹配
@@ -14,3 +14,6 @@ WSS短时票据、Origin、逐消息/订阅权限、大小频率限制；snapsho
 文字先行，规划语音/视频/自选屏幕共享；默认麦克风摄像头共享关闭，加入、刷新、接管不自动开启；主动授权、仅听、按人静音、设备切换、退出。房主可限制发言，不可远程开启设备。退出/失权停止本地track、关闭连接；单纯撤销信令不能保证恶意P2P端停止已建立媒体，强制服务端切断需受控SFU转发另验收。默认不录制/截屏/强制监督，不宣称阻止他人录屏。P2P网络地址风险告知，私密模式候选TURN中继或SFU，不冒充匿名/E2EE。mesh验证上行、CPU、电池、TURN；SFU验证规模、成本、权限和断线；真实NAT、移动端、拒权、网络降级、退出、会话过期测试后才开放，失败降级文字。参考W3C https://www.w3.org/TR/webrtc/ 。
 ## 实体及接口（候选）
 friend_requests, friendships, blocks, match_preferences, rooms, memberships, room_roles, join_requests, invite_grants, presence_devices, room_positions, position_intervals, seat_leases, room_events, media_grants；/social/friends、/friend-requests、/blocks、/rooms/discover、/rooms/{id}/join-requests、/enter、/exit、/transfer、/invite-grants、/snapshot、/presence/heartbeat及WS /realtime。所有写入actor/idempotency/revision，容量事务，学习事实仍归learning。
+
+## v2.1 在线状态补充
+SOC-D13（Approved）：每个房间成员卡必须保留在线状态组件；服务端根据有效设备连接、当前房间位置及权限返回online/away/stale/offline/hidden等，学习状态另列。正常授权成员显示真实在线状态，隐私模式显示“隐私中”，缺失/失联显示“待确认”，不得默认离线；房间内外位置不混同，未授权位置不泄露。Studio不得移除、伪造或以会员权益限制在线状态。候选心跳阈值仍待实测。

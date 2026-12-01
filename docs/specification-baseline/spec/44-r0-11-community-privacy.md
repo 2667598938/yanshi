@@ -1,5 +1,5 @@
 # R0-11 隐私、社区、消息与安全
-状态 Proposed；Yanshi；全部not_run；依STAT-D10、MAT-D03及AI-D04–06。
+状态：R0-11产品原则 Approved；派生工程细则 Proposed；Yanshi；全部not_run；依STAT-D10、MAT-D03及AI-D04–06。
 ## 字段级授权
 加入、好友、媒体、排行、历史共享不同意图。share_grant绑定授权者、受众、字段、目的、历史区间、有效期、revision；关系有效、授权、内容状态、非封禁共同满足。默认无历史。
 | 字段 | 默认 |
@@ -20,3 +20,6 @@
 举报对象、原因、可选证据、规则版本；受理→待审→处置/驳回→申诉→复核结案。区分内容下架、房间禁言、私信限制、媒体禁止、房间封禁、平台限制；理由、期限、通知、审计，重大处置独立复核；房主只管本房，Owner按最小权限。AI仅整理授权举报证据和草稿，不能自动重大封禁；私聊举报只提供必要片段非全量监控。骚扰、诈骗、垃圾、恶意邀请、隐私泄露及未成年人风险分别设阻断/限速/举报；年龄规则、法律义务和保留期R0-14核定。日志不含密钥及完整私密消息。
 ## 合同（候选）
 share_grants/revisions, posts/versions, comments, reactions, bookmarks, direct_conversations/messages, room_messages, notification_events/preferences, reports, moderation_cases/actions/appeals；/shares、/feed、/posts、/conversations/{id}/messages、/notifications、/reports、/appeals。缓存viewer/scope/revision；当前权限优先历史快照。
+
+## v2.1 在线状态补充
+SOC-D13（Approved）：每个房间成员卡必须保留在线状态组件；服务端根据有效设备连接、当前房间位置及权限返回online/away/stale/offline/hidden等，学习状态另列。正常授权成员显示真实在线状态，隐私模式显示“隐私中”，缺失/失联显示“待确认”，不得默认离线；房间内外位置不混同，未授权位置不泄露。Studio不得移除、伪造或以会员权益限制在线状态。候选心跳阈值仍待实测。
