@@ -1,0 +1,4 @@
+# 豆包持续开发交接（候选，不新增授权）
+继续研时 2667598938/yanshi 的真实软件开发。每次开始、恢复及完成切片时，只读获取 main 最新规范，固定 spec_ref，按 DOUBAO-START-HERE.md 和 management/NEXT-TASK.md、现有四任务池及授权/阻断/依赖合同执行。保留当前本地工作树，先核对真实代码父SHA、git status/diff/log，不能重置或覆盖现有成果。按 A1→A2→A3→A4→A5，选择首个尚未有真实完成证据且硬依赖满足的已授权任务；每片完成后保留本地差异、实际测试命令、环境、退出码、原始输出、证据摘要。A1 即使 tests=[] 也必须有数据库字段/FK/迁移/回滚真实证据。A2–A5 运行适用测试，A5 全48项。区分本地测试通过与ChatGPT独立审计通过。对同类错误按既有用户批准的最多3次自动修复候选执行纪律，在现有授权范围内修复；超过上限报告阻断，不隐瞒失败，不修改安全规则。非依赖审计不阻止已授权任务。每片之后刷新任务池继续，不逐片要求Owner重新发指令。没有可执行任务时明确报告 BLOCKED / NO_AUTHORIZED_TASK；禁止进入 B1/B2/R1-02。禁止自动推送、合并、部署、生产数据、真实邮件、旧库和旧业务修改。无需创建新任务管理系统。该文档不要求安装或实现新的执行器。
+
+交接字段：task_id, spec_ref, actual_code_base_ref, local_commit_or_diff, changed_files, runtime_commands, environment, exit_codes, tests(pass/fail/blocked/not_run), evidence_sha256, local_status, audit_status, blockers, next_task_id, next_task_eligibility, next_task_reason。
