@@ -1,0 +1,99 @@
+{
+  "version": "2026-12-02-import-01",
+  "authorization": "Owner approved Q1–Q7 on 2026-12-02; no business implementation, no deployment, no production data; main documentation only plus root README; CI only isolated branch",
+  "parent": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "state": "partial_import",
+  "research_gate": "blocked_pending_complete_import_and_verification",
+  "originals": [
+    {
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/DOUBAO-开发总指令.md",
+      "git_blob": "883ce78a8b7c35d0e3bda09d5e7e80f5e095acdc",
+      "sha256": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b",
+      "local_to_created_blob_match": true
+    },
+    {
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-01B-research.candidate.json",
+      "git_blob": "785f30540bb9b9794edf7c138dbcd72aa3294250",
+      "sha256": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de",
+      "local_to_created_blob_match": true
+    },
+    {
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-02-preparation.json",
+      "git_blob": "a150ceb99c168e524b8152a7ece4a78e928aa0ba",
+      "sha256": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5",
+      "local_to_created_blob_match": true
+    },
+    {
+      "path": "docs/specification-baseline/review-archives/R1-01B/contracts/R1-02-preparation.refined.json",
+      "git_blob": "ab6a5cf94651c453325ee32cdf3ab1917ba014dd",
+      "sha256": "3c7d58c12d975aa1131cd31a1126da0e50757988bb33863a796ceb4648ca745d",
+      "local_to_created_blob_match": true
+    },
+    {
+      "path": "docs/specification-baseline/review-archives/unified-inventory-20261202/inventory.json",
+      "git_blob": "5ef2a2e6202866e0ca6146dfa982422715fd9b41",
+      "sha256": "da5194ded50d10ced920329efbf073d9bdc07c32f72993396b11dde79afc7c57",
+      "local_to_created_blob_match": true
+    },
+    {
+      "path": "docs/specification-baseline/review-archives/unified-inventory-20261202/ENGINEERING-INDEX.review.md",
+      "git_blob": "c95e2728c85f34eb221bb7f2ed084ea63b82c8fe",
+      "sha256": "f5f4691c9d4ffe12ee5eb3457247274bda30bd59c1b8a23d01b97e64c0d12ed9",
+      "local_to_created_blob_match": true
+    },
+    {
+      "path": "docs/specification-baseline/review-archives/unified-inventory-20261202/DOUBAO-START-HERE.review.md",
+      "git_blob": "df296205e86a4ad8c9286529124d0e12f9614f6a",
+      "sha256": "5387b16e7bc480be7a6c670517c8e057cb31573273e94ebb1473bac4e5885cb3",
+      "local_to_created_blob_match": true
+    }
+  ],
+  "prior_tree_check": {
+    "f3_f4": {
+      "rows": 237,
+      "found": 0,
+      "exact": 0,
+      "unknown": 0,
+      "sample": {
+        "version": "v2.7.8",
+        "source": "README.md",
+        "target": "docs/specification-baseline/review-archives/v2.7.8/README.md",
+        "bytes": 1295,
+        "sha256": "65b5866d247731b7e8da2b0473271b4b49f60f433a8aad827ef4fc65e904e805",
+        "git_blob_sha": "ce4a62b7d6be9d20efc6895bf9e834edbefe2af7"
+      }
+    },
+    "f5": {
+      "rows": 37,
+      "found": 37,
+      "exact": 37,
+      "unknown": 0,
+      "sample": {
+        "original_path": "README.md",
+        "path": "docs/specification-baseline/review-archives/F5/README.md",
+        "bytes": 2212,
+        "sha256": "6ecd67e6f7d289d928b2412e365530e5dbf115a7f8d12ab56d1d4a2e25ec6be6",
+        "git": "972811d7ad0999e075a350b729a935c529cc7cd8"
+      }
+    }
+  },
+  "early_ci": {
+    "status": "already_present_exact_git_blob",
+    "branch": "rebuild/r1-00-foundation",
+    "path": "rebuild/r1-00-foundation/evidence/ci-archive/46806643999/original.zip",
+    "git_blob": "f91f1baf075d47fc2bb23c32ffbdefc0caf4edc5",
+    "sha256": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f"
+  },
+  "pending": [
+    "R1-01A admission full 17 members + original ZIP",
+    "R1-01A handoff remaining 7 of 10 members + original ZIP",
+    "R1-01B remaining 15 of 16 members + original ZIP",
+    "latest CI original ZIP only on isolation branch",
+    "old historical designs, standalone unmatched originals and full member inventory pending transport/dedup/publication review"
+  ],
+  "quarantine": [
+    "yanshi-ui-redesigned.zip contains .env and dev.sqlite; do not publish unredacted",
+    "two identical old source ZIPs contain token-like test strings; public safety review pending"
+  ],
+  "security_note": "Scoped archive path and common secret regex screening only; not exhaustive. No business execution."
+}

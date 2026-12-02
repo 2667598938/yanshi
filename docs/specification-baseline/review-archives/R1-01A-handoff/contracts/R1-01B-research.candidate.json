@@ -1,0 +1,68 @@
+{
+  "status": "research_only_not_implementation",
+  "operations": [
+    {
+      "operation": "identity.recovery.initiate",
+      "candidate_authority": "recovery_requests, recovery_grants, verification_challenges, verification_deliveries",
+      "guard_transaction": "已有可信渠道；防枚举；先持久意图后外发；无渠道关闭",
+      "required_tests": "重复请求、跨主体、未知投递、旧请求作废",
+      "runtime": "not_run"
+    },
+    {
+      "operation": "identity.recovery.complete",
+      "candidate_authority": "recovery_requests, recovery_grants, auth_credentials, principals, auth_sessions, refresh_credentials, access_credentials",
+      "guard_transaction": "真实request/grant归属，锁前KDF、锁后复核，核销/本人设密/全局auth_epoch/旧会话撤销原子",
+      "required_tests": "双连接同grant、恢复与refresh竞争、故障全回滚",
+      "runtime": "not_run"
+    },
+    {
+      "operation": "identity.bindings.list",
+      "candidate_authority": "auth_identities, auth_credentials",
+      "guard_transaction": "仅本人当前权限下脱敏身份根和有效方式投影；不返回秘密",
+      "required_tests": "跨主体、撤权及不泄露历史标识",
+      "runtime": "not_run"
+    },
+    {
+      "operation": "identity.binding.add",
+      "candidate_authority": "purpose_tickets, auth_target_guards, auth_identities, auth_credentials",
+      "guard_transaction": "保留可信方式step-up及新证明；按标识守卫全局唯一；不自动并号",
+      "required_tests": "两个账号争同标识、证明重放",
+      "runtime": "not_run"
+    },
+    {
+      "operation": "identity.binding.replace",
+      "candidate_authority": "purpose_tickets, auth_target_guards, auth_identities, auth_credentials, auth_sessions",
+      "guard_transaction": "旧/新标识稳定排序；原子替换；保留可信方式；失败旧方式仍有效",
+      "required_tests": "CAS、锁反序、故障、旧会话撤销",
+      "runtime": "not_run"
+    },
+    {
+      "operation": "identity.binding.unlink",
+      "candidate_authority": "auth_identities, auth_credentials, auth_sessions, principals",
+      "guard_transaction": "同一principal有效方式集合锁；最后方式保护；历史释放关闭",
+      "required_tests": "双连接各删一个有效方式，至少保留一个",
+      "runtime": "not_run"
+    },
+    {
+      "operation": "identity.owner.login",
+      "candidate_authority": "owner_accounts, principals, auth_credentials, auth_sessions",
+      "guard_transaction": "独立主体/audience，密码+真实WebAuthn候选；MFA证明不伪造；注册/恢复另审",
+      "required_tests": "普通凭据、过期/重放challenge、错误origin/RP ID、合法MFA",
+      "runtime": "not_run"
+    },
+    {
+      "operation": "identity.owner.recovery_assist",
+      "candidate_authority": "owner_accounts, recovery_requests, recovery_reviews, security_events",
+      "guard_transaction": "对象最小授权、step-up、审计；独立复核未就绪则关闭高风险；禁止代设密",
+      "required_tests": "无复核、越权、代设密、工单完成非恢复完成",
+      "runtime": "not_run"
+    }
+  ],
+  "source": "spec70/149/145 and A approved decisions",
+  "unresolved": [
+    "step-up票据专属字段及B的purpose_tickets或recovery_grants唯一权威不可双写",
+    "Owner WebAuthn RP ID/origin及首次注册/恢复/安全设备丢失合同",
+    "完整TX02及L16锁图和历史标识保留期限",
+    "真实供应商及独立复核资格；无真实证据不开启"
+  ]
+}

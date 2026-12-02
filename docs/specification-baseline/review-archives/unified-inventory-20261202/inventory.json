@@ -1,0 +1,1785 @@
+{
+  "summary": {
+    "scope": "ChatGPT Library filenames matching Yanshi/研时 and explicit project patterns; not local Doubao or all unnamed files; Google Drive recursive unsupported",
+    "main": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+    "isolation_branch": "rebuild/r1-00-foundation",
+    "isolation_head": "48944773788c6272a5b5b9af120f000d91b87b1f",
+    "archive_count": 49,
+    "library_archive_count": 48,
+    "archive_unique_sha256": 48,
+    "archive_member_occurrences": 3006,
+    "unique_member_sha256": 1647,
+    "standalone_count": 96,
+    "standalone_matching_archive": 78,
+    "standalone_unmatched": 18,
+    "remote_path_mapping": {
+      "v2.7.8-F4": {
+        "original_entries": 237,
+        "unique_target_paths": 235,
+        "matched": 237
+      },
+      "F5": {
+        "original_entries": 37,
+        "matched": 37
+      }
+    },
+    "archive_status_counts": {
+      "historical_archive_check": 25,
+      "pending_archive_confirmed": 1,
+      "mapped_remote_paths_present": 13,
+      "isolated_branch_paths_present": 2,
+      "pending_duplicate_check": 1,
+      "pending_import": 3,
+      "historical_source_snapshot": 2,
+      "remote_manifest_documented": 2
+    },
+    "remote_blob_full_reverification": false,
+    "authorization": "not_granted",
+    "research_gate": "blocked_pending_import_verification"
+  },
+  "archives": [
+    {
+      "name": "Yanshi-Dev-Handoff-v1.1.zip",
+      "bytes": 24013,
+      "sha256": "6a530ff6c1124aef92aeed7409073316fb5ca8c65e0ce7fd8f8e2ad1724ec17e",
+      "member_count": 6,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi-Dev-Handoff-v1.2.zip",
+      "bytes": 26537,
+      "sha256": "16a67852fd9dc4a573fd6d6f4a5ad12deed61416f70ffb9e03503d18bf849810",
+      "member_count": 7,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi-Dev-Handoff.zip",
+      "bytes": 19837,
+      "sha256": "c54b6381477b72bd78fc48d548f7828cc0233596d0caa8aa4a9ebb9e9fa489be",
+      "member_count": 5,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi-Engineering-Specification.zip",
+      "bytes": 15423,
+      "sha256": "0f48c66aa6c376bf785d1a27af456fdac759aac0c279336ebd30017e1498c1a3",
+      "member_count": 7,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi-Spec-v1.1.zip",
+      "bytes": 19838,
+      "sha256": "6dc617885f0683a660025ac0d9cd969ed0c738cec88a29953c65fc554561d74c",
+      "member_count": 8,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi-Spec-v1.2.zip",
+      "bytes": 28473,
+      "sha256": "9a41866614b7db6a55882bd363f0a214b01a7cd86213a26ab702077d6f872cec",
+      "member_count": 11,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R2_Complete_Engineering_Kit.zip",
+      "bytes": 1537221,
+      "sha256": "b12eb2fbf86fdcc799895bfd61cfeb7d64e049a89526cb7525c067d229c0861a",
+      "member_count": 135,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_02A_Provider_Credentials.zip",
+      "bytes": 70287,
+      "sha256": "b1ae9178ab31e869c2cfb0da167119545074b1ffd679d418767e43cc8f3dc6fd",
+      "member_count": 21,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_02B_Model_Release.zip",
+      "bytes": 51207,
+      "sha256": "40983f15e6d2ae7b22bfbb87f284c2e3671e2f1dc6025e00aa0a7bea3ed19cd4",
+      "member_count": 23,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_02C_Billing_Engineering.zip",
+      "bytes": 97686,
+      "sha256": "3f924c9b7ec326e9215bdb8987a0fa04db94a7e016f8783a1cb658a59fcd42ae",
+      "member_count": 28,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_02D_Model_Dispatch.zip",
+      "bytes": 112836,
+      "sha256": "543417ef6e62290f7f41778931a0cae01b1656d72d73ea07f1949e9ddc7b7b75",
+      "member_count": 33,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_02E_Evaluation_LLMOps.zip",
+      "bytes": 103319,
+      "sha256": "f1c193e247058aea6db58b4588733c25ec899248e50aa02e5d471275490e1af3",
+      "member_count": 34,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_02F_Platform_AI_Budget_Approval_Executor.zip",
+      "bytes": 696371,
+      "sha256": "897238372bb2b2c4063bf0bc6345466bbdd81d43e96b085ecb9ed3ffc9d688e1",
+      "member_count": 33,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_02F_Reviewed_Engineering.zip",
+      "bytes": 709596,
+      "sha256": "638bcf508a1d31e580a9fd1580c335d4dbb68a620fd919aa59a89709d4ec0a96",
+      "member_count": 34,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_03A_Knowledge_Discovery.zip",
+      "bytes": 262266,
+      "sha256": "4cb1baf674d73eeb6c10e8a6740d81d7c2dfe3dd4404d4a8b586d7236d9a56e5",
+      "member_count": 31,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_03B_Document_Parsing.zip",
+      "bytes": 295418,
+      "sha256": "1532e327740219d678187d170f862032a5228dff63dc0287a73f40feffaabac1",
+      "member_count": 37,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_R3_Batch01_Owner_Console.zip",
+      "bytes": 1603785,
+      "sha256": "4c97aebafd3037176821493cc1b43dce71ac7a1622e58090a2693fafb1b9f643",
+      "member_count": 39,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_V2_Development_Kit.zip",
+      "bytes": 931598,
+      "sha256": "1aa8f83edf7934743ec87c88fd7daeef9ce213ef37a2f60a65d2b7bd2b5019aa",
+      "member_count": 29,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_V5_Ultimate_Development_Kit.zip",
+      "bytes": 940473,
+      "sha256": "ee49587d01ab0d5246b8b1a2b7ebb4f196abf1d73380c8a1e3ab87e0e8e9ae3b",
+      "member_count": 81,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_V5_Ultimate_Final_Development_Kit.zip",
+      "bytes": 1238533,
+      "sha256": "1a14d5b9b0dd64860966f9a5da5d5762062835a64310458b0164768b042cf54a",
+      "member_count": 104,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "Yanshi_V5_Ultimate_Final_R1_Development_Kit.zip",
+      "bytes": 1332493,
+      "sha256": "717c974a5290ef7a3b02f3e0e05c13301bb55e84b8a95ec89480ce83cfae1ee7",
+      "member_count": 108,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "r1-00-ci-46814131987-original.zip",
+      "bytes": 19742,
+      "sha256": "1fdb0ebb4d1ba5cd22d409cb45093570f503eac4c6b7b7415294c08c2987fc86",
+      "member_count": 7,
+      "crc": "pass",
+      "status": "pending_archive_confirmed",
+      "remote_ref": "48944773788c6272a5b5b9af120f000d91b87b1f",
+      "path_or_proposed_target": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/original.zip",
+      "note": "GitHub Actions制品15572316487直取，摘要等于远端closeout报告；目标路径尚未在分支差异中出现"
+    },
+    {
+      "name": "yanshi-F4-01-review.zip",
+      "bytes": 68670,
+      "sha256": "cb7b585e18e4baa2aaf499ed969dc731918677794fa894b083f6f85695611440",
+      "member_count": 12,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-F4-02-review.zip",
+      "bytes": 526093,
+      "sha256": "f50865f4242d7983fdcd0bebd176065ab203083f23f3f0e2cdd360277532f7a0",
+      "member_count": 12,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-F4-03-review.zip",
+      "bytes": 1197595,
+      "sha256": "afb800c44774864fd5371769c228fcbed75d7907b62db116cf712ff40cf2a90d",
+      "member_count": 19,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-F4-04-review.zip",
+      "bytes": 3831456,
+      "sha256": "9abbd7813411a3a7705e490dff5794f8e07ec1ed3fcdbc5b644a9c32c8960964",
+      "member_count": 47,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-F5-review.zip",
+      "bytes": 335034,
+      "sha256": "11f08bd22332bd1274b781ce9bae4d1a34955b68fb76584b91648e5bae7651cc",
+      "member_count": 37,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/F5/path-map.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-R1-00-ci-candidate.zip",
+      "bytes": 7758,
+      "sha256": "aba556937a3724c971bda81461a72bcf9b54d2eccc2431914a79c99931d8a228",
+      "member_count": 7,
+      "crc": "pass",
+      "status": "isolated_branch_paths_present",
+      "remote_ref": "48944773788c6272a5b5b9af120f000d91b87b1f",
+      "path_or_proposed_target": "rebuild/r1-00-foundation/ci-validation/",
+      "note": "7个路径均在分支差异，含.github workflow；未逐blob复验"
+    },
+    {
+      "name": "yanshi-R1-00-ci-evidence.zip",
+      "bytes": 2106,
+      "sha256": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f",
+      "member_count": 4,
+      "crc": "pass",
+      "status": "pending_duplicate_check",
+      "remote_ref": "48944773788c6272a5b5b9af120f000d91b87b1f",
+      "path_or_proposed_target": "rebuild/r1-00-foundation/evidence/ci-archive/",
+      "note": "旧CI证据包，需与已入库3个CI原ZIP逐字节去重；不直接覆盖"
+    },
+    {
+      "name": "yanshi-R1-00-foundation-review.zip",
+      "bytes": 39060,
+      "sha256": "939f115a60f433d3253e59593c166e516f244a47dc0365b8715ea0d8a95552dd",
+      "member_count": 33,
+      "crc": "pass",
+      "status": "isolated_branch_paths_present",
+      "remote_ref": "48944773788c6272a5b5b9af120f000d91b87b1f",
+      "path_or_proposed_target": "rebuild/r1-00-foundation/",
+      "note": "隔离分支原底座；后续证据/版本不同，待逐个原文件比对"
+    },
+    {
+      "name": "yanshi-R1-01A-admission.zip",
+      "bytes": 41182,
+      "sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+      "member_count": 17,
+      "crc": "pass",
+      "status": "pending_import",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/R1-01A-admission/",
+      "note": "本地原包已取回；已读提交差异未发现专属目录；不得当作实施/合并授权"
+    },
+    {
+      "name": "yanshi-R1-01A-developer-handoff.zip",
+      "bytes": 62330,
+      "sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+      "member_count": 10,
+      "crc": "pass",
+      "status": "pending_import",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/R1-01A-handoff/",
+      "note": "本地原包已取回；已读提交差异未发现专属目录；不得当作实施/合并授权"
+    },
+    {
+      "name": "yanshi-R1-01B-review.zip",
+      "bytes": 100616,
+      "sha256": "3e621fca46e149eec5d2ad79f5c7e72e531d307640adbb99abdedd161a5ef214",
+      "member_count": 16,
+      "crc": "pass",
+      "status": "pending_import",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/R1-01B/",
+      "note": "本地原包已取回；已读提交差异未发现专属目录；不得当作实施/合并授权"
+    },
+    {
+      "name": "yanshi-main-4aaa00e(1).zip",
+      "bytes": 11210756,
+      "sha256": "212971ff6116e73b6b2ec55daf7bc7b1055e1667fbae1ec813dfed9c47d0e3c1",
+      "member_count": 577,
+      "crc": "pass",
+      "status": "historical_source_snapshot",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "旧代码证据；不当作新规范、不重复推送、不整包上传未经安全扫描的源码"
+    },
+    {
+      "name": "yanshi-main-4aaa00e.zip",
+      "bytes": 11210756,
+      "sha256": "212971ff6116e73b6b2ec55daf7bc7b1055e1667fbae1ec813dfed9c47d0e3c1",
+      "member_count": 577,
+      "crc": "pass",
+      "status": "historical_source_snapshot",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "旧代码证据；不当作新规范、不重复推送、不整包上传未经安全扫描的源码"
+    },
+    {
+      "name": "yanshi-specification-baseline-v1.4.zip",
+      "bytes": 122604,
+      "sha256": "61732d2c635d84053ab016ffb6637f35f0330ddc2323d9aec95d7bcce69ed323",
+      "member_count": 27,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "",
+      "note": "历史快照；现行目录有后续演进，不能把历史文件覆盖当前版本"
+    },
+    {
+      "name": "yanshi-specification-baseline-v1.5.zip",
+      "bytes": 134989,
+      "sha256": "548801320b4084fec718538557d477375896aa4ed75e8db8630408096aacb12a",
+      "member_count": 30,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "",
+      "note": "历史快照；现行目录有后续演进，不能把历史文件覆盖当前版本"
+    },
+    {
+      "name": "yanshi-specification-baseline-v1.6.zip",
+      "bytes": 153933,
+      "sha256": "31699b9e55e8082783af3e25f4b1abdc2de5c65e8989e679326d201905008b60",
+      "member_count": 34,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "",
+      "note": "历史快照；现行目录有后续演进，不能把历史文件覆盖当前版本"
+    },
+    {
+      "name": "yanshi-ui-redesigned.zip",
+      "bytes": 19622794,
+      "sha256": "87c644f27ee4a43f4f70b8ae63b35f11f2cd4db3e96a188b42656b93f54babd7",
+      "member_count": 547,
+      "crc": "pass",
+      "status": "historical_archive_check",
+      "remote_ref": "",
+      "path_or_proposed_target": "",
+      "note": "较早工程包/原型；历史参考，未证明已入库或未入库；禁止作为现行规范，待安全/跨项目/路径核验"
+    },
+    {
+      "name": "yanshi-v2.7.10-review.zip",
+      "bytes": 54015,
+      "sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c",
+      "member_count": 12,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-v2.7.11-review.zip",
+      "bytes": 136704,
+      "sha256": "0bb4c7798787caefcd50032ac9e694719ea4079a507f2d212b7d53052616efb5",
+      "member_count": 17,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-v2.7.12-review.zip",
+      "bytes": 161368,
+      "sha256": "e22e3853c4c879473a752f520d2b9364f27b812aa397f5da63d91dbdff92584a",
+      "member_count": 22,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-v2.7.13-review.zip",
+      "bytes": 132961,
+      "sha256": "13a5a34863916e16bdebaf1ad8152c55ee012af6412b1b5f7c731a72dbc2443f",
+      "member_count": 18,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-v2.7.14-review.zip",
+      "bytes": 118687,
+      "sha256": "8d9b4b7a7ab03445658e15fd8d7fdd0f6701b27acd4190a09544b9edebc02874",
+      "member_count": 18,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-v2.7.15-review.zip",
+      "bytes": 49896,
+      "sha256": "eaadc7088e9466b120ef1071513254bbe55bfa4cbc910ceb60d29be9ebdd21cf",
+      "member_count": 18,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-v2.7.6-review.zip",
+      "bytes": 59890,
+      "sha256": "d80fcc07e9faaf56d72e98319c791676fc45c663eba7c9d24369e888df2afb1c",
+      "member_count": 14,
+      "crc": "pass",
+      "status": "remote_manifest_documented",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/contracts/review-v2.7.6.manifest.json",
+      "note": "远端README及原始manifest已读取，尚待逐成员复核"
+    },
+    {
+      "name": "yanshi-v2.7.7-review.zip",
+      "bytes": 91455,
+      "sha256": "8c0da67c417e2ceb0897cc6d2c4f2fe4640b709824a100bb07c0138878339b9d",
+      "member_count": 18,
+      "crc": "pass",
+      "status": "remote_manifest_documented",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/contracts/review-v2.7.7.manifest.json",
+      "note": "远端README及原始manifest已读取，尚待逐成员复核"
+    },
+    {
+      "name": "yanshi-v2.7.8-review.zip",
+      "bytes": 148357,
+      "sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd",
+      "member_count": 23,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    },
+    {
+      "name": "yanshi-v2.7.9-review.zip",
+      "bytes": 74289,
+      "sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e",
+      "member_count": 19,
+      "crc": "pass",
+      "status": "mapped_remote_paths_present",
+      "remote_ref": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+      "path_or_proposed_target": "docs/specification-baseline/review-archives/path-map-F4-04.json",
+      "note": "原ZIP摘要等于远端映射记录；路径映射均命中远端提交差异；本轮未逐个重算远端blob"
+    }
+  ],
+  "standalone": [
+    {
+      "name": "191-f5-f4-remediation.md",
+      "bytes": 3643,
+      "sha256": "7b51023e3e2a454fe1c8ff6dbf17a3bb2cb30f3e4b5317e974d2c30320873fee",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F5-review.zip",
+          "member": "yanshi-F5-review/spec/191-f5-f4-remediation.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "DOUBAO-开发总指令.md",
+      "bytes": 3926,
+      "sha256": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-R1-01A-developer-handoff.zip",
+          "member": "yanshi-R1-01A-developer-handoff/DOUBAO-开发总指令.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "R1-01B-research.candidate.json",
+      "bytes": 3599,
+      "sha256": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-R1-01A-developer-handoff.zip",
+          "member": "yanshi-R1-01A-developer-handoff/contracts/R1-01B-research.candidate.json"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "R1-02-preparation.json",
+      "bytes": 26027,
+      "sha256": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-R1-01A-developer-handoff.zip",
+          "member": "yanshi-R1-01A-developer-handoff/contracts/R1-02-preparation.json"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "R1-02-preparation.refined.json",
+      "bytes": 52623,
+      "sha256": "3c7d58c12d975aa1131cd31a1126da0e50757988bb33863a796ceb4648ca745d",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-R1-01B-review.zip",
+          "member": "yanshi-R1-01B-review/contracts/R1-02-preparation.refined.json"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_Combined.md",
+      "bytes": 166239,
+      "sha256": "703c2de99d3d0943d79fb52c4975372528b0897e22430e9742ab21ecd464280f",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_Development_Kit.zip",
+          "member": "Yanshi_V5_Final/Yanshi_Final_Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_Delivery_QA.md",
+      "bytes": 2114,
+      "sha256": "76f4958666ac17477967591f6b4f61637d056620da17cb50821fd09776a38a78",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_Development_Kit.zip",
+          "member": "Yanshi_V5_Final/DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_Interactive(1).html",
+      "bytes": 255175,
+      "sha256": "2f20d8e926c2ce5c21e8671454a750f71da5359738b1f95a02540f198a317dc5",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_Development_Kit.zip",
+          "member": "Yanshi_V5_Final/Yanshi_Final_Interactive.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_Interactive.html",
+      "bytes": 255175,
+      "sha256": "2f20d8e926c2ce5c21e8671454a750f71da5359738b1f95a02540f198a317dc5",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_Development_Kit.zip",
+          "member": "Yanshi_V5_Final/Yanshi_Final_Interactive.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_R1_Combined.md",
+      "bytes": 179826,
+      "sha256": "118ddf3b62dc08daafd0b7864f5002c6b49c0c446d79f4778bfdb107ef294f97",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/baseline/Yanshi_V5_Final_R1/Yanshi_Final_R1_Combined.md"
+        },
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_R1_Development_Kit.zip",
+          "member": "Yanshi_V5_Final_R1/Yanshi_Final_R1_Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_R1_Delivery_QA.md",
+      "bytes": 1050,
+      "sha256": "c63571328dd5009ab0dfd38afd9637915e9e2fae23232d370f001c27786ed152",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/baseline/Yanshi_V5_Final_R1/DELIVERY_QA.md"
+        },
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_R1_Development_Kit.zip",
+          "member": "Yanshi_V5_Final_R1/DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_R1_Interactive(1).html",
+      "bytes": 280331,
+      "sha256": "7fa19be8f060b6cf94974768026b91fd2ebb4f355664f414140516e37d3f595a",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/baseline/Yanshi_V5_Final_R1/Yanshi_Final_R1_Interactive.html"
+        },
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_R1_Development_Kit.zip",
+          "member": "Yanshi_V5_Final_R1/Yanshi_Final_R1_Interactive.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_R1_Interactive.html",
+      "bytes": 280331,
+      "sha256": "7fa19be8f060b6cf94974768026b91fd2ebb4f355664f414140516e37d3f595a",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/baseline/Yanshi_V5_Final_R1/Yanshi_Final_R1_Interactive.html"
+        },
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_R1_Development_Kit.zip",
+          "member": "Yanshi_V5_Final_R1/Yanshi_Final_R1_Interactive.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_R1_Whitepaper(1).pdf",
+      "bytes": 1087662,
+      "sha256": "0be68411c87b5d4198c7d24f2671c899d0181aa08827d44ee124b5072d42db1d",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/baseline/Yanshi_V5_Final_R1/Yanshi_Final_R1_Whitepaper.pdf"
+        },
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_R1_Development_Kit.zip",
+          "member": "Yanshi_V5_Final_R1/Yanshi_Final_R1_Whitepaper.pdf"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_R1_Whitepaper.pdf",
+      "bytes": 1087662,
+      "sha256": "0be68411c87b5d4198c7d24f2671c899d0181aa08827d44ee124b5072d42db1d",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/baseline/Yanshi_V5_Final_R1/Yanshi_Final_R1_Whitepaper.pdf"
+        },
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_R1_Development_Kit.zip",
+          "member": "Yanshi_V5_Final_R1/Yanshi_Final_R1_Whitepaper.pdf"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_Whitepaper(1).pdf",
+      "bytes": 1021492,
+      "sha256": "cb8621c115c0ff01ef308a02110c200255327069278c82a7b95455f1ac6dd215",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_Development_Kit.zip",
+          "member": "Yanshi_V5_Final/Yanshi_Final_Whitepaper.pdf"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Final_Whitepaper.pdf",
+      "bytes": 1021492,
+      "sha256": "cb8621c115c0ff01ef308a02110c200255327069278c82a7b95455f1ac6dd215",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_Development_Kit.zip",
+          "member": "Yanshi_V5_Final/Yanshi_Final_Whitepaper.pdf"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_Hybrid_Router_Spec.md",
+      "bytes": 10935,
+      "sha256": "ec29bd9b288312adb120c4e98ba582cb8f220881fd3289fc92a821e5d28d3f05",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/baseline/Yanshi_V5_Final_R1/08_AI原生智能中枢/HYBRID_混合智能执行引擎.md"
+        },
+        {
+          "archive": "Yanshi_V5_Ultimate_Final_R1_Development_Kit.zip",
+          "member": "Yanshi_V5_Final_R1/08_AI原生智能中枢/HYBRID_混合智能执行引擎.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R2_AI_Schema.sql",
+      "bytes": 9940,
+      "sha256": "94837b3f5a2d183c6632718fbedd3ce5f9db212070c34022674c16d63df2c03f",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/engineering/contracts/ai_schema.sql"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R2_Combined.md",
+      "bytes": 137615,
+      "sha256": "4d3495f522be5d3c92d63ba0ec82315672e45e5b3c83dce6b08241b2ee3351e5",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/R2_Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R2_Core_Schema.sql",
+      "bytes": 49635,
+      "sha256": "03725cde409650e73a2e6a5fa424928fc58f1228c15a87a1d8629827aea895f4",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/engineering/contracts/core_schema.sql"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R2_Delivery_QA.md",
+      "bytes": 1149,
+      "sha256": "1c935b989bad46ace3b74c6b47093accf4d2251beccfddcb2d1d7d0a98a6017a",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/engineering/DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R2_Developer_Prompt.md",
+      "bytes": 1670,
+      "sha256": "f36d81df14b48b53ce5d9cd417734af78c01acdad3585b2eb62cf43f56900afb",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/DEVELOPER_START_PROMPT.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R2_Engineering_Handbook.html",
+      "bytes": 180637,
+      "sha256": "09f329806fdef2a941dcdc717388a2b79a1e96883013549f390492ce5c962dbb",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/R2_Engineering.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R2_OpenAPI.yaml",
+      "bytes": 319456,
+      "sha256": "d8c143eeb8ad4cbd013de985f15b58a2ce5c6fb68a9d760552bcac752d4d96ad",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R2_Complete_Engineering_Kit.zip",
+          "member": "Yanshi_R2_Engineering/engineering/contracts/openapi.yaml"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02A_Combined.md",
+      "bytes": 45047,
+      "sha256": "41768a3b7f1938732ef8cd28b35781ca14e6a214267c49d298f730b688a83194",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02A_Provider_Credentials.zip",
+          "member": "Yanshi_R3_02A/Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02A_Handbook.html",
+      "bytes": 52776,
+      "sha256": "8c2c559eb42dc5a31106635190fe669775d4b19efdddf192a843072cc3b21f10",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02A_Provider_Credentials.zip",
+          "member": "Yanshi_R3_02A/Handbook.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02A_QA.md",
+      "bytes": 1115,
+      "sha256": "292e90c835e9343c37c134c82b441c51c34f7c1e15ceec5ad50205f30ae0bf61",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02A_Provider_Credentials.zip",
+          "member": "Yanshi_R3_02A/DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02B_Combined.md",
+      "bytes": 26542,
+      "sha256": "f87022fe4edfe234e458d75bf6bd080880dab06854669c0ba5b860475230c126",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02B_Model_Release.zip",
+          "member": "Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02B_Handbook.html",
+      "bytes": 32563,
+      "sha256": "333ed3b3c5fb6cef975b2abcf3f3974c160490f4a38794897c7146047918c05e",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02B_Model_Release.zip",
+          "member": "Handbook.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02B_QA.md",
+      "bytes": 1053,
+      "sha256": "bd3e3389468cbab6c63cdc34937c81ed7b3e849fae4450e84a579196288598ba",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02B_Model_Release.zip",
+          "member": "DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02C_Combined.md",
+      "bytes": 53153,
+      "sha256": "25239a1925bf910f5f3b17197fee19b2017d563fbfd956b98fbf10e020ab96c1",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02C_Billing_Engineering.zip",
+          "member": "Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02C_Handbook.html",
+      "bytes": 66253,
+      "sha256": "5d1e8c6db42c462a87f96f21d40e6efd9da986c2c4207d82b315da62f65db3b0",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02C_Billing_Engineering.zip",
+          "member": "Handbook.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02C_QA.md",
+      "bytes": 1317,
+      "sha256": "7a19d4548cb4e4ba0b16c99a397b74a63d064c618c56f7d7da7cf50130953817",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02C_Billing_Engineering.zip",
+          "member": "DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02D_Combined.md",
+      "bytes": 61348,
+      "sha256": "0eec07ff64d34ae157cd1924995707f0bda643846647c196fd526ad3ea01cebb",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02D_Model_Dispatch.zip",
+          "member": "Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02D_Handbook.html",
+      "bytes": 73460,
+      "sha256": "06a0cc7f42c54d4f733fceb27b7f81e2967b61ce1e908bcd6393b348fd1c36f1",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02D_Model_Dispatch.zip",
+          "member": "Handbook.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02D_QA.md",
+      "bytes": 1465,
+      "sha256": "7716d237a4d9a51d35091261b1130c03e4d34b3972259fc020f48829506b2047",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02D_Model_Dispatch.zip",
+          "member": "DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02E_Combined.md",
+      "bytes": 63007,
+      "sha256": "e0d53109cee84bbf2123a40891e6ed6bb3d481e71cd1721a960993e0337bb306",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02E_Evaluation_LLMOps.zip",
+          "member": "Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02E_Handbook.html",
+      "bytes": 72784,
+      "sha256": "4516cea6207daa1b2ed12fef83b81ad3fcc02f0de93622cc5a556715f7878dcd",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02E_Evaluation_LLMOps.zip",
+          "member": "Handbook.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02E_QA.md",
+      "bytes": 1869,
+      "sha256": "c3183975cbebed42c3459be7d636a01dafdd66a7b4f4e5f9110e4a3f9543cf47",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02E_Evaluation_LLMOps.zip",
+          "member": "DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02E_preview_1440.png",
+      "bytes": 206208,
+      "sha256": "5054135828367fe77f2008d00436f2bfc714a1ddac7efcaea828238fdb23f92c",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "Yanshi_R3_02F_Combined.md",
+      "bytes": 76244,
+      "sha256": "3abbcf4fd251c7aea750968f3dfb91dd4a8162962a08f0446a9dc81f677d480b",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02F_Platform_AI_Budget_Approval_Executor.zip",
+          "member": "Yanshi_R3_02F/Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02F_Handbook.html",
+      "bytes": 76048,
+      "sha256": "8f79310bd393c4db19114d69843754911b1011a477c398a6bb612771f3634c4e",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02F_Platform_AI_Budget_Approval_Executor.zip",
+          "member": "Yanshi_R3_02F/Handbook.html"
+        },
+        {
+          "archive": "Yanshi_R3_02F_Reviewed_Engineering.zip",
+          "member": "Yanshi_R3_02F_Reviewed/Handbook.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02F_QA.md",
+      "bytes": 8762,
+      "sha256": "8bd739506cce472c0492972f4e6018b149817548786db14df15650c292b3c773",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "Yanshi_R3_02F_Review_Addendum.md",
+      "bytes": 12799,
+      "sha256": "3d578c9263427c66f68b1e87ffc5b4c00c451ca3ac1075d207bce631dd8c9faf",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02F_Reviewed_Engineering.zip",
+          "member": "Yanshi_R3_02F_Reviewed/REVIEW_ADDENDUM.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02F_Reviewed_Combined.md",
+      "bytes": 89050,
+      "sha256": "34aafcc8bdb3e833fb526913d57c9dc689ca4826b4980f300a1724f9c441e4bb",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02F_Reviewed_Engineering.zip",
+          "member": "Yanshi_R3_02F_Reviewed/Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02F_preview_1440.png",
+      "bytes": 441679,
+      "sha256": "a600a14e0888db5c86f7f9393e3b32ffa1ea06d077f15809e700a3a6c6188d90",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02F_Platform_AI_Budget_Approval_Executor.zip",
+          "member": "Yanshi_R3_02F/previews/desktop_1440.png"
+        },
+        {
+          "archive": "Yanshi_R3_02F_Reviewed_Engineering.zip",
+          "member": "Yanshi_R3_02F_Reviewed/previews/desktop_1440.png"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_02F_preview_390.png",
+      "bytes": 153267,
+      "sha256": "37b68e2b2622bd542f027dec031cd31bcc560a4df46d0f0521ff14b982f37778",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_02F_Platform_AI_Budget_Approval_Executor.zip",
+          "member": "Yanshi_R3_02F/previews/mobile_390.png"
+        },
+        {
+          "archive": "Yanshi_R3_02F_Reviewed_Engineering.zip",
+          "member": "Yanshi_R3_02F_Reviewed/previews/mobile_390.png"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_03A_Combined.md",
+      "bytes": 48834,
+      "sha256": "3543bc7d81b4ea09b5094a6826bc568214a5fb6745651fe58326bc5e38042f7e",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_03A_Knowledge_Discovery.zip",
+          "member": "Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_03A_Handbook.html",
+      "bytes": 341178,
+      "sha256": "cf248c17eab1db8bf31133e60bacbbea17292241139123d082cb7503635c59b5",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_03A_Knowledge_Discovery.zip",
+          "member": "Handbook.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_03A_QA.md",
+      "bytes": 1670,
+      "sha256": "676915b6296ed6a5ae3556bdbbee002d7ab1453c9df670bf6901445acc644869",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_03A_Knowledge_Discovery.zip",
+          "member": "DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_03A_Scope_Candidates.csv",
+      "bytes": 56319,
+      "sha256": "f76ce2866596e7cb1b7e5d8a105d6640618371d4aa5024ff9f2d4eb23bdd29f5",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_03A_Knowledge_Discovery.zip",
+          "member": "catalog/scope_candidates.csv"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_03A_Topics.csv",
+      "bytes": 95560,
+      "sha256": "3851e6ef9753625fd8575ffdb0a8428263e597a0b9ccb02afb16362d54104c83",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_03A_Knowledge_Discovery.zip",
+          "member": "catalog/topics.csv"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_03B_Combined.md",
+      "bytes": 38716,
+      "sha256": "b058cca88b95769aa9be37790f685bd5936d436258916f5c9e9834af7731ed19",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_03B_Document_Parsing.zip",
+          "member": "Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_03B_Handbook.html",
+      "bytes": 49687,
+      "sha256": "8c1f62bfba0474fe89ff7dc9bdd143a46eaff01aebc1c3e78a19a3737b67c7d2",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_03B_Document_Parsing.zip",
+          "member": "Handbook.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_03B_QA.md",
+      "bytes": 1044,
+      "sha256": "1054a72579f4845e7d8a531c349d956a2b01f50c15da57e425a65aea3828036c",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_03B_Document_Parsing.zip",
+          "member": "DELIVERY_QA.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_Batch01_Combined.md",
+      "bytes": 66506,
+      "sha256": "79fe5f3b0168b6123c35c93e783caf120d4906d8d4f8b0236358ecee8c3346e4",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_Batch01_Owner_Console.zip",
+          "member": "Yanshi_R3_Batch01/R3_Batch01_Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_Owner_Additive.sql",
+      "bytes": 10823,
+      "sha256": "2bdaea0d973602d58195975ddc7ac0eb8a2a4fd9b423c48a6eee64fe762bf4de",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_Batch01_Owner_Console.zip",
+          "member": "Yanshi_R3_Batch01/02_接口与数据库/owner_additive.sql"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_Owner_Console.html",
+      "bytes": 21246,
+      "sha256": "d484a0d93763bd8512c0e1ccd8f83e940754d8c722f916e5f59ce3a1cbc54034",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_Batch01_Owner_Console.zip",
+          "member": "Yanshi_R3_Batch01/04_视觉原型/Owner_Console.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_Owner_OpenAPI(1).yaml",
+      "bytes": 122204,
+      "sha256": "e50e871e9c1234d2ccef25b6427ae95bad6d902022fd79bb225c06111b8c0401",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_Batch01_Owner_Console.zip",
+          "member": "Yanshi_R3_Batch01/02_接口与数据库/owner_openapi.yaml"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_Owner_OpenAPI.yaml",
+      "bytes": 122204,
+      "sha256": "e50e871e9c1234d2ccef25b6427ae95bad6d902022fd79bb225c06111b8c0401",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_Batch01_Owner_Console.zip",
+          "member": "Yanshi_R3_Batch01/02_接口与数据库/owner_openapi.yaml"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_R3_Page_Gaps.csv",
+      "bytes": 7250,
+      "sha256": "ec19867dddd93cb2aa1b25300b85b248948200f1ed2d169acc64a7652b1c32f8",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_R3_Batch01_Owner_Console.zip",
+          "member": "Yanshi_R3_Batch01/00_基线与审计/47页面差距追踪.csv"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_V2_Architecture.html",
+      "bytes": 88251,
+      "sha256": "de38148484983d357bb014d50586bf6bfa0d4e25de7c4f317b2c0be46b4ff3a8",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V2_Development_Kit.zip",
+          "member": "Yanshi_V2_Architecture.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_V2_Combined.md",
+      "bytes": 35295,
+      "sha256": "f1b8c4507e469d3f53a0e5ed8a0048cea6da26f57e8ec316097eecdf4a784a9f",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V2_Development_Kit.zip",
+          "member": "Yanshi_V2_Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_V2_Report.pdf",
+      "bytes": 1915762,
+      "sha256": "8b5c78aa1dab4d5568d81a229b257ae37b7fc2d4cc05aa3c9d6db3000ec580ab",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V2_Development_Kit.zip",
+          "member": "Yanshi_V2_Report.pdf"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_V5_Combined.md",
+      "bytes": 112506,
+      "sha256": "8c7e995ea59a917986a40403d621175489db6b8ca88ac02dac8e8099c43628f1",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V5_Ultimate_Development_Kit.zip",
+          "member": "Yanshi_V5_Combined.md"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_V5_Interactive.html",
+      "bytes": 144818,
+      "sha256": "0fe0d949504399012e478370a05b9a783701142f89f6ca6bb2ff9c46c61c96e9",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V5_Ultimate_Development_Kit.zip",
+          "member": "Yanshi_V5_Interactive.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "Yanshi_V5_Whitepaper.pdf",
+      "bytes": 806358,
+      "sha256": "a33f0a300a717652548f482464276fb1ff47aedf08440e55f872716d01168892",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "Yanshi_V5_Ultimate_Development_Kit.zip",
+          "member": "Yanshi_V5_Whitepaper.pdf"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f4-01-shell-preview.html",
+      "bytes": 61185,
+      "sha256": "cc13225ee48a565b44ca3376a78ac2201c8c2cf6ef27cd222a79b94c00c5afcd",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F4-01-review.zip",
+          "member": "prototype/f4-01-shell-preview.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f4-02-user-preview.html",
+      "bytes": 86338,
+      "sha256": "2fb0f0777d7e29b5c6f880c4e72fbb81922d30fdd62ef0e01c3d2d812b22abaa",
+      "matching_archive_members": 2,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F4-02-review.zip",
+          "member": "prototype/f4-02-user-preview.html"
+        },
+        {
+          "archive": "yanshi-F4-03-review.zip",
+          "member": "prototype/user-preview-source.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f4-03-owner-preview.html",
+      "bytes": 189080,
+      "sha256": "9ff3660d8a9d833db20ad4eace6fcdeca3bd4865cf1e804ef48de72043473c88",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F4-03-review.zip",
+          "member": "prototype/f4-03-owner-preview.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f4-04-linked-preview.html",
+      "bytes": 359159,
+      "sha256": "0e0068f43d7c42dde83faa29c83330bb68ccaac054e6f2ecb8e9889afcaf4955",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F4-04-review.zip",
+          "member": "yanshi-F4-04-review/prototype/f4-04-linked-preview.html"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f5-activation-boundaries.candidate.json",
+      "bytes": 277524,
+      "sha256": "58717c947af0e58c7b2a8af405a752a951fb5d3b44a61468938341f23457be06",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F5-review.zip",
+          "member": "yanshi-F5-review/contracts/f5-activation-boundaries.candidate.json"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f5-atomic-acceptance-matrix.candidate.json",
+      "bytes": 1151218,
+      "sha256": "9c401c6159383a86f38cb9adabb39c51c1bb2d1b6c3c125b17ebec759dfd2126",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F5-review.zip",
+          "member": "yanshi-F5-review/contracts/f5-atomic-acceptance-matrix.candidate.json"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f5-atomic-acceptance-matrix.tsv",
+      "bytes": 315499,
+      "sha256": "8c4e8d6ba0e2bbf4494b92cd14ab016ac9927656ee49c9d499977970192fafdb",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F5-review.zip",
+          "member": "yanshi-F5-review/contracts/f5-atomic-acceptance-matrix.tsv"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f5-independent-validation.results.json",
+      "bytes": 580,
+      "sha256": "82485e71136001cd7f5ebabab297ca620d791c8829b6a1bca2a5deaec27bf6ca",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F5-review.zip",
+          "member": "yanshi-F5-review/contracts/f5-independent-validation.results.json"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f5-invariant-test-specs.candidate.json",
+      "bytes": 198706,
+      "sha256": "0065c2e6360fe44567eaf08c686d57b45552c0989dba9c6bd2a897f84a45df07",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F5-review.zip",
+          "member": "yanshi-F5-review/contracts/f5-invariant-test-specs.candidate.json"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "f5-slice-admission.candidate.json",
+      "bytes": 14501,
+      "sha256": "75c954dec8181c0ab26fb2dc54fde5f078d1e27a6fce7fbf0006d271c5634fcd",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F5-review.zip",
+          "member": "yanshi-F5-review/contracts/f5-slice-admission.candidate.json"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "r1-00-admission.results.json",
+      "bytes": 1842,
+      "sha256": "8265d4f3b97cb62315afa4b56dbd158a808cb11716434541f70fda553766e25a",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-R1-00-foundation-review.zip",
+          "member": "yanshi-R1-00-foundation/evidence/r1-00-admission.results.json"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "verify_f5.py",
+      "bytes": 5807,
+      "sha256": "f9a1ef6fa7f6989f950cbbb1a4b4a612ba8ff9727b774746ca003f82e22baa4a",
+      "matching_archive_members": 1,
+      "archive_matches": [
+        {
+          "archive": "yanshi-F5-review.zip",
+          "member": "yanshi-F5-review/validation/verify_f5.py"
+        }
+      ],
+      "status": "duplicate_of_archive_member"
+    },
+    {
+      "name": "yanshi-F4-03-overview-viewport.png",
+      "bytes": 139231,
+      "sha256": "8a9e3d9573de13253bb0341a873b4d89b172fd41106f09b05ffdbd9c30326a3a",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi-F5-merge-transport.txt",
+      "bytes": 323298,
+      "sha256": "9c2315bb9c2fb309b5988c21693612fcade02c7884e2526de2d6c2cd08627dff",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi-F5-path-map.json",
+      "bytes": 14518,
+      "sha256": "aee882838a969c6687964c3fd06205a7809741ba28dcc335117ce6d3aec4ac95",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi-R1-00-ci-admission-review.json",
+      "bytes": 6150,
+      "sha256": "aedc2437fd55aa57fb35f99b64dd6e79a93a6b6b8b8e028d4182e317901ac83e",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi-R1-00-ci-transport.txt",
+      "bytes": 19167,
+      "sha256": "3232c82e03e141677afd4bb779d6e8d408ed3b45486b593adb745f69c3410c7f",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi-R1-00-transport.txt",
+      "bytes": 115707,
+      "sha256": "ead45281aeaf587c5fc7105b232b5ee2fd149ce80266fc67f76343edc7aca01d",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi-specification-baseline-v1.4.md",
+      "bytes": 221947,
+      "sha256": "62ee46ee5c8688a5af96c856823abd3103d9333038be106ff3ce27a1da5f9e1c",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi-specification-baseline-v1.5.md",
+      "bytes": 248085,
+      "sha256": "ed614d1cf40511293f3299a9a9fff38c6be9e71ab51ac01f9769705248cf7a1c",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi-specification-baseline-v1.6.md",
+      "bytes": 279010,
+      "sha256": "356e57b4f0ef850b73dddba3f3c93acaafbbeaf8c9ad2cca813c81e7eeea5d44",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi_color.html",
+      "bytes": 48049,
+      "sha256": "35b8b2a34d3a10d8bf86649e17e6862aeb3a64082c2cabf9586c3ddd118e554d",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi_color.pdf",
+      "bytes": 1867368,
+      "sha256": "1b257e4d97105b100c15194f463d73b6084caeb6e7a2c07e2a6bd535d0cd454e",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi_preview(1).png",
+      "bytes": 357749,
+      "sha256": "3c4ca24cee1a014d1286670daa08248d69bbe3a3b226d5d0461dbacd8da1e5da",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi_preview.png",
+      "bytes": 357749,
+      "sha256": "3c4ca24cee1a014d1286670daa08248d69bbe3a3b226d5d0461dbacd8da1e5da",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi_report.pdf",
+      "bytes": 68645,
+      "sha256": "d302af233596d0bdaeb0e073df5ae1d5ac86aa5614290d9a5cbe74a50588f35c",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi_whitepaper(1).html",
+      "bytes": 41148,
+      "sha256": "9ee4c00060c896fd9e813b8015ae9b92513cdae6787146a2dfa634ca033e2d2d",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    },
+    {
+      "name": "yanshi_whitepaper.html",
+      "bytes": 41148,
+      "sha256": "9ee4c00060c896fd9e813b8015ae9b92513cdae6787146a2dfa634ca033e2d2d",
+      "matching_archive_members": 0,
+      "archive_matches": [],
+      "status": "standalone_pending_classification"
+    }
+  ]
+}

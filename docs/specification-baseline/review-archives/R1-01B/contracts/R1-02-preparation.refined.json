@@ -1,0 +1,1165 @@
+{
+  "source_A_archive": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+  "F5_trace_source_blob": "53794a1e39a1204fc0a6b82078a5700077df80e7",
+  "trace_note": "F5原候选接口映射按读取结果登记；不等于实现或冻结。",
+  "requirements": [
+    {
+      "id": "ONB-D01-R03",
+      "requirement": "仅显式导入真实记录",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-03/04/07 real record import; samples never import",
+      "source_parent_operation_candidates": [
+        "focus.candidate.submit",
+        "operations.data.import_preview",
+        "operations.data.import_confirm"
+      ],
+      "source_per_atom_operation_candidates": [
+        "operations.data.import_preview",
+        "operations.data.import_confirm"
+      ],
+      "work_package": "P02-03",
+      "entity_candidates": "guest import",
+      "authority_review": "游客本机记录与样例来源",
+      "acceptance_direction": "显式选择/预览/去重/导入回执；样例不进入事实",
+      "blocking_dependencies": "R1-03/04/07；先设计预览，禁止导入正式任务/时长"
+    },
+    {
+      "id": "ONB-D01-R04",
+      "requirement": "样例不导入",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-03/04/07 real record import; samples never import",
+      "source_parent_operation_candidates": [
+        "focus.candidate.submit",
+        "operations.data.import_preview",
+        "operations.data.import_confirm"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "guest import",
+      "authority_review": "游客本机记录与样例来源",
+      "acceptance_direction": "显式选择/预览/去重/导入回执；样例不进入事实",
+      "blocking_dependencies": "R1-03/04/07；先设计预览，禁止导入正式任务/时长"
+    },
+    {
+      "id": "ONB-D02-R01",
+      "requirement": "引导可跳过",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.onboarding.get",
+        "profile.onboarding.apply"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "onboarding_sessions",
+      "authority_review": "账号+flow_version+revision+draft_payload",
+      "acceptance_direction": "独立状态；断点恢复、跳过、重做新草稿；不自动应用",
+      "blocking_dependencies": "A身份；正式apply合同需批准"
+    },
+    {
+      "id": "ONB-D02-R02",
+      "requirement": "保存断点",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.onboarding.get",
+        "profile.onboarding.apply"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "onboarding_sessions",
+      "authority_review": "账号+flow_version+revision+draft_payload",
+      "acceptance_direction": "独立状态；断点恢复、跳过、重做新草稿；不自动应用",
+      "blocking_dependencies": "A身份；正式apply合同需批准"
+    },
+    {
+      "id": "ONB-D02-R03",
+      "requirement": "恢复",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.onboarding.get",
+        "profile.onboarding.apply"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "onboarding_sessions",
+      "authority_review": "账号+flow_version+revision+draft_payload",
+      "acceptance_direction": "独立状态；断点恢复、跳过、重做新草稿；不自动应用",
+      "blocking_dependencies": "A身份；正式apply合同需批准"
+    },
+    {
+      "id": "ONB-D02-R04",
+      "requirement": "重新配置",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.onboarding.get",
+        "profile.onboarding.apply"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "onboarding_sessions",
+      "authority_review": "账号+flow_version+revision+draft_payload",
+      "acceptance_direction": "独立状态；断点恢复、跳过、重做新草稿；不自动应用",
+      "blocking_dependencies": "A身份；正式apply合同需批准"
+    },
+    {
+      "id": "ONB-D03-R01",
+      "requirement": "无院校可学习",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D03",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "study_profiles, goal_candidates",
+      "authority_review": "可空年度、方向、目标、日期及状态",
+      "acceptance_direction": "未知值为NULL，未知不倒计时，仍可学习",
+      "blocking_dependencies": "日期节点权威与time rule需核"
+    },
+    {
+      "id": "ONB-D03-R02",
+      "requirement": "无专业可学习",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D03",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "study_profiles, goal_candidates",
+      "authority_review": "可空年度、方向、目标、日期及状态",
+      "acceptance_direction": "未知值为NULL，未知不倒计时，仍可学习",
+      "blocking_dependencies": "日期节点权威与time rule需核"
+    },
+    {
+      "id": "ONB-D03-R03",
+      "requirement": "无日期可学习",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D03",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "study_profiles, goal_candidates",
+      "authority_review": "可空年度、方向、目标、日期及状态",
+      "acceptance_direction": "未知值为NULL，未知不倒计时，仍可学习",
+      "blocking_dependencies": "日期节点权威与time rule需核"
+    },
+    {
+      "id": "ONB-D03-R04",
+      "requirement": "未知倒计时不伪造",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D03",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "study_profiles, goal_candidates",
+      "authority_review": "可空年度、方向、目标、日期及状态",
+      "acceptance_direction": "未知值为NULL，未知不倒计时，仍可学习",
+      "blocking_dependencies": "日期节点权威与time rule需核"
+    },
+    {
+      "id": "ONB-D04-R01",
+      "requirement": "可保存多个目标",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D04",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.target.adopt",
+        "profile.profile.activate",
+        "profile.profiles.list"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.target.adopt"
+      ],
+      "work_package": "P02-01",
+      "entity_candidates": "study_profiles, goal_candidates",
+      "authority_review": "account/profile复合归属；当前档案、主目标部分唯一",
+      "acceptance_direction": "多目标、历史年度留存；切换原子且不删除历史",
+      "blocking_dependencies": "R1-03/04后续事实引用"
+    },
+    {
+      "id": "ONB-D04-R02",
+      "requirement": "仅一个当前档案",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D04",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.target.adopt",
+        "profile.profile.activate",
+        "profile.profiles.list"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.profile.activate"
+      ],
+      "work_package": "P02-01",
+      "entity_candidates": "study_profiles, goal_candidates",
+      "authority_review": "account/profile复合归属；当前档案、主目标部分唯一",
+      "acceptance_direction": "多目标、历史年度留存；切换原子且不删除历史",
+      "blocking_dependencies": "R1-03/04后续事实引用"
+    },
+    {
+      "id": "ONB-D04-R03",
+      "requirement": "保留历史年度",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D04",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.target.adopt",
+        "profile.profile.activate",
+        "profile.profiles.list"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.profiles.list"
+      ],
+      "work_package": "P02-01",
+      "entity_candidates": "study_profiles, goal_candidates",
+      "authority_review": "account/profile复合归属；当前档案、主目标部分唯一",
+      "acceptance_direction": "多目标、历史年度留存；切换原子且不删除历史",
+      "blocking_dependencies": "R1-03/04后续事实引用"
+    },
+    {
+      "id": "ONB-D05-R01",
+      "requirement": "按考试方案建议科目",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D05",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "catalog.offering.get",
+        "profile.subjects.list",
+        "profile.subject.create"
+      ],
+      "source_per_atom_operation_candidates": [
+        "catalog.offering.get",
+        "profile.subjects.list"
+      ],
+      "work_package": "P02-01",
+      "entity_candidates": "study_subjects, exam_units, exam_unit_versions",
+      "authority_review": "来源版本、个人科目与考试单元区分",
+      "acceptance_direction": "建议先草稿；本人确认后应用；自定义不伪造官方",
+      "blocking_dependencies": "P02-02目录和科目合同"
+    },
+    {
+      "id": "ONB-D05-R02",
+      "requirement": "用户确认后生效",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D05",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "catalog.offering.get",
+        "profile.subjects.list",
+        "profile.subject.create"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "study_subjects, exam_units, exam_unit_versions",
+      "authority_review": "来源版本、个人科目与考试单元区分",
+      "acceptance_direction": "建议先草稿；本人确认后应用；自定义不伪造官方",
+      "blocking_dependencies": "P02-02目录和科目合同"
+    },
+    {
+      "id": "ONB-D05-R03",
+      "requirement": "允许自定义",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D05",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "catalog.offering.get",
+        "profile.subjects.list",
+        "profile.subject.create"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.subject.create"
+      ],
+      "work_package": "P02-01",
+      "entity_candidates": "study_subjects, exam_units, exam_unit_versions",
+      "authority_review": "来源版本、个人科目与考试单元区分",
+      "acceptance_direction": "建议先草稿；本人确认后应用；自定义不伪造官方",
+      "blocking_dependencies": "P02-02目录和科目合同"
+    },
+    {
+      "id": "ONB-D06-R01",
+      "requirement": "手工及确定性模板免费",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D06",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-03/04/05/R2 according to actual feature; deterministic templates free, AI disabled until R2",
+      "source_parent_operation_candidates": [
+        "planning.schedule.preview",
+        "operations.templates.list",
+        "ai.quote.create"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "plan draft candidate",
+      "authority_review": "可用时段、来源、用户确认",
+      "acceptance_direction": "免费确定性模板；7天建议非强制；AI不开启",
+      "blocking_dependencies": "R1-03/04/05、R2"
+    },
+    {
+      "id": "ONB-D06-R02",
+      "requirement": "AI可选计量",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D06",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-03/04/05/R2 according to actual feature; deterministic templates free, AI disabled until R2",
+      "source_parent_operation_candidates": [
+        "planning.schedule.preview",
+        "operations.templates.list",
+        "ai.quote.create"
+      ],
+      "source_per_atom_operation_candidates": [
+        "ai.quote.create"
+      ],
+      "work_package": "P02-03",
+      "entity_candidates": "plan draft candidate",
+      "authority_review": "可用时段、来源、用户确认",
+      "acceptance_direction": "免费确定性模板；7天建议非强制；AI不开启",
+      "blocking_dependencies": "R1-03/04/05、R2"
+    },
+    {
+      "id": "ONB-D06-R03",
+      "requirement": "默认建议七天",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D06",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-03/04/05/R2 according to actual feature; deterministic templates free, AI disabled until R2",
+      "source_parent_operation_candidates": [
+        "planning.schedule.preview",
+        "operations.templates.list",
+        "ai.quote.create"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "plan draft candidate",
+      "authority_review": "可用时段、来源、用户确认",
+      "acceptance_direction": "免费确定性模板；7天建议非强制；AI不开启",
+      "blocking_dependencies": "R1-03/04/05、R2"
+    },
+    {
+      "id": "ONB-D07-R01",
+      "requirement": "Owner调整引导流程及文案",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D07",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Owner baseline R1-07; activation/Studio/campaign R3; do not fabricate enabled capabilities",
+      "source_parent_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish",
+        "operations.release.rollback"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-04",
+      "entity_candidates": "registered flow configuration",
+      "authority_review": "版本、模板、分群、发布指针",
+      "acceptance_direction": "Owner只配置注册组件；真实发布、回滚与活动独立",
+      "blocking_dependencies": "R1-07、R3"
+    },
+    {
+      "id": "ONB-D07-R02",
+      "requirement": "模板和分群",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D07",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Owner baseline R1-07; activation/Studio/campaign R3; do not fabricate enabled capabilities",
+      "source_parent_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish",
+        "operations.release.rollback"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-04",
+      "entity_candidates": "registered flow configuration",
+      "authority_review": "版本、模板、分群、发布指针",
+      "acceptance_direction": "Owner只配置注册组件；真实发布、回滚与活动独立",
+      "blocking_dependencies": "R1-07、R3"
+    },
+    {
+      "id": "ONB-D07-R03",
+      "requirement": "活动",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D07",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Owner baseline R1-07; activation/Studio/campaign R3; do not fabricate enabled capabilities",
+      "source_parent_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish",
+        "operations.release.rollback"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-04",
+      "entity_candidates": "registered flow configuration",
+      "authority_review": "版本、模板、分群、发布指针",
+      "acceptance_direction": "Owner只配置注册组件；真实发布、回滚与活动独立",
+      "blocking_dependencies": "R1-07、R3"
+    },
+    {
+      "id": "ONB-D07-R04",
+      "requirement": "版本发布回滚",
+      "workstream": "R1-02 preparation",
+      "group": "ONB-D07",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "onboarding",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Owner baseline R1-07; activation/Studio/campaign R3; do not fabricate enabled capabilities",
+      "source_parent_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish",
+        "operations.release.rollback"
+      ],
+      "source_per_atom_operation_candidates": [
+        "operations.release.publish",
+        "operations.release.rollback"
+      ],
+      "work_package": "P02-04",
+      "entity_candidates": "registered flow configuration",
+      "authority_review": "版本、模板、分群、发布指针",
+      "acceptance_direction": "Owner只配置注册组件；真实发布、回滚与活动独立",
+      "blocking_dependencies": "R1-07、R3"
+    },
+    {
+      "id": "CAT-D01-R01",
+      "requirement": "支持全国招生单位含研究院所",
+      "workstream": "R1-02 preparation",
+      "group": "CAT-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "catalog",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "catalog.institutions.list",
+        "catalog.release.publish",
+        "profile.target.adopt"
+      ],
+      "source_per_atom_operation_candidates": [
+        "catalog.institutions.list"
+      ],
+      "work_package": "P02-02",
+      "entity_candidates": "institutions, institution_identifiers, catalog_releases, goal_candidates",
+      "authority_review": "稳定单位ID+年度资格证据；自定义个人目标",
+      "acceptance_direction": "科研院所纳入；只发布经核范围；私人自建不入公库",
+      "blocking_dependencies": "真实来源许可/审核待核；合成目录明确标注"
+    },
+    {
+      "id": "CAT-D01-R02",
+      "requirement": "分批真实发布",
+      "workstream": "R1-02 preparation",
+      "group": "CAT-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "catalog",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "catalog.institutions.list",
+        "catalog.release.publish",
+        "profile.target.adopt"
+      ],
+      "source_per_atom_operation_candidates": [
+        "catalog.release.publish"
+      ],
+      "work_package": "P02-02",
+      "entity_candidates": "institutions, institution_identifiers, catalog_releases, goal_candidates",
+      "authority_review": "稳定单位ID+年度资格证据；自定义个人目标",
+      "acceptance_direction": "科研院所纳入；只发布经核范围；私人自建不入公库",
+      "blocking_dependencies": "真实来源许可/审核待核；合成目录明确标注"
+    },
+    {
+      "id": "CAT-D01-R03",
+      "requirement": "用户可自建目标",
+      "workstream": "R1-02 preparation",
+      "group": "CAT-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "catalog",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "catalog.institutions.list",
+        "catalog.release.publish",
+        "profile.target.adopt"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.target.adopt"
+      ],
+      "work_package": "P02-02",
+      "entity_candidates": "institutions, institution_identifiers, catalog_releases, goal_candidates",
+      "authority_review": "稳定单位ID+年度资格证据；自定义个人目标",
+      "acceptance_direction": "科研院所纳入；只发布经核范围；私人自建不入公库",
+      "blocking_dependencies": "真实来源许可/审核待核；合成目录明确标注"
+    },
+    {
+      "id": "CAT-D02-R01",
+      "requirement": "官方来源优先",
+      "workstream": "R1-02 preparation",
+      "group": "CAT-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "catalog",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.sources.list"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-02",
+      "entity_candidates": "sources, source_documents, catalog_claims, catalog_releases",
+      "authority_review": "字段证据、来源定位、年度、release",
+      "acceptance_direction": "未知/冲突不猜；版本化审核；覆盖范围不是全国完整",
+      "blocking_dependencies": "真实官方资料后续独立核验"
+    },
+    {
+      "id": "CAT-D02-R02",
+      "requirement": "字段级证据",
+      "workstream": "R1-02 preparation",
+      "group": "CAT-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "catalog",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.sources.list"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-02",
+      "entity_candidates": "sources, source_documents, catalog_claims, catalog_releases",
+      "authority_review": "字段证据、来源定位、年度、release",
+      "acceptance_direction": "未知/冲突不猜；版本化审核；覆盖范围不是全国完整",
+      "blocking_dependencies": "真实官方资料后续独立核验"
+    },
+    {
+      "id": "CAT-D02-R03",
+      "requirement": "覆盖及未知公开",
+      "workstream": "R1-02 preparation",
+      "group": "CAT-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "catalog",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.sources.list"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-02",
+      "entity_candidates": "sources, source_documents, catalog_claims, catalog_releases",
+      "authority_review": "字段证据、来源定位、年度、release",
+      "acceptance_direction": "未知/冲突不猜；版本化审核；覆盖范围不是全国完整",
+      "blocking_dependencies": "真实官方资料后续独立核验"
+    },
+    {
+      "id": "PREF-D01-R01",
+      "requirement": "私人工作台",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Private profile first; public scope/real stats/member hiding depend on actual domains",
+      "source_parent_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.me.get"
+      ],
+      "work_package": "P02-03",
+      "entity_candidates": "public_profiles, study_profiles",
+      "authority_review": "私人档案与公开投影、字段级ACL",
+      "acceptance_direction": "私有默认；公开授权与真实统计独立",
+      "blocking_dependencies": "R1-06统计、R3会员隐藏、R4社交"
+    },
+    {
+      "id": "PREF-D01-R02",
+      "requirement": "独立公开主页",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Private profile first; public scope/real stats/member hiding depend on actual domains",
+      "source_parent_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.public.get"
+      ],
+      "work_package": "P02-03",
+      "entity_candidates": "public_profiles, study_profiles",
+      "authority_review": "私人档案与公开投影、字段级ACL",
+      "acceptance_direction": "私有默认；公开授权与真实统计独立",
+      "blocking_dependencies": "R1-06统计、R3会员隐藏、R4社交"
+    },
+    {
+      "id": "PREF-D01-R03",
+      "requirement": "统一统计",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Private profile first; public scope/real stats/member hiding depend on actual domains",
+      "source_parent_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "public_profiles, study_profiles",
+      "authority_review": "私人档案与公开投影、字段级ACL",
+      "acceptance_direction": "私有默认；公开授权与真实统计独立",
+      "blocking_dependencies": "R1-06统计、R3会员隐藏、R4社交"
+    },
+    {
+      "id": "PREF-D01-R04",
+      "requirement": "字段授权",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Private profile first; public scope/real stats/member hiding depend on actual domains",
+      "source_parent_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "public_profiles, study_profiles",
+      "authority_review": "私人档案与公开投影、字段级ACL",
+      "acceptance_direction": "私有默认；公开授权与真实统计独立",
+      "blocking_dependencies": "R1-06统计、R3会员隐藏、R4社交"
+    },
+    {
+      "id": "PREF-D01-R05",
+      "requirement": "会员可隐藏",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D01",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Private profile first; public scope/real stats/member hiding depend on actual domains",
+      "source_parent_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "public_profiles, study_profiles",
+      "authority_review": "私人档案与公开投影、字段级ACL",
+      "acceptance_direction": "私有默认；公开授权与真实统计独立",
+      "blocking_dependencies": "R1-06统计、R3会员隐藏、R4社交"
+    },
+    {
+      "id": "PREF-D02-R01",
+      "requirement": "设置分类/作用域",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preferences.get",
+        "profile.preference.update"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.preferences.get"
+      ],
+      "work_package": "P02-01",
+      "entity_candidates": "preference_definitions, preference_values",
+      "authority_review": "pref_key+schema_version+scope_key",
+      "acceptance_direction": "注册键值、默认分离、搜索与局部重置",
+      "blocking_dependencies": "Owner默认版本机制R1-07"
+    },
+    {
+      "id": "PREF-D02-R02",
+      "requirement": "默认与个人分离",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preferences.get",
+        "profile.preference.update"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.preference.reset"
+      ],
+      "work_package": "P02-01",
+      "entity_candidates": "preference_definitions, preference_values",
+      "authority_review": "pref_key+schema_version+scope_key",
+      "acceptance_direction": "注册键值、默认分离、搜索与局部重置",
+      "blocking_dependencies": "Owner默认版本机制R1-07"
+    },
+    {
+      "id": "PREF-D02-R03",
+      "requirement": "搜索",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preferences.get",
+        "profile.preference.update"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-01",
+      "entity_candidates": "preference_definitions, preference_values",
+      "authority_review": "pref_key+schema_version+scope_key",
+      "acceptance_direction": "注册键值、默认分离、搜索与局部重置",
+      "blocking_dependencies": "Owner默认版本机制R1-07"
+    },
+    {
+      "id": "PREF-D02-R04",
+      "requirement": "局部重置",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D02",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preferences.get",
+        "profile.preference.update"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.preference.reset"
+      ],
+      "work_package": "P02-01",
+      "entity_candidates": "preference_definitions, preference_values",
+      "authority_review": "pref_key+schema_version+scope_key",
+      "acceptance_direction": "注册键值、默认分离、搜索与局部重置",
+      "blocking_dependencies": "Owner默认版本机制R1-07"
+    },
+    {
+      "id": "PREF-D03-R01",
+      "requirement": "账号档案设备分层",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D03",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preference.update",
+        "sync.batch.push"
+      ],
+      "source_per_atom_operation_candidates": [
+        "profile.preference.update"
+      ],
+      "work_package": "P02-03",
+      "entity_candidates": "preference_values",
+      "authority_review": "账号/档案/设备归属、CAS、白名单",
+      "acceptance_direction": "离线候选与冲突明确；敏感权限不按偏好处理",
+      "blocking_dependencies": "R1-07同步；先在线安全偏好"
+    },
+    {
+      "id": "PREF-D03-R02",
+      "requirement": "多端版本",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D03",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preference.update",
+        "sync.batch.push"
+      ],
+      "source_per_atom_operation_candidates": [
+        "sync.snapshot.get"
+      ],
+      "work_package": "P02-03",
+      "entity_candidates": "preference_values",
+      "authority_review": "账号/档案/设备归属、CAS、白名单",
+      "acceptance_direction": "离线候选与冲突明确；敏感权限不按偏好处理",
+      "blocking_dependencies": "R1-07同步；先在线安全偏好"
+    },
+    {
+      "id": "PREF-D03-R03",
+      "requirement": "离线安全白名单",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D03",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preference.update",
+        "sync.batch.push"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "preference_values",
+      "authority_review": "账号/档案/设备归属、CAS、白名单",
+      "acceptance_direction": "离线候选与冲突明确；敏感权限不按偏好处理",
+      "blocking_dependencies": "R1-07同步；先在线安全偏好"
+    },
+    {
+      "id": "PREF-D03-R04",
+      "requirement": "冲突裁决",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D03",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preference.update",
+        "sync.batch.push"
+      ],
+      "source_per_atom_operation_candidates": [
+        "sync.snapshot.get"
+      ],
+      "work_package": "P02-03",
+      "entity_candidates": "preference_values",
+      "authority_review": "账号/档案/设备归属、CAS、白名单",
+      "acceptance_direction": "离线候选与冲突明确；敏感权限不按偏好处理",
+      "blocking_dependencies": "R1-07同步；先在线安全偏好"
+    },
+    {
+      "id": "PREF-D04-R01",
+      "requirement": "学习专注预设复用域",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D04",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preference.update",
+        "focus.session.prepare"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "time_rule_versions, preference_values",
+      "authority_review": "时区、日界、预设、主题声音",
+      "acceptance_direction": "运行中的专注/模考不静默切规则；无障碍偏好真实生效",
+      "blocking_dependencies": "R1-04/05及R5模考；主题可先独立"
+    },
+    {
+      "id": "PREF-D04-R02",
+      "requirement": "运行锁规则",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D04",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preference.update",
+        "focus.session.prepare"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "time_rule_versions, preference_values",
+      "authority_review": "时区、日界、预设、主题声音",
+      "acceptance_direction": "运行中的专注/模考不静默切规则；无障碍偏好真实生效",
+      "blocking_dependencies": "R1-04/05及R5模考；主题可先独立"
+    },
+    {
+      "id": "PREF-D04-R03",
+      "requirement": "主题声音无障碍",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D04",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "profile.preference.update",
+        "focus.session.prepare"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "time_rule_versions, preference_values",
+      "authority_review": "时区、日界、预设、主题声音",
+      "acceptance_direction": "运行中的专注/模考不静默切规则；无障碍偏好真实生效",
+      "blocking_dependencies": "R1-04/05及R5模考；主题可先独立"
+    },
+    {
+      "id": "PREF-D05-R01",
+      "requirement": "通知类别渠道设备及勿扰",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D05",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "notification.list",
+        "social.share.revoke"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "notification preference candidates",
+      "authority_review": "渠道真实权限、设备、勿扰、隐私撤权",
+      "acceptance_direction": "未知权限不是已授权；撤权即时；不伪造通知送达",
+      "blocking_dependencies": "R1-07/消息域"
+    },
+    {
+      "id": "PREF-D05-R02",
+      "requirement": "真实权限状态",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D05",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "notification.list",
+        "social.share.revoke"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-03",
+      "entity_candidates": "notification preference candidates",
+      "authority_review": "渠道真实权限、设备、勿扰、隐私撤权",
+      "acceptance_direction": "未知权限不是已授权；撤权即时；不伪造通知送达",
+      "blocking_dependencies": "R1-07/消息域"
+    },
+    {
+      "id": "PREF-D05-R03",
+      "requirement": "隐私撤权独立",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D05",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "R1-01 subject and authorization first; further dependency audit required",
+      "source_parent_operation_candidates": [
+        "notification.list",
+        "social.share.revoke"
+      ],
+      "source_per_atom_operation_candidates": [
+        "social.share.revoke"
+      ],
+      "work_package": "P02-03",
+      "entity_candidates": "notification preference candidates",
+      "authority_review": "渠道真实权限、设备、勿扰、隐私撤权",
+      "acceptance_direction": "未知权限不是已授权；撤权即时；不伪造通知送达",
+      "blocking_dependencies": "R1-07/消息域"
+    },
+    {
+      "id": "PREF-D12-R01",
+      "requirement": "Owner偏好默认/素材/模板/招生规则/数据治理/帮助Studio",
+      "workstream": "R1-02 preparation",
+      "group": "PREF-D12",
+      "status": "preparation_not_frozen",
+      "runtime": "not_run",
+      "preparation_package": "preferences_profile",
+      "required_review": "源操作、实体字段、对象ACL、版本/时间规则、验收及缺口",
+      "implementation_authorized": false,
+      "dependency_note": "Owner baseline R1-07; activation/Studio/campaign R3; do not fabricate enabled capabilities",
+      "source_parent_operation_candidates": [
+        "operations.config.draft",
+        "content.assets.list",
+        "operations.studio.draft"
+      ],
+      "source_per_atom_operation_candidates": [],
+      "work_package": "P02-04",
+      "entity_candidates": "Owner registered configuration",
+      "authority_review": "默认值版本、发布/回滚",
+      "acceptance_direction": "不得把安全、财务、隐私放进普通偏好",
+      "blocking_dependencies": "R1-07/R3"
+    }
+  ],
+  "work_packages": {
+    "P02-01": "最小个人档案、引导与在线偏好",
+    "P02-02": "可核验目录与私人自建目标",
+    "P02-03": "依赖真实学习/同步/公开/通知能力",
+    "P02-04": "Owner流程、模板及运营配置"
+  },
+  "counts": {
+    "P02-03": 20,
+    "P02-01": 18,
+    "P02-04": 5,
+    "P02-02": 6
+  },
+  "note": "保留49项原文；分包依据工程依赖，不等于发布顺序。每项需接口、字段和验收冻结后才开发。"
+}
