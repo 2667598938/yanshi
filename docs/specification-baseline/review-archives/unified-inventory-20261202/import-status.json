@@ -2,8 +2,8 @@
   "version": "2026-12-02-import-01",
   "authorization": "Owner approved Q1–Q7 on 2026-12-02; no business implementation, no deployment, no production data; main documentation only plus root README; CI only isolated branch",
   "parent": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
-  "state": "partial_import",
-  "research_gate": "blocked_pending_complete_import_and_verification",
+  "state": "r1_originals_committed_readback_pending",
+  "research_gate": "blocked_pending_full_readback_and_historical_disposition",
   "originals": [
     {
       "path": "docs/specification-baseline/review-archives/R1-01A-handoff/DOUBAO-开发总指令.md",
@@ -76,11 +76,9 @@
     "remote_tree_verified": true
   },
   "pending": [
-    "R1-01A admission full 17 members + original ZIP",
-    "R1-01A handoff remaining 7 of 10 members + original ZIP",
-    "R1-01B remaining 15 of 16 members + original ZIP",
-    "latest CI original ZIP + five remaining members, only on isolation branch",
-    "old historical designs, standalone unmatched originals and full member inventory pending transport/dedup/publication review"
+    "R1-01A/B and isolated CI full remote SHA-256 readback",
+    "historical safe archives and standalone original deduplication and quarantine",
+    "final unified version index and research admission"
   ],
   "quarantine": [
     "yanshi-ui-redesigned.zip contains .env and dev.sqlite; do not publish unredacted",
@@ -193,5 +191,445 @@
         "match": true
       }
     ]
+  },
+  "r1_full_import": {
+    "main_paths": [
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/original.zip",
+        "branch": "main",
+        "sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+        "git_blob": "d9cb207ca362d392d317cf1a663d767b5139fea2",
+        "bytes": 41182
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/README.md",
+        "branch": "main",
+        "sha256": "012e0103823894a803555ae28b62ef73d3a926b06c533bd84ea2341420405cce",
+        "git_blob": "7dd84998ef82eb75ba29a927f6cf7d58f70bfe1f",
+        "bytes": 1422
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/admission-gates.json",
+        "branch": "main",
+        "sha256": "4b316dc8310e900d9098cb2d234067413d8be06832e16b705f04f0ef8e815eea",
+        "git_blob": "24304b77f77e6eaf605de0cc140f9d93910ed4aa",
+        "bytes": 2855
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/approved-parameters.json",
+        "branch": "main",
+        "sha256": "4f566ad9a51a07fecd1ab311ca367078a5cb26aec42839b877b7a0178a427176",
+        "git_blob": "bebbfd925afe75fd3d99e6b14da2bd48baf671e2",
+        "bytes": 1692
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/data-authority.candidate.json",
+        "branch": "main",
+        "sha256": "6211c09cf50f7d0d83ff2e341b5cd94bc4f34843eff2c20174378b985f537a77",
+        "git_blob": "fb7e4dc82fd58b6293be62822b1267fa2e91639b",
+        "bytes": 6424
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/parallel-preparation.json",
+        "branch": "main",
+        "sha256": "8c0e36c901f53e31e0594c018cadfc8ebe46e500cf8b32cc171974c5d35355e1",
+        "git_blob": "3363e11b5778d545b5402c8d22335897988d2585",
+        "bytes": 14123
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/runtime-acceptance.candidate.json",
+        "branch": "main",
+        "sha256": "b0f21b8b0262f0c4e488cdefd2a164fa611dfd5c7eec5e4a075951fe79a0570d",
+        "git_blob": "23d87df2e29ec1544e40f91722f4cb64a4473e84",
+        "bytes": 19089
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/scope-and-requirements.json",
+        "branch": "main",
+        "sha256": "79495fbeaf5a257643902354665d605b2933cc1839c151fc0ba53fadeebd2372",
+        "git_blob": "3f60f52b67ef3be1fef402075ee2c74726b7e97d",
+        "bytes": 6834
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/source-index.json",
+        "branch": "main",
+        "sha256": "5c02ddd3af2cb6937fa6e74304ec69abafc6eef7d45ba6f637e731e3205eeca3",
+        "git_blob": "787ebea0e7da54d9ffeb74f06436fc42e610240f",
+        "bytes": 2614
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/ten-operation-contracts.candidate.json",
+        "branch": "main",
+        "sha256": "8c111f30e7733a5111807d1912c680ec447a92fb2884bba518c14ffd225f2293",
+        "git_blob": "7e35ef2d7ffd3c0ef72d22c1a494748d8294354f",
+        "bytes": 36592
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/transaction-lock-plan.candidate.json",
+        "branch": "main",
+        "sha256": "67b08320915cadaaba6eea01f7d5c51f81437012ceefd458359d2ac56cfcea94",
+        "git_blob": "94a61e14eb1d368dfb0310dac1e665220b066046",
+        "bytes": 2202
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/evidence/decision-draft.source.md",
+        "branch": "main",
+        "sha256": "5fc9558ca9c0f4b140bca050f383f7eaa0c34df1f3141984abaf7b43edb0654a",
+        "git_blob": "539177c6fd060265f53fd346823c015945b6ae3e",
+        "bytes": 6618
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/evidence/validation.results.json",
+        "branch": "main",
+        "sha256": "4f3795febfafe7affa734959b59380cbe8708249aa10b193d58b6d752b85037a",
+        "git_blob": "c8315366c732b72135b1631d4c8e5df5f4016a44",
+        "bytes": 6033
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/manifest.json",
+        "branch": "main",
+        "sha256": "ab0b38c4669ffca5816982443974ba81c8f9fd74966f5481b83468f893fed026",
+        "git_blob": "354eb53abd8c419f692138fa402230d69659796f",
+        "bytes": 2853
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/spec/01-implementation-contract.md",
+        "branch": "main",
+        "sha256": "df262525a3698843bc48bf6123be562f42e13294b20965d02575e83ec7f74771",
+        "git_blob": "423f4872499ba91fa30ef0fc4e1fae062eb88636",
+        "bytes": 9075
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/spec/02-parallel-roadmap.md",
+        "branch": "main",
+        "sha256": "e5b4dbb2475eaeb6490b21880a4494d41fdcc36dfaa014416bb54f570305e446",
+        "git_blob": "725dfe4014e1edf624131045e73008e4159185e5",
+        "bytes": 1443
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/spec/03-admission-report.md",
+        "branch": "main",
+        "sha256": "e0e463ab3c40c3faef08f0a7ad926b268fdc88f7ceb6f36b93d5bb800ff12782",
+        "git_blob": "3d3075441c3c2c9b2a8117050bcbbbcf8fc9dacc",
+        "bytes": 1864
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-admission/validation/verify_contract.py",
+        "branch": "main",
+        "sha256": "35db009985186fbffbbd3c1d1771c992f969c555e7b0622b4665e58474c87e28",
+        "git_blob": "a43b1884a69a2b2de8b1f3340749e101bcf8838c",
+        "bytes": 5428
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/original.zip",
+        "branch": "main",
+        "sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+        "git_blob": "6ffb1a9f79835c19e32497373aa70ec882fcd862",
+        "bytes": 62330
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/validation.results.json",
+        "branch": "main",
+        "sha256": "3e95a05ff0a180ef147b8727f3b05d6fbefc91aeb258e90ee2b13ebc7850faf2",
+        "git_blob": "c2e2f4d682ac3ce4a79b8791571dfd376af28a78",
+        "bytes": 939
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/DOUBAO-开发总指令.md",
+        "branch": "main",
+        "sha256": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b",
+        "git_blob": "883ce78a8b7c35d0e3bda09d5e7e80f5e095acdc",
+        "bytes": 3926
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/README.md",
+        "branch": "main",
+        "sha256": "e9dedda2c336c7eb415828399c1773a65ab19d6becbbeb0ec4f0072e3d35b30e",
+        "git_blob": "3c5cc9adf4e50f1cfd9f245f0f5504197bb9eba9",
+        "bytes": 1240
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/original-R1-01A-admission.zip",
+        "branch": "main",
+        "sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+        "git_blob": "d9cb207ca362d392d317cf1a663d767b5139fea2",
+        "bytes": 41182
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/database-design.md",
+        "branch": "main",
+        "sha256": "7f0c890da5b26ec65b649044568389b8db02ceca01e6e0ca8ac520c792ba1cd1",
+        "git_blob": "95bec52b62fbd5810e016f8ba86dafd712187647",
+        "bytes": 22326
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/manifest.json",
+        "branch": "main",
+        "sha256": "c36f73b6dc13e7e957c1f4806ce699314a5244dcde45d93a590059b05246a57b",
+        "git_blob": "aa252f7d47a8cf80f253222d7520b0b25cb44cfd",
+        "bytes": 1497
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-01B-research.candidate.json",
+        "branch": "main",
+        "sha256": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de",
+        "git_blob": "785f30540bb9b9794edf7c138dbcd72aa3294250",
+        "bytes": 3599
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-02-preparation.json",
+        "branch": "main",
+        "sha256": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5",
+        "git_blob": "a150ceb99c168e524b8152a7ece4a78e928aa0ba",
+        "bytes": 26027
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json",
+        "branch": "main",
+        "sha256": "3bffb4fb5a634b160153ad9e7f44fbdd237c5a9760c79fbe93a8a6b0449b31c4",
+        "git_blob": "3a4be4c79f4ccb5d22297c1faaf6f328d0c057cf",
+        "bytes": 68666
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+        "branch": "main",
+        "sha256": "0bb9d877be5633651e39b04612ee7cf69c9f5713a942e1c9f4efbe976ab1ddd4",
+        "git_blob": "2bb6701f2157de0ac674217e33a84a9c5079792a",
+        "bytes": 5179
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/original.zip",
+        "branch": "main",
+        "sha256": "3e621fca46e149eec5d2ad79f5c7e72e531d307640adbb99abdedd161a5ef214",
+        "git_blob": "ce453471bd0f1949dfc0e9885176e441d5df00d1",
+        "bytes": 100616
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/README.md",
+        "branch": "main",
+        "sha256": "37ec83ba662e4716e2b6b64cd2595e9e164469d3c307d3aa25bc34aafa0089ae",
+        "git_blob": "647e69ba132ed2d046fa44571e31f9b52ad478c0",
+        "bytes": 696
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/contracts/R1-02-preparation.refined.json",
+        "branch": "main",
+        "sha256": "3c7d58c12d975aa1131cd31a1126da0e50757988bb33863a796ceb4648ca745d",
+        "git_blob": "ab6a5cf94651c453325ee32cdf3ab1917ba014dd",
+        "bytes": 52623
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/contracts/database-delta.candidate.json",
+        "branch": "main",
+        "sha256": "c42616dc7d4b03d12d9715be768b26dcb29b12e5734c039db1c7d670d404329c",
+        "git_blob": "96f49d426c67f1e04aff0597c10c67f359125dc7",
+        "bytes": 38814
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/contracts/eight-operations.candidate.json",
+        "branch": "main",
+        "sha256": "f62787b4323fb27f59a5a83f3c28e165d6782cb2d7c64c8bc251c5333d0f5752",
+        "git_blob": "af8ef11d52da9c16c317562ebfbf54a2f5b7a6a6",
+        "bytes": 35048
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/contracts/runtime-acceptance.candidate.json",
+        "branch": "main",
+        "sha256": "f30d9511f71046479ad90b41ce4e3198c378bb1b3f886e24335cc79091170b26",
+        "git_blob": "7f0beb824a7233ebf11a2b5d884242bef74344c3",
+        "bytes": 19600
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/contracts/source-lock.json",
+        "branch": "main",
+        "sha256": "d7aff810eaec1d7c5a9f40a760077b70a8468d5af4664935b8e97ef48b61f3ed",
+        "git_blob": "2bb4131a792a7400e350f60a57867c8164187d7d",
+        "bytes": 1472
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/contracts/states-locks.candidate.json",
+        "branch": "main",
+        "sha256": "40170b09b26230b64759627140e6f9006758b2f1393be5d12915b1c0538c6e32",
+        "git_blob": "463d5bb0ebae280677a986282f6ed675ebc8aa5f",
+        "bytes": 4914
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/contracts/supporting-contracts.candidate.json",
+        "branch": "main",
+        "sha256": "f258eef83980aa3e0349d850044bf43eeb85b3e2a9d55e7a6fb85dc886acf4f7",
+        "git_blob": "8dcc769c0578b1c854dc8ac7c6674303863a24f3",
+        "bytes": 6834
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/manifest.json",
+        "branch": "main",
+        "sha256": "7c02fae7d3f32e2c63ff9f59ad536d0f4a6a3e5dabb196c93fa776d231e846dc",
+        "git_blob": "072c574b18f0fcdbb4ee948ddd1328bf4ff12079",
+        "bytes": 2530
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/original-R1-01A-developer-handoff.zip",
+        "branch": "main",
+        "sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+        "git_blob": "6ffb1a9f79835c19e32497373aa70ec882fcd862",
+        "bytes": 62330
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/spec/01-database-design.md",
+        "branch": "main",
+        "sha256": "728e1b8bf715026cfe09a489cabf187a37a0309594a6f7614f8f1b680758d769",
+        "git_blob": "f9050c200b177609952f7a6e8548d9c549d2524a",
+        "bytes": 12291
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/spec/02-api-and-transaction.md",
+        "branch": "main",
+        "sha256": "e3ee198c95325ff0f4eb0b1f1158fe01aad2af96e27a5e1349293e789368b3cf",
+        "git_blob": "656d5648d284bc6a5c0f6c1cfad5692c2391736d",
+        "bytes": 10582
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/spec/03-ui-prompts.md",
+        "branch": "main",
+        "sha256": "371215ad47b6ec43524155bf17ddf9f6b7db0903a92b94cf6783b02204198047",
+        "git_blob": "0227cf1a042a83f97087766e9fd6aa08e32f44c8",
+        "bytes": 3330
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/spec/04-parallel-roadmap.md",
+        "branch": "main",
+        "sha256": "96cf8f19c50e91e46c07498ce509d33bd2bf37fc920dbbee5791a08e2619d600",
+        "git_blob": "d9c8c777ce57e132f776e4c67c21f64301413f06",
+        "bytes": 1337
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/spec/05-admission-and-delegation.md",
+        "branch": "main",
+        "sha256": "ed1412d9a3f35ee445f3ca267ed350037c4c63eb61335f265d393be411b147d9",
+        "git_blob": "e81603e41a41966a80aedb63139bf559298526a5",
+        "bytes": 1642
+      },
+      {
+        "type": "path",
+        "path": "docs/specification-baseline/review-archives/R1-01B/validation.results.json",
+        "branch": "main",
+        "sha256": "ace3afe09258b8c3c08d6b7e263e43b0fabf6c45954946953e0dcd6cb3d2e85e",
+        "git_blob": "7087156a7e3d4efee7809f3693f377eeecbd089b",
+        "bytes": 1236
+      }
+    ],
+    "isolated_commit": "deb4f444126905b90fef07dca35081ee347dc661",
+    "isolated_paths": [
+      {
+        "type": "path",
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/original.zip",
+        "branch": "rebuild/r1-00-foundation",
+        "sha256": "1fdb0ebb4d1ba5cd22d409cb45093570f503eac4c6b7b7415294c08c2987fc86",
+        "git_blob": "4e2b2936c9af7e6337cc5d2ab250a48beecee83f",
+        "bytes": 19742
+      },
+      {
+        "type": "path",
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/frontend.package-lock.json",
+        "branch": "rebuild/r1-00-foundation",
+        "sha256": "58e434514a884aaea6d82d185597065d2b86249144279883e73d233deece2509",
+        "git_blob": "c1a133bd2241c2970bb4e9760d2dfb3f36855a52",
+        "bytes": 37076
+      },
+      {
+        "type": "path",
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/frontend-build.results.json",
+        "branch": "rebuild/r1-00-foundation",
+        "sha256": "a6e421da28e547eb85b41d7d807620ec1e08e731bd876e45169baec548247be3",
+        "git_blob": "c862c80cf437c7f277856fa220662109c0404bf2",
+        "bytes": 4673
+      },
+      {
+        "type": "path",
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/dependency-license.results.json",
+        "branch": "rebuild/r1-00-foundation",
+        "sha256": "c8a948dad87e0959be4143e91f129523d016879c540484dfee2048670ab6d7da",
+        "git_blob": "caa54de3c814d31046741cc69e56f3c791a736bd",
+        "bytes": 24473
+      },
+      {
+        "type": "path",
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/npm-notices.results.json",
+        "branch": "rebuild/r1-00-foundation",
+        "sha256": "ace5f5769fae372b9e2c38c4aa82210ae4a54b9ecea488575e1e96fa1c47c4f7",
+        "git_blob": "dbffa4c26dc672112957db9cd2aa44bf75a23eb3",
+        "bytes": 6102
+      },
+      {
+        "type": "path",
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/python-clean.results.json",
+        "branch": "rebuild/r1-00-foundation",
+        "sha256": "fcda03703493a49a8eee0d2126d1ef462d91161628e23a80b06442209b7907d0",
+        "git_blob": "7f0464aeabdfa269e37c33f9360c6a67ec830c81",
+        "bytes": 11133
+      },
+      {
+        "type": "path",
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/python-linux-amd64-cp313.requirements.txt",
+        "branch": "rebuild/r1-00-foundation",
+        "sha256": "0ee468a559a3c7ea0ec8b5a9aedc137993f5154e19ab01457b64d7a4b72b0dda",
+        "git_blob": "0387d51bc46ed9c17fb06541f7fa694c1b6e0d69",
+        "bytes": 1834
+      },
+      {
+        "type": "path",
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/secret-scan.results.json",
+        "branch": "rebuild/r1-00-foundation",
+        "sha256": "30679bcdd93d8ceae0f07427adda0674e1dd6ce7b87c9db5c672c3da71220e8a",
+        "git_blob": "7e97bf4539f2b37a858d775512275b4d96e43488",
+        "bytes": 454
+      }
+    ],
+    "verification": "all uploaded Git blobs matched local Git blob SHA; remote byte SHA-256 verification pending"
   }
 }

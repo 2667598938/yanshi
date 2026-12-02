@@ -1,0 +1,64 @@
+{
+  "source_commit": "48944773788c6272a5b5b9af120f000d91b87b1f",
+  "main": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "sources": [
+    {
+      "path": "rebuild/r1-00-foundation/evidence/closeout-review/R1-01-contract-review.candidate.json",
+      "observed_blob_sha": "3e2018c3a306479cfcd2322cdf6b5c3edf4a71a1"
+    },
+    {
+      "path": "docs/specification-baseline/contracts/openapi-core.json",
+      "observed_blob_sha": "f15c5f6bc0daca9c1cf1a05d84484b03a883b569"
+    },
+    {
+      "path": "docs/specification-baseline/contracts/openapi-f3-supplement.json",
+      "observed_blob_sha": "9651cf01ed13901c134793585891ed42cf9357ed"
+    },
+    {
+      "path": "docs/specification-baseline/spec/14-r0-01-auth.md",
+      "observed_blob_sha": "636d68d0284e2aad2bd5a401c87f40958676fe00"
+    },
+    {
+      "path": "docs/specification-baseline/spec/70-f2-identity-profile-catalog.md",
+      "observed_blob_sha": "b8a135c13cf6a203a3e0aae660fdf27162514637"
+    },
+    {
+      "path": "docs/specification-baseline/spec/76-f2-transactions-constraints.md",
+      "observed_blob_sha": "15a166eef08741c76b664fd0a6af0ab3599cf97c"
+    },
+    {
+      "path": "docs/specification-baseline/spec/91-f3-p0-binding-contracts.md",
+      "observed_blob_sha": "9b8567c314a7df5b60dfad030ff6feede2e6555f"
+    },
+    {
+      "path": "docs/specification-baseline/spec/82-f3-error-catalog.md",
+      "observed_blob_sha": "b4a46547778e777605e5206427932ca991daaf18"
+    },
+    {
+      "path": "docs/specification-baseline/spec/83-f3-idempotency-transactions.md",
+      "observed_blob_sha": "55dfec537338fc79bd365d5e0849edbe9b613a71"
+    },
+    {
+      "path": "docs/specification-baseline/spec/84-f3-events.md",
+      "observed_blob_sha": "5b8406402cfe6a6a96800740b86bb37498643349"
+    },
+    {
+      "path": "docs/specification-baseline/spec/62-f0-auth-evidence-contract.md",
+      "observed_blob_sha": "d6fab03f12905c79d76fcf941ffbc7afd9b93dae"
+    },
+    {
+      "path": "docs/specification-baseline/spec/145-f0-auth-evidence-and-threat-gates.md",
+      "observed_blob_sha": "b9605522fdbd6dfb74578db62d983aae63020779"
+    },
+    {
+      "path": "docs/specification-baseline/spec/149-f0-identity-account-slice.md",
+      "observed_blob_sha": "2767380669e41137cb5dffd52cc3bc4ac99f2ee8"
+    },
+    {
+      "path": "docs/specification-baseline/contracts/f5-atomic-acceptance-matrix.candidate.json",
+      "observed_blob_sha": "53794a1e39a1204fc0a6b82078a5700077df80e7"
+    }
+  ],
+  "scope": "read-only observed source hashes; not rehash of locally materialized original bytes",
+  "local_preceding_draft": "evidence/decision-draft.source.md"
+}

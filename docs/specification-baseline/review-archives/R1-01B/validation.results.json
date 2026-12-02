@@ -1,0 +1,42 @@
+{
+  "result": "pass_structure_only",
+  "original_A_manifest_entries_verified": 9,
+  "A_base_tables": 22,
+  "A_fields": 246,
+  "B_slice_tables": 12,
+  "B_fields": 133,
+  "B_new_candidate_tables": 3,
+  "B_foreign_keys_checked": 28,
+  "B_unique_groups_checked": 19,
+  "B_index_groups_checked": 15,
+  "A_table_patches": 6,
+  "A_new_fields_candidate": 2,
+  "source_operations": 8,
+  "original_field_positions": 60,
+  "schemas_checked": 21,
+  "positive_examples": 21,
+  "negative_examples_rejected": 72,
+  "state_machines": 5,
+  "lock_nodes": 8,
+  "lock_command_paths": 10,
+  "lock_graph_acyclic": true,
+  "B_test_specs": 63,
+  "B_tests_run": 0,
+  "R1_02_original_requirements_preserved": 49,
+  "R1_02_work_package_counts": {
+    "P02-03": 20,
+    "P02-01": 18,
+    "P02-04": 5,
+    "P02-02": 6
+  },
+  "support_gaps": 6,
+  "remote_writes": 0,
+  "formal_business_code": 0,
+  "DDL_executed": 0,
+  "limitations": [
+    "Schema checks only synthetic shapes; no runtime, no actual DB, no security validation.",
+    "Manual source field semantics are candidate; no full formal OAS validation.",
+    "Owner assist work_items/audit_events and event catalogue not fully reconciled.",
+    "A actual implementation unavailable; B not authorized."
+  ]
+}

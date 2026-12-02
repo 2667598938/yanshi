@@ -1,0 +1,79 @@
+{
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 696,
+      "sha256": "37ec83ba662e4716e2b6b64cd2595e9e164469d3c307d3aa25bc34aafa0089ae"
+    },
+    {
+      "path": "contracts/R1-02-preparation.refined.json",
+      "bytes": 52623,
+      "sha256": "3c7d58c12d975aa1131cd31a1126da0e50757988bb33863a796ceb4648ca745d"
+    },
+    {
+      "path": "contracts/database-delta.candidate.json",
+      "bytes": 38814,
+      "sha256": "c42616dc7d4b03d12d9715be768b26dcb29b12e5734c039db1c7d670d404329c"
+    },
+    {
+      "path": "contracts/eight-operations.candidate.json",
+      "bytes": 35048,
+      "sha256": "f62787b4323fb27f59a5a83f3c28e165d6782cb2d7c64c8bc251c5333d0f5752"
+    },
+    {
+      "path": "contracts/runtime-acceptance.candidate.json",
+      "bytes": 19600,
+      "sha256": "f30d9511f71046479ad90b41ce4e3198c378bb1b3f886e24335cc79091170b26"
+    },
+    {
+      "path": "contracts/source-lock.json",
+      "bytes": 1472,
+      "sha256": "d7aff810eaec1d7c5a9f40a760077b70a8468d5af4664935b8e97ef48b61f3ed"
+    },
+    {
+      "path": "contracts/states-locks.candidate.json",
+      "bytes": 4914,
+      "sha256": "40170b09b26230b64759627140e6f9006758b2f1393be5d12915b1c0538c6e32"
+    },
+    {
+      "path": "contracts/supporting-contracts.candidate.json",
+      "bytes": 6834,
+      "sha256": "f258eef83980aa3e0349d850044bf43eeb85b3e2a9d55e7a6fb85dc886acf4f7"
+    },
+    {
+      "path": "original-R1-01A-developer-handoff.zip",
+      "bytes": 62330,
+      "sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9"
+    },
+    {
+      "path": "spec/01-database-design.md",
+      "bytes": 12291,
+      "sha256": "728e1b8bf715026cfe09a489cabf187a37a0309594a6f7614f8f1b680758d769"
+    },
+    {
+      "path": "spec/02-api-and-transaction.md",
+      "bytes": 10582,
+      "sha256": "e3ee198c95325ff0f4eb0b1f1158fe01aad2af96e27a5e1349293e789368b3cf"
+    },
+    {
+      "path": "spec/03-ui-prompts.md",
+      "bytes": 3330,
+      "sha256": "371215ad47b6ec43524155bf17ddf9f6b7db0903a92b94cf6783b02204198047"
+    },
+    {
+      "path": "spec/04-parallel-roadmap.md",
+      "bytes": 1337,
+      "sha256": "96cf8f19c50e91e46c07498ce509d33bd2bf37fc920dbbee5791a08e2619d600"
+    },
+    {
+      "path": "spec/05-admission-and-delegation.md",
+      "bytes": 1642,
+      "sha256": "ed1412d9a3f35ee445f3ca267ed350037c4c63eb61335f265d393be411b147d9"
+    },
+    {
+      "path": "validation.results.json",
+      "bytes": 1236,
+      "sha256": "ace3afe09258b8c3c08d6b7e263e43b0fabf6c45954946953e0dcd6cb3d2e85e"
+    }
+  ]
+}

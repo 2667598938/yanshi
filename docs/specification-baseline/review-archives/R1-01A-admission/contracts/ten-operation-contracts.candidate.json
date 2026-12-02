@@ -1,0 +1,1200 @@
+{
+  "status": "local_freeze_candidate_requires_implementation_authorization",
+  "source_commit": "48944773788c6272a5b5b9af120f000d91b87b1f",
+  "schema_dialect": "JSON Schema Draft 2020-12",
+  "note": "独立候选增量，非正式OpenAPI替换；fixture是合成schema样例，不是运行结果。HTTP路径前缀/api/v1。GET request schema为空对象仅表示无body。所有状态、传输及错误须由真实服务验证。",
+  "operations": [
+    {
+      "operation_id": "identity.providers.list",
+      "method": "GET",
+      "path": "/auth/providers",
+      "source_volume": "core",
+      "request_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "provider_key": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "readiness": {
+                  "type": "string",
+                  "enum": [
+                    "planned",
+                    "disabled",
+                    "unverified",
+                    "test_ready",
+                    "ready",
+                    "degraded"
+                  ]
+                }
+              },
+              "required": [
+                "provider_key",
+                "readiness"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "fixture_request": {},
+      "fixture_response_200": {
+        "items": [
+          {
+            "provider_key": "email_password",
+            "readiness": "test_ready"
+          }
+        ]
+      },
+      "preconditions": "公开；真实就绪、激活、健康、环境分开；生产环境不得输出test_ready。",
+      "transaction_and_authority": "读取auth_providers.active_version及auth_provider_versions.readiness；readiness是受控投影而非手填可用。",
+      "error_codes": [
+        "FEATURE_NOT_READY",
+        "SERVICE_UNAVAILABLE"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "response",
+          "pointer": "/items/*/provider_key",
+          "candidate_semantics": "auth_providers.provider_key"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/readiness",
+          "candidate_semantics": "版本、发布及真实健康受控投影"
+        }
+      ],
+      "transport": {},
+      "verification": "not_run",
+      "production_enabled": false
+    },
+    {
+      "operation_id": "identity.challenge.issue",
+      "method": "POST",
+      "path": "/auth/challenges",
+      "source_volume": "core",
+      "request_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "registration",
+              "login"
+            ]
+          },
+          "channel": {
+            "const": "email"
+          },
+          "target": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "target"
+        ]
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "issued",
+              "delivery_pending",
+              "delivered",
+              "delivery_unknown"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "state",
+          "expires_at"
+        ]
+      },
+      "fixture_request": {
+        "purpose": "registration",
+        "channel": "email",
+        "target": "student@example.invalid"
+      },
+      "fixture_response_200": {
+        "challenge_id": "10000000-0000-4000-8000-000000000001",
+        "state": "delivery_pending",
+        "expires_at": "2026-12-02T05:00:00Z"
+      },
+      "preconditions": "前置Origin及渠道策略；login用途默认关闭；目标语法、大小、规范化；统一防枚举；双层预算。",
+      "transaction_and_authority": "目标用途守卫内检查限流、幂等和新challenge，发布发送意图；不锁旧challenge，改active指针；事务外合成发送。",
+      "error_codes": [
+        "VALIDATION_FAILED",
+        "RATE_LIMITED",
+        "IDEMPOTENCY_MISMATCH",
+        "FEATURE_NOT_READY",
+        "UPSTREAM_UNKNOWN"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "header",
+          "pointer": "/Idempotency-Key",
+          "candidate_semantics": "预认证purpose/target绑定命令键"
+        },
+        {
+          "position": "request",
+          "pointer": "/purpose",
+          "candidate_semantics": "verification_challenges.purpose"
+        },
+        {
+          "position": "request",
+          "pointer": "/channel",
+          "candidate_semantics": "verification_challenges.channel_key；A固定email"
+        },
+        {
+          "position": "request",
+          "pointer": "/target",
+          "candidate_semantics": "规范化邮箱输入；keyed digest，受控加密送达材料，非账户ID"
+        },
+        {
+          "position": "response",
+          "pointer": "/challenge_id",
+          "candidate_semantics": "verification_challenges.id，不是投递ID"
+        },
+        {
+          "position": "response",
+          "pointer": "/state",
+          "candidate_semantics": "challenge与delivery分开后的有限投影"
+        },
+        {
+          "position": "response",
+          "pointer": "/expires_at",
+          "candidate_semantics": "verification_challenges.expires_at"
+        }
+      ],
+      "transport": {
+        "required_headers": [
+          "Idempotency-Key",
+          "Origin"
+        ],
+        "success_note": "已受理不是已送达；对不存在目标、已注册目标、注册关闭前置等按防枚举策略统一，不用响应暴露账户存在"
+      },
+      "verification": "not_run",
+      "production_enabled": false
+    },
+    {
+      "operation_id": "identity.challenge.verify",
+      "method": "POST",
+      "path": "/auth/challenges/{challenge_id}/verify",
+      "source_volume": "core",
+      "request_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proof": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "required": [
+          "proof"
+        ]
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "verification_ticket": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "verification_ticket",
+          "expires_at"
+        ]
+      },
+      "fixture_request": {
+        "proof": "012345"
+      },
+      "fixture_response_200": {
+        "verification_ticket": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "expires_at": "2026-12-02T05:00:00Z"
+      },
+      "preconditions": "当前active challenge、用途、目标、版本、可信时间与跨挑战错误预算；恒定时间摘要比较。",
+      "transaction_and_authority": "锁challenge再锁目标守卫；失败计数必须提交，即使返回错误；成功单次签发用途票据，只存摘要。",
+      "error_codes": [
+        "AUTH_REQUIRED",
+        "PROOF_EXPIRED",
+        "STATE_CONFLICT",
+        "RATE_LIMITED",
+        "VALIDATION_FAILED"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "path",
+          "pointer": "/challenge_id",
+          "candidate_semantics": "verification_challenges.id"
+        },
+        {
+          "position": "request",
+          "pointer": "/proof",
+          "candidate_semantics": "瞬时6位OTP；不记录"
+        },
+        {
+          "position": "response",
+          "pointer": "/verification_ticket",
+          "candidate_semantics": "purpose_tickets随机秘密仅一次返回"
+        },
+        {
+          "position": "response",
+          "pointer": "/expires_at",
+          "candidate_semantics": "purpose_tickets.expires_at，非原challenge期限字段"
+        }
+      ],
+      "transport": {
+        "required_headers": [
+          "Origin"
+        ],
+        "path_parameters": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "verification": "not_run",
+      "production_enabled": false
+    },
+    {
+      "operation_id": "identity.registration.intent",
+      "method": "POST",
+      "path": "/auth/registration-intents",
+      "source_volume": "core",
+      "request_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "verification_ticket": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        },
+        "required": [
+          "verification_ticket"
+        ]
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "intent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "const": "challenge_verified"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "intent_ticket": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        },
+        "required": [
+          "intent_id",
+          "state",
+          "expires_at",
+          "intent_ticket"
+        ]
+      },
+      "fixture_request": {
+        "verification_ticket": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "fixture_response_200": {
+        "intent_id": "10000000-0000-4000-8000-000000000001",
+        "state": "challenge_verified",
+        "expires_at": "2026-12-02T05:00:00Z",
+        "intent_ticket": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+      },
+      "preconditions": "仅registration用途proof；核对目标、active lineage；当前准入开放；已有账户不建号；仅证明成功者可获受控下一步。",
+      "transaction_and_authority": "验证票据+challenge锁后目标守卫；challenge唯一intent；核销proof与intent票据一次签发同事务；丢包重新验证，不重发原秘密。",
+      "error_codes": [
+        "AUTH_REQUIRED",
+        "PROOF_EXPIRED",
+        "STATE_CONFLICT",
+        "FEATURE_NOT_READY",
+        "RATE_LIMITED"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "request",
+          "pointer": "/verification_ticket",
+          "candidate_semantics": "purpose_tickets摘要查找及registration用途"
+        },
+        {
+          "position": "response",
+          "pointer": "/intent_id",
+          "candidate_semantics": "registration_intents.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/state",
+          "candidate_semantics": "registration_intents.status"
+        },
+        {
+          "position": "response",
+          "pointer": "/expires_at",
+          "candidate_semantics": "registration_intents.expires_at与intent ticket同有效上界"
+        },
+        {
+          "position": "response",
+          "pointer": "/intent_ticket",
+          "candidate_semantics": "purpose_tickets一次性随机秘密"
+        }
+      ],
+      "transport": {
+        "required_headers": [
+          "Origin"
+        ]
+      },
+      "verification": "not_run",
+      "production_enabled": false
+    },
+    {
+      "operation_id": "identity.registration.confirm",
+      "method": "POST",
+      "path": "/auth/registration-intents/{intent_id}/confirm",
+      "source_volume": "core",
+      "request_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "intent_ticket": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "accepted_document_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "new_password": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 128
+          },
+          "invite_code": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "intent_ticket",
+          "accepted_document_ids",
+          "new_password"
+        ]
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "login_required": {
+            "const": true
+          }
+        },
+        "required": [
+          "account_id",
+          "login_required"
+        ]
+      },
+      "fixture_request": {
+        "intent_ticket": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "accepted_document_ids": [
+          "10000000-0000-4000-8000-000000000002"
+        ],
+        "new_password": "synthetic demo password 123"
+      },
+      "fixture_response_200": {
+        "account_id": "10000000-0000-4000-8000-000000000001",
+        "login_required": true
+      },
+      "preconditions": "本人明确确认；精确当前协议集合、准入、密码策略；invite_code仅保留旧合同字段，A拒绝非空邀请模式，后续专项。",
+      "transaction_and_authority": "持锁前NFC/弱密码/Argon2id；锁后重核proof→标识→政策→principal等；原子建主体、账户、身份、凭据、协议、回执、AccountCreated；不发钱包/会员。",
+      "error_codes": [
+        "VALIDATION_FAILED",
+        "AUTH_REQUIRED",
+        "PROOF_EXPIRED",
+        "IDENTITY_CONFLICT",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_MISMATCH",
+        "IDEMPOTENCY_IN_PROGRESS",
+        "FEATURE_NOT_READY"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "path",
+          "pointer": "/intent_id",
+          "candidate_semantics": "registration_intents.id"
+        },
+        {
+          "position": "header",
+          "pointer": "/Idempotency-Key",
+          "candidate_semantics": "registration_intents.confirm_key受控命令"
+        },
+        {
+          "position": "request",
+          "pointer": "/intent_ticket",
+          "candidate_semantics": "intent用途ticket_digest绑定intent与目标"
+        },
+        {
+          "position": "request",
+          "pointer": "/accepted_document_ids/*",
+          "candidate_semantics": "legal_documents.id → legal_acceptances.document_id，精确集合"
+        },
+        {
+          "position": "request",
+          "pointer": "/invite_code",
+          "candidate_semantics": "A未实现邀请；有值拒绝，不暗核销"
+        },
+        {
+          "position": "response",
+          "pointer": "/account_id",
+          "candidate_semantics": "accounts.id；registration_intents.account_id一致"
+        },
+        {
+          "position": "response",
+          "pointer": "/login_required",
+          "candidate_semantics": "已建号且无自动登录派生true"
+        }
+      ],
+      "transport": {
+        "required_headers": [
+          "Origin",
+          "Idempotency-Key"
+        ],
+        "path_parameters": {
+          "intent_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "new_positions": [
+          "request /new_password：瞬时密码输入，写入版本化Argon2id PHC摘要，不进回执/日志/事件"
+        ]
+      },
+      "verification": "not_run",
+      "production_enabled": false
+    },
+    {
+      "operation_id": "identity.login",
+      "method": "POST",
+      "path": "/auth/login",
+      "source_volume": "core",
+      "request_json_schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "identifier": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 254
+              },
+              "password": {
+                "type": "string",
+                "minLength": 15,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "identifier",
+              "password"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "verification_ticket": {
+                "type": "string",
+                "minLength": 43,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              }
+            },
+            "required": [
+              "verification_ticket"
+            ]
+          }
+        ]
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "access_token": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "session_id",
+          "access_token",
+          "expires_at"
+        ]
+      },
+      "fixture_request": {
+        "identifier": "student@example.invalid",
+        "password": "synthetic demo password 123"
+      },
+      "fixture_response_200": {
+        "session_id": "10000000-0000-4000-8000-000000000001",
+        "access_token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "expires_at": "2026-12-02T05:00:00Z"
+      },
+      "preconditions": "密码分支和票据分支互斥；A默认只密码；当前user主体、身份及凭据有效；Origin；防枚举与KDF并发预算。",
+      "transaction_and_authority": "在持锁前校验摘要（未知账户等价工作）；锁principal/credential等后重核版本与epoch，服务端创建device、session和凭据族；refresh随机秘密仅Set-Cookie。",
+      "error_codes": [
+        "AUTH_REQUIRED",
+        "RATE_LIMITED",
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "SERVICE_UNAVAILABLE"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "request",
+          "pointer": "<variant1>",
+          "candidate_semantics": "实际互斥verification_ticket分支，A默认关闭"
+        },
+        {
+          "position": "request",
+          "pointer": "<variant2>",
+          "candidate_semantics": "实际互斥identifier/password分支"
+        },
+        {
+          "position": "response",
+          "pointer": "/session_id",
+          "candidate_semantics": "auth_sessions.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/access_token",
+          "candidate_semantics": "access_credentials.token_digest对应一次发出的不透明秘密"
+        },
+        {
+          "position": "response",
+          "pointer": "/expires_at",
+          "candidate_semantics": "access_credentials.expires_at，不是session或refresh期限"
+        }
+      ],
+      "transport": {
+        "required_headers": [
+          "Origin"
+        ],
+        "set_cookie": [
+          "__Host-yanshi-refresh",
+          "__Host-yanshi-csrf"
+        ],
+        "new_positions": [
+          "request /identifier",
+          "request /password",
+          "request /verification_ticket",
+          "Set-Cookie refresh & csrf"
+        ]
+      },
+      "verification": "not_run",
+      "production_enabled": false
+    },
+    {
+      "operation_id": "identity.session.refresh",
+      "method": "POST",
+      "path": "/auth/refresh",
+      "source_volume": "core",
+      "request_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "access_token": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "session_id",
+          "access_token",
+          "expires_at"
+        ]
+      },
+      "fixture_request": {},
+      "fixture_response_200": {
+        "session_id": "10000000-0000-4000-8000-000000000001",
+        "access_token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "expires_at": "2026-12-02T05:00:00Z"
+      },
+      "preconditions": "无JSON refresh_token；同源Origin、绑定CSRF和HttpOnly Cookie；当前session/family/epoch，idle与绝对期。",
+      "transaction_and_authority": "principal→session→family/credential；锁后重核；单次消费旧refresh，插入新refresh/access摘要，更新活动时间；已消费token再次提交触发family及session撤销，不扩散其他设备。",
+      "error_codes": [
+        "AUTH_REQUIRED",
+        "AUDIENCE_MISMATCH",
+        "PERMISSION_DENIED",
+        "RATE_LIMITED",
+        "FEATURE_NOT_READY"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "request",
+          "pointer": "/refresh_token",
+          "candidate_semantics": "候选从JSON body迁移至HttpOnly Cookie；旧body拒绝"
+        },
+        {
+          "position": "response",
+          "pointer": "/session_id",
+          "candidate_semantics": "同一auth_sessions.id，不建新会话"
+        },
+        {
+          "position": "response",
+          "pointer": "/access_token",
+          "candidate_semantics": "新access secret，仅当次响应"
+        },
+        {
+          "position": "response",
+          "pointer": "/expires_at",
+          "candidate_semantics": "新access_credentials.expires_at"
+        }
+      ],
+      "transport": {
+        "required_headers": [
+          "Origin",
+          "X-CSRF-Token"
+        ],
+        "required_cookies": [
+          "__Host-yanshi-refresh",
+          "__Host-yanshi-csrf"
+        ],
+        "set_cookie": [
+          "__Host-yanshi-refresh",
+          "__Host-yanshi-csrf"
+        ],
+        "new_positions": [
+          "Cookie refresh",
+          "Cookie csrf",
+          "X-CSRF-Token",
+          "Set-Cookie refresh & csrf"
+        ]
+      },
+      "verification": "not_run",
+      "production_enabled": false
+    },
+    {
+      "operation_id": "identity.sessions.list",
+      "method": "GET",
+      "path": "/me/sessions",
+      "source_volume": "core",
+      "request_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "authenticated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "expired",
+                    "revoked"
+                  ]
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "id",
+                "authenticated_at",
+                "expires_at",
+                "status",
+                "revision"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "fixture_request": {},
+      "fixture_response_200": {
+        "items": [
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "authenticated_at": "2026-12-02T05:00:00Z",
+            "expires_at": "2026-12-02T05:00:00Z",
+            "status": "active",
+            "revision": "0"
+          }
+        ]
+      },
+      "preconditions": "有效普通UserBearer；当前principal、session、epoch；只读本人根会话。",
+      "transaction_and_authority": "以auth_sessions权威行投影；expiry表示当前idle/absolute较早者；status按可信时间派生。",
+      "error_codes": [
+        "AUTH_REQUIRED",
+        "AUDIENCE_MISMATCH",
+        "PERMISSION_DENIED"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "response",
+          "pointer": "/items/*/id",
+          "candidate_semantics": "auth_sessions.id，非devices.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/authenticated_at",
+          "candidate_semantics": "auth_sessions.authenticated_at"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/expires_at",
+          "candidate_semantics": "min(session绝对期限, idle deadline)"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/status",
+          "candidate_semantics": "auth_sessions.status与服务端时钟派生"
+        }
+      ],
+      "transport": {
+        "required_headers": [
+          "Authorization"
+        ],
+        "new_positions": [
+          "response /items/*/revision：auth_sessions.revision 十进制字符串"
+        ]
+      },
+      "verification": "not_run",
+      "production_enabled": false
+    },
+    {
+      "operation_id": "identity.session.revoke",
+      "method": "POST",
+      "path": "/me/sessions/{session_id}/revoke",
+      "source_volume": "core",
+      "request_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ]
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "receipt_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "result_state": {
+                "type": "string",
+                "minLength": 1
+              },
+              "new_revision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "event_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "receipt_id",
+              "result_state",
+              "new_revision",
+              "event_ids"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "revoked": {
+                "const": true
+              }
+            },
+            "required": [
+              "revoked"
+            ]
+          }
+        },
+        "required": [
+          "receipt",
+          "data"
+        ]
+      },
+      "fixture_request": {
+        "expected_revision": "0"
+      },
+      "fixture_response_200": {
+        "receipt": {
+          "receipt_id": "10000000-0000-4000-8000-000000000002",
+          "result_state": "applied",
+          "new_revision": "1",
+          "event_ids": [
+            "10000000-0000-4000-8000-000000000001"
+          ]
+        },
+        "data": {
+          "revoked": true
+        }
+      },
+      "preconditions": "普通UserBearer、当前权限、目标归属、CAS及幂等；当前会话退出同接口。",
+      "transaction_and_authority": "principal→session→family；目标状态、revision、所有refresh及access拒绝线性化、receipt/outbox同事务；不递增全局auth_epoch使其他正常设备失效。",
+      "error_codes": [
+        "AUTH_REQUIRED",
+        "AUDIENCE_MISMATCH",
+        "RESOURCE_NOT_FOUND",
+        "REVISION_CONFLICT",
+        "IDEMPOTENCY_MISMATCH",
+        "IDEMPOTENCY_IN_PROGRESS"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "path",
+          "pointer": "/session_id",
+          "candidate_semantics": "auth_sessions.id"
+        },
+        {
+          "position": "header",
+          "pointer": "/Idempotency-Key",
+          "candidate_semantics": "当前principal+command+key"
+        },
+        {
+          "position": "request",
+          "pointer": "/expected_revision",
+          "candidate_semantics": "auth_sessions.revision"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/receipt_id",
+          "candidate_semantics": "command_receipts安全回执"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/result_state",
+          "candidate_semantics": "command_receipts结果"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/new_revision",
+          "candidate_semantics": "目标auth_sessions.revision的回执投影"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/event_ids/*",
+          "candidate_semantics": "domain_outbox事件ID"
+        },
+        {
+          "position": "response",
+          "pointer": "/data/revoked",
+          "candidate_semantics": "已提交撤销或经授权的原安全回执"
+        }
+      ],
+      "transport": {
+        "required_headers": [
+          "Authorization",
+          "Origin",
+          "Idempotency-Key"
+        ],
+        "path_parameters": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "logout_note": "撤销本人当前session后清除相同Cookie属性；失去访问授权的重试不能用幂等键冒充身份；客户端可本地退出但不得报告服务端已撤销"
+      },
+      "verification": "not_run",
+      "production_enabled": false
+    },
+    {
+      "operation_id": "identity.legal.list",
+      "method": "GET",
+      "path": "/auth/legal-documents",
+      "source_volume": "f3-supplement",
+      "request_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "response_200_json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "document_key": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "content_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "published_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "document_key",
+                "version",
+                "content_ref",
+                "published_at"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "fixture_request": {},
+      "fixture_response_200": {
+        "items": [
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "document_key": "synthetic_terms",
+            "version": "1",
+            "content_ref": "synthetic:terms:1",
+            "published_at": "2026-12-02T05:00:00Z"
+          }
+        ],
+        "next_cursor": null
+      },
+      "preconditions": "公开，只读已发布且适用于当前注册的协议；解析内容引用，不暴露裸存储路径。",
+      "transaction_and_authority": "legal_documents不可变版本；游标固定有效版本集合；confirm必须再核当前集合。",
+      "error_codes": [
+        "VALIDATION_FAILED",
+        "FEATURE_NOT_READY",
+        "SERVICE_UNAVAILABLE"
+      ],
+      "source_trace_positions": [
+        {
+          "position": "query",
+          "pointer": "/cursor",
+          "candidate_semantics": "版本绑定分页协议"
+        },
+        {
+          "position": "query",
+          "pointer": "/limit",
+          "candidate_semantics": "分页协议；A候选1–100"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/id",
+          "candidate_semantics": "legal_documents.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/document_key",
+          "candidate_semantics": "legal_documents.document_key"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/version",
+          "candidate_semantics": "legal_documents.version BIGINT十进制字符串"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/content_ref",
+          "candidate_semantics": "受控协议内容引用"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/published_at",
+          "candidate_semantics": "legal_documents.published_at；实际有效发布不能null"
+        },
+        {
+          "position": "response",
+          "pointer": "/next_cursor",
+          "candidate_semantics": "固定版本集合的分页协议"
+        }
+      ],
+      "transport": {
+        "query_parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "type": "string",
+              "minLength": 1
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": []
+        }
+      },
+      "verification": "not_run",
+      "production_enabled": false
+    }
+  ]
+}

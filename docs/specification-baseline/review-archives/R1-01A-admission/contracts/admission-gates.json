@@ -1,0 +1,80 @@
+{
+  "observed_remote": {
+    "branch": "rebuild/r1-00-foundation",
+    "head": "48944773788c6272a5b5b9af120f000d91b87b1f",
+    "main": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+    "protected": false,
+    "required_checks": [],
+    "rulesets": 0,
+    "writes_this_round": 0
+  },
+  "R1_00": {
+    "A00-01": "pass",
+    "A00-02": "pass_isolated_scope",
+    "A00-03": "pass_isolated_scope",
+    "A00-04": "pass",
+    "A00-05": "partial_required_checks_not_enforced",
+    "A00-06": "pass",
+    "A00-07": "pass",
+    "A00-08": "blocked"
+  },
+  "R1_01A": {
+    "user_parameters": "approved_in_current_turn",
+    "contract_candidate": "prepared_for_owner_implementation_review",
+    "implementation": "not_authorized_blocked_by_current_gate",
+    "production_activation": "blocked",
+    "governance_alternatives": [
+      "retain current rule; owner configures verified safe required checks and protection, AI read-only verification",
+      "only if owner separately approves explicit temporary amendment: local-only isolated implementation, immutable parent SHA, no GitHub write/merge/deploy, manual diff+CI review before any remote write; A00-05 remains partial; not a pass or automatic exception"
+    ],
+    "F0": [
+      {
+        "id": "F0-A01",
+        "scope_status": "本轮研时专属确认已记录，仅新增A批准参数，未覆盖未获原文的历史专项或B/C",
+        "release_status": "blocked"
+      },
+      {
+        "id": "F0-A02",
+        "scope_status": "A数值已批准；合成适配器开发候选；真实供应商/投递回执未验",
+        "release_status": "blocked"
+      },
+      {
+        "id": "F0-A03",
+        "scope_status": "密码会话参数已批准；Argon2id压测、轮换/撤销/CSRF真实测试待实施",
+        "release_status": "blocked"
+      },
+      {
+        "id": "F0-A04",
+        "scope_status": "OAuth/OIDC/Passkey后置，全部关闭",
+        "release_status": "blocked"
+      },
+      {
+        "id": "F0-A05",
+        "scope_status": "B绑定并发后置，A邮箱唯一性必须验",
+        "release_status": "blocked"
+      },
+      {
+        "id": "F0-A06",
+        "scope_status": "B恢复后置；真实用户开放前必须可信恢复；无渠道独审关闭",
+        "release_status": "blocked"
+      },
+      {
+        "id": "F0-A07",
+        "scope_status": "B Owner独立MFA后置；A须默认拒绝普通凭据",
+        "release_status": "blocked"
+      },
+      {
+        "id": "F0-A08",
+        "scope_status": "A用途ticket模型/负例待实施；WS/附件后置",
+        "release_status": "blocked"
+      },
+      {
+        "id": "F0-A09",
+        "scope_status": "R1-07删除/留存/墓碑后置，真实公开上线前需基本数据权利路径",
+        "release_status": "blocked"
+      }
+    ]
+  },
+  "no_new_business_code": true,
+  "no_remote_writes": true
+}

@@ -1,0 +1,200 @@
+{
+  "authorized_scope": "R1-01A local exception approved; user delegates coding to Doubao; no remote write",
+  "tasks": [
+    {
+      "id": "A1",
+      "title": "底座及隔离数据模型",
+      "depends_on": [],
+      "operations": [],
+      "tests": [],
+      "requirements": [
+        "全部候选表、原始字段差异及FK图；实际独立迁移脚本、空库迁移/回滚验证；不改旧库"
+      ],
+      "status": "eligible_for_delegated_local_implementation_subject_to_pr_review",
+      "runtime": "not_run",
+      "remote_write": false
+    },
+    {
+      "id": "A2",
+      "title": "验证渠道及注册前置",
+      "depends_on": [
+        "A1"
+      ],
+      "operations": [
+        "identity.providers.list",
+        "identity.challenge.issue",
+        "identity.challenge.verify",
+        "identity.registration.intent",
+        "identity.legal.list"
+      ],
+      "tests": [
+        "R1-01A-T01",
+        "R1-01A-T02",
+        "R1-01A-T03",
+        "R1-01A-T04",
+        "R1-01A-T05",
+        "R1-01A-T06",
+        "R1-01A-T07",
+        "R1-01A-T08",
+        "R1-01A-T09",
+        "R1-01A-T10",
+        "R1-01A-T11",
+        "R1-01A-T12",
+        "R1-01A-T13",
+        "R1-01A-T14",
+        "R1-01A-T15",
+        "R1-01A-T16",
+        "R1-01A-T17",
+        "R1-01A-T18",
+        "R1-01A-T19",
+        "R1-01A-T20",
+        "R1-01A-T21"
+      ],
+      "requirements": [
+        "合成邮件仅进程内测试；失败计数提交；真实渠道不开放"
+      ],
+      "status": "eligible_for_delegated_local_implementation_subject_to_pr_review",
+      "runtime": "not_run",
+      "remote_write": false
+    },
+    {
+      "id": "A3",
+      "title": "原子注册",
+      "depends_on": [
+        "A2"
+      ],
+      "operations": [
+        "identity.registration.confirm"
+      ],
+      "tests": [
+        "R1-01A-T22",
+        "R1-01A-T23",
+        "R1-01A-T24",
+        "R1-01A-T25",
+        "R1-01A-T26",
+        "R1-01A-T27",
+        "R1-01A-T28",
+        "R1-01A-T29",
+        "R1-01A-T30"
+      ],
+      "requirements": [
+        "精确协议集合及密码；主体、凭据、回执、事件同提交"
+      ],
+      "status": "eligible_for_delegated_local_implementation_subject_to_pr_review",
+      "runtime": "not_run",
+      "remote_write": false
+    },
+    {
+      "id": "A4",
+      "title": "登录、刷新、会话与撤销",
+      "depends_on": [
+        "A3"
+      ],
+      "operations": [
+        "identity.login",
+        "identity.session.refresh",
+        "identity.sessions.list",
+        "identity.session.revoke"
+      ],
+      "tests": [
+        "R1-01A-T31",
+        "R1-01A-T32",
+        "R1-01A-T33",
+        "R1-01A-T34",
+        "R1-01A-T35",
+        "R1-01A-T36",
+        "R1-01A-T37",
+        "R1-01A-T38",
+        "R1-01A-T39",
+        "R1-01A-T40",
+        "R1-01A-T41",
+        "R1-01A-T42",
+        "R1-01A-T43",
+        "R1-01A-T44",
+        "R1-01A-T45",
+        "R1-01A-T46",
+        "R1-01A-T47"
+      ],
+      "requirements": [
+        "服务端真实授权；同源Cookie/CSRF；并发刷新、撤销及防枚举"
+      ],
+      "status": "eligible_for_delegated_local_implementation_subject_to_pr_review",
+      "runtime": "not_run",
+      "remote_write": false
+    },
+    {
+      "id": "A5",
+      "title": "前端联调与最终验收",
+      "depends_on": [
+        "A4"
+      ],
+      "operations": [],
+      "tests": [
+        "R1-01A-T01",
+        "R1-01A-T02",
+        "R1-01A-T03",
+        "R1-01A-T04",
+        "R1-01A-T05",
+        "R1-01A-T06",
+        "R1-01A-T07",
+        "R1-01A-T08",
+        "R1-01A-T09",
+        "R1-01A-T10",
+        "R1-01A-T11",
+        "R1-01A-T12",
+        "R1-01A-T13",
+        "R1-01A-T14",
+        "R1-01A-T15",
+        "R1-01A-T16",
+        "R1-01A-T17",
+        "R1-01A-T18",
+        "R1-01A-T19",
+        "R1-01A-T20",
+        "R1-01A-T21",
+        "R1-01A-T22",
+        "R1-01A-T23",
+        "R1-01A-T24",
+        "R1-01A-T25",
+        "R1-01A-T26",
+        "R1-01A-T27",
+        "R1-01A-T28",
+        "R1-01A-T29",
+        "R1-01A-T30",
+        "R1-01A-T31",
+        "R1-01A-T32",
+        "R1-01A-T33",
+        "R1-01A-T34",
+        "R1-01A-T35",
+        "R1-01A-T36",
+        "R1-01A-T37",
+        "R1-01A-T38",
+        "R1-01A-T39",
+        "R1-01A-T40",
+        "R1-01A-T41",
+        "R1-01A-T42",
+        "R1-01A-T43",
+        "R1-01A-T44",
+        "R1-01A-T45",
+        "R1-01A-T46",
+        "R1-01A-T47",
+        "R1-01A-T48"
+      ],
+      "requirements": [
+        "登录/注册/验证码/协议/设备/退出页面；全48项运行验收及适用历史测试；不伪造后续功能"
+      ],
+      "status": "eligible_for_delegated_local_implementation_subject_to_pr_review",
+      "runtime": "not_run",
+      "remote_write": false
+    }
+  ],
+  "blocked": [
+    "R1-01B/C business code",
+    "R1-02 onward business code",
+    "production registration and actual email",
+    "Owner login and recovery",
+    "main updates, merging, deployment",
+    "production DB migration",
+    "AI, wallets, gifts, membership, fake features"
+  ],
+  "approval_delta": "A00-05/A00-08 remain blocked globally; exception only local A; no new GitHub authorization"
+}

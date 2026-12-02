@@ -1,0 +1,1130 @@
+{
+  "source_commit": "48944773788c6272a5b5b9af120f000d91b87b1f",
+  "status": "candidate_review_not_implementation",
+  "operations": [
+    {
+      "id": "identity.recovery.initiate",
+      "path": "/auth/recovery",
+      "method": "POST",
+      "actor": "public",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "channel",
+          "target"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "accepted"
+            ]
+          },
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "request_id",
+          "state",
+          "challenge_id",
+          "expires_at"
+        ]
+      },
+      "source_field_positions": [
+        {
+          "position": "header",
+          "pointer": "/Idempotency-Key",
+          "authority_or_semantics": "preauth scope, not identity"
+        },
+        {
+          "position": "request",
+          "pointer": "/channel",
+          "authority_or_semantics": "verification_challenges.channel_key"
+        },
+        {
+          "position": "request",
+          "pointer": "/target",
+          "authority_or_semantics": "normalized target digest, never echo raw"
+        },
+        {
+          "position": "response",
+          "pointer": "/request_id",
+          "authority_or_semantics": "recovery_public_attempts.id, real equals recovery_requests.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/state",
+          "authority_or_semantics": "uniform accepted projection"
+        }
+      ],
+      "transaction_and_authorization": "全局目标/用途守卫→已知主体→回执；统一响应真实/未知/无密码/不可用目标；已验证邮箱才产生真实挑战及投递；A预算累计；锁外发送；未完成不改密码或撤销会话。",
+      "failure_rules": "未知/无资格不暴露身份；same-key replay不再发送；超限统一安全反馈；投递unknown非已送达。",
+      "batch": "B1",
+      "prerequisites": [
+        "A验收",
+        "G-B01"
+      ],
+      "candidate_delta": [
+        "新增challenge_id和expires_at，用既有challenge.verify衔接；request_id公开句柄语义需确认。"
+      ],
+      "runtime": "not_run",
+      "implementation_authorized": false
+    },
+    {
+      "id": "identity.recovery.complete",
+      "path": "/auth/recovery/{request_id}/complete",
+      "method": "POST",
+      "actor": "recovery grant only",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "recovery_ticket": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512,
+            "writeOnly": true
+          },
+          "new_credential": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 128,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "recovery_ticket",
+          "new_credential"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "const": true
+          },
+          "login_required": {
+            "const": true
+          }
+        },
+        "required": [
+          "completed",
+          "login_required"
+        ]
+      },
+      "source_field_positions": [
+        {
+          "position": "path",
+          "pointer": "/request_id",
+          "authority_or_semantics": "recovery_public_attempts.id → recovery_requests.id"
+        },
+        {
+          "position": "header",
+          "pointer": "/Idempotency-Key",
+          "authority_or_semantics": "request-scoped, not bearer"
+        },
+        {
+          "position": "request",
+          "pointer": "/recovery_ticket",
+          "authority_or_semantics": "recovery_grants.grant_digest"
+        },
+        {
+          "position": "request",
+          "pointer": "/new_credential",
+          "authority_or_semantics": "auth_credentials.secret_digest after Argon2id"
+        },
+        {
+          "position": "response",
+          "pointer": "/completed",
+          "authority_or_semantics": "committed password reset fact"
+        },
+        {
+          "position": "response",
+          "pointer": "/login_required",
+          "authority_or_semantics": "true, never token"
+        }
+      ],
+      "transaction_and_authorization": "锁前KDF，锁后重核grant/request/身份/当前凭据版本、当前recovery用途active指针及epoch；主体守卫；核销、密码替换、全局auth_epoch+1、撤销全部旧session/family/access及其他恢复grant逻辑失效、回执/outbox同事务。",
+      "failure_rules": "同grant并发仅一次效果；凭证重放/过期/撤销拒绝；丢响应回登录或再申请，不重放秘密；无密码第三方不植入密码。",
+      "batch": "B1",
+      "prerequisites": [
+        "G-B01",
+        "A验收"
+      ],
+      "candidate_delta": [
+        "new_credential明确为用户密码，不自动登录；恢复回执不暴露账户。"
+      ],
+      "runtime": "not_run",
+      "implementation_authorized": false
+    },
+    {
+      "id": "identity.bindings.list",
+      "path": "/me/identities",
+      "method": "GET",
+      "actor": "UserBearer",
+      "request_schema": null,
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "provider_key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "masked_identifier": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "unlinked",
+                    "disabled"
+                  ]
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "usable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "provider_key",
+                "masked_identifier",
+                "status",
+                "revision",
+                "usable"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "source_field_positions": [
+        {
+          "position": "response",
+          "pointer": "/items/*/id",
+          "authority_or_semantics": "auth_identities.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/provider_key",
+          "authority_or_semantics": "auth_identities.provider_key"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/masked_identifier",
+          "authority_or_semantics": "authorized masked projection"
+        },
+        {
+          "position": "response",
+          "pointer": "/items/*/status",
+          "authority_or_semantics": "auth_identities.status"
+        }
+      ],
+      "transaction_and_authorization": "从会话确定主体；重核权限及有效方式；身份与凭据状态分开，不跨账号返回历史信息。",
+      "failure_rules": "失权拒绝；掩码不可生成时显示不可用，不返回明文。",
+      "batch": "B1",
+      "prerequisites": [
+        "A验收"
+      ],
+      "candidate_delta": [
+        "revision用于CAS，usable为真实可用方式派生，不等同active。"
+      ],
+      "runtime": "not_run",
+      "implementation_authorized": false
+    },
+    {
+      "id": "identity.binding.add",
+      "path": "/me/identities",
+      "method": "POST",
+      "actor": "UserBearer",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "step_up_ticket": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512,
+            "writeOnly": true
+          },
+          "verification_ticket": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512,
+            "writeOnly": true
+          },
+          "new_password": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 128,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "step_up_ticket",
+          "verification_ticket",
+          "new_password"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "receipt_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "result_state": {
+                "type": "string",
+                "minLength": 1
+              },
+              "new_revision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "event_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "receipt_id",
+              "result_state",
+              "new_revision",
+              "event_ids"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "identity_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "active"
+                ]
+              }
+            },
+            "required": [
+              "identity_id",
+              "state"
+            ]
+          }
+        },
+        "required": [
+          "receipt",
+          "data"
+        ]
+      },
+      "source_field_positions": [
+        {
+          "position": "header",
+          "pointer": "/Idempotency-Key",
+          "authority_or_semantics": "authenticated command scope"
+        },
+        {
+          "position": "request",
+          "pointer": "/verification_ticket",
+          "authority_or_semantics": "purpose_tickets.ticket_digest; binding_new"
+        },
+        {
+          "position": "request",
+          "pointer": "/step_up_ticket",
+          "authority_or_semantics": "auth_step_up_tickets.ticket_digest"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/receipt_id",
+          "authority_or_semantics": "command_receipts.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/result_state",
+          "authority_or_semantics": "command_receipts.result_state"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/new_revision",
+          "authority_or_semantics": "command_receipts.new_revision"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/event_ids/*",
+          "authority_or_semantics": "domain_outbox.event_id"
+        },
+        {
+          "position": "response",
+          "pointer": "/data/identity_id",
+          "authority_or_semantics": "auth_identities.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/data/state",
+          "authority_or_semantics": "identity committed state"
+        }
+      ],
+      "transaction_and_authorization": "保留已有可信方式step-up+新邮箱证明；规范标识唯一守卫→主体→有效集合；原子创建身份及独立密码、双票据核销及回执。",
+      "failure_rules": "同键同hash仅安全回执且重新鉴权；过期/重放/跨主体/错误purpose或binding拒绝；历史标识不自动释放；失败旧方式不变。",
+      "batch": "B1",
+      "prerequisites": [
+        "A验收",
+        "G-B02",
+        "G-B03"
+      ],
+      "candidate_delta": [
+        "新邮箱建立独立密码凭据，原密码hash不得复制。",
+        "仅email候选；不承诺SMS/OAuth；如果当前会话被撤销则要求重新登录。"
+      ],
+      "runtime": "not_run",
+      "implementation_authorized": false
+    },
+    {
+      "id": "identity.binding.replace",
+      "path": "/me/identities/{identity_id}/replace",
+      "method": "POST",
+      "actor": "UserBearer",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "step_up_ticket": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512,
+            "writeOnly": true
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "verification_ticket": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512,
+            "writeOnly": true
+          },
+          "new_password": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 128,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "step_up_ticket",
+          "expected_revision",
+          "verification_ticket",
+          "new_password"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "receipt_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "result_state": {
+                "type": "string",
+                "minLength": 1
+              },
+              "new_revision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "event_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "receipt_id",
+              "result_state",
+              "new_revision",
+              "event_ids"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "identity_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "active"
+                ]
+              }
+            },
+            "required": [
+              "identity_id",
+              "state"
+            ]
+          }
+        },
+        "required": [
+          "receipt",
+          "data"
+        ]
+      },
+      "source_field_positions": [
+        {
+          "position": "path",
+          "pointer": "/identity_id",
+          "authority_or_semantics": "auth_identities.id"
+        },
+        {
+          "position": "header",
+          "pointer": "/Idempotency-Key",
+          "authority_or_semantics": "authenticated command scope"
+        },
+        {
+          "position": "request",
+          "pointer": "/expected_revision",
+          "authority_or_semantics": "auth_identities.revision"
+        },
+        {
+          "position": "request",
+          "pointer": "/verification_ticket",
+          "authority_or_semantics": "purpose_tickets.ticket_digest; binding_new"
+        },
+        {
+          "position": "request",
+          "pointer": "/step_up_ticket",
+          "authority_or_semantics": "auth_step_up_tickets.ticket_digest"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/receipt_id",
+          "authority_or_semantics": "command_receipts.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/result_state",
+          "authority_or_semantics": "command_receipts.result_state"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/new_revision",
+          "authority_or_semantics": "command_receipts.new_revision"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/event_ids/*",
+          "authority_or_semantics": "domain_outbox.event_id"
+        },
+        {
+          "position": "response",
+          "pointer": "/data/identity_id",
+          "authority_or_semantics": "auth_identities.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/data/state",
+          "authority_or_semantics": "identity committed state"
+        }
+      ],
+      "transaction_and_authorization": "旧/新标识稳定排序；CAS、原身份本人证明+新邮箱proof；原子建立新身份/密码并撤销旧身份凭据和关联会话；至少一个有效方式。单一方式换绑须专门批准。",
+      "failure_rules": "同键同hash仅安全回执且重新鉴权；过期/重放/跨主体/错误purpose或binding拒绝；历史标识不自动释放；失败旧方式不变。",
+      "batch": "B1",
+      "prerequisites": [
+        "A验收",
+        "G-B02",
+        "G-B03"
+      ],
+      "candidate_delta": [
+        "新邮箱建立独立密码凭据，原密码hash不得复制。",
+        "仅email候选；不承诺SMS/OAuth；如果当前会话被撤销则要求重新登录。"
+      ],
+      "runtime": "not_run",
+      "implementation_authorized": false
+    },
+    {
+      "id": "identity.binding.unlink",
+      "path": "/me/identities/{identity_id}/unlink",
+      "method": "POST",
+      "actor": "UserBearer",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "step_up_ticket": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512,
+            "writeOnly": true
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        },
+        "required": [
+          "step_up_ticket",
+          "expected_revision"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "receipt_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "result_state": {
+                "type": "string",
+                "minLength": 1
+              },
+              "new_revision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "event_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "receipt_id",
+              "result_state",
+              "new_revision",
+              "event_ids"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "unlinked"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          }
+        },
+        "required": [
+          "receipt",
+          "data"
+        ]
+      },
+      "source_field_positions": [
+        {
+          "position": "path",
+          "pointer": "/identity_id",
+          "authority_or_semantics": "auth_identities.id"
+        },
+        {
+          "position": "header",
+          "pointer": "/Idempotency-Key",
+          "authority_or_semantics": "authenticated command scope"
+        },
+        {
+          "position": "request",
+          "pointer": "/expected_revision",
+          "authority_or_semantics": "auth_identities.revision"
+        },
+        {
+          "position": "request",
+          "pointer": "/step_up_ticket",
+          "authority_or_semantics": "auth_step_up_tickets.ticket_digest"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/receipt_id",
+          "authority_or_semantics": "command_receipts.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/result_state",
+          "authority_or_semantics": "command_receipts.result_state"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/new_revision",
+          "authority_or_semantics": "command_receipts.new_revision"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/event_ids/*",
+          "authority_or_semantics": "domain_outbox.event_id"
+        },
+        {
+          "position": "response",
+          "pointer": "/data/state",
+          "authority_or_semantics": "identity committed state"
+        }
+      ],
+      "transaction_and_authorization": "独立保留方式step-up（不能用拟解绑方式作唯一证明）；同一主体守卫内重算有效方式集合、CAS、撤销身份及关联凭据/会话；最后方式不可移除。",
+      "failure_rules": "同键同hash仅安全回执且重新鉴权；过期/重放/跨主体/错误purpose或binding拒绝；历史标识不自动释放；失败旧方式不变。",
+      "batch": "B1",
+      "prerequisites": [
+        "A验收",
+        "G-B02",
+        "G-B03"
+      ],
+      "candidate_delta": [
+        "仅email候选；不承诺SMS/OAuth；如果当前会话被撤销则要求重新登录。"
+      ],
+      "runtime": "not_run",
+      "implementation_authorized": false
+    },
+    {
+      "id": "identity.owner.login",
+      "path": "/owner/auth/login",
+      "method": "POST",
+      "actor": "Owner password proof + WebAuthn",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "proof": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512,
+            "writeOnly": true
+          },
+          "mfa_proof": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ceremony_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "credential_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "client_data_json": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8192
+              },
+              "authenticator_data": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8192
+              },
+              "signature": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              }
+            },
+            "required": [
+              "ceremony_id",
+              "credential_id",
+              "client_data_json",
+              "authenticator_data",
+              "signature"
+            ]
+          }
+        },
+        "required": [
+          "identifier",
+          "proof",
+          "mfa_proof"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "access_token": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "session_id",
+          "access_token",
+          "expires_at"
+        ]
+      },
+      "source_field_positions": [
+        {
+          "position": "request",
+          "pointer": "/identifier",
+          "authority_or_semantics": "owner identity normalization"
+        },
+        {
+          "position": "request",
+          "pointer": "/proof",
+          "authority_or_semantics": "one-use owner ceremony proof"
+        },
+        {
+          "position": "request",
+          "pointer": "/mfa_proof",
+          "authority_or_semantics": "WebAuthn assertion, original string candidate object revision"
+        },
+        {
+          "position": "response",
+          "pointer": "/session_id",
+          "authority_or_semantics": "auth_sessions.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/access_token",
+          "authority_or_semantics": "access_credentials opaque secret returned once"
+        },
+        {
+          "position": "response",
+          "pointer": "/expires_at",
+          "authority_or_semantics": "access_credentials.expires_at, not session absolute expiry"
+        }
+      ],
+      "transaction_and_authorization": "独立Owner主体、服务端audience；先密码核验及ceremony，完整WebAuthn验证，锁后复核密码/公钥版本及epoch，一次核销并签发短期session/access；User凭据不得通过。",
+      "failure_rules": "无MFA、origin/RP不符、UV缺失、重放及旧epoch拒绝；真实Owner初始化/恢复未批准不开；不得手填mfa_ready。",
+      "batch": "B2",
+      "prerequisites": [
+        "G-B04",
+        "G-B05",
+        "A验收"
+      ],
+      "candidate_delta": [
+        "proof含义、mfa_proof结构、有效期需批准；Owner退出/撤销和首次配置支持合同未闭合。"
+      ],
+      "runtime": "not_run",
+      "implementation_authorized": false
+    },
+    {
+      "id": "identity.owner.recovery_assist",
+      "path": "/owner/recovery-requests/{request_id}/assist",
+      "method": "POST",
+      "actor": "OwnerBearer+recent MFA step-up",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "step_up_ticket": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "expected_revision",
+          "reason",
+          "step_up_ticket"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "receipt_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "result_state": {
+                "type": "string",
+                "minLength": 1
+              },
+              "new_revision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "event_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "receipt_id",
+              "result_state",
+              "new_revision",
+              "event_ids"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "requested",
+                  "credential_issued"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          }
+        },
+        "required": [
+          "receipt",
+          "data"
+        ]
+      },
+      "source_field_positions": [
+        {
+          "position": "path",
+          "pointer": "/request_id",
+          "authority_or_semantics": "recovery_requests.id"
+        },
+        {
+          "position": "header",
+          "pointer": "/Idempotency-Key",
+          "authority_or_semantics": "Owner command scope"
+        },
+        {
+          "position": "request",
+          "pointer": "/expected_revision",
+          "authority_or_semantics": "recovery_requests.revision"
+        },
+        {
+          "position": "request",
+          "pointer": "/reason",
+          "authority_or_semantics": "controlled audit reason, no secret"
+        },
+        {
+          "position": "request",
+          "pointer": "/step_up_ticket",
+          "authority_or_semantics": "owner purpose and object bound"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/receipt_id",
+          "authority_or_semantics": "command_receipts.id"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/result_state",
+          "authority_or_semantics": "command_receipts.result_state"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/new_revision",
+          "authority_or_semantics": "command_receipts.new_revision"
+        },
+        {
+          "position": "response",
+          "pointer": "/receipt/event_ids/*",
+          "authority_or_semantics": "domain_outbox.event_id"
+        },
+        {
+          "position": "response",
+          "pointer": "/data/state",
+          "authority_or_semantics": "work_items state projection, not recovery success"
+        }
+      ],
+      "transaction_and_authorization": "必须有可信目标既有渠道、真实用户请求证据、对象权限及Owner MFA；只推进已存在工单，不代设密或获得用户会话；先持久化意图再锁外发送；工单/恢复状态独立。",
+      "failure_rules": "没有目标来源/独立复核资格/可用通道/工单合同则关闭；不返回秘密；发送失败不改密码。",
+      "batch": "B2_deferred",
+      "prerequisites": [
+        "G-B04",
+        "G-B05",
+        "G-B06"
+      ],
+      "candidate_delta": [
+        "原接口仅assist已有request；Owner创建、查询、撤销、重发另行合同，不以assistance伪造。"
+      ],
+      "runtime": "not_run",
+      "implementation_authorized": false
+    }
+  ],
+  "supporting_gaps": [
+    {
+      "id": "G-B01",
+      "title": "恢复衔接",
+      "candidate": "既有 challenge.verify 按 recovery purpose 发行 recovery_grants，返回verification_ticket作为单一恢复秘密；initiate返回一致challenge_id；真实与dummy统一响应；无账户/不满足条件绝无grant。",
+      "blocks": [
+        "recovery.initiate",
+        "recovery.complete"
+      ]
+    },
+    {
+      "id": "G-B02",
+      "title": "step-up签发",
+      "candidate": "新增 POST /me/auth/step-up 候选，UserBearer+当前密码+identity_id+操作/对象/版本及新proof摘要绑定；返回一次票据、expires_at；5min，复用限流；无真实授权不开。",
+      "blocks": [
+        "binding.add",
+        "binding.replace",
+        "binding.unlink"
+      ]
+    },
+    {
+      "id": "G-B03",
+      "title": "绑定挑战及新凭据",
+      "candidate": "扩展现有challenge.issue/verify，以UserBearer+binding_new purpose、当前主体和新邮箱证明签票；新增new_password/revision/usable；首次绑定新邮箱独立密码，限制与历史重新绑定单独批准。",
+      "blocks": [
+        "binding.add",
+        "binding.replace",
+        "binding.unlink"
+      ]
+    },
+    {
+      "id": "G-B04",
+      "title": "Owner MFA准备",
+      "candidate": "候选 POST /owner/auth/mfa-challenges（密码核验→短期一次ceremony及WebAuthn options）；Owner bootstrap仅合成夹具；实际RP/origin、注册、恢复、密钥丢失、独立角色授予未冻结。",
+      "blocks": [
+        "owner.login",
+        "owner.recovery_assist"
+      ]
+    },
+    {
+      "id": "G-B05",
+      "title": "Owner会话与高危step-up",
+      "candidate": "候选Owner专属会话撤销/退出及WebAuthn step-up开始/完成；建议合成阶段只发短时access、不发refresh；退出必须服务端撤销，普通用户路径不能通用。",
+      "blocks": [
+        "owner.login",
+        "owner.recovery_assist"
+      ]
+    },
+    {
+      "id": "G-B06",
+      "title": "Owner协助生命周期",
+      "candidate": "spec18候选创建/读取/撤销/重发工单、目标来源/已有验证渠道/权限/审计；未核独审关闭；work_items/audit_events字段级合同及回执映射待核。",
+      "blocks": [
+        "owner.recovery_assist"
+      ]
+    }
+  ],
+  "note": "保留八个历史操作ID；请求响应为候选差异，不覆盖正式OAS；源字段位置人工逐项整理，非源文件逐字副本；新增支持接口未授权。"
+}

@@ -1,0 +1,49 @@
+{
+  "files": [
+    {
+      "path": "DOUBAO-开发总指令.md",
+      "sha256": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b",
+      "bytes": 3926
+    },
+    {
+      "path": "README.md",
+      "sha256": "e9dedda2c336c7eb415828399c1773a65ab19d6becbbeb0ec4f0072e3d35b30e",
+      "bytes": 1240
+    },
+    {
+      "path": "contracts/R1-01B-research.candidate.json",
+      "sha256": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de",
+      "bytes": 3599
+    },
+    {
+      "path": "contracts/R1-02-preparation.json",
+      "sha256": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5",
+      "bytes": 26027
+    },
+    {
+      "path": "contracts/database-field-contract.candidate.json",
+      "sha256": "3bffb4fb5a634b160153ad9e7f44fbdd237c5a9760c79fbe93a8a6b0449b31c4",
+      "bytes": 68666
+    },
+    {
+      "path": "contracts/development-worklist.json",
+      "sha256": "0bb9d877be5633651e39b04612ee7cf69c9f5713a942e1c9f4efbe976ab1ddd4",
+      "bytes": 5179
+    },
+    {
+      "path": "database-design.md",
+      "sha256": "7f0c890da5b26ec65b649044568389b8db02ceca01e6e0ca8ac520c792ba1cd1",
+      "bytes": 22326
+    },
+    {
+      "path": "original-R1-01A-admission.zip",
+      "sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+      "bytes": 41182
+    },
+    {
+      "path": "validation.results.json",
+      "sha256": "3e95a05ff0a180ef147b8727f3b05d6fbefc91aeb258e90ee2b13ebc7850faf2",
+      "bytes": 939
+    }
+  ]
+}

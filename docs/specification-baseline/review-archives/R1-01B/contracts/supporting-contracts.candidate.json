@@ -1,0 +1,212 @@
+{
+  "status": "not_approved",
+  "contracts": [
+    {
+      "id": "G-B01/B03",
+      "kind": "existing challenge.issue extension",
+      "path": "/auth/challenges",
+      "method": "POST",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "binding_new"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "target"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "accepted"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "state",
+          "expires_at"
+        ]
+      },
+      "auth": "UserBearer required for binding_new; A registration remains unchanged; recovery challenge only minted by /auth/recovery, not by arbitrary public issue",
+      "notes": "User principal derived from current token, never request; target active pointer and global budget; no identity creation until bind."
+    },
+    {
+      "id": "G-B01/B03-verify",
+      "kind": "existing challenge.verify extension",
+      "path": "/auth/challenges/{challenge_id}/verify",
+      "method": "POST",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proof": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "proof"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "verification_ticket": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "verification_ticket",
+          "expires_at"
+        ]
+      },
+      "auth": "registration/recovery public proof, binding_new UserBearer; lookup purpose server-side; do not accept caller purpose override",
+      "notes": "A registration unchanged. recovery returns only raw recovery_grants proof under existing response name, bound request/identity/credential revision/current epoch/active challenge. binding_new returns purpose_tickets proof for authenticated principal only. No grant for dummy challenge. No duplicate proof reissue. TTL capped by upstream deadline."
+    },
+    {
+      "id": "G-B02",
+      "kind": "new supporting operation candidate",
+      "path": "/me/auth/step-up",
+      "method": "POST",
+      "request_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "verified_identity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 128,
+            "writeOnly": true
+          },
+          "binding": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "binding.add",
+                  "binding.replace",
+                  "binding.unlink"
+                ]
+              },
+              "identity_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "expected_revision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "new_verification_ticket": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 512,
+                    "writeOnly": true
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "operation",
+              "identity_id",
+              "expected_revision",
+              "new_verification_ticket"
+            ]
+          }
+        },
+        "required": [
+          "verified_identity_id",
+          "password",
+          "binding"
+        ]
+      },
+      "response_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "step_up_ticket": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 512
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "step_up_ticket",
+          "expires_at"
+        ]
+      },
+      "auth": "UserBearer + current password; subject and session from server; check Origin, limit attempts",
+      "notes": "add requires null identity_id/revision and new proof; replace requires target identity/revision and new proof; unlink requires target identity/revision and null new proof, separately retained usable identity. stepup binds exact target/revision/new ticket digest and session/epochs, no password in stored binding hash; validate semantic conditions independent of Schema. 5min max, one use. Require current valid identity; for single-method replace only if separately approved. No external call in transaction."
+    }
+  ],
+  "owner_remaining": "Owner MFA challenge, assertion, logout/revocation, step-up and bootstrap detailed contracts require separate scope confirmation; no fake implementation. G-B06 Owner assist lifecycle is blocked.",
+  "transport": "No-store; secrets only in body/appropriate protected transport, never logs/AI/URL analytics; use same-origin protected APIs. Exact idempotency key retention and errors to reconcile with canonical catalog."
+}

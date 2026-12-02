@@ -1,0 +1,94 @@
+{
+  "status": "A逻辑锁序候选；全局跨域锁图与数据库真实并发未验证",
+  "order": [
+    "proof/challenge/intent",
+    "target_global_then_purpose_and_identifier_sorted",
+    "registration_policy_and_legal_guard",
+    "principal_sorted",
+    "effective_identity_credential_set",
+    "session_sorted",
+    "refresh_family_access_credentials",
+    "receipt_outbox"
+  ],
+  "command_paths": [
+    {
+      "command": "challenge.issue",
+      "order_indices": [
+        1,
+        7
+      ]
+    },
+    {
+      "command": "challenge.verify",
+      "order_indices": [
+        0,
+        1
+      ]
+    },
+    {
+      "command": "registration.intent",
+      "order_indices": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "command": "registration.confirm",
+      "order_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        7
+      ]
+    },
+    {
+      "command": "login.password",
+      "order_indices": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "command": "login.otp_disabled",
+      "order_indices": [
+        0,
+        1,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "command": "session.refresh",
+      "order_indices": [
+        3,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "command": "session.revoke",
+      "order_indices": [
+        3,
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "invariants": [
+    "先无锁读取定位完整集合，再依序加锁，持锁后重新读取归属及状态；如发现额外较低顺序守卫，回滚并重试而不是倒序获取",
+    "issue仅改active指针不更新旧proof行，旧proof在核验时检查指针；新建行不争夺旧行锁",
+    "登录密码昂贵KDF在锁前计算，锁后核对凭据版本、主体及策略；失败不得创建会话",
+    "同一principal守卫串行化撤销与正式写；保护读响应输出前重核；已合法发送字节不可撤回",
+    "不持业务锁调用邮件或外部网络；真实并发验证随实现，候选DAG只证明本清单无逆序"
+  ],
+  "negative": "A不实现TX02绑定/恢复；B必须复用并重新核对全局L16、跨域回执和删除锁图。"
+}

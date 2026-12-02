@@ -2,11 +2,14 @@
 
 先读 [统一工程规范总索引](ENGINEERING-INDEX.md) 与 [当前入库状态](review-archives/unified-inventory-20261202/import-status.json)。本入口不是新实施授权。不要将旧版 README 的运行命令当作重建指令。
 
-## 已可读取的原件
+## 已归档原件（完整核验状态见入库记录）
+- [A 准入包与原始 ZIP](review-archives/R1-01A-admission/)
+- [A 开发交接包与原始 ZIP](review-archives/R1-01A-handoff/)
+- [B 研究包与原始 ZIP](review-archives/R1-01B/)
 - [R1-01A 原始开发指令](review-archives/R1-01A-handoff/DOUBAO-开发总指令.md)
 - [B 研究候选](review-archives/R1-01A-handoff/contracts/R1-01B-research.candidate.json)
 - [R1-02 原始准备](review-archives/R1-01A-handoff/contracts/R1-02-preparation.json)
 - [R1-02 深化准备](review-archives/R1-01B/contracts/R1-02-preparation.refined.json)
 
 ## 严格闸门
-完整 A admission、数据库字段合同、开发 worklist 与 B 包尚未核验入库。不得猜测、生成替代合同或开始依赖缺失文件的新任务。A1–A5 仅原授权的本地隔离范围；既有工作先报告真实父基线、diff、迁移影响、48项验收及运行证据。真实 PG 并发不得以 SQLite 模拟替代。A00-05/08 与 F0 阻断继续保留。B1/B2/R1-02 不实施；本次统一归档完整核验前不开始新的研究。不得改旧业务、接触生产数据、真实邮件或部署。后续每轮按总索引的交付纪律执行，开发代理不自动获得 GitHub 写权限。
+完整 A admission、数据库字段合同、开发 worklist 与 B 包已提交；以最终远端核验记录为准。不得猜测、生成替代合同或开始依赖缺失文件的新任务。A1–A5 仅原授权的本地隔离范围；既有工作先报告真实父基线、diff、迁移影响、48项验收及运行证据。真实 PG 并发不得以 SQLite 模拟替代。A00-05/08 与 F0 阻断继续保留。B1/B2/R1-02 不实施；本次统一归档完整核验前不开始新的研究。不得改旧业务、接触生产数据、真实邮件或部署。后续每轮按总索引的交付纪律执行，开发代理不自动获得 GitHub 写权限。

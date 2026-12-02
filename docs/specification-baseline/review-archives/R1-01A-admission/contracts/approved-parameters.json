@@ -1,0 +1,62 @@
+{
+  "decision_status": "approved_by_user_in_current_conversation",
+  "implementation_status": "not_authorized",
+  "channel": {
+    "planned": 13,
+    "first": "email ownership verification for registration + email/password",
+    "email_otp_login_default": false,
+    "other_channels_default": false,
+    "owner_login_A": false
+  },
+  "otp": {
+    "length": 6,
+    "ttl_s": 300,
+    "resend_s": 60,
+    "max_wrong_per_challenge": 5,
+    "wrong_per_target_purpose_rolling_900s": 5,
+    "sends_per_target_rolling_3600s": 5,
+    "sends_per_target_rolling_86400s": 10,
+    "user_fee": 0
+  },
+  "password": {
+    "minimum_unicode_codepoints": 15,
+    "maximum_unicode_codepoints": 128,
+    "weak_password_check": true,
+    "normalization": "NFC",
+    "kdf": "Argon2id",
+    "candidate_initial_memory_kib": 65536,
+    "candidate_initial_iterations": 3,
+    "candidate_initial_parallelism": 1,
+    "benchmark_required": true
+  },
+  "session": {
+    "access_ttl_s": 600,
+    "idle_ttl_s": 604800,
+    "absolute_ttl_s": 2592000,
+    "access_storage": "memory",
+    "refresh_transport": "HttpOnly Secure cookie",
+    "rotation": true,
+    "csrf_protection": true,
+    "single_session_revocation": true,
+    "global_revoke_for_recovery_compromise": true
+  },
+  "ticket_max_ttl_s": {
+    "verification": 300,
+    "registration_intent": 600,
+    "step_up": 300,
+    "recovery": 600
+  },
+  "owner": {
+    "independent_principal": true,
+    "mfa_required": true,
+    "preferred_research": "password+WebAuthn",
+    "email_as_mfa": false
+  },
+  "scope": {
+    "A_existing_operations": 10,
+    "B_existing_operations": 8,
+    "C_existing_operations": 4,
+    "production": false,
+    "github_write": false
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "result": "pass",
+  "scope": "original archive SHA256 and candidate field/PK/unique/FK/index reference structure; not actual DB or migration",
+  "original_manifest_matches": 16,
+  "original_zip_sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+  "tables": 22,
+  "fields": 246,
+  "new_candidate_tables": 6,
+  "fk_references_checked": 30,
+  "unique_key_groups_checked": 26,
+  "index_groups_checked": 29,
+  "operations": 10,
+  "runtime_tests": 48,
+  "runtime_not_run": 48,
+  "B_operations": 8,
+  "R1_02_requirements": 49,
+  "business_code_written": false,
+  "actual_database_tests": 0,
+  "github_write": false,
+  "limitations": [
+    "source dictionary transcribed from observed remote source sections; new physicalization not yet DDL validated",
+    "no runtime, no SQL syntax validation, no production approval",
+    "cross-domain event and JSONB schemas remain subject to actual implementation review"
+  ]
+}

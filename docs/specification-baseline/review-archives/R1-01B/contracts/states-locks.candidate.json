@@ -1,0 +1,249 @@
+{
+  "states": {
+    "recovery_requests": {
+      "initial": "requested",
+      "transitions": [
+        [
+          "requested",
+          "verified"
+        ],
+        [
+          "verified",
+          "credential_issued"
+        ],
+        [
+          "credential_issued",
+          "completed"
+        ],
+        [
+          "requested",
+          "expired"
+        ],
+        [
+          "requested",
+          "revoked"
+        ],
+        [
+          "requested",
+          "rejected"
+        ],
+        [
+          "verified",
+          "expired"
+        ],
+        [
+          "verified",
+          "revoked"
+        ],
+        [
+          "verified",
+          "rejected"
+        ],
+        [
+          "credential_issued",
+          "expired"
+        ],
+        [
+          "credential_issued",
+          "revoked"
+        ],
+        [
+          "credential_issued",
+          "rejected"
+        ]
+      ],
+      "terminal": [
+        "completed",
+        "expired",
+        "revoked",
+        "rejected"
+      ],
+      "disabled": [
+        "needs_review",
+        "failed"
+      ],
+      "note": "verify+grant发行原子，verified允许内部瞬态；投递失败独立"
+    },
+    "recovery_grants": {
+      "initial": "issued",
+      "transitions": [
+        [
+          "issued",
+          "consumed"
+        ],
+        [
+          "issued",
+          "expired"
+        ],
+        [
+          "issued",
+          "revoked"
+        ]
+      ],
+      "terminal": [
+        "consumed",
+        "expired",
+        "revoked"
+      ]
+    },
+    "step_up": {
+      "initial": "issued",
+      "transitions": [
+        [
+          "issued",
+          "consumed"
+        ],
+        [
+          "issued",
+          "expired"
+        ],
+        [
+          "issued",
+          "revoked"
+        ]
+      ],
+      "terminal": [
+        "consumed",
+        "expired",
+        "revoked"
+      ]
+    },
+    "owner_ceremony": {
+      "initial": "issued",
+      "transitions": [
+        [
+          "issued",
+          "consumed"
+        ],
+        [
+          "issued",
+          "expired"
+        ],
+        [
+          "issued",
+          "revoked"
+        ]
+      ],
+      "terminal": [
+        "consumed",
+        "expired",
+        "revoked"
+      ]
+    },
+    "identity": {
+      "initial": "active",
+      "transitions": [
+        [
+          "active",
+          "unlinked"
+        ],
+        [
+          "active",
+          "disabled"
+        ]
+      ],
+      "terminal": [
+        "unlinked",
+        "disabled"
+      ],
+      "note": "历史恢复/重新绑定、跨账号释放本批关闭"
+    }
+  },
+  "lock_order": [
+    "proof/challenge/intent/recovery_grant/request/stepup/ceremony stable type+id",
+    "target_global_then_purpose_and_identifier_sorted",
+    "registration_policy_and_legal_guard",
+    "principal_sorted",
+    "effective_identity_credential_set",
+    "session_sorted",
+    "refresh_family_access_credentials",
+    "receipt_outbox"
+  ],
+  "command_paths": {
+    "recovery.initiate": [
+      1,
+      3,
+      7
+    ],
+    "recovery.verify_issue_grant": [
+      0,
+      1,
+      3,
+      4,
+      7
+    ],
+    "recovery.complete": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "stepup.issue": [
+      3,
+      4,
+      5,
+      7
+    ],
+    "binding.add": [
+      0,
+      1,
+      3,
+      4,
+      7
+    ],
+    "binding.replace": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "binding.unlink": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "owner.ceremony.issue": [
+      3,
+      4,
+      7
+    ],
+    "owner.login": [
+      0,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "owner.assist_deferred": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      7
+    ]
+  },
+  "critical_guard": "禁止持principal后锁旧proof/grant；恢复完成通过auth_epoch及已锁request消费使其他grant立即逻辑失效，异步物理清理不得反向取锁或充当权限权威；新请求同主体守卫下重核当前状态。",
+  "shared_with_A": "原A 8层序保持；L16和其他域锁图仍须核定；不得因测试DAG无环宣称数据库无死锁",
+  "event_rules": [
+    "AccountRecovered候选映射spec149与spec18的auth.password_reset_completed；只发一个已登记正式事件，别重复发两个等价事件；事件ID及schema需核对后冻结",
+    "绑定增删换与会话撤销使用对应既有事件登记；无登记则阻断事件启用；回执与事实原子",
+    "Owner操作另需audit_events；无实际审计则不得开放"
+  ],
+  "permission_rules": [
+    "仅当前主体且当前session/auth_epoch/permission_epoch；所有正式写共享主体守卫",
+    "Owner独立audience、实际MFA、角色与对象ACL；不能修改用户密码、渠道或模拟登录",
+    "普通认证/恢复/绑定/必要安全操作免费，不调AI，不扣Token"
+  ]
+}

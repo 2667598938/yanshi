@@ -1,0 +1,439 @@
+{
+  "implementation_lane": {
+    "id": "R1-01A",
+    "status": "awaiting_separate_authorization_and_governance",
+    "scope": "10 operations and candidate dependencies only"
+  },
+  "research_lane": {
+    "id": "R1-01B",
+    "operations": [
+      "identity.recovery.initiate",
+      "identity.recovery.complete",
+      "identity.bindings.list",
+      "identity.binding.add",
+      "identity.binding.replace",
+      "identity.binding.unlink",
+      "identity.owner.login",
+      "identity.owner.recovery_assist"
+    ],
+    "contract_deliverables": [
+      "账户恢复：一次性凭据及本人设密、全局撤销、实际可信渠道；无渠道独审关闭",
+      "绑定换绑解绑：复用A proof/标识守卫，双连接最后方式和跨主体唯一性",
+      "Owner：独立凭据/audience、真实WebAuthn MFA、step-up，禁止普通邮件代替；受控协助不代设",
+      "统一B的TX02/L16锁图并独立审定参数和F0门"
+    ],
+    "status": "preparation_only_not_implemented"
+  },
+  "preparation_lane": {
+    "id": "R1-02",
+    "requirements": [
+      {
+        "id": "ONB-D01-R03",
+        "requirement": "仅显式导入真实记录",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D01-R04",
+        "requirement": "样例不导入",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D02-R01",
+        "requirement": "引导可跳过",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D02-R02",
+        "requirement": "保存断点",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D02-R03",
+        "requirement": "恢复",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D02-R04",
+        "requirement": "重新配置",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D03-R01",
+        "requirement": "无院校可学习",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D03",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D03-R02",
+        "requirement": "无专业可学习",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D03",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D03-R03",
+        "requirement": "无日期可学习",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D03",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D03-R04",
+        "requirement": "未知倒计时不伪造",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D03",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D04-R01",
+        "requirement": "可保存多个目标",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D04",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D04-R02",
+        "requirement": "仅一个当前档案",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D04",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D04-R03",
+        "requirement": "保留历史年度",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D04",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D05-R01",
+        "requirement": "按考试方案建议科目",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D05",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D05-R02",
+        "requirement": "用户确认后生效",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D05",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D05-R03",
+        "requirement": "允许自定义",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D05",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D06-R01",
+        "requirement": "手工及确定性模板免费",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D06",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D06-R02",
+        "requirement": "AI可选计量",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D06",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D06-R03",
+        "requirement": "默认建议七天",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D06",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D07-R01",
+        "requirement": "Owner调整引导流程及文案",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D07",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D07-R02",
+        "requirement": "模板和分群",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D07",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D07-R03",
+        "requirement": "活动",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D07",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "ONB-D07-R04",
+        "requirement": "版本发布回滚",
+        "workstream": "R1-02 preparation",
+        "group": "ONB-D07",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "CAT-D01-R01",
+        "requirement": "支持全国招生单位含研究院所",
+        "workstream": "R1-02 preparation",
+        "group": "CAT-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "CAT-D01-R02",
+        "requirement": "分批真实发布",
+        "workstream": "R1-02 preparation",
+        "group": "CAT-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "CAT-D01-R03",
+        "requirement": "用户可自建目标",
+        "workstream": "R1-02 preparation",
+        "group": "CAT-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "CAT-D02-R01",
+        "requirement": "官方来源优先",
+        "workstream": "R1-02 preparation",
+        "group": "CAT-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "CAT-D02-R02",
+        "requirement": "字段级证据",
+        "workstream": "R1-02 preparation",
+        "group": "CAT-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "CAT-D02-R03",
+        "requirement": "覆盖及未知公开",
+        "workstream": "R1-02 preparation",
+        "group": "CAT-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D01-R01",
+        "requirement": "私人工作台",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D01-R02",
+        "requirement": "独立公开主页",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D01-R03",
+        "requirement": "统一统计",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D01-R04",
+        "requirement": "字段授权",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D01-R05",
+        "requirement": "会员可隐藏",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D01",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D02-R01",
+        "requirement": "设置分类/作用域",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D02-R02",
+        "requirement": "默认与个人分离",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D02-R03",
+        "requirement": "搜索",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D02-R04",
+        "requirement": "局部重置",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D02",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D03-R01",
+        "requirement": "账号档案设备分层",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D03",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D03-R02",
+        "requirement": "多端版本",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D03",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D03-R03",
+        "requirement": "离线安全白名单",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D03",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D03-R04",
+        "requirement": "冲突裁决",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D03",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D04-R01",
+        "requirement": "学习专注预设复用域",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D04",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D04-R02",
+        "requirement": "运行锁规则",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D04",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D04-R03",
+        "requirement": "主题声音无障碍",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D04",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D05-R01",
+        "requirement": "通知类别渠道设备及勿扰",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D05",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D05-R02",
+        "requirement": "真实权限状态",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D05",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D05-R03",
+        "requirement": "隐私撤权独立",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D05",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      },
+      {
+        "id": "PREF-D12-R01",
+        "requirement": "Owner偏好默认/素材/模板/招生规则/数据治理/帮助Studio",
+        "workstream": "R1-02 preparation",
+        "group": "PREF-D12",
+        "status": "source_registered_not_frozen",
+        "runtime": "not_run"
+      }
+    ],
+    "source": "F5 primary slice (49); not complete interface/field freeze",
+    "deliverables": [
+      "真实公开目录及字段级来源证据：未知不猜、无院校/专业/日期仍可学习",
+      "档案/目标：多个历史档案、一当前档案、用户确认科目建议、时区及考试时间未知",
+      "引导：可跳过与续做、只导入真实本地记录，需R1-03/04/07",
+      "偏好：账号/档案/设备隔离、默认与个人值、隐私权限、真实通知状态",
+      "依赖后置：AI、共学公开主页、统计、会员标识、发布与Studio不得伪造可用"
+    ],
+    "status": "registered_preparation_only"
+  },
+  "rules": [
+    "只在当前已批准切片实施代码，下一切片研究和再下一切片准备不阻挡当前代码（除真实依赖冲突）",
+    "研究发现影响当前接口/字段/安全时提交变更单及版本差异，独立评审；禁止直接改冻结合同",
+    "每次远程推送另获授权，真实CI/生产激活仍分别验收",
+    "此处并行是研发编排，不代表本轮已在后台异步持续工作"
+  ]
+}

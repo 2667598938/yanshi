@@ -1,0 +1,641 @@
+{
+  "status": "not_run",
+  "cases": [
+    {
+      "id": "B-T001",
+      "operation": "identity.recovery.initiate",
+      "title": "真实可信邮箱",
+      "fixture": "合成已验证邮箱密码账户",
+      "action": "发起恢复",
+      "expected": "返回accepted并产生一真实请求、一投递意图；密码/session不变",
+      "evidence": "DB前后快照+合成adapter回执",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T002",
+      "operation": "identity.recovery.initiate",
+      "title": "防枚举",
+      "fixture": "存在/不存在/无密码/禁用四类邮箱",
+      "action": "相同策略发起",
+      "expected": "响应shape/status/长度及时延分布无可利用差异；无真实账户不建真实主体/grant",
+      "evidence": "HTTP对照+匿名数据快照+有界时延分布",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T003",
+      "operation": "identity.recovery.initiate",
+      "title": "幂等",
+      "fixture": "同目标同key",
+      "action": "并发发起两次",
+      "expected": "仅一投递意图，预算一次",
+      "evidence": "双连接及计数",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T004",
+      "operation": "identity.recovery.initiate",
+      "title": "载荷冲突",
+      "fixture": "同key同目标不同规范请求",
+      "action": "再次提交",
+      "expected": "409候选或安全拒绝，无额外发送",
+      "evidence": "回执和计数",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T005",
+      "operation": "identity.recovery.initiate",
+      "title": "跨用途预算",
+      "fixture": "A注册已耗尽目标预算",
+      "action": "恢复发送",
+      "expected": "不能绕过总预算",
+      "evidence": "滚动窗口记录",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T006",
+      "operation": "identity.recovery.initiate",
+      "title": "投递未知",
+      "fixture": "合成adapter超时",
+      "action": "处理结果",
+      "expected": "unknown不盲重发，不改密码",
+      "evidence": "投递状态及出站计数",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T007",
+      "operation": "identity.recovery.initiate",
+      "title": "伪挑战",
+      "fixture": "未知目标的公开句柄",
+      "action": "验证任意proof",
+      "expected": "永远无grant，无账户枚举",
+      "evidence": "负例HTTP/DB",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T008",
+      "operation": "identity.recovery.initiate",
+      "title": "过期与重发",
+      "fixture": "旧请求和新请求",
+      "action": "重发后核验旧proof",
+      "expected": "旧proof不能签发可消费grant",
+      "evidence": "active指针及请求状态",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T009",
+      "operation": "identity.recovery.complete",
+      "title": "正常恢复",
+      "fixture": "真实grant与旧密码/两会话",
+      "action": "本人新密码完成",
+      "expected": "一次消费、密码更新、epoch+1、全旧会话撤销，不自动登录",
+      "evidence": "实际PG/HTTP/outbox",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T010",
+      "operation": "identity.recovery.complete",
+      "title": "双连接消费",
+      "fixture": "同grant两个新密码",
+      "action": "屏障并发",
+      "expected": "仅一次实际密码变化和事件",
+      "evidence": "双连接事务轨迹",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T011",
+      "operation": "identity.recovery.complete",
+      "title": "恢复与刷新",
+      "fixture": "同主体旧refresh",
+      "action": "并发恢复刷新",
+      "expected": "恢复线性化后无旧有效access/refresh",
+      "evidence": "双连接及后续API拒绝",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T012",
+      "operation": "identity.recovery.complete",
+      "title": "跨账户",
+      "fixture": "A grant配B request",
+      "action": "提交",
+      "expected": "拒绝且B不变",
+      "evidence": "权威快照",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T013",
+      "operation": "identity.recovery.complete",
+      "title": "过期边界",
+      "fixture": "now=expires_at",
+      "action": "完成",
+      "expected": "拒绝，无写",
+      "evidence": "可控服务端时钟",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T014",
+      "operation": "identity.recovery.complete",
+      "title": "用途混用",
+      "fixture": "registration或step-up ticket",
+      "action": "完成",
+      "expected": "拒绝",
+      "evidence": "DB无改",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T015",
+      "operation": "identity.recovery.complete",
+      "title": "故障",
+      "fixture": "密码写入后提交前注入异常",
+      "action": "完成",
+      "expected": "全部回滚含grant与epoch",
+      "evidence": "实际故障PG轨迹",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T016",
+      "operation": "identity.recovery.complete",
+      "title": "无密码植入",
+      "fixture": "第三方无密码主体",
+      "action": "尝试恢复",
+      "expected": "不创建密码",
+      "evidence": "凭据行计数",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T017",
+      "operation": "identity.recovery.complete",
+      "title": "旧grant",
+      "fixture": "同主体另一旧grant",
+      "action": "成功后再用",
+      "expected": "epoch不符拒绝",
+      "evidence": "grant状态/epoch",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T018",
+      "operation": "identity.recovery.complete",
+      "title": "无副作用",
+      "fixture": "有学习资产的合成引用",
+      "action": "完成",
+      "expected": "学习/余额/订单/绑定不改，通知失败不逆转",
+      "evidence": "隔离域快照",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T019",
+      "operation": "identity.bindings.list",
+      "title": "本人脱敏",
+      "fixture": "A有两个邮箱",
+      "action": "GET",
+      "expected": "真实身份根、revision、usable，无秘密",
+      "evidence": "响应schema+日志扫描",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T020",
+      "operation": "identity.bindings.list",
+      "title": "跨主体",
+      "fixture": "B bearer访问A",
+      "action": "篡改目标或请求参数",
+      "expected": "不得返回A",
+      "evidence": "HTTP负例",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T021",
+      "operation": "identity.bindings.list",
+      "title": "撤权",
+      "fixture": "A旧会话",
+      "action": "GET",
+      "expected": "拒绝",
+      "evidence": "epoch/授权记录",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T022",
+      "operation": "identity.bindings.list",
+      "title": "有效性",
+      "fixture": "active身份但密码撤销",
+      "action": "GET",
+      "expected": "usable=false，不计可用方式",
+      "evidence": "数据库与响应",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T023",
+      "operation": "identity.binding.add",
+      "title": "正常提交",
+      "fixture": "本人及有效票据、当前版本",
+      "action": "执行add",
+      "expected": "仅一次预期身份变更及回执；仍有有效方式",
+      "evidence": "PG事实/回执",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T024",
+      "operation": "identity.binding.add",
+      "title": "跨主体票据",
+      "fixture": "另一账号票据",
+      "action": "提交",
+      "expected": "拒绝且无变化",
+      "evidence": "双主体快照",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T025",
+      "operation": "identity.binding.add",
+      "title": "用途绑定",
+      "fixture": "为另一个操作/目标签票",
+      "action": "提交",
+      "expected": "拒绝且不核销错误票据",
+      "evidence": "票据状态",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T026",
+      "operation": "identity.binding.add",
+      "title": "重放",
+      "fixture": "已消费票据、不同幂等键",
+      "action": "提交",
+      "expected": "不重复写",
+      "evidence": "回执/行计数",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T027",
+      "operation": "identity.binding.add",
+      "title": "故障回滚",
+      "fixture": "提交前异常",
+      "action": "执行",
+      "expected": "旧方式与票据状态保持原样",
+      "evidence": "故障注入",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T028",
+      "operation": "identity.binding.add",
+      "title": "并发竞争",
+      "fixture": "两个主体争用同邮箱",
+      "action": "屏障并发",
+      "expected": "全局唯一不转移",
+      "evidence": "两连接/约束检查",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T029",
+      "operation": "identity.binding.add",
+      "title": "历史标识",
+      "fixture": "其他账号曾解绑邮箱",
+      "action": "添加",
+      "expected": "拒绝自动转移",
+      "evidence": "历史身份行",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T030",
+      "operation": "identity.binding.add",
+      "title": "新密码",
+      "fixture": "新邮箱proof有效",
+      "action": "添加",
+      "expected": "独立hash，不复制旧hash",
+      "evidence": "凭据元数据/验证",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T031",
+      "operation": "identity.binding.replace",
+      "title": "正常提交",
+      "fixture": "本人及有效票据、当前版本",
+      "action": "执行replace",
+      "expected": "仅一次预期身份变更及回执；仍有有效方式",
+      "evidence": "PG事实/回执",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T032",
+      "operation": "identity.binding.replace",
+      "title": "跨主体票据",
+      "fixture": "另一账号票据",
+      "action": "提交",
+      "expected": "拒绝且无变化",
+      "evidence": "双主体快照",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T033",
+      "operation": "identity.binding.replace",
+      "title": "用途绑定",
+      "fixture": "为另一个操作/目标签票",
+      "action": "提交",
+      "expected": "拒绝且不核销错误票据",
+      "evidence": "票据状态",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T034",
+      "operation": "identity.binding.replace",
+      "title": "重放",
+      "fixture": "已消费票据、不同幂等键",
+      "action": "提交",
+      "expected": "不重复写",
+      "evidence": "回执/行计数",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T035",
+      "operation": "identity.binding.replace",
+      "title": "故障回滚",
+      "fixture": "提交前异常",
+      "action": "执行",
+      "expected": "旧方式与票据状态保持原样",
+      "evidence": "故障注入",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T036",
+      "operation": "identity.binding.replace",
+      "title": "并发竞争",
+      "fixture": "两个主体争用同邮箱",
+      "action": "屏障并发",
+      "expected": "全局唯一不转移",
+      "evidence": "两连接/约束检查",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T037",
+      "operation": "identity.binding.replace",
+      "title": "过期CAS",
+      "fixture": "旧revision",
+      "action": "换绑",
+      "expected": "409且旧方式保留",
+      "evidence": "版本快照",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T038",
+      "operation": "identity.binding.replace",
+      "title": "会话撤销",
+      "fixture": "旧身份会话与其他正常会话",
+      "action": "换绑",
+      "expected": "目标相关会话拒绝，其他可用会话依核定策略保留",
+      "evidence": "多会话API",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T039",
+      "operation": "identity.binding.replace",
+      "title": "单方式",
+      "fixture": "仅一个可用邮箱",
+      "action": "换绑",
+      "expected": "若单方式候选未获准则拒绝；获准后原子建立新有效方式",
+      "evidence": "有效集合",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T040",
+      "operation": "identity.binding.unlink",
+      "title": "正常提交",
+      "fixture": "本人及有效票据、当前版本",
+      "action": "执行unlink",
+      "expected": "仅一次预期身份变更及回执；仍有有效方式",
+      "evidence": "PG事实/回执",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T041",
+      "operation": "identity.binding.unlink",
+      "title": "跨主体票据",
+      "fixture": "另一账号票据",
+      "action": "提交",
+      "expected": "拒绝且无变化",
+      "evidence": "双主体快照",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T042",
+      "operation": "identity.binding.unlink",
+      "title": "用途绑定",
+      "fixture": "为另一个操作/目标签票",
+      "action": "提交",
+      "expected": "拒绝且不核销错误票据",
+      "evidence": "票据状态",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T043",
+      "operation": "identity.binding.unlink",
+      "title": "重放",
+      "fixture": "已消费票据、不同幂等键",
+      "action": "提交",
+      "expected": "不重复写",
+      "evidence": "回执/行计数",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T044",
+      "operation": "identity.binding.unlink",
+      "title": "故障回滚",
+      "fixture": "提交前异常",
+      "action": "执行",
+      "expected": "旧方式与票据状态保持原样",
+      "evidence": "故障注入",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T045",
+      "operation": "identity.binding.unlink",
+      "title": "并发竞争",
+      "fixture": "同主体仅两种可用身份",
+      "action": "屏障并发",
+      "expected": "至少保留一个有效方式",
+      "evidence": "两连接/约束检查",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T046",
+      "operation": "identity.binding.unlink",
+      "title": "最后方式",
+      "fixture": "唯一可用身份",
+      "action": "解绑",
+      "expected": "拒绝",
+      "evidence": "集合计数",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T047",
+      "operation": "identity.binding.unlink",
+      "title": "不可信保留",
+      "fixture": "保留方式active但无有效凭据",
+      "action": "解绑",
+      "expected": "拒绝",
+      "evidence": "可用性查询",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T048",
+      "operation": "identity.binding.unlink",
+      "title": "撤权",
+      "fixture": "来源被解绑或未知的会话",
+      "action": "解绑",
+      "expected": "保守撤销对应/未知会话",
+      "evidence": "实际后续API",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T049",
+      "operation": "identity.owner.login",
+      "title": "真实MFA",
+      "fixture": "合成Owner及虚拟WebAuthn authenticator",
+      "action": "登录",
+      "expected": "合法密码+签名+UV才发Owner access",
+      "evidence": "真实浏览器或标准库认证轨迹",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T050",
+      "operation": "identity.owner.login",
+      "title": "用户隔离",
+      "fixture": "普通用户密码和token",
+      "action": "Owner登录/后台",
+      "expected": "拒绝",
+      "evidence": "HTTP及无会话",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T051",
+      "operation": "identity.owner.login",
+      "title": "缺MFA",
+      "fixture": "正确Owner密码但无assertion",
+      "action": "登录",
+      "expected": "拒绝",
+      "evidence": "HTTP",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T052",
+      "operation": "identity.owner.login",
+      "title": "错误RP/origin",
+      "fixture": "签名合法但origin或RP错误",
+      "action": "登录",
+      "expected": "拒绝",
+      "evidence": "校验输出",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T053",
+      "operation": "identity.owner.login",
+      "title": "重放",
+      "fixture": "已核销ceremony",
+      "action": "重交assertion",
+      "expected": "拒绝",
+      "evidence": "会话计数",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T054",
+      "operation": "identity.owner.login",
+      "title": "撤权竞态",
+      "fixture": "密码验证后禁用Owner",
+      "action": "完成",
+      "expected": "拒绝",
+      "evidence": "双连接",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T055",
+      "operation": "identity.owner.login",
+      "title": "退出",
+      "fixture": "有效Owner会话",
+      "action": "独立退出再访问",
+      "expected": "旧access失效",
+      "evidence": "API记录",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T056",
+      "operation": "identity.owner.login",
+      "title": "启动未就绪",
+      "fixture": "mfa_ready手填true、无有效key",
+      "action": "登录",
+      "expected": "拒绝",
+      "evidence": "权限快照",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T057",
+      "operation": "identity.owner.recovery_assist",
+      "title": "正常协助",
+      "fixture": "已核定工单、合法Owner/真实MFA/对象scope",
+      "action": "assist",
+      "expected": "只推进恢复意图，不直接改密码",
+      "evidence": "工单+审计+adapter",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T058",
+      "operation": "identity.owner.recovery_assist",
+      "title": "越权",
+      "fixture": "普通或无对象权限Owner",
+      "action": "assist",
+      "expected": "拒绝",
+      "evidence": "HTTP/审计",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T059",
+      "operation": "identity.owner.recovery_assist",
+      "title": "无独审",
+      "fixture": "无可信渠道且单Owner",
+      "action": "assist",
+      "expected": "关闭高风险，不伪造审核",
+      "evidence": "无grant",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T060",
+      "operation": "identity.owner.recovery_assist",
+      "title": "任意新地址",
+      "fixture": "请求载荷试图加新邮箱",
+      "action": "assist",
+      "expected": "schema拒绝",
+      "evidence": "HTTP",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T061",
+      "operation": "identity.owner.recovery_assist",
+      "title": "秘密隔离",
+      "fixture": "合法协助",
+      "action": "检查回执/日志/AI上下文",
+      "expected": "无密码、hash、grant/token",
+      "evidence": "扫描和投影",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T062",
+      "operation": "identity.owner.recovery_assist",
+      "title": "工单非完成",
+      "fixture": "投递成功未消费grant",
+      "action": "读状态",
+      "expected": "未完成、旧会话不变",
+      "evidence": "工单/恢复独立事实",
+      "runtime": "not_run"
+    },
+    {
+      "id": "B-T063",
+      "operation": "identity.owner.recovery_assist",
+      "title": "旧版本",
+      "fixture": "stale revision",
+      "action": "assist",
+      "expected": "拒绝不发送",
+      "evidence": "回执/计数",
+      "runtime": "not_run"
+    }
+  ],
+  "historical_required": [
+    "AUTH-T02/T06/T08/T09/T13/T14",
+    "REC-T01–15适用项逐条并集；未核功能保持关闭",
+    "A原48项必须回归"
+  ],
+  "note": "本轮测试规格并非实际测试；必须记录真实PG双连接、完整API/前端、脱敏日志、失败注入，不能以SQLite代替。"
+}

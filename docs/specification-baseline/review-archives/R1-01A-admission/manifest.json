@@ -1,0 +1,87 @@
+{
+  "stage": "R1-01A local admission candidate",
+  "status": "not_authorized",
+  "source_commit": "48944773788c6272a5b5b9af120f000d91b87b1f",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1422,
+      "sha256": "012e0103823894a803555ae28b62ef73d3a926b06c533bd84ea2341420405cce"
+    },
+    {
+      "path": "contracts/admission-gates.json",
+      "bytes": 2855,
+      "sha256": "4b316dc8310e900d9098cb2d234067413d8be06832e16b705f04f0ef8e815eea"
+    },
+    {
+      "path": "contracts/approved-parameters.json",
+      "bytes": 1692,
+      "sha256": "4f566ad9a51a07fecd1ab311ca367078a5cb26aec42839b877b7a0178a427176"
+    },
+    {
+      "path": "contracts/data-authority.candidate.json",
+      "bytes": 6424,
+      "sha256": "6211c09cf50f7d0d83ff2e341b5cd94bc4f34843eff2c20174378b985f537a77"
+    },
+    {
+      "path": "contracts/parallel-preparation.json",
+      "bytes": 14123,
+      "sha256": "8c0e36c901f53e31e0594c018cadfc8ebe46e500cf8b32cc171974c5d35355e1"
+    },
+    {
+      "path": "contracts/runtime-acceptance.candidate.json",
+      "bytes": 19089,
+      "sha256": "b0f21b8b0262f0c4e488cdefd2a164fa611dfd5c7eec5e4a075951fe79a0570d"
+    },
+    {
+      "path": "contracts/scope-and-requirements.json",
+      "bytes": 6834,
+      "sha256": "79495fbeaf5a257643902354665d605b2933cc1839c151fc0ba53fadeebd2372"
+    },
+    {
+      "path": "contracts/source-index.json",
+      "bytes": 2614,
+      "sha256": "5c02ddd3af2cb6937fa6e74304ec69abafc6eef7d45ba6f637e731e3205eeca3"
+    },
+    {
+      "path": "contracts/ten-operation-contracts.candidate.json",
+      "bytes": 36592,
+      "sha256": "8c111f30e7733a5111807d1912c680ec447a92fb2884bba518c14ffd225f2293"
+    },
+    {
+      "path": "contracts/transaction-lock-plan.candidate.json",
+      "bytes": 2202,
+      "sha256": "67b08320915cadaaba6eea01f7d5c51f81437012ceefd458359d2ac56cfcea94"
+    },
+    {
+      "path": "evidence/decision-draft.source.md",
+      "bytes": 6618,
+      "sha256": "5fc9558ca9c0f4b140bca050f383f7eaa0c34df1f3141984abaf7b43edb0654a"
+    },
+    {
+      "path": "evidence/validation.results.json",
+      "bytes": 6033,
+      "sha256": "4f3795febfafe7affa734959b59380cbe8708249aa10b193d58b6d752b85037a"
+    },
+    {
+      "path": "spec/01-implementation-contract.md",
+      "bytes": 9075,
+      "sha256": "df262525a3698843bc48bf6123be562f42e13294b20965d02575e83ec7f74771"
+    },
+    {
+      "path": "spec/02-parallel-roadmap.md",
+      "bytes": 1443,
+      "sha256": "e5b4dbb2475eaeb6490b21880a4494d41fdcc36dfaa014416bb54f570305e446"
+    },
+    {
+      "path": "spec/03-admission-report.md",
+      "bytes": 1864,
+      "sha256": "e0e463ab3c40c3faef08f0a7ad926b268fdc88f7ceb6f36b93d5bb800ff12782"
+    },
+    {
+      "path": "validation/verify_contract.py",
+      "bytes": 5428,
+      "sha256": "35db009985186fbffbbd3c1d1771c992f969c555e7b0622b4665e58474c87e28"
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "status": "candidate",
+  "batch_operations": {
+    "A": [
+      "identity.providers.list",
+      "identity.challenge.issue",
+      "identity.challenge.verify",
+      "identity.registration.intent",
+      "identity.registration.confirm",
+      "identity.login",
+      "identity.session.refresh",
+      "identity.sessions.list",
+      "identity.session.revoke",
+      "identity.legal.list"
+    ],
+    "B": [
+      "identity.recovery.initiate",
+      "identity.recovery.complete",
+      "identity.bindings.list",
+      "identity.binding.add",
+      "identity.binding.replace",
+      "identity.binding.unlink",
+      "identity.owner.login",
+      "identity.owner.recovery_assist"
+    ],
+    "C": [
+      "identity.deletion.request",
+      "public.experience.get",
+      "catalog.institutions.list",
+      "focus.lease.acquire"
+    ]
+  },
+  "requirements": [
+    {
+      "id": "AUTH-D01-R01",
+      "original_requirement": "游客无需登录浏览公共目录",
+      "primary_batch": "C",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    },
+    {
+      "id": "AUTH-D01-R02",
+      "original_requirement": "游客仅有限体验",
+      "primary_batch": "C",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    },
+    {
+      "id": "AUTH-D01-R03",
+      "original_requirement": "私人云端访问拒绝",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D02-R01",
+      "original_requirement": "首发允许注册",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D02-R02",
+      "original_requirement": "注册准入配置不能绕过身份核验",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D03-R01",
+      "original_requirement": "规划渠道分批登记",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D03-R02",
+      "original_requirement": "仅真实就绪渠道开放",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D03-R03",
+      "original_requirement": "未验证渠道明确关闭",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D04-R01",
+      "original_requirement": "首次验证不自动建号",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D04-R02",
+      "original_requirement": "本人确认首次注册",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D04-R03",
+      "original_requirement": "同意准确协议版本后原子创建",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D05-R01",
+      "original_requirement": "不强制绑定手机",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D05-R02",
+      "original_requirement": "无手机仍有合法认证路径",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D06-R01",
+      "original_requirement": "可查看多设备会话",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D06-R02",
+      "original_requirement": "可撤销会话",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D06-R03",
+      "original_requirement": "专注保持单主",
+      "primary_batch": "C",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    },
+    {
+      "id": "AUTH-D08-R01",
+      "original_requirement": "Owner独立主体",
+      "primary_batch": "B",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    },
+    {
+      "id": "AUTH-D08-R02",
+      "original_requirement": "MFA强制",
+      "primary_batch": "B",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    },
+    {
+      "id": "AUTH-D08-R03",
+      "original_requirement": "普通凭据不能访问后台",
+      "primary_batch": "A",
+      "runtime_acceptance": "not_run",
+      "boundary": "A只实现隔离可验逻辑；真实开放需B及F0"
+    },
+    {
+      "id": "AUTH-D09-R01",
+      "original_requirement": "Owner可受控协助恢复",
+      "primary_batch": "B",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    },
+    {
+      "id": "AUTH-D09-R02",
+      "original_requirement": "不得替本人设置密码",
+      "primary_batch": "B",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    },
+    {
+      "id": "HOME-D08-R01",
+      "original_requirement": "一次性恢复凭证",
+      "primary_batch": "B",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    },
+    {
+      "id": "HOME-D08-R02",
+      "original_requirement": "本人设密",
+      "primary_batch": "B",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    },
+    {
+      "id": "HOME-D08-R03",
+      "original_requirement": "无渠道人工核验",
+      "primary_batch": "B",
+      "runtime_acceptance": "not_run",
+      "boundary": "后置合同或相应业务切片独立验收"
+    }
+  ],
+  "note": "24项主要归属分配并非所有能力完整发布。游客私有拒绝和普通凭据拒绝Owner从A生效；真实公开目录和体验留C；全量绑定/注销等B/C不自动启用。AUTH-D07注册赠额不在该24项；A只产生真实AccountCreated候选事件，无发放。"
+}

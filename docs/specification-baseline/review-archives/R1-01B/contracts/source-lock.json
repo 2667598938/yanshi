@@ -1,0 +1,21 @@
+{
+  "remote_read_only_head": "48944773788c6272a5b5b9af120f000d91b87b1f",
+  "main": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "source_blobs_observed": {
+    "spec/14-r0-01-auth.md": "636d68d0284e2aad2bd5a401c87f40958676fe00",
+    "spec/18-owner-account-recovery.md": "958c7d0ddf44acccaee8b307ff4a00416ed6c74c",
+    "spec/70-f2-identity-profile-catalog.md": "b8a135c13cf6a203a3e0aae660fdf27162514637",
+    "spec/75-f2-control-infrastructure.md": "24c750713cfe3d7a6a0d57d3153cac54f9505134",
+    "spec/76-f2-transactions-constraints.md": "15a166eef08741c76b664fd0a6af0ab3599cf97c",
+    "spec/149-f0-identity-account-slice.md": "2767380669e41137cb5dffd52cc3bc4ac99f2ee8",
+    "spec/15-r0-02-onboarding.md": "fbec8749d67d836a7d6796d38251d6fb149cc8cb",
+    "spec/51-r0-13-profile-settings.md": "ebf08090934bc550b8340f07ee91fe28e352cacb",
+    "spec/150-f3-profile-planning-focus-slice.md": "b366e4a5dcf9c76799a32554bf8d6c538301c902",
+    "contracts/f5-atomic-acceptance-matrix.candidate.json": "53794a1e39a1204fc0a6b82078a5700077df80e7",
+    "contracts/openapi-core.json": "f15c5f6bc0daca9c1cf1a05d84484b03a883b569",
+    "contracts/openapi-owner.json": "640594e31ac420d296f71a83ffad85090958be59"
+  },
+  "identity_review_blob": "3e2018c3a306479cfcd2322cdf6b5c3edf4a71a1",
+  "local_A_archive_sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+  "scope": "原包实际复验，远程指定原文读取；未复制远程全部文件；无远程写入"
+}

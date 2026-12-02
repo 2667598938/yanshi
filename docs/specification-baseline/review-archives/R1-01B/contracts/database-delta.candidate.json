@@ -1,0 +1,1546 @@
+{
+  "status": "candidate_delta_not_ddl",
+  "base_A_sha256": "3bffb4fb5a634b160153ad9e7f44fbdd237c5a9760c79fbe93a8a6b0449b31c4",
+  "base_tables": 22,
+  "new_slice_tables": [
+    {
+      "table": "recovery_requests",
+      "origin": "spec70_existing_plus_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "requested_by",
+          "type": "UUID",
+          "nullable": true,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "method",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "risk_level",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "proof_ref",
+          "type": "TEXT",
+          "nullable": true,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "credential_id",
+          "type": "UUID",
+          "nullable": true,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "reviewed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "completed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "identity_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "challenge_id",
+          "type": "UUID",
+          "nullable": true,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "bound_credential_revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "principal_id",
+          "id"
+        ],
+        [
+          "challenge_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "requested_by"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "credential_id"
+          ],
+          "target_table": "auth_credentials",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "identity_id"
+          ],
+          "target_table": "auth_identities",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "challenge_id"
+          ],
+          "target_table": "verification_challenges",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "principal_id",
+          "status"
+        ],
+        [
+          "status",
+          "created_at"
+        ]
+      ],
+      "constraints": [
+        "真实主体存在才建行，identity_id/challenge_id为候选增补；首期仅已有有效邮箱及密码凭据，credential_id/challenge_id必有且同主体；锁后复核bound_credential_revision",
+        "状态requested/verified/credential_issued/completed/expired/revoked/rejected；needs_review/failed只保留未启用状态；投递独立",
+        "完成必须同事务有grant消费、密码替换、auth_epoch及旧session撤销；旧请求通过主体锁/状态拒绝"
+      ],
+      "scope": "B1"
+    },
+    {
+      "table": "recovery_grants",
+      "origin": "spec70_existing_plus_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "request_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "grant_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "purpose",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "issued_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "consumed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "spec70_existing_plus_candidate"
+        },
+        {
+          "name": "bound_auth_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing_plus_candidate"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "principal_id",
+          "id"
+        ],
+        [
+          "grant_digest"
+        ],
+        [
+          "request_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "request_id"
+          ],
+          "target_table": "recovery_requests",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "request_id",
+          "expires_at"
+        ]
+      ],
+      "constraints": [
+        "唯一恢复授权权威；每请求一份grant，重发新请求；proof通过后challenge.verify签发此grant，不在purpose_tickets复制",
+        "高熵摘要、TTL≤10min且不超过请求及证明链截止；bound_auth_epoch新增候选；当前身份/凭据版本及当前recovery用途active_challenge_id须核对，重发旧grant即失效",
+        "消费与密码替换同事务；不返回普通登录token"
+      ],
+      "scope": "B1"
+    },
+    {
+      "table": "recovery_public_attempts",
+      "origin": "new_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "target_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "channel_key",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "request_hash",
+          "type": "BYTEA",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "idempotency_key",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "recovery_request_id",
+          "type": "UUID",
+          "nullable": true,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "challenge_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "issued_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "new_candidate"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "target_digest",
+          "channel_key",
+          "idempotency_key"
+        ],
+        [
+          "challenge_id"
+        ],
+        [
+          "recovery_request_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "recovery_request_id"
+          ],
+          "target_table": "recovery_requests",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "challenge_id"
+          ],
+          "target_table": "verification_challenges",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "expires_at"
+        ],
+        [
+          "target_digest",
+          "issued_at"
+        ]
+      ],
+      "constraints": [
+        "公开返回统一UUID请求句柄；真实记录时id=recovery_request_id，未知目标无真实主体/请求，仅合成无效挑战；公开响应形状/状态/时间预算一致",
+        "同键同载荷不重复发送；不同hash拒绝；伪挑战绝不能签发grant；不在公开回执泄露是否存在",
+        "新增候选，不把无账号目标写成假principal；限流/保留期和清理仍须冻结"
+      ],
+      "scope": "B1"
+    },
+    {
+      "table": "auth_step_up_tickets",
+      "origin": "new_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "session_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "identity_id",
+          "type": "UUID",
+          "nullable": true,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "credential_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "purpose",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "audience",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "ticket_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "binding_hash",
+          "type": "BYTEA",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "auth_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "permission_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "credential_revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "issued_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "consumed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "new_candidate"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "ticket_digest"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "identity_id"
+          ],
+          "target_table": "auth_identities",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "credential_id"
+          ],
+          "target_table": "auth_credentials",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "principal_id",
+          "session_id",
+          "expires_at"
+        ]
+      ],
+      "constraints": [
+        "与A的challenge必填purpose_tickets分开，单一step-up权威；普通用户证明当前有效可信方式，Owner需近期真实MFA",
+        "5分钟、绑定操作/对象/版本/新票据摘要，单次消费，session/audience/epoch/凭据版本重核",
+        "昂贵密码校验锁外；重新核对后发行，明文只一次返回；用户/Owner不得互用"
+      ],
+      "scope": "B1/B2"
+    },
+    {
+      "table": "owner_accounts",
+      "origin": "spec70_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "display_name",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "mfa_ready",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "principal_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "status"
+        ]
+      ],
+      "constraints": [
+        "只允许kind=owner；mfa_ready是有效凭据派生投影，绝非授权依据；无普通注册入口"
+      ],
+      "scope": "B2"
+    },
+    {
+      "table": "owner_webauthn_ceremonies",
+      "origin": "new_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "session_id",
+          "type": "UUID",
+          "nullable": true,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "password_credential_id",
+          "type": "UUID",
+          "nullable": true,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "password_revision",
+          "type": "BIGINT",
+          "nullable": true,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "purpose",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "rp_id",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "origin",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "challenge_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "proof_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "allowed_credential_id",
+          "type": "UUID",
+          "nullable": true,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "binding_hash",
+          "type": "BYTEA",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "auth_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "permission_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "issued_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "consumed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "new_candidate"
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "new_candidate"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "challenge_digest"
+        ],
+        [
+          "proof_digest"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "password_credential_id"
+          ],
+          "target_table": "auth_credentials",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "allowed_credential_id"
+          ],
+          "target_table": "auth_credentials",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "principal_id",
+          "purpose",
+          "expires_at"
+        ]
+      ],
+      "constraints": [
+        "候选密码+WebAuthn，校验challenge/origin/RP ID/hash/signature/UV/type及凭据归属；库不得手写密码学；签名计数异常按风险拒绝，不能假设所有设备计数递增",
+        "合成预置可信Owner与测试公钥；真实首次注册/丢失恢复不在B授权范围；无可用凭据拒绝",
+        "期限候选5分钟，绑定登录或明确高危操作；成功才产生Owner会话/step-up，重放拒绝"
+      ],
+      "scope": "B2"
+    },
+    {
+      "table": "recovery_reviews",
+      "origin": "spec70_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "request_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "reviewer_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "decision",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "evidence_ref",
+          "type": "TEXT",
+          "nullable": true,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "reason",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "reviewed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "principal_id",
+          "id"
+        ],
+        [
+          "request_id",
+          "reviewer_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "request_id"
+          ],
+          "target_table": "recovery_requests",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "reviewer_id"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "request_id",
+          "reviewed_at"
+        ]
+      ],
+      "constraints": [
+        "独立人工高风险核验继续关闭；仅定义模型，不建伪第二管理员；独立审核资格与证据保留未冻结"
+      ],
+      "scope": "deferred"
+    },
+    {
+      "table": "security_events",
+      "origin": "spec70_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "session_id",
+          "type": "UUID",
+          "nullable": true,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "event_type",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "result",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "device_class",
+          "type": "TEXT",
+          "nullable": true,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "coarse_region",
+          "type": "TEXT",
+          "nullable": true,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "occurred_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "evidence_ref",
+          "type": "TEXT",
+          "nullable": true,
+          "origin": "spec70_existing"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "principal_id",
+          "id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "session_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "principal_id",
+          "occurred_at"
+        ],
+        [
+          "event_type",
+          "occurred_at"
+        ]
+      ],
+      "constraints": [
+        "仅已知真实主体，匿名失败走安全聚合而非造principal；脱敏、无凭据/邮件/隐蔽指纹；主体安全审计不代替Owner跨主体操作审计"
+      ],
+      "scope": "B1/B2"
+    },
+    {
+      "table": "roles",
+      "origin": "spec70_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "role_key",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "audience",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "role_key",
+          "audience"
+        ]
+      ],
+      "foreign_keys": [],
+      "indexes": [
+        [
+          "status"
+        ]
+      ],
+      "constraints": [
+        "Owner与User空间隔离；合成角色只给明确注册的动作"
+      ],
+      "scope": "B2"
+    },
+    {
+      "table": "permissions",
+      "origin": "spec70_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "permission_key",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "resource_type",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "action_key",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "risk_level",
+          "type": "TEXT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "permission_key"
+        ]
+      ],
+      "foreign_keys": [],
+      "indexes": [
+        [
+          "resource_type",
+          "action_key"
+        ]
+      ],
+      "constraints": [
+        "角色许可不代替对象授权"
+      ],
+      "scope": "B2"
+    },
+    {
+      "table": "role_permissions",
+      "origin": "spec70_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "role_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "permission_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "role_id",
+          "permission_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "role_id"
+          ],
+          "target_table": "roles",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "permission_id"
+          ],
+          "target_table": "permissions",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "permission_id"
+        ]
+      ],
+      "constraints": [
+        "仅配置已注册、相同audience适用动作；安全拒绝优先"
+      ],
+      "scope": "B2"
+    },
+    {
+      "table": "role_grants",
+      "origin": "spec70_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "role_id",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "granted_by",
+          "type": "UUID",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "scope",
+          "type": "JSONB",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "valid_from",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "spec70_existing"
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "origin": "spec70_existing"
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "principal_id",
+          "id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "role_id"
+          ],
+          "target_table": "roles",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "granted_by"
+          ],
+          "target_table": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        [
+          "principal_id",
+          "role_id",
+          "expires_at"
+        ]
+      ],
+      "constraints": [
+        "对象scope注册Schema；起止半开；撤销同步permission_epoch；不自提权；合成预置需真实授权来源，不假造主体"
+      ],
+      "scope": "B2"
+    }
+  ],
+  "existing_table_patches": [
+    {
+      "table": "verification_challenges",
+      "changes": [
+        "扩展purpose到binding_new/recovery；绑定当前主体、用途、目标；recovery统一公开挑战形状，未知目标的挑战不可核验；recovery_dummy_challenge默认false，只有无资格的恢复挑战为true，true时principal_id须NULL；旧active指针失效，不锁反序旧行"
+      ],
+      "new_fields": [
+        {
+          "name": "recovery_dummy_challenge",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "origin": "B_candidate"
+        }
+      ]
+    },
+    {
+      "table": "purpose_tickets",
+      "changes": [
+        "新增binding_new；保留challenge FK及唯一键；必须绑定真实principal/audience=user，A注册用途规则不变；step-up和恢复grant不在此表存储"
+      ],
+      "new_fields": []
+    },
+    {
+      "table": "auth_credentials",
+      "changes": [
+        "B1新邮箱身份须用户设独立密码，不复制旧hash；旧凭据在换绑/解绑同事务撤销；B2 WebAuthn公钥COSE和注册metadata有独立schema，原始WebAuthn credential ID为非秘密二进制、只在受权验证流程使用；部分唯一索引webauthn_credential_id WHERE kind=webauthn AND webauthn_credential_id IS NOT NULL候选"
+      ],
+      "new_fields": [
+        {
+          "name": "webauthn_credential_id",
+          "type": "BYTEA",
+          "nullable": true,
+          "origin": "B_candidate"
+        }
+      ]
+    },
+    {
+      "table": "auth_sessions",
+      "changes": [
+        "B2 Owner独立audience与设备；候选短时不发refresh，独立撤销支持接口；B1仅撤销目标身份关联会话，来源未知按保守策略；密码恢复全端撤销"
+      ],
+      "new_fields": []
+    },
+    {
+      "table": "auth_rate_attempts",
+      "changes": [
+        "共享A发码预算；新增recovery、binding、step_up失败类型，密码限流数值待实测；匿名不造主体"
+      ],
+      "new_fields": []
+    },
+    {
+      "table": "auth_identities",
+      "changes": [
+        "新增email第二身份候选、同账户历史原标识重验证路径未批准前关闭；全局唯一键保留，不删除历史行；不允许他人重绑历史标识"
+      ],
+      "new_fields": []
+    }
+  ],
+  "external_required_before_owner_assist": [
+    {
+      "table": "work_items",
+      "source": "spec75",
+      "reason": "Owner协助工单的正式权威；待对象范围、用户发起/创建、读撤销接口及审计合同核定，禁止B2实现假工单"
+    },
+    {
+      "table": "audit_events",
+      "source": "spec75",
+      "reason": "跨主体Owner操作的独立审计；字段及访问留存需专门评审"
+    }
+  ],
+  "global": [
+    "所有新增行UUID、UTC、revision非负；不含秘密明文；FK默认RESTRICT；复合FK确保同主体；nullable UNIQUE采用PG空值语义",
+    "物理化字段均候选，禁止静默修改A；新表中spec70既有表不是全项目新增实体",
+    "A已经编码的实际schema需独立差异审计，迁移只能在隔离合成库；先审批，再加法迁移、回滚或前向修复",
+    "recovery_public_attempts.challenge_id与request的关系由事务守卫核对；不新增循环FK；预认证回执与真实actor回执独立",
+    "Owner assist不开放，不能以未核权限表或工单伪成功"
+  ]
+}

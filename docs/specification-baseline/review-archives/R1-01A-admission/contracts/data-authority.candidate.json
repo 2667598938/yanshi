@@ -1,0 +1,119 @@
+{
+  "status": "candidate_additions_not_ddl",
+  "entities": [
+    {
+      "entity": "principals",
+      "change": "existing",
+      "fields": "id,kind,status,auth_epoch,permission_epoch,revision",
+      "constraints": "kind=user；Owner分离；单会话撤销不递增全局epoch"
+    },
+    {
+      "entity": "accounts",
+      "change": "existing",
+      "fields": "id,principal_id,public_handle,status,registered_at,deletion_state",
+      "constraints": "principal_id及public_handle唯一；随机稳定公开句柄不含邮箱"
+    },
+    {
+      "entity": "auth_identities",
+      "change": "existing",
+      "fields": "principal_id,provider_key,issuer,app_namespace,subject_digest,subject_cipher,status,verified_at",
+      "constraints": "issuer+namespace+subject_digest唯一；不跨账户自动合并；归一化版本"
+    },
+    {
+      "entity": "auth_credentials",
+      "change": "existing",
+      "fields": "principal_id,identity_id,kind,secret_digest,metadata,status,revoked_at",
+      "constraints": "密码PHC编码及版本；active password每身份最多1；复合归属FK；明文禁止"
+    },
+    {
+      "entity": "devices",
+      "change": "existing",
+      "fields": "principal_id,device_key,label,platform,last_seen_at,revoked_at",
+      "constraints": "服务端随机标识，不指纹、不授权"
+    },
+    {
+      "entity": "auth_sessions",
+      "change": "extend_candidate",
+      "fields": "existing columns + last_activity_at TIMESTAMPTZ NOT NULL",
+      "constraints": "expires_at为绝对期限；idle截止由last_activity_at派生；principal/device/identity归属；revision仅安全状态变化，不为每次活动递增"
+    },
+    {
+      "entity": "refresh_credentials",
+      "change": "existing",
+      "fields": "principal_id,session_id,family_id,token_digest,parent_id,issued_at,expires_at,consumed_at,revoked_at",
+      "constraints": "token_digest唯一；parent_id最多1子；同session/family；期限不超过session有效上界；每族最多1个未消费且未撤销凭据（事务守卫）"
+    },
+    {
+      "entity": "access_credentials",
+      "change": "new_candidate",
+      "fields": "id,principal_id,session_id,token_digest,issued_at,expires_at,auth_epoch,permission_epoch,audience,revoked_at",
+      "constraints": "256bit随机opaque秘密摘要唯一；检查当前session、主体及epoch；不存明文；过期凭据清理期限后审"
+    },
+    {
+      "entity": "verification_challenges",
+      "change": "extend_candidate",
+      "fields": "existing columns + normalized_target_cipher BYTEA nullable, normalization_version TEXT NOT NULL",
+      "constraints": "OTP使用独立密钥HMAC绑定challenge/target/purpose/policy；低熵OTP不使用裸hash；目标短期加密仅合成投递所需；5错锁定"
+    },
+    {
+      "entity": "verification_deliveries",
+      "change": "existing",
+      "fields": "challenge_id,provider_version_id,attempt_no,external_id,status,requested_at,delivered_at,cost_minor,currency",
+      "constraints": "唯一(challenge_id,attempt_no)；未知成本NULL；真实渠道A关闭；秘密不进Outbox"
+    },
+    {
+      "entity": "auth_providers/auth_provider_versions",
+      "change": "existing",
+      "fields": "provider_key,namespace,status,active_version; provider_id,version,config,secret_ref,readiness,verified_at",
+      "constraints": "只读实际生效版本，secret_ref受控；配置与启用分离"
+    },
+    {
+      "entity": "registration_intents",
+      "change": "existing",
+      "fields": "challenge_id,verified_identity_digest,policy_version,status,expires_at,account_id,confirm_key,confirm_hash,confirmation_receipt_id",
+      "constraints": "challenge_id唯一；建号成功account非空；确认摘要HMAC，不能存密码明文或低熵裸hash"
+    },
+    {
+      "entity": "purpose_tickets",
+      "change": "new_candidate",
+      "fields": "id,ticket_digest,purpose,challenge_id,intent_id,verified_identity_digest,principal_id(nullable),audience,issued_at,expires_at,consumed_at,revoked_at,policy_version,binding_hash",
+      "constraints": "ticket_digest唯一；注册用途每challenge最多1 verification及1 intent proof；前序消费后仅授权转换；后继最大有效期不越lineage截止；仅安全回执重查不重发秘密"
+    },
+    {
+      "entity": "auth_target_guards",
+      "change": "new_candidate",
+      "fields": "target_digest,purpose,active_challenge_id,revision,normalization_version",
+      "constraints": "稳定target+purpose键；独立每target全局守卫用于发送预算；同一键锁后查询窗口；新issue不反锁旧challenge"
+    },
+    {
+      "entity": "auth_rate_attempts",
+      "change": "new_candidate",
+      "fields": "id,target_digest,purpose,challenge_id,kind,occurred_at,request_fingerprint",
+      "constraints": "issue reservation与失败事件同预算事务；失败HTTP必须在计数提交后返回；不存OTP；窗口外清理待审"
+    },
+    {
+      "entity": "auth_registration_policy_guard",
+      "change": "new_candidate_logical_guard",
+      "fields": "current_policy_version,active_legal_set_version",
+      "constraints": "注册确认与未来发布共享稳定守卫；A仅合成固定已批准策略夹具，不实现后台编辑；与历史auth admission模型协调"
+    },
+    {
+      "entity": "legal_documents/legal_acceptances",
+      "change": "existing",
+      "fields": "document_key,version,content_ref,content_hash,published_at,status; principal_id,document_id,accepted_at,method,intent_id",
+      "constraints": "版本不可变；确认当前完整必需集合；(principal_id,document_id)唯一"
+    },
+    {
+      "entity": "command_receipts/domain_outbox",
+      "change": "existing",
+      "fields": "原有F2/F3合同",
+      "constraints": "回执及事件同提交；不得存OTP/密码/访问刷新秘密；AccountCreated与SessionRevoked使用源事件信封"
+    }
+  ],
+  "additional_candidate_only": [
+    "refresh family CSRF绑定摘要存session或凭据谱系受控字段，明确旋转与撤销；物理列待实现PR审定",
+    "认证secret/key版本、用途分域及测试适配器生命周期必须在A实施PR内验证；生产密钥轮换及保留期限独立准入",
+    "外部投递持久化意图不含秘密；A仅同步受控合成adapter瞬时交付，真实异步安全交付协议在真实邮件接入前独立冻结"
+  ],
+  "no_actual_ddl": true
+}
