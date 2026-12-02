@@ -1,0 +1,12 @@
+{
+  "scope": "isolated synthetic probes; not production approval",
+  "source_commit": "d666994b5ea133be051360d64cd557d09ad6c25a",
+  "runner": "ubuntu-24.04 hosted x86_64; runner patch versions recorded, not immutable",
+  "python": "3.13.5",
+  "node": "22.16.0",
+  "postgres": {"version": "17.12", "image": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7", "source": "https://hub.docker.com/layers/library/postgres/17-bookworm/?tab=layers", "digest_kind": "index"},
+  "redis": {"version": "7.4.12", "image": "redis@sha256:db5f4f7bb77caf012de2902f3b4667ff020a9e6b67e4216a027b58f72ba90eb4", "source": "https://hub.docker.com/layers/library/redis/7.4-bookworm/images/sha256-db5f4f7bb77caf012de2902f3b4667ff020a9e6b67e4216a027b58f72ba90eb4", "digest_kind": "linux/amd64 manifest"},
+  "vue": {"version": "3.5.44", "url": "https://registry.npmjs.org/vue/-/vue-3.5.44.tgz", "integrity": "sha512-dvvmaOCG7lAMkJTPqPwWeGMsPS6DIsFsfZDUgBp9V6mHf9b3+/wyVwYR4Es+WV6uJC0FKRxp81Obcq0ZwUcGFQ==", "integrity_source": "web/package-lock.json at 6bcca995ad06fbd6ce70957b9f18da62e758d63f, blob 66adce10799411eca914dd0ce03006e8ab2a6a80; original mirror URL differs; canonical registry must match exact integrity"},
+  "limits": {"job_minutes": 15, "concurrent_jobs": 1, "postgres_memory": "512m", "redis_memory": "128m", "each_container_cpus": 1, "each_container_pids": 128, "artifact_retention_days": 3},
+  "security": {"production_services": false, "production_secrets": false, "repository_token_permissions": "contents:read", "network": "none for database containers; runner allowed official artifact download; no OS-level runner network isolation claim", "ports": 0, "publish": false}
+}
