@@ -1,0 +1,826 @@
+{
+  "status": "pass",
+  "scope": "86 locked package entries metadata and installed notice inventory, not production distribution approval",
+  "counts": {
+    "MIT": 60,
+    "MPL-2.0": 13,
+    "BSD-3-Clause": 5,
+    "Apache-2.0 OR BSD-2-Clause": 1,
+    "BSD-2-Clause": 2,
+    "PSF-2.0": 1,
+    "Apache-2.0": 2,
+    "ISC": 1,
+    "0BSD": 1
+  },
+  "entries": 86,
+  "unknown": [],
+  "entries_detail": [
+    {
+      "ecosystem": "python",
+      "name": "annotated-doc",
+      "version": "0.0.4",
+      "license": "MIT",
+      "notice_files": {
+        "annotated_doc-0.0.4.dist-info/licenses/LICENSE": "fff170779a6acbf65abdb405c087f1cee1786691e4a96a4034517e4a504a0cdf"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "license": "MIT",
+      "notice_files": {
+        "annotated_types-0.8.0.dist-info/licenses/LICENSE": "fe1049884b1a0d9342901e88e07f32925d24b3121d9972b6a6805fb9824b095d"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "anyio",
+      "version": "4.13.0",
+      "license": "MIT",
+      "notice_files": {
+        "anyio-4.13.0.dist-info/licenses/LICENSE": "5361ac9dc58f2ef5fd2e9b09c68297c17f04950909bbc8023bdb82eacf22c2b0"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "certifi",
+      "version": "2026.5.20",
+      "license": "MPL-2.0",
+      "notice_files": {
+        "certifi-2026.5.20.dist-info/licenses/LICENSE": "e93716da6b9c0d5a4a1df60fe695b370f0695603d21f6f83f053e42cfc10caf7"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "fastapi",
+      "version": "0.128.2",
+      "license": "MIT",
+      "notice_files": {
+        "fastapi-0.128.2.dist-info/licenses/LICENSE": "4ec89ffc81485b97fec584b2d4a961032eeffe834453894fd9c1274906cc744e"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "h11",
+      "version": "0.16.0",
+      "license": "MIT",
+      "notice_files": {
+        "h11-0.16.0.dist-info/licenses/LICENSE.txt": "37db5bb85926db28a427a25867f10b1232003aea1be69ccb851138adb8e6f361"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "httpcore",
+      "version": "1.0.9",
+      "license": "BSD-3-Clause",
+      "notice_files": {
+        "httpcore-1.0.9.dist-info/licenses/LICENSE.md": "fdcb59154c74cbaba16a11242f7740bea9f23d6feb5547917d8c5f94a80392a5"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "httpx",
+      "version": "0.28.1",
+      "license": "BSD-3-Clause",
+      "notice_files": {
+        "httpx-0.28.1.dist-info/licenses/LICENSE.md": "4ec59d544f12b5f539a3a716fd321ac58ccd8030b465221f2c880200cdf28d8d"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "idna",
+      "version": "3.17",
+      "license": "BSD-3-Clause",
+      "notice_files": {
+        "idna-3.17.dist-info/licenses/LICENSE.md": "1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "iniconfig",
+      "version": "2.3.0",
+      "license": "MIT",
+      "notice_files": {
+        "iniconfig-2.3.0.dist-info/licenses/LICENSE": "3409fa91f7ace557894632676656e32264fe5ef7581535725dc9a23774551bd4"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "packaging",
+      "version": "25.0",
+      "license": "Apache-2.0 OR BSD-2-Clause",
+      "notice_files": {
+        "packaging-25.0.dist-info/licenses/LICENSE": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48",
+        "packaging-25.0.dist-info/licenses/LICENSE.APACHE": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+        "packaging-25.0.dist-info/licenses/LICENSE.BSD": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "pluggy",
+      "version": "1.6.0",
+      "license": "MIT",
+      "notice_files": {
+        "pluggy-1.6.0.dist-info/licenses/LICENSE": "d6b65e6c213a5d0b577911d34d6e5949b9f59d76c238c5071a2f3fc16cfb2606"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "pydantic",
+      "version": "2.13.5",
+      "license": "MIT",
+      "notice_files": {
+        "pydantic-2.13.5.dist-info/licenses/LICENSE": "a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "pydantic-core",
+      "version": "2.46.5",
+      "license": "MIT",
+      "notice_files": {
+        "pydantic_core-2.46.5.dist-info/licenses/LICENSE": "2afdd30d54b4d62b6f488a6bcc1546e84ec5061f13f4209c03d012348783795a"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "pygments",
+      "version": "2.20.0",
+      "license": "BSD-2-Clause",
+      "notice_files": {
+        "pygments-2.20.0.dist-info/licenses/AUTHORS": "0db603a5f4499f690c4425477ff664c166da325d3acc3b5a8d4de3db072443d0",
+        "pygments-2.20.0.dist-info/licenses/LICENSE": "a9d66f1d526df02e29dce73436d34e56e8632f46c275bbdffc70569e882f9f17"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "pytest",
+      "version": "9.0.2",
+      "license": "MIT",
+      "notice_files": {
+        "pytest-9.0.2.dist-info/licenses/LICENSE": "ca836a5f9ecca3b2f350230faa20a48fb8b145653b5568d784862df864706b9b"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "starlette",
+      "version": "0.50.0",
+      "license": "BSD-3-Clause",
+      "notice_files": {
+        "starlette-0.50.0.dist-info/licenses/LICENSE.md": "dcb95677a02240243187e964f941847d19b17821cf99e5afae684fab328c19bf"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "license": "PSF-2.0",
+      "notice_files": {
+        "typing_extensions-4.16.0.dist-info/licenses/LICENSE": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "python",
+      "name": "typing-inspection",
+      "version": "0.4.4",
+      "license": "MIT",
+      "notice_files": {
+        "typing_inspection-0.4.4.dist-info/licenses/LICENSE": "804b59b25f2c31bd278f9202a19ae49a3945aa2664387e2d0a128c7cacc61ec3"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@babel/helper-string-parser",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "117da2af0d4ce0fe1c8e19b5cff9dcd806adf973d328d27b11d4448c4ff24f76"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@babel/helper-validator-identifier",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "117da2af0d4ce0fe1c8e19b5cff9dcd806adf973d328d27b11d4448c4ff24f76"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@babel/parser",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "2e97627cb278aa7556fb9e8817368302301a595b6c7582512b8d74c57b773652"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@babel/types",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "117da2af0d4ce0fe1c8e19b5cff9dcd806adf973d328d27b11d4448c4ff24f76"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@emnapi/core",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@emnapi/runtime",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@emnapi/wasi-threads",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@jridgewell/sourcemap-codec",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "769d154fbde32a915af110b1123650bc79f4cbe675acc66e005265bf069c6c6c"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@napi-rs/wasm-runtime",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@oxc-project/types",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-android-arm-eabi",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-android-arm64",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-darwin-arm64",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-darwin-x64",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-freebsd-x64",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-linux-arm-gnueabihf",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-linux-arm64-gnu",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-linux-arm64-musl",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-linux-ppc64-gnu",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-linux-s390x-gnu",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-linux-x64-gnu",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-linux-x64-musl",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-openharmony-arm64",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-wasm32-wasi",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-win32-arm64-msvc",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/binding-win32-x64-msvc",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@rolldown/pluginutils",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "e1919b3b98b8bf6c1b99fcc60a0ed46027c97ac947432e1278446c9606f50161"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@tybys/wasm-util",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@vue/compiler-core",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@vue/compiler-dom",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@vue/compiler-sfc",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@vue/compiler-ssr",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@vue/reactivity",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@vue/runtime-core",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@vue/runtime-dom",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@vue/server-renderer",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/@vue/shared",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/csstype",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "11d55bd4541c75ee7879547ac49089c489163dae49551389713c3d026cab383e"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/detect-libc",
+      "license": "Apache-2.0",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/entities",
+      "license": "BSD-2-Clause",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/estree-walker",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "8a6dcbabe7179f9c8489c08a7d874d0f1e093ae7449e03756ccf87cb9d0e296e"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/fdir",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "9a39f2aadab11a3697edd668ff2d8ad885b649737b7ab4d3bf12b34e5ada0c86"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/fsevents",
+      "license": "MIT",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss",
+      "license": "MPL-2.0",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "5eba353fe5076ac3432177f8ab1cf75e3afcd0584251e37c3bfead5f447d040e"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-android-arm64",
+      "license": "MPL-2.0",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-darwin-arm64",
+      "license": "MPL-2.0",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-darwin-x64",
+      "license": "MPL-2.0",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-freebsd-x64",
+      "license": "MPL-2.0",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-linux-arm-gnueabihf",
+      "license": "MPL-2.0",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-linux-arm64-gnu",
+      "license": "MPL-2.0",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-linux-arm64-musl",
+      "license": "MPL-2.0",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-linux-x64-gnu",
+      "license": "MPL-2.0",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "5eba353fe5076ac3432177f8ab1cf75e3afcd0584251e37c3bfead5f447d040e"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-linux-x64-musl",
+      "license": "MPL-2.0",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "5eba353fe5076ac3432177f8ab1cf75e3afcd0584251e37c3bfead5f447d040e"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-win32-arm64-msvc",
+      "license": "MPL-2.0",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/lightningcss-win32-x64-msvc",
+      "license": "MPL-2.0",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/magic-string",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1cbe51b907662f6cb1492b16c359384a595180bf0e4d101603ed525e75c4e484"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/nanoid",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "da4db1480d9beea3483a2eda5c53b22238d0827d57da162b48f122e04d2d9987"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/picocolors",
+      "license": "ISC",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "6582629e2979466878f6014313dcc2f3756c9616148682227ce3063dde310750"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/picomatch",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "d0cd141b0c322fded5dfad1d4645bb2fedfc05b7321fe1009469638190d59ef9"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/postcss",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "5be1f3465bba68a626777f984878814aaf35e7ef8e9fd314d469bcf887050fb8"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/rolldown",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/source-map-js",
+      "license": "BSD-3-Clause",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "6cb0631f71c7749763fd3dd1d5bee52dd1070ec17f2edc1710079ad070bd2fbd"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/tinyglobby",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "22c68811e174cbbfb3813d4135918df4f540959c14d872e601d9abe83d3cde8f"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/tslib",
+      "license": "0BSD",
+      "installed": false,
+      "notice_files": {},
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/typescript",
+      "license": "Apache-2.0",
+      "installed": true,
+      "notice_files": {
+        "LICENSE.txt": "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/vite",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE.md": "a22152baa1aef74402443008e767e7c689a524c0909d19b0431d97f5ab066a13"
+      },
+      "review": "candidate_compatible"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "node_modules/vue",
+      "license": "MIT",
+      "installed": true,
+      "notice_files": {
+        "LICENSE": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+      },
+      "review": "candidate_compatible"
+    }
+  ],
+  "obligations": {
+    "MPL-2.0": "review file-level source availability and notices if distributing modified covered files",
+    "Apache-2.0": "preserve license, notices and modification statements when applicable",
+    "permissive_and_PSF": "retain applicable copyright/license notices",
+    "Garage": "separate AGPL or actual image license review before production selection",
+    "other_toolchain": "base images, AWS CLI, runner actions, Gitleaks not covered by 86 package entries; inventory separately before production",
+    "vulnerability_audit": "not_run; no vulnerability-free claim"
+  }
+}
