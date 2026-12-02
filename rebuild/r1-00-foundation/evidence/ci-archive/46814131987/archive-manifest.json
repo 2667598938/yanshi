@@ -1,5 +1,5 @@
 {
-  "state": "archived_source_blobs",
+  "state": "verified_original_zip_and_all_members",
   "source": "GitHub Actions run 46814131987; locally downloaded original ZIP",
   "run_url": "https://github.com/2667598938/yanshi/actions/runs/46814131987",
   "zip": {
@@ -7,7 +7,7 @@
     "bytes": 19742,
     "sha256": "1fdb0ebb4d1ba5cd22d409cb45093570f503eac4c6b7b7415294c08c2987fc86",
     "git_blob": "4e2b2936c9af7e6337cc5d2ab250a48beecee83f",
-    "remote_status": "source_blob_verified"
+    "remote_status": "sha256_readback_verified"
   },
   "members": [
     {
@@ -15,50 +15,56 @@
       "bytes": 37076,
       "sha256": "58e434514a884aaea6d82d185597065d2b86249144279883e73d233deece2509",
       "git_blob": "c1a133bd2241c2970bb4e9760d2dfb3f36855a52",
-      "remote_status": "source_blob_verified"
+      "remote_status": "sha256_readback_verified"
     },
     {
       "name": "frontend-build.results.json",
       "bytes": 4673,
       "sha256": "a6e421da28e547eb85b41d7d807620ec1e08e731bd876e45169baec548247be3",
       "git_blob": "c862c80cf437c7f277856fa220662109c0404bf2",
-      "remote_status": "source_blob_verified"
+      "remote_status": "sha256_readback_verified"
     },
     {
       "name": "dependency-license.results.json",
       "bytes": 24473,
       "sha256": "c8a948dad87e0959be4143e91f129523d016879c540484dfee2048670ab6d7da",
       "git_blob": "caa54de3c814d31046741cc69e56f3c791a736bd",
-      "remote_status": "source_blob_verified"
+      "remote_status": "sha256_readback_verified"
     },
     {
       "name": "npm-notices.results.json",
       "bytes": 6102,
       "sha256": "ace5f5769fae372b9e2c38c4aa82210ae4a54b9ecea488575e1e96fa1c47c4f7",
       "git_blob": "dbffa4c26dc672112957db9cd2aa44bf75a23eb3",
-      "remote_status": "source_blob_verified"
+      "remote_status": "sha256_readback_verified"
     },
     {
       "name": "python-clean.results.json",
       "bytes": 11133,
       "sha256": "fcda03703493a49a8eee0d2126d1ef462d91161628e23a80b06442209b7907d0",
       "git_blob": "7f0464aeabdfa269e37c33f9360c6a67ec830c81",
-      "remote_status": "source_blob_verified"
+      "remote_status": "sha256_readback_verified"
     },
     {
       "name": "python-linux-amd64-cp313.requirements.txt",
       "bytes": 1834,
       "sha256": "0ee468a559a3c7ea0ec8b5a9aedc137993f5154e19ab01457b64d7a4b72b0dda",
       "git_blob": "0387d51bc46ed9c17fb06541f7fa694c1b6e0d69",
-      "remote_status": "source_blob_verified"
+      "remote_status": "sha256_readback_verified"
     },
     {
       "name": "secret-scan.results.json",
       "bytes": 454,
       "sha256": "30679bcdd93d8ceae0f07427adda0674e1dd6ce7b87c9db5c672c3da71220e8a",
       "git_blob": "7e97bf4539f2b37a858d775512275b4d96e43488",
-      "remote_status": "source_blob_verified"
+      "remote_status": "sha256_readback_verified"
     }
   ],
-  "note": "Original ZIP and all seven original members uploaded; path and SHA-256 readback verification recorded separately. No merge to main, business changes or gate closure."
+  "note": "No merge to main, business changes or gate closure.",
+  "verification": {
+    "fixed_commit": "deb4f444126905b90fef07dca35081ee347dc661",
+    "method": "remote base64 byte readback, SHA-256 and size",
+    "verified": 8,
+    "failed": 0
+  }
 }
