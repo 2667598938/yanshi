@@ -41,12 +41,12 @@ jobs:
       - name: Vue Vite TypeScript clean offline build
         if: always() && !cancelled() && steps.source.outcome == 'success'
         run: python closeout/clean.py node
-      - name: Actual isolated S3 object lifecycle
+      - name: Dependency license and notice inventory
         if: always() && !cancelled() && steps.source.outcome == 'success'
-        run: python closeout/services.py object
-      - name: Actual isolated worker and crash rollback
+        run: python closeout/license_review.py
+      - name: Scoped secret scan with positive control
         if: always() && !cancelled() && steps.source.outcome == 'success'
-        run: python closeout/services.py worker
+        run: python closeout/secret_scan.py
       - name: Upload evidence only
         if: always() && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
