@@ -2,8 +2,8 @@
   "version": "2026-12-02-import-01",
   "authorization": "Owner approved Q1–Q7 on 2026-12-02; no business implementation, no deployment, no production data; main documentation only plus root README; CI only isolated branch",
   "parent": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
-  "state": "r1_originals_committed_readback_pending",
-  "research_gate": "blocked_pending_full_readback_and_historical_disposition",
+  "state": "r1_originals_fully_verified_historical_pending",
+  "research_gate": "blocked_pending_historical_disposition",
   "originals": [
     {
       "path": "docs/specification-baseline/review-archives/R1-01A-handoff/DOUBAO-开发总指令.md",
@@ -76,8 +76,7 @@
     "remote_tree_verified": true
   },
   "pending": [
-    "R1-01A/B and isolated CI full remote SHA-256 readback",
-    "historical safe archives and standalone original deduplication and quarantine",
+    "historical safe archives and standalone originals: deduplication, archive and quarantine disposition",
     "final unified version index and research admission"
   ],
   "quarantine": [
@@ -89,22 +88,10 @@
   "note": "Corrected F3/F4 path-map key from target_path to actual target; original evidence kept in Git history. Git blob hashes independently matched the fixed remote tree; SHA-256 is from exact local source bytes, not all remote bodies rehashed.",
   "latest_ci": {
     "branch": "rebuild/r1-00-foundation",
-    "commit": "c24818d327dcd5dbb38d034a358551647f7b03c3",
-    "state": "partial_archive",
-    "verified_originals": [
-      {
-        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/python-linux-amd64-cp313.requirements.txt",
-        "git_blob": "0387d51bc46ed9c17fb06541f7fa694c1b6e0d69",
-        "match": true
-      },
-      {
-        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/secret-scan.results.json",
-        "git_blob": "7e97bf4539f2b37a858d775512275b4d96e43488",
-        "match": true
-      }
-    ],
-    "manifest": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/archive-manifest.json",
-    "pending_original_zip_and_members": 6
+    "commit": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+    "verified_ref": "deb4f444126905b90fef07dca35081ee347dc661",
+    "state": "complete_8_of_8_sha256_verified",
+    "manifest": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/archive-manifest.json"
   },
   "direct_remote_sha256": {
     "method": "fetch exact remote base64 at fixed commit, decode bytes, recompute SHA-256 with two standard-vector self-tests",
@@ -630,6 +617,21 @@
         "bytes": 454
       }
     ],
-    "verification": "all uploaded Git blobs matched local Git blob SHA; remote byte SHA-256 verification pending"
+    "verification": {
+      "method": "fixed-ref original base64 byte readback SHA-256 and size, standard-vector self-test",
+      "main_ref": "f4360154592d6e2635208b041792000691f04643",
+      "isolated_ref": "deb4f444126905b90fef07dca35081ee347dc661",
+      "main_verified": 46,
+      "isolated_verified": 8,
+      "total": 54,
+      "failed": 0,
+      "batches": [
+        12,
+        12,
+        12,
+        12,
+        6
+      ]
+    }
   }
 }
