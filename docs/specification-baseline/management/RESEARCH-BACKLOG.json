@@ -16,7 +16,20 @@
       "state": "in_progress",
       "depends_on": [],
       "authorization": "approved",
-      "acceptance": "safe exact originals, dedup, quarantined sources, fixed-ref SHA-256 readback and index"
+      "acceptance": "safe exact originals, dedup, quarantined sources, fixed-ref SHA-256 readback and index",
+      "round2": {
+        "archive_total": 49,
+        "verified_records": 45,
+        "pending_original_zip": 1,
+        "quarantine_pending": 3,
+        "standalone_total": 96,
+        "verified_parent_member": 77,
+        "remote_git_blob_match": 2,
+        "pending_disposition": 17,
+        "gate": "open",
+        "evidence": "docs/specification-baseline/review-archives/R-HIST-round2/README.md",
+        "import_state": "partial_original_zip_and_disposition_json_pending"
+      }
     },
     {
       "id": "R-B1",
