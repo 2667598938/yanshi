@@ -1,0 +1,2484 @@
+{
+  "source": "F4-01 page-registry.candidate.json",
+  "base": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "prototype-only; not implemented",
+  "pages": [
+    {
+      "id": "U01",
+      "title": "登录与注册",
+      "route_candidate": "/auth/login",
+      "nav": "认证",
+      "domain": "identity",
+      "primary_action": "验证身份、游客入口、协议确认",
+      "specific_states": "渠道未核、验证码失败、注册关闭",
+      "blockers": [
+        "B01"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "auth",
+      "heading": "欢迎来到研时",
+      "items": [
+        "邮箱 / 手机号",
+        "验证码",
+        "阅读并确认协议"
+      ],
+      "action": "验证并继续",
+      "tabs": [
+        "游客体验",
+        "账户恢复",
+        "登录方式"
+      ],
+      "guard": "渠道未核：真实发送禁用；模拟验证仅用于原型",
+      "links": [
+        "U02",
+        "U01a",
+        "U01b"
+      ],
+      "layout_spec": "左品牌与静态学习场景，右400px认证表单；协议放提交前",
+      "mobile": "单列认证，保留游客入口及恢复链接"
+    },
+    {
+      "id": "U02",
+      "title": "首次引导",
+      "route_candidate": "/onboarding",
+      "nav": "认证",
+      "domain": "profile",
+      "primary_action": "目标可跳过、档案科目时间及计划预览",
+      "specific_states": "未设置目标、断点、跳过",
+      "blockers": [
+        "B01",
+        "B03"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "wizard",
+      "heading": "建立自己的备考节奏",
+      "items": [
+        "考试年份与目标（可跳过）",
+        "科目与阶段",
+        "可用学习时间",
+        "预览计划"
+      ],
+      "action": "保存引导草稿",
+      "tabs": [
+        "目标未设置",
+        "恢复断点",
+        "不清历史"
+      ],
+      "guard": "跳过目标不会自动填充院校或考试日",
+      "links": [
+        "U03",
+        "U02a",
+        "U05"
+      ],
+      "layout_spec": "左160px步骤，中央640px内容，右240px影响说明；底部上一步/下一步",
+      "mobile": "单步一屏，底部操作不遮键盘"
+    },
+    {
+      "id": "U03",
+      "title": "今日",
+      "route_candidate": "/today",
+      "nav": "今日",
+      "domain": "profile/planning/focus/review/analytics/ai",
+      "primary_action": "今日行动、校园轮播、目标、AI输入、复习队列",
+      "specific_states": "未知日期、统计水位、轮播缺图",
+      "blockers": [
+        "B02",
+        "B06",
+        "B10"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "today",
+      "heading": "今天，继续向目标靠近",
+      "items": [
+        "高数专项训练 · 60分钟",
+        "数据结构复习 · 45分钟",
+        "英语阅读 · 30分钟"
+      ],
+      "action": "开始专注",
+      "tabs": [
+        "今日任务",
+        "到期复习",
+        "校园风景",
+        "研时AI"
+      ],
+      "guard": "真实目标未知时不展示虚假倒计时；轮播失效不阻塞行动",
+      "links": [
+        "U04",
+        "U06",
+        "U08",
+        "U13",
+        "U03a",
+        "U12",
+        "U15"
+      ],
+      "layout_spec": "主列8栅格任务/AI/复习，右4栅格轮播/计时；统计次级",
+      "mobile": "任务、专注、AI优先，轮播可收起可恢复"
+    },
+    {
+      "id": "U04",
+      "title": "学习计划",
+      "route_candidate": "/plan",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "日周月、任务列表、日历及排程",
+      "specific_states": "排程冲突、旧版本、未排期",
+      "blockers": [
+        "B02",
+        "B03",
+        "B04"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "calendar",
+      "heading": "把目标变成今天可做的事",
+      "items": [
+        "高数 · 极限专项",
+        "408 · 树与二叉树",
+        "英语 · 阅读精练"
+      ],
+      "action": "新建任务",
+      "tabs": [
+        "日/周/月",
+        "未排期",
+        "固定日程"
+      ],
+      "guard": "冲突预览不写正式排期；过期版本需重算",
+      "links": [
+        "U04a",
+        "U04b",
+        "U04c",
+        "U04d",
+        "U05"
+      ],
+      "layout_spec": "左8栅格周历/列表，右4栅格任务与约束详情",
+      "mobile": "按日纵向列表，日周月切换及详情独立"
+    },
+    {
+      "id": "U05",
+      "title": "学习目标",
+      "route_candidate": "/plan/goals",
+      "nav": "计划",
+      "domain": "profile/catalog",
+      "primary_action": "主目标、备选目标、阶段及节点",
+      "specific_states": "未知目标、官方更新待采纳",
+      "blockers": [
+        "B02",
+        "B03"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "detail",
+      "heading": "目标与阶段",
+      "items": [
+        "主目标 · 尚未设置",
+        "备选方案 · 2项模拟",
+        "当前阶段 · 基础"
+      ],
+      "action": "编辑学习目标",
+      "tabs": [
+        "考试节点",
+        "目标分数",
+        "科目"
+      ],
+      "guard": "官方节点和个人估计分别标注；不自动覆盖",
+      "links": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U25"
+      ],
+      "layout_spec": "主列8栅格内容及版本信息，侧栏4栅格证据和操作",
+      "mobile": "内容纵向，证据折叠，操作底部可达"
+    },
+    {
+      "id": "U06",
+      "title": "专注",
+      "route_candidate": "/focus",
+      "nav": "专注",
+      "domain": "focus",
+      "primary_action": "模式、主计时、任务绑定、环境音",
+      "specific_states": "断网、旧epoch、镜像、待裁决",
+      "blockers": [
+        "B04",
+        "B09"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "timer",
+      "heading": "专注于这一刻",
+      "items": [
+        "番茄钟",
+        "正计时",
+        "倒计时",
+        "微专注",
+        "模考",
+        "休息"
+      ],
+      "action": "开始模拟计时",
+      "tabs": [
+        "任务绑定",
+        "模式",
+        "环境音"
+      ],
+      "guard": "镜像设备不可主写；离线时长仅候选；禁止营销弹窗",
+      "links": [
+        "U06a",
+        "U07",
+        "U04"
+      ],
+      "layout_spec": "中央大数字96px和开始/暂停，左任务/模式，右环境与事实状态",
+      "mobile": "居中≥48px数字，底部计时控制固定；不遮导航"
+    },
+    {
+      "id": "U07",
+      "title": "专注历史",
+      "route_candidate": "/focus/history",
+      "nav": "专注",
+      "domain": "focus/analytics",
+      "primary_action": "事实时间轴、异常候选、修订及删除",
+      "specific_states": "本地待裁决、统计刷新",
+      "blockers": [
+        "B04",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "timeline",
+      "heading": "每一段学习都有出处",
+      "items": [
+        "09:00–09:45 · 已确认",
+        "10:00–10:25 · 待裁决",
+        "14:00–14:30 · 手工记录"
+      ],
+      "action": "查看事实详情",
+      "tabs": [
+        "有效",
+        "候选",
+        "手工",
+        "冲突"
+      ],
+      "guard": "统计水位显示，删除先预览影响",
+      "links": [
+        "U07a",
+        "U12",
+        "U06"
+      ],
+      "layout_spec": "左8栅格事件/记录，右4栅格证据及当前状态",
+      "mobile": "按日折叠，状态文字可读，详情独立"
+    },
+    {
+      "id": "U08",
+      "title": "复习",
+      "route_candidate": "/review",
+      "nav": "复习",
+      "domain": "review/exam/material",
+      "primary_action": "待复习、错题、模考、卡片、复刷",
+      "specific_states": "无到期、未知、未开放",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "hub",
+      "heading": "把遗忘变成掌握",
+      "items": [
+        "高数极限 · 到期",
+        "数据结构栈 · 到期",
+        "英语词汇 · 今日"
+      ],
+      "action": "开始正式复习",
+      "tabs": [
+        "错题本",
+        "套卷与复刷",
+        "挖空卡",
+        "资料"
+      ],
+      "guard": "未知不等于0；自由练习不推进周期",
+      "links": [
+        "U09",
+        "U11",
+        "U11a",
+        "U11b",
+        "U23",
+        "U24",
+        "U18"
+      ],
+      "layout_spec": "顶部主行动，主列队列，侧列功能捷径与规则说明",
+      "mobile": "今日待办优先，捷径两列"
+    },
+    {
+      "id": "U09",
+      "title": "错题本",
+      "route_candidate": "/review/mistakes",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "查找、分类、捕获错题、归档",
+      "specific_states": "扫描中、空、权限",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "list",
+      "heading": "错题不是失败，是下一次的证据",
+      "items": [
+        "高数 · 极限计算",
+        "408 · 栈的入出顺序",
+        "英语 · 长难句"
+      ],
+      "action": "捕获错题",
+      "tabs": [
+        "科目",
+        "掌握状态",
+        "来源",
+        "归档"
+      ],
+      "guard": "附件扫描中不显示正文；未核答案保留",
+      "links": [
+        "U09a",
+        "U10",
+        "U09b"
+      ],
+      "layout_spec": "搜索与筛选在顶，主列表8栅格，右侧详情预览",
+      "mobile": "列表变卡片，筛选可展开；不横向截断"
+    },
+    {
+      "id": "U10",
+      "title": "错题详情",
+      "route_candidate": "/review/mistakes/:id",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "题目、答案、作答、复习证据、AI草稿",
+      "specific_states": "无已核答案、版本冲突",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "reader",
+      "heading": "高数 · 极限计算",
+      "items": [
+        "题目版本 v1",
+        "我的作答",
+        "参考答案 · 未核",
+        "复习证据"
+      ],
+      "action": "编辑修订草稿",
+      "tabs": [
+        "题干",
+        "错因",
+        "解析",
+        "历史"
+      ],
+      "guard": "AI答案非官方；版本冲突保留草稿",
+      "links": [
+        "U09a",
+        "U11",
+        "U13",
+        "U14"
+      ],
+      "layout_spec": "左8栅格文档/题面，右4栅格版本、批注、解析；阅读工具栏",
+      "mobile": "正文全宽，证据面板切换，不遮正文"
+    },
+    {
+      "id": "U11",
+      "title": "正式复习",
+      "route_candidate": "/review/session",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "单实例作答与正式结算",
+      "specific_states": "离线候选、结算重复、旧版本",
+      "blockers": [
+        "B04",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "practice",
+      "heading": "正式复习 · 第1题",
+      "items": [
+        "求 lim(x→0) sin(x)/x",
+        "我的答案",
+        "自评掌握程度"
+      ],
+      "action": "揭示参考答案",
+      "tabs": [
+        "待作答",
+        "显示答案",
+        "结算"
+      ],
+      "guard": "同一 occurrence 唯一结算；旧版本不可推进",
+      "links": [
+        "U08",
+        "U11b",
+        "U11a"
+      ],
+      "layout_spec": "中央阅读列760px，底部答案/自评，旁侧题目进度",
+      "mobile": "单题一屏，默认隐藏答案，底部自评"
+    },
+    {
+      "id": "U12",
+      "title": "学习分析",
+      "route_candidate": "/analytics",
+      "nav": "今日",
+      "domain": "analytics",
+      "primary_action": "统一时长趋势、热力、目标与事实下钻",
+      "specific_states": "零、未知、部分、水位",
+      "blockers": [
+        "B02",
+        "B05"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "analytics",
+      "heading": "从真实学习事实看趋势",
+      "items": [
+        "有效学习时长",
+        "原义务兑现率",
+        "到期复习结算"
+      ],
+      "action": "查看指标明细",
+      "tabs": [
+        "近7日",
+        "近30日",
+        "科目",
+        "热力/表格"
+      ],
+      "guard": "零与未知分离，展示水位及分母",
+      "links": [
+        "U07",
+        "U12a",
+        "U04"
+      ],
+      "layout_spec": "顶部周期筛选，3指标卡，趋势/热力及表格替代",
+      "mobile": "纵向图表，表格替代可达"
+    },
+    {
+      "id": "U13",
+      "title": "研时AI",
+      "route_candidate": "/ai",
+      "nav": "AI",
+      "domain": "ai",
+      "primary_action": "历史、独立对话、上下文、报价、流及草稿",
+      "specific_states": "余额不足、外发拒绝、断线、结果未知",
+      "blockers": [
+        "B06",
+        "B07",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "chat",
+      "heading": "研时 AI · 学习助手",
+      "items": [
+        "根据今天任务整理学习建议",
+        "上下文：本人今日任务（未授权外发）",
+        "本地模式"
+      ],
+      "action": "模拟报价",
+      "tabs": [
+        "本地优先",
+        "自动",
+        "指定模型"
+      ],
+      "guard": "未报价不运行；拒绝外发不切外部；流中断非完成",
+      "links": [
+        "U14",
+        "U13a",
+        "U13b",
+        "U20"
+      ],
+      "layout_spec": "左历史248px，中对话阅读列，右上下文折叠；底部输入",
+      "mobile": "历史及上下文抽屉，输入随键盘；报价可达"
+    },
+    {
+      "id": "U14",
+      "title": "AI草稿确认",
+      "route_candidate": "dialog:ai-proposal",
+      "nav": "AI",
+      "domain": "ai",
+      "primary_action": "最终差异、影响、确认、逐组回执",
+      "specific_states": "过期、冲突、部分完成、未知",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "diff",
+      "heading": "确认 AI 操作草稿",
+      "items": [
+        "原任务：高数专项 18:00",
+        "拟调整：高数专项 19:00",
+        "影响：当天计划时间"
+      ],
+      "action": "确认模拟草稿",
+      "tabs": [
+        "旧值",
+        "新值",
+        "版本",
+        "影响"
+      ],
+      "guard": "过期/冲突拒绝，确认与逐组成功独立",
+      "links": [
+        "U04a",
+        "U13",
+        "U13b"
+      ],
+      "layout_spec": "双栏旧值/新值及影响，下方证据与独立确认",
+      "mobile": "旧新上下堆叠；确认按钮显示影响与版本"
+    },
+    {
+      "id": "U15",
+      "title": "共学发现",
+      "route_candidate": "/community/rooms",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "搜索、我的房间、申请及创建",
+      "specific_states": "私密、容量、待审核",
+      "blockers": [
+        "B03",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "cards",
+      "heading": "找到适合自己的共学空间",
+      "items": [
+        "清晨自习室 · 公开",
+        "数学攻坚小组 · 需申请",
+        "安静共学 · 已加入"
+      ],
+      "action": "申请加入",
+      "tabs": [
+        "我的房间",
+        "公开发现",
+        "加入码"
+      ],
+      "guard": "容量与隐私限制；申请非正式成员",
+      "links": [
+        "U16",
+        "U15a",
+        "U16a"
+      ],
+      "layout_spec": "三列功能卡，顶部搜索及分类；每项唯一动作",
+      "mobile": "单列或两列卡，状态及行动明确"
+    },
+    {
+      "id": "U16",
+      "title": "共学房间",
+      "route_candidate": "/community/rooms/:id",
+      "nav": "共学",
+      "domain": "social/focus",
+      "primary_action": "成员状态、目标、留言、共享、排行",
+      "specific_states": "隐私中、待确认、退出位置、失权",
+      "blockers": [
+        "B05",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "room",
+      "heading": "安静共学 · 房间",
+      "items": [
+        "成员A · 在线",
+        "成员B · 隐私中",
+        "成员C · 待确认"
+      ],
+      "action": "进入共学位置",
+      "tabs": [
+        "成员",
+        "目标",
+        "留言",
+        "排行"
+      ],
+      "guard": "退出位置不结束计时；在线不等于学习",
+      "links": [
+        "U16a",
+        "U16b",
+        "U17a",
+        "U06"
+      ],
+      "layout_spec": "主列成员状态/共享，右目标/留言/排行；独立位置操作",
+      "mobile": "成员、目标、留言分区；跨页专注保留"
+    },
+    {
+      "id": "U17",
+      "title": "学习动态",
+      "route_candidate": "/community/feed",
+      "nav": "共学",
+      "domain": "content/social",
+      "primary_action": "学习分享、评论、举报、受控发布",
+      "specific_states": "审核待定、下架、私密",
+      "blockers": [
+        "B03",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "feed",
+      "heading": "学习动态",
+      "items": [
+        "今天完成了高数专项",
+        "分享一条复习心得",
+        "我的学习周报（仅授权摘要）"
+      ],
+      "action": "发布模拟动态",
+      "tabs": [
+        "关注",
+        "学习分享",
+        "我的发布"
+      ],
+      "guard": "待审核不当已发布；不显示私密原文",
+      "links": [
+        "U17a",
+        "U15a",
+        "U21"
+      ],
+      "layout_spec": "主列授权动态、发布框，右发布规则及入口",
+      "mobile": "单列动态，评论/举报独立"
+    },
+    {
+      "id": "U18",
+      "title": "资料",
+      "route_candidate": "/resources",
+      "nav": "复习",
+      "domain": "material/content",
+      "primary_action": "本人资料、公共授权目录、收藏、版本",
+      "specific_states": "扫描中、撤权、容量超额",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "library",
+      "heading": "有序管理自己的学习资料",
+      "items": [
+        "高数笔记.pdf · 已扫描",
+        "408习题.md · 私人",
+        "英语阅读资料 · 待扫描"
+      ],
+      "action": "上传资料",
+      "tabs": [
+        "本人资料",
+        "公开目录",
+        "收藏",
+        "版本"
+      ],
+      "guard": "申报不等于扫描；超额保留已存文件可读",
+      "links": [
+        "U18a",
+        "U18b",
+        "U09a"
+      ],
+      "layout_spec": "上方筛选，主区文档列表，侧区版本与容量",
+      "mobile": "列表优先，阅读与上传各自页面"
+    },
+    {
+      "id": "U19",
+      "title": "会员中心",
+      "route_candidate": "/membership",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "18组权益、周期、价格、已付保护",
+      "specific_states": "未就绪不售、到期、已购保留",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "pricing",
+      "heading": "选择适合自己的学习权益",
+      "items": [
+        "免费基础",
+        "基础会员 · 本地AI月额",
+        "独立Token包"
+      ],
+      "action": "预览购买报价",
+      "tabs": [
+        "月/季/年",
+        "权益对照",
+        "当前期限"
+      ],
+      "guard": "具体价格未核；未就绪能力不销售",
+      "links": [
+        "U19a",
+        "U20",
+        "U20a"
+      ],
+      "layout_spec": "免费/基础/独立Token三列，权益明细对照，条款与报价",
+      "mobile": "套餐纵向对比，不能遮条款或默认续费"
+    },
+    {
+      "id": "U20",
+      "title": "Token钱包",
+      "route_candidate": "/wallet",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "范围额度、预占、消耗、到期、订单",
+      "specific_states": "外部可用不足、计量未知、退款冻结",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "wallet",
+      "heading": "按用途管理 Token",
+      "items": [
+        "本地专用 · 1000模拟",
+        "通用 · 300模拟",
+        "预占 · 100模拟"
+      ],
+      "action": "查看用量收据",
+      "tabs": [
+        "可用",
+        "预占",
+        "到期",
+        "账本"
+      ],
+      "guard": "总余额不等于外部可花；未知不假扣费",
+      "links": [
+        "U13b",
+        "U20a",
+        "U20b",
+        "U19"
+      ],
+      "layout_spec": "顶部用途余额，左分桶与流水，右范围与到期说明",
+      "mobile": "按范围分组，金额及状态不截断"
+    },
+    {
+      "id": "U21",
+      "title": "消息",
+      "route_candidate": "/messages",
+      "nav": "全局",
+      "domain": "notification/social",
+      "primary_action": "分类、未读、业务深链及送达状态",
+      "specific_states": "勿扰、失权、送达未知",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "timeline",
+      "heading": "消息与提醒",
+      "items": [
+        "复习提醒 · 未读",
+        "计划调整回执",
+        "房间申请 · 待审核"
+      ],
+      "action": "标记模拟已读",
+      "tabs": [
+        "学习",
+        "系统",
+        "共学",
+        "商业"
+      ],
+      "guard": "业务深链失权不泄漏内容；送达未知",
+      "links": [
+        "U11",
+        "U04",
+        "U15",
+        "U22d"
+      ],
+      "layout_spec": "左8栅格事件/记录，右4栅格证据及当前状态",
+      "mobile": "按日折叠，状态文字可读，详情独立"
+    },
+    {
+      "id": "U22",
+      "title": "设置",
+      "route_candidate": "/settings",
+      "nav": "个人",
+      "domain": "profile/identity",
+      "primary_action": "账户、安全、偏好、隐私、数据、搜索",
+      "specific_states": "继承值、同步冲突、撤权",
+      "blockers": [
+        "B01",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "settings",
+      "heading": "设置与隐私",
+      "items": [
+        "账户与安全",
+        "学习偏好",
+        "隐私及通知",
+        "数据管理"
+      ],
+      "action": "搜索设置",
+      "tabs": [
+        "个人工作台",
+        "登录方式",
+        "偏好",
+        "数据权利"
+      ],
+      "guard": "继承与显式值独立；撤权即时",
+      "links": [
+        "U22a",
+        "U22b",
+        "U01b",
+        "U22c",
+        "U22d"
+      ],
+      "layout_spec": "左分类，右分组设置及独立保存；敏感操作另确认",
+      "mobile": "分组列表，设置搜索及返回；不做大表单"
+    },
+    {
+      "id": "U23",
+      "title": "套卷与复刷",
+      "route_candidate": "/review/papers",
+      "nav": "复习",
+      "domain": "exam",
+      "primary_action": "固定试卷版本、尝试、录分、比较",
+      "specific_states": "严格资格、未知分数、晚到候选",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "list",
+      "heading": "套卷与复刷",
+      "items": [
+        "数学一模拟卷 · v1",
+        "英语阅读模拟卷 · v2",
+        "408套卷 · 记录型"
+      ],
+      "action": "新建试卷草稿",
+      "tabs": [
+        "严格模考",
+        "自由复刷",
+        "录分",
+        "比较"
+      ],
+      "guard": "版权与版本待核；成绩未知不补0",
+      "links": [
+        "U23a",
+        "U23b",
+        "U23c"
+      ],
+      "layout_spec": "搜索与筛选在顶，主列表8栅格，右侧详情预览",
+      "mobile": "列表变卡片，筛选可展开；不横向截断"
+    },
+    {
+      "id": "U24",
+      "title": "挖空卡片",
+      "route_candidate": "/review/cloze",
+      "nav": "复习",
+      "domain": "material/review",
+      "primary_action": "卡组、编辑、多空作答",
+      "specific_states": "无答案泄露、旧版本",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "cards",
+      "heading": "记住关键知识",
+      "items": [
+        "高数公式 · 12张",
+        "数据结构 · 8张",
+        "英语词汇 · 15张"
+      ],
+      "action": "新建挖空卡",
+      "tabs": [
+        "卡组",
+        "到期",
+        "自由练习"
+      ],
+      "guard": "默认遮答案；多空独立、禁止重复空位",
+      "links": [
+        "U24a",
+        "U11",
+        "U11a"
+      ],
+      "layout_spec": "三列功能卡，顶部搜索及分类；每项唯一动作",
+      "mobile": "单列或两列卡，状态及行动明确"
+    },
+    {
+      "id": "U25",
+      "title": "复试调剂",
+      "route_candidate": "/admission",
+      "nav": "计划",
+      "domain": "exam/catalog",
+      "primary_action": "复试任务、公式依据、调剂候选",
+      "specific_states": "未知公式、不代办、无录取承诺",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "hub",
+      "heading": "复试与调剂准备",
+      "items": [
+        "复试材料清单",
+        "院校规则 · 未核",
+        "调剂候选 · 自定义"
+      ],
+      "action": "添加准备任务",
+      "tabs": [
+        "复试任务",
+        "规则计算",
+        "备选院校"
+      ],
+      "guard": "未知公式不推断；不保证录取、不代办",
+      "links": [
+        "U25a",
+        "U05a",
+        "U04"
+      ],
+      "layout_spec": "顶部主行动，主列队列，侧列功能捷径与规则说明",
+      "mobile": "今日待办优先，捷径两列"
+    },
+    {
+      "id": "U26",
+      "title": "梦校与激励",
+      "route_candidate": "/motivation",
+      "nav": "个人",
+      "domain": "profile/habit/incentive",
+      "primary_action": "愿景、节点、习惯、星光及私人奖励",
+      "specific_states": "未知日期、请假非时长、奖励冲正",
+      "blockers": [
+        "B03",
+        "B05"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "hub",
+      "heading": "向梦想迈进一步",
+      "items": [
+        "梦校愿景板 · 私人",
+        "今日习惯",
+        "星光 · 非Token"
+      ],
+      "action": "查看愿景板",
+      "tabs": [
+        "愿景",
+        "节点",
+        "习惯",
+        "奖励"
+      ],
+      "guard": "未知日期不倒计时；奖励冲正不扣Token",
+      "links": [
+        "U26a",
+        "U26b",
+        "U05"
+      ],
+      "layout_spec": "顶部主行动，主列队列，侧列功能捷径与规则说明",
+      "mobile": "今日待办优先，捷径两列"
+    },
+    {
+      "id": "U01a",
+      "title": "账户恢复",
+      "route_candidate": "/auth/recovery",
+      "nav": "认证",
+      "domain": "identity",
+      "primary_action": "证明、本人设密、恢复结果",
+      "specific_states": "无可信渠道关闭、旧会话撤销",
+      "blockers": [
+        "B01"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "wizard",
+      "heading": "恢复账户",
+      "items": [
+        "输入已验证渠道",
+        "核验本人证明",
+        "本人设置新密码",
+        "查看撤销回执"
+      ],
+      "action": "模拟恢复预览",
+      "tabs": [
+        "可信渠道",
+        "安全提示",
+        "旧会话"
+      ],
+      "guard": "无可信渠道不可虚构恢复；Owner不设置密码",
+      "links": [
+        "U01",
+        "U01b"
+      ],
+      "layout_spec": "左160px步骤，中央640px内容，右240px影响说明；底部上一步/下一步",
+      "mobile": "单步一屏，底部操作不遮键盘"
+    },
+    {
+      "id": "U01b",
+      "title": "登录方式与安全",
+      "route_candidate": "/settings/security",
+      "nav": "个人",
+      "domain": "identity",
+      "primary_action": "绑定换绑、会话、设备",
+      "specific_states": "最后登录方式保护、当前权限",
+      "blockers": [
+        "B01"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "settings",
+      "heading": "账户安全与登录方式",
+      "items": [
+        "邮箱 · 已绑定（模拟）",
+        "手机 · 未绑定",
+        "当前设备 · 本机"
+      ],
+      "action": "模拟绑定预览",
+      "tabs": [
+        "登录方式",
+        "当前会话",
+        "其他设备"
+      ],
+      "guard": "最后一种可信方式禁止解绑；失窃撤销旧会话",
+      "links": [
+        "U22",
+        "U01a"
+      ],
+      "layout_spec": "左分类，右分组设置及独立保存；敏感操作另确认",
+      "mobile": "分组列表，设置搜索及返回；不做大表单"
+    },
+    {
+      "id": "U02a",
+      "title": "游客数据导入",
+      "route_candidate": "/onboarding/import",
+      "nav": "认证",
+      "domain": "profile/operations",
+      "primary_action": "本地数据预览、选择与确认",
+      "specific_states": "重复导入、来源、部分失败",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "diff",
+      "heading": "导入游客学习数据",
+      "items": [
+        "本地任务 · 3条",
+        "本地计时 · 2条候选",
+        "正式档案 · 尚未选择"
+      ],
+      "action": "预览导入",
+      "tabs": [
+        "选择项",
+        "来源",
+        "重复检查"
+      ],
+      "guard": "不自动导入；候选计时不变正式事实",
+      "links": [
+        "U02",
+        "U03",
+        "U07"
+      ],
+      "layout_spec": "双栏旧值/新值及影响，下方证据与独立确认",
+      "mobile": "旧新上下堆叠；确认按钮显示影响与版本"
+    },
+    {
+      "id": "U03a",
+      "title": "首页个性化",
+      "route_candidate": "/today/customize",
+      "nav": "今日",
+      "domain": "profile/operations",
+      "primary_action": "非核心槽位、快捷入口、主题",
+      "specific_states": "保护校园轮播、AI、计时",
+      "blockers": [
+        "B10"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "settings",
+      "heading": "让首页符合你的习惯",
+      "items": [
+        "校园轮播 · 保护组件",
+        "研时AI · 独立必达",
+        "今日任务与计时 · 保护"
+      ],
+      "action": "保存模拟布局",
+      "tabs": [
+        "主题",
+        "快捷入口",
+        "非核心模块顺序"
+      ],
+      "guard": "不得永久删除轮播或隐藏必达AI；可恢复默认",
+      "links": [
+        "U03",
+        "U22d"
+      ],
+      "layout_spec": "左分类，右分组设置及独立保存；敏感操作另确认",
+      "mobile": "分组列表，设置搜索及返回；不做大表单"
+    },
+    {
+      "id": "U04a",
+      "title": "任务详情",
+      "route_candidate": "/plan/tasks/:id",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "原义务、排期、状态、历史",
+      "specific_states": "归档、任务完成不造时长",
+      "blockers": [
+        "B02",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "detail",
+      "heading": "任务 · 高数专项训练",
+      "items": [
+        "原义务 · 1项",
+        "排期 · 今日 18:00",
+        "状态 · 待完成",
+        "历史 · v1"
+      ],
+      "action": "编辑任务草稿",
+      "tabs": [
+        "原计划",
+        "当前排期",
+        "完成证据",
+        "历史"
+      ],
+      "guard": "完成不造时长；归档独立；CAS冲突",
+      "links": [
+        "U04",
+        "U04d",
+        "U06"
+      ],
+      "layout_spec": "主列8栅格内容及版本信息，侧栏4栅格证据和操作",
+      "mobile": "内容纵向，证据折叠，操作底部可达"
+    },
+    {
+      "id": "U04b",
+      "title": "排程预览",
+      "route_candidate": "/plan/schedule",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "固定日程、弹性预算、结转、冲突差异",
+      "specific_states": "未确认不写入、旧版本",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "diff",
+      "heading": "排程方案对比",
+      "items": [
+        "固定课程 · 08:00–12:00",
+        "弹性学习预算 · 180分钟",
+        "建议调整 · 18:00→19:00"
+      ],
+      "action": "确认模拟排程",
+      "tabs": [
+        "原方案",
+        "新方案",
+        "冲突",
+        "预算"
+      ],
+      "guard": "无确认不写；固定时间不可静默覆盖",
+      "links": [
+        "U04",
+        "U04a",
+        "U14"
+      ],
+      "layout_spec": "双栏旧值/新值及影响，下方证据与独立确认",
+      "mobile": "旧新上下堆叠；确认按钮显示影响与版本"
+    },
+    {
+      "id": "U04c",
+      "title": "重复任务与模板",
+      "route_candidate": "/plan/templates",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "日期规则、例外、模板采纳",
+      "specific_states": "历史保护、重复发生键",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "wizard",
+      "heading": "重复任务与模板",
+      "items": [
+        "日期型重复",
+        "每周一三五",
+        "例外日期",
+        "模板采纳预览"
+      ],
+      "action": "保存模拟规则",
+      "tabs": [
+        "稳定发生键",
+        "历史版本",
+        "例外"
+      ],
+      "guard": "不重复生成历史；规则修改仅未来合法范围",
+      "links": [
+        "U04",
+        "U04b"
+      ],
+      "layout_spec": "左160px步骤，中央640px内容，右240px影响说明；底部上一步/下一步",
+      "mobile": "单步一屏，底部操作不遮键盘"
+    },
+    {
+      "id": "U04d",
+      "title": "任务拆分",
+      "route_candidate": "dialog:task-split",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "剩余义务、叶节点预览",
+      "specific_states": "原承诺不复制、过期",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "diff",
+      "heading": "拆分剩余学习义务",
+      "items": [
+        "原义务 · 1",
+        "已完成子项 · 极限",
+        "剩余 · 导数、积分"
+      ],
+      "action": "确认模拟拆分",
+      "tabs": [
+        "原义务",
+        "叶节点",
+        "完成证据"
+      ],
+      "guard": "原分母仍为1；不复制证据",
+      "links": [
+        "U04a",
+        "U04",
+        "U12"
+      ],
+      "layout_spec": "双栏旧值/新值及影响，下方证据与独立确认",
+      "mobile": "旧新上下堆叠；确认按钮显示影响与版本"
+    },
+    {
+      "id": "U05a",
+      "title": "院校目录",
+      "route_candidate": "/plan/catalog",
+      "nav": "计划",
+      "domain": "catalog",
+      "primary_action": "院校年度、方向、方式及考试单元",
+      "specific_states": "来源未知、版本",
+      "blockers": [
+        "B03"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "list",
+      "heading": "招生目录",
+      "items": [
+        "院校 A · 模拟目录",
+        "院校 B · 模拟目录",
+        "院校 C · 来源待核"
+      ],
+      "action": "查看院校详情",
+      "tabs": [
+        "年份",
+        "地区",
+        "专业",
+        "考试科目"
+      ],
+      "guard": "所有示例为虚构条目；真实证据缺失标未知",
+      "links": [
+        "U05b",
+        "U05c",
+        "U05"
+      ],
+      "layout_spec": "搜索与筛选在顶，主列表8栅格，右侧详情预览",
+      "mobile": "列表变卡片，筛选可展开；不横向截断"
+    },
+    {
+      "id": "U05b",
+      "title": "院校详情与比较",
+      "route_candidate": "/plan/catalog/compare",
+      "nav": "计划",
+      "domain": "catalog",
+      "primary_action": "证据、差异、备选目标采纳",
+      "specific_states": "不自动覆盖档案",
+      "blockers": [
+        "B03"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "detail",
+      "heading": "院校详情与对比",
+      "items": [
+        "院校 A · 招生版本 v1",
+        "院校 B · 招生版本 v2",
+        "考试科目 · 来源待核"
+      ],
+      "action": "预览采纳目标",
+      "tabs": [
+        "年度",
+        "考试单元",
+        "证据",
+        "差异"
+      ],
+      "guard": "采纳须确认，不覆盖现有目标",
+      "links": [
+        "U05",
+        "U05a",
+        "U05c"
+      ],
+      "layout_spec": "主列8栅格内容及版本信息，侧栏4栅格证据和操作",
+      "mobile": "内容纵向，证据折叠，操作底部可达"
+    },
+    {
+      "id": "U05c",
+      "title": "收藏及更新",
+      "route_candidate": "/plan/catalog/watch",
+      "nav": "计划",
+      "domain": "catalog",
+      "primary_action": "收藏、更新订阅、版本通知",
+      "specific_states": "撤订、旧版本",
+      "blockers": [
+        "B03"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "list",
+      "heading": "收藏与招生更新",
+      "items": [
+        "院校 A · 已收藏",
+        "院校 B · 订阅更新",
+        "年度变化 · 待核"
+      ],
+      "action": "管理更新订阅",
+      "tabs": [
+        "收藏",
+        "订阅",
+        "更新记录"
+      ],
+      "guard": "撤订停止后续通知，旧证据保留",
+      "links": [
+        "U05a",
+        "U05b",
+        "U21"
+      ],
+      "layout_spec": "搜索与筛选在顶，主列表8栅格，右侧详情预览",
+      "mobile": "列表变卡片，筛选可展开；不横向截断"
+    },
+    {
+      "id": "U06a",
+      "title": "专注模式与声音",
+      "route_candidate": "/focus/presets",
+      "nav": "专注",
+      "domain": "focus/profile",
+      "primary_action": "计时预设、环境音、背景",
+      "specific_states": "运行规则锁定、静音",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "settings",
+      "heading": "选择专注环境",
+      "items": [
+        "番茄钟 · 25分钟示例",
+        "环境音 · 关闭",
+        "背景 · 纯色"
+      ],
+      "action": "保存模拟预设",
+      "tabs": [
+        "模式",
+        "声音",
+        "背景",
+        "无障碍"
+      ],
+      "guard": "运行中规则锁定；静音与减少动效优先",
+      "links": [
+        "U06",
+        "U22d"
+      ],
+      "layout_spec": "左分类，右分组设置及独立保存；敏感操作另确认",
+      "mobile": "分组列表，设置搜索及返回；不做大表单"
+    },
+    {
+      "id": "U07a",
+      "title": "事实冲突裁决",
+      "route_candidate": "/focus/conflicts",
+      "nav": "专注",
+      "domain": "focus",
+      "primary_action": "原事实、候选、有效区间",
+      "specific_states": "待裁决、拒绝、不得竞争升级",
+      "blockers": [
+        "B04",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "diff",
+      "heading": "专注事实冲突裁决",
+      "items": [
+        "有效事实 · 09:00–09:45",
+        "本地候选 · 09:30–10:00",
+        "重叠 · 15分钟"
+      ],
+      "action": "提交模拟裁决",
+      "tabs": [
+        "原事实",
+        "候选",
+        "重叠",
+        "来源"
+      ],
+      "guard": "拒绝重复区间；非严格候选不升级竞争资格",
+      "links": [
+        "U07",
+        "U12"
+      ],
+      "layout_spec": "双栏旧值/新值及影响，下方证据与独立确认",
+      "mobile": "旧新上下堆叠；确认按钮显示影响与版本"
+    },
+    {
+      "id": "U09a",
+      "title": "捕获错题",
+      "route_candidate": "/review/mistakes/new",
+      "nav": "复习",
+      "domain": "review/attachment",
+      "primary_action": "文字、图片、错因、答案来源",
+      "specific_states": "未核答案、附件扫描",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "editor",
+      "heading": "记录一道错题",
+      "items": [
+        "题干",
+        "我的作答",
+        "错因",
+        "参考答案来源"
+      ],
+      "action": "保存错题草稿",
+      "tabs": [
+        "文字",
+        "图片",
+        "来源",
+        "科目"
+      ],
+      "guard": "允许未知答案；附件待扫描不可读取",
+      "links": [
+        "U09",
+        "U10",
+        "U18b"
+      ],
+      "layout_spec": "左主编辑区，右版本/证据/影响；保存草稿不等于提交",
+      "mobile": "字段分组，保存与确认明确区分"
+    },
+    {
+      "id": "U09b",
+      "title": "错题归档",
+      "route_candidate": "/review/mistakes/archive",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "归档、恢复及数据权利",
+      "specific_states": "墓碑拒绝恢复、历史保留",
+      "blockers": [
+        "B03"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "list",
+      "heading": "错题归档",
+      "items": [
+        "极限例题 · 已归档",
+        "栈练习 · 已归档",
+        "历史复习 · 保留"
+      ],
+      "action": "预览恢复",
+      "tabs": [
+        "归档",
+        "恢复",
+        "删除影响"
+      ],
+      "guard": "已删除墓碑禁止恢复；历史证据独立",
+      "links": [
+        "U09",
+        "U10",
+        "U22c"
+      ],
+      "layout_spec": "搜索与筛选在顶，主列表8栅格，右侧详情预览",
+      "mobile": "列表变卡片，筛选可展开；不横向截断"
+    },
+    {
+      "id": "U11a",
+      "title": "自由练习",
+      "route_candidate": "/review/practice",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "独立练习、答案与自评",
+      "specific_states": "不推进正式周期",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "practice",
+      "heading": "自由练习",
+      "items": [
+        "求 lim(x→0) sin(x)/x",
+        "独立作答",
+        "自评"
+      ],
+      "action": "揭示参考答案",
+      "tabs": [
+        "自由练习",
+        "历史",
+        "自评"
+      ],
+      "guard": "不推进正式复习，不冒充正式结算",
+      "links": [
+        "U11",
+        "U11b",
+        "U08"
+      ],
+      "layout_spec": "中央阅读列760px，底部答案/自评，旁侧题目进度",
+      "mobile": "单题一屏，默认隐藏答案，底部自评"
+    },
+    {
+      "id": "U11b",
+      "title": "复习计划及历史",
+      "route_candidate": "/review/history",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "暂停恢复、计划预览、结算历史",
+      "specific_states": "预览不结算、固定版本",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "calendar",
+      "heading": "复习计划与历史",
+      "items": [
+        "今日到期 · 极限",
+        "明日到期 · 栈",
+        "历史已结算 · 导数"
+      ],
+      "action": "预览调度",
+      "tabs": [
+        "暂停",
+        "恢复",
+        "预览",
+        "历史"
+      ],
+      "guard": "预览不结算；暂停不吞历史",
+      "links": [
+        "U11",
+        "U11a",
+        "U08"
+      ],
+      "layout_spec": "左8栅格周历/列表，右4栅格任务与约束详情",
+      "mobile": "按日纵向列表，日周月切换及详情独立"
+    },
+    {
+      "id": "U12a",
+      "title": "报告与复盘",
+      "route_candidate": "/analytics/reports",
+      "nav": "今日",
+      "domain": "analytics",
+      "primary_action": "私人报告、手工反思、AI草稿",
+      "specific_states": "水位、分享、导出免费",
+      "blockers": [
+        "B03",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "editor",
+      "heading": "私人学习报告与复盘",
+      "items": [
+        "本周事实摘要",
+        "我的反思",
+        "下周行动"
+      ],
+      "action": "保存反思草稿",
+      "tabs": [
+        "数据水位",
+        "手工",
+        "AI草稿",
+        "导出"
+      ],
+      "guard": "原报告版本保留；导出数据免费",
+      "links": [
+        "U12",
+        "U13",
+        "U14",
+        "U22c"
+      ],
+      "layout_spec": "左主编辑区，右版本/证据/影响；保存草稿不等于提交",
+      "mobile": "字段分组，保存与确认明确区分"
+    },
+    {
+      "id": "U13a",
+      "title": "AI设置与记忆",
+      "route_candidate": "/ai/settings",
+      "nav": "AI",
+      "domain": "ai",
+      "primary_action": "模型资格、记忆、外发授权、用量",
+      "specific_states": "撤权、模型关闭",
+      "blockers": [
+        "B06",
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "settings",
+      "heading": "AI设置与记忆",
+      "items": [
+        "本地模式",
+        "记忆保存 · 独立同意",
+        "外发授权 · 默认关闭"
+      ],
+      "action": "保存模拟偏好",
+      "tabs": [
+        "模型",
+        "记忆",
+        "外发",
+        "权限"
+      ],
+      "guard": "保存记忆非外发同意；撤权即时",
+      "links": [
+        "U13",
+        "U13b",
+        "U20"
+      ],
+      "layout_spec": "左分类，右分组设置及独立保存；敏感操作另确认",
+      "mobile": "分组列表，设置搜索及返回；不做大表单"
+    },
+    {
+      "id": "U13b",
+      "title": "AI用量与收据",
+      "route_candidate": "/ai/receipts",
+      "nav": "AI",
+      "domain": "ai/commerce",
+      "primary_action": "真实交付、结算与释放",
+      "specific_states": "未知、部分交付、重放不扣费",
+      "blockers": [
+        "B06",
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "timeline",
+      "heading": "AI用量与收据",
+      "items": [
+        "Run A · 已交付/已结算",
+        "Run B · 部分交付",
+        "Run C · 用量未知"
+      ],
+      "action": "查看模拟收据",
+      "tabs": [
+        "原始量",
+        "本地量",
+        "研时Token",
+        "实际成本"
+      ],
+      "guard": "重连不二次扣费；未知不按上限扣",
+      "links": [
+        "U13",
+        "U20",
+        "U14"
+      ],
+      "layout_spec": "左8栅格事件/记录，右4栅格证据及当前状态",
+      "mobile": "按日折叠，状态文字可读，详情独立"
+    },
+    {
+      "id": "U15a",
+      "title": "好友与搭子",
+      "route_candidate": "/community/friends",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "好友请求、拉黑、自愿匹配",
+      "specific_states": "默认陌生私信关闭",
+      "blockers": [
+        "B03",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "cards",
+      "heading": "好友与学习搭子",
+      "items": [
+        "同学 A · 好友",
+        "同学 B · 申请待定",
+        "匹配 · 默认未开启"
+      ],
+      "action": "发送模拟好友请求",
+      "tabs": [
+        "好友",
+        "申请",
+        "匹配",
+        "黑名单"
+      ],
+      "guard": "陌生私信默认关；匹配需主动同意",
+      "links": [
+        "U17a",
+        "U15",
+        "U22b"
+      ],
+      "layout_spec": "三列功能卡，顶部搜索及分类；每项唯一动作",
+      "mobile": "单列或两列卡，状态及行动明确"
+    },
+    {
+      "id": "U16a",
+      "title": "房间管理",
+      "route_candidate": "/community/rooms/:id/manage",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "准入、转让、解散、成员权限",
+      "specific_states": "无权、房间状态与位置独立",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "settings",
+      "heading": "共学房间管理",
+      "items": [
+        "申请队列 · 待审核",
+        "成员角色",
+        "房间准入规则"
+      ],
+      "action": "预览管理变更",
+      "tabs": [
+        "审核",
+        "转让",
+        "解散",
+        "权限"
+      ],
+      "guard": "不是房主不出现高危动作；解散前显示影响",
+      "links": [
+        "U16",
+        "U15"
+      ],
+      "layout_spec": "左分类，右分组设置及独立保存；敏感操作另确认",
+      "mobile": "分组列表，设置搜索及返回；不做大表单"
+    },
+    {
+      "id": "U16b",
+      "title": "共学媒体授权",
+      "route_candidate": "dialog:room-media",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "语音视频屏幕独立同意",
+      "specific_states": "未就绪默认关闭",
+      "blockers": [
+        "B03",
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "settings",
+      "heading": "语音与视频授权",
+      "items": [
+        "麦克风 · 未授权",
+        "摄像头 · 未授权",
+        "屏幕共享 · 未授权"
+      ],
+      "action": "预览独立授权",
+      "tabs": [
+        "语音",
+        "视频",
+        "屏幕",
+        "设备"
+      ],
+      "guard": "未就绪保持关闭，不调用设备或浏览器权限",
+      "links": [
+        "U16",
+        "U22d"
+      ],
+      "layout_spec": "左分类，右分组设置及独立保存；敏感操作另确认",
+      "mobile": "分组列表，设置搜索及返回；不做大表单"
+    },
+    {
+      "id": "U17a",
+      "title": "私信",
+      "route_candidate": "/community/messages",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "已授权会话、已读、举报",
+      "specific_states": "拉黑、陌生限制",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "chat",
+      "heading": "学习私信",
+      "items": [
+        "同学 A",
+        "对话已授权（模拟）",
+        "今天一起复习吗？"
+      ],
+      "action": "发送模拟消息",
+      "tabs": [
+        "会话",
+        "已读",
+        "举报",
+        "拉黑"
+      ],
+      "guard": "失权停止发送和读取；非好友默认禁止",
+      "links": [
+        "U15a",
+        "U21",
+        "U17"
+      ],
+      "layout_spec": "左历史248px，中对话阅读列，右上下文折叠；底部输入",
+      "mobile": "历史及上下文抽屉，输入随键盘；报价可达"
+    },
+    {
+      "id": "U18a",
+      "title": "资料详情及阅读",
+      "route_candidate": "/resources/:id/read",
+      "nav": "复习",
+      "domain": "material/attachment",
+      "primary_action": "固定源/提取版本、页码、选区、批注",
+      "specific_states": "提取变更、撤权、无自动迁移",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "reader",
+      "heading": "高数笔记 · PDF阅读",
+      "items": [
+        "源文件 v1",
+        "文本提取 v2",
+        "第一页 · 合成文本"
+      ],
+      "action": "预览选区引用",
+      "tabs": [
+        "页码",
+        "文本区间",
+        "矩形",
+        "批注"
+      ],
+      "guard": "绑定源与提取；撤权停止读取；旧定位不迁移",
+      "links": [
+        "U18",
+        "U13",
+        "U18b"
+      ],
+      "layout_spec": "左8栅格文档/题面，右4栅格版本、批注、解析；阅读工具栏",
+      "mobile": "正文全宽，证据面板切换，不遮正文"
+    },
+    {
+      "id": "U18b",
+      "title": "资料上传",
+      "route_candidate": "/resources/new",
+      "nav": "复习",
+      "domain": "material/attachment",
+      "primary_action": "上传、扫描、实际摘要、关联任务",
+      "specific_states": "申报与实际不混用",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "editor",
+      "heading": "上传学习资料",
+      "items": [
+        "文件名称",
+        "类型与申报大小",
+        "科目及关联任务"
+      ],
+      "action": "模拟提交扫描",
+      "tabs": [
+        "上传",
+        "扫描",
+        "关联",
+        "回执"
+      ],
+      "guard": "不读取本机真实文件；实际摘要由服务端生成",
+      "links": [
+        "U18",
+        "U18a",
+        "U04a"
+      ],
+      "layout_spec": "左主编辑区，右版本/证据/影响；保存草稿不等于提交",
+      "mobile": "字段分组，保存与确认明确区分"
+    },
+    {
+      "id": "U19a",
+      "title": "购买与续费报价",
+      "route_candidate": "/membership/checkout",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "范围、周期、价款、条款、确认",
+      "specific_states": "过期、未验渠道不真实收款",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "wizard",
+      "heading": "会员购买与续费报价",
+      "items": [
+        "选择会员周期",
+        "查看承诺权益",
+        "核验报价与条款",
+        "本人确认"
+      ],
+      "action": "预览模拟报价",
+      "tabs": [
+        "期限",
+        "费用",
+        "优惠",
+        "条款"
+      ],
+      "guard": "未知真实价格不售；只模拟，不生成真实订单",
+      "links": [
+        "U19",
+        "U20a",
+        "U20"
+      ],
+      "layout_spec": "左160px步骤，中央640px内容，右240px影响说明；底部上一步/下一步",
+      "mobile": "单步一屏，底部操作不遮键盘"
+    },
+    {
+      "id": "U20a",
+      "title": "订单与支付",
+      "route_candidate": "/wallet/orders",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "查单、履约、付款状态",
+      "specific_states": "支付未知、迟到付款、无假成功",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "timeline",
+      "heading": "订单与付款进度",
+      "items": [
+        "订单 A · 未付款",
+        "订单 B · 付款待核对",
+        "订单 C · 已付待履约（模拟）"
+      ],
+      "action": "模拟查单",
+      "tabs": [
+        "报价",
+        "付款",
+        "履约",
+        "收据"
+      ],
+      "guard": "跳转不证明付款；未知不重新收款",
+      "links": [
+        "U19a",
+        "U20b",
+        "U20"
+      ],
+      "layout_spec": "左8栅格事件/记录，右4栅格证据及当前状态",
+      "mobile": "按日折叠，状态文字可读，详情独立"
+    },
+    {
+      "id": "U20b",
+      "title": "退款及收据",
+      "route_candidate": "/wallet/refunds",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "试算、确认、冻结、渠道核对",
+      "specific_states": "未知不盲重试",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "diff",
+      "heading": "退款试算与收据",
+      "items": [
+        "原交易 · 合成",
+        "指定购买桶 · 未用",
+        "可退金额 · 待规则核定"
+      ],
+      "action": "预览模拟退款",
+      "tabs": [
+        "试算",
+        "冻结",
+        "渠道",
+        "收据"
+      ],
+      "guard": "原路退款；未知保留冻结不盲重试",
+      "links": [
+        "U20a",
+        "U20",
+        "U22c"
+      ],
+      "layout_spec": "双栏旧值/新值及影响，下方证据与独立确认",
+      "mobile": "旧新上下堆叠；确认按钮显示影响与版本"
+    },
+    {
+      "id": "U22a",
+      "title": "个人工作台",
+      "route_candidate": "/me",
+      "nav": "个人",
+      "domain": "profile/analytics",
+      "primary_action": "私人概况、统计、档案",
+      "specific_states": "空与未知、会员徽标可隐藏",
+      "blockers": [
+        "B02"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "profile",
+      "heading": "我的学习工作台",
+      "items": [
+        "私人学习档案",
+        "目标 · 未设置",
+        "本周学习证据"
+      ],
+      "action": "编辑模拟资料",
+      "tabs": [
+        "私人概况",
+        "统计",
+        "会员"
+      ],
+      "guard": "公开与私人资料分离；徽标可隐藏",
+      "links": [
+        "U22b",
+        "U05",
+        "U12",
+        "U19"
+      ],
+      "layout_spec": "顶部私人身份与目标，主区概况、右侧隐私预览",
+      "mobile": "纵向展示，公开预览明确角色"
+    },
+    {
+      "id": "U22b",
+      "title": "公开主页",
+      "route_candidate": "/people/:id",
+      "nav": "个人",
+      "domain": "profile/social",
+      "primary_action": "经授权字段、隐私控制",
+      "specific_states": "撤权不泄漏存在性",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "profile",
+      "heading": "公开主页预览",
+      "items": [
+        "昵称 · 同学A（模拟）",
+        "简介 · 学习记录",
+        "可见字段 · 昵称"
+      ],
+      "action": "预览可见范围",
+      "tabs": [
+        "本人",
+        "好友",
+        "陌生人"
+      ],
+      "guard": "按查看者授权；撤权不泄漏资源",
+      "links": [
+        "U22a",
+        "U22d",
+        "U15a"
+      ],
+      "layout_spec": "顶部私人身份与目标，主区概况、右侧隐私预览",
+      "mobile": "纵向展示，公开预览明确角色"
+    },
+    {
+      "id": "U22c",
+      "title": "数据权利",
+      "route_candidate": "/settings/data",
+      "nav": "个人",
+      "domain": "operations",
+      "primary_action": "清缓存、导出、导入、删除注销",
+      "specific_states": "独立流程、免费、撤权优先",
+      "blockers": [
+        "B01",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "settings",
+      "heading": "我的数据与权利",
+      "items": [
+        "清理本地缓存",
+        "导出个人数据",
+        "申请删除或注销"
+      ],
+      "action": "预览数据请求",
+      "tabs": [
+        "清缓存",
+        "导出",
+        "导入",
+        "删除"
+      ],
+      "guard": "免费；云删除独立且需确认；不复活墓碑",
+      "links": [
+        "U22",
+        "U02a",
+        "U21"
+      ],
+      "layout_spec": "左分类，右分组设置及独立保存；敏感操作另确认",
+      "mobile": "分组列表，设置搜索及返回；不做大表单"
+    },
+    {
+      "id": "U22d",
+      "title": "偏好及通知",
+      "route_candidate": "/settings/preferences",
+      "nav": "个人",
+      "domain": "profile/notification",
+      "primary_action": "设置搜索、继承、重置、勿扰",
+      "specific_states": "OS权限、冲突",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "settings",
+      "heading": "学习偏好及通知",
+      "items": [
+        "主题 · 跟随系统",
+        "提醒 · 继承默认",
+        "勿扰 · 22:00–07:00示例"
+      ],
+      "action": "保存模拟偏好",
+      "tabs": [
+        "设置搜索",
+        "主题",
+        "无障碍",
+        "提醒"
+      ],
+      "guard": "继承重置新版本；OS权限未知不假送达",
+      "links": [
+        "U22",
+        "U03a",
+        "U06a"
+      ],
+      "layout_spec": "左分类，右分组设置及独立保存；敏感操作另确认",
+      "mobile": "分组列表，设置搜索及返回；不做大表单"
+    },
+    {
+      "id": "U23a",
+      "title": "试卷编辑与固定版本",
+      "route_candidate": "/review/papers/:id",
+      "nav": "复习",
+      "domain": "exam",
+      "primary_action": "题项、题组、评分规则",
+      "specific_states": "来源、固定版本、版权",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "editor",
+      "heading": "编辑试卷草稿",
+      "items": [
+        "试卷标题",
+        "题项与题组",
+        "总分及评分规则",
+        "来源"
+      ],
+      "action": "预览固定版本",
+      "tabs": [
+        "题项",
+        "规则",
+        "来源",
+        "版本"
+      ],
+      "guard": "开考固定版本不可覆写；版权待核",
+      "links": [
+        "U23",
+        "U23b"
+      ],
+      "layout_spec": "左主编辑区，右版本/证据/影响；保存草稿不等于提交",
+      "mobile": "字段分组，保存与确认明确区分"
+    },
+    {
+      "id": "U23b",
+      "title": "严格模考",
+      "route_candidate": "/review/exams/:id",
+      "nav": "复习",
+      "domain": "exam",
+      "primary_action": "截止、主写、答卷保存、交卷",
+      "specific_states": "晚到候选、AI本场禁用",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "exam",
+      "heading": "严格模考 · 合成答卷",
+      "items": [
+        "题1 · 客观题",
+        "题2 · 简答题",
+        "题3 · 计算题"
+      ],
+      "action": "提交模拟答卷",
+      "tabs": [
+        "截止",
+        "主写",
+        "保存",
+        "交卷"
+      ],
+      "guard": "AI全入口限制；迟到候选不覆盖正式答卷",
+      "links": [
+        "U23",
+        "U23c"
+      ],
+      "layout_spec": "主区题面与答案，右题号/可信截止/主写状态；专用保护壳",
+      "mobile": "单题屏、题号切换、保存与交卷独立；AI禁用"
+    },
+    {
+      "id": "U23c",
+      "title": "成绩及评分建议",
+      "route_candidate": "/review/exams/:id/result",
+      "nav": "复习",
+      "domain": "exam/ai",
+      "primary_action": "固定提交、客观评分、确认建议",
+      "specific_states": "未知分数、真实交付证据",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "detail",
+      "heading": "成绩与评分建议",
+      "items": [
+        "正式提交 · v1",
+        "客观评分 · 20/30示例",
+        "主观评分 · 待确认"
+      ],
+      "action": "预览评分草稿",
+      "tabs": [
+        "提交",
+        "证据",
+        "规则",
+        "成绩版本"
+      ],
+      "guard": "AI先交付再确认；未知不补0",
+      "links": [
+        "U23",
+        "U14",
+        "U13b"
+      ],
+      "layout_spec": "主列8栅格内容及版本信息，侧栏4栅格证据和操作",
+      "mobile": "内容纵向，证据折叠，操作底部可达"
+    },
+    {
+      "id": "U24a",
+      "title": "卡片编辑与练习",
+      "route_candidate": "/review/cloze/:id",
+      "nav": "复习",
+      "domain": "material/review",
+      "primary_action": "多空、原文、正式/自由练习",
+      "specific_states": "版本、重复空位拒绝",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "practice",
+      "heading": "编辑与练习挖空卡",
+      "items": [
+        "原文：栈遵循____原则",
+        "空位1 · 待作答",
+        "复习类型 · 自由"
+      ],
+      "action": "揭示参考答案",
+      "tabs": [
+        "原文",
+        "多空",
+        "版本",
+        "练习"
+      ],
+      "guard": "重复空位拒绝；正式与自由分离",
+      "links": [
+        "U24",
+        "U11",
+        "U11a"
+      ],
+      "layout_spec": "中央阅读列760px，底部答案/自评，旁侧题目进度",
+      "mobile": "单题一屏，默认隐藏答案，底部自评"
+    },
+    {
+      "id": "U25a",
+      "title": "复试规则计算",
+      "route_candidate": "/admission/scenario",
+      "nav": "计划",
+      "domain": "exam/catalog",
+      "primary_action": "规则来源、个人假设、版本及对比",
+      "specific_states": "未知规则不补默认",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "editor",
+      "heading": "复试规则计算",
+      "items": [
+        "公式来源 · 未核",
+        "初试成绩 · 模拟输入",
+        "复试成绩 · 模拟输入"
+      ],
+      "action": "预览个人假设",
+      "tabs": [
+        "官方",
+        "个人假设",
+        "规则版本",
+        "对比"
+      ],
+      "guard": "未知公式不补默认；非录取概率",
+      "links": [
+        "U25",
+        "U05b"
+      ],
+      "layout_spec": "左主编辑区，右版本/证据/影响；保存草稿不等于提交",
+      "mobile": "字段分组，保存与确认明确区分"
+    },
+    {
+      "id": "U26a",
+      "title": "梦校愿景板",
+      "route_candidate": "/motivation/vision",
+      "nav": "个人",
+      "domain": "profile",
+      "primary_action": "私人授权图片、多目标、节点",
+      "specific_states": "不公开图片、未知目标",
+      "blockers": [
+        "B03",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "profile",
+      "heading": "我的梦校愿景板",
+      "items": [
+        "主目标 · 未设置",
+        "私人相册 · 缺图",
+        "备考节点 · 待核"
+      ],
+      "action": "编辑模拟愿景",
+      "tabs": [
+        "图片",
+        "节点",
+        "多目标",
+        "隐私"
+      ],
+      "guard": "授权图片不公开；缺图不伪造院校",
+      "links": [
+        "U26",
+        "U05",
+        "U03"
+      ],
+      "layout_spec": "顶部私人身份与目标，主区概况、右侧隐私预览",
+      "mobile": "纵向展示，公开预览明确角色"
+    },
+    {
+      "id": "U26b",
+      "title": "习惯与挑战",
+      "route_candidate": "/motivation/habits",
+      "nav": "个人",
+      "domain": "habit/incentive",
+      "primary_action": "打卡、请假、星光、奖励",
+      "specific_states": "独立学习事实、规则锁定",
+      "blockers": [
+        "B05"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "layout": "calendar",
+      "heading": "习惯、挑战与星光",
+      "items": [
+        "每日单词 · 待打卡",
+        "阅读 · 已记录",
+        "星光奖励 · 独立账本"
+      ],
+      "action": "模拟打卡",
+      "tabs": [
+        "习惯",
+        "请假",
+        "挑战",
+        "奖励"
+      ],
+      "guard": "打卡非学习时长；规则锁定及冲正",
+      "links": [
+        "U26",
+        "U12",
+        "U16"
+      ],
+      "layout_spec": "左8栅格周历/列表，右4栅格任务与约束详情",
+      "mobile": "按日纵向列表，日周月切换及详情独立"
+    }
+  ]
+}

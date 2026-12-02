@@ -1,0 +1,96 @@
+{
+  "version": "F4-03",
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "772e4d658aeeff4580053097d8fb80e3cd149b667bc2c58a970ab5eb30ac7b2d",
+      "bytes": 1996
+    },
+    {
+      "path": "contracts/atomic-page-handoff.source.json",
+      "sha256": "d1b0c34465e7f3d3547671a9620387ea9ba8684980a714a40c43a471c5fb2220",
+      "bytes": 321457
+    },
+    {
+      "path": "contracts/browser-validation.results.json",
+      "sha256": "4e2b16e137dd34e124468556c47420c07fa60e75237f9caeab37491caf38e7ca",
+      "bytes": 36491
+    },
+    {
+      "path": "contracts/f4-04-cross-end-handoff.candidate.json",
+      "sha256": "64ff152829a49ec6fc5b278c8bbcf01724e97cdee4b2581901efdff5c695fb35",
+      "bytes": 20063
+    },
+    {
+      "path": "contracts/f4-direct-scenarios.source.json",
+      "sha256": "193f0f4494f5321f0af5634c6079d492d6209b402ce5c22c39e58c8dea27b7b3",
+      "bytes": 22806
+    },
+    {
+      "path": "contracts/owner-page-design.candidate.json",
+      "sha256": "af105193e1ba88569f6447b62ff03396ce04eaad0261f99fb15a3a9cc3bc69f9",
+      "bytes": 79923
+    },
+    {
+      "path": "prototype/f4-03-owner-preview.html",
+      "sha256": "9ff3660d8a9d833db20ad4eace6fcdeca3bd4865cf1e804ef48de72043473c88",
+      "bytes": 189080
+    },
+    {
+      "path": "prototype/owner-ai.png",
+      "sha256": "8195cec6cc54e12971da90f985a2e73a95153162249878920bc8ce6f5dda3084",
+      "bytes": 190616
+    },
+    {
+      "path": "prototype/owner-campaign.png",
+      "sha256": "da1d2dedc67c3a9f425d0d6ab20f4e0bc77adea634aee05864aed093fcf5f8b4",
+      "bytes": 150074
+    },
+    {
+      "path": "prototype/owner-mobile.png",
+      "sha256": "5eba4f91f6f9a5e16e7475b73133304781dbe394ae3db7659da2345d7b34a022",
+      "bytes": 176583
+    },
+    {
+      "path": "prototype/owner-overview.png",
+      "sha256": "0ba7d9d46f6761ab641f288311131df3869e7c92d2bc38de3723d39f57e5783d",
+      "bytes": 213138
+    },
+    {
+      "path": "prototype/owner-release.png",
+      "sha256": "524606f452295d1d292a6519600ffd41ae7b6c88a7ff26573ca5fad4dde53bbb",
+      "bytes": 177108
+    },
+    {
+      "path": "prototype/owner-studio.png",
+      "sha256": "3607a7099985a85388b7f2a9f584e65ef3c370b0f176d33d4cb0a0c0e42342cf",
+      "bytes": 177709
+    },
+    {
+      "path": "prototype/user-preview-source.html",
+      "sha256": "2fb0f0777d7e29b5c6f880c4e72fbb81922d30fdd62ef0e01c3d2d812b22abaa",
+      "bytes": 86338
+    },
+    {
+      "path": "spec/181-f4-03-owner-page-design.md",
+      "sha256": "02e342ba0e79b651fd43a736e99f88339a23ad42f8bf7af97fd44a147a0eaab8",
+      "bytes": 91733
+    },
+    {
+      "path": "spec/182-f4-03-owner-generation-prompts.md",
+      "sha256": "97e8e5dabd533f5d023ca4a9ff62c03e6f004fc1c7e252f71306a41c50fd2f90",
+      "bytes": 86547
+    },
+    {
+      "path": "spec/183-f4-03-validation-and-cross-end-handoff.md",
+      "sha256": "015c17bf2f41d5c5d1fbd66a7920ca06ba8b6c36749a0622a43bdeaa5cdaaf9b",
+      "bytes": 4712
+    },
+    {
+      "path": "validation/test_owner_preview.py",
+      "sha256": "98ea25cecfaa740f75208fe97c9fd32b99b450bce1424297458ad47a43e0451d",
+      "bytes": 7302
+    }
+  ]
+}

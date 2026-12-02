@@ -1,0 +1,496 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "archive_checks": [
+    {
+      "version": "2.7.8",
+      "files": 22,
+      "zip_sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd"
+    },
+    {
+      "version": "2.7.9",
+      "files": 18,
+      "zip_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e"
+    },
+    {
+      "version": "2.7.10",
+      "files": 11,
+      "zip_sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c"
+    },
+    {
+      "version": "2.7.11",
+      "files": 16,
+      "zip_sha256": "0bb4c7798787caefcd50032ac9e694719ea4079a507f2d212b7d53052616efb5"
+    },
+    {
+      "version": "2.7.12",
+      "files": 21,
+      "zip_sha256": "e22e3853c4c879473a752f520d2b9364f27b812aa397f5da63d91dbdff92584a"
+    },
+    {
+      "version": "2.7.13",
+      "files": 17,
+      "zip_sha256": "13a5a34863916e16bdebaf1ad8152c55ee012af6412b1b5f7c731a72dbc2443f"
+    }
+  ],
+  "field_count": 179,
+  "fingerprint": "96965135",
+  "local_schema_checks": [
+    "user.catalog.search/input_schema",
+    "user.catalog.search/result_schema",
+    "user.catalog.compare/input_schema",
+    "user.catalog.compare/result_schema",
+    "user.profile.get/input_schema",
+    "user.profile.get/result_schema",
+    "user.profile.subjects/input_schema",
+    "user.profile.subjects/result_schema",
+    "user.plans.list/input_schema",
+    "user.plans.list/result_schema",
+    "user.tasks.list/input_schema",
+    "user.tasks.list/result_schema",
+    "user.focus.current/input_schema",
+    "user.focus.current/result_schema",
+    "user.focus.history/input_schema",
+    "user.focus.history/result_schema",
+    "user.mistakes.list/input_schema",
+    "user.mistakes.list/result_schema",
+    "user.review.queue/input_schema",
+    "user.review.queue/result_schema",
+    "user.exam.papers/input_schema",
+    "user.exam.papers/result_schema",
+    "user.exam.attempt/input_schema",
+    "user.exam.attempt/result_schema",
+    "user.material.list/input_schema",
+    "user.material.list/result_schema",
+    "user.analytics.query/input_schema",
+    "user.analytics.query/result_schema",
+    "user.analytics.evidence/input_schema",
+    "user.analytics.evidence/result_schema",
+    "user.rooms.list/input_schema",
+    "user.rooms.list/result_schema",
+    "user.room.members/input_schema",
+    "user.room.members/result_schema",
+    "user.wallet.summary/input_schema",
+    "user.wallet.summary/result_schema",
+    "user.order.get/input_schema",
+    "user.order.get/result_schema",
+    "user.preferences.get/input_schema",
+    "user.preferences.get/result_schema",
+    "owner.metrics.query/input_schema",
+    "owner.metrics.query/result_schema",
+    "owner.capabilities.list/input_schema",
+    "owner.capabilities.list/result_schema",
+    "owner.config.list/input_schema",
+    "owner.config.list/result_schema",
+    "owner.jobs.list/input_schema",
+    "owner.jobs.list/result_schema",
+    "user.profile.target.propose/input_schema",
+    "user.profile.target.propose/result_schema",
+    "user.task.create.propose/input_schema",
+    "user.task.create.propose/result_schema",
+    "user.task.edit.propose/input_schema",
+    "user.task.edit.propose/result_schema",
+    "user.task.reschedule.propose/input_schema",
+    "user.task.reschedule.propose/result_schema",
+    "user.task.complete.propose/input_schema",
+    "user.task.complete.propose/result_schema",
+    "user.task.cancel.propose/input_schema",
+    "user.task.cancel.propose/result_schema",
+    "user.mistake.capture.propose/input_schema",
+    "user.mistake.capture.propose/result_schema",
+    "user.exam.prepare.propose/input_schema",
+    "user.exam.prepare.propose/result_schema",
+    "user.material.annotation.propose/input_schema",
+    "user.material.annotation.propose/result_schema",
+    "user.cloze.create.propose/input_schema",
+    "user.cloze.create.propose/result_schema",
+    "user.report.create.propose/input_schema",
+    "user.report.create.propose/result_schema",
+    "user.post.propose/input_schema",
+    "user.post.propose/result_schema",
+    "owner.policy.propose/input_schema",
+    "owner.policy.propose/result_schema",
+    "owner.release.prepare.propose/input_schema",
+    "owner.release.prepare.propose/result_schema",
+    "owner.studio.propose/input_schema",
+    "owner.studio.propose/result_schema",
+    "user.time.now/input_schema",
+    "user.time.now/result_schema",
+    "user.goals.get/input_schema",
+    "user.goals.get/result_schema",
+    "user.calendar.free_slots/input_schema",
+    "user.calendar.free_slots/result_schema",
+    "user.plan.adjust.propose/input_schema",
+    "user.plan.adjust.propose/result_schema",
+    "user.focus.start.propose/input_schema",
+    "user.focus.start.propose/result_schema",
+    "user.focus.pause.propose/input_schema",
+    "user.focus.pause.propose/result_schema",
+    "user.focus.end.propose/input_schema",
+    "user.focus.end.propose/result_schema",
+    "user.review.history/input_schema",
+    "user.review.history/result_schema",
+    "user.mistake.edit.propose/input_schema",
+    "user.mistake.edit.propose/result_schema",
+    "user.review.plan.propose/input_schema",
+    "user.review.plan.propose/result_schema",
+    "user.exam.score.suggest/input_schema",
+    "user.exam.score.suggest/result_schema",
+    "user.exam.redo.plan.propose/input_schema",
+    "user.exam.redo.plan.propose/result_schema",
+    "user.material.read_selection/input_schema",
+    "user.material.read_selection/result_schema",
+    "user.notes.save.propose/input_schema",
+    "user.notes.save.propose/result_schema",
+    "user.cloze.list/input_schema",
+    "user.cloze.list/result_schema",
+    "user.social.my_status/input_schema",
+    "user.social.my_status/result_schema",
+    "user.share.propose/input_schema",
+    "user.share.propose/result_schema",
+    "user.preferences.change.propose/input_schema",
+    "user.preferences.change.propose/result_schema",
+    "owner.provider.health/input_schema",
+    "owner.provider.health/result_schema",
+    "owner.policy.diff/input_schema",
+    "owner.policy.diff/result_schema",
+    "owner.moderation.queue/input_schema",
+    "owner.moderation.queue/result_schema",
+    "owner.campaign.propose/input_schema",
+    "owner.campaign.propose/result_schema",
+    "owner.moderation.propose/input_schema",
+    "owner.moderation.propose/result_schema",
+    "review.cycle.pause",
+    "review.cycle.resume",
+    "review.plan.preview",
+    "exam.writer.takeover",
+    "exam.answer.candidate.submit",
+    "exam.answer.candidate.resolve",
+    "exam.score.suggest",
+    "material.selection.get",
+    "material.bookmark.create"
+  ],
+  "schema_fixtures": [
+    {
+      "id": "exam.answer.candidate.submit/empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "exam.answer.candidate.resolve/empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "exam.writer.takeover/empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "material.selection.get/empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "material.bookmark.create/empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "review.cycle.pause/empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "review.cycle.resume/empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "review.plan.preview/empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "exam.score.suggest/empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "material.selection.get/page",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "material.selection.get/zero-page",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "material.selection.get/text",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "material.selection.get/missing-version",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "material.selection.get/rect",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "material.selection.get/mixed",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "material.bookmark.create/page",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "material.bookmark.create/zero-page",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "material.bookmark.create/text",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "material.bookmark.create/missing-version",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "material.bookmark.create/rect",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "material.bookmark.create/mixed",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "candidate-resolve/reject",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "candidate-resolve/retain_non_strict_evidence",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "candidate-resolve/accept_as_strict",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "candidate-submit/valid",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "candidate-submit/actor",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "candidate-submit/mixed",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "candidate-submit/numeric-epoch",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "candidate-submit/empty-choice",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "user.review.history/valid",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "user.review.history/model-cursor",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "user.cloze.list/valid",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "user.cloze.list/model-cursor",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "score/bound",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "score/no-submission",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "score/duplicate-item",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "selection/unavailable",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "id": "selection/false-excerpt",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "selection/available-empty",
+      "expected": false,
+      "actual": false
+    },
+    {
+      "id": "selection/available",
+      "expected": true,
+      "actual": true
+    }
+  ],
+  "semantic_checks": [
+    {
+      "id": "locator/good",
+      "actual": true,
+      "expected": true,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "locator/wrong-extraction",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "locator/reverse",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "locator/page-out",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "locator/offset-out",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "locator/rect-over",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "locator/rect-edge",
+      "actual": true,
+      "expected": true,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "exam/before",
+      "actual": true,
+      "expected": true,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "exam/exact",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "exam/late",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "exam/old",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "exam/sealed",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "exam/foreign",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "stable-review-settlement",
+      "actual": 1,
+      "expected": 1,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "candidate-namespace-separate",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    },
+    {
+      "id": "duplicate-blank-key",
+      "actual": false,
+      "expected": false,
+      "scope": "synthetic design predicate only"
+    }
+  ],
+  "official_meta_checks": [
+    {
+      "name": "openapi-f3-priority.candidate.json",
+      "sha256": "11f47be95c776fbc5ac905126f675099ae3b8c01be4cac57a9d7ebdbaaa09c1d",
+      "errors": [],
+      "git_blob_sha1": "138e233629242e734027929387803d5092846621"
+    },
+    {
+      "name": "openapi-f3-priority-v2.7.8.candidate.json",
+      "sha256": "f78bd9043662f7776207a0334cad080d5f0f409c4cf6ee5ac77149838a4db77f",
+      "errors": [],
+      "git_blob_sha1": "257f4f3ff639f96ca32341647df904b5b6438496"
+    },
+    {
+      "name": "openapi-callbacks.remote-evidence.json",
+      "sha256": "d105e39d130a5e06a102e0e752ef6c5ffb7c6b7d5cd130f9dee3627841f3133c",
+      "errors": [],
+      "git_blob_sha1": "7fce1fa77c79fe44a22b0d8416d25f804ef96bd5"
+    }
+  ],
+  "remote_originals_validated": "1/7",
+  "six_remote_originals": "connector can read, but no lossless original transfer to local validator; raw download DNS/cache miss; not validated",
+  "runtime_tests": "not_run",
+  "remote_write": false
+}

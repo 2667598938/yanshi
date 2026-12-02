@@ -1,0 +1,2150 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "candidate; not frozen",
+  "entries": [
+    {
+      "operation_id": "public.experience.get",
+      "position": "response",
+      "field_pointer": "/version",
+      "authority": "版本来源须明确是渲染manifest版本而非全站generation",
+      "guard": "只允许公开受众的已激活页面；版本映射未明确时不输出可用状态",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "public.experience.get",
+      "position": "response",
+      "field_pointer": "/components/*/component_key",
+      "authority": "component_registry.component_key",
+      "guard": "只允许公开受众的已激活页面；版本映射未明确时不输出可用状态",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "public.experience.get",
+      "position": "response",
+      "field_pointer": "/components/*/version",
+      "authority": "component_registry.version",
+      "guard": "只允许公开受众的已激活页面；版本映射未明确时不输出可用状态",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "public.experience.get",
+      "position": "response",
+      "field_pointer": "/components/*/slot_key",
+      "authority": "studio_component_instances.slot_key",
+      "guard": "只允许公开受众的已激活页面；版本映射未明确时不输出可用状态",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "public.experience.get",
+      "position": "response",
+      "field_pointer": "/components/*/props/schema_key",
+      "authority": "component_registry.component_key与props_schema的注册键",
+      "guard": "只允许公开受众的已激活页面；版本映射未明确时不输出可用状态",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "public.experience.get",
+      "position": "response",
+      "field_pointer": "/components/*/props/schema_version",
+      "authority": "组件属性注册版本（未明确独立版本列）",
+      "guard": "只允许公开受众的已激活页面；版本映射未明确时不输出可用状态",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "catalog.institutions.list",
+      "position": "query",
+      "field_pointer": "/q",
+      "authority": "公开目录检索条件",
+      "guard": "按已发布版本查询，搜索不改权威事实",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.institutions.list",
+      "position": "query",
+      "field_pointer": "/year",
+      "authority": "offerings.admissions_year筛选",
+      "guard": "按已发布版本查询，搜索不改权威事实",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.institutions.list",
+      "position": "response",
+      "field_pointer": "/release_id",
+      "authority": "当前实际采用的目录release主键",
+      "guard": "游标绑定已发布版本及过滤范围",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.offering.get",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "offering_versions.id",
+      "guard": "当前可见的发布版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.offering.get",
+      "position": "response",
+      "field_pointer": "/offering/evidence_state",
+      "authority": "offering_versions.evidence_state",
+      "guard": "固定release与考试单元版本，禁止混入其他年度",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.offering.get",
+      "position": "response",
+      "field_pointer": "/units/*/title",
+      "authority": "exam_units.title（通过offering_exam_units.unit_version_id关联）",
+      "guard": "固定release与考试单元版本，禁止混入其他年度",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.offering.get",
+      "position": "response",
+      "field_pointer": "/units/*/code",
+      "authority": "exam_units.code",
+      "guard": "固定release与考试单元版本，禁止混入其他年度",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.compare",
+      "position": "request",
+      "field_pointer": "/version_ids/*",
+      "authority": "offering_versions.id",
+      "guard": "每个引用都必须当前公开可见，不用模糊ID匹配",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.compare",
+      "position": "response",
+      "field_pointer": "/items/*/evidence_state",
+      "authority": "offering_versions.evidence_state",
+      "guard": "逐版本保留未知及冲突证据",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.classifications.list",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "exam_unit_versions.id",
+      "guard": "已发布考试单元的分类树",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.receipt.get",
+      "position": "path",
+      "field_pointer": "/receipt_id",
+      "authority": "command_receipts.id",
+      "guard": "当前actor及目标对象权限重验，不回放秘密",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/stream_key",
+      "authority": "sync_stream_heads.stream_key",
+      "guard": "账号、设备、权限epoch及流范围绑定",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/op_id",
+      "authority": "客户端稳定操作键需独立设备scope",
+      "guard": "命令白名单/DAG/重放及冲突裁决，不能将op_id直接当全站回执ID",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/command_key",
+      "authority": "注册命令常量",
+      "guard": "命令白名单/DAG/重放及冲突裁决，不能将op_id直接当全站回执ID",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/depends_on/*",
+      "authority": "同批次操作依赖键",
+      "guard": "命令白名单/DAG/重放及冲突裁决，不能将op_id直接当全站回执ID",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/payload/profile_id",
+      "authority": "study_profiles.id",
+      "guard": "同账户同档案，服务端走task.create；离线身份及依赖未验",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/payload/title",
+      "authority": "tasks.title",
+      "guard": "同账户同档案，服务端走task.create；离线身份及依赖未验",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/payload/plan_id",
+      "authority": "plans.id",
+      "guard": "同账户同档案，服务端走task.create；离线身份及依赖未验",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/payload/subject_id",
+      "authority": "study_subjects.id",
+      "guard": "同账户同档案，服务端走task.create；离线身份及依赖未验",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/payload/estimate_min",
+      "authority": "tasks.estimate_min",
+      "guard": "同账户同档案，服务端走task.create；离线身份及依赖未验",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/payload/scheduled_day",
+      "authority": "tasks.scheduled_day",
+      "guard": "同账户同档案，服务端走task.create；离线身份及依赖未验",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant1>/payload/due_at",
+      "authority": "tasks.due_at",
+      "guard": "同账户同档案，服务端走task.create；离线身份及依赖未验",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant2>/op_id",
+      "authority": "客户端稳定操作键",
+      "guard": "只编辑许可字段，CAS和原承诺保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant2>/command_key",
+      "authority": "task.edit常量",
+      "guard": "只编辑许可字段，CAS和原承诺保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant2>/depends_on/*",
+      "authority": "依赖键",
+      "guard": "只编辑许可字段，CAS和原承诺保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant2>/payload/title",
+      "authority": "tasks.title",
+      "guard": "只编辑许可字段，CAS和原承诺保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant2>/payload/criteria",
+      "authority": "tasks.criteria",
+      "guard": "只编辑许可字段，CAS和原承诺保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant2>/payload/estimate_min",
+      "authority": "tasks.estimate_min",
+      "guard": "只编辑许可字段，CAS和原承诺保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant2>/target_id",
+      "authority": "tasks.id",
+      "guard": "只编辑许可字段，CAS和原承诺保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant3>/op_id",
+      "authority": "客户端稳定操作键",
+      "guard": "修改排期不改原计划义务",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant3>/command_key",
+      "authority": "task.reschedule常量",
+      "guard": "修改排期不改原计划义务",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant3>/depends_on/*",
+      "authority": "依赖键",
+      "guard": "修改排期不改原计划义务",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant3>/payload/scheduled_day",
+      "authority": "tasks.scheduled_day",
+      "guard": "修改排期不改原计划义务",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant3>/payload/due_at",
+      "authority": "tasks.due_at",
+      "guard": "修改排期不改原计划义务",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant3>/target_id",
+      "authority": "tasks.id",
+      "guard": "修改排期不改原计划义务",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/op_id",
+      "authority": "客户端稳定操作键",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/command_key",
+      "authority": "focus.candidate.submit常量",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/depends_on/*",
+      "authority": "依赖键",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/payload/client_key",
+      "authority": "focus_candidates.client_key",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/payload/profile_id",
+      "authority": "study_profiles.id（候选需保存档案绑定）",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/payload/source_kind",
+      "authority": "focus_candidates.source_kind",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/payload/intervals/*/start_at",
+      "authority": "候选证据起点",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/payload/intervals/*/end_at",
+      "authority": "候选证据终点",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/payload/original_day",
+      "authority": "候选申报日期",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "request",
+      "field_pointer": "/operations/*<variant4>/payload/estimated_seconds",
+      "authority": "候选申报时长",
+      "guard": "不直接写有效interval或竞争资格；跨档案与旧设备拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "response",
+      "field_pointer": "/data/results/*/op_id",
+      "authority": "原操作键",
+      "guard": "逐项受权回执；未知不伪装成功；失败依赖不执行",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "response",
+      "field_pointer": "/data/results/*/receipt_id",
+      "authority": "command_receipts.id",
+      "guard": "逐项受权回执；未知不伪装成功；失败依赖不执行",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "response",
+      "field_pointer": "/data/results/*/revision",
+      "authority": "该操作目标聚合new_revision",
+      "guard": "逐项受权回执；未知不伪装成功；失败依赖不执行",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "sync.batch.push",
+      "position": "response",
+      "field_pointer": "/data/results/*/conflict_code",
+      "authority": "稳定冲突代码",
+      "guard": "逐项受权回执；未知不伪装成功；失败依赖不执行",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "realtime.ticket.create",
+      "position": "request",
+      "field_pointer": "/topics/*/kind",
+      "authority": "topic注册类型",
+      "guard": "主题白名单及权限epoch绑定，不允许任意数据订阅",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "realtime.ticket.create",
+      "position": "request",
+      "field_pointer": "/topics/*/revision",
+      "authority": "相关资源的订阅版本",
+      "guard": "主题白名单及权限epoch绑定，不允许任意数据订阅",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "realtime.ticket.create",
+      "position": "response",
+      "field_pointer": "/expires_at",
+      "authority": "一次性实时凭证候选 expires_at",
+      "guard": "票据持久化与TTL尚未冻结",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.plans.list",
+      "position": "response",
+      "field_pointer": "/items/*/title",
+      "authority": "plans.title",
+      "guard": "本人档案内计划投影",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.plans.list",
+      "position": "response",
+      "field_pointer": "/items/*/revision",
+      "authority": "plans.revision",
+      "guard": "本人档案内计划投影",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.plan.create",
+      "position": "response",
+      "field_pointer": "/data/plan_id",
+      "authority": "plans.id",
+      "guard": "实际创建后返回同账户计划",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.baseline.lock",
+      "position": "path",
+      "field_pointer": "/plan_id",
+      "authority": "plans.id",
+      "guard": "同账户计划",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.baseline.lock",
+      "position": "request",
+      "field_pointer": "/task_ids/*",
+      "authority": "tasks.id",
+      "guard": "锁基线与任务，防止已确认内容变化",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.baseline.lock",
+      "position": "request",
+      "field_pointer": "/confirmation_hash",
+      "authority": "服务端规范化待锁定义务及源revision摘要",
+      "guard": "锁基线与任务，防止已确认内容变化",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.task.complete",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "tasks.revision",
+      "guard": "完成命令实际提交后的版本，不等于专注时长",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.task.reopen",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "tasks.revision",
+      "guard": "保留历史完成事实及原义务",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.task.cancel",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "tasks.revision",
+      "guard": "取消不删除义务与历史",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "request",
+      "field_pointer": "/profile_id",
+      "authority": "study_profiles.id",
+      "guard": "同档案，排程只生成草稿不生成正式任务",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "request",
+      "field_pointer": "/task_ids/*",
+      "authority": "tasks.id",
+      "guard": "同档案，排程只生成草稿不生成正式任务",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "request",
+      "field_pointer": "/from",
+      "authority": "候选排程起始日期",
+      "guard": "同档案，排程只生成草稿不生成正式任务",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "request",
+      "field_pointer": "/to",
+      "authority": "候选排程结束日期",
+      "guard": "同档案，排程只生成草稿不生成正式任务",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "request",
+      "field_pointer": "/budget_min",
+      "authority": "候选约束预算分钟",
+      "guard": "同档案，排程只生成草稿不生成正式任务",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "response",
+      "field_pointer": "/data/draft_id",
+      "authority": "planning_drafts.id",
+      "guard": "冲突结构与摘要绑定须注册；仅草稿",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "response",
+      "field_pointer": "/data/hash",
+      "authority": "planning_drafts.payload_hash",
+      "guard": "冲突结构与摘要绑定须注册；仅草稿",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "response",
+      "field_pointer": "/data/conflicts/*/code",
+      "authority": "确定性排程冲突码",
+      "guard": "冲突结构与摘要绑定须注册；仅草稿",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "response",
+      "field_pointer": "/data/conflicts/*/target_id",
+      "authority": "已授权冲突资源引用",
+      "guard": "冲突结构与摘要绑定须注册；仅草稿",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.schedule.preview",
+      "position": "response",
+      "field_pointer": "/data/conflicts/*/detail",
+      "authority": "脱敏冲突说明",
+      "guard": "冲突结构与摘要绑定须注册；仅草稿",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.schedule.apply",
+      "position": "path",
+      "field_pointer": "/draft_id",
+      "authority": "planning_drafts.id",
+      "guard": "同主体草稿及期限",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.schedule.apply",
+      "position": "request",
+      "field_pointer": "/hash",
+      "authority": "planning_drafts.payload_hash",
+      "guard": "锁草稿及源版本、重算摘要",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.schedule.apply",
+      "position": "response",
+      "field_pointer": "/data/applied_count",
+      "authority": "实际成功应用的任务数，按命令原子组定义",
+      "guard": "失败不可伪造部分成功，口径需冻结",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.series.apply",
+      "position": "path",
+      "field_pointer": "/series_id",
+      "authority": "recurring_series.id",
+      "guard": "同账户系列",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.series.apply",
+      "position": "request",
+      "field_pointer": "/draft_id",
+      "authority": "planning_drafts.id",
+      "guard": "M02生效边界及历史实例保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.series.apply",
+      "position": "request",
+      "field_pointer": "/hash",
+      "authority": "planning_drafts.payload_hash",
+      "guard": "M02生效边界及历史实例保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.series.apply",
+      "position": "request",
+      "field_pointer": "/effective_day",
+      "authority": "series_versions.effective_from的日期型规则投影",
+      "guard": "M02生效边界及历史实例保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "planning.series.apply",
+      "position": "response",
+      "field_pointer": "/data/series_id",
+      "authority": "recurring_series.id",
+      "guard": "成功切换版本后回执",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "planning.series.apply",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "recurring_series.revision",
+      "guard": "成功切换版本后回执",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.session.prepare",
+      "position": "request",
+      "field_pointer": "/profile_id",
+      "authority": "study_profiles.id",
+      "guard": "同档案、注册计时策略；不自动开始",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.session.prepare",
+      "position": "request",
+      "field_pointer": "/mode",
+      "authority": "focus_sessions.mode",
+      "guard": "同档案、注册计时策略；不自动开始",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.session.prepare",
+      "position": "response",
+      "field_pointer": "/data/session_id",
+      "authority": "focus_sessions.id",
+      "guard": "返回实际准备会话",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.session.prepare",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "focus_sessions.revision",
+      "guard": "返回实际准备会话",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.lease.acquire",
+      "position": "request",
+      "field_pointer": "/takeover_confirmation",
+      "authority": "专用接管确认凭证",
+      "guard": "绑定session/device/旧fence/版本与真实确认，持久化待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "focus.session.start",
+      "position": "path",
+      "field_pointer": "/session_id",
+      "authority": "focus_sessions.id",
+      "guard": "本人会话，当前主设备",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.session.start",
+      "position": "request",
+      "field_pointer": "/fence",
+      "authority": "focus_leases.fence",
+      "guard": "锁有效租约，拒绝旧fence",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.session.start",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "focus_sessions.revision",
+      "guard": "实际开始后返回",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.session.pause",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "focus_sessions.revision",
+      "guard": "不改变严格考试截止",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.session.resume",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "focus_sessions.revision",
+      "guard": "原会话，非新事实",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.session.finish",
+      "position": "path",
+      "field_pointer": "/session_id",
+      "authority": "focus_sessions.id",
+      "guard": "当前主设备及权限，不自动交卷",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.current.get",
+      "position": "response",
+      "field_pointer": "/session/accepted_seconds",
+      "authority": "当前已接受事实或null，进行中不冒充结算",
+      "guard": "镜像只读，事实版本独立",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.current.get",
+      "position": "response",
+      "field_pointer": "/session/revision",
+      "authority": "focus_sessions.revision",
+      "guard": "镜像只读，事实版本独立",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.candidate.submit",
+      "position": "request",
+      "field_pointer": "/profile_id",
+      "authority": "study_profiles.id，候选绑定需明确",
+      "guard": "半开区间、来源、M03裁决及设备核验，不写正式事实",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "focus.candidate.submit",
+      "position": "request",
+      "field_pointer": "/intervals/*/start_at",
+      "authority": "申报起点",
+      "guard": "半开区间、来源、M03裁决及设备核验，不写正式事实",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "focus.candidate.submit",
+      "position": "request",
+      "field_pointer": "/intervals/*/end_at",
+      "authority": "申报终点",
+      "guard": "半开区间、来源、M03裁决及设备核验，不写正式事实",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "focus.candidate.submit",
+      "position": "request",
+      "field_pointer": "/estimated_seconds",
+      "authority": "申报估计",
+      "guard": "半开区间、来源、M03裁决及设备核验，不写正式事实",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "focus.conflict.resolve",
+      "position": "path",
+      "field_pointer": "/conflict_id",
+      "authority": "focus_conflicts.id",
+      "guard": "本人候选冲突",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "focus.conflict.resolve",
+      "position": "request",
+      "field_pointer": "/choice",
+      "authority": "注册裁决类型",
+      "guard": "裁决不以客户端申报伪造事实，锁全部冲突对象",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "focus.conflict.resolve",
+      "position": "request",
+      "field_pointer": "/related_revisions/*/revision",
+      "authority": "每个相关事实的准确版本（待显式资源类型）",
+      "guard": "裁决不以客户端申报伪造事实，锁全部冲突对象",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "review.mistakes.list",
+      "position": "response",
+      "field_pointer": "/items/*/problem_id",
+      "authority": "mistake_entries.problem_id",
+      "guard": "本人错题及可见题版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.mistakes.list",
+      "position": "response",
+      "field_pointer": "/items/*/revision",
+      "authority": "mistake_entries.revision",
+      "guard": "本人错题及可见题版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.entry.capture",
+      "position": "request",
+      "field_pointer": "/image_ids/*",
+      "authority": "已扫描且获授权对象",
+      "guard": "不接受任意他人附件；来源与实际作答分离",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.entry.capture",
+      "position": "request",
+      "field_pointer": "/source_item_id",
+      "authority": "固定试卷题项引用",
+      "guard": "不接受任意他人附件；来源与实际作答分离",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.entry.capture",
+      "position": "response",
+      "field_pointer": "/data/entry_id",
+      "authority": "mistake_entries.id",
+      "guard": "只返回实际创建/绑定的条目",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.entry.capture",
+      "position": "response",
+      "field_pointer": "/data/problem_id",
+      "authority": "problems.id",
+      "guard": "只返回实际创建/绑定的条目",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.entry.capture",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "mistake_entries.revision",
+      "guard": "只返回实际创建/绑定的条目",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.queue.get",
+      "position": "query",
+      "field_pointer": "/profile_id",
+      "authority": "study_profiles.id",
+      "guard": "以本人档案关联review_targets，禁止跨档案",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.queue.get",
+      "position": "response",
+      "field_pointer": "/items/*/occurrence_id",
+      "authority": "review_occurrences.id",
+      "guard": "队列不带答案",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.queue.get",
+      "position": "response",
+      "field_pointer": "/items/*/revision",
+      "authority": "review_occurrences.revision",
+      "guard": "队列不带答案",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.cycle.enroll",
+      "position": "response",
+      "field_pointer": "/data/occurrence_id",
+      "authority": "review_occurrences.id",
+      "guard": "未产生首个正式轮时null，不生成伪轮次",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.occurrence.defer",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "review_occurrences.revision",
+      "guard": "只更改现期due，原due保持",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "review.attempt.free",
+      "position": "request",
+      "field_pointer": "/response/text",
+      "authority": "文本分支",
+      "guard": "互斥答案分支，固定题卡版本；不推进正式轮",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "review.attempt.free",
+      "position": "request",
+      "field_pointer": "/response/choice_keys/*",
+      "authority": "选择分支",
+      "guard": "互斥答案分支，固定题卡版本；不推进正式轮",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "review.attempt.free",
+      "position": "request",
+      "field_pointer": "/response/blanks/*/blank_key",
+      "authority": "卡片版本的稳定空键",
+      "guard": "互斥答案分支，固定题卡版本；不推进正式轮",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "review.attempt.free",
+      "position": "request",
+      "field_pointer": "/response/blanks/*/response",
+      "authority": "该空作答",
+      "guard": "互斥答案分支，固定题卡版本；不推进正式轮",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "review.attempt.free",
+      "position": "response",
+      "field_pointer": "/data/attempt_id",
+      "authority": "review_attempts.id",
+      "guard": "实际自由练习记录",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.papers.list",
+      "position": "response",
+      "field_pointer": "/items/*/version_id",
+      "authority": "paper_versions.id",
+      "guard": "当前授权试卷版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.paper.create",
+      "position": "response",
+      "field_pointer": "/data/version_id",
+      "authority": "paper_versions.id",
+      "guard": "私人卷初始版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.paper.get",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "paper_versions.id",
+      "guard": "当前卷授权及严格模考门",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.paper.get",
+      "position": "response",
+      "field_pointer": "/paper/version_id",
+      "authority": "paper_versions.id",
+      "guard": "固定卷，图片逐项鉴权，未知分值null",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.paper.get",
+      "position": "response",
+      "field_pointer": "/paper/max_score",
+      "authority": "paper_versions.max_score",
+      "guard": "固定卷，图片逐项鉴权，未知分值null",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.paper.get",
+      "position": "response",
+      "field_pointer": "/items/*/item_id",
+      "authority": "paper_items.id",
+      "guard": "固定卷，图片逐项鉴权，未知分值null",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.paper.get",
+      "position": "response",
+      "field_pointer": "/items/*/max_score",
+      "authority": "paper_items.max_score",
+      "guard": "固定卷，图片逐项鉴权，未知分值null",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.paper.get",
+      "position": "response",
+      "field_pointer": "/items/*/image_ids/*",
+      "authority": "paper_item_images.object_id",
+      "guard": "固定卷，图片逐项鉴权，未知分值null",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.attempt.start",
+      "position": "request",
+      "field_pointer": "/device_id",
+      "authority": "devices.id",
+      "guard": "当前认证设备且同principal，不授任意主写权",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.attempt.start",
+      "position": "response",
+      "field_pointer": "/data/attempt_id",
+      "authority": "exam_attempts.id",
+      "guard": "实际固定版本尝试",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.attempt.get",
+      "position": "path",
+      "field_pointer": "/attempt_id",
+      "authority": "exam_attempts.id",
+      "guard": "本人尝试",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.attempt.get",
+      "position": "response",
+      "field_pointer": "/attempt/revision",
+      "authority": "exam_attempts.revision",
+      "guard": "尝试版本，不等于单题或评分版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "exam.admission.simulate",
+      "position": "request",
+      "field_pointer": "/custom_rule/schema_key",
+      "authority": "注册公式键",
+      "guard": "不执行任意代码，官方与自定义假设分离，规则未核不得伪造录取概率",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "exam.admission.simulate",
+      "position": "request",
+      "field_pointer": "/custom_rule/schema_version",
+      "authority": "已核规则schema版本",
+      "guard": "不执行任意代码，官方与自定义假设分离，规则未核不得伪造录取概率",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "exam.admission.simulate",
+      "position": "request",
+      "field_pointer": "/inputs/*/key",
+      "authority": "输入定义稳定键",
+      "guard": "不执行任意代码，官方与自定义假设分离，规则未核不得伪造录取概率",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "exam.admission.simulate",
+      "position": "request",
+      "field_pointer": "/inputs/*/value",
+      "authority": "精确分数字符串",
+      "guard": "不执行任意代码，官方与自定义假设分离，规则未核不得伪造录取概率",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "exam.admission.simulate",
+      "position": "response",
+      "field_pointer": "/data/scenario_id",
+      "authority": "admission_scenarios.id",
+      "guard": "unknown不得转换为0，否决及舍入规则待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "exam.admission.simulate",
+      "position": "response",
+      "field_pointer": "/data/result",
+      "authority": "admission_scenarios.result的注册数值投影",
+      "guard": "unknown不得转换为0，否决及舍入规则待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "exam.transfer.watch",
+      "position": "response",
+      "field_pointer": "/data/watch_id",
+      "authority": "transfer_watchlist.id",
+      "guard": "私人候选监测，不代办官方事务",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "material.library.list",
+      "position": "response",
+      "field_pointer": "/items/*/version_id",
+      "authority": "material_versions.id（由materials.current_version定位）",
+      "guard": "当前访问授权",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "material.library.list",
+      "position": "response",
+      "field_pointer": "/items/*/title",
+      "authority": "materials.title",
+      "guard": "当前访问授权",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "material.annotation.create",
+      "position": "request",
+      "field_pointer": "/locator/page",
+      "authority": "页定位",
+      "guard": "M07按版本注册定位，不能把裸偏移用于另一个PDF",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "material.annotation.create",
+      "position": "request",
+      "field_pointer": "/locator/start_offset",
+      "authority": "提取版本开始偏移",
+      "guard": "M07按版本注册定位，不能把裸偏移用于另一个PDF",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "material.annotation.create",
+      "position": "request",
+      "field_pointer": "/locator/end_offset",
+      "authority": "提取版本结束偏移",
+      "guard": "M07按版本注册定位，不能把裸偏移用于另一个PDF",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "material.annotation.create",
+      "position": "request",
+      "field_pointer": "/locator/anchor",
+      "authority": "受控锚点",
+      "guard": "M07按版本注册定位，不能把裸偏移用于另一个PDF",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "material.annotation.create",
+      "position": "response",
+      "field_pointer": "/data/annotation_id",
+      "authority": "material_annotations.id",
+      "guard": "实际批注归属与资料授权",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "material.card.publish",
+      "position": "request",
+      "field_pointer": "/blanks/*/answers/*",
+      "authority": "cloze_blanks.answers",
+      "guard": "固定卡版本的答案结构，不公开或跨严格考试",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "material.card.publish",
+      "position": "response",
+      "field_pointer": "/data/version_id",
+      "authority": "cloze_versions.id",
+      "guard": "真实卡片版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "material.cards.list",
+      "position": "response",
+      "field_pointer": "/items/*/version_id",
+      "authority": "cloze_versions.id",
+      "guard": "可见卡版本且不返回答案",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.query",
+      "position": "request",
+      "field_pointer": "/metric_keys/*",
+      "authority": "metric_versions.metric_key",
+      "guard": "同档案，固定指标版本及半开区间，不信任客户端统计值",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.query",
+      "position": "request",
+      "field_pointer": "/from",
+      "authority": "metric_snapshots.period_start候选查询边界",
+      "guard": "同档案，固定指标版本及半开区间，不信任客户端统计值",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.query",
+      "position": "request",
+      "field_pointer": "/to",
+      "authority": "metric_snapshots.period_end候选查询边界",
+      "guard": "同档案，固定指标版本及半开区间，不信任客户端统计值",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.query",
+      "position": "response",
+      "field_pointer": "/items/*/snapshot_id",
+      "authority": "metric_snapshots.id",
+      "guard": "实际指标快照及水位",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.drilldown",
+      "position": "response",
+      "field_pointer": "/items/*/domain",
+      "authority": "metric_fact_links.source_domain",
+      "guard": "逐事实当前授权，不能泄露撤权证据",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.drilldown",
+      "position": "response",
+      "field_pointer": "/items/*/revision",
+      "authority": "metric_fact_links.source_revision",
+      "guard": "逐事实当前授权，不能泄露撤权证据",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.report.create",
+      "position": "request",
+      "field_pointer": "/profile_id",
+      "authority": "study_profiles.id",
+      "guard": "同档案同时间口径、快照版本及水位匹配",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.report.create",
+      "position": "request",
+      "field_pointer": "/from",
+      "authority": "report_snapshots.period_start",
+      "guard": "同档案同时间口径、快照版本及水位匹配",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.report.create",
+      "position": "request",
+      "field_pointer": "/to",
+      "authority": "report_snapshots.period_end",
+      "guard": "同档案同时间口径、快照版本及水位匹配",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.report.create",
+      "position": "request",
+      "field_pointer": "/snapshot_ids/*",
+      "authority": "metric_snapshots.id",
+      "guard": "同档案同时间口径、快照版本及水位匹配",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "analytics.reflection.create",
+      "position": "response",
+      "field_pointer": "/data/reflection_id",
+      "authority": "reflections.id",
+      "guard": "私人手写反思，不代造学习事实",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "ai.models.list",
+      "position": "response",
+      "field_pointer": "/items/*/version_id",
+      "authority": "ai_model_versions.id",
+      "guard": "真实验收且当前权益及受众；能力不等于可调用",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "ai.models.list",
+      "position": "response",
+      "field_pointer": "/items/*/route_class",
+      "authority": "ai_models.route_class",
+      "guard": "真实验收且当前权益及受众；能力不等于可调用",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "ai.models.list",
+      "position": "response",
+      "field_pointer": "/items/*/capabilities/*",
+      "authority": "ai_model_versions.capabilities注册结构",
+      "guard": "真实验收且当前权益及受众；能力不等于可调用",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "ai.messages.list",
+      "position": "response",
+      "field_pointer": "/items/*/blocks/*/block_id",
+      "authority": "消息内稳定块键",
+      "guard": "结构与引用来源须明确注册，读取及外发重新授权，不回放秘密",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.messages.list",
+      "position": "response",
+      "field_pointer": "/items/*/blocks/*/kind",
+      "authority": "注册块类型",
+      "guard": "结构与引用来源须明确注册，读取及外发重新授权，不回放秘密",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.messages.list",
+      "position": "response",
+      "field_pointer": "/items/*/blocks/*/text",
+      "authority": "已授权文本块",
+      "guard": "结构与引用来源须明确注册，读取及外发重新授权，不回放秘密",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.messages.list",
+      "position": "response",
+      "field_pointer": "/items/*/blocks/*/citation/domain",
+      "authority": "证据来源域",
+      "guard": "结构与引用来源须明确注册，读取及外发重新授权，不回放秘密",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.messages.list",
+      "position": "response",
+      "field_pointer": "/items/*/blocks/*/citation/revision",
+      "authority": "证据版本",
+      "guard": "结构与引用来源须明确注册，读取及外发重新授权，不回放秘密",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.messages.list",
+      "position": "response",
+      "field_pointer": "/items/*/blocks/*/citation/contribution",
+      "authority": "合法数值贡献",
+      "guard": "结构与引用来源须明确注册，读取及外发重新授权，不回放秘密",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "commerce.offers.list",
+      "position": "response",
+      "field_pointer": "/items/*/sku_version_id",
+      "authority": "sku_versions.id",
+      "guard": "仅已验证可售商品且合同版本明确",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "commerce.offers.list",
+      "position": "response",
+      "field_pointer": "/items/*/title",
+      "authority": "sku_versions.title",
+      "guard": "仅已验证可售商品且合同版本明确",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "commerce.entitlements.get",
+      "position": "response",
+      "field_pointer": "/items/*/effective_value/schema_key",
+      "authority": "entitlement_definitions.entitlement_key + schema_version",
+      "guard": "按权益定义注册类型解析，不等于会员等级名",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "commerce.code.redeem",
+      "position": "request",
+      "field_pointer": "/code",
+      "authority": "输入码仅服务端摘要匹配",
+      "guard": "不记录明文码、锁预算及次数，真实资格及价格待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "commerce.code.redeem",
+      "position": "request",
+      "field_pointer": "/confirmation_hash",
+      "authority": "精确兑换对象及资格版本摘要",
+      "guard": "不记录明文码、锁预算及次数，真实资格及价格待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "commerce.code.redeem",
+      "position": "response",
+      "field_pointer": "/data/redemption_id",
+      "authority": "commercial_redemptions.id",
+      "guard": "唯一兑换记录，不等于付款",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "social.friend.request",
+      "position": "response",
+      "field_pointer": "/data/request_id",
+      "authority": "friend_requests.id",
+      "guard": "实际请求，不等于好友建立",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "social.friend.accept",
+      "position": "path",
+      "field_pointer": "/request_id",
+      "authority": "friend_requests.id",
+      "guard": "当前受邀方、拉黑及状态核验",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "social.friend.accept",
+      "position": "response",
+      "field_pointer": "/data/friendship_id",
+      "authority": "friendships.id",
+      "guard": "真实双方关系建立",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "social.block.create",
+      "position": "response",
+      "field_pointer": "/data/block_id",
+      "authority": "blocks.id",
+      "guard": "实际拉黑及撤权同步",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.feed.list",
+      "position": "response",
+      "field_pointer": "/items/*/version_id",
+      "authority": "publication_versions.id",
+      "guard": "当前发布指针及授权，不展示草稿",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.publication.create",
+      "position": "request",
+      "field_pointer": "/object_ids/*",
+      "authority": "objects.id + publication_assets",
+      "guard": "仅本人或获准素材，扫描及许可核验",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.publication.submit",
+      "position": "request",
+      "field_pointer": "/rights_confirmation",
+      "authority": "内容权利确认专用摘要",
+      "guard": "确认版本、素材许可、受众，具体证据格式待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "content.comment.create",
+      "position": "response",
+      "field_pointer": "/data/comment_id",
+      "authority": "comments.id",
+      "guard": "实际评论，父评论同发布内容且可见",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.reaction.set",
+      "position": "request",
+      "field_pointer": "/enabled",
+      "authority": "content_reactions存在性命令",
+      "guard": "布尔目标状态，不直接写伪计数",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.reaction.set",
+      "position": "response",
+      "field_pointer": "/data/enabled",
+      "authority": "content_reactions实际存在性",
+      "guard": "当前账户当前内容及reaction_kind",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.favorite.set",
+      "position": "request",
+      "field_pointer": "/enabled",
+      "authority": "content_favorites存在性命令",
+      "guard": "收藏不扩大内容授权",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.favorite.set",
+      "position": "response",
+      "field_pointer": "/data/enabled",
+      "authority": "content_favorites实际存在性",
+      "guard": "实际受权收藏状态",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.report.create",
+      "position": "request",
+      "field_pointer": "/target_id",
+      "authority": "reports.target_kind/target_ref",
+      "guard": "注册目标类型与当前可举报资源，不能接受任意引用",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.report.create",
+      "position": "response",
+      "field_pointer": "/data/report_id",
+      "authority": "reports.id",
+      "guard": "已受理举报，不等于处理完成",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.appeal.create",
+      "position": "response",
+      "field_pointer": "/data/appeal_id",
+      "authority": "appeals.id",
+      "guard": "本人行动的实际申诉",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "incentive.challenge.join",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "challenge_versions.id",
+      "guard": "当前可参与挑战及规则版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "incentive.challenge.join",
+      "position": "request",
+      "field_pointer": "/confirmation_hash",
+      "authority": "挑战参与确认摘要",
+      "guard": "绑定规则、受众、隐私、奖励资格，格式待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "incentive.challenge.join",
+      "position": "response",
+      "field_pointer": "/data/participant_id",
+      "authority": "challenge_participants.id",
+      "guard": "真实自愿参与，规则锁定",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "incentive.leaderboard.get",
+      "position": "response",
+      "field_pointer": "/items/*/account_id",
+      "authority": "leaderboard_entries.account_id",
+      "guard": "内部账号不得默认公开；需要viewer投影/替代公开ID专项裁决",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "incentive.reward.redeem",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "reward_versions.id",
+      "guard": "实际可兑换规则及库存，星光非Token",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "identity.owner.login",
+      "position": "request",
+      "field_pointer": "/identifier",
+      "authority": "受控Owner身份定位",
+      "guard": "独立受众、真实MFA与凭据流程未核；秘密不落回执",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "identity.owner.login",
+      "position": "request",
+      "field_pointer": "/proof",
+      "authority": "用途认证证明",
+      "guard": "独立受众、真实MFA与凭据流程未核；秘密不落回执",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "identity.owner.login",
+      "position": "request",
+      "field_pointer": "/mfa_proof",
+      "authority": "独立MFA证明",
+      "guard": "独立受众、真实MFA与凭据流程未核；秘密不落回执",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "identity.owner.login",
+      "position": "response",
+      "field_pointer": "/session_id",
+      "authority": "auth_sessions.id",
+      "guard": "F0未闭合，不回放、不共享缓存",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "identity.owner.login",
+      "position": "response",
+      "field_pointer": "/access_token",
+      "authority": "一次性返回的签发秘密",
+      "guard": "F0未闭合，不回放、不共享缓存",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.overview.get",
+      "position": "response",
+      "field_pointer": "/items/*/component_key",
+      "authority": "注册工作台组件",
+      "guard": "工作台逐角色及字段最小权限，组件DTO待注册",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.overview.get",
+      "position": "response",
+      "field_pointer": "/items/*/as_of",
+      "authority": "组件实际数据水位",
+      "guard": "工作台逐角色及字段最小权限，组件DTO待注册",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.overview.get",
+      "position": "response",
+      "field_pointer": "/items/*/data/schema_key",
+      "authority": "注册数据键",
+      "guard": "工作台逐角色及字段最小权限，组件DTO待注册",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.overview.get",
+      "position": "response",
+      "field_pointer": "/items/*/data/schema_version",
+      "authority": "注册版本",
+      "guard": "工作台逐角色及字段最小权限，组件DTO待注册",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.overview.get",
+      "position": "response",
+      "field_pointer": "/as_of",
+      "authority": "整体水位（不可冒充所有分项同时更新）",
+      "guard": "工作台逐角色及字段最小权限，组件DTO待注册",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.capabilities.list",
+      "position": "response",
+      "field_pointer": "/items/*/domain_key",
+      "authority": "capability_registry.domain_key",
+      "guard": "已登记能力不等于可用；权限受众",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.capabilities.list",
+      "position": "response",
+      "field_pointer": "/items/*/readiness",
+      "authority": "capability_registry.readiness（真实证据）",
+      "guard": "已登记能力不等于可用；权限受众",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.capabilities.list",
+      "position": "response",
+      "field_pointer": "/items/*/risk_level",
+      "authority": "capability_registry.risk_level",
+      "guard": "已登记能力不等于可用；权限受众",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.users.list",
+      "position": "query",
+      "field_pointer": "/q",
+      "authority": "accounts/public_profiles受控查询",
+      "guard": "只搜索授权索引，禁止敏感标识任意模糊检索",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.support.access",
+      "position": "request",
+      "field_pointer": "/fields/*",
+      "authority": "注册许可字段集合",
+      "guard": "工单、目标、期限、字段、当前权限及风险复核；F0",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.support.access",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "用途绑定的短期证明",
+      "guard": "工单、目标、期限、字段、当前权限及风险复核；F0",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.support.access",
+      "position": "response",
+      "field_pointer": "/data/grant_id",
+      "authority": "support_access_grants.id",
+      "guard": "真实最小权限工单授权，不冒充用户",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.work_item.resolve",
+      "position": "path",
+      "field_pointer": "/work_item_id",
+      "authority": "work_items.id",
+      "guard": "分派及委派范围",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.work_item.resolve",
+      "position": "request",
+      "field_pointer": "/reason",
+      "authority": "工单处置原因证据（work_items现表缺具体reason列）",
+      "guard": "真实领域回执，需持久原因/审计绑定",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "identity.owner.recovery_assist",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "F0专用step-up凭证",
+      "guard": "无渠道独审未就绪关闭；不代设密",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "catalog.import.create",
+      "position": "request",
+      "field_pointer": "/source_id",
+      "authority": "sources.id",
+      "guard": "来源许可、扫描、环境、导入权限",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.import.create",
+      "position": "request",
+      "field_pointer": "/object_id",
+      "authority": "objects.id",
+      "guard": "来源许可、扫描、环境、导入权限",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.import.create",
+      "position": "response",
+      "field_pointer": "/data/job_id",
+      "authority": "catalog_import_jobs.id",
+      "guard": "受理不等于发布",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.release.publish",
+      "position": "path",
+      "field_pointer": "/release_id",
+      "authority": "catalog_releases.id",
+      "guard": "当前来源证据及release基线",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "catalog.release.publish",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "用途绑定凭证",
+      "guard": "权限/审批及来源核定",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "catalog.release.publish",
+      "position": "request",
+      "field_pointer": "/reason",
+      "authority": "audit_events.reason",
+      "guard": "权限/审批及来源核定",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "content.publication.review",
+      "position": "request",
+      "field_pointer": "/decision",
+      "authority": "moderation_decisions.decision注册值",
+      "guard": "当前审核权限；批准不等于发布，权威状态注册待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "content.paper.approve",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "paper_versions.id",
+      "guard": "合法公开卷固定版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "content.paper.approve",
+      "position": "request",
+      "field_pointer": "/rights_scope/*",
+      "authority": "获授权用途",
+      "guard": "来源权利证据及当前授权，未验证不开放",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "content.paper.approve",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "用途证明",
+      "guard": "来源权利证据及当前授权，未验证不开放",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "content.paper.approve",
+      "position": "response",
+      "field_pointer": "/data/approval_id",
+      "authority": "paper_publication_approvals.id",
+      "guard": "审核事实非自动发布",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.ai.provider_draft",
+      "position": "request",
+      "field_pointer": "/config/schema_key",
+      "authority": "适配器注册键",
+      "guard": "密钥引用、SSRF及真实供应商验收，未注册拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.ai.provider_draft",
+      "position": "request",
+      "field_pointer": "/config/schema_version",
+      "authority": "注册版本",
+      "guard": "密钥引用、SSRF及真实供应商验收，未注册拒绝",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.ai.provider_draft",
+      "position": "response",
+      "field_pointer": "/data/version_id",
+      "authority": "ai_provider_versions.id",
+      "guard": "候选草稿不等于就绪",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.ai.model_verify",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "ai_model_versions.id",
+      "guard": "仅合法适配器版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.ai.model_verify",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "用途绑定step-up",
+      "guard": "高危验证权限及实际预算",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.ai.model_verify",
+      "position": "response",
+      "field_pointer": "/data/job_id",
+      "authority": "background_jobs.id",
+      "guard": "真实验证作业受理，不宣称通过",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "ai.owner.quote.create",
+      "position": "request",
+      "field_pointer": "/branch_id",
+      "authority": "ai_branches.id",
+      "guard": "Owner独立主体，报价不调用收费模型，输入摘要待补",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.owner.quote.create",
+      "position": "request",
+      "field_pointer": "/prompt",
+      "authority": "报价规范输入绑定",
+      "guard": "Owner独立主体，报价不调用收费模型，输入摘要待补",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.owner.quote.create",
+      "position": "request",
+      "field_pointer": "/route",
+      "authority": "注册路由选择",
+      "guard": "Owner独立主体，报价不调用收费模型，输入摘要待补",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.owner.quote.create",
+      "position": "response",
+      "field_pointer": "/data/metered_max",
+      "authority": "ai_quote_budgets.max_tokens聚合",
+      "guard": "Owner计量上限不等于用户钱包扣量，跨计量单位汇总须核定",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.owner.run.start",
+      "position": "request",
+      "field_pointer": "/prompt",
+      "authority": "ai_quotes请求摘要与ai_messages.body_blocks",
+      "guard": "同报价、branch、目的、上下文与版本；只记量不预占用户钱包",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.owner.run.get",
+      "position": "response",
+      "field_pointer": "/run/revision",
+      "authority": "ai_runs.revision",
+      "guard": "Owner独立受众，不混结算版本",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "ai.owner.proposal.confirm",
+      "position": "request",
+      "field_pointer": "/hash",
+      "authority": "最终确认版本规范摘要",
+      "guard": "真实Owner专门确认、权限、依赖、风险复核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.owner.proposal.confirm",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "高危专用证明",
+      "guard": "真实Owner专门确认、权限、依赖、风险复核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "ai.owner.proposal.confirm",
+      "position": "response",
+      "field_pointer": "/data/confirmation_id",
+      "authority": "ai_confirmations.id",
+      "guard": "确认不等于正式执行",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "commerce.owner.orders.list",
+      "position": "response",
+      "field_pointer": "/items/*/currency",
+      "authority": "purchase_orders.currency",
+      "guard": "财务授权；币种不能由付款尝试覆盖；聚合状态口径待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "commerce.owner.orders.list",
+      "position": "response",
+      "field_pointer": "/items/*/fulfillment_state",
+      "authority": "order_fulfillments按实际benefit slot聚合",
+      "guard": "财务授权；币种不能由付款尝试覆盖；聚合状态口径待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "commerce.owner.refund.review",
+      "position": "request",
+      "field_pointer": "/decision",
+      "authority": "审核决定注册值",
+      "guard": "原交易/资格、独立复核及真实渠道，不能宣称退款成功",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "commerce.owner.refund.review",
+      "position": "request",
+      "field_pointer": "/reason",
+      "authority": "审核原因持久审计",
+      "guard": "原交易/资格、独立复核及真实渠道，不能宣称退款成功",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "commerce.owner.refund.review",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "用途绑定证明",
+      "guard": "原交易/资格、独立复核及真实渠道，不能宣称退款成功",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "commerce.owner.campaign.activate",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "campaign_versions.id",
+      "guard": "当前活动版本及依赖",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "commerce.owner.campaign.activate",
+      "position": "request",
+      "field_pointer": "/confirmation_hash",
+      "authority": "活动确认摘要",
+      "guard": "绑定资格、预算、价格及发布版本，未核不得激活",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.analytics.summary",
+      "position": "query",
+      "field_pointer": "/from",
+      "authority": "查询起点",
+      "guard": "运营聚合权限与口径，禁止无授权个人下钻",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.analytics.summary",
+      "position": "query",
+      "field_pointer": "/to",
+      "authority": "查询终点",
+      "guard": "运营聚合权限与口径，禁止无授权个人下钻",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.analytics.summary",
+      "position": "query",
+      "field_pointer": "/metric_keys/*",
+      "authority": "已注册指标键",
+      "guard": "运营聚合权限与口径，禁止无授权个人下钻",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.analytics.summary",
+      "position": "response",
+      "field_pointer": "/items/*/snapshot_id",
+      "authority": "metric_snapshots.id",
+      "guard": "实际运营快照及水位",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "operations.job.retry",
+      "position": "request",
+      "field_pointer": "/reason",
+      "authority": "重试审计原因",
+      "guard": "持久化原因；外部unknown先核对，不盲重试",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.emergency.stop",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "高危用途凭证",
+      "guard": "有界急停，保留数据权利及必要退款查单",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.restore.drill",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "用途凭证",
+      "guard": "隔离环境、无生产变更，真实授权和数据保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.restore.drill",
+      "position": "request",
+      "field_pointer": "/reason",
+      "authority": "audit_events.reason",
+      "guard": "隔离环境、无生产变更，真实授权和数据保护",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "operations.restore.drill",
+      "position": "response",
+      "field_pointer": "/data/drill_id",
+      "authority": "restore_drills.id",
+      "guard": "真实演练记录，不宣称恢复完成",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "realtime.owner.ticket",
+      "position": "request",
+      "field_pointer": "/topics/*/kind",
+      "authority": "运营主题注册类型",
+      "guard": "独立Owner audience、实际权限及设备，票据F0",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "realtime.owner.ticket",
+      "position": "request",
+      "field_pointer": "/topics/*/revision",
+      "authority": "受权资源订阅版本",
+      "guard": "独立Owner audience、实际权限及设备，票据F0",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "realtime.owner.ticket",
+      "position": "response",
+      "field_pointer": "/expires_at",
+      "authority": "实时凭证候选期限",
+      "guard": "一次性、撤权及消费待核",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "exam.paper.sections",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "paper_versions.id",
+      "guard": "固定公开或私人卷版本及严格考试门",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "material.reading_position.set",
+      "position": "request",
+      "field_pointer": "/page",
+      "authority": "reading_positions.locator（需核实具体定位结构）",
+      "guard": "固定资料版本页码，M07，不等于专注时长",
+      "status": "blocked"
+    },
+    {
+      "operation_id": "analytics.diagnostic.dismiss",
+      "position": "path",
+      "field_pointer": "/diagnostic_id",
+      "authority": "diagnostic_observations.id",
+      "guard": "本人诊断记录；关闭提示不改指标",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "social.room.transfer.accept",
+      "position": "path",
+      "field_pointer": "/request_id",
+      "authority": "room_transfer_requests.id",
+      "guard": "当前被转让方、房间及角色版本，实际转让原子",
+      "status": "candidate"
+    },
+    {
+      "operation_id": "commerce.owner.grant_policies.list",
+      "position": "path",
+      "field_pointer": "/version_id",
+      "authority": "tier_versions.id",
+      "guard": "财务/会员配置权限，按实际版本授予，不执行发额",
+      "status": "candidate"
+    }
+  ]
+}

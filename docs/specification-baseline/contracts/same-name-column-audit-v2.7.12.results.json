@@ -1,0 +1,91 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "evidence": "Connector re-read of all seven field audit indexes and six F2 dictionaries; compared actual candidate table/column and basic type/format. No runtime or semantic claim.",
+  "entities": 295,
+  "groups": [
+    {
+      "group": "core",
+      "count": 121,
+      "scope_state_version_amount_time_risk": 77,
+      "other_request": 18,
+      "other_response": 26,
+      "operations": 49,
+      "missing_columns": 0,
+      "basic_type_conflicts": 0
+    },
+    {
+      "group": "learning",
+      "count": 228,
+      "scope_state_version_amount_time_risk": 145,
+      "other_request": 43,
+      "other_response": 40,
+      "operations": 49,
+      "missing_columns": 0,
+      "basic_type_conflicts": 0
+    },
+    {
+      "group": "ai",
+      "count": 101,
+      "scope_state_version_amount_time_risk": 70,
+      "other_request": 3,
+      "other_response": 28,
+      "operations": 32,
+      "missing_columns": 0,
+      "basic_type_conflicts": 0
+    },
+    {
+      "group": "social",
+      "count": 72,
+      "scope_state_version_amount_time_risk": 36,
+      "other_request": 18,
+      "other_response": 18,
+      "operations": 24,
+      "missing_columns": 0,
+      "basic_type_conflicts": 0
+    },
+    {
+      "group": "owner",
+      "count": 108,
+      "scope_state_version_amount_time_risk": 79,
+      "other_request": 10,
+      "other_response": 19,
+      "operations": 38,
+      "missing_columns": 0,
+      "basic_type_conflicts": 0
+    },
+    {
+      "group": "f3-supplement",
+      "count": 218,
+      "scope_state_version_amount_time_risk": 162,
+      "other_request": 14,
+      "other_response": 42,
+      "operations": 45,
+      "missing_columns": 0,
+      "basic_type_conflicts": 0
+    },
+    {
+      "group": "callbacks",
+      "count": 1,
+      "scope_state_version_amount_time_risk": 1,
+      "other_request": 0,
+      "other_response": 0,
+      "operations": 1,
+      "missing_columns": 0,
+      "basic_type_conflicts": 0
+    }
+  ],
+  "remaining_semantic_review": 849,
+  "historic_ambiguous_keys": 660,
+  "prior_dispositions_matched": 392,
+  "new_disposition_keys_matched": 268,
+  "duplicate_prior_keys": 0,
+  "new_fields_by_group": {
+    "core": 58,
+    "learning": 105,
+    "ai": 15,
+    "social": 20,
+    "owner": 65,
+    "f3-supplement": 5,
+    "callbacks": 0
+  }
+}

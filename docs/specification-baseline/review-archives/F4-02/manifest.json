@@ -1,0 +1,61 @@
+{
+  "version": "F4-02",
+  "base": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "5df8ceec8ddf8662803419be306aad5d7ed16f2b439277a2e23a5c43b14c50ad",
+      "bytes": 2247
+    },
+    {
+      "path": "contracts/browser-validation.results.json",
+      "sha256": "c79ab3b4473c0e5cf18283e212f252cb3334e0199f99f816db520b0a68d86772",
+      "bytes": 699
+    },
+    {
+      "path": "contracts/f4-01-handoff.source.json",
+      "sha256": "bcdbad351a13b01593b3f7dbb463271681c77434d76affc7907b4323b0952d29",
+      "bytes": 321456
+    },
+    {
+      "path": "contracts/user-page-design.candidate.json",
+      "sha256": "25513c203226b4744651a16a41ab40e213e90a3d6e36f702694c98a724f90610",
+      "bytes": 70610
+    },
+    {
+      "path": "prototype/ai-desktop.png",
+      "sha256": "7755333a8fcebb96d00548089a04ee4d03f2a43f5c2952ae40eb44c325b198a6",
+      "bytes": 166412
+    },
+    {
+      "path": "prototype/f4-02-user-preview.html",
+      "sha256": "2fb0f0777d7e29b5c6f880c4e72fbb81922d30fdd62ef0e01c3d2d812b22abaa",
+      "bytes": 86338
+    },
+    {
+      "path": "prototype/today-desktop.png",
+      "sha256": "6ece4b058afdf055130bfaf01f838928f468b520bfa1b5ac2a618b58f007c8cb",
+      "bytes": 158029
+    },
+    {
+      "path": "prototype/today-mobile.png",
+      "sha256": "3997dc7c68ac1e7869469d4cc11b734170da25962579ef5cefe708cc53903f2d",
+      "bytes": 132473
+    },
+    {
+      "path": "spec/178-f4-02-user-page-design.md",
+      "sha256": "23bd8bc726b7bc59d038f046ba26916e06d9b0c5d3e54e91b228fd63702c82c0",
+      "bytes": 76330
+    },
+    {
+      "path": "spec/179-f4-02-page-generation-prompts.md",
+      "sha256": "f71a43714422aa1fcbdf90526e7b595bf654c5ddfae390669083ad4adb21293f",
+      "bytes": 91257
+    },
+    {
+      "path": "spec/180-f4-02-review-and-handoff.md",
+      "sha256": "d07abd293bc76631395011e9bf59f5af49e73895b85a5148b5b1e0df27b5e9da",
+      "bytes": 1855
+    }
+  ]
+}

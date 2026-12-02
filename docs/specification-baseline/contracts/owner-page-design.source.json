@@ -1,0 +1,3019 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "pages": [
+    {
+      "id": "OWN-W01",
+      "title": "经营总览",
+      "route_candidate": "/owner/overview",
+      "nav": "Owner",
+      "domain": "operations/analytics",
+      "primary_action": "经营指标、待办、异常及发布计划",
+      "specific_states": "净收款非利润、未知水位",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O01"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W01",
+      "layout": "overview",
+      "purpose": "把异常、待办和有效经营指标放在首屏",
+      "action_label": "查看待处理事项",
+      "panels": [
+        "经营摘要",
+        "待办与异常",
+        "近期发布"
+      ],
+      "items": [
+        {
+          "title": "订单履约待核对",
+          "detail": "订单 S-102 · 支付结果未知",
+          "state": "待核对"
+        },
+        {
+          "title": "校园轮播版本",
+          "detail": "发布草稿 R-18",
+          "state": "待审核"
+        },
+        {
+          "title": "模型健康检查",
+          "detail": "适配器 A · 尚未验证",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "查看指标口径",
+        "进入唯一权威工作区",
+        "跟踪真实回执"
+      ],
+      "guard": "不把净收款当利润，不把在线人数当学习时长",
+      "user_links": [
+        "U03",
+        "U12",
+        "U20"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W02",
+      "title": "用户与账户",
+      "route_candidate": "/owner/users",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "脱敏用户、会话、注册准入、恢复、封禁申诉",
+      "specific_states": "无可信渠道关闭、无冒充",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O02"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W02",
+      "layout": "directory",
+      "purpose": "脱敏检索和受控账户运营",
+      "action_label": "搜索模拟账户",
+      "panels": [
+        "账户筛选",
+        "脱敏用户列表",
+        "风险与权益摘要"
+      ],
+      "items": [
+        {
+          "title": "用户 A-102",
+          "detail": "普通账户 · 邮箱已验证",
+          "state": "正常"
+        },
+        {
+          "title": "用户 A-103",
+          "detail": "基础会员 · 恢复工单",
+          "state": "待核对"
+        },
+        {
+          "title": "用户 A-104",
+          "detail": "受限账户 · 申诉",
+          "state": "待审核"
+        }
+      ],
+      "flow": [
+        "输入合法检索条件",
+        "选择账户及目的",
+        "进入授权详情"
+      ],
+      "guard": "禁止默认查看私人任务、错题、聊天和密码",
+      "user_links": [
+        "U01",
+        "U01b",
+        "U22"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W03",
+      "title": "学习产品",
+      "route_candidate": "/owner/learning",
+      "nav": "Owner",
+      "domain": "profile/planning/focus/review/exam/material/analytics",
+      "primary_action": "引导、科目、规则、模板及学习功能策略",
+      "specific_states": "运行版本锁定、私人事实不可写",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W03",
+      "layout": "policy",
+      "purpose": "学习产品策略的唯一配置入口",
+      "action_label": "选择学习策略",
+      "panels": [
+        "功能就绪",
+        "策略与版本",
+        "用户端影响"
+      ],
+      "items": [
+        {
+          "title": "首次引导",
+          "detail": "可跳过目标 · v3",
+          "state": "候选"
+        },
+        {
+          "title": "专注计时",
+          "detail": "模式与租约 · v8",
+          "state": "未就绪"
+        },
+        {
+          "title": "复习调度",
+          "detail": "正式结算规则 · v2",
+          "state": "候选"
+        }
+      ],
+      "flow": [
+        "选择领域策略",
+        "检查现行与候选",
+        "创建有版本草稿"
+      ],
+      "guard": "不得改用户学习事实，运行中会话固定版本",
+      "user_links": [
+        "U02",
+        "U04",
+        "U06",
+        "U11"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W04",
+      "title": "招生数据",
+      "route_candidate": "/owner/catalog",
+      "nav": "Owner",
+      "domain": "catalog",
+      "primary_action": "院校、导入证据、年度版本、差异及复试规则",
+      "specific_states": "未核证据不发布",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W04",
+      "layout": "catalog",
+      "purpose": "按招生年度组织官方目录与证据",
+      "action_label": "核对招生记录",
+      "panels": [
+        "年度与来源",
+        "院校版本",
+        "未核证据队列"
+      ],
+      "items": [
+        {
+          "title": "示例院校 A",
+          "detail": "2027 · 来源待核",
+          "state": "待审核"
+        },
+        {
+          "title": "示例院校 B",
+          "detail": "2027 · 科目变化",
+          "state": "待核对"
+        },
+        {
+          "title": "示例院校 C",
+          "detail": "2026 · 历史保留",
+          "state": "历史版本"
+        }
+      ],
+      "flow": [
+        "选择年度及记录",
+        "打开证据差异",
+        "审核后进入发布"
+      ],
+      "guard": "不虚构官方日期、分数线和教学知识库",
+      "user_links": [
+        "U05a",
+        "U05b",
+        "U25"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W05",
+      "title": "Product Studio",
+      "route_candidate": "/owner/experience",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "页面树、画布、属性、设备预览、版本",
+      "specific_states": "注册组件、保护槽位、合成隔离",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O14",
+        "O15"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W05",
+      "layout": "studio",
+      "purpose": "体验配置以页面地图、受控组件和同源预览为核心",
+      "action_label": "打开页面画布",
+      "panels": [
+        "页面覆盖",
+        "体验草稿",
+        "受保护能力"
+      ],
+      "items": [
+        {
+          "title": "今日工作台",
+          "detail": "U03 · 校园轮播保护",
+          "state": "候选"
+        },
+        {
+          "title": "AI工作台",
+          "detail": "U13 · 独立入口",
+          "state": "候选"
+        },
+        {
+          "title": "共学房间",
+          "detail": "U16 · 在线状态保护",
+          "state": "候选"
+        }
+      ],
+      "flow": [
+        "选择已注册页面",
+        "编辑允许属性",
+        "设备与角色预览"
+      ],
+      "guard": "禁止任意脚本、移除保护组件和访问真实私人数据",
+      "user_links": [
+        "U03",
+        "U13",
+        "U16"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W06",
+      "title": "AI控制中心",
+      "route_candidate": "/owner/ai-control",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "供应商、模型、路由、工具、质量、用量及预算",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O09",
+        "O10",
+        "O11",
+        "O12",
+        "O21"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W06",
+      "layout": "control",
+      "purpose": "从供应商真实就绪到费率、工具和质量的完整控制",
+      "action_label": "进入AI能力核查",
+      "panels": [
+        "运行就绪",
+        "成本与质量",
+        "安全与路由"
+      ],
+      "items": [
+        {
+          "title": "本地能力 D0",
+          "detail": "工具服务未验",
+          "state": "未就绪"
+        },
+        {
+          "title": "接入模型 A",
+          "detail": "供应商未验证",
+          "state": "未就绪"
+        },
+        {
+          "title": "Owner AI",
+          "detail": "独立运行预算候选",
+          "state": "候选"
+        }
+      ],
+      "flow": [
+        "核验能力依赖",
+        "评估成本和质量",
+        "送审版本"
+      ],
+      "guard": "凭据仅引用，62工具仍禁用，Owner不扣个人钱包",
+      "user_links": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W07",
+      "title": "商业控制台",
+      "route_candidate": "/owner/commerce",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "商品权益、订阅、钱包、费率、支付、订单、退款、对账",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O04",
+        "O05",
+        "O06",
+        "O07",
+        "O08"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W07",
+      "layout": "commerce",
+      "purpose": "商业状态、已付承诺、订单和钱包分区",
+      "action_label": "进入商业核对",
+      "panels": [
+        "经营风险",
+        "商品和订阅",
+        "待对账与退款"
+      ],
+      "items": [
+        {
+          "title": "基础会员",
+          "detail": "本地赠额范围",
+          "state": "候选"
+        },
+        {
+          "title": "订单 S-102",
+          "detail": "支付结果未确认",
+          "state": "待核对"
+        },
+        {
+          "title": "退款 R-21",
+          "detail": "原交易试算",
+          "state": "待审核"
+        }
+      ],
+      "flow": [
+        "选业务对象",
+        "核对合同与账本",
+        "受控处理"
+      ],
+      "guard": "禁止直改余额、伪造支付、回溯缩减已付权益",
+      "user_links": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W08",
+      "title": "活动运营",
+      "route_candidate": "/owner/campaigns",
+      "nav": "Owner",
+      "domain": "commerce/operations",
+      "primary_action": "礼包、券码、邀请、分群、活动预算及发布",
+      "specific_states": "预算耗尽重报价、无假优惠",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O03",
+        "O13"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W08",
+      "layout": "campaigns",
+      "purpose": "活动生命周期与双预算优先",
+      "action_label": "创建活动草稿",
+      "panels": [
+        "活动时间轴",
+        "预算护栏",
+        "受影响人群"
+      ],
+      "items": [
+        {
+          "title": "本地AI体验",
+          "detail": "合成减免活动",
+          "state": "草稿"
+        },
+        {
+          "title": "注册礼包",
+          "detail": "稳定发放资格",
+          "state": "待审核"
+        },
+        {
+          "title": "邀请计划",
+          "detail": "预算与反滥用",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "选择活动类型",
+        "编辑范围与预算",
+        "预览后发布中心审批"
+      ],
+      "guard": "预算耗尽新报价，未就绪不能宣称生效",
+      "user_links": [
+        "U03",
+        "U13",
+        "U19",
+        "U20"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W09",
+      "title": "共学社区",
+      "route_candidate": "/owner/community",
+      "nav": "Owner",
+      "domain": "social/incentive/content",
+      "primary_action": "房间规格、搭子、媒体、挑战、举报申诉",
+      "specific_states": "不代共享、独立媒体许可",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O17"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W09",
+      "layout": "community",
+      "purpose": "房间、媒体与社区治理分权",
+      "action_label": "处理社区待办",
+      "panels": [
+        "房间健康",
+        "举报与申诉",
+        "星光规则"
+      ],
+      "items": [
+        {
+          "title": "共学房间 R-01",
+          "detail": "公开元数据 · 8个席位示例",
+          "state": "正常"
+        },
+        {
+          "title": "媒体能力",
+          "detail": "独立授权未验",
+          "state": "未就绪"
+        },
+        {
+          "title": "举报 C-08",
+          "detail": "证据待核",
+          "state": "待审核"
+        }
+      ],
+      "flow": [
+        "选择治理对象",
+        "核对权限和证据",
+        "创建处理草稿"
+      ],
+      "guard": "不代用户共享，不以在线人数计学习时长",
+      "user_links": [
+        "U15",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U26b"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W10",
+      "title": "内容与素材",
+      "route_candidate": "/owner/content",
+      "nav": "Owner",
+      "domain": "content",
+      "primary_action": "公共资料、授权素材、校园轮播图源、励志、帮助",
+      "specific_states": "版权、撤权、审核与发布独立",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O16"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W10",
+      "layout": "library",
+      "purpose": "合法素材、公告与公共资料的运营入口",
+      "action_label": "核查素材引用",
+      "panels": [
+        "素材许可",
+        "引用关系",
+        "审核队列"
+      ],
+      "items": [
+        {
+          "title": "校园素材 A",
+          "detail": "通用授权图待证明",
+          "state": "待审核"
+        },
+        {
+          "title": "公告 E-02",
+          "detail": "活动规则说明",
+          "state": "草稿"
+        },
+        {
+          "title": "公共资料 D-01",
+          "detail": "发布审核未完成",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "核查授权及引用",
+        "审核内容版本",
+        "独立发布"
+      ],
+      "guard": "不接入私人相册；审核不等于发布",
+      "user_links": [
+        "U03",
+        "U18",
+        "U26a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W11",
+      "title": "消息与客服",
+      "route_candidate": "/owner/support",
+      "nav": "Owner",
+      "domain": "notification/operations",
+      "primary_action": "通知策略、送达、工单、访问授权",
+      "specific_states": "工单关闭非业务完成",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W11",
+      "layout": "inbox",
+      "purpose": "工单与送达异常统一待办而不混淆业务事实",
+      "action_label": "打开客服待办",
+      "panels": [
+        "工单队列",
+        "通知失败",
+        "访问期限"
+      ],
+      "items": [
+        {
+          "title": "工单 C-101",
+          "detail": "恢复请求 · 目的限定",
+          "state": "待审核"
+        },
+        {
+          "title": "通知 N-102",
+          "detail": "送达未知",
+          "state": "待核对"
+        },
+        {
+          "title": "反馈 F-103",
+          "detail": "学习界面体验",
+          "state": "处理中"
+        }
+      ],
+      "flow": [
+        "分派和明确目的",
+        "获取受控访问",
+        "查看领域回执"
+      ],
+      "guard": "关闭工单不等于退款或账户恢复完成",
+      "user_links": [
+        "U21",
+        "U22c",
+        "U01a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W12",
+      "title": "运营分析",
+      "route_candidate": "/owner/analytics",
+      "nav": "Owner",
+      "domain": "analytics",
+      "primary_action": "指标、漏斗、分群、质量、实验及成本",
+      "specific_states": "小样本、未知、授权下钻",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O18"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W12",
+      "layout": "analytics",
+      "purpose": "指标以时间窗、分母和证据水位为核心",
+      "action_label": "选择统计时间窗",
+      "panels": [
+        "指标趋势",
+        "分母与质量",
+        "授权下钻"
+      ],
+      "items": [
+        {
+          "title": "学习激活",
+          "detail": "示例分母 120 · 未真实采集",
+          "state": "合成"
+        },
+        {
+          "title": "净收款",
+          "detail": "不等于收入或利润",
+          "state": "合成"
+        },
+        {
+          "title": "留存",
+          "detail": "样本不足示例",
+          "state": "抑制"
+        }
+      ],
+      "flow": [
+        "选择口径与窗口",
+        "核对水位",
+        "受权下钻"
+      ],
+      "guard": "未知非零，小样本不披露，不把相关当因果",
+      "user_links": [
+        "U12",
+        "U12a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W13",
+      "title": "发布中心",
+      "route_candidate": "/owner/releases",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "差异、依赖、预检、审批、灰度及回滚",
+      "specific_states": "有效与期望分离、旧版本不覆盖",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W13",
+      "layout": "release",
+      "purpose": "草稿、真实预检、审批及激活证据统一入口",
+      "action_label": "打开发布差异",
+      "panels": [
+        "待审批版本",
+        "依赖图",
+        "激活时间轴"
+      ],
+      "items": [
+        {
+          "title": "R-18",
+          "detail": "校园轮播与主题",
+          "state": "草稿"
+        },
+        {
+          "title": "R-19",
+          "detail": "本地AI活动 · 预算未验",
+          "state": "未就绪"
+        },
+        {
+          "title": "R-17",
+          "detail": "历史配置版本",
+          "state": "历史版本"
+        }
+      ],
+      "flow": [
+        "核对基线与影响",
+        "校验依赖",
+        "独立审批和核验"
+      ],
+      "guard": "回滚生成新版本，不改变账本或已付承诺",
+      "user_links": [
+        "U03",
+        "U13",
+        "U19"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W14",
+      "title": "运行中心",
+      "route_candidate": "/owner/ops",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "健康、队列、告警、事故、备份恢复",
+      "specific_states": "未知非健康、真实恢复证据",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O19"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W14",
+      "layout": "ops",
+      "purpose": "运行事故、服务、作业与恢复证据统一工作台",
+      "action_label": "查看异常链路",
+      "panels": [
+        "服务就绪",
+        "事故待办",
+        "恢复演练"
+      ],
+      "items": [
+        {
+          "title": "数据库依赖",
+          "detail": "真实健康未接入",
+          "state": "未知"
+        },
+        {
+          "title": "付款作业",
+          "detail": "外部结果未知",
+          "state": "待核对"
+        },
+        {
+          "title": "备份 B-03",
+          "detail": "尚无恢复证据",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "定位真实异常",
+        "有界停止新操作",
+        "依据回执恢复"
+      ],
+      "guard": "告警确认不等于恢复，未知先核对",
+      "user_links": [
+        "U03",
+        "U06",
+        "U13",
+        "U20a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W15",
+      "title": "安全与审计",
+      "route_candidate": "/owner/security",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "角色、MFA、风险命令、审计及数据权利",
+      "specific_states": "真实复核、撤权、最小权限",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O20"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "workspace": "OWN-W15",
+      "layout": "security",
+      "purpose": "独立Owner权限、真实复核及审计入口",
+      "action_label": "查看权限检查",
+      "panels": [
+        "身份边界",
+        "风险命令",
+        "审计与数据权利"
+      ],
+      "items": [
+        {
+          "title": "Owner演示身份",
+          "detail": "非真实MFA",
+          "state": "合成"
+        },
+        {
+          "title": "高风险命令",
+          "detail": "等待独立复核",
+          "state": "待审核"
+        },
+        {
+          "title": "删除请求 D-03",
+          "detail": "逐域执行",
+          "state": "待核对"
+        }
+      ],
+      "flow": [
+        "选择目的与对象",
+        "核查权限及审批",
+        "保存追加证据"
+      ],
+      "guard": "不冒充用户、不伪造第二人、不允许自提权",
+      "user_links": [
+        "U01b",
+        "U22c"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W02-01",
+      "title": "账户与安全详情",
+      "route_candidate": "/owner/users/account",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "恢复工单、会话撤销、准入管理",
+      "specific_states": "无可信渠道关闭、无冒充",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W02",
+      "workspace": "OWN-W02",
+      "layout": "account",
+      "purpose": "账户详情以安全事件时间轴代替私人数据表",
+      "action_label": "创建恢复工单草稿",
+      "panels": [
+        "脱敏身份",
+        "会话证据",
+        "本人恢复流程"
+      ],
+      "items": [
+        {
+          "title": "会话 S-01",
+          "detail": "当前可信会话",
+          "state": "合成"
+        },
+        {
+          "title": "身份 I-02",
+          "detail": "已验证邮箱示例",
+          "state": "合成"
+        },
+        {
+          "title": "恢复 R-03",
+          "detail": "需本人渠道验证",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "限定恢复目的",
+        "本人验证及本人设密",
+        "撤销旧会话并通知"
+      ],
+      "guard": "Owner不能代填用户密码或直接登录",
+      "user_links": [
+        "U01a",
+        "U01b"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W02-02",
+      "title": "封禁与申诉",
+      "route_candidate": "/owner/users/appeals",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "风险证据、处理及通知回执",
+      "specific_states": "无可信渠道关闭、无冒充",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W02",
+      "workspace": "OWN-W02",
+      "layout": "review",
+      "purpose": "封禁申诉证据与处理意见并列",
+      "action_label": "创建审核意见草稿",
+      "panels": [
+        "申诉列表",
+        "证据对照",
+        "决定及通知"
+      ],
+      "items": [
+        {
+          "title": "申诉 A-01",
+          "detail": "范围限制争议",
+          "state": "待审核"
+        },
+        {
+          "title": "申诉 A-02",
+          "detail": "证据待补充",
+          "state": "待核对"
+        },
+        {
+          "title": "申诉 A-03",
+          "detail": "历史决定",
+          "state": "历史版本"
+        }
+      ],
+      "flow": [
+        "核对事实",
+        "选择受控处理理由",
+        "审批及通知"
+      ],
+      "guard": "不得用申诉工作台绕过身份验证",
+      "user_links": [
+        "U01",
+        "U22"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W03-01",
+      "title": "学习模板与引导",
+      "route_candidate": "/owner/learning/templates",
+      "nav": "Owner",
+      "domain": "profile/planning/focus/review/exam/material/analytics",
+      "primary_action": "模板草稿、预览、采纳依赖",
+      "specific_states": "运行版本锁定、私人事实不可写",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W03",
+      "workspace": "OWN-W03",
+      "layout": "templates",
+      "purpose": "模板以真实用户场景预览，而非字段堆积",
+      "action_label": "新建模板草稿",
+      "panels": [
+        "模板库",
+        "引导预览",
+        "采纳影响"
+      ],
+      "items": [
+        {
+          "title": "初次备考模板",
+          "detail": "科目可选",
+          "state": "候选"
+        },
+        {
+          "title": "周计划模板",
+          "detail": "保留原承诺",
+          "state": "候选"
+        },
+        {
+          "title": "专注预设",
+          "detail": "模式与环境音",
+          "state": "候选"
+        }
+      ],
+      "flow": [
+        "选择模板",
+        "预览目标未知场景",
+        "保存新版本"
+      ],
+      "guard": "采纳由用户选择，禁止覆盖原计划",
+      "user_links": [
+        "U02",
+        "U04",
+        "U06a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W03-02",
+      "title": "计划计时复习规则",
+      "route_candidate": "/owner/learning/policies",
+      "nav": "Owner",
+      "domain": "profile/planning/focus/review/exam/material/analytics",
+      "primary_action": "当前/候选政策、真实就绪",
+      "specific_states": "运行版本锁定、私人事实不可写",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W03",
+      "workspace": "OWN-W03",
+      "layout": "policy",
+      "purpose": "学习规则现行/候选值与不变量并列",
+      "action_label": "创建规则草稿",
+      "panels": [
+        "版本策略",
+        "范围与依赖",
+        "保护规则"
+      ],
+      "items": [
+        {
+          "title": "任务完成",
+          "detail": "原义务二值兑现",
+          "state": "候选"
+        },
+        {
+          "title": "复习实例",
+          "detail": "正式唯一结算",
+          "state": "候选"
+        },
+        {
+          "title": "模考截止",
+          "detail": "服务器锁后时间",
+          "state": "候选"
+        }
+      ],
+      "flow": [
+        "选择注册键",
+        "编辑候选值",
+        "校验领域依赖"
+      ],
+      "guard": "不改变历史事实或运行中锁定版本",
+      "user_links": [
+        "U04",
+        "U07",
+        "U11",
+        "U23b"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W04-01",
+      "title": "证据导入与差异",
+      "route_candidate": "/owner/catalog/imports",
+      "nav": "Owner",
+      "domain": "catalog",
+      "primary_action": "导入来源、冲突、审核",
+      "specific_states": "未核证据不发布",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W04",
+      "workspace": "OWN-W04",
+      "layout": "diff",
+      "purpose": "证据导入、字段差异和冲突处理并排",
+      "action_label": "登记导入草稿",
+      "panels": [
+        "来源证据",
+        "字段差异",
+        "审核意见"
+      ],
+      "items": [
+        {
+          "title": "考试科目",
+          "detail": "旧值/候选值待比对",
+          "state": "待审核"
+        },
+        {
+          "title": "考试日期",
+          "detail": "证据未核",
+          "state": "未知"
+        },
+        {
+          "title": "专业代码",
+          "detail": "年度版本差异",
+          "state": "待核对"
+        }
+      ],
+      "flow": [
+        "登记官方来源",
+        "逐字段核验",
+        "送审而非直接发布"
+      ],
+      "guard": "未知官方值保持未知，不自动覆盖个人目标",
+      "user_links": [
+        "U05b",
+        "U25a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W04-02",
+      "title": "招生版本",
+      "route_candidate": "/owner/catalog/versions",
+      "nav": "Owner",
+      "domain": "catalog",
+      "primary_action": "发布、回滚、个人采纳独立",
+      "specific_states": "未核证据不发布",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W04",
+      "workspace": "OWN-W04",
+      "layout": "timeline",
+      "purpose": "招生版本按年度和实际激活状态展示",
+      "action_label": "建立版本差异",
+      "panels": [
+        "年度版本",
+        "影响范围",
+        "发布历史"
+      ],
+      "items": [
+        {
+          "title": "年度 2027-v2",
+          "detail": "候选未核",
+          "state": "草稿"
+        },
+        {
+          "title": "年度 2027-v1",
+          "detail": "证据待检查",
+          "state": "未就绪"
+        },
+        {
+          "title": "年度 2026-v3",
+          "detail": "历史候选",
+          "state": "历史版本"
+        }
+      ],
+      "flow": [
+        "选择版本",
+        "比较来源和变化",
+        "送审并通知个人采纳"
+      ],
+      "guard": "个人采纳独立，不自动替换历史档案",
+      "user_links": [
+        "U05",
+        "U05c"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W05-01",
+      "title": "页面地图与画布",
+      "route_candidate": "/owner/experience/pages",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "组件树、响应式画布、属性检查",
+      "specific_states": "注册组件、保护槽位、合成隔离",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W05",
+      "workspace": "OWN-W05",
+      "layout": "canvas",
+      "purpose": "左组件树、中用户画布、右受控属性",
+      "action_label": "保存布局草稿",
+      "panels": [
+        "注册组件",
+        "同源布局预览",
+        "属性与依赖"
+      ],
+      "items": [
+        {
+          "title": "home.campus_carousel",
+          "detail": "默认可见且免费",
+          "state": "保护"
+        },
+        {
+          "title": "today.tasks",
+          "detail": "今日任务",
+          "state": "保护"
+        },
+        {
+          "title": "ai.entry",
+          "detail": "已发布时必达",
+          "state": "保护"
+        }
+      ],
+      "flow": [
+        "选择组件",
+        "调整已注册属性",
+        "预检与保存草稿"
+      ],
+      "guard": "不能移除保护槽位、上传任意代码或访问真实账户",
+      "user_links": [
+        "U03",
+        "U03a",
+        "U13"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W05-02",
+      "title": "设备与角色预览",
+      "route_candidate": "/owner/experience/preview",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "合成游客、会员、离线及失败",
+      "specific_states": "注册组件、保护槽位、合成隔离",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W05",
+      "workspace": "OWN-W05",
+      "layout": "preview",
+      "purpose": "合成角色与设备矩阵直接对照用户端",
+      "action_label": "切换预览场景",
+      "panels": [
+        "角色与环境",
+        "用户端同源预览",
+        "隔离证明"
+      ],
+      "items": [
+        {
+          "title": "游客",
+          "detail": "目标未知",
+          "state": "合成"
+        },
+        {
+          "title": "基础会员",
+          "detail": "本地额度",
+          "state": "合成"
+        },
+        {
+          "title": "权限撤销",
+          "detail": "隐藏受保护内容",
+          "state": "合成"
+        }
+      ],
+      "flow": [
+        "选设备和场景",
+        "核对用户显示",
+        "保存预览证据"
+      ],
+      "guard": "不冒充用户，预览不发送真实业务请求",
+      "user_links": [
+        "U03",
+        "U13",
+        "U16",
+        "U19"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W06-01",
+      "title": "供应商与模型",
+      "route_candidate": "/owner/ai-control/providers",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "真实验证、凭据引用、启停",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W06",
+      "workspace": "OWN-W06",
+      "layout": "providers",
+      "purpose": "供应商及模型卡与实际就绪证据",
+      "action_label": "建立模型配置草稿",
+      "panels": [
+        "适配器与凭据引用",
+        "能力矩阵",
+        "健康核验"
+      ],
+      "items": [
+        {
+          "title": "适配器 A",
+          "detail": "credential_ref 示例 · 未验证",
+          "state": "未就绪"
+        },
+        {
+          "title": "本地确定性服务",
+          "detail": "D0 · 待验收",
+          "state": "未就绪"
+        },
+        {
+          "title": "接入模型 B",
+          "detail": "模型版本候选",
+          "state": "草稿"
+        }
+      ],
+      "flow": [
+        "选注册适配器",
+        "配置引用及版本",
+        "真实验证后送审"
+      ],
+      "guard": "不展示密钥、不发真实测试请求、不启用未验证能力",
+      "user_links": [
+        "U13",
+        "U13a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W06-02",
+      "title": "路由与工具提示词",
+      "route_candidate": "/owner/ai-control/routes",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "版本、评估、外发及预算",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W06",
+      "workspace": "OWN-W06",
+      "layout": "routes",
+      "purpose": "路由决策图、工具最小输出、提示词版本",
+      "action_label": "新建路由草稿",
+      "panels": [
+        "路由策略",
+        "工具注册",
+        "外发与预算"
+      ],
+      "items": [
+        {
+          "title": "local_only",
+          "detail": "本地限定候选",
+          "state": "候选"
+        },
+        {
+          "title": "model_required",
+          "detail": "外发单独授权",
+          "state": "候选"
+        },
+        {
+          "title": "工具注册",
+          "detail": "62项禁用",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "定义模型范围",
+        "核对工具权限与外发",
+        "评估并送审"
+      ],
+      "guard": "AI不可生成任意URL/SQL或直接正式写入",
+      "user_links": [
+        "U13",
+        "U14"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W06-03",
+      "title": "用量与质量",
+      "route_candidate": "/owner/ai-control/usage",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "真实/估计成本及错误证据",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W06",
+      "workspace": "OWN-W06",
+      "layout": "analytics",
+      "purpose": "AI用量四口径分区及质量证据",
+      "action_label": "筛选用量证据",
+      "panels": [
+        "用户/Owner分区",
+        "真实与估计成本",
+        "质量失败"
+      ],
+      "items": [
+        {
+          "title": "用户运行 R-01",
+          "detail": "计量待核",
+          "state": "待核对"
+        },
+        {
+          "title": "Owner运行 R-02",
+          "detail": "仅计量示例",
+          "state": "合成"
+        },
+        {
+          "title": "质量评估 Q-01",
+          "detail": "UTF8与工具结果",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "选择受众及时间窗",
+        "核对raw/local/额度/成本",
+        "定位运行证据"
+      ],
+      "guard": "不混合估计与实际成本，不展示私人对话",
+      "user_links": [
+        "U13b",
+        "U20"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W06-04",
+      "title": "Owner AI工作台",
+      "route_candidate": "/owner/ai-control/assistant",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "独立会话、草稿及专门审批",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W06",
+      "workspace": "OWN-W06",
+      "layout": "assistant",
+      "purpose": "独立Owner对话与受控运营草稿",
+      "action_label": "生成模拟活动草稿",
+      "panels": [
+        "对话与引用",
+        "最小数据权限",
+        "草稿差异"
+      ],
+      "items": [
+        {
+          "title": "本地AI免费活动",
+          "detail": "仅草稿",
+          "state": "候选"
+        },
+        {
+          "title": "成本报告",
+          "detail": "脱敏合成指标",
+          "state": "合成"
+        },
+        {
+          "title": "风险命令",
+          "detail": "独立复核",
+          "state": "待审核"
+        }
+      ],
+      "flow": [
+        "提出运营需求",
+        "生成带范围的模拟草稿",
+        "进入活动和发布审核"
+      ],
+      "guard": "Owner只计量，不扣个人Token，不自动发布或退款",
+      "user_links": [
+        "U13",
+        "U14",
+        "U19"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W07-01",
+      "title": "商品与权益",
+      "route_candidate": "/owner/commerce/offers",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "18组权益、版本化SKU",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07",
+      "workspace": "OWN-W07",
+      "layout": "offers",
+      "purpose": "商品工作室逐项配置18组会员权益",
+      "action_label": "创建商品版本草稿",
+      "panels": [
+        "等级与SKU",
+        "权益矩阵",
+        "成本及已付承诺"
+      ],
+      "items": [
+        {
+          "title": "基础会员",
+          "detail": "本地月度赠额",
+          "state": "候选"
+        },
+        {
+          "title": "Token包",
+          "detail": "通用范围 · 独立购买",
+          "state": "候选"
+        },
+        {
+          "title": "未来等级",
+          "detail": "价格未核",
+          "state": "草稿"
+        }
+      ],
+      "flow": [
+        "选择SKU与权益",
+        "核验范围及未来生效",
+        "预览条款送审"
+      ],
+      "guard": "不追溯削减权益，不售未就绪产品",
+      "user_links": [
+        "U19",
+        "U19a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W07-02",
+      "title": "订阅与发放",
+      "route_candidate": "/owner/commerce/subscriptions",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "周期、稳定发放资格",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07",
+      "workspace": "OWN-W07",
+      "layout": "timeline",
+      "purpose": "订阅期限、周期锚点和发放记录分离",
+      "action_label": "查看发放差异",
+      "panels": [
+        "订阅列表",
+        "周期时间轴",
+        "资格与履约"
+      ],
+      "items": [
+        {
+          "title": "订阅 SUB-01",
+          "detail": "公历月锚点31日",
+          "state": "合成"
+        },
+        {
+          "title": "赠额 G-01",
+          "detail": "本地范围",
+          "state": "合成"
+        },
+        {
+          "title": "续费 Q-01",
+          "detail": "手动报价",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "选择订阅",
+        "核对期限及唯一发放资格",
+        "查看续费报价"
+      ],
+      "guard": "取消未来续费不撤销已付期限",
+      "user_links": [
+        "U19",
+        "U19a",
+        "U20"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W07-03",
+      "title": "范围钱包及费率",
+      "route_candidate": "/owner/commerce/wallets",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "账本、预占、冲正向导",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07",
+      "workspace": "OWN-W07",
+      "layout": "wallet",
+      "purpose": "范围桶、预占、账本及费率通过独立视图管理",
+      "action_label": "试算额度分配",
+      "panels": [
+        "范围余额",
+        "账本凭证",
+        "分配与冲正"
+      ],
+      "items": [
+        {
+          "title": "本地专用桶",
+          "detail": "1000 Token · 合成",
+          "state": "合成"
+        },
+        {
+          "title": "通用购买桶",
+          "detail": "300 Token · 合成",
+          "state": "合成"
+        },
+        {
+          "title": "预占 R-01",
+          "detail": "待实际结算",
+          "state": "待核对"
+        }
+      ],
+      "flow": [
+        "选择用途与预算",
+        "试算可行分配",
+        "创建冲正草稿"
+      ],
+      "guard": "禁止直接改余额；实际分配及记账需原子事务",
+      "user_links": [
+        "U20",
+        "U13b"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W07-04",
+      "title": "订单及支付",
+      "route_candidate": "/owner/commerce/orders",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "查单、履约、对账",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07",
+      "workspace": "OWN-W07",
+      "layout": "orders",
+      "purpose": "订单、付款、履约三轨时间线及查单入口",
+      "action_label": "核对未知付款",
+      "panels": [
+        "订单筛选",
+        "资金与履约",
+        "查单回执"
+      ],
+      "items": [
+        {
+          "title": "订单 S-102",
+          "detail": "渠道未知 · 未履约",
+          "state": "待核对"
+        },
+        {
+          "title": "订单 S-103",
+          "detail": "已付款示例 · 待履约",
+          "state": "合成"
+        },
+        {
+          "title": "订单 S-104",
+          "detail": "未付款已过期",
+          "state": "合成"
+        }
+      ],
+      "flow": [
+        "选择订单",
+        "查原交易状态",
+        "核对唯一履约"
+      ],
+      "guard": "不伪造交易，不凭客户端回跳确认付款",
+      "user_links": [
+        "U20a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W07-05",
+      "title": "退款工作台",
+      "route_candidate": "/owner/commerce/refunds",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "原交易、可退试算、审批、回执",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07",
+      "workspace": "OWN-W07",
+      "layout": "refund",
+      "purpose": "原交易、可退试算与额度冻结分步处理",
+      "action_label": "试算退款草稿",
+      "panels": [
+        "原交易证据",
+        "试算及额度",
+        "独立审批"
+      ],
+      "items": [
+        {
+          "title": "退款 R-21",
+          "detail": "原交易 S-102 未核",
+          "state": "待核对"
+        },
+        {
+          "title": "退款 R-22",
+          "detail": "指定额度冻结候选",
+          "state": "待审核"
+        },
+        {
+          "title": "退款 R-23",
+          "detail": "渠道结果未知",
+          "state": "待核对"
+        }
+      ],
+      "flow": [
+        "核对原单及已使用权益",
+        "生成试算与范围",
+        "真实复核和查询结果"
+      ],
+      "guard": "不能直接退款或改账本，未知不重发",
+      "user_links": [
+        "U20b"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W08-01",
+      "title": "活动向导",
+      "route_candidate": "/owner/campaigns/editor",
+      "nav": "Owner",
+      "domain": "commerce/operations",
+      "primary_action": "范围、人群、时段、优惠、双预算",
+      "specific_states": "预算耗尽重报价、无假优惠",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W08",
+      "workspace": "OWN-W08",
+      "layout": "wizard",
+      "purpose": "活动向导分范围、人群、时段、优惠与双预算",
+      "action_label": "保存活动草稿",
+      "panels": [
+        "五步向导",
+        "普通/会员预览",
+        "双预算与发布依赖"
+      ],
+      "items": [
+        {
+          "title": "本地AI能力",
+          "detail": "D0/D1候选",
+          "state": "未就绪"
+        },
+        {
+          "title": "优惠",
+          "detail": "减免额度合成值",
+          "state": "草稿"
+        },
+        {
+          "title": "成本预算",
+          "detail": "独立预算待验证",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "选择活动对象",
+        "限定人群时段和双预算",
+        "合成预览送审"
+      ],
+      "guard": "不能仅改首页横幅宣称活动生效",
+      "user_links": [
+        "U03",
+        "U13",
+        "U19"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W08-02",
+      "title": "分群及实验",
+      "route_candidate": "/owner/campaigns/segments",
+      "nav": "Owner",
+      "domain": "commerce/operations",
+      "primary_action": "稳定分流、估计/精确人数",
+      "specific_states": "预算耗尽重报价、无假优惠",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W08",
+      "workspace": "OWN-W08",
+      "layout": "segments",
+      "purpose": "分群规则、估计规模及实验护栏",
+      "action_label": "创建分群草稿",
+      "panels": [
+        "条件构建器",
+        "样本估计",
+        "稳定分流"
+      ],
+      "items": [
+        {
+          "title": "普通用户",
+          "detail": "合成条件",
+          "state": "候选"
+        },
+        {
+          "title": "基础会员",
+          "detail": "权益不回溯",
+          "state": "候选"
+        },
+        {
+          "title": "未知分群",
+          "detail": "安全默认",
+          "state": "未知"
+        }
+      ],
+      "flow": [
+        "构建合法条件",
+        "区分估计和精确",
+        "核对稳定分流"
+      ],
+      "guard": "禁未经授权的敏感画像与小样本泄露",
+      "user_links": [
+        "U03",
+        "U19"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W09-01",
+      "title": "房间与媒体治理",
+      "route_candidate": "/owner/community/rooms",
+      "nav": "Owner",
+      "domain": "social/incentive/content",
+      "primary_action": "容量、状态及准入、故障",
+      "specific_states": "不代共享、独立媒体许可",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W09",
+      "workspace": "OWN-W09",
+      "layout": "rooms",
+      "purpose": "公开房间状态、容量及独立媒体健康",
+      "action_label": "创建房间策略草稿",
+      "panels": [
+        "房间容量",
+        "在线状态",
+        "媒体能力"
+      ],
+      "items": [
+        {
+          "title": "房间 R-01",
+          "detail": "成员8/12 · 合成",
+          "state": "合成"
+        },
+        {
+          "title": "房间 R-02",
+          "detail": "满房场景",
+          "state": "合成"
+        },
+        {
+          "title": "语音/视频",
+          "detail": "分别待授权",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "选房间或规格",
+        "核查真实状态与权限",
+        "送审限制"
+      ],
+      "guard": "不能代用户共享、加入房间或打开媒体",
+      "user_links": [
+        "U16",
+        "U16a",
+        "U16b"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W09-02",
+      "title": "社区审核与申诉",
+      "route_candidate": "/owner/community/moderation",
+      "nav": "Owner",
+      "domain": "social/incentive/content",
+      "primary_action": "审核与发布分离",
+      "specific_states": "不代共享、独立媒体许可",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W09",
+      "workspace": "OWN-W09",
+      "layout": "review",
+      "purpose": "审核证据、决定及申诉链并排",
+      "action_label": "创建审核决定草稿",
+      "panels": [
+        "举报队列",
+        "受权正文证据",
+        "审核与申诉"
+      ],
+      "items": [
+        {
+          "title": "举报 C-08",
+          "detail": "公共内容示例",
+          "state": "待审核"
+        },
+        {
+          "title": "申诉 C-09",
+          "detail": "原决定证据",
+          "state": "待核对"
+        },
+        {
+          "title": "内容 C-10",
+          "detail": "审核通过非发布",
+          "state": "候选"
+        }
+      ],
+      "flow": [
+        "限定审核对象",
+        "核对证据与理由",
+        "保存草稿独立发布"
+      ],
+      "guard": "不读取私聊或私人附件，审核不等于公开",
+      "user_links": [
+        "U17",
+        "U17a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W09-03",
+      "title": "挑战及星光",
+      "route_candidate": "/owner/community/rewards",
+      "nav": "Owner",
+      "domain": "social/incentive/content",
+      "primary_action": "资格、规则版本、冲正",
+      "specific_states": "不代共享、独立媒体许可",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W09",
+      "workspace": "OWN-W09",
+      "layout": "rules",
+      "purpose": "挑战规则与星光资格、冲正证据分开",
+      "action_label": "创建奖励规则草稿",
+      "panels": [
+        "挑战规则",
+        "资格链",
+        "冲正账本"
+      ],
+      "items": [
+        {
+          "title": "挑战 H-01",
+          "detail": "自愿参与",
+          "state": "候选"
+        },
+        {
+          "title": "星光 S-01",
+          "detail": "稳定来源与窗口",
+          "state": "候选"
+        },
+        {
+          "title": "修订 F-02",
+          "detail": "原资格重算",
+          "state": "待核对"
+        }
+      ],
+      "flow": [
+        "选择资格规则",
+        "模拟重复事件",
+        "审批后发布"
+      ],
+      "guard": "星光不是Token或现金，禁止重复奖励",
+      "user_links": [
+        "U26",
+        "U26b",
+        "U16"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W10-01",
+      "title": "素材授权与引用",
+      "route_candidate": "/owner/content/assets",
+      "nav": "Owner",
+      "domain": "content",
+      "primary_action": "图源、alt、顺序、撤权",
+      "specific_states": "版权、撤权、审核与发布独立",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W10",
+      "workspace": "OWN-W10",
+      "layout": "assets",
+      "purpose": "素材卡、许可证明、替代文本和引用图",
+      "action_label": "保存素材登记草稿",
+      "panels": [
+        "素材预览",
+        "授权证据",
+        "使用引用"
+      ],
+      "items": [
+        {
+          "title": "校园素材 A",
+          "detail": "授权待核 · 缺图",
+          "state": "待审核"
+        },
+        {
+          "title": "环境音 B",
+          "detail": "版权证明待核",
+          "state": "待审核"
+        },
+        {
+          "title": "图标 C",
+          "detail": "注册资源示例",
+          "state": "合成"
+        }
+      ],
+      "flow": [
+        "登记来源与许可",
+        "填写alt及引用",
+        "撤权或送审"
+      ],
+      "guard": "无权素材禁止发布；私人相册不入公共库",
+      "user_links": [
+        "U03",
+        "U06a",
+        "U26a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W10-02",
+      "title": "公告及励志",
+      "route_candidate": "/owner/content/editorial",
+      "nav": "Owner",
+      "domain": "content",
+      "primary_action": "来源、草稿、审核及发布",
+      "specific_states": "版权、撤权、审核与发布独立",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W10",
+      "workspace": "OWN-W10",
+      "layout": "editor",
+      "purpose": "公告与励志内容使用正文预览和版本差异",
+      "action_label": "保存内容草稿",
+      "panels": [
+        "内容编辑",
+        "目标位置",
+        "审核与发布"
+      ],
+      "items": [
+        {
+          "title": "公告 E-02",
+          "detail": "活动说明",
+          "state": "草稿"
+        },
+        {
+          "title": "励志 Q-02",
+          "detail": "出处待核",
+          "state": "待审核"
+        },
+        {
+          "title": "帮助 H-01",
+          "detail": "服务就绪说明",
+          "state": "候选"
+        }
+      ],
+      "flow": [
+        "编辑内容",
+        "核对出处和作用范围",
+        "送审并发布"
+      ],
+      "guard": "不得编造名人引文、假优惠或已生效承诺",
+      "user_links": [
+        "U03",
+        "U21",
+        "U26"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W11-01",
+      "title": "客服工单",
+      "route_candidate": "/owner/support/cases",
+      "nav": "Owner",
+      "domain": "notification/operations",
+      "primary_action": "目的、期限、访问范围、真实回执",
+      "specific_states": "工单关闭非业务完成",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W11",
+      "workspace": "OWN-W11",
+      "layout": "cases",
+      "purpose": "工单目的、期限和领域回执一屏可见",
+      "action_label": "创建工单草稿",
+      "panels": [
+        "分派队列",
+        "访问授权",
+        "处理时间线"
+      ],
+      "items": [
+        {
+          "title": "C-101",
+          "detail": "本人恢复 · 限定访问",
+          "state": "待审核"
+        },
+        {
+          "title": "C-102",
+          "detail": "订单状态待核",
+          "state": "待核对"
+        },
+        {
+          "title": "C-103",
+          "detail": "反馈建议",
+          "state": "处理中"
+        }
+      ],
+      "flow": [
+        "明确目的及期限",
+        "核验最小访问",
+        "关闭工单并保留业务状态"
+      ],
+      "guard": "不能代用户确认、关闭不等于领域完成",
+      "user_links": [
+        "U01a",
+        "U20a",
+        "U21"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W11-02",
+      "title": "通知送达",
+      "route_candidate": "/owner/support/delivery",
+      "nav": "Owner",
+      "domain": "notification/operations",
+      "primary_action": "渠道、失败、未知与重试",
+      "specific_states": "工单关闭非业务完成",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W11",
+      "workspace": "OWN-W11",
+      "layout": "delivery",
+      "purpose": "通知意图、渠道送达及未知重试分别展示",
+      "action_label": "查询送达状态",
+      "panels": [
+        "渠道能力",
+        "送达列表",
+        "失败与重试"
+      ],
+      "items": [
+        {
+          "title": "N-102",
+          "detail": "邮件送达未知",
+          "state": "待核对"
+        },
+        {
+          "title": "N-103",
+          "detail": "站内通知合成",
+          "state": "合成"
+        },
+        {
+          "title": "N-104",
+          "detail": "短信供应商未验",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "选择通知意图",
+        "查询渠道真实结果",
+        "仅重试合格失败项"
+      ],
+      "guard": "不得发送真实短信邮件；未知先查不盲重试",
+      "user_links": [
+        "U21",
+        "U22d"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W12-01",
+      "title": "指标与质量",
+      "route_candidate": "/owner/analytics/metrics",
+      "nav": "Owner",
+      "domain": "analytics",
+      "primary_action": "来源、水位、指标版本",
+      "specific_states": "小样本、未知、授权下钻",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W12",
+      "workspace": "OWN-W12",
+      "layout": "metrics",
+      "purpose": "指标注册及血缘和数据水位",
+      "action_label": "核对指标口径",
+      "panels": [
+        "指标目录",
+        "质量状态",
+        "血缘与版本"
+      ],
+      "items": [
+        {
+          "title": "学习时长",
+          "detail": "有效事实聚合",
+          "state": "候选"
+        },
+        {
+          "title": "任务兑现",
+          "detail": "原义务口径",
+          "state": "候选"
+        },
+        {
+          "title": "收款",
+          "detail": "付款事实非利润",
+          "state": "候选"
+        }
+      ],
+      "flow": [
+        "选指标版本",
+        "核对来源和分母",
+        "标记质量并下钻"
+      ],
+      "guard": "未知和部分数据分开，禁止造零",
+      "user_links": [
+        "U12",
+        "U12a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W12-02",
+      "title": "实验分析",
+      "route_candidate": "/owner/analytics/experiments",
+      "nav": "Owner",
+      "domain": "analytics",
+      "primary_action": "样本、分母、护栏",
+      "specific_states": "小样本、未知、授权下钻",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W12",
+      "workspace": "OWN-W12",
+      "layout": "experiment",
+      "purpose": "实验版本、稳定分流及护栏结果并排",
+      "action_label": "检查实验护栏",
+      "panels": [
+        "分流与样本",
+        "趋势",
+        "护栏与停止"
+      ],
+      "items": [
+        {
+          "title": "实验 E-01",
+          "detail": "未达到最小样本",
+          "state": "抑制"
+        },
+        {
+          "title": "实验 E-02",
+          "detail": "候选布局分流",
+          "state": "草稿"
+        },
+        {
+          "title": "护栏 G-01",
+          "detail": "核心入口保护",
+          "state": "保护"
+        }
+      ],
+      "flow": [
+        "核对实验版本及分母",
+        "评估护栏",
+        "报告或停止"
+      ],
+      "guard": "不作虚假因果结论、不影响已付权益",
+      "user_links": [
+        "U03",
+        "U19"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W13-01",
+      "title": "发布草稿与差异",
+      "route_candidate": "/owner/releases/draft",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "版本、影响、依赖及合成预览",
+      "specific_states": "有效与期望分离、旧版本不覆盖",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W13",
+      "workspace": "OWN-W13",
+      "layout": "diff",
+      "purpose": "完整发布差异、依赖、影响及审批绑定",
+      "action_label": "模拟发布预检",
+      "panels": [
+        "变更差异",
+        "依赖就绪",
+        "确认范围"
+      ],
+      "items": [
+        {
+          "title": "校园轮播",
+          "detail": "展示顺序 v1→v2",
+          "state": "候选"
+        },
+        {
+          "title": "活动预算",
+          "detail": "真实能力未验",
+          "state": "未就绪"
+        },
+        {
+          "title": "批准摘要",
+          "detail": "候选尚未确认",
+          "state": "待审核"
+        }
+      ],
+      "flow": [
+        "核对基线",
+        "预检及模拟影响",
+        "提交独立审批"
+      ],
+      "guard": "变更后旧批准失效，无真实MFA不能激活",
+      "user_links": [
+        "U03",
+        "U13",
+        "U19"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W13-02",
+      "title": "激活与回滚",
+      "route_candidate": "/owner/releases/activation",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "generation、核验、未知查证",
+      "specific_states": "有效与期望分离、旧版本不覆盖",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W13",
+      "workspace": "OWN-W13",
+      "layout": "activation",
+      "purpose": "激活generation与消费者结果、回滚并列",
+      "action_label": "创建回滚草稿",
+      "panels": [
+        "当前有效版本",
+        "激活任务",
+        "回滚差异"
+      ],
+      "items": [
+        {
+          "title": "generation 103",
+          "detail": "当前模拟版本",
+          "state": "合成"
+        },
+        {
+          "title": "事件 generation 102",
+          "detail": "旧事件",
+          "state": "历史版本"
+        },
+        {
+          "title": "消费者 C-03",
+          "detail": "结果未知",
+          "state": "待核对"
+        }
+      ],
+      "flow": [
+        "读取当前指针",
+        "核对消费者效果",
+        "回滚作为新草稿"
+      ],
+      "guard": "禁止旧事件覆盖新版本，回滚不回退账本",
+      "user_links": [
+        "U03",
+        "U13",
+        "U19"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W14-01",
+      "title": "告警与事故",
+      "route_candidate": "/owner/ops/incidents",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "定位、有限急停、复盘",
+      "specific_states": "未知非健康、真实恢复证据",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W14",
+      "workspace": "OWN-W14",
+      "layout": "incidents",
+      "purpose": "异常、告警证据、受影响能力及应急动作",
+      "action_label": "创建应急停用草稿",
+      "panels": [
+        "告警队列",
+        "影响链路",
+        "恢复证据"
+      ],
+      "items": [
+        {
+          "title": "事故 I-01",
+          "detail": "上游结果未知",
+          "state": "待核对"
+        },
+        {
+          "title": "事故 I-02",
+          "detail": "模型就绪失败",
+          "state": "未就绪"
+        },
+        {
+          "title": "告警 A-03",
+          "detail": "仅确认未恢复",
+          "state": "处理中"
+        }
+      ],
+      "flow": [
+        "核对证据",
+        "限定新动作停用范围",
+        "恢复前验证"
+      ],
+      "guard": "停止收款不关闭查单退款，不宣称恢复",
+      "user_links": [
+        "U13",
+        "U20a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W14-02",
+      "title": "作业与队列",
+      "route_candidate": "/owner/ops/jobs",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "租约、失败、未知对账",
+      "specific_states": "未知非健康、真实恢复证据",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W14",
+      "workspace": "OWN-W14",
+      "layout": "jobs",
+      "purpose": "作业队列按租约、尝试及未知效果分组",
+      "action_label": "查看作业状态",
+      "panels": [
+        "队列水位",
+        "租约与尝试",
+        "重试资格"
+      ],
+      "items": [
+        {
+          "title": "作业 J-01",
+          "detail": "外部未知",
+          "state": "待核对"
+        },
+        {
+          "title": "作业 J-02",
+          "detail": "租约失效",
+          "state": "待核对"
+        },
+        {
+          "title": "作业 J-03",
+          "detail": "明确失败",
+          "state": "候选"
+        }
+      ],
+      "flow": [
+        "核对任务与业务键",
+        "查询外部效果",
+        "仅受权重试"
+      ],
+      "guard": "旧Worker拒绝，不盲重发付款或AI",
+      "user_links": [
+        "U06",
+        "U13",
+        "U20a"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W14-03",
+      "title": "备份及恢复演练",
+      "route_candidate": "/owner/ops/restore",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "隔离恢复、墓碑、账本核对",
+      "specific_states": "未知非健康、真实恢复证据",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W14",
+      "workspace": "OWN-W14",
+      "layout": "restore",
+      "purpose": "隔离恢复演练、墓碑和账本核对门",
+      "action_label": "创建恢复演练计划",
+      "panels": [
+        "备份摘要",
+        "隔离环境",
+        "切换条件"
+      ],
+      "items": [
+        {
+          "title": "备份 B-03",
+          "detail": "存在不代表恢复",
+          "state": "未就绪"
+        },
+        {
+          "title": "墓碑 D-01",
+          "detail": "待复核",
+          "state": "待核对"
+        },
+        {
+          "title": "账本对账 W-01",
+          "detail": "待真实演练",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "核对摘要",
+        "隔离恢复并检查墓碑账本",
+        "审批切换"
+      ],
+      "guard": "无真实恢复证据禁止生产切换",
+      "user_links": [
+        "U22c",
+        "U20"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W15-01",
+      "title": "权限及MFA",
+      "route_candidate": "/owner/security/roles",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "委派、撤权、风险确认",
+      "specific_states": "真实复核、撤权、最小权限",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W15",
+      "workspace": "OWN-W15",
+      "layout": "roles",
+      "purpose": "角色权限矩阵、独立MFA及风险审批",
+      "action_label": "创建权限变更草稿",
+      "panels": [
+        "角色与范围",
+        "权限差异",
+        "复核与撤权"
+      ],
+      "items": [
+        {
+          "title": "Owner",
+          "detail": "独立身份要求",
+          "state": "保护"
+        },
+        {
+          "title": "客服",
+          "detail": "目的及期限限定",
+          "state": "候选"
+        },
+        {
+          "title": "审批人",
+          "detail": "第二人未验证",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "选择角色及对象范围",
+        "核对权限差异",
+        "真实复核后提交"
+      ],
+      "guard": "不自提权、不关闭MFA、不伪造第二人",
+      "user_links": [
+        "U01b",
+        "U22c"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    },
+    {
+      "id": "OWN-W15-02",
+      "title": "审计与隐私请求",
+      "route_candidate": "/owner/security/audit",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "追加证据、逐域删除、授权下钻",
+      "specific_states": "真实复核、撤权、最小权限",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W15",
+      "workspace": "OWN-W15",
+      "layout": "audit",
+      "purpose": "追加审计和逐领域数据请求证据链",
+      "action_label": "查看数据请求进度",
+      "panels": [
+        "审计过滤",
+        "数据请求状态",
+        "删除传播"
+      ],
+      "items": [
+        {
+          "title": "D-03",
+          "detail": "逐域删除待核",
+          "state": "待核对"
+        },
+        {
+          "title": "A-21",
+          "detail": "风险命令追加证据",
+          "state": "合成"
+        },
+        {
+          "title": "D-04",
+          "detail": "保留依据待核",
+          "state": "未就绪"
+        }
+      ],
+      "flow": [
+        "核验目的与审计引用",
+        "逐域查询回执",
+        "完成后独立通知"
+      ],
+      "guard": "拒绝篡改审计、复活删除数据或公开私人内容",
+      "user_links": [
+        "U22c",
+        "U01b"
+      ],
+      "design_state": "candidate",
+      "prototype_state": "synthetic-only",
+      "implementation": "not_run"
+    }
+  ]
+}

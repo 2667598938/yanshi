@@ -1,0 +1,569 @@
+{
+  "validator": "Draft202012Validator + FormatChecker; pure synthetic semantic functions",
+  "schemas_checked": 4,
+  "schema_fixtures": [
+    {
+      "schema": "ReleaseActivatedV2Payload",
+      "case": "valid synthetic",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan"
+      },
+      "expected": true,
+      "actual": true,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseActivatedV2Payload",
+      "case": "unknown field",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan",
+        "arbitrary_code": "x"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseActivatedV2Payload",
+      "case": "numeric generation",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": 9007199254740993,
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseActivatedV2Payload",
+      "case": "invalid release uuid",
+      "input": {
+        "release_id": "not-uuid",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseActivatedV2Payload",
+      "case": "negative generation",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "-1",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseActivatedV2Payload",
+      "case": "missing scope",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseActivatedV2Payload",
+      "case": "empty digest",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRolledBackV2Payload",
+      "case": "valid synthetic",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan",
+        "rollback_target_id": "33333333-3333-4333-8333-333333333333"
+      },
+      "expected": true,
+      "actual": true,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRolledBackV2Payload",
+      "case": "unknown field",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan",
+        "rollback_target_id": "33333333-3333-4333-8333-333333333333",
+        "arbitrary_code": "x"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRolledBackV2Payload",
+      "case": "numeric generation",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": 9007199254740993,
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan",
+        "rollback_target_id": "33333333-3333-4333-8333-333333333333"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRolledBackV2Payload",
+      "case": "invalid release uuid",
+      "input": {
+        "release_id": "not-uuid",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan",
+        "rollback_target_id": "33333333-3333-4333-8333-333333333333"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRolledBackV2Payload",
+      "case": "negative generation",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "-1",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan",
+        "rollback_target_id": "33333333-3333-4333-8333-333333333333"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRolledBackV2Payload",
+      "case": "missing scope",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan",
+        "rollback_target_id": "33333333-3333-4333-8333-333333333333"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRolledBackV2Payload",
+      "case": "empty digest",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "previous_release_id": "22222222-2222-4222-8222-222222222222",
+        "dispatch_plan_hash": "example-plan",
+        "rollback_target_id": "33333333-3333-4333-8333-333333333333"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseDispatchPlan",
+      "case": "valid synthetic",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dispatch_plan_hash": "example-plan",
+        "entries": [
+          {
+            "dependency_key": "example-dep",
+            "consumer_key": "example-registered-consumer",
+            "consumer_version": "1",
+            "target_version_hash": "example-version"
+          }
+        ]
+      },
+      "expected": true,
+      "actual": true,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseDispatchPlan",
+      "case": "unknown field",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dispatch_plan_hash": "example-plan",
+        "entries": [
+          {
+            "dependency_key": "example-dep",
+            "consumer_key": "example-registered-consumer",
+            "consumer_version": "1",
+            "target_version_hash": "example-version"
+          }
+        ],
+        "arbitrary_code": "x"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseDispatchPlan",
+      "case": "numeric generation",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": 9007199254740993,
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dispatch_plan_hash": "example-plan",
+        "entries": [
+          {
+            "dependency_key": "example-dep",
+            "consumer_key": "example-registered-consumer",
+            "consumer_version": "1",
+            "target_version_hash": "example-version"
+          }
+        ]
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseDispatchPlan",
+      "case": "invalid release uuid",
+      "input": {
+        "release_id": "not-uuid",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dispatch_plan_hash": "example-plan",
+        "entries": [
+          {
+            "dependency_key": "example-dep",
+            "consumer_key": "example-registered-consumer",
+            "consumer_version": "1",
+            "target_version_hash": "example-version"
+          }
+        ]
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseDispatchPlan",
+      "case": "negative generation",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "-1",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dispatch_plan_hash": "example-plan",
+        "entries": [
+          {
+            "dependency_key": "example-dep",
+            "consumer_key": "example-registered-consumer",
+            "consumer_version": "1",
+            "target_version_hash": "example-version"
+          }
+        ]
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseDispatchPlan",
+      "case": "missing scope",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "dispatch_plan_hash": "example-plan",
+        "entries": [
+          {
+            "dependency_key": "example-dep",
+            "consumer_key": "example-registered-consumer",
+            "consumer_version": "1",
+            "target_version_hash": "example-version"
+          }
+        ]
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseDispatchPlan",
+      "case": "empty digest",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dispatch_plan_hash": "example-plan",
+        "entries": [
+          {
+            "dependency_key": "example-dep",
+            "consumer_key": "example-registered-consumer",
+            "consumer_version": "1",
+            "target_version_hash": "example-version"
+          }
+        ]
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRefreshIntent",
+      "case": "valid synthetic",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dependency_key": "example-dep",
+        "consumer_key": "example-registered-consumer",
+        "consumer_version": "1",
+        "target_version_hash": "example-version"
+      },
+      "expected": true,
+      "actual": true,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRefreshIntent",
+      "case": "unknown field",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dependency_key": "example-dep",
+        "consumer_key": "example-registered-consumer",
+        "consumer_version": "1",
+        "target_version_hash": "example-version",
+        "arbitrary_code": "x"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRefreshIntent",
+      "case": "numeric generation",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": 9007199254740993,
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dependency_key": "example-dep",
+        "consumer_key": "example-registered-consumer",
+        "consumer_version": "1",
+        "target_version_hash": "example-version"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRefreshIntent",
+      "case": "invalid release uuid",
+      "input": {
+        "release_id": "not-uuid",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dependency_key": "example-dep",
+        "consumer_key": "example-registered-consumer",
+        "consumer_version": "1",
+        "target_version_hash": "example-version"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRefreshIntent",
+      "case": "negative generation",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "-1",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dependency_key": "example-dep",
+        "consumer_key": "example-registered-consumer",
+        "consumer_version": "1",
+        "target_version_hash": "example-version"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRefreshIntent",
+      "case": "missing scope",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "example-hash",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "dependency_key": "example-dep",
+        "consumer_key": "example-registered-consumer",
+        "consumer_version": "1",
+        "target_version_hash": "example-version"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "schema": "ReleaseRefreshIntent",
+      "case": "empty digest",
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "manifest_hash": "",
+        "generation": "9007199254740993",
+        "environment": "synthetic",
+        "scope_key": "example",
+        "dependency_key": "example-dep",
+        "consumer_key": "example-registered-consumer",
+        "consumer_version": "1",
+        "target_version_hash": "example-version"
+      },
+      "expected": false,
+      "actual": false,
+      "matches": true
+    }
+  ],
+  "synthetic_semantic_fixtures": [
+    {
+      "case": "known plan",
+      "expected": true,
+      "actual": true,
+      "matches": true
+    },
+    {
+      "case": "unknown consumer",
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "case": "version mismatch",
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "case": "duplicate dependency consumer",
+      "expected": false,
+      "actual": false,
+      "matches": true
+    },
+    {
+      "case": "current generation",
+      "expected": "refresh-candidate",
+      "actual": "refresh-candidate",
+      "matches": true
+    },
+    {
+      "case": "older generation",
+      "expected": "skip-stale",
+      "actual": "skip-stale",
+      "matches": true
+    },
+    {
+      "case": "future generation",
+      "expected": "reconcile",
+      "actual": "reconcile",
+      "matches": true
+    }
+  ],
+  "runtime_state": "not_run"
+}

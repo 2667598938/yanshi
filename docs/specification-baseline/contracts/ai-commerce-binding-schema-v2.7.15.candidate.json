@@ -1,0 +1,266 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "schemas": {
+    "quote_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quote_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "principal_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "audience": {
+          "enum": [
+            "user",
+            "owner"
+          ]
+        },
+        "branch_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "request_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "purpose_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "scope_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "permission_epoch": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "route_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "max_tokens": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "budget_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "enum": [
+            "initial",
+            "extension"
+          ]
+        },
+        "parent_run_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "quote_id",
+        "principal_id",
+        "audience",
+        "branch_id",
+        "request_hash",
+        "purpose_hash",
+        "scope_hash",
+        "permission_epoch",
+        "route_version_id",
+        "max_tokens",
+        "budget_hash",
+        "expires_at",
+        "kind"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "extension"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "parent_run_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "parent_run_id"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "audience": {
+          "enum": [
+            "user",
+            "owner"
+          ]
+        },
+        "purpose": {
+          "enum": [
+            "memory_store",
+            "external_send"
+          ]
+        },
+        "scope_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "policy_version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "receiver_version_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "principal_id",
+        "audience",
+        "purpose",
+        "scope_hash",
+        "policy_version"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "external_send"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "receiver_version_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "receiver_version_id"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "renew_quote": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subscription_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "base_term_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "base_subscription_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "base_term_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "sku_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "anchor_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31
+        },
+        "terms_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "subscription_id",
+        "base_term_id",
+        "base_subscription_revision",
+        "base_term_revision",
+        "sku_version_id",
+        "anchor_day",
+        "terms_hash"
+      ]
+    },
+    "refund_quote": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "refund_quote_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "payment_transaction_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "order_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "amount_minor": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "source_revisions_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "quote_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "refund_quote_id",
+        "payment_transaction_id",
+        "order_id",
+        "amount_minor",
+        "currency",
+        "source_revisions_hash",
+        "quote_hash",
+        "expires_at"
+      ]
+    }
+  },
+  "status": "candidate-not-production; examples are synthetic; quote, consent, renewal, refund semantic binding must be tested separately"
+}

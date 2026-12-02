@@ -1,0 +1,491 @@
+{
+  "status": "candidate subset; not runtime authorization or physical schema",
+  "schemas": {
+    "recurrence_date_only": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "frequency": {
+              "const": "daily"
+            },
+            "interval": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "until": {
+              "type": "string",
+              "format": "date"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "frequency",
+            "interval"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "frequency": {
+              "const": "weekly"
+            },
+            "interval": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "weekdays": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "until": {
+              "type": "string",
+              "format": "date"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "frequency",
+            "interval",
+            "weekdays"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "frequency": {
+              "const": "monthly"
+            },
+            "interval": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "day_of_month": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            },
+            "until": {
+              "type": "string",
+              "format": "date"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "frequency",
+            "interval",
+            "day_of_month"
+          ]
+        }
+      ],
+      "not": {
+        "required": [
+          "until",
+          "count"
+        ]
+      }
+    },
+    "exam_candidate_resolution": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "expected_revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "decision": {
+              "const": "reject"
+            }
+          },
+          "required": [
+            "expected_revision",
+            "decision"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "expected_revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "decision": {
+              "const": "retain_non_strict_evidence"
+            }
+          },
+          "required": [
+            "expected_revision",
+            "decision"
+          ]
+        }
+      ]
+    },
+    "consent_scope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "purpose": {
+              "const": "memory_save"
+            },
+            "scope_hash": {
+              "type": "string",
+              "minLength": 1
+            },
+            "policy_version": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "purpose",
+            "scope_hash",
+            "policy_version"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "purpose": {
+              "const": "context_egress"
+            },
+            "scope_hash": {
+              "type": "string",
+              "minLength": 1
+            },
+            "policy_version": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "receiver_version_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "purpose",
+            "scope_hash",
+            "policy_version",
+            "receiver_version_id"
+          ]
+        }
+      ]
+    },
+    "share_provenance": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "independent"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "friendship",
+                "room_membership"
+              ]
+            },
+            "ref": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "revision"
+          ]
+        }
+      ]
+    },
+    "preference_reset_cas": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "definition_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "state": {
+              "const": "absent"
+            }
+          },
+          "required": [
+            "definition_id",
+            "state"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "definition_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "state": {
+              "const": "exists"
+            },
+            "expected_revision": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "definition_id",
+            "state",
+            "expected_revision"
+          ]
+        }
+      ]
+    },
+    "snapshot_ready": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "enum": [
+                "pending",
+                "failed"
+              ]
+            },
+            "request_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "permission_epoch": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "committed_watermark": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "state",
+            "request_id",
+            "permission_epoch",
+            "committed_watermark"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "const": "ready"
+            },
+            "request_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "permission_epoch": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "committed_watermark": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "manifest_hash": {
+              "type": "string",
+              "minLength": 1
+            },
+            "artifact_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "state",
+            "request_id",
+            "permission_epoch",
+            "committed_watermark",
+            "manifest_hash",
+            "artifact_id"
+          ]
+        }
+      ]
+    },
+    "renewal_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target_subscription_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "base_term_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "base_subscription_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "base_term_revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "proposed_start_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "proposed_end_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "anchor_snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "day": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            },
+            "local_time": {
+              "type": "string",
+              "minLength": 1
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "day",
+            "local_time",
+            "timezone"
+          ]
+        },
+        "compatibility_policy_version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        }
+      },
+      "required": [
+        "target_subscription_id",
+        "base_term_id",
+        "base_subscription_revision",
+        "base_term_revision",
+        "proposed_start_at",
+        "proposed_end_at",
+        "anchor_snapshot",
+        "compatibility_policy_version"
+      ]
+    },
+    "release_dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dependency_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ref_version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "ref_digest": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "dependency_key",
+        "domain_key",
+        "ref_kind",
+        "ref_id",
+        "ref_version",
+        "ref_digest"
+      ]
+    },
+    "locator_text": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "text_range"
+        },
+        "extraction_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "start": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "end": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        }
+      },
+      "required": [
+        "kind",
+        "extraction_version_id",
+        "page",
+        "start",
+        "end"
+      ]
+    }
+  }
+}

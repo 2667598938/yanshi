@@ -1,0 +1,571 @@
+[
+  {
+    "id": "ONB-D01-R01",
+    "requirement": "游客本地计时",
+    "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“游客本地计时”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "focus.candidate.submit",
+      "operations.data.import_preview",
+      "operations.data.import_confirm"
+    ],
+    "page_ids": [
+      "U06"
+    ],
+    "prototype_scenario": "游客本地计时，注册前后不混写"
+  },
+  {
+    "id": "ONB-D01-R02",
+    "requirement": "游客本地任务",
+    "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“游客本地任务”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "focus.candidate.submit",
+      "operations.data.import_preview",
+      "operations.data.import_confirm"
+    ],
+    "page_ids": [
+      "U04",
+      "U02a"
+    ],
+    "prototype_scenario": "游客本地任务及显式导入"
+  },
+  {
+    "id": "ONB-D02-R01",
+    "requirement": "引导可跳过",
+    "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“引导可跳过”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.onboarding.get",
+      "profile.onboarding.apply"
+    ],
+    "page_ids": [
+      "U02"
+    ],
+    "prototype_scenario": "跳过当前步骤并继续"
+  },
+  {
+    "id": "ONB-D02-R02",
+    "requirement": "保存断点",
+    "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“保存断点”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.onboarding.get",
+      "profile.onboarding.apply"
+    ],
+    "page_ids": [
+      "U02"
+    ],
+    "prototype_scenario": "保存可恢复断点"
+  },
+  {
+    "id": "ONB-D02-R03",
+    "requirement": "恢复",
+    "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“恢复”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.onboarding.get",
+      "profile.onboarding.apply"
+    ],
+    "page_ids": [
+      "U02"
+    ],
+    "prototype_scenario": "恢复并展示上次位置"
+  },
+  {
+    "id": "ONB-D02-R04",
+    "requirement": "重新配置",
+    "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“重新配置”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.onboarding.get",
+      "profile.onboarding.apply"
+    ],
+    "page_ids": [
+      "U02",
+      "U22d"
+    ],
+    "prototype_scenario": "重新配置不清除历史"
+  },
+  {
+    "id": "ONB-D03-R04",
+    "requirement": "未知倒计时不伪造",
+    "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“未知倒计时不伪造”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.home.get",
+      "planning.task.create"
+    ],
+    "page_ids": [
+      "U03",
+      "U05"
+    ],
+    "prototype_scenario": "无目标时展示未知而非虚假倒计时"
+  },
+  {
+    "id": "HOME-D01-R01",
+    "requirement": "桌面六主入口",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“桌面六主入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.home.get",
+      "profile.experience.get"
+    ],
+    "page_ids": [
+      "U03",
+      "U04",
+      "U06",
+      "U08",
+      "U13",
+      "U15"
+    ],
+    "prototype_scenario": "桌面六一级入口均可达"
+  },
+  {
+    "id": "HOME-D01-R02",
+    "requirement": "移动五入口及更多",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“移动五入口及更多”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.home.get",
+      "profile.experience.get"
+    ],
+    "page_ids": [
+      "U03",
+      "U04",
+      "U06",
+      "U08",
+      "U13",
+      "U15"
+    ],
+    "prototype_scenario": "移动五项，共学从更多/今日进入"
+  },
+  {
+    "id": "HOME-D01-R03",
+    "requirement": "行动优先",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“行动优先”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.home.get",
+      "profile.experience.get"
+    ],
+    "page_ids": [
+      "U03"
+    ],
+    "prototype_scenario": "任务行动先于运营图表"
+  },
+  {
+    "id": "HOME-D02-R01",
+    "requirement": "用户可调整非核心组件",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“用户可调整非核心组件”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.preference.update"
+    ],
+    "page_ids": [
+      "U03a",
+      "OWN-W05"
+    ],
+    "prototype_scenario": "仅非核心组件可调整"
+  },
+  {
+    "id": "HOME-D02-R02",
+    "requirement": "主题",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“主题”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.preference.update"
+    ],
+    "page_ids": [
+      "U03a",
+      "U22d"
+    ],
+    "prototype_scenario": "明暗主题与无障碍独立"
+  },
+  {
+    "id": "HOME-D02-R03",
+    "requirement": "快捷入口",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“快捷入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.preference.update"
+    ],
+    "page_ids": [
+      "U03a"
+    ],
+    "prototype_scenario": "快捷入口可修改及恢复"
+  },
+  {
+    "id": "HOME-D06-R01",
+    "requirement": "独立AI页",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“独立AI页”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "ai.conversation.create",
+      "ai.context.authorize"
+    ],
+    "page_ids": [
+      "U13"
+    ],
+    "prototype_scenario": "独立AI工作台"
+  },
+  {
+    "id": "HOME-D06-R02",
+    "requirement": "全局入口",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“全局入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "ai.conversation.create",
+      "ai.context.authorize"
+    ],
+    "page_ids": [
+      "U13",
+      "U03"
+    ],
+    "prototype_scenario": "全局助手可达并不遮挡计时"
+  },
+  {
+    "id": "HOME-D06-R03",
+    "requirement": "业务上下文入口",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“业务上下文入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "ai.conversation.create",
+      "ai.context.authorize"
+    ],
+    "page_ids": [
+      "U04a",
+      "U10",
+      "U18a"
+    ],
+    "prototype_scenario": "明确业务上下文与授权范围"
+  },
+  {
+    "id": "HOME-D07-R02",
+    "requirement": "不遮挡核心学习",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“不遮挡核心学习”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "commerce.owner.campaign.activate",
+      "operations.studio.draft"
+    ],
+    "page_ids": [
+      "U03",
+      "U06"
+    ],
+    "prototype_scenario": "活动不遮挡核心行动"
+  },
+  {
+    "id": "HOME-D07-R03",
+    "requirement": "不遮挡计时",
+    "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“不遮挡计时”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "commerce.owner.campaign.activate",
+      "operations.studio.draft"
+    ],
+    "page_ids": [
+      "U06"
+    ],
+    "prototype_scenario": "运行计时不被营销遮挡"
+  },
+  {
+    "id": "FOCUS-D02-R01",
+    "requirement": "后台锁屏计时",
+    "scenario_matrix": "运行、锁屏、断网及恢复",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“后台锁屏计时”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "focus.current.get",
+      "focus.candidate.submit",
+      "focus.conflict.resolve"
+    ],
+    "page_ids": [
+      "U06",
+      "U07"
+    ],
+    "prototype_scenario": "后台/锁屏候选状态，真实系统能力待验"
+  },
+  {
+    "id": "STAT-D03-R02",
+    "requirement": "热力",
+    "scenario_matrix": "同指标水位、未知、区间及来源",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“热力”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "analytics.query"
+    ],
+    "page_ids": [
+      "U12"
+    ],
+    "prototype_scenario": "热力和表格替代，同水位"
+  },
+  {
+    "id": "AI-D01-R02",
+    "requirement": "独立全局业务Owner入口",
+    "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“独立全局业务Owner入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "ai.run.start",
+      "ai.owner.run.start",
+      "profile.experience.get"
+    ],
+    "page_ids": [
+      "U13",
+      "U14",
+      "OWN-W06-04"
+    ],
+    "prototype_scenario": "独立、全局、业务、Owner入口同运行原则"
+  },
+  {
+    "id": "SOC-D07-R04",
+    "requirement": "避免泛社交",
+    "scenario_matrix": "房间、隐私、成员状态及降级",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“避免泛社交”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "content.feed.list",
+      "content.publication.create",
+      "content.comment.create",
+      "content.favorite.set"
+    ],
+    "page_ids": [
+      "U17"
+    ],
+    "prototype_scenario": "学习动态不引入无界泛社交"
+  },
+  {
+    "id": "PREF-D02-R03",
+    "requirement": "搜索",
+    "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“搜索”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.preferences.get",
+      "profile.preference.update"
+    ],
+    "page_ids": [
+      "U22",
+      "U22d"
+    ],
+    "prototype_scenario": "设置搜索可定位真实类别"
+  },
+  {
+    "id": "PREF-D04-R03",
+    "requirement": "主题声音无障碍",
+    "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“主题声音无障碍”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "profile.preference.update",
+      "focus.session.prepare"
+    ],
+    "page_ids": [
+      "U06a",
+      "U22d"
+    ],
+    "prototype_scenario": "主题、声音与无障碍分开设置"
+  },
+  {
+    "id": "PREF-D06-R01",
+    "requirement": "缓存清除",
+    "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“缓存清除”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "operations.data.export",
+      "operations.data.import_preview",
+      "operations.data.delete",
+      "identity.deletion.request"
+    ],
+    "page_ids": [
+      "U22c"
+    ],
+    "prototype_scenario": "清缓存与云删除分开，确认影响"
+  },
+  {
+    "id": "OWN-D02-R01",
+    "requirement": "统一15工作区",
+    "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“统一15工作区”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "operations.overview.get",
+      "operations.capabilities.list"
+    ],
+    "page_ids": [
+      "OWN-W01"
+    ],
+    "prototype_scenario": "15个工作区导航全可达"
+  },
+  {
+    "id": "OWN-D02-R02",
+    "requirement": "任务异常行动优先",
+    "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“任务异常行动优先”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "operations.overview.get",
+      "operations.capabilities.list"
+    ],
+    "page_ids": [
+      "OWN-W01"
+    ],
+    "prototype_scenario": "任务、异常和行动排序优先"
+  },
+  {
+    "id": "OWN-D05-R03",
+    "requirement": "暂停手动减少动效",
+    "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“暂停手动减少动效”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "content.asset_collections.list",
+      "operations.studio.draft"
+    ],
+    "page_ids": [
+      "U03",
+      "OWN-W05-02"
+    ],
+    "prototype_scenario": "轮播暂停、手动、减少动效"
+  },
+  {
+    "id": "OWN-D05-R04",
+    "requirement": "不可永久移除",
+    "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“不可永久移除”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "content.asset_collections.list",
+      "operations.studio.draft"
+    ],
+    "page_ids": [
+      "U03",
+      "OWN-W05-01"
+    ],
+    "prototype_scenario": "拒绝永久移除保护组件"
+  },
+  {
+    "id": "OWN-D15-R01",
+    "requirement": "工作流式后台",
+    "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“工作流式后台”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "operations.overview.get",
+      "operations.studio.preview",
+      "operations.receipt.get"
+    ],
+    "page_ids": [
+      "OWN-W01",
+      "OWN-W07-05",
+      "OWN-W13-01"
+    ],
+    "prototype_scenario": "真实工作流与回执"
+  },
+  {
+    "id": "OWN-D15-R02",
+    "requirement": "响应式无障碍",
+    "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“响应式无障碍”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "operations.overview.get",
+      "operations.studio.preview",
+      "operations.receipt.get"
+    ],
+    "page_ids": [
+      "OWN-W01",
+      "OWN-W05-02"
+    ],
+    "prototype_scenario": "响应式、键盘及移动应急"
+  },
+  {
+    "id": "OWN-D15-R03",
+    "requirement": "列表向导画布回执",
+    "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“列表向导画布回执”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "operations.overview.get",
+      "operations.studio.preview",
+      "operations.receipt.get"
+    ],
+    "page_ids": [
+      "OWN-W05-01",
+      "OWN-W07-01",
+      "OWN-W13-01"
+    ],
+    "prototype_scenario": "列表、向导、画布与回执各司其职"
+  },
+  {
+    "id": "OWN-D15-R04",
+    "requirement": "非CRUD堆积",
+    "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+    "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“非CRUD堆积”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+    "stage": "F4 after gate",
+    "status": "not_run",
+    "parent_operation_candidates": [
+      "operations.overview.get",
+      "operations.studio.preview",
+      "operations.receipt.get"
+    ],
+    "page_ids": [
+      "OWN-W01",
+      "OWN-W06-02",
+      "OWN-W08-01"
+    ],
+    "prototype_scenario": "按任务组织，不堆数据库表"
+  }
+]

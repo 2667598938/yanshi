@@ -1,0 +1,4600 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "official_meta_source": "https://spec.openapis.org/oas/3.1/schema/2025-11-23",
+  "official_source_git_blob": "0c7bc4817b28fbf6ddbdd08b5ab84e81912c86b2",
+  "validation_copy_sha256": "6043ae65e9c4fde334172bf144f723d5be0af80332e4fee9c48e18f258bb50da",
+  "scope": "annotation-stripped official document structural schema, no assertion changes intended; not full OAS semantic validation; seven existing volumes not run against meta schema",
+  "meta_results": [
+    {
+      "document": "v2.7.7-original",
+      "errors": [],
+      "valid": true
+    },
+    {
+      "document": "v2.7.8-proposed",
+      "errors": [],
+      "valid": true
+    }
+  ],
+  "schema_root_checks": 369,
+  "local_ref_occurrences": 276,
+  "registered_entrypoint_schemas": 5,
+  "config_value_schemas": 44,
+  "tool_schemas": 46,
+  "fixtures": [
+    {
+      "case": "identity.registration.policy valid",
+      "instance": {
+        "enabled": true,
+        "require_admission_grant": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "identity.registration.policy unknown property",
+      "instance": {
+        "enabled": true,
+        "require_admission_grant": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "identity.challenge.limits valid",
+      "instance": {
+        "ttl_seconds": "1",
+        "resend_seconds": "1",
+        "max_attempts": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "identity.challenge.limits unknown property",
+      "instance": {
+        "ttl_seconds": "1",
+        "resend_seconds": "1",
+        "max_attempts": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "identity.provider.availability valid",
+      "instance": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "identity.provider.availability unknown property",
+      "instance": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "profile.onboarding.flow valid",
+      "instance": {
+        "template_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "profile.onboarding.flow unknown property",
+      "instance": {
+        "template_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.defaults valid",
+      "instance": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "default_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.defaults unknown property",
+      "instance": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "default_version_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "catalog.release.selection valid",
+      "instance": {
+        "release_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "catalog.release.selection unknown property",
+      "instance": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "planning.schedule.policy valid",
+      "instance": {
+        "buffer_ratio": "1",
+        "max_daily_budget_seconds": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "planning.schedule.policy unknown property",
+      "instance": {
+        "buffer_ratio": "1",
+        "max_daily_budget_seconds": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "planning.template.selection valid",
+      "instance": {
+        "template_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "planning.template.selection unknown property",
+      "instance": {
+        "template_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "focus.mode.policy valid",
+      "instance": {
+        "mode": "pomodoro",
+        "enabled": true,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "focus.mode.policy unknown property",
+      "instance": {
+        "mode": "pomodoro",
+        "enabled": true,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "focus.lease.policy valid",
+      "instance": {
+        "lease_seconds": "1",
+        "heartbeat_seconds": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "focus.lease.policy unknown property",
+      "instance": {
+        "lease_seconds": "1",
+        "heartbeat_seconds": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "focus.environment.catalog valid",
+      "instance": {
+        "collection_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "focus.environment.catalog unknown property",
+      "instance": {
+        "collection_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "focus.environment.mix valid",
+      "instance": {
+        "max_tracks": "1",
+        "default_gain": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "focus.environment.mix unknown property",
+      "instance": {
+        "max_tracks": "1",
+        "default_gain": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "review.schedule.policy valid",
+      "instance": {
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "review.schedule.policy unknown property",
+      "instance": {
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "exam.mode.policy valid",
+      "instance": {
+        "strict_enabled": true,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "exam.mode.policy unknown property",
+      "instance": {
+        "strict_enabled": true,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "material.capacity.policy valid",
+      "instance": {
+        "max_object_bytes": "1",
+        "total_bytes": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "material.capacity.policy unknown property",
+      "instance": {
+        "max_object_bytes": "1",
+        "total_bytes": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "analytics.metric.selection valid",
+      "instance": {
+        "metric_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "analytics.metric.selection unknown property",
+      "instance": {
+        "metric_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "analytics.report.template valid",
+      "instance": {
+        "template_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "analytics.report.template unknown property",
+      "instance": {
+        "template_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "ai.provider.policy valid",
+      "instance": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "ai.provider.policy unknown property",
+      "instance": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "ai.route.policy valid",
+      "instance": {
+        "route_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "ai.route.policy unknown property",
+      "instance": {
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "ai.tool.policy valid",
+      "instance": {
+        "tool_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true,
+        "max_calls": "1",
+        "max_rows": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "ai.tool.policy unknown property",
+      "instance": {
+        "tool_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true,
+        "max_calls": "1",
+        "max_rows": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "ai.prompt.policy valid",
+      "instance": {
+        "prompt_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "ai.prompt.policy unknown property",
+      "instance": {
+        "prompt_version_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "ai.runtime.budget valid",
+      "instance": {
+        "max_tool_calls": "1",
+        "max_output_tokens": "1",
+        "timeout_seconds": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "ai.runtime.budget unknown property",
+      "instance": {
+        "max_tool_calls": "1",
+        "max_output_tokens": "1",
+        "timeout_seconds": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "ai.context.policy valid",
+      "instance": {
+        "max_context_tokens": "1",
+        "external_allowed": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "ai.context.policy unknown property",
+      "instance": {
+        "max_context_tokens": "1",
+        "external_allowed": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "social.room.capacity valid",
+      "instance": {
+        "member_limit": "1",
+        "online_limit": "1",
+        "media_limit": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "social.room.capacity unknown property",
+      "instance": {
+        "member_limit": "1",
+        "online_limit": "1",
+        "media_limit": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "social.match.policy valid",
+      "instance": {
+        "enabled": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "social.match.policy unknown property",
+      "instance": {
+        "enabled": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "social.media.policy valid",
+      "instance": {
+        "voice_enabled": true,
+        "video_enabled": true,
+        "screen_enabled": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "social.media.policy unknown property",
+      "instance": {
+        "voice_enabled": true,
+        "video_enabled": true,
+        "screen_enabled": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "social.presence.policy valid",
+      "instance": {
+        "heartbeat_seconds": "1",
+        "stale_seconds": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "social.presence.policy unknown property",
+      "instance": {
+        "heartbeat_seconds": "1",
+        "stale_seconds": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "incentive.challenge.policy valid",
+      "instance": {
+        "challenge_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "incentive.challenge.policy unknown property",
+      "instance": {
+        "challenge_version_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "incentive.reward.policy valid",
+      "instance": {
+        "reward_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "incentive.reward.policy unknown property",
+      "instance": {
+        "reward_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "habit.template.selection valid",
+      "instance": {
+        "template_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "habit.template.selection unknown property",
+      "instance": {
+        "template_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "commerce.tier.offer valid",
+      "instance": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "sku_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "commerce.tier.offer unknown property",
+      "instance": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "sku_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "commerce.tier.grant valid",
+      "instance": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "grant_policy_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "commerce.tier.grant unknown property",
+      "instance": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "grant_policy_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "commerce.meter.policy valid",
+      "instance": {
+        "meter_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "commerce.meter.policy unknown property",
+      "instance": {
+        "meter_version_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "commerce.payment.channel valid",
+      "instance": {
+        "channel_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "commerce.payment.channel unknown property",
+      "instance": {
+        "channel_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "commerce.campaign.selection valid",
+      "instance": {
+        "campaign_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "commerce.campaign.selection unknown property",
+      "instance": {
+        "campaign_version_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "content.assets.selection valid",
+      "instance": {
+        "collection_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "content.assets.selection unknown property",
+      "instance": {
+        "collection_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "content.editorial.selection valid",
+      "instance": {
+        "editorial_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "content.editorial.selection unknown property",
+      "instance": {
+        "editorial_version_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "notification.delivery.policy valid",
+      "instance": {
+        "enabled": true,
+        "template_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "notification.delivery.policy unknown property",
+      "instance": {
+        "enabled": true,
+        "template_version_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.studio.manifest valid",
+      "instance": {
+        "manifest_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.studio.manifest unknown property",
+      "instance": {
+        "manifest_id": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.home.carousel valid",
+      "instance": {
+        "interval_seconds": "1",
+        "autoplay": true
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.home.carousel unknown property",
+      "instance": {
+        "interval_seconds": "1",
+        "autoplay": true,
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.rollout.policy valid",
+      "instance": {
+        "rollout_ratio": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.rollout.policy unknown property",
+      "instance": {
+        "rollout_ratio": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.job.retry_policy valid",
+      "instance": {
+        "max_attempts": "1",
+        "retry_delay_seconds": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.job.retry_policy unknown property",
+      "instance": {
+        "max_attempts": "1",
+        "retry_delay_seconds": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.audit.retention valid",
+      "instance": {
+        "retention_days": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.audit.retention unknown property",
+      "instance": {
+        "retention_days": "1",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "attachment.scan.policy valid",
+      "instance": {
+        "max_object_bytes": "1",
+        "scan_version": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "attachment.scan.policy unknown property",
+      "instance": {
+        "max_object_bytes": "1",
+        "scan_version": "11111111-1111-4111-8111-111111111111",
+        "undeclared": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 1 sample",
+      "instance": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "display.theme",
+          "schema_version": "1",
+          "value": "system"
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 1 unknown actor",
+      "instance": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "display.theme",
+          "schema_version": "1",
+          "value": "system"
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 2 sample",
+      "instance": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "display.reduced_motion",
+          "schema_version": "1",
+          "value": true
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 2 unknown actor",
+      "instance": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "display.reduced_motion",
+          "schema_version": "1",
+          "value": true
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 3 sample",
+      "instance": {
+        "scope_kind": "device",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.audio_gain",
+          "schema_version": "1",
+          "value": "1"
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 3 unknown actor",
+      "instance": {
+        "scope_kind": "device",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.audio_gain",
+          "schema_version": "1",
+          "value": "1"
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 4 sample",
+      "instance": {
+        "scope_kind": "device",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.audio_muted",
+          "schema_version": "1",
+          "value": true
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 4 unknown actor",
+      "instance": {
+        "scope_kind": "device",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.audio_muted",
+          "schema_version": "1",
+          "value": true
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 5 sample",
+      "instance": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "home.carousel_paused",
+          "schema_version": "1",
+          "value": true
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 5 unknown actor",
+      "instance": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "home.carousel_paused",
+          "schema_version": "1",
+          "value": true
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 6 sample",
+      "instance": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "profile.show_membership_badge",
+          "schema_version": "1",
+          "value": true
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "profile.preference.update branch 6 unknown actor",
+      "instance": {
+        "scope_kind": "account",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "profile.show_membership_badge",
+          "schema_version": "1",
+          "value": true
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "exam.admission.simulate branch 1 sample",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "rule_version_id": "11111111-1111-4111-8111-111111111111",
+        "inputs": [
+          {
+            "key": "x",
+            "value": "1"
+          }
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "exam.admission.simulate branch 1 unknown actor",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "rule_version_id": "11111111-1111-4111-8111-111111111111",
+        "inputs": [
+          {
+            "key": "x",
+            "value": "1"
+          }
+        ],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "exam.admission.simulate branch 2 sample",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "custom_rule": {
+          "schema_key": "admission.custom_weighted_sum",
+          "schema_version": "1",
+          "value": {
+            "terms": [
+              {
+                "input_key": "x",
+                "weight": "1"
+              }
+            ],
+            "output_label": "x"
+          }
+        },
+        "inputs": [
+          {
+            "key": "x",
+            "value": "1"
+          }
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "exam.admission.simulate branch 2 unknown actor",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "custom_rule": {
+          "schema_key": "admission.custom_weighted_sum",
+          "schema_version": "1",
+          "value": {
+            "terms": [
+              {
+                "input_key": "x",
+                "weight": "1"
+              }
+            ],
+            "output_label": "x"
+          }
+        },
+        "inputs": [
+          {
+            "key": "x",
+            "value": "1"
+          }
+        ],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 1 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "identity.registration.policy",
+          "schema_version": "1",
+          "value": {
+            "enabled": true,
+            "require_admission_grant": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 1 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "identity.registration.policy",
+          "schema_version": "1",
+          "value": {
+            "enabled": true,
+            "require_admission_grant": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 2 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "identity.challenge.limits",
+          "schema_version": "1",
+          "value": {
+            "ttl_seconds": "1",
+            "resend_seconds": "1",
+            "max_attempts": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 2 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "identity.challenge.limits",
+          "schema_version": "1",
+          "value": {
+            "ttl_seconds": "1",
+            "resend_seconds": "1",
+            "max_attempts": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 3 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "identity.provider.availability",
+          "schema_version": "1",
+          "value": {
+            "provider_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 3 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "identity.provider.availability",
+          "schema_version": "1",
+          "value": {
+            "provider_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 4 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "profile.onboarding.flow",
+          "schema_version": "1",
+          "value": {
+            "template_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 4 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "profile.onboarding.flow",
+          "schema_version": "1",
+          "value": {
+            "template_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 5 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "profile.preference.defaults",
+          "schema_version": "1",
+          "value": {
+            "definition_id": "11111111-1111-4111-8111-111111111111",
+            "default_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 5 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "profile.preference.defaults",
+          "schema_version": "1",
+          "value": {
+            "definition_id": "11111111-1111-4111-8111-111111111111",
+            "default_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 6 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "catalog.release.selection",
+          "schema_version": "1",
+          "value": {
+            "release_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 6 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "catalog.release.selection",
+          "schema_version": "1",
+          "value": {
+            "release_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 7 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "planning.schedule.policy",
+          "schema_version": "1",
+          "value": {
+            "buffer_ratio": "1",
+            "max_daily_budget_seconds": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 7 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "planning.schedule.policy",
+          "schema_version": "1",
+          "value": {
+            "buffer_ratio": "1",
+            "max_daily_budget_seconds": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 8 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "planning.template.selection",
+          "schema_version": "1",
+          "value": {
+            "template_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 8 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "planning.template.selection",
+          "schema_version": "1",
+          "value": {
+            "template_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 9 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.mode.policy",
+          "schema_version": "1",
+          "value": {
+            "mode": "pomodoro",
+            "enabled": true,
+            "policy_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 9 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.mode.policy",
+          "schema_version": "1",
+          "value": {
+            "mode": "pomodoro",
+            "enabled": true,
+            "policy_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 10 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.lease.policy",
+          "schema_version": "1",
+          "value": {
+            "lease_seconds": "1",
+            "heartbeat_seconds": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 10 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.lease.policy",
+          "schema_version": "1",
+          "value": {
+            "lease_seconds": "1",
+            "heartbeat_seconds": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 11 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.environment.catalog",
+          "schema_version": "1",
+          "value": {
+            "collection_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 11 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.environment.catalog",
+          "schema_version": "1",
+          "value": {
+            "collection_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 12 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.environment.mix",
+          "schema_version": "1",
+          "value": {
+            "max_tracks": "1",
+            "default_gain": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 12 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "focus.environment.mix",
+          "schema_version": "1",
+          "value": {
+            "max_tracks": "1",
+            "default_gain": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 13 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "review.schedule.policy",
+          "schema_version": "1",
+          "value": {
+            "policy_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 13 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "review.schedule.policy",
+          "schema_version": "1",
+          "value": {
+            "policy_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 14 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "exam.mode.policy",
+          "schema_version": "1",
+          "value": {
+            "strict_enabled": true,
+            "policy_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 14 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "exam.mode.policy",
+          "schema_version": "1",
+          "value": {
+            "strict_enabled": true,
+            "policy_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 15 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "material.capacity.policy",
+          "schema_version": "1",
+          "value": {
+            "max_object_bytes": "1",
+            "total_bytes": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 15 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "material.capacity.policy",
+          "schema_version": "1",
+          "value": {
+            "max_object_bytes": "1",
+            "total_bytes": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 16 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "analytics.metric.selection",
+          "schema_version": "1",
+          "value": {
+            "metric_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 16 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "analytics.metric.selection",
+          "schema_version": "1",
+          "value": {
+            "metric_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 17 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "analytics.report.template",
+          "schema_version": "1",
+          "value": {
+            "template_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 17 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "analytics.report.template",
+          "schema_version": "1",
+          "value": {
+            "template_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 18 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.provider.policy",
+          "schema_version": "1",
+          "value": {
+            "provider_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 18 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.provider.policy",
+          "schema_version": "1",
+          "value": {
+            "provider_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 19 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.route.policy",
+          "schema_version": "1",
+          "value": {
+            "route_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 19 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.route.policy",
+          "schema_version": "1",
+          "value": {
+            "route_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 20 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.tool.policy",
+          "schema_version": "1",
+          "value": {
+            "tool_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true,
+            "max_calls": "1",
+            "max_rows": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 20 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.tool.policy",
+          "schema_version": "1",
+          "value": {
+            "tool_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true,
+            "max_calls": "1",
+            "max_rows": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 21 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.prompt.policy",
+          "schema_version": "1",
+          "value": {
+            "prompt_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 21 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.prompt.policy",
+          "schema_version": "1",
+          "value": {
+            "prompt_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 22 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.runtime.budget",
+          "schema_version": "1",
+          "value": {
+            "max_tool_calls": "1",
+            "max_output_tokens": "1",
+            "timeout_seconds": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 22 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.runtime.budget",
+          "schema_version": "1",
+          "value": {
+            "max_tool_calls": "1",
+            "max_output_tokens": "1",
+            "timeout_seconds": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 23 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.context.policy",
+          "schema_version": "1",
+          "value": {
+            "max_context_tokens": "1",
+            "external_allowed": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 23 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "ai.context.policy",
+          "schema_version": "1",
+          "value": {
+            "max_context_tokens": "1",
+            "external_allowed": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 24 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "social.room.capacity",
+          "schema_version": "1",
+          "value": {
+            "member_limit": "1",
+            "online_limit": "1",
+            "media_limit": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 24 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "social.room.capacity",
+          "schema_version": "1",
+          "value": {
+            "member_limit": "1",
+            "online_limit": "1",
+            "media_limit": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 25 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "social.match.policy",
+          "schema_version": "1",
+          "value": {
+            "enabled": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 25 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "social.match.policy",
+          "schema_version": "1",
+          "value": {
+            "enabled": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 26 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "social.media.policy",
+          "schema_version": "1",
+          "value": {
+            "voice_enabled": true,
+            "video_enabled": true,
+            "screen_enabled": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 26 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "social.media.policy",
+          "schema_version": "1",
+          "value": {
+            "voice_enabled": true,
+            "video_enabled": true,
+            "screen_enabled": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 27 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "social.presence.policy",
+          "schema_version": "1",
+          "value": {
+            "heartbeat_seconds": "1",
+            "stale_seconds": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 27 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "social.presence.policy",
+          "schema_version": "1",
+          "value": {
+            "heartbeat_seconds": "1",
+            "stale_seconds": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 28 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "incentive.challenge.policy",
+          "schema_version": "1",
+          "value": {
+            "challenge_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 28 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "incentive.challenge.policy",
+          "schema_version": "1",
+          "value": {
+            "challenge_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 29 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "incentive.reward.policy",
+          "schema_version": "1",
+          "value": {
+            "reward_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 29 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "incentive.reward.policy",
+          "schema_version": "1",
+          "value": {
+            "reward_version_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 30 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "habit.template.selection",
+          "schema_version": "1",
+          "value": {
+            "template_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 30 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "habit.template.selection",
+          "schema_version": "1",
+          "value": {
+            "template_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 31 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.tier.offer",
+          "schema_version": "1",
+          "value": {
+            "tier_version_id": "11111111-1111-4111-8111-111111111111",
+            "sku_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 31 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.tier.offer",
+          "schema_version": "1",
+          "value": {
+            "tier_version_id": "11111111-1111-4111-8111-111111111111",
+            "sku_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 32 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.tier.grant",
+          "schema_version": "1",
+          "value": {
+            "tier_version_id": "11111111-1111-4111-8111-111111111111",
+            "grant_policy_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 32 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.tier.grant",
+          "schema_version": "1",
+          "value": {
+            "tier_version_id": "11111111-1111-4111-8111-111111111111",
+            "grant_policy_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 33 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.meter.policy",
+          "schema_version": "1",
+          "value": {
+            "meter_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 33 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.meter.policy",
+          "schema_version": "1",
+          "value": {
+            "meter_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 34 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.payment.channel",
+          "schema_version": "1",
+          "value": {
+            "channel_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 34 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.payment.channel",
+          "schema_version": "1",
+          "value": {
+            "channel_id": "11111111-1111-4111-8111-111111111111",
+            "enabled": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 35 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.campaign.selection",
+          "schema_version": "1",
+          "value": {
+            "campaign_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 35 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "commerce.campaign.selection",
+          "schema_version": "1",
+          "value": {
+            "campaign_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 36 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "content.assets.selection",
+          "schema_version": "1",
+          "value": {
+            "collection_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 36 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "content.assets.selection",
+          "schema_version": "1",
+          "value": {
+            "collection_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 37 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "content.editorial.selection",
+          "schema_version": "1",
+          "value": {
+            "editorial_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 37 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "content.editorial.selection",
+          "schema_version": "1",
+          "value": {
+            "editorial_version_ids": [
+              "11111111-1111-4111-8111-111111111111"
+            ]
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 38 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "notification.delivery.policy",
+          "schema_version": "1",
+          "value": {
+            "enabled": true,
+            "template_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 38 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "notification.delivery.policy",
+          "schema_version": "1",
+          "value": {
+            "enabled": true,
+            "template_version_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 39 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.studio.manifest",
+          "schema_version": "1",
+          "value": {
+            "manifest_id": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 39 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.studio.manifest",
+          "schema_version": "1",
+          "value": {
+            "manifest_id": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 40 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.home.carousel",
+          "schema_version": "1",
+          "value": {
+            "interval_seconds": "1",
+            "autoplay": true
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 40 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.home.carousel",
+          "schema_version": "1",
+          "value": {
+            "interval_seconds": "1",
+            "autoplay": true
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 41 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.rollout.policy",
+          "schema_version": "1",
+          "value": {
+            "rollout_ratio": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 41 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.rollout.policy",
+          "schema_version": "1",
+          "value": {
+            "rollout_ratio": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 42 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.job.retry_policy",
+          "schema_version": "1",
+          "value": {
+            "max_attempts": "1",
+            "retry_delay_seconds": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 42 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.job.retry_policy",
+          "schema_version": "1",
+          "value": {
+            "max_attempts": "1",
+            "retry_delay_seconds": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 43 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.audit.retention",
+          "schema_version": "1",
+          "value": {
+            "retention_days": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 43 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "operations.audit.retention",
+          "schema_version": "1",
+          "value": {
+            "retention_days": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 44 sample",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "attachment.scan.policy",
+          "schema_version": "1",
+          "value": {
+            "max_object_bytes": "1",
+            "scan_version": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.config.draft branch 44 unknown actor",
+      "instance": {
+        "scope": {
+          "kind": "global"
+        },
+        "expected_base": {
+          "kind": "absent"
+        },
+        "value": {
+          "schema_key": "attachment.scan.policy",
+          "schema_version": "1",
+          "value": {
+            "max_object_bytes": "1",
+            "scan_version": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.studio.draft branch 1 sample",
+      "instance": {
+        "expected_base": {
+          "kind": "absent"
+        },
+        "instances": [
+          {
+            "component_id": "11111111-1111-4111-8111-111111111111",
+            "instance_key": "x",
+            "slot_key": "x",
+            "ordinal": 0,
+            "props": {
+              "schema_key": "home.campus_carousel",
+              "schema_version": "1",
+              "value": {
+                "interval_seconds": "1",
+                "autoplay": true,
+                "aspect": "wide"
+              }
+            }
+          }
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.studio.draft branch 1 unknown actor",
+      "instance": {
+        "expected_base": {
+          "kind": "absent"
+        },
+        "instances": [
+          {
+            "component_id": "11111111-1111-4111-8111-111111111111",
+            "instance_key": "x",
+            "slot_key": "x",
+            "ordinal": 0,
+            "props": {
+              "schema_key": "home.campus_carousel",
+              "schema_version": "1",
+              "value": {
+                "interval_seconds": "1",
+                "autoplay": true,
+                "aspect": "wide"
+              }
+            }
+          }
+        ],
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "operations.ai.provider_draft branch 1 sample",
+      "instance": {
+        "expected_base": {
+          "kind": "absent"
+        },
+        "endpoint_ref": "11111111-1111-4111-8111-111111111111",
+        "secret_ref": "11111111-1111-4111-8111-111111111111",
+        "config": {
+          "schema_key": "ai.provider.registered_adapter",
+          "schema_version": "1",
+          "value": {
+            "adapter_version_id": "11111111-1111-4111-8111-111111111111",
+            "egress_policy_version_id": "11111111-1111-4111-8111-111111111111",
+            "timeout_seconds": "1",
+            "max_concurrent_requests": "1"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "operations.ai.provider_draft branch 1 unknown actor",
+      "instance": {
+        "expected_base": {
+          "kind": "absent"
+        },
+        "endpoint_ref": "11111111-1111-4111-8111-111111111111",
+        "secret_ref": "11111111-1111-4111-8111-111111111111",
+        "config": {
+          "schema_key": "ai.provider.registered_adapter",
+          "schema_version": "1",
+          "value": {
+            "adapter_version_id": "11111111-1111-4111-8111-111111111111",
+            "egress_policy_version_id": "11111111-1111-4111-8111-111111111111",
+            "timeout_seconds": "1",
+            "max_concurrent_requests": "1"
+          }
+        },
+        "actor_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.time.now input_schema sample",
+      "instance": {},
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.time.now input_schema unknown field",
+      "instance": {
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.time.now result_schema sample",
+      "instance": {
+        "utc": "2026-12-02T00:00:00Z",
+        "local_date": "2026-12-02",
+        "effective_timezone": "x",
+        "source": "server_clock"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.time.now result_schema unknown field",
+      "instance": {
+        "utc": "2026-12-02T00:00:00Z",
+        "local_date": "2026-12-02",
+        "effective_timezone": "x",
+        "source": "server_clock",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.goals.get input_schema sample",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.goals.get input_schema unknown field",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.goals.get result_schema sample",
+      "instance": {
+        "goals": [
+          {
+            "goal_ref": "11111111-1111-4111-8111-111111111111",
+            "version": "1",
+            "evidence_state": "verified"
+          }
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.goals.get result_schema unknown field",
+      "instance": {
+        "goals": [
+          {
+            "goal_ref": "11111111-1111-4111-8111-111111111111",
+            "version": "1",
+            "evidence_state": "verified"
+          }
+        ],
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.calendar.free_slots input_schema sample",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "from": "2026-12-02T00:00:00Z",
+        "to": "2026-12-02T00:00:00Z"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.calendar.free_slots input_schema unknown field",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "from": "2026-12-02T00:00:00Z",
+        "to": "2026-12-02T00:00:00Z",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.calendar.free_slots result_schema sample",
+      "instance": {
+        "intervals": [
+          {
+            "start_at": "2026-12-02T00:00:00Z",
+            "end_at": "2026-12-02T00:00:00Z"
+          }
+        ],
+        "unresolved_constraints": [
+          "x"
+        ],
+        "as_of": "2026-12-02T00:00:00Z"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.calendar.free_slots result_schema unknown field",
+      "instance": {
+        "intervals": [
+          {
+            "start_at": "2026-12-02T00:00:00Z",
+            "end_at": "2026-12-02T00:00:00Z"
+          }
+        ],
+        "unresolved_constraints": [
+          "x"
+        ],
+        "as_of": "2026-12-02T00:00:00Z",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.plan.adjust.propose input_schema sample",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "task_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "constraints": {}
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.plan.adjust.propose input_schema unknown field",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "task_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "constraints": {},
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.plan.adjust.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.plan.adjust.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.focus.start.propose input_schema sample",
+      "instance": {
+        "mode": "pomodoro"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.focus.start.propose input_schema unknown field",
+      "instance": {
+        "mode": "pomodoro",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.focus.start.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.focus.start.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.focus.pause.propose input_schema sample",
+      "instance": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.focus.pause.propose input_schema unknown field",
+      "instance": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.focus.pause.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.focus.pause.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.focus.end.propose input_schema sample",
+      "instance": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.focus.end.propose input_schema unknown field",
+      "instance": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.focus.end.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.focus.end.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.review.history input_schema sample",
+      "instance": {
+        "target_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.review.history input_schema unknown field",
+      "instance": {
+        "target_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.review.history result_schema sample",
+      "instance": {
+        "attempts": [
+          {
+            "attempt_id": "11111111-1111-4111-8111-111111111111",
+            "kind": "scheduled",
+            "outcome": "x",
+            "source": "x",
+            "actual_at": "2026-12-02T00:00:00Z"
+          }
+        ],
+        "next_cursor": "x"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.review.history result_schema unknown field",
+      "instance": {
+        "attempts": [
+          {
+            "attempt_id": "11111111-1111-4111-8111-111111111111",
+            "kind": "scheduled",
+            "outcome": "x",
+            "source": "x",
+            "actual_at": "2026-12-02T00:00:00Z"
+          }
+        ],
+        "next_cursor": "x",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.mistake.edit.propose input_schema sample",
+      "instance": {
+        "entry_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "selected_fields": {}
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.mistake.edit.propose input_schema unknown field",
+      "instance": {
+        "entry_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "selected_fields": {},
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.mistake.edit.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.mistake.edit.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.review.plan.propose input_schema sample",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "budget_seconds": "1",
+        "filters": {}
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.review.plan.propose input_schema unknown field",
+      "instance": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "budget_seconds": "1",
+        "filters": {},
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.review.plan.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.review.plan.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.exam.score.suggest input_schema sample",
+      "instance": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "item_refs": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "rubric_version_ref": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.exam.score.suggest input_schema unknown field",
+      "instance": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "item_refs": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "rubric_version_ref": "11111111-1111-4111-8111-111111111111",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.exam.score.suggest result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.exam.score.suggest result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.exam.redo.plan.propose input_schema sample",
+      "instance": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.exam.redo.plan.propose input_schema unknown field",
+      "instance": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.exam.redo.plan.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.exam.redo.plan.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.material.read_selection input_schema sample",
+      "instance": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "locator": {
+          "kind": "page",
+          "page": 1
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.material.read_selection input_schema unknown field",
+      "instance": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "locator": {
+          "kind": "page",
+          "page": 1
+        },
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.material.read_selection result_schema sample",
+      "instance": {
+        "state": "available",
+        "excerpt": "x",
+        "source": {
+          "version_id": "11111111-1111-4111-8111-111111111111",
+          "locator": {
+            "kind": "page",
+            "page": 1
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.material.read_selection result_schema unknown field",
+      "instance": {
+        "state": "available",
+        "excerpt": "x",
+        "source": {
+          "version_id": "11111111-1111-4111-8111-111111111111",
+          "locator": {
+            "kind": "page",
+            "page": 1
+          }
+        },
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.notes.save.propose input_schema sample",
+      "instance": {
+        "title": "x",
+        "body": "x"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.notes.save.propose input_schema unknown field",
+      "instance": {
+        "title": "x",
+        "body": "x",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.notes.save.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.notes.save.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.cloze.list input_schema sample",
+      "instance": {},
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.cloze.list input_schema unknown field",
+      "instance": {
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.cloze.list result_schema sample",
+      "instance": {
+        "items": [
+          {
+            "card_id": "11111111-1111-4111-8111-111111111111",
+            "version_id": "11111111-1111-4111-8111-111111111111",
+            "state": "x"
+          }
+        ],
+        "next_cursor": "x"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.cloze.list result_schema unknown field",
+      "instance": {
+        "items": [
+          {
+            "card_id": "11111111-1111-4111-8111-111111111111",
+            "version_id": "11111111-1111-4111-8111-111111111111",
+            "state": "x"
+          }
+        ],
+        "next_cursor": "x",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.social.my_status input_schema sample",
+      "instance": {},
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.social.my_status input_schema unknown field",
+      "instance": {
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.social.my_status result_schema sample",
+      "instance": {
+        "my_position_state": "entered",
+        "authorized_learning_state": "learning",
+        "observed_at": "2026-12-02T00:00:00Z"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.social.my_status result_schema unknown field",
+      "instance": {
+        "my_position_state": "entered",
+        "authorized_learning_state": "learning",
+        "observed_at": "2026-12-02T00:00:00Z",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.share.propose input_schema sample",
+      "instance": {
+        "target_kind": "learning_summary",
+        "target_id": "11111111-1111-4111-8111-111111111111",
+        "grantee": {
+          "kind": "account",
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "field_mask": [
+          "x"
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.share.propose input_schema unknown field",
+      "instance": {
+        "target_kind": "learning_summary",
+        "target_id": "11111111-1111-4111-8111-111111111111",
+        "grantee": {
+          "kind": "account",
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "field_mask": [
+          "x"
+        ],
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.share.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.share.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.preferences.change.propose input_schema sample",
+      "instance": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "value_request": {
+          "scope_kind": "account",
+          "scope_key": "11111111-1111-4111-8111-111111111111",
+          "expected_base": {
+            "kind": "absent"
+          },
+          "value": {
+            "schema_key": "display.theme",
+            "schema_version": "1",
+            "value": "system"
+          }
+        }
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.preferences.change.propose input_schema unknown field",
+      "instance": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "value_request": {
+          "scope_kind": "account",
+          "scope_key": "11111111-1111-4111-8111-111111111111",
+          "expected_base": {
+            "kind": "absent"
+          },
+          "value": {
+            "schema_key": "display.theme",
+            "schema_version": "1",
+            "value": "system"
+          }
+        },
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "user.preferences.change.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "user.preferences.change.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.provider.health input_schema sample",
+      "instance": {},
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.provider.health input_schema unknown field",
+      "instance": {
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.provider.health result_schema sample",
+      "instance": {
+        "items": [
+          {
+            "provider_ref": "11111111-1111-4111-8111-111111111111",
+            "readiness": "ready",
+            "health": "healthy",
+            "evidence_watermark": "x"
+          }
+        ]
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.provider.health result_schema unknown field",
+      "instance": {
+        "items": [
+          {
+            "provider_ref": "11111111-1111-4111-8111-111111111111",
+            "readiness": "ready",
+            "health": "healthy",
+            "evidence_watermark": "x"
+          }
+        ],
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.policy.diff input_schema sample",
+      "instance": {
+        "release_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.policy.diff input_schema unknown field",
+      "instance": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.policy.diff result_schema sample",
+      "instance": {
+        "base_release_id": "11111111-1111-4111-8111-111111111111",
+        "changes": [
+          {
+            "config_key": "x",
+            "change_kind": "added",
+            "redacted": true
+          }
+        ],
+        "readiness": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.policy.diff result_schema unknown field",
+      "instance": {
+        "base_release_id": "11111111-1111-4111-8111-111111111111",
+        "changes": [
+          {
+            "config_key": "x",
+            "change_kind": "added",
+            "redacted": true
+          }
+        ],
+        "readiness": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.moderation.queue input_schema sample",
+      "instance": {
+        "kind": "publication"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.moderation.queue input_schema unknown field",
+      "instance": {
+        "kind": "publication",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.moderation.queue result_schema sample",
+      "instance": {
+        "items": [
+          {
+            "work_item_id": "11111111-1111-4111-8111-111111111111",
+            "kind": "x",
+            "state": "x",
+            "risk_level": "x"
+          }
+        ],
+        "next_cursor": "x"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.moderation.queue result_schema unknown field",
+      "instance": {
+        "items": [
+          {
+            "work_item_id": "11111111-1111-4111-8111-111111111111",
+            "kind": "x",
+            "state": "x",
+            "risk_level": "x"
+          }
+        ],
+        "next_cursor": "x",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.campaign.propose input_schema sample",
+      "instance": {
+        "policy_ref": "11111111-1111-4111-8111-111111111111",
+        "budget_ref": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.campaign.propose input_schema unknown field",
+      "instance": {
+        "policy_ref": "11111111-1111-4111-8111-111111111111",
+        "budget_ref": "11111111-1111-4111-8111-111111111111",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.campaign.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.campaign.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.moderation.propose input_schema sample",
+      "instance": {
+        "report_id": "11111111-1111-4111-8111-111111111111",
+        "action": "request_review",
+        "reason": "x"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.moderation.propose input_schema unknown field",
+      "instance": {
+        "report_id": "11111111-1111-4111-8111-111111111111",
+        "action": "request_review",
+        "reason": "x",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "owner.moderation.propose result_schema sample",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "owner.moderation.propose result_schema unknown field",
+      "instance": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "x",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected__": true
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "snapshot ready with all bindings",
+      "instance": {
+        "state": "ready",
+        "watermark": "1",
+        "artifact_id": "11111111-1111-4111-8111-111111111111",
+        "scope_hash": "a",
+        "manifest_hash": "b"
+      },
+      "expected_valid": true,
+      "actual_valid": true,
+      "matches": true
+    },
+    {
+      "case": "snapshot ready no artifact",
+      "instance": {
+        "state": "ready",
+        "watermark": "1",
+        "artifact_id": null,
+        "scope_hash": "a",
+        "manifest_hash": "b"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    },
+    {
+      "case": "pending cannot expose artifact",
+      "instance": {
+        "state": "pending",
+        "watermark": "1",
+        "artifact_id": "11111111-1111-4111-8111-111111111111",
+        "scope_hash": "a",
+        "manifest_hash": "b"
+      },
+      "expected_valid": false,
+      "actual_valid": false,
+      "matches": true
+    }
+  ],
+  "fixture_count": 291,
+  "matches": 291,
+  "mismatches": []
+}

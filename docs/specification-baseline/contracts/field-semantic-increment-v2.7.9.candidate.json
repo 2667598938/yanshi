@@ -1,0 +1,182 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "source": "remote field-audit-learning.json and F2 71 exact rows",
+  "entries": [
+    {
+      "operation_id": "planning.tasks.list",
+      "position": "response",
+      "field_pointer": "/items/*/revision",
+      "authority_or_candidate": "tasks.revision",
+      "guard": "仅本人任务列表版本，不返回task_events.revision",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "planning.task.create",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority_or_candidate": "tasks.revision",
+      "guard": "新任务当前行版本；事件版本独立",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "planning.task.edit",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority_or_candidate": "tasks.revision",
+      "guard": "正式编辑后任务新版本，重放同回执",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "planning.task.reschedule",
+      "position": "path",
+      "field_pointer": "/task_id",
+      "authority_or_candidate": "tasks.id",
+      "guard": "当前profile/account归属；不接受事件/义务ID",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "planning.task.reschedule",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority_or_candidate": "tasks.revision",
+      "guard": "新排期版本；原基线义务不随之改变",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "focus.history.list",
+      "position": "response",
+      "field_pointer": "/items/*/review_state",
+      "authority_or_candidate": "focus_sessions.review_state / focus_fact_versions.review_state",
+      "guard": "历史DTO未明确当前session审查态还是所选fact态；须拆字段或锁定语义",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "focus.history.list",
+      "position": "response",
+      "field_pointer": "/items/*/source_kind",
+      "authority_or_candidate": "focus_fact_versions.source_kind",
+      "guard": "正式事实来源与session初始来源不同；未裁决候选及legacy条目须显式区分",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "focus.history.list",
+      "position": "response",
+      "field_pointer": "/items/*/revision",
+      "authority_or_candidate": "focus_sessions.revision",
+      "guard": "若id是session，CAS版本必须来自session；历史事实另fact_version；legacy项结构待核",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "review.occurrence.settle",
+      "position": "path",
+      "field_pointer": "/occurrence_id",
+      "authority_or_candidate": "review_occurrences.id",
+      "guard": "同本人target/cycle，非attempt或settlement的ID",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "review.occurrence.settle",
+      "position": "response",
+      "field_pointer": "/data/settlement_id",
+      "authority_or_candidate": "review_settlements.id",
+      "guard": "正式唯一结算，候选或自由练习无正式settlement",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "review.occurrence.settle",
+      "position": "response",
+      "field_pointer": "/data/next_occurrence_id",
+      "authority_or_candidate": "review_occurrences.id",
+      "guard": "实际创建下一正式轮时才返回；无下一轮为null",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "exam.answer.save",
+      "position": "request",
+      "field_pointer": "/response/kind",
+      "authority_or_candidate": "paper_items.kind + answer_schema",
+      "guard": "按固定题版本判别答案种类，不信客户端kind；映射表未冻结",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "exam.answer.save",
+      "position": "response",
+      "field_pointer": "/data/answer_id",
+      "authority_or_candidate": "exam_answer_versions.id",
+      "guard": "合法在线保存产生的版本ID，非题ID",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "material.create",
+      "position": "response",
+      "field_pointer": "/data/version_id",
+      "authority_or_candidate": "material_versions.id",
+      "guard": "实际创建的初版、同materials/account",
+      "candidate_state": "candidate"
+    },
+    {
+      "operation_id": "review.occurrence.settle",
+      "position": "request",
+      "field_pointer": "/response/text",
+      "authority_or_candidate": "review_attempts.response/text",
+      "guard": "题/卡固定版本及response注册结构，正式结算与自由练习独立；字段形状/互斥规则待冻结",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "review.occurrence.settle",
+      "position": "request",
+      "field_pointer": "/response/choice_keys/*",
+      "authority_or_candidate": "review_attempts.response/choice_keys/*",
+      "guard": "题/卡固定版本及response注册结构，正式结算与自由练习独立；字段形状/互斥规则待冻结",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "review.occurrence.settle",
+      "position": "request",
+      "field_pointer": "/response/blanks/*/blank_key",
+      "authority_or_candidate": "review_attempts.response/blanks/*/blank_key",
+      "guard": "题/卡固定版本及response注册结构，正式结算与自由练习独立；字段形状/互斥规则待冻结",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "review.occurrence.settle",
+      "position": "request",
+      "field_pointer": "/response/blanks/*/response",
+      "authority_or_candidate": "review_attempts.response/blanks/*/response",
+      "guard": "题/卡固定版本及response注册结构，正式结算与自由练习独立；字段形状/互斥规则待冻结",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "exam.answer.save",
+      "position": "request",
+      "field_pointer": "/response/text",
+      "authority_or_candidate": "exam_answer_versions.response/text",
+      "guard": "固定卷paper_items.answer_schema、deadline、writer_epoch、CAS；字段形状/互斥规则待冻结",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "exam.answer.save",
+      "position": "request",
+      "field_pointer": "/response/choice_keys/*",
+      "authority_or_candidate": "exam_answer_versions.response/choice_keys/*",
+      "guard": "固定卷paper_items.answer_schema、deadline、writer_epoch、CAS；字段形状/互斥规则待冻结",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "exam.answer.save",
+      "position": "request",
+      "field_pointer": "/response/blanks/*/blank_key",
+      "authority_or_candidate": "exam_answer_versions.response/blanks/*/blank_key",
+      "guard": "固定卷paper_items.answer_schema、deadline、writer_epoch、CAS；字段形状/互斥规则待冻结",
+      "candidate_state": "blocked"
+    },
+    {
+      "operation_id": "exam.answer.save",
+      "position": "request",
+      "field_pointer": "/response/blanks/*/response",
+      "authority_or_candidate": "exam_answer_versions.response/blanks/*/response",
+      "guard": "固定卷paper_items.answer_schema、deadline、writer_epoch、CAS；字段形状/互斥规则待冻结",
+      "candidate_state": "blocked"
+    }
+  ]
+}

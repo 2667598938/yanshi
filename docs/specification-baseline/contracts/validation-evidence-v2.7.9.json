@@ -1,0 +1,68 @@
+{
+  "remote_source": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "remote_static_check": {
+    "volumes": [
+      {
+        "name": "core",
+        "operations": 57,
+        "local_refs": 595
+      },
+      {
+        "name": "learning",
+        "operations": 52,
+        "local_refs": 580
+      },
+      {
+        "name": "ai",
+        "operations": 35,
+        "local_refs": 424
+      },
+      {
+        "name": "social",
+        "operations": 29,
+        "local_refs": 314
+      },
+      {
+        "name": "owner",
+        "operations": 39,
+        "local_refs": 444
+      },
+      {
+        "name": "f3-supplement",
+        "operations": 45,
+        "local_refs": 332
+      },
+      {
+        "name": "callbacks",
+        "operations": 1,
+        "local_refs": 0
+      }
+    ],
+    "operation_count": 258,
+    "local_refs": 2689,
+    "errors": [],
+    "checks": [
+      "JSON parse",
+      "operationId uniqueness",
+      "normalized method+path uniqueness",
+      "path parameters required",
+      "responses present",
+      "local refs resolve"
+    ],
+    "official_meta_validation": "not_run for remote seven volumes"
+  },
+  "local_priority_official_meta": {
+    "source": "v2.7.8 annotation-stripped official meta validation copy",
+    "operations": 32,
+    "errors": 0
+  },
+  "candidate_lock_class_dag": {
+    "nodes": 51,
+    "edges": 69,
+    "cycles": 0
+  },
+  "new_schema_examples": {
+    "count": 46,
+    "matches": 46
+  }
+}

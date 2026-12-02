@@ -1,0 +1,32 @@
+{
+  "mode": "memory",
+  "results": [
+    {
+      "id": "file-url",
+      "status": "not_verified",
+      "observed": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at file:///mnt/data/yanshi-F4-04-review/prototype/f4-04-linked-preview.html\nCall log:\n  - navigating to \"file:///mnt/data/yanshi-F4-04-review/prototype/f4-04-linked-preview.html\", waiting until \"load\"\n"
+    },
+    {
+      "id": "studio-file-render",
+      "status": "pass",
+      "observed": "原用户端任务组件显示编辑后的标题"
+    },
+    {
+      "id": "owner-permission",
+      "status": "pass",
+      "observed": "Owner异常权限态隐藏联动控制"
+    },
+    {
+      "id": "user-offline",
+      "status": "pass",
+      "observed": "用户离线态隐藏联动操作"
+    },
+    {
+      "id": "device-theme",
+      "status": "pass",
+      "observed": "390px实际内层视口，深色token生效"
+    }
+  ],
+  "page_errors": [],
+  "http_requests": []
+}

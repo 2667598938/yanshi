@@ -1,0 +1,2060 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "F4": [
+    {
+      "id": "ONB-D01-R01",
+      "requirement": "游客本地计时",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“游客本地计时”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "focus.candidate.submit",
+        "operations.data.import_preview",
+        "operations.data.import_confirm"
+      ]
+    },
+    {
+      "id": "ONB-D01-R02",
+      "requirement": "游客本地任务",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“游客本地任务”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "focus.candidate.submit",
+        "operations.data.import_preview",
+        "operations.data.import_confirm"
+      ]
+    },
+    {
+      "id": "ONB-D02-R01",
+      "requirement": "引导可跳过",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“引导可跳过”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.onboarding.get",
+        "profile.onboarding.apply"
+      ]
+    },
+    {
+      "id": "ONB-D02-R02",
+      "requirement": "保存断点",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“保存断点”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.onboarding.get",
+        "profile.onboarding.apply"
+      ]
+    },
+    {
+      "id": "ONB-D02-R03",
+      "requirement": "恢复",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“恢复”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.onboarding.get",
+        "profile.onboarding.apply"
+      ]
+    },
+    {
+      "id": "ONB-D02-R04",
+      "requirement": "重新配置",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“重新配置”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.onboarding.get",
+        "profile.onboarding.apply"
+      ]
+    },
+    {
+      "id": "ONB-D03-R04",
+      "requirement": "未知倒计时不伪造",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“未知倒计时不伪造”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ]
+    },
+    {
+      "id": "HOME-D01-R01",
+      "requirement": "桌面六主入口",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“桌面六主入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.home.get",
+        "profile.experience.get"
+      ]
+    },
+    {
+      "id": "HOME-D01-R02",
+      "requirement": "移动五入口及更多",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“移动五入口及更多”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.home.get",
+        "profile.experience.get"
+      ]
+    },
+    {
+      "id": "HOME-D01-R03",
+      "requirement": "行动优先",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“行动优先”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.home.get",
+        "profile.experience.get"
+      ]
+    },
+    {
+      "id": "HOME-D02-R01",
+      "requirement": "用户可调整非核心组件",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“用户可调整非核心组件”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.preference.update"
+      ]
+    },
+    {
+      "id": "HOME-D02-R02",
+      "requirement": "主题",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“主题”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.preference.update"
+      ]
+    },
+    {
+      "id": "HOME-D02-R03",
+      "requirement": "快捷入口",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“快捷入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.preference.update"
+      ]
+    },
+    {
+      "id": "HOME-D06-R01",
+      "requirement": "独立AI页",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“独立AI页”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.conversation.create",
+        "ai.context.authorize"
+      ]
+    },
+    {
+      "id": "HOME-D06-R02",
+      "requirement": "全局入口",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“全局入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.conversation.create",
+        "ai.context.authorize"
+      ]
+    },
+    {
+      "id": "HOME-D06-R03",
+      "requirement": "业务上下文入口",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“业务上下文入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.conversation.create",
+        "ai.context.authorize"
+      ]
+    },
+    {
+      "id": "HOME-D07-R02",
+      "requirement": "不遮挡核心学习",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“不遮挡核心学习”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.owner.campaign.activate",
+        "operations.studio.draft"
+      ]
+    },
+    {
+      "id": "HOME-D07-R03",
+      "requirement": "不遮挡计时",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“不遮挡计时”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.owner.campaign.activate",
+        "operations.studio.draft"
+      ]
+    },
+    {
+      "id": "FOCUS-D02-R01",
+      "requirement": "后台锁屏计时",
+      "scenario_matrix": "运行、锁屏、断网及恢复",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“后台锁屏计时”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "focus.current.get",
+        "focus.candidate.submit",
+        "focus.conflict.resolve"
+      ]
+    },
+    {
+      "id": "STAT-D03-R02",
+      "requirement": "热力",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“热力”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query"
+      ]
+    },
+    {
+      "id": "AI-D01-R02",
+      "requirement": "独立全局业务Owner入口",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“独立全局业务Owner入口”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.run.start",
+        "ai.owner.run.start",
+        "profile.experience.get"
+      ]
+    },
+    {
+      "id": "SOC-D07-R04",
+      "requirement": "避免泛社交",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“避免泛社交”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "content.feed.list",
+        "content.publication.create",
+        "content.comment.create",
+        "content.favorite.set"
+      ]
+    },
+    {
+      "id": "PREF-D02-R03",
+      "requirement": "搜索",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“搜索”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.preferences.get",
+        "profile.preference.update"
+      ]
+    },
+    {
+      "id": "PREF-D04-R03",
+      "requirement": "主题声音无障碍",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“主题声音无障碍”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.preference.update",
+        "focus.session.prepare"
+      ]
+    },
+    {
+      "id": "PREF-D06-R01",
+      "requirement": "缓存清除",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“缓存清除”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.data.export",
+        "operations.data.import_preview",
+        "operations.data.delete",
+        "identity.deletion.request"
+      ]
+    },
+    {
+      "id": "OWN-D02-R01",
+      "requirement": "统一15工作区",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“统一15工作区”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.overview.get",
+        "operations.capabilities.list"
+      ]
+    },
+    {
+      "id": "OWN-D02-R02",
+      "requirement": "任务异常行动优先",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“任务异常行动优先”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.overview.get",
+        "operations.capabilities.list"
+      ]
+    },
+    {
+      "id": "OWN-D05-R03",
+      "requirement": "暂停手动减少动效",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“暂停手动减少动效”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "content.asset_collections.list",
+        "operations.studio.draft"
+      ]
+    },
+    {
+      "id": "OWN-D05-R04",
+      "requirement": "不可永久移除",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“不可永久移除”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "content.asset_collections.list",
+        "operations.studio.draft"
+      ]
+    },
+    {
+      "id": "OWN-D15-R01",
+      "requirement": "工作流式后台",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“工作流式后台”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.overview.get",
+        "operations.studio.preview",
+        "operations.receipt.get"
+      ]
+    },
+    {
+      "id": "OWN-D15-R02",
+      "requirement": "响应式无障碍",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“响应式无障碍”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.overview.get",
+        "operations.studio.preview",
+        "operations.receipt.get"
+      ]
+    },
+    {
+      "id": "OWN-D15-R03",
+      "requirement": "列表向导画布回执",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“列表向导画布回执”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.overview.get",
+        "operations.studio.preview",
+        "operations.receipt.get"
+      ]
+    },
+    {
+      "id": "OWN-D15-R04",
+      "requirement": "非CRUD堆积",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "acceptance_evidence": "同一注册渲染器在相关受众、设备及异常场景中可观察“非CRUD堆积”；记录页面、组件版本、交互路径、合成数据和截图；若依赖未就绪能力则展示真实不可用态。",
+      "stage": "F4 after gate",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.overview.get",
+        "operations.studio.preview",
+        "operations.receipt.get"
+      ]
+    }
+  ],
+  "F5": [
+    {
+      "id": "AUTH-D01-R03",
+      "requirement": "私人云端访问拒绝",
+      "scenario_matrix": "普通用户、Owner、游客、撤权、风险恢复",
+      "positive": "在真实授权及领域前置条件满足时观察“私人云端访问拒绝”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "catalog.institutions.list",
+        "public.experience.get"
+      ]
+    },
+    {
+      "id": "AUTH-D02-R02",
+      "requirement": "注册准入配置不能绕过身份核验",
+      "scenario_matrix": "普通用户、Owner、游客、撤权、风险恢复",
+      "positive": "在真实授权及领域前置条件满足时观察“注册准入配置不能绕过身份核验”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "identity.registration.intent",
+        "identity.registration.confirm"
+      ]
+    },
+    {
+      "id": "AUTH-D05-R01",
+      "requirement": "不强制绑定手机",
+      "scenario_matrix": "普通用户、Owner、游客、撤权、风险恢复",
+      "positive": "在真实授权及领域前置条件满足时观察“不强制绑定手机”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "identity.binding.add",
+        "identity.login"
+      ]
+    },
+    {
+      "id": "AUTH-D08-R03",
+      "requirement": "普通凭据不能访问后台",
+      "scenario_matrix": "普通用户、Owner、游客、撤权、风险恢复",
+      "positive": "在真实授权及领域前置条件满足时观察“普通凭据不能访问后台”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "identity.owner.login"
+      ]
+    },
+    {
+      "id": "AUTH-D09-R02",
+      "requirement": "不得替本人设置密码",
+      "scenario_matrix": "普通用户、Owner、游客、撤权、风险恢复",
+      "positive": "在真实授权及领域前置条件满足时观察“不得替本人设置密码”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "identity.owner.recovery_assist",
+        "identity.recovery.complete"
+      ]
+    },
+    {
+      "id": "ONB-D01-R04",
+      "requirement": "样例不导入",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "positive": "在真实授权及领域前置条件满足时观察“样例不导入”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "focus.candidate.submit",
+        "operations.data.import_preview",
+        "operations.data.import_confirm"
+      ]
+    },
+    {
+      "id": "ONB-D03-R01",
+      "requirement": "无院校可学习",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "positive": "在真实授权及领域前置条件满足时观察“无院校可学习”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ]
+    },
+    {
+      "id": "ONB-D03-R02",
+      "requirement": "无专业可学习",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "positive": "在真实授权及领域前置条件满足时观察“无专业可学习”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ]
+    },
+    {
+      "id": "ONB-D03-R03",
+      "requirement": "无日期可学习",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "positive": "在真实授权及领域前置条件满足时观察“无日期可学习”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ]
+    },
+    {
+      "id": "ONB-D05-R02",
+      "requirement": "用户确认后生效",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "positive": "在真实授权及领域前置条件满足时观察“用户确认后生效”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "catalog.offering.get",
+        "profile.subjects.list",
+        "profile.subject.create"
+      ]
+    },
+    {
+      "id": "ONB-D06-R01",
+      "requirement": "手工及确定性模板免费",
+      "scenario_matrix": "游客、首次用户、断点恢复、未知目标",
+      "positive": "在真实授权及领域前置条件满足时观察“手工及确定性模板免费”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "planning.schedule.preview",
+        "operations.templates.list",
+        "ai.quote.create"
+      ]
+    },
+    {
+      "id": "OWN-D01-R03",
+      "requirement": "禁止任意代码和私人数据",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“禁止任意代码和私人数据”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.studio.pages",
+        "operations.studio.draft",
+        "operations.studio.preview"
+      ]
+    },
+    {
+      "id": "HOME-D04-R01",
+      "requirement": "同渲染器",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "positive": "在真实授权及领域前置条件满足时观察“同渲染器”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.studio.preview"
+      ]
+    },
+    {
+      "id": "HOME-D04-R03",
+      "requirement": "无真实副作用",
+      "scenario_matrix": "桌面、移动、合成预览、异常及空态",
+      "positive": "在真实授权及领域前置条件满足时观察“无真实副作用”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.studio.preview"
+      ]
+    },
+    {
+      "id": "CAT-D02-R01",
+      "requirement": "官方来源优先",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“官方来源优先”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.sources.list"
+      ]
+    },
+    {
+      "id": "CAT-D02-R02",
+      "requirement": "字段级证据",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“字段级证据”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.sources.list"
+      ]
+    },
+    {
+      "id": "CAT-D02-R03",
+      "requirement": "覆盖及未知公开",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“覆盖及未知公开”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.sources.list"
+      ]
+    },
+    {
+      "id": "CAT-D04-R03",
+      "requirement": "保留历史",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“保留历史”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.target.adopt",
+        "notification.list"
+      ]
+    },
+    {
+      "id": "CAT-D06-R01",
+      "requirement": "普通查询免费",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“普通查询免费”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "catalog.compare",
+        "ai.quote.create",
+        "ai.owner.quote.create"
+      ]
+    },
+    {
+      "id": "CAT-D08-R03",
+      "requirement": "关键事实人工核验",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“关键事实人工核验”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "catalog.import.create",
+        "catalog.release.publish"
+      ]
+    },
+    {
+      "id": "CAT-D09-R04",
+      "requirement": "禁止系统教学库",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“禁止系统教学库”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "catalog.classifications.list",
+        "profile.tags.list",
+        "ai.run.start"
+      ]
+    },
+    {
+      "id": "CAT-D10-R01",
+      "requirement": "私人笔记及标签隔离",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“私人笔记及标签隔离”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.tag.create",
+        "material.create",
+        "content.publication.submit",
+        "analytics.query"
+      ]
+    },
+    {
+      "id": "CAT-D10-R02",
+      "requirement": "公共分类独立",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“公共分类独立”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.tag.create",
+        "material.create",
+        "content.publication.submit",
+        "analytics.query"
+      ]
+    },
+    {
+      "id": "CAT-D10-R03",
+      "requirement": "学习状态独立",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“学习状态独立”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.tag.create",
+        "material.create",
+        "content.publication.submit",
+        "analytics.query"
+      ]
+    },
+    {
+      "id": "CAT-D10-R05",
+      "requirement": "统计不重复",
+      "scenario_matrix": "发布版本、来源证据、未知及私人隔离",
+      "positive": "在真实授权及领域前置条件满足时观察“统计不重复”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.tag.create",
+        "material.create",
+        "content.publication.submit",
+        "analytics.query"
+      ]
+    },
+    {
+      "id": "REV-D03-R04",
+      "requirement": "无教学库",
+      "scenario_matrix": "错题及正式复习证据",
+      "positive": "在真实授权及领域前置条件满足时观察“无教学库”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.run.start",
+        "review.entry.capture"
+      ]
+    },
+    {
+      "id": "EXM-D01-R04",
+      "requirement": "不建教学题库",
+      "scenario_matrix": "严格考试与候选答卷",
+      "positive": "在真实授权及领域前置条件满足时观察“不建教学题库”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "exam.paper.create",
+        "exam.papers.list",
+        "exam.attempt.start",
+        "content.paper.approve"
+      ]
+    },
+    {
+      "id": "MAT-D01-R02",
+      "requirement": "基础操作免费",
+      "scenario_matrix": "私有资料、共享、容量与数据权利",
+      "positive": "在真实授权及领域前置条件满足时观察“基础操作免费”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "material.create",
+        "material.library.list",
+        "attachment.upload.create"
+      ]
+    },
+    {
+      "id": "MAT-D03-R01",
+      "requirement": "私人/共享/审核公共分离",
+      "scenario_matrix": "私有资料、共享、容量与数据权利",
+      "positive": "在真实授权及领域前置条件满足时观察“私人/共享/审核公共分离”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.share.create",
+        "social.share.revoke",
+        "content.publication.submit",
+        "operations.data.delete"
+      ]
+    },
+    {
+      "id": "MAT-D03-R02",
+      "requirement": "安全",
+      "scenario_matrix": "私有资料、共享、容量与数据权利",
+      "positive": "在真实授权及领域前置条件满足时观察“安全”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.share.create",
+        "social.share.revoke",
+        "content.publication.submit",
+        "operations.data.delete"
+      ]
+    },
+    {
+      "id": "STAT-D01-R03",
+      "requirement": "首页/AI/导出一致",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“首页/AI/导出一致”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.metrics.list",
+        "analytics.query",
+        "analytics.drilldown",
+        "profile.home.get"
+      ]
+    },
+    {
+      "id": "STAT-D02-R01",
+      "requirement": "有效区间",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“有效区间”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query",
+        "incentive.leaderboard.get"
+      ]
+    },
+    {
+      "id": "STAT-D02-R03",
+      "requirement": "来源及缺失区分",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“来源及缺失区分”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query",
+        "incentive.leaderboard.get"
+      ]
+    },
+    {
+      "id": "STAT-D02-R04",
+      "requirement": "个人和竞争独立",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“个人和竞争独立”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query",
+        "incentive.leaderboard.get"
+      ]
+    },
+    {
+      "id": "STAT-D03-R04",
+      "requirement": "未分类保留",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“未分类保留”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query"
+      ]
+    },
+    {
+      "id": "STAT-D04-R01",
+      "requirement": "原兑现/实时完成/实际量",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“原兑现/实时完成/实际量”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query",
+        "profile.goals.daily.set"
+      ]
+    },
+    {
+      "id": "STAT-D04-R02",
+      "requirement": "逐日目标版本独立",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“逐日目标版本独立”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query",
+        "profile.goals.daily.set"
+      ]
+    },
+    {
+      "id": "STAT-D05-R01",
+      "requirement": "错题复习/模考/背诵证据",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“错题复习/模考/背诵证据”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query",
+        "exam.score.revise"
+      ]
+    },
+    {
+      "id": "STAT-D05-R02",
+      "requirement": "仅可比成绩对照",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“仅可比成绩对照”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query",
+        "exam.score.revise"
+      ]
+    },
+    {
+      "id": "STAT-D06-R03",
+      "requirement": "确定性模板免费",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“确定性模板免费”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.report.create",
+        "analytics.reflection.create"
+      ]
+    },
+    {
+      "id": "STAT-D06-R04",
+      "requirement": "快照",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“快照”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.report.create",
+        "analytics.reflection.create"
+      ]
+    },
+    {
+      "id": "STAT-D07-R02",
+      "requirement": "不虚构综合分/录取率",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“不虚构综合分/录取率”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "analytics.query",
+        "analytics.diagnostic.dismiss"
+      ]
+    },
+    {
+      "id": "STAT-D08-R01",
+      "requirement": "AI区分事实假设建议",
+      "scenario_matrix": "同指标水位、未知、区间及来源",
+      "positive": "在真实授权及领域前置条件满足时观察“AI区分事实假设建议”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.proposal.confirm",
+        "analytics.drilldown",
+        "ai.quote.create"
+      ]
+    },
+    {
+      "id": "AI-D01-R03",
+      "requirement": "非AI路径独立",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“非AI路径独立”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.run.start",
+        "ai.owner.run.start",
+        "profile.experience.get"
+      ]
+    },
+    {
+      "id": "AI-D02-R04",
+      "requirement": "BYOK非首发",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“BYOK非首发”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.models.list",
+        "operations.ai.provider_draft",
+        "operations.ai.model_verify"
+      ]
+    },
+    {
+      "id": "AI-D03-R03",
+      "requirement": "受控回退",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“受控回退”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.quote.create",
+        "ai.run.start"
+      ]
+    },
+    {
+      "id": "AI-D04-R02",
+      "requirement": "禁止裸SQL任意执行",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“禁止裸SQL任意执行”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.proposal.confirm"
+      ]
+    },
+    {
+      "id": "AI-D05-R05",
+      "requirement": "高危专审批",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“高危专审批”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.proposal.revise",
+        "ai.proposal.confirm",
+        "ai.proposal.receipts"
+      ]
+    },
+    {
+      "id": "AI-D06-R05",
+      "requirement": "提示注入隔离",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“提示注入隔离”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.context.authorize",
+        "ai.context.revoke",
+        "analytics.drilldown"
+      ]
+    },
+    {
+      "id": "AI-D08-R04",
+      "requirement": "无教学库",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“无教学库”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.models.list",
+        "ai.run.start"
+      ]
+    },
+    {
+      "id": "AI-D09-R04",
+      "requirement": "乱码专项测试",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“乱码专项测试”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.run.events",
+        "ai.run.get",
+        "ai.run.receipt"
+      ]
+    },
+    {
+      "id": "AI-D11-R02",
+      "requirement": "安全不可覆盖",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“安全不可覆盖”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.ai.provider_draft",
+        "operations.config.draft",
+        "operations.release.publish"
+      ]
+    },
+    {
+      "id": "AI-D12-R03",
+      "requirement": "降级",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“降级”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.ai.model_verify",
+        "ai.run.budget.extend",
+        "operations.emergency.stop"
+      ]
+    },
+    {
+      "id": "AI-D12-R04",
+      "requirement": "普通功能可用",
+      "scenario_matrix": "独立AI、业务入口、严格考试、Owner独立受众",
+      "positive": "在真实授权及领域前置条件满足时观察“普通功能可用”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.ai.model_verify",
+        "ai.run.budget.extend",
+        "operations.emergency.stop"
+      ]
+    },
+    {
+      "id": "SOC-D01-R04",
+      "requirement": "陌生私信默认关",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“陌生私信默认关”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.friend.request",
+        "social.friend.accept",
+        "social.block.create",
+        "social.match.disable"
+      ]
+    },
+    {
+      "id": "SOC-D03-R03",
+      "requirement": "多端镜像",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“多端镜像”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.room.join",
+        "social.position.enter",
+        "social.room.members.list"
+      ]
+    },
+    {
+      "id": "SOC-D03-R04",
+      "requirement": "成员/在线/媒体容量独立",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“成员/在线/媒体容量独立”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.room.join",
+        "social.position.enter",
+        "social.room.members.list"
+      ]
+    },
+    {
+      "id": "SOC-D04-R02",
+      "requirement": "归属区间",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“归属区间”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.position.enter",
+        "social.position.exit",
+        "focus.current.get",
+        "social.share.revoke"
+      ]
+    },
+    {
+      "id": "SOC-D04-R03",
+      "requirement": "心跳恢复",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“心跳恢复”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.position.enter",
+        "social.position.exit",
+        "focus.current.get",
+        "social.share.revoke"
+      ]
+    },
+    {
+      "id": "SOC-D05-R03",
+      "requirement": "隐私模式",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“隐私模式”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.share.create",
+        "social.share.revoke",
+        "social.room.members.list"
+      ]
+    },
+    {
+      "id": "SOC-D06-R03",
+      "requirement": "默认关",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“默认关”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.message.send"
+      ]
+    },
+    {
+      "id": "SOC-D06-R04",
+      "requirement": "不强制监督",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“不强制监督”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.message.send"
+      ]
+    },
+    {
+      "id": "SOC-D09-R02",
+      "requirement": "全站/房间时长分离",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“全站/房间时长分离”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "incentive.challenge.join",
+        "incentive.leaderboard.get"
+      ]
+    },
+    {
+      "id": "SOC-D09-R03",
+      "requirement": "合规事实",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“合规事实”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "incentive.challenge.join",
+        "incentive.leaderboard.get"
+      ]
+    },
+    {
+      "id": "SOC-D10-R01",
+      "requirement": "星光不兑Token现金",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“星光不兑Token现金”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "incentive.stars.get",
+        "incentive.reward.redeem",
+        "incentive.personal_reward.create"
+      ]
+    },
+    {
+      "id": "SOC-D10-R02",
+      "requirement": "唯一奖励",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“唯一奖励”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "incentive.stars.get",
+        "incentive.reward.redeem",
+        "incentive.personal_reward.create"
+      ]
+    },
+    {
+      "id": "SOC-D10-R04",
+      "requirement": "冲正",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“冲正”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "incentive.stars.get",
+        "incentive.reward.redeem",
+        "incentive.personal_reward.create"
+      ]
+    },
+    {
+      "id": "SOC-D10-R05",
+      "requirement": "非负",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“非负”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "incentive.stars.get",
+        "incentive.reward.redeem",
+        "incentive.personal_reward.create"
+      ]
+    },
+    {
+      "id": "SOC-D11-R01",
+      "requirement": "普通共学及社交免费",
+      "scenario_matrix": "房间、隐私、成员状态及降级",
+      "positive": "在真实授权及领域前置条件满足时观察“普通共学及社交免费”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "social.room.join",
+        "ai.quote.create",
+        "commerce.entitlements.get"
+      ]
+    },
+    {
+      "id": "COM-D02-R02",
+      "requirement": "基础功能及数据权利免费",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“基础功能及数据权利免费”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.entitlements.get",
+        "commerce.offers.list"
+      ]
+    },
+    {
+      "id": "COM-D03-R04",
+      "requirement": "永久权益保护",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“永久权益保护”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.subscription.get",
+        "commerce.subscription.cycles"
+      ]
+    },
+    {
+      "id": "COM-D04-R04",
+      "requirement": "最早到期优先",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“最早到期优先”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.wallet.buckets",
+        "commerce.wallet.ledger"
+      ]
+    },
+    {
+      "id": "COM-D05-R02",
+      "requirement": "保护已付及已发",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“保护已付及已发”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish"
+      ]
+    },
+    {
+      "id": "COM-D05-R03",
+      "requirement": "追加独立",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“追加独立”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish"
+      ]
+    },
+    {
+      "id": "COM-D06-R01",
+      "requirement": "到期保留数据房间购买Token",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“到期保留数据房间购买Token”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.entitlements.get",
+        "commerce.wallet.get",
+        "material.library.list"
+      ]
+    },
+    {
+      "id": "COM-D06-R02",
+      "requirement": "超额限新增不删",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“超额限新增不删”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.entitlements.get",
+        "commerce.wallet.get",
+        "material.library.list"
+      ]
+    },
+    {
+      "id": "COM-D08-R03",
+      "requirement": "未知限时",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“未知限时”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.run.receipt",
+        "commerce.refund.get"
+      ]
+    },
+    {
+      "id": "COM-D08-R04",
+      "requirement": "退款冲正非负",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“退款冲正非负”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "ai.run.receipt",
+        "commerce.refund.get"
+      ]
+    },
+    {
+      "id": "COM-D09-R01",
+      "requirement": "微信支付宝分批验收",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“微信支付宝分批验收”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.payment.start",
+        "commerce.payment.check",
+        "commerce.callback.receive"
+      ]
+    },
+    {
+      "id": "COM-D09-R03",
+      "requirement": "唯一履约",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“唯一履约”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.payment.start",
+        "commerce.payment.check",
+        "commerce.callback.receive"
+      ]
+    },
+    {
+      "id": "COM-D09-R04",
+      "requirement": "未验不收款",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“未验不收款”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.payment.start",
+        "commerce.payment.check",
+        "commerce.callback.receive"
+      ]
+    },
+    {
+      "id": "COM-D11-R03",
+      "requirement": "指定额度冻结",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“指定额度冻结”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.refund.quote",
+        "commerce.refund.confirm",
+        "commerce.owner.statements.list"
+      ]
+    },
+    {
+      "id": "COM-D12-R02",
+      "requirement": "单层归因",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“单层归因”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.code.redeem",
+        "commerce.owner.campaign.activate"
+      ]
+    },
+    {
+      "id": "COM-D12-R03",
+      "requirement": "独立用途",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“独立用途”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.code.redeem",
+        "commerce.owner.campaign.activate"
+      ]
+    },
+    {
+      "id": "COM-D12-R04",
+      "requirement": "反滥用",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“反滥用”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.code.redeem",
+        "commerce.owner.campaign.activate"
+      ]
+    },
+    {
+      "id": "COM-D13-R02",
+      "requirement": "原子预算",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“原子预算”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.owner.campaign.activate",
+        "ai.quote.create"
+      ]
+    },
+    {
+      "id": "COM-D13-R04",
+      "requirement": "耗尽新报价",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“耗尽新报价”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.owner.campaign.activate",
+        "ai.quote.create"
+      ]
+    },
+    {
+      "id": "COM-D14-R04",
+      "requirement": "价格容量验证",
+      "scenario_matrix": "免费底线、权益、钱包、真实交易与失效",
+      "positive": "在真实授权及领域前置条件满足时观察“价格容量验证”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.analytics.summary",
+        "commerce.owner.orders.list",
+        "operations.config.draft"
+      ]
+    },
+    {
+      "id": "PREF-D01-R04",
+      "requirement": "字段授权",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“字段授权”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ]
+    },
+    {
+      "id": "PREF-D01-R05",
+      "requirement": "会员可隐藏",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“会员可隐藏”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ]
+    },
+    {
+      "id": "PREF-D03-R03",
+      "requirement": "离线安全白名单",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“离线安全白名单”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.preference.update",
+        "sync.batch.push"
+      ]
+    },
+    {
+      "id": "PREF-D04-R02",
+      "requirement": "运行锁规则",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“运行锁规则”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.preference.update",
+        "focus.session.prepare"
+      ]
+    },
+    {
+      "id": "PREF-D05-R02",
+      "requirement": "真实权限状态",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“真实权限状态”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "notification.list",
+        "social.share.revoke"
+      ]
+    },
+    {
+      "id": "PREF-D06-R05",
+      "requirement": "免费",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“免费”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.data.export",
+        "operations.data.import_preview",
+        "operations.data.delete",
+        "identity.deletion.request"
+      ]
+    },
+    {
+      "id": "PREF-D07-R03",
+      "requirement": "私照和公共目录隔离",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“私照和公共目录隔离”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "profile.vision.list",
+        "profile.vision.save"
+      ]
+    },
+    {
+      "id": "PREF-D09-R04",
+      "requirement": "不造时长奖励",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“不造时长奖励”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "content.editorial.list",
+        "habit.occurrence.check"
+      ]
+    },
+    {
+      "id": "PREF-D10-R05",
+      "requirement": "不代办官方",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“不代办官方”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "exam.attempt.start",
+        "exam.admission.simulate",
+        "exam.transfer.watch"
+      ]
+    },
+    {
+      "id": "PREF-D11-R01",
+      "requirement": "普通工具免费",
+      "scenario_matrix": "设置、隐私、无障碍、多端与到期",
+      "positive": "在真实授权及领域前置条件满足时观察“普通工具免费”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.entitlements.get",
+        "ai.proposal.confirm"
+      ]
+    },
+    {
+      "id": "OWN-D02-R03",
+      "requirement": "不复制权威",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“不复制权威”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.overview.get",
+        "operations.capabilities.list"
+      ]
+    },
+    {
+      "id": "OWN-D03-R02",
+      "requirement": "唯一权威",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“唯一权威”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.config.list",
+        "operations.config.draft"
+      ]
+    },
+    {
+      "id": "OWN-D03-R05",
+      "requirement": "禁任意代码",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“禁任意代码”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.config.list",
+        "operations.config.draft"
+      ]
+    },
+    {
+      "id": "OWN-D04-R01",
+      "requirement": "同渲染器",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“同渲染器”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.studio.pages",
+        "operations.studio.preview"
+      ]
+    },
+    {
+      "id": "OWN-D07-R01",
+      "requirement": "首期单Owner",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“首期单Owner”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "identity.owner.login",
+        "identity.owner.role_grants.list"
+      ]
+    },
+    {
+      "id": "OWN-D07-R03",
+      "requirement": "最小委派",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“最小委派”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "identity.owner.login",
+        "identity.owner.role_grants.list"
+      ]
+    },
+    {
+      "id": "OWN-D07-R04",
+      "requirement": "对象授权",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“对象授权”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "identity.owner.login",
+        "identity.owner.role_grants.list"
+      ]
+    },
+    {
+      "id": "OWN-D07-R05",
+      "requirement": "风险复核",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“风险复核”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "identity.owner.login",
+        "identity.owner.role_grants.list"
+      ]
+    },
+    {
+      "id": "OWN-D09-R02",
+      "requirement": "禁止改私人事实余额",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“禁止改私人事实余额”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "commerce.owner.tiers.list",
+        "operations.config.draft",
+        "content.publication.review"
+      ]
+    },
+    {
+      "id": "OWN-D11-R03",
+      "requirement": "脱敏授权下钻",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“脱敏授权下钻”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.analytics.summary"
+      ]
+    },
+    {
+      "id": "OWN-D11-R05",
+      "requirement": "净收款非利润",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“净收款非利润”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.analytics.summary"
+      ]
+    },
+    {
+      "id": "OWN-D13-R01",
+      "requirement": "环境隔离",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“环境隔离”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.restore.drill",
+        "commerce.owner.statements.list"
+      ]
+    },
+    {
+      "id": "OWN-D13-R04",
+      "requirement": "撤权和账本对账",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“撤权和账本对账”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.restore.drill",
+        "commerce.owner.statements.list"
+      ]
+    },
+    {
+      "id": "OWN-D13-R05",
+      "requirement": "上线门",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“上线门”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.restore.drill",
+        "commerce.owner.statements.list"
+      ]
+    },
+    {
+      "id": "OWN-D14-R04",
+      "requirement": "合规核验",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“合规核验”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.audit.list",
+        "operations.data.delete",
+        "operations.support.access"
+      ]
+    },
+    {
+      "id": "OWN-D14-R05",
+      "requirement": "不冒充",
+      "scenario_matrix": "15工作区、最小授权、发布、风险/异常回执",
+      "positive": "在真实授权及领域前置条件满足时观察“不冒充”的证据。",
+      "negative": "故意使该不变量的适用前置条件失效或构造违反情形；验证拒绝、隔离或受控降级，数据库事实、账本、权限和历史不被误改；不得用UI提示代替权威回执。",
+      "required_evidence": "逐需求独立fixture、实际运行日志/前后状态/回执；适用时并发、重复、撤权及恢复；精确预期值待专项测试合同冻结。",
+      "stage": "F5",
+      "status": "not_run",
+      "parent_operation_candidates": [
+        "operations.audit.list",
+        "operations.data.delete",
+        "operations.support.access"
+      ]
+    }
+  ],
+  "warning": "承接台账，不是完整逐测试执行脚本或阶段准入"
+}

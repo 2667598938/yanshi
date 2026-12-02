@@ -1,0 +1,590 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "candidate lock-class DAG; actual DB lock graph untested",
+  "chains": [
+    {
+      "id": "L01",
+      "operation": "拆分应用",
+      "tx": "TX03",
+      "sequence": [
+        "principal_permission",
+        "profile",
+        "plan_baseline",
+        "task_sorted",
+        "obligation_sorted",
+        "leaf_sorted",
+        "draft",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "草稿先无锁读取定位；最后锁草稿重验hash；失败全回滚"
+    },
+    {
+      "id": "L02",
+      "operation": "重复实例物化",
+      "tx": "TX03/TX17",
+      "sequence": [
+        "principal_permission",
+        "profile",
+        "series",
+        "occurrence_key",
+        "task_sorted",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "同稳定键重放；有界批次，不在stream锁后回读业务锁"
+    },
+    {
+      "id": "L03",
+      "operation": "专注候选裁决",
+      "tx": "TX04",
+      "sequence": [
+        "principal_permission",
+        "focus_epoch",
+        "focus_lease",
+        "focus_session",
+        "focus_fact",
+        "focus_intervals",
+        "focus_candidate",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "旧有效事实保留至新事实原子激活；不在本事务更新星光账本"
+    },
+    {
+      "id": "L04",
+      "operation": "模考候选与截止",
+      "tx": "TX06",
+      "sequence": [
+        "principal_permission",
+        "exam_attempt",
+        "exam_answer",
+        "exam_candidate",
+        "exam_submission",
+        "exam_score",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "候选命令不写正式answer/submission/score；截止与交卷同attempt锁"
+    },
+    {
+      "id": "L05",
+      "operation": "AI授权及报价",
+      "tx": "TX07",
+      "sequence": [
+        "principal_permission",
+        "ai_branch",
+        "campaign_sorted",
+        "wallet",
+        "bucket_sorted",
+        "ai_run",
+        "reservation",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "同意/授权同步检查；Owner跳过用户钱包；外部调用事务外"
+    },
+    {
+      "id": "L06",
+      "operation": "AI结算",
+      "tx": "TX08",
+      "sequence": [
+        "principal_permission",
+        "campaign_sorted",
+        "wallet",
+        "bucket_sorted",
+        "ai_run",
+        "reservation",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "不反向获取branch；真实使用证据；拒绝双结算"
+    },
+    {
+      "id": "L07",
+      "operation": "草稿确认",
+      "tx": "TX09",
+      "sequence": [
+        "principal_permission",
+        "ai_proposal",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "确认与应用两个事务，执行重新鉴权和目标锁；不持proposal跨域执行"
+    },
+    {
+      "id": "L08",
+      "operation": "付款核验",
+      "tx": "TX10",
+      "sequence": [
+        "payment_inbox",
+        "order",
+        "payment_transaction",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "验签/查单事务外，payment_inbox是渠道证据并非consumer_inbox"
+    },
+    {
+      "id": "L09",
+      "operation": "订单履约",
+      "tx": "TX11",
+      "sequence": [
+        "principal_permission",
+        "order",
+        "subscription",
+        "term",
+        "cycle_entitlement",
+        "wallet",
+        "bucket_sorted",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "已存在订单先锁；真实到账冲突进入核对，不吞款"
+    },
+    {
+      "id": "L10",
+      "operation": "退款冻结",
+      "tx": "TX12",
+      "sequence": [
+        "principal_permission",
+        "order",
+        "payment_transaction",
+        "refund_intent",
+        "wallet",
+        "bucket_sorted",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "外部调用后另事务核对；不锁订阅后反向获取order"
+    },
+    {
+      "id": "L11",
+      "operation": "续费报价",
+      "tx": "TX11",
+      "sequence": [
+        "principal_permission",
+        "subscription",
+        "term",
+        "quote",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "只读原合同，报价阶段不锁已存在order；订单接受/履约不得subscription→order"
+    },
+    {
+      "id": "L12",
+      "operation": "关系撤销",
+      "tx": "TX13",
+      "sequence": [
+        "principal_permission",
+        "subject_position_sorted",
+        "room_sorted",
+        "membership_sorted",
+        "share_grant_sorted",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "先定位涉及主体排序；房间终态先拒访问；批次清理不锁个人计时"
+    },
+    {
+      "id": "L13",
+      "operation": "同步快照",
+      "tx": "TX16/17",
+      "sequence": [
+        "principal_permission",
+        "snapshot_request",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "一致性读取不在stream锁后获取业务行锁；成品异步证明另门"
+    },
+    {
+      "id": "L14",
+      "operation": "配置发布",
+      "tx": "TX15",
+      "sequence": [
+        "release_scope",
+        "active_pointer",
+        "release_bundle",
+        "release_readiness",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "不持发布锁跨网络或获取任意业务写锁；不可变依赖重验及CAS，竞态证明待核"
+    },
+    {
+      "id": "L15",
+      "operation": "偏好重置",
+      "tx": "TX17",
+      "sequence": [
+        "principal_permission",
+        "preference_key_sorted",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "不存在行用逻辑稳定键守卫+唯一性；逐目标冲突整体回滚"
+    },
+    {
+      "id": "L16",
+      "operation": "删除请求",
+      "tx": "TX16",
+      "sequence": [
+        "principal_permission",
+        "data_request_tombstone",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "先权威撤权；各域清理另事务；不持请求锁遍历所有域"
+    },
+    {
+      "id": "L17",
+      "operation": "复习计划采用（新增缺口）",
+      "tx": "TX03/TX05",
+      "sequence": [
+        "principal_permission",
+        "profile",
+        "review_target_sorted",
+        "review_cycle_sorted",
+        "review_occurrence_sorted",
+        "task_sorted",
+        "draft",
+        "receipt_outbox",
+        "stream_head"
+      ],
+      "guard": "建议专门adopt命令只生成计划关联，不推进复习轮次；需和计划域共同复核"
+    }
+  ],
+  "edges": [
+    [
+      "active_pointer",
+      "release_bundle"
+    ],
+    [
+      "ai_branch",
+      "campaign_sorted"
+    ],
+    [
+      "ai_proposal",
+      "receipt_outbox"
+    ],
+    [
+      "ai_run",
+      "reservation"
+    ],
+    [
+      "bucket_sorted",
+      "ai_run"
+    ],
+    [
+      "bucket_sorted",
+      "receipt_outbox"
+    ],
+    [
+      "campaign_sorted",
+      "wallet"
+    ],
+    [
+      "cycle_entitlement",
+      "wallet"
+    ],
+    [
+      "data_request_tombstone",
+      "receipt_outbox"
+    ],
+    [
+      "draft",
+      "receipt_outbox"
+    ],
+    [
+      "exam_answer",
+      "exam_candidate"
+    ],
+    [
+      "exam_attempt",
+      "exam_answer"
+    ],
+    [
+      "exam_candidate",
+      "exam_submission"
+    ],
+    [
+      "exam_score",
+      "receipt_outbox"
+    ],
+    [
+      "exam_submission",
+      "exam_score"
+    ],
+    [
+      "focus_candidate",
+      "receipt_outbox"
+    ],
+    [
+      "focus_epoch",
+      "focus_lease"
+    ],
+    [
+      "focus_fact",
+      "focus_intervals"
+    ],
+    [
+      "focus_intervals",
+      "focus_candidate"
+    ],
+    [
+      "focus_lease",
+      "focus_session"
+    ],
+    [
+      "focus_session",
+      "focus_fact"
+    ],
+    [
+      "leaf_sorted",
+      "draft"
+    ],
+    [
+      "membership_sorted",
+      "share_grant_sorted"
+    ],
+    [
+      "obligation_sorted",
+      "leaf_sorted"
+    ],
+    [
+      "occurrence_key",
+      "task_sorted"
+    ],
+    [
+      "order",
+      "payment_transaction"
+    ],
+    [
+      "order",
+      "subscription"
+    ],
+    [
+      "payment_inbox",
+      "order"
+    ],
+    [
+      "payment_transaction",
+      "receipt_outbox"
+    ],
+    [
+      "payment_transaction",
+      "refund_intent"
+    ],
+    [
+      "plan_baseline",
+      "task_sorted"
+    ],
+    [
+      "preference_key_sorted",
+      "receipt_outbox"
+    ],
+    [
+      "principal_permission",
+      "ai_branch"
+    ],
+    [
+      "principal_permission",
+      "ai_proposal"
+    ],
+    [
+      "principal_permission",
+      "campaign_sorted"
+    ],
+    [
+      "principal_permission",
+      "data_request_tombstone"
+    ],
+    [
+      "principal_permission",
+      "exam_attempt"
+    ],
+    [
+      "principal_permission",
+      "focus_epoch"
+    ],
+    [
+      "principal_permission",
+      "order"
+    ],
+    [
+      "principal_permission",
+      "preference_key_sorted"
+    ],
+    [
+      "principal_permission",
+      "profile"
+    ],
+    [
+      "principal_permission",
+      "snapshot_request"
+    ],
+    [
+      "principal_permission",
+      "subject_position_sorted"
+    ],
+    [
+      "principal_permission",
+      "subscription"
+    ],
+    [
+      "profile",
+      "plan_baseline"
+    ],
+    [
+      "profile",
+      "review_target_sorted"
+    ],
+    [
+      "profile",
+      "series"
+    ],
+    [
+      "quote",
+      "receipt_outbox"
+    ],
+    [
+      "receipt_outbox",
+      "stream_head"
+    ],
+    [
+      "refund_intent",
+      "wallet"
+    ],
+    [
+      "release_bundle",
+      "release_readiness"
+    ],
+    [
+      "release_readiness",
+      "receipt_outbox"
+    ],
+    [
+      "release_scope",
+      "active_pointer"
+    ],
+    [
+      "reservation",
+      "receipt_outbox"
+    ],
+    [
+      "review_cycle_sorted",
+      "review_occurrence_sorted"
+    ],
+    [
+      "review_occurrence_sorted",
+      "task_sorted"
+    ],
+    [
+      "review_target_sorted",
+      "review_cycle_sorted"
+    ],
+    [
+      "room_sorted",
+      "membership_sorted"
+    ],
+    [
+      "series",
+      "occurrence_key"
+    ],
+    [
+      "share_grant_sorted",
+      "receipt_outbox"
+    ],
+    [
+      "snapshot_request",
+      "receipt_outbox"
+    ],
+    [
+      "subject_position_sorted",
+      "room_sorted"
+    ],
+    [
+      "subscription",
+      "term"
+    ],
+    [
+      "task_sorted",
+      "draft"
+    ],
+    [
+      "task_sorted",
+      "obligation_sorted"
+    ],
+    [
+      "task_sorted",
+      "receipt_outbox"
+    ],
+    [
+      "term",
+      "cycle_entitlement"
+    ],
+    [
+      "term",
+      "quote"
+    ],
+    [
+      "wallet",
+      "bucket_sorted"
+    ]
+  ],
+  "topological_order": [
+    "payment_inbox",
+    "principal_permission",
+    "release_scope",
+    "ai_branch",
+    "ai_proposal",
+    "data_request_tombstone",
+    "exam_attempt",
+    "focus_epoch",
+    "order",
+    "preference_key_sorted",
+    "profile",
+    "snapshot_request",
+    "subject_position_sorted",
+    "active_pointer",
+    "campaign_sorted",
+    "exam_answer",
+    "focus_lease",
+    "payment_transaction",
+    "subscription",
+    "plan_baseline",
+    "review_target_sorted",
+    "series",
+    "room_sorted",
+    "release_bundle",
+    "exam_candidate",
+    "focus_session",
+    "refund_intent",
+    "term",
+    "review_cycle_sorted",
+    "occurrence_key",
+    "membership_sorted",
+    "release_readiness",
+    "exam_submission",
+    "focus_fact",
+    "cycle_entitlement",
+    "quote",
+    "review_occurrence_sorted",
+    "share_grant_sorted",
+    "exam_score",
+    "focus_intervals",
+    "wallet",
+    "task_sorted",
+    "focus_candidate",
+    "bucket_sorted",
+    "obligation_sorted",
+    "ai_run",
+    "leaf_sorted",
+    "reservation",
+    "draft",
+    "receipt_outbox",
+    "stream_head"
+  ],
+  "cycle_detected": false
+}

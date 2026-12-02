@@ -1,0 +1,112 @@
+{
+  "version": "2.7.15",
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "local-review-only-no-push",
+  "prior_archives": [
+    {
+      "version": "2.7.8",
+      "files": 22,
+      "zip_sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd"
+    },
+    {
+      "version": "2.7.9",
+      "files": 18,
+      "zip_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e"
+    },
+    {
+      "version": "2.7.10",
+      "files": 11,
+      "zip_sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c"
+    },
+    {
+      "version": "2.7.11",
+      "files": 16,
+      "zip_sha256": "0bb4c7798787caefcd50032ac9e694719ea4079a507f2d212b7d53052616efb5"
+    },
+    {
+      "version": "2.7.12",
+      "files": 21,
+      "zip_sha256": "e22e3853c4c879473a752f520d2b9364f27b812aa397f5da63d91dbdff92584a"
+    },
+    {
+      "version": "2.7.13",
+      "files": 17,
+      "zip_sha256": "13a5a34863916e16bdebaf1ad8152c55ee012af6412b1b5f7c731a72dbc2443f"
+    },
+    {
+      "version": "2.7.14",
+      "files": 17,
+      "zip_sha256": "8d9b4b7a7ab03445658e15fd8d7fdd0f6701b27acd4190a09544b9edebc02874"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "b78a82074475355a05cbf2ff5f1a80bfb9ead6e90456eb93c2e4807489a4dfe2"
+    },
+    {
+      "path": "contracts/ai-commerce-binding-schema-v2.7.15.candidate.json",
+      "sha256": "a06b7a4e97657b2094b220b39f0f20cb9b5dbb8230d07c562e9ab8273aecd629"
+    },
+    {
+      "path": "contracts/ai-owner-commerce-slice-gates-v2.7.15.candidate.json",
+      "sha256": "eb480f814a8c97b9bda611bbc09e0a8dc804dadc11300e7d342be85610e74edd"
+    },
+    {
+      "path": "contracts/event-ai-commerce-constraints-v2.7.15.candidate.json",
+      "sha256": "8020e1d1e9d468c406b6684fcd12f3011cd70ffc753f75929596c3acd3800f2a"
+    },
+    {
+      "path": "contracts/f2-ai-commerce-model-patches-v2.7.15.candidate.json",
+      "sha256": "6484979f3c0c6003b24a590dc2af1ad019f9d0ff5e06a6679d32da5ee2b31bdb"
+    },
+    {
+      "path": "contracts/field-semantic-batch03-v2.7.15.candidate.json",
+      "sha256": "33d4d804b426de5a459327d4d992d481ebf3fde4e7a9ec96638e27c2f0a4ca6f"
+    },
+    {
+      "path": "contracts/stage-gate-reclassification-v2.7.15.candidate.json",
+      "sha256": "c482d1e9b376d7f433de374d974d628bdd8d94d4d15e5f8498fea68c85f3a7d5"
+    },
+    {
+      "path": "contracts/validation-v2.7.15.results.json",
+      "sha256": "9d566e5335008aedb328671fc751fb73f7f4060f79bfc347b98121d0e88a5265"
+    },
+    {
+      "path": "spec/165-f3-ai-commerce-field-batch03.md",
+      "sha256": "343bf5ae64dd3c04a9aed9977ee78bdbeaefe830dd2f67ad4cbae7b1b5eddcdc"
+    },
+    {
+      "path": "spec/166-f3-ai-runtime-quote-slice.md",
+      "sha256": "c3bb6d1300549de9190c1b87c82c6061b6564c507a368d85c144545b75d6dc80"
+    },
+    {
+      "path": "spec/167-f3-wallet-allocation-and-settlement.md",
+      "sha256": "d9c5bce930754b010c88cf401dbc117f43276cdb4a5716db0041389a309401d3"
+    },
+    {
+      "path": "spec/168-f2-m05-m06-m10-m11.md",
+      "sha256": "6dc5f1920d75cd29a118fa02903c28f3cdfbe196a06516a7fad2e53e13647da4"
+    },
+    {
+      "path": "spec/169-f3-membership-payment-refund-campaign.md",
+      "sha256": "f20a689fbedf9c91d0c063db7b09c984dcc285c215927f34d5f4c1af05ce1b63"
+    },
+    {
+      "path": "spec/170-f3-ai-commerce-consumer-constraints.md",
+      "sha256": "79eceab89fca1e222ca3bfff776945991173f5d6026ec9ef0aefd4bb29b6ee36"
+    },
+    {
+      "path": "spec/171-f3-owner-commerce-ai-control-plane.md",
+      "sha256": "7edc5d6a07e9a17eef2d22cec48788ff6bd58fb8865a31831f1a8298ecd99f9e"
+    },
+    {
+      "path": "spec/172-f3-exit-and-f4-handoff.md",
+      "sha256": "345557229800e317b8b0ae9f8fcb5efcc2e5e87b21428d62e813f9556305b0ea"
+    },
+    {
+      "path": "spec/173-f3-validation-and-local-review.md",
+      "sha256": "f5abad09c7b9c73880ef1868e5614d8a43ce4c0e61145bebd5c24a439d82cfcf"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "version": "2.7.9",
+  "status": "local-review-only; no push authorization",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1398,
+      "sha256": "b3d64408403b3e9978bae3a90105a18a810919b762b470fb90f91faf9cc632cb"
+    },
+    {
+      "path": "contracts/atomic-trace-v2.7.9.candidate.json",
+      "bytes": 416244,
+      "sha256": "c692e14395abcdc8dc5ef94c63f0d36c029b4fa16d5e60b060d213368b9db27a"
+    },
+    {
+      "path": "contracts/event-consumer-audit-v2.7.9.candidate.json",
+      "bytes": 60292,
+      "sha256": "4634a8a1752f5057dba942bc863bd8647a5fe31539062e5bb13091bc0b275476"
+    },
+    {
+      "path": "contracts/f2-increment-v2.7.9.candidate.json",
+      "bytes": 46346,
+      "sha256": "16f1f4764e986a3cf25abe1858131bad6a6c17f871468f805efd751c3cc98908"
+    },
+    {
+      "path": "contracts/field-semantic-increment-v2.7.9.candidate.json",
+      "bytes": 7492,
+      "sha256": "30c33dfee2e522afe67f6ce5d7aafb50ba809720d25debb0600356395e012a2e"
+    },
+    {
+      "path": "contracts/increment-schema-subset-v2.7.9.candidate.json",
+      "bytes": 11642,
+      "sha256": "9169db086d47856fd76ee83ab3e33dc135e68cb7df56a42070371a8410cd9b17"
+    },
+    {
+      "path": "contracts/increment-schema-tests-v2.7.9.results.json",
+      "bytes": 17082,
+      "sha256": "aadaccbea31bc96dca9d83c5d16374968f73768811a811ca83056b4253e04744"
+    },
+    {
+      "path": "contracts/priority-operation-closure-v2.7.9.candidate.json",
+      "bytes": 36077,
+      "sha256": "c8938c6539592a7a550e4f5c12e0375aae8e996141deb082f11a7c80a64cdd2b"
+    },
+    {
+      "path": "contracts/transaction-lock-graph-v2.7.9.candidate.json",
+      "bytes": 11940,
+      "sha256": "fc8f1d8b4f337d96b9afe7f5ebe692daf077a950ece74ec76a51f861b7fce986"
+    },
+    {
+      "path": "contracts/validation-evidence-v2.7.9.json",
+      "bytes": 1438,
+      "sha256": "86b2fb79cbf2ac933247c461b294313c97282cf93cd4998dce956ee8e8d8c673"
+    },
+    {
+      "path": "spec/118-f2-increment-dictionary.md",
+      "bytes": 20594,
+      "sha256": "4c723e19985f28a6ae5e9892791fcf0232854f7638fad73bcf29a72b2fd4d74f"
+    },
+    {
+      "path": "spec/119-f2-transaction-lock-review.md",
+      "bytes": 5053,
+      "sha256": "d9dd01253c3de0b9843852a70d10981b47bb69c38b7d7445dbdd14d65e7d147f"
+    },
+    {
+      "path": "spec/120-f3-priority-operation-closure.md",
+      "bytes": 5385,
+      "sha256": "b4d0d5d4ecdf642032fa82c93065959b32379338fe815023820e7c8bac10438b"
+    },
+    {
+      "path": "spec/121-f3-validation-and-blockers.md",
+      "bytes": 1322,
+      "sha256": "80ae68622f29fbd8706f4c8ef346cf5f06e557c55b364844ff2da4ed4667d62a"
+    },
+    {
+      "path": "spec/122-local-review-decision-record.md",
+      "bytes": 682,
+      "sha256": "222f6e9535d4a15fa7673f72226e2957c3a1dced8a8a3665179cfc3543c1542f"
+    },
+    {
+      "path": "spec/123-f3-learning-field-resolution.md",
+      "bytes": 4524,
+      "sha256": "70227f4285bab9cd3d9c2e15be447e71dc4de5e66594ac7381e0c882c4c0d2ce"
+    },
+    {
+      "path": "spec/124-f3-atomic-trace-increment.md",
+      "bytes": 4664,
+      "sha256": "c480460c6314db0c8e2558765b6583c4ad0760fa9086240b3bda31206d918afc"
+    },
+    {
+      "path": "spec/125-f3-event-consumer-gates.md",
+      "bytes": 844,
+      "sha256": "5c3ef57421beb57767eb9a0f44fa75d3755535a411e8a1c272997c67e4d36b58"
+    }
+  ]
+}

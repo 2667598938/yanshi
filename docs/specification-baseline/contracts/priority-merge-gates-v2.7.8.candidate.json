@@ -1,0 +1,262 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "review-only",
+  "operations": [
+    {
+      "operation_id": "ai.owner.conversation.create",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "F0",
+      "required_guard": "Owner主体与MFA；初始branch同conversation；不得建立普通账号钱包",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "ai.owner.messages.list",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M05",
+      "required_guard": "Owner上下文和消息块最小投影；每次读取当前委派权限",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "ai.owner.context.authorize",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M05",
+      "required_guard": "授权用途与外发同意分离；接收方、scope hash与epoch",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "ai.conversations.list",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "本人分支metadata，不返回正文或密钥；分页授权",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "ai.memory.save",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M05",
+      "required_guard": "独立记忆保存同意，不自动外发；撤销与删除",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.start",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "CAS todo→in_progress，不启动专注；已拆分父任务拒绝",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.pause",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "CAS in_progress→paused，不暂停独立专注",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.archive",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M01",
+      "required_guard": "归档独立属性；活动任务归档及拆分父任务边界待核",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.split.preview",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M01",
+      "required_guard": "稳定承诺叶、原revision、原有证据、hash；不创建正式叶",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.split.apply",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M01",
+      "required_guard": "锁草稿/源任务/有效叶；新增拆分记录和叶；同draft唯一",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.series.create",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M02",
+      "required_guard": "稳定原发生键、日期型子集及有界物化；时间型DST未定",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "focus.fact.revise",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M03",
+      "required_guard": "独立候选保留旧事实；裁决后关闭旧区间；竞争资格独立",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "focus.fact.delete",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M03",
+      "required_guard": "授权与墓碑先生效；真实void事件后重算，不改其他事实",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "review.cycle.pause",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "当前周期CAS；提醒按轮次取消；不删除原due",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "review.cycle.resume",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "重验cycle state和原due；提醒重算不产生重复轮次",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "review.history.list",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "正式轮次/自由练习/候选证据区分，当前权限",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "review.plan.preview",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "review-adopt-gap",
+      "required_guard": "纯预览不推进轮次；需专用adopt校验轮次与计划版本",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "exam.writer.takeover",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M04",
+      "required_guard": "当前attempt CAS、设备授权与单调epoch；不改变deadline",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "exam.answer.candidate.submit",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M04",
+      "required_guard": "独立候选实体与同卷归属；唯一client_op；不写正式答案",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "exam.answer.candidate.resolve",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M04",
+      "required_guard": "只拒绝或保留非严格证据；不覆封存、不改严格成绩",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "exam.score.suggest",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M06,M05",
+      "required_guard": "固定提交/评分规则、允许目的且真实已交付run；只草稿",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "material.selection.get",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M07,M05",
+      "required_guard": "定位版本与提取版本；读取不等于外发；无文本unknown",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "material.bookmark.create",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M07",
+      "required_guard": "本人注释，引用固定版本及现有授权；不修改原文",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "sync.snapshot.get",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M08",
+      "required_guard": "当前设备/流/epoch/水位；GET不发新下载授权",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "social.friend.remove",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M09",
+      "required_guard": "关系及依赖授权同权威事务；独立授权另核",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "social.room.dissolve",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M09",
+      "required_guard": "房间终态同步拒新权限，幂等清理；不停止私人计时",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "incentive.challenge.withdraw",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "none",
+      "required_guard": "当前资格CAS，规则版本及自愿退出；不盲冲正",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "commerce.subscription.renew_quote",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M10",
+      "required_guard": "锁原合同与锚点；报价非发额；真实付款后唯一履约",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "commerce.subscription.cancel_renewal",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M11",
+      "required_guard": "手动无mandate，未来渠道撤约证据；不截已付期",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "operations.release.diff",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M13",
+      "required_guard": "类型化依赖、真实ready；脱敏差异，不暴露密钥",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "operations.work_items.list",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "委派目的及范围；不输出任意私人正文",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "profile.preference.reset",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M12",
+      "required_guard": "明确继承与CAS；全部目标检查、同组原子；不复活旧值",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run"
+    }
+  ]
+}

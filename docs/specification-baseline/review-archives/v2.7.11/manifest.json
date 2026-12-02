@@ -1,0 +1,104 @@
+{
+  "version": "2.7.11",
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "local-review-only-no-push",
+  "prior_archives": [
+    {
+      "version": "2.7.8",
+      "archive_sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd",
+      "verified_files": 22
+    },
+    {
+      "version": "2.7.9",
+      "archive_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e",
+      "verified_files": 18
+    },
+    {
+      "version": "2.7.10",
+      "archive_sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c",
+      "verified_files": 11
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1249,
+      "sha256": "b9ab0c5a0aed4114ffad7ecb919b1277444fd490cb15024e29b729b6810339bd"
+    },
+    {
+      "path": "contracts/ai-tool-typed-dto-v2.7.11.candidate.json",
+      "bytes": 365887,
+      "sha256": "3520cc370bbc9dd63b02e89d58d05e7a134f2f6b3d1bda9b2b80b58f53e9e4da"
+    },
+    {
+      "path": "contracts/atomic-trace-v2.7.11.candidate.json",
+      "bytes": 552619,
+      "sha256": "76113f09ab2f154e2ca672acd13ce1190e9b29be6fa368eb08e495426aa93176"
+    },
+    {
+      "path": "contracts/config-entitlement-gates-v2.7.11.candidate.json",
+      "bytes": 57431,
+      "sha256": "bcd561df1252288ed11ee07c2a0324d7937d480b08ed8cfb1b1a89de6d05a62f"
+    },
+    {
+      "path": "contracts/event-consumer-binding-v2.7.11.candidate.json",
+      "bytes": 293076,
+      "sha256": "a035280ea793d34301db1109920e3b415c44afef10df2a1e22ee6a5456b4f000"
+    },
+    {
+      "path": "contracts/f2-priority-gate-v2.7.11.candidate.json",
+      "bytes": 105564,
+      "sha256": "a366cd4b97bf0a390e344895d228025e0ca39f94459a56b4b433accbc9a879c7"
+    },
+    {
+      "path": "contracts/field-semantic-increment-v2.7.11.candidate.json",
+      "bytes": 38196,
+      "sha256": "30cd241491cabdb1ccb8870330ef2be5e3d98f07a187942dc5e643cfcf5fca4c"
+    },
+    {
+      "path": "contracts/validation-v2.7.11.results.json",
+      "bytes": 174126,
+      "sha256": "3815ec28884143f914820e153d881a185746593cf622612bea739c8112a890fd"
+    },
+    {
+      "path": "spec/131-f3-core-identity-privacy-field-resolution.md",
+      "bytes": 15145,
+      "sha256": "3b7832f786c57a39122edfc47f974c6f06c4f390a8519a3202112bec2ef97adc"
+    },
+    {
+      "path": "spec/132-f3-remaining-atomic-triage.md",
+      "bytes": 62378,
+      "sha256": "1f6cd715ad6544e0d113e63c82a27c3dd94b87f64f815b5b66be20f531f44668"
+    },
+    {
+      "path": "spec/133-f3-event-payload-consumer-binding.md",
+      "bytes": 33059,
+      "sha256": "a48f899187d5a4fc96ade32f315da294be6ffd010d62b4325087e23905a77ac4"
+    },
+    {
+      "path": "spec/134-f2-priority-model-merge-gates.md",
+      "bytes": 6002,
+      "sha256": "3947dd5b07a4b411e0aa6c89f9cd33fd445c5a94e4969f5d807ab198eded2fa3"
+    },
+    {
+      "path": "spec/135-f3-ai-tool-typed-dto.md",
+      "bytes": 7117,
+      "sha256": "61c33482e402a0bd24f14e277c9eb7b49705484cbb2e564f35947d1ca86e188d"
+    },
+    {
+      "path": "spec/136-f3-owner-entitlement-validator-gates.md",
+      "bytes": 7812,
+      "sha256": "fcd62390312dddb576bb3d7eaa97d55a1ffd60703244d3c1fe295f1be7815a8b"
+    },
+    {
+      "path": "spec/137-f3-validation-and-freeze-gates.md",
+      "bytes": 1554,
+      "sha256": "f422f17bcd2bee98c2503f70202d815a79247535f696830adb19baab02d4f931"
+    },
+    {
+      "path": "spec/138-local-review-decision-and-next.md",
+      "bytes": 1039,
+      "sha256": "4437418fbd09d9496d2d437b24d914459b11a0a8aece5c0027acc9d11b78954e"
+    }
+  ]
+}

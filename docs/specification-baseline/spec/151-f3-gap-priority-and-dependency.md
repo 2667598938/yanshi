@@ -1,0 +1,76 @@
+# 151 68项领域缺口依赖排序
+
+原编号及合同候选保留。排序为技术依赖而非新产品优先级批准；全部缺口仍未闭合，P0先安全与事实一致性。33 F4和114 F5承接及340部分直接支持不变。
+
+| ID | 要求 | 切片 | 优先 | 前置需求 | 前置阻断 |
+| --- | --- | --- | --- | --- | --- |
+| AUTH-D01-R02 | 游客仅有限体验 | identity | P0 | 无其他本表原子前置 | B01,B09 |
+| AUTH-D07-R01 | Owner可配注册礼包 | commerce | P0 | 无其他本表原子前置 | B01,B05,B07 |
+| AUTH-D07-R02 | 会员赠予独立 | commerce | P0 | AUTH-D07-R01 | B01,B05,B07 |
+| AUTH-D07-R03 | Token唯一发放 | commerce | P0 | AUTH-D07-R01 | B01,B05,B07 |
+| ONB-D06-R03 | 默认建议七天 | planning | P0 | PLAN-D03-R01,PLAN-D03-R05 | B01,B02,B04 |
+| ONB-D07-R01 | Owner调整引导流程及文案 | profile | P1 | 无其他本表原子前置 | B01,B02,B04 |
+| ONB-D07-R02 | 模板和分群 | profile | P1 | ONB-D07-R01 | B01,B02,B04 |
+| ONB-D07-R03 | 活动 | profile | P1 | ONB-D07-R01,COM-D12-R01 | B01,B02,B04 |
+| OWN-D01-R02 | 调整注册组件 | owner | P1 | 无其他本表原子前置 | B01,B07 |
+| HOME-D03-R02 | 布局/组件/内容/主题/分群可配 | owner | P1 | OWN-D01-R02 | B01,B07 |
+| HOME-D07-R01 | 活动可配置 | owner | P1 | HOME-D03-R02,COM-D12-R01 | B01,B07 |
+| HOME-D08-R03 | 无渠道人工核验 | identity | P0 | 无其他本表原子前置 | B01,B09 |
+| CAT-D03-R01 | 按年度/院系/方向/学习方式区分 | catalog | P1 | 无其他本表原子前置 | B02,B07 |
+| CAT-D03-R02 | 动态考试单元 | catalog | P1 | CAT-D03-R01 | B02,B07 |
+| CAT-D04-R01 | 更新提示 | catalog | P1 | CAT-D03-R01 | B02,B07 |
+| CAT-D05-R03 | 收藏 | catalog | P1 | 无其他本表原子前置 | B02,B07 |
+| CAT-D05-R04 | 提醒 | catalog | P1 | CAT-D05-R03,CAT-D04-R01 | B02,B07 |
+| CAT-D07-R01 | 目录工作台 | catalog | P1 | 无其他本表原子前置 | B02,B07 |
+| CAT-D07-R03 | 回滚 | catalog | P1 | CAT-D07-R01 | B02,B07 |
+| CAT-D08-R01 | 自动发现及提取 | catalog | P1 | 无其他本表原子前置 | B02,B07 |
+| CAT-D08-R02 | 差异草稿 | catalog | P1 | CAT-D08-R01 | B02,B07 |
+| PLAN-D03-R01 | 固定日程 | planning | P0 | 无其他本表原子前置 | B01,B02,B04 |
+| PLAN-D03-R05 | 可调弹性 | planning | P0 | PLAN-D03-R01 | B01,B02,B04 |
+| PLAN-D04-R01 | 结转 | planning | P0 | PLAN-D03-R01,PLAN-D03-R05 | B01,B02,B04 |
+| PLAN-D05-R04 | 版本化模板 | planning | P0 | 无其他本表原子前置 | B01,B02,B04 |
+| FOCUS-D04-R01 | 游客及正式用户离线计时 | focus | P0 | 无其他本表原子前置 | B01,B04,B05,B09 |
+| REV-D10-R02 | 归档 | review-exam-material | P1 | 无其他本表原子前置 | B02,B04,B09 |
+| REV-D10-R04 | 恢复 | review-exam-material | P1 | 无其他本表原子前置 | B02,B04,B09 |
+| MAT-D01-R03 | 容量待核 | review-exam-material | P1 | 无其他本表原子前置 | B02,B04,B09 |
+| MAT-D02-R04 | 联动错题任务 | review-exam-material | P1 | MAT-D01-R03 | B02,B04,B09 |
+| MAT-D03-R04 | 导出删除 | review-exam-material | P0 | 无其他本表原子前置 | B02,B04,B09 |
+| CLZ-D01-R02 | AI草稿 | review-exam-material | P1 | AI-D04-R01 | B02,B04,B09 |
+| STAT-D03-R03 | 科目/活动趋势 | analytics | P1 | 无其他本表原子前置 | B02,B05 |
+| STAT-D07-R01 | 多维证据评估 | analytics | P1 | STAT-D03-R03 | B02,B05 |
+| STAT-D09-R01 | Owner指标字典/投影/运营聚合/模板AIStudio | analytics | P1 | 无其他本表原子前置 | B02,B05 |
+| STAT-D10-R01 | 私人报告 | analytics | P1 | 无其他本表原子前置 | B02,B05 |
+| STAT-D10-R04 | 删除传播及访问控制 | analytics | P0 | STAT-D10-R01 | B02,B05 |
+| AI-D04-R01 | 全域最小权限读及草稿 | ai | P0 | 无其他本表原子前置 | B01,B06,B07 |
+| AI-D05-R04 | 受控撤销 | ai | P0 | 无其他本表原子前置 | B01,B06,B07 |
+| AI-D08-R01 | 文字图片PDF公式代码 | ai | P0 | 无其他本表原子前置 | B01,B06,B07 |
+| AI-D11-R01 | Owner模型路由工具提示成本活动Studio版本治理 | ai | P0 | 无其他本表原子前置 | B01,B06,B07 |
+| SOC-D01-R03 | 自愿匹配 | social | P1 | 无其他本表原子前置 | B01,B04,B09 |
+| SOC-D06-R02 | 语音视频屏幕独立门 | social | P0 | 无其他本表原子前置 | B01,B04,B09 |
+| SOC-D08-R03 | 通知勿扰 | notification | P1 | 无其他本表原子前置 | B01,B05,B09 |
+| SOC-D11-R03 | 媒体高级按商业门 | social | P1 | SOC-D06-R02,PREF-D11-R02 | B01,B04,B09 |
+| SOC-D12-R01 | Owner房间/匹配/社区/消息/激励/隐私/实时/AI/Studio治理 | social | P1 | 无其他本表原子前置 | B01,B04,B09 |
+| COM-D01-R04 | 后续等级可配 | commerce | P0 | 无其他本表原子前置 | B01,B05,B07 |
+| COM-D05-R01 | 新销售计量及未来授予可调 | commerce | P0 | 无其他本表原子前置 | B01,B05,B07 |
+| COM-D11-R01 | 退款规则公示 | commerce | P0 | 无其他本表原子前置 | B01,B05,B07 |
+| COM-D12-R01 | 礼包试用兑换码券 | commerce | P0 | 无其他本表原子前置 | B01,B05,B07 |
+| COM-D14-R02 | 成本贡献分析 | commerce | P0 | 无其他本表原子前置 | B01,B05,B07 |
+| COM-D14-R03 | Studio及发布 | commerce | P0 | HOME-D03-R02,COM-D01-R04 | B01,B05,B07 |
+| PREF-D01-R03 | 统一统计 | profile | P1 | 无其他本表原子前置 | B01,B02,B04 |
+| PREF-D04-R01 | 学习专注预设复用域 | profile | P1 | 无其他本表原子前置 | B01,B02,B04 |
+| PREF-D05-R01 | 通知类别渠道设备及勿扰 | notification | P1 | 无其他本表原子前置 | B01,B05,B09 |
+| PREF-D07-R02 | 多目标引用 | profile | P1 | 无其他本表原子前置 | B01,B02,B04 |
+| PREF-D08-R02 | 官方估计自定义未知 | profile | P1 | 无其他本表原子前置 | B01,B02,B04 |
+| PREF-D08-R03 | 模板预览 | profile | P1 | PREF-D08-R02 | B01,B02,B04 |
+| PREF-D08-R04 | 更新提示 | profile | P1 | PREF-D08-R02 | B01,B02,B04 |
+| PREF-D09-R02 | 自定义寄语可关闭 | profile | P1 | 无其他本表原子前置 | B01,B02,B04 |
+| PREF-D09-R03 | 习惯打卡请假独立 | social | P1 | 无其他本表原子前置 | B01,B04,B09 |
+| PREF-D10-R02 | 复试准备 | review-exam-material | P1 | 无其他本表原子前置 | B02,B04,B09 |
+| PREF-D11-R02 | 增强按权益 | commerce | P0 | 无其他本表原子前置 | B01,B05,B07 |
+| PREF-D11-R03 | AI计量 | ai | P0 | AI-D04-R01 | B01,B06,B07 |
+| PREF-D12-R01 | Owner偏好默认/素材/模板/招生规则/数据治理/帮助Studio | owner | P1 | HOME-D03-R02,PREF-D08-R03 | B01,B07 |
+| OWN-D08-R05 | 数据权利 | owner | P0 | 无其他本表原子前置 | B01,B07 |
+| OWN-D09-R01 | 商业等级钱包AI活动内容复用权威 | owner | P1 | COM-D01-R04,COM-D05-R01,AI-D11-R01 | B01,B07 |
+| OWN-D11-R04 | 实验 | owner | P1 | HOME-D03-R02 | B01,B07 |
+
+拓扑排序对本候选68节点依赖图实际执行通过；不代表域间所有物理依赖已验证。

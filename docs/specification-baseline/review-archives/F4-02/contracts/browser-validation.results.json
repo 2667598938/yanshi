@@ -1,0 +1,40 @@
+{
+  "viewport_route_checks": 264,
+  "issues": [],
+  "page_errors": [],
+  "flows": [
+    {
+      "name": "首页任务及轮播",
+      "pass": true
+    },
+    {
+      "name": "引导断点",
+      "pass": true
+    },
+    {
+      "name": "计时与候选",
+      "pass": true
+    },
+    {
+      "name": "差异确认",
+      "pass": true
+    },
+    {
+      "name": "AI报价确认",
+      "pass": true
+    },
+    {
+      "name": "正式复习",
+      "pass": true
+    },
+    {
+      "name": "撤权阅读",
+      "pass": true
+    },
+    {
+      "name": "严格模考封存",
+      "pass": true
+    }
+  ],
+  "scope": "headless Chromium static synthetic prototype; no real business/security/OS tests"
+}

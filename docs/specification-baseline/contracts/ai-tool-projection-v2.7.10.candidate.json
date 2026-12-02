@@ -1,0 +1,607 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "source": "remote 39 tool result_schema leaf paths; projection policy candidate, not final DTO schema",
+  "tools": [
+    {
+      "tool_key": "user.catalog.search",
+      "operation_id": "catalog.institutions.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/canonical_name",
+        "/items/*/kind",
+        "/items/*/status",
+        "/release_id"
+      ],
+      "guard": "仅已发布证据，不外推招生概率",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.catalog.compare",
+      "operation_id": "catalog.compare",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/major_code",
+        "/items/*/major_name",
+        "/items/*/direction_name",
+        "/items/*/evidence_state"
+      ],
+      "guard": "保留未知证据态",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.profile.get",
+      "operation_id": "profile.profiles.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/title",
+        "/items/*/admissions_year",
+        "/items/*/state"
+      ],
+      "guard": "本人档案；最小必要标题外发需同意",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.profile.subjects",
+      "operation_id": "profile.subjects.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/name",
+        "/items/*/status"
+      ],
+      "guard": "本人科目",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.plans.list",
+      "operation_id": "planning.plans.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/title",
+        "/items/*/kind",
+        "/items/*/start_day",
+        "/items/*/end_day",
+        "/items/*/state"
+      ],
+      "guard": "计划标题外发需授权；不把估计当实际",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.tasks.list",
+      "operation_id": "planning.tasks.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/title",
+        "/items/*/scheduled_day",
+        "/items/*/due_at",
+        "/items/*/estimate_min",
+        "/items/*/state"
+      ],
+      "guard": "不外发任务正文；估时未知保留null",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.focus.current",
+      "operation_id": "focus.current.get",
+      "kind": "read",
+      "allowlist": [
+        "/session/id",
+        "/session/mode",
+        "/session/phase",
+        "/session/accepted_seconds",
+        "/server_now"
+      ],
+      "guard": "无主写凭据；有效秒数与会话状态不同",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.focus.history",
+      "operation_id": "focus.history.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/source_kind",
+        "/items/*/accepted_seconds",
+        "/items/*/started_at",
+        "/items/*/ended_at"
+      ],
+      "guard": "历史来源及事实版本语义仍阻断",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.mistakes.list",
+      "operation_id": "review.mistakes.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/subject_id",
+        "/items/*/state",
+        "/items/*/evidence_level"
+      ],
+      "guard": "不自动外发错题正文、答案、图片",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.review.queue",
+      "operation_id": "review.queue.get",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/occurrence_id",
+        "/items/*/target_id",
+        "/items/*/due_at",
+        "/items/*/state"
+      ],
+      "guard": "不泄露答案或替代正式复习",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.exam.papers",
+      "operation_id": "exam.papers.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/paper_id",
+        "/items/*/version_id",
+        "/items/*/title",
+        "/items/*/scope_kind",
+        "/items/*/max_score",
+        "/items/*/duration_seconds",
+        "/items/*/evidence_state"
+      ],
+      "guard": "当前严格考试门优先",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.exam.attempt",
+      "operation_id": "exam.attempt.get",
+      "kind": "read",
+      "allowlist": [
+        "/attempt/id",
+        "/attempt/kind",
+        "/attempt/state",
+        "/attempt/deadline_at",
+        "/attempt/total_score"
+      ],
+      "guard": "严格考试不提供本场答案，未知分数null",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.material.list",
+      "operation_id": "material.library.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/version_id",
+        "/items/*/title",
+        "/items/*/kind",
+        "/items/*/state"
+      ],
+      "guard": "不返回物理路径、文件字节或链接签名",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.analytics.query",
+      "operation_id": "analytics.query",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/metric_key",
+        "/items/*/version",
+        "/items/*/snapshot_id",
+        "/items/*/data_state",
+        "/items/*/value",
+        "/items/*/unit",
+        "/items/*/as_of",
+        "/watermark"
+      ],
+      "guard": "保留水位及未知；不虚构分母",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.analytics.evidence",
+      "operation_id": "analytics.drilldown",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/domain",
+        "/items/*/id",
+        "/items/*/revision",
+        "/items/*/contribution"
+      ],
+      "guard": "证据对象重新鉴权，不返回原文",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.rooms.list",
+      "operation_id": "social.rooms.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/id",
+        "/items/*/title",
+        "/items/*/room_kind",
+        "/items/*/state"
+      ],
+      "guard": "私密房不可枚举；标题需受权",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.room.members",
+      "operation_id": "social.room.members.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/online_state",
+        "/items/*/role"
+      ],
+      "guard": "默认仅聚合或受权去标识状态；不外发账号ID和昵称；成员级可识别输出另审",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.wallet.summary",
+      "operation_id": "commerce.wallet.get",
+      "kind": "read",
+      "allowlist": [
+        "/scopes/*/scope_key",
+        "/scopes/*/available",
+        "/scopes/*/reserved",
+        "/as_of"
+      ],
+      "guard": "仅本人用途范围；不合并不可替代额度",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.order.get",
+      "operation_id": "commerce.order.get",
+      "kind": "read",
+      "allowlist": [
+        "/order/id",
+        "/order/state",
+        "/order/payable_minor",
+        "/order/currency",
+        "/order/fulfillment_state"
+      ],
+      "guard": "不返回支付渠道原报文或订单号；履约投影待核",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.preferences.get",
+      "operation_id": "profile.preferences.get",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/value/schema_key",
+        "/items/*/effective_source"
+      ],
+      "guard": "默认不返回任意Registered.value，具体安全偏好白名单另核",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "owner.metrics.query",
+      "operation_id": "operations.analytics.summary",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/metric_key",
+        "/items/*/version",
+        "/items/*/data_state",
+        "/items/*/value",
+        "/items/*/unit",
+        "/items/*/as_of",
+        "/watermark"
+      ],
+      "guard": "脱敏聚合；小样本及下钻另授权",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "owner.capabilities.list",
+      "operation_id": "operations.capabilities.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/capability_key",
+        "/items/*/domain_key",
+        "/items/*/readiness",
+        "/items/*/risk_level"
+      ],
+      "guard": "不暴露秘密配置",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "owner.config.list",
+      "operation_id": "operations.config.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/config_key",
+        "/items/*/schema_version",
+        "/items/*/domain_key",
+        "/items/*/readiness"
+      ],
+      "guard": "不输出value、密钥引用及后台内部ID",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "owner.jobs.list",
+      "operation_id": "operations.jobs.list",
+      "kind": "read",
+      "allowlist": [
+        "/items/*/job_kind",
+        "/items/*/state",
+        "/items/*/attempts",
+        "/items/*/run_after"
+      ],
+      "guard": "默认不输出job_id或业务载荷；定位具体作业须独立授权",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant",
+      "pagination": "cursor held by tool runtime; opaque handle not model-visible; bounded limits pending"
+    },
+    {
+      "tool_key": "user.profile.target.propose",
+      "operation_id": "profile.target.adopt",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.task.create.propose",
+      "operation_id": "planning.task.create",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.task.edit.propose",
+      "operation_id": "planning.task.edit",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.task.reschedule.propose",
+      "operation_id": "planning.task.reschedule",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.task.complete.propose",
+      "operation_id": "planning.task.complete",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.task.cancel.propose",
+      "operation_id": "planning.task.cancel",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.mistake.capture.propose",
+      "operation_id": "review.entry.capture",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.exam.prepare.propose",
+      "operation_id": "exam.paper.create",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.material.annotation.propose",
+      "operation_id": "material.annotation.create",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.cloze.create.propose",
+      "operation_id": "material.card.publish",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.report.create.propose",
+      "operation_id": "analytics.report.create",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "user.post.propose",
+      "operation_id": "content.publication.create",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "owner.policy.propose",
+      "operation_id": "operations.config.draft",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "owner.release.prepare.propose",
+      "operation_id": "operations.release.create",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    },
+    {
+      "tool_key": "owner.studio.propose",
+      "operation_id": "operations.studio.draft",
+      "kind": "proposal",
+      "allowlist": [
+        "/proposal_id",
+        "/version_id",
+        "/canonical_hash",
+        "/state",
+        "/expires_at"
+      ],
+      "guard": "仅草稿；模型不可确认最终hash、发起支付或绕过Owner高风险专门审批；正式域命令由受权确认服务执行",
+      "status": "proposed-disabled",
+      "egress": "deny unless current purpose/recipient/field grant"
+    }
+  ]
+}

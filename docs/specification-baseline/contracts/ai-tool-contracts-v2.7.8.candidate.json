@@ -1,0 +1,2648 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "proposed-disabled",
+  "tools": [
+    {
+      "tool_key": "user.time.now",
+      "mode": "read",
+      "audience": "user",
+      "service_candidates": [],
+      "input_allowlist_description": "timezone?",
+      "minimal_output_description": "utc, local_date, effective_timezone, source",
+      "guard": "internal time service; no HTTP needed; authority clock and IANA zone pending",
+      "status": "blocked-no-service-contract",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "effective_timezone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "const": "server_clock"
+          }
+        },
+        "required": [
+          "utc",
+          "local_date",
+          "effective_timezone",
+          "source"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "user.goals.get",
+      "mode": "read",
+      "audience": "user",
+      "service_candidates": [],
+      "input_allowlist_description": "profile_id",
+      "minimal_output_description": "goal_ref, version, evidence_state",
+      "guard": "target list contract absent; do not substitute profile metadata",
+      "status": "blocked-no-service-contract",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "profile_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "goal_ref": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "evidence_state": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "estimated",
+                    "unknown",
+                    "self_reported"
+                  ]
+                }
+              },
+              "required": [
+                "goal_ref",
+                "version",
+                "evidence_state"
+              ]
+            }
+          }
+        },
+        "required": [
+          "goals"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "user.calendar.free_slots",
+      "mode": "read",
+      "audience": "user",
+      "service_candidates": [
+        "planning.schedule.preview"
+      ],
+      "input_allowlist_description": "profile_id,from,to,budget?",
+      "minimal_output_description": "available intervals, unresolved constraints, as_of",
+      "guard": "preview is not direct read: separate deterministic read service contract required; do not persist a draft without proposal mode",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "budget_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "profile_id",
+          "from",
+          "to"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "intervals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "start_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "start_at",
+                "end_at"
+              ]
+            }
+          },
+          "unresolved_constraints": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "intervals",
+          "unresolved_constraints",
+          "as_of"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "user.plan.adjust.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "planning.schedule.preview",
+        "planning.schedule.apply"
+      ],
+      "input_allowlist_description": "profile_id,task_ids,constraints",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "constraints registered schema and target revisions",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "constraints": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "from_day": {
+                "type": "string",
+                "format": "date"
+              },
+              "to_day": {
+                "type": "string",
+                "format": "date"
+              },
+              "budget_seconds": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "profile_id",
+          "task_ids",
+          "constraints"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.focus.start.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "focus.session.prepare",
+        "focus.session.start",
+        "focus.lease.acquire"
+      ],
+      "input_allowlist_description": "mode,subject_id?,task_id?,planned_seconds?",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "compound prepare/acquire/start needs explicit user device selection and current lease; model never supplies fence",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "pomodoro",
+              "countdown",
+              "countup",
+              "micro_start",
+              "mock",
+              "rest"
+            ]
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planned_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.focus.pause.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "focus.session.pause"
+      ],
+      "input_allowlist_description": "session_id,expected_revision",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "current valid fence injected after user confirmation",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        },
+        "required": [
+          "session_id",
+          "expected_revision"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.focus.end.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "focus.session.finish"
+      ],
+      "input_allowlist_description": "session_id,expected_revision,reason",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "service derives actual interval; no model-computed seconds",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "session_id",
+          "expected_revision"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.review.history",
+      "mode": "read",
+      "audience": "user",
+      "service_candidates": [
+        "review.history.list"
+      ],
+      "input_allowlist_description": "target_id,cursor?",
+      "minimal_output_description": "attempt evidence summary, outcome, source, cursor",
+      "guard": "no answer/solution body by default",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "attempt_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "scheduled",
+                    "free",
+                    "redo"
+                  ]
+                },
+                "outcome": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "actual_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "attempt_id",
+                "kind",
+                "outcome",
+                "source",
+                "actual_at"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "attempts",
+          "next_cursor"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "user.mistake.edit.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [],
+      "input_allowlist_description": "entry_id,expected_revision,selected_fields",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "specific versioned edit service absent",
+      "status": "blocked-no-service-contract",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "selected_fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tag_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "entry_id",
+          "expected_revision",
+          "selected_fields"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.review.plan.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "review.plan.preview"
+      ],
+      "input_allowlist_description": "profile_id,budget_seconds,filters",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "adoption command missing; no automatic settle",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "budget_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "subject_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "uniqueItems": true
+              },
+              "error_tag_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "uniqueItems": true
+              },
+              "due_before": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "prioritize_overdue": {
+                "type": "boolean"
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "profile_id",
+          "budget_seconds",
+          "filters"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.exam.score.suggest",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "exam.score.suggest"
+      ],
+      "input_allowlist_description": "attempt_id,item_refs,criteria_version",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "runtime injects confirmed run id, after submission, fixed rubric; no final score",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "rubric_version_ref": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "item_refs",
+          "rubric_version_ref"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.exam.redo.plan.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "planning.schedule.preview",
+        "planning.schedule.apply"
+      ],
+      "input_allowlist_description": "attempt_id,subject_id?,budget?",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "separate redo task source binding still missing",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "budget_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "attempt_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.material.read_selection",
+      "mode": "read",
+      "audience": "user",
+      "service_candidates": [
+        "material.selection.get"
+      ],
+      "input_allowlist_description": "version_id,locator",
+      "minimal_output_description": "authorized excerpt, source locator, availability",
+      "guard": "current grant/egress and strict-exam restriction; no OCR hidden",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locator": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "page"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "page"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "text_range"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "start_offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "end_offset": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "extraction_version_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "page",
+                  "start_offset",
+                  "end_offset",
+                  "extraction_version_id"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "rect"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "page",
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "version_id",
+          "locator"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "available",
+              "text_unavailable"
+            ]
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "version_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "locator": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "page"
+                      },
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "page"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "text_range"
+                      },
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "start_offset": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "end_offset": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "extraction_version_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "page",
+                      "start_offset",
+                      "end_offset",
+                      "extraction_version_id"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "rect"
+                      },
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "x": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "y": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "width": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1
+                      },
+                      "height": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "page",
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "version_id",
+              "locator"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "excerpt",
+          "source"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "user.notes.save.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "material.create",
+        "material.annotation.create"
+      ],
+      "input_allowlist_description": "version_id?,locator?,title,body",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "compose distinct private note/annotation target and source binding; no direct write",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locator": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "page"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "page"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "text_range"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "start_offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "end_offset": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "extraction_version_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "page",
+                  "start_offset",
+                  "end_offset",
+                  "extraction_version_id"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "rect"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "page",
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ]
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.cloze.list",
+      "mode": "read",
+      "audience": "user",
+      "service_candidates": [
+        "material.cards.list"
+      ],
+      "input_allowlist_description": "deck_id?,cursor?",
+      "minimal_output_description": "card_id, version_id, state, next_cursor",
+      "guard": "deck filter requires dedicated projection, no answer",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "deck_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "card_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "state": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "card_id",
+                "version_id",
+                "state"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "user.social.my_status",
+      "mode": "read",
+      "audience": "user",
+      "service_candidates": [
+        "social.room.members.list",
+        "focus.current.get"
+      ],
+      "input_allowlist_description": "room_id?",
+      "minimal_output_description": "my_position_state, authorized_learning_state, observed_at",
+      "guard": "do not retrieve full roster; dedicated current-user projection needed",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "room_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "my_position_state": {
+            "type": "string",
+            "enum": [
+              "entered",
+              "exited",
+              "stale",
+              "none"
+            ]
+          },
+          "authorized_learning_state": {
+            "type": "string",
+            "enum": [
+              "learning",
+              "resting",
+              "hidden",
+              "unknown"
+            ]
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "my_position_state",
+          "authorized_learning_state",
+          "observed_at"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "user.share.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "social.share.create"
+      ],
+      "input_allowlist_description": "target_kind,target_id,grantee,field_mask,history_range",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "real recipient and fields explicit confirmation; no public posting",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target_kind": {
+            "type": "string",
+            "enum": [
+              "learning_summary",
+              "material_version",
+              "report_snapshot",
+              "mistake_entry"
+            ]
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grantee": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "account"
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "room"
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ]
+              }
+            ]
+          },
+          "field_mask": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "history_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "history_to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "target_kind",
+          "target_id",
+          "grantee",
+          "field_mask"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "user.preferences.change.propose",
+      "mode": "proposal",
+      "audience": "user",
+      "service_candidates": [
+        "profile.preference.update"
+      ],
+      "input_allowlist_description": "definition_id,scope,value",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "only low-risk personal registered definitions; 5 Registered blocking applies",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "BILL-D01-current-run; no second fee for confirmation",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "value_request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "scope_kind": {
+                    "type": "string",
+                    "enum": [
+                      "account",
+                      "device"
+                    ]
+                  },
+                  "scope_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expected_base": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "absent"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "exists"
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "revision"
+                        ]
+                      }
+                    ]
+                  },
+                  "value": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "schema_key": {
+                        "const": "display.theme"
+                      },
+                      "schema_version": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "system",
+                          "light",
+                          "dark"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "schema_key",
+                      "schema_version",
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "scope_kind",
+                  "scope_key",
+                  "expected_base",
+                  "value"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "scope_kind": {
+                    "type": "string",
+                    "enum": [
+                      "account",
+                      "device"
+                    ]
+                  },
+                  "scope_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expected_base": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "absent"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "exists"
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "revision"
+                        ]
+                      }
+                    ]
+                  },
+                  "value": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "schema_key": {
+                        "const": "display.reduced_motion"
+                      },
+                      "schema_version": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      "value": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "schema_key",
+                      "schema_version",
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "scope_kind",
+                  "scope_key",
+                  "expected_base",
+                  "value"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "scope_kind": {
+                    "type": "string",
+                    "enum": [
+                      "device"
+                    ]
+                  },
+                  "scope_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expected_base": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "absent"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "exists"
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "revision"
+                        ]
+                      }
+                    ]
+                  },
+                  "value": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "schema_key": {
+                        "const": "focus.audio_gain"
+                      },
+                      "schema_version": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      "value": {
+                        "type": "string",
+                        "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+                      }
+                    },
+                    "required": [
+                      "schema_key",
+                      "schema_version",
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "scope_kind",
+                  "scope_key",
+                  "expected_base",
+                  "value"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "scope_kind": {
+                    "type": "string",
+                    "enum": [
+                      "device"
+                    ]
+                  },
+                  "scope_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expected_base": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "absent"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "exists"
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "revision"
+                        ]
+                      }
+                    ]
+                  },
+                  "value": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "schema_key": {
+                        "const": "focus.audio_muted"
+                      },
+                      "schema_version": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      "value": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "schema_key",
+                      "schema_version",
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "scope_kind",
+                  "scope_key",
+                  "expected_base",
+                  "value"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "scope_kind": {
+                    "type": "string",
+                    "enum": [
+                      "account",
+                      "device"
+                    ]
+                  },
+                  "scope_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expected_base": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "absent"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "exists"
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "revision"
+                        ]
+                      }
+                    ]
+                  },
+                  "value": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "schema_key": {
+                        "const": "home.carousel_paused"
+                      },
+                      "schema_version": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      "value": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "schema_key",
+                      "schema_version",
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "scope_kind",
+                  "scope_key",
+                  "expected_base",
+                  "value"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "scope_kind": {
+                    "type": "string",
+                    "enum": [
+                      "account"
+                    ]
+                  },
+                  "scope_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expected_base": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "absent"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "exists"
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]*)$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "revision"
+                        ]
+                      }
+                    ]
+                  },
+                  "value": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "schema_key": {
+                        "const": "profile.show_membership_badge"
+                      },
+                      "schema_version": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      "value": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "schema_key",
+                      "schema_version",
+                      "value"
+                    ]
+                  }
+                },
+                "required": [
+                  "scope_kind",
+                  "scope_key",
+                  "expected_base",
+                  "value"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "definition_id",
+          "value_request"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "owner.provider.health",
+      "mode": "read",
+      "audience": "owner",
+      "service_candidates": [],
+      "input_allowlist_description": "provider_ref?",
+      "minimal_output_description": "readiness, health, evidence_watermark",
+      "guard": "provider-health query missing; never expose endpoint/secret",
+      "status": "blocked-no-service-contract",
+      "meter": "owner-meter-only",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider_ref": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": []
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "provider_ref": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "readiness": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "not_ready",
+                    "unknown"
+                  ]
+                },
+                "health": {
+                  "type": "string",
+                  "enum": [
+                    "healthy",
+                    "degraded",
+                    "unknown"
+                  ]
+                },
+                "evidence_watermark": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "provider_ref",
+                "readiness",
+                "health",
+                "evidence_watermark"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "owner.policy.diff",
+      "mode": "read",
+      "audience": "owner",
+      "service_candidates": [
+        "operations.release.diff"
+      ],
+      "input_allowlist_description": "release_id",
+      "minimal_output_description": "redacted change metadata, readiness, base",
+      "guard": "delegated scope, no raw sensitive values",
+      "status": "proposed-disabled-needs-tool-specific-schema",
+      "meter": "owner-meter-only",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "release_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "release_id"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "base_release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "config_key": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "change_kind": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "removed",
+                    "changed"
+                  ]
+                },
+                "redacted": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "config_key",
+                "change_kind",
+                "redacted"
+              ]
+            }
+          },
+          "readiness": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_ready",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "base_release_id",
+          "changes",
+          "readiness"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "owner.moderation.queue",
+      "mode": "read",
+      "audience": "owner",
+      "service_candidates": [],
+      "input_allowlist_description": "kind,state,cursor?",
+      "minimal_output_description": "authorized review metadata, cursor",
+      "guard": "dedicated moderation list missing",
+      "status": "blocked-no-service-contract",
+      "meter": "owner-meter-only",
+      "confirmation": "none (read only; egress separate grant)",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "publication",
+              "appeal",
+              "report"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "work_item_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "state": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "risk_level": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "work_item_id",
+                "kind",
+                "state",
+                "risk_level"
+              ]
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "read only; no HTTP write"
+    },
+    {
+      "tool_key": "owner.campaign.propose",
+      "mode": "proposal",
+      "audience": "owner",
+      "service_candidates": [],
+      "input_allowlist_description": "policy_ref,segment_ref,budget_ref",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "dedicated campaign draft missing; no direct activate",
+      "status": "blocked-no-service-contract",
+      "meter": "owner-meter-only",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "policy_ref": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "segment_ref": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "budget_ref": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "policy_ref",
+          "budget_ref"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    },
+    {
+      "tool_key": "owner.moderation.propose",
+      "mode": "proposal",
+      "audience": "owner",
+      "service_candidates": [],
+      "input_allowlist_description": "report_id,action,reason",
+      "minimal_output_description": "proposal_id,version_id,hash,expires_at",
+      "guard": "dedicated safe action draft missing; high-risk decision not direct AI",
+      "status": "blocked-no-service-contract",
+      "meter": "owner-meter-only",
+      "confirmation": "versioned server-generated hash; current authorization",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "request_review",
+              "recommend_reject",
+              "recommend_remove"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "report_id",
+          "action",
+          "reason"
+        ]
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canonical_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "version_id",
+          "canonical_hash",
+          "expires_at",
+          "state"
+        ]
+      },
+      "readiness": "proposed-disabled",
+      "actor_injected": true,
+      "egress": "deny unless current independent purpose/receiver consent and field allowlist",
+      "result_semantic_guards": "recheck current actor/object authorization; typed status and watermark; bounded rows/bytes before model; no raw secrets; no private reasoning",
+      "formal_execution": "never from model; version/hash confirmation and ordinary domain command; high risk separate MFA"
+    }
+  ],
+  "unresolved": "7 tools have no service references; all 23 need permission, provenance, row limits and service-level validation. Existing 39 not replaced."
+}

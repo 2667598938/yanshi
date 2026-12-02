@@ -1,0 +1,924 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "entries": [
+    {
+      "operation_id": "identity.challenge.issue",
+      "position": "request",
+      "field_pointer": "/channel",
+      "authority": "verification_challenges.channel_key",
+      "guard": "渠道键须绑定真实就绪provider、purpose及注册策略；F0",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.challenge.issue",
+      "position": "request",
+      "field_pointer": "/target",
+      "authority": "verification_challenges.target_digest（规范化后摘要）",
+      "guard": "不明文日志、不通过响应枚举账号；合法渠道规范化待F0",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.challenge.verify",
+      "position": "path",
+      "field_pointer": "/challenge_id",
+      "authority": "verification_challenges.id",
+      "guard": "用途、绑定对象、期限、次数及未消费；ID不是凭证",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.challenge.verify",
+      "position": "request",
+      "field_pointer": "/proof",
+      "authority": "verification_challenges.challenge_digest（核验而非写入）",
+      "guard": "恒定安全比较、次数与期限；F0",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.challenge.verify",
+      "position": "response",
+      "field_pointer": "/verification_ticket",
+      "authority": "用途凭证候选摘要记录",
+      "guard": "只返回本次秘密；签发、消费及重放待F0",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.registration.intent",
+      "position": "request",
+      "field_pointer": "/verification_ticket",
+      "authority": "用途凭证候选→registration_intents.challenge_id",
+      "guard": "当前已验证身份及用途，不凭客户端声明创建",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.registration.intent",
+      "position": "response",
+      "field_pointer": "/intent_id",
+      "authority": "registration_intents.id",
+      "guard": "实际已建立意图，不等于已注册",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.registration.intent",
+      "position": "response",
+      "field_pointer": "/expires_at",
+      "authority": "registration_intents.expires_at",
+      "guard": "服务端期限，不能延长已过期证明",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.registration.confirm",
+      "position": "path",
+      "field_pointer": "/intent_id",
+      "authority": "registration_intents.id",
+      "guard": "须独立验证intent_ticket及同一用途",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.registration.confirm",
+      "position": "request",
+      "field_pointer": "/invite_code",
+      "authority": "auth_admission_grants.code_digest→admission_redemptions",
+      "guard": "规范化、次数与scope同事务；不信赠予资格",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.registration.confirm",
+      "position": "response",
+      "field_pointer": "/account_id",
+      "authority": "accounts.id，经registration_intents.account_id定位",
+      "guard": "建号及精确协议同事务，回执不包含秘密",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.registration.confirm",
+      "position": "response",
+      "field_pointer": "/login_required",
+      "authority": "注册命令结果派生",
+      "guard": "建号不等于签发session；独立登录",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.login",
+      "position": "response",
+      "field_pointer": "/expires_at",
+      "authority": "访问凭证有效期派生",
+      "guard": "不得混同auth_sessions.expires_at；token生命周期未核",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.session.refresh",
+      "position": "request",
+      "field_pointer": "/refresh_token",
+      "authority": "refresh_credentials.token_digest",
+      "guard": "只比较摘要，family轮换及重放撤权",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.session.refresh",
+      "position": "response",
+      "field_pointer": "/access_token",
+      "authority": "认证签发服务派生",
+      "guard": "一次秘密，不从历史回执恢复",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.session.refresh",
+      "position": "response",
+      "field_pointer": "/expires_at",
+      "authority": "访问凭证有效期派生",
+      "guard": "session、refresh及access各有期限；F0",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.recovery.initiate",
+      "position": "request",
+      "field_pointer": "/channel",
+      "authority": "recovery_requests.method及实际核验渠道",
+      "guard": "无渠道高风险审核未核；不枚举身份",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.recovery.initiate",
+      "position": "request",
+      "field_pointer": "/target",
+      "authority": "受控身份定位→auth_identities.subject_digest",
+      "guard": "不根据任意邮箱/手机号返回账号详情",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.recovery.complete",
+      "position": "request",
+      "field_pointer": "/recovery_ticket",
+      "authority": "recovery_grants.grant_digest",
+      "guard": "用途、主体、request及单次消费；F0",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.recovery.complete",
+      "position": "request",
+      "field_pointer": "/new_credential",
+      "authority": "auth_credentials.secret_digest或注册凭证类型",
+      "guard": "本人设密，禁止明文保存或后台代设",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.recovery.complete",
+      "position": "response",
+      "field_pointer": "/completed",
+      "authority": "recovery_requests.completed_at及权威status",
+      "guard": "完成后凭证轮换和撤权事务已提交",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.recovery.complete",
+      "position": "response",
+      "field_pointer": "/login_required",
+      "authority": "恢复命令安全结果派生",
+      "guard": "不自动恢复旧session",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.session.revoke",
+      "position": "response",
+      "field_pointer": "/data/revoked",
+      "authority": "auth_sessions.revoked_at及status",
+      "guard": "当前授权、同主体、auth_epoch同步",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.bindings.list",
+      "position": "response",
+      "field_pointer": "/items/*/masked_identifier",
+      "authority": "auth_identities.subject_cipher受控脱敏派生",
+      "guard": "不返回密文、摘要及可恢复全号",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.bindings.list",
+      "position": "response",
+      "field_pointer": "/items/*/status",
+      "authority": "auth_identities.status",
+      "guard": "与credential及session状态独立",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.binding.add",
+      "position": "request",
+      "field_pointer": "/verification_ticket",
+      "authority": "用途证明候选",
+      "guard": "新身份证明与当前主体绑定；F0",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.binding.add",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "强验证凭证候选",
+      "guard": "绑定操作、身份及当前auth_epoch",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.binding.replace",
+      "position": "path",
+      "field_pointer": "/identity_id",
+      "authority": "auth_identities.id",
+      "guard": "同principal，当前有效方式不可误删",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.binding.replace",
+      "position": "request",
+      "field_pointer": "/verification_ticket",
+      "authority": "用途证明候选",
+      "guard": "新身份独立验证",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.binding.replace",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "强验证凭证候选",
+      "guard": "保留可信方式证明及风险策略",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.binding.replace",
+      "position": "response",
+      "field_pointer": "/data/identity_id",
+      "authority": "auth_identities.id（新绑定）",
+      "guard": "原子替换成功才返回",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.binding.unlink",
+      "position": "path",
+      "field_pointer": "/identity_id",
+      "authority": "auth_identities.id",
+      "guard": "当前主体，最后登录方式保护",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.binding.unlink",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "强验证凭证候选",
+      "guard": "专用解绑目的、当前epoch及期限",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.home.get",
+      "position": "query",
+      "field_pointer": "/profile_id",
+      "authority": "study_profiles.id",
+      "guard": "本人档案，省略选择当前档案；无档案未知",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.home.get",
+      "position": "query",
+      "field_pointer": "/day",
+      "authority": "time_rule_versions及查询日参数",
+      "guard": "按版本时区和学习日边界解析",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.home.get",
+      "position": "response",
+      "field_pointer": "/profile_id",
+      "authority": "study_profiles.id或null",
+      "guard": "真实当前选择，不造档案",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.home.get",
+      "position": "response",
+      "field_pointer": "/day",
+      "authority": "学习日投影",
+      "guard": "固定时间规则、查询日期及水位",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.home.get",
+      "position": "response",
+      "field_pointer": "/components/*/component_key",
+      "authority": "component_registry.component_key",
+      "guard": "真实已注册且当前可用",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.home.get",
+      "position": "response",
+      "field_pointer": "/components/*/data/schema_key",
+      "authority": "注册业务投影键",
+      "guard": "组件数据schema未全闭合",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.home.get",
+      "position": "response",
+      "field_pointer": "/components/*/data/schema_version",
+      "authority": "注册业务投影版本",
+      "guard": "不可把组件版本当数据schema版本",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.experience.get",
+      "position": "response",
+      "field_pointer": "/components/*/component_key",
+      "authority": "component_registry.component_key",
+      "guard": "按真实manifest与受众",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.experience.get",
+      "position": "response",
+      "field_pointer": "/components/*/slot_key",
+      "authority": "studio_component_instances.slot_key",
+      "guard": "保护校园轮播、状态和必达入口",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.experience.get",
+      "position": "response",
+      "field_pointer": "/components/*/props/schema_key",
+      "authority": "component_registry.props_schema注册键",
+      "guard": "组件属性schema与组件身份分离；注册键未全闭合",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.experience.get",
+      "position": "response",
+      "field_pointer": "/components/*/props/schema_version",
+      "authority": "component_registry.props_schema注册版本",
+      "guard": "不得从组件版本猜测",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.onboarding.apply",
+      "position": "request",
+      "field_pointer": "/profile_id",
+      "authority": "study_profiles.id",
+      "guard": "仅本人，允许缺省新档案但需确认",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.onboarding.apply",
+      "position": "request",
+      "field_pointer": "/goal_version_id",
+      "authority": "offering_versions.id候选",
+      "guard": "旧字段名与官方目标版本含义未对齐；自建目标独立",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.onboarding.apply",
+      "position": "response",
+      "field_pointer": "/data/profile_id",
+      "authority": "study_profiles.id",
+      "guard": "实际采纳事务产生的档案",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.profile.create",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "study_profiles.revision",
+      "guard": "不是time_rule_versions版本",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.profile.activate",
+      "position": "path",
+      "field_pointer": "/profile_id",
+      "authority": "study_profiles.id",
+      "guard": "同账户且单当前档案",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.target.adopt",
+      "position": "response",
+      "field_pointer": "/data/goal_id",
+      "authority": "goal_candidates.id",
+      "guard": "目标归本人档案",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.target.adopt",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "goal_candidates.revision候选",
+      "guard": "命令可能同时更新profile，需明确返回聚合",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.subjects.list",
+      "position": "response",
+      "field_pointer": "/items/*/status",
+      "authority": "study_subjects.status",
+      "guard": "不返回公共exam_units状态",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.subject.create",
+      "position": "response",
+      "field_pointer": "/data/subject_id",
+      "authority": "study_subjects.id",
+      "guard": "同账户、档案及合法考试单元",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.preferences.get",
+      "position": "response",
+      "field_pointer": "/items/*/value/schema_key",
+      "authority": "preference_definitions.pref_key候选",
+      "guard": "具体注册键、作用域、schema选择待核",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.preferences.get",
+      "position": "response",
+      "field_pointer": "/items/*/effective_source",
+      "authority": "偏好解析器派生",
+      "guard": "区分基础、Owner默认、本人显式、继承及设备安全限制",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.preferences.get",
+      "position": "response",
+      "field_pointer": "/items/*/revision",
+      "authority": "preference_values.revision候选",
+      "guard": "缺行/继承时不能伪造0；CAS协议需明确",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.preference.update",
+      "position": "request",
+      "field_pointer": "/value/schema_key",
+      "authority": "preference_definitions.pref_key候选",
+      "guard": "路径definition_id与真实键和版本同时绑定",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.preference.update",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "preference_values.revision",
+      "guard": "绑定完整scope逻辑键，重置保留新版本",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.preference.update",
+      "position": "response",
+      "field_pointer": "/data/effective_source",
+      "authority": "偏好有效值解析器派生",
+      "guard": "保存不代表当前设备立即生效",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.me.get",
+      "position": "response",
+      "field_pointer": "/profile/authorized_fields/*",
+      "authority": "当前本人投影字段白名单",
+      "guard": "不是public_field_mask自动放大，敏感凭证不返回",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.public.get",
+      "position": "path",
+      "field_pointer": "/account_id",
+      "authority": "accounts.id",
+      "guard": "受众、拉黑及当前可见性；无权404",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.public.get",
+      "position": "response",
+      "field_pointer": "/profile/account_id",
+      "authority": "public_profiles.account_id",
+      "guard": "仅可见投影，不暴露隐藏对象",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.public.get",
+      "position": "response",
+      "field_pointer": "/profile/authorized_fields/*",
+      "authority": "public_profiles.public_field_mask交当前查看者权限",
+      "guard": "默认拒绝、动态撤权；本人私密字段不参与",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.public.update",
+      "position": "request",
+      "field_pointer": "/field_mask/*",
+      "authority": "public_profiles.public_field_mask",
+      "guard": "注册公开字段，会员徽章可隐藏",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.public.update",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "public_profiles.revision",
+      "guard": "不混用accounts.revision",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.vision.list",
+      "position": "response",
+      "field_pointer": "/items/*/image_ids/*",
+      "authority": "vision_images.object_id候选",
+      "guard": "image_id语义可能为行ID；明确删除与排序前不得冻结",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.vision.save",
+      "position": "request",
+      "field_pointer": "/image_ids/*",
+      "authority": "objects.id→vision_images.object_id候选",
+      "guard": "当前本人授权素材，私照不进入公共目录",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.vision.save",
+      "position": "response",
+      "field_pointer": "/data/revision",
+      "authority": "vision_boards.revision",
+      "guard": "同board及所属档案",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.milestones.list",
+      "position": "response",
+      "field_pointer": "/items/*/title",
+      "authority": "personal_milestones.title或catalog_events.title受权投影",
+      "guard": "统一节点视图须有来源标记",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.milestones.list",
+      "position": "response",
+      "field_pointer": "/items/*/day",
+      "authority": "personal_milestones.day或catalog_events.day",
+      "guard": "日期型、未知与瞬时独立",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.milestones.list",
+      "position": "response",
+      "field_pointer": "/items/*/instant",
+      "authority": "personal_milestones.instant或catalog_events.instant",
+      "guard": "精确UTC瞬时，未知null",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.milestones.list",
+      "position": "response",
+      "field_pointer": "/items/*/timezone",
+      "authority": "personal_milestones.timezone或catalog_events.timezone",
+      "guard": "保持来源时区，不静默替换",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.milestones.list",
+      "position": "response",
+      "field_pointer": "/items/*/precision",
+      "authority": "personal_milestones.precision或catalog_events.precision",
+      "guard": "官方、估计及自定义来源另列",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.milestone.save",
+      "position": "request",
+      "field_pointer": "/node_id",
+      "authority": "personal_milestones.id",
+      "guard": "本人节点；不接受公共catalog id直接修改",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.milestone.save",
+      "position": "response",
+      "field_pointer": "/data/node_id",
+      "authority": "personal_milestones.id",
+      "guard": "实际持久化个人节点",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "profile.goals.daily.set",
+      "position": "response",
+      "field_pointer": "/data/goal_id",
+      "authority": "goal_daily_versions.id候选",
+      "guard": "返回版本还是稳定日目标键需明确",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.deletion.request",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "专门用途强验证候选",
+      "guard": "本人注销，身份与期限",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.deletion.request",
+      "position": "request",
+      "field_pointer": "/confirmation_hash",
+      "authority": "删除范围与影响摘要候选",
+      "guard": "绑定确认版本；不凭客户端hash证明授权",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "identity.deletion.request",
+      "position": "response",
+      "field_pointer": "/data/request_id",
+      "authority": "data_requests.id",
+      "guard": "注销受理非各域删除完成",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "operations.data.export",
+      "position": "request",
+      "field_pointer": "/scope_keys/*",
+      "authority": "data_requests.scope_schema",
+      "guard": "本人注册数据范围；无凭据与他人资料",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "operations.data.export",
+      "position": "response",
+      "field_pointer": "/data/request_id",
+      "authority": "data_requests.id",
+      "guard": "实际受理，成品另鉴权",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "operations.data.import_preview",
+      "position": "request",
+      "field_pointer": "/object_id",
+      "authority": "objects.id",
+      "guard": "本人、扫描ready、manifest版本及输入摘要",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "operations.data.import_preview",
+      "position": "response",
+      "field_pointer": "/data/hash",
+      "authority": "import_previews.input_hash或预览确认摘要",
+      "guard": "输入hash不等于owner/diff确认hash，候选字段缺口",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "operations.data.import_confirm",
+      "position": "path",
+      "field_pointer": "/request_id",
+      "authority": "data_requests.id→import_previews.request_id",
+      "guard": "当前主体、预览、期限及归属",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "operations.data.import_confirm",
+      "position": "request",
+      "field_pointer": "/hash",
+      "authority": "预览确认摘要候选",
+      "guard": "绑定input_hash、owner_binding_hash、diff、版本；不允许恢复账本/授权",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "operations.data.delete",
+      "position": "request",
+      "field_pointer": "/scope_keys/*",
+      "authority": "data_requests.scope_schema",
+      "guard": "注册范围、依赖及法务留存逐项核验",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "operations.data.delete",
+      "position": "request",
+      "field_pointer": "/step_up_ticket",
+      "authority": "用途强验证候选",
+      "guard": "当前授权及明确删除目的",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "operations.data.delete",
+      "position": "request",
+      "field_pointer": "/confirmation_hash",
+      "authority": "删除范围与影响摘要候选",
+      "guard": "绑定最终版本及主体，重放安全",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "attachment.upload.create",
+      "position": "request",
+      "field_pointer": "/mime",
+      "authority": "申报MIME候选",
+      "guard": "objects.detected_mime只来自扫描；申报值不可作事实",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "attachment.upload.create",
+      "position": "response",
+      "field_pointer": "/upload_id",
+      "authority": "upload_intents.id",
+      "guard": "本次受控上传意图",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "attachment.upload.create",
+      "position": "response",
+      "field_pointer": "/upload_url",
+      "authority": "存储适配器短期授权派生",
+      "guard": "隔离路径、有效期、权限撤销待核",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "attachment.upload.complete",
+      "position": "path",
+      "field_pointer": "/upload_id",
+      "authority": "upload_intents.id",
+      "guard": "同principal、字节及摘要；受理非ready",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "attachment.download.authorize",
+      "position": "path",
+      "field_pointer": "/object_id",
+      "authority": "objects.id",
+      "guard": "当前业务reference与对象归属共同检查",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "attachment.download.authorize",
+      "position": "response",
+      "field_pointer": "/data/download_id",
+      "authority": "download_grants.id",
+      "guard": "短期可撤销授权，非永久链接",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "notification.read",
+      "position": "path",
+      "field_pointer": "/notification_id",
+      "authority": "notifications.id",
+      "guard": "仅本人，读状态非外部送达",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "sync.changes.pull",
+      "position": "query",
+      "field_pointer": "/stream_key",
+      "authority": "sync_stream_heads.stream_key",
+      "guard": "账号、设备及当前权限绑定",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "sync.changes.pull",
+      "position": "response",
+      "field_pointer": "/changes/*/kind",
+      "authority": "sync_changes.change_kind",
+      "guard": "不混aggregate_kind",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "sync.changes.pull",
+      "position": "response",
+      "field_pointer": "/changes/*/revision",
+      "authority": "sync_changes.aggregate_revision",
+      "guard": "变化的聚合版本，非cursor或row revision",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "sync.snapshot.create",
+      "position": "request",
+      "field_pointer": "/device_id",
+      "authority": "devices.id→sync_devices.device_id",
+      "guard": "当前principal及授权流",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "sync.snapshot.create",
+      "position": "response",
+      "field_pointer": "/data/snapshot_id",
+      "authority": "M08受权快照候选实体",
+      "guard": "一致水位、权限及摘要未批准",
+      "status": "blocked",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "sync.ack",
+      "position": "request",
+      "field_pointer": "/stream_key",
+      "authority": "sync_devices.stream_key",
+      "guard": "当前主体及设备绑定",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    },
+    {
+      "operation_id": "sync.ack",
+      "position": "response",
+      "field_pointer": "/data/acknowledged",
+      "authority": "sync_devices.ack_cursor提交结果派生",
+      "guard": "仅连续持久应用后ACK，不能代表授权",
+      "status": "candidate",
+      "source": "remote core field-audit + F2 70/75 at f19df568d04da287dcc69a6975970c342a8dfb3d"
+    }
+  ],
+  "excluded_prior_duplicates": []
+}

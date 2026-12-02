@@ -1,0 +1,6535 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "proposed-disabled; no default/version/ID approval",
+  "config_registry_source": "contracts/config-registry.candidate.json (44 existing candidate keys, schema structure retained)",
+  "config_values": [
+    {
+      "key": "identity.registration.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "require_admission_grant": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "require_admission_grant"
+        ]
+      }
+    },
+    {
+      "key": "identity.challenge.limits",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ttl_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "resend_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_attempts": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "ttl_seconds",
+          "resend_seconds",
+          "max_attempts"
+        ]
+      }
+    },
+    {
+      "key": "identity.provider.availability",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider_version_id",
+          "enabled"
+        ]
+      }
+    },
+    {
+      "key": "profile.onboarding.flow",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "template_version_id",
+          "enabled"
+        ]
+      }
+    },
+    {
+      "key": "profile.preference.defaults",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "default_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "definition_id",
+          "default_version_id"
+        ]
+      }
+    },
+    {
+      "key": "catalog.release.selection",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "release_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "release_id"
+        ]
+      }
+    },
+    {
+      "key": "planning.schedule.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "buffer_ratio": {
+            "type": "string",
+            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+          },
+          "max_daily_budget_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "buffer_ratio",
+          "max_daily_budget_seconds"
+        ]
+      }
+    },
+    {
+      "key": "planning.template.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "template_version_ids"
+        ]
+      }
+    },
+    {
+      "key": "focus.mode.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "pomodoro",
+              "countdown",
+              "countup",
+              "micro_start",
+              "mock",
+              "rest"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "policy_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "mode",
+          "enabled",
+          "policy_version_id"
+        ]
+      }
+    },
+    {
+      "key": "focus.lease.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lease_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "heartbeat_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "lease_seconds",
+          "heartbeat_seconds"
+        ]
+      }
+    },
+    {
+      "key": "focus.environment.catalog",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "collection_version_ids"
+        ]
+      }
+    },
+    {
+      "key": "focus.environment.mix",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_tracks": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "default_gain": {
+            "type": "string",
+            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+          }
+        },
+        "required": [
+          "max_tracks",
+          "default_gain"
+        ]
+      }
+    },
+    {
+      "key": "review.schedule.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "policy_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "policy_version_id",
+          "enabled"
+        ]
+      }
+    },
+    {
+      "key": "exam.mode.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "strict_enabled": {
+            "type": "boolean"
+          },
+          "policy_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "strict_enabled",
+          "policy_version_id"
+        ]
+      }
+    },
+    {
+      "key": "material.capacity.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_object_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "total_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_object_bytes",
+          "total_bytes"
+        ]
+      }
+    },
+    {
+      "key": "analytics.metric.selection",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "metric_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "metric_version_ids"
+        ]
+      }
+    },
+    {
+      "key": "analytics.report.template",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "template_version_ids"
+        ]
+      }
+    },
+    {
+      "key": "ai.provider.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider_version_id",
+          "enabled"
+        ]
+      }
+    },
+    {
+      "key": "ai.route.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "route_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "route_version_id"
+        ]
+      }
+    },
+    {
+      "key": "ai.tool.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tool_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_calls": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_rows": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "tool_version_id",
+          "enabled",
+          "max_calls",
+          "max_rows"
+        ]
+      }
+    },
+    {
+      "key": "ai.prompt.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "prompt_version_id"
+        ]
+      }
+    },
+    {
+      "key": "ai.runtime.budget",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_tool_calls": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_output_tokens": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "timeout_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_tool_calls",
+          "max_output_tokens",
+          "timeout_seconds"
+        ]
+      }
+    },
+    {
+      "key": "ai.context.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_context_tokens": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "external_allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "max_context_tokens",
+          "external_allowed"
+        ]
+      }
+    },
+    {
+      "key": "social.room.capacity",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "member_limit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "online_limit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "media_limit": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        },
+        "required": [
+          "member_limit",
+          "online_limit",
+          "media_limit"
+        ]
+      }
+    },
+    {
+      "key": "social.match.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      }
+    },
+    {
+      "key": "social.media.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "voice_enabled": {
+            "type": "boolean"
+          },
+          "video_enabled": {
+            "type": "boolean"
+          },
+          "screen_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "voice_enabled",
+          "video_enabled",
+          "screen_enabled"
+        ]
+      }
+    },
+    {
+      "key": "social.presence.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "heartbeat_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "stale_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "heartbeat_seconds",
+          "stale_seconds"
+        ]
+      }
+    },
+    {
+      "key": "incentive.challenge.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challenge_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "challenge_version_id"
+        ]
+      }
+    },
+    {
+      "key": "incentive.reward.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reward_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reward_version_id",
+          "enabled"
+        ]
+      }
+    },
+    {
+      "key": "habit.template.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "template_version_ids"
+        ]
+      }
+    },
+    {
+      "key": "commerce.tier.offer",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tier_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "tier_version_id",
+          "sku_version_ids"
+        ]
+      }
+    },
+    {
+      "key": "commerce.tier.grant",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tier_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grant_policy_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "tier_version_id",
+          "grant_policy_id"
+        ]
+      }
+    },
+    {
+      "key": "commerce.meter.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "meter_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "meter_version_id"
+        ]
+      }
+    },
+    {
+      "key": "commerce.payment.channel",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel_id",
+          "enabled"
+        ]
+      }
+    },
+    {
+      "key": "commerce.campaign.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaign_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "campaign_version_id"
+        ]
+      }
+    },
+    {
+      "key": "content.assets.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "collection_version_ids"
+        ]
+      }
+    },
+    {
+      "key": "content.editorial.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "editorial_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "editorial_version_ids"
+        ]
+      }
+    },
+    {
+      "key": "notification.delivery.policy",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "template_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "enabled",
+          "template_version_id"
+        ]
+      }
+    },
+    {
+      "key": "operations.studio.manifest",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "manifest_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "manifest_id"
+        ]
+      }
+    },
+    {
+      "key": "operations.home.carousel",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "interval_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "autoplay": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "interval_seconds",
+          "autoplay"
+        ]
+      }
+    },
+    {
+      "key": "operations.rollout.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rollout_ratio": {
+            "type": "string",
+            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+          }
+        },
+        "required": [
+          "rollout_ratio"
+        ]
+      }
+    },
+    {
+      "key": "operations.job.retry_policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_attempts": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "retry_delay_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_attempts",
+          "retry_delay_seconds"
+        ]
+      }
+    },
+    {
+      "key": "operations.audit.retention",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "retention_days": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "retention_days"
+        ]
+      }
+    },
+    {
+      "key": "attachment.scan.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_object_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "scan_version": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "max_object_bytes",
+          "scan_version"
+        ]
+      }
+    }
+  ],
+  "preference_subset_keys": [
+    "display.theme",
+    "display.reduced_motion",
+    "focus.audio_gain",
+    "focus.audio_muted",
+    "home.carousel_paused",
+    "profile.show_membership_badge"
+  ],
+  "request_schemas": {
+    "profile.preference.update": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope_kind": {
+              "type": "string",
+              "enum": [
+                "account",
+                "device"
+              ]
+            },
+            "scope_key": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "display.theme"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "string",
+                  "enum": [
+                    "system",
+                    "light",
+                    "dark"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope_kind",
+            "scope_key",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope_kind": {
+              "type": "string",
+              "enum": [
+                "account",
+                "device"
+              ]
+            },
+            "scope_key": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "display.reduced_motion"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope_kind",
+            "scope_key",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope_kind": {
+              "type": "string",
+              "enum": [
+                "device"
+              ]
+            },
+            "scope_key": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "focus.audio_gain"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope_kind",
+            "scope_key",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope_kind": {
+              "type": "string",
+              "enum": [
+                "device"
+              ]
+            },
+            "scope_key": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "focus.audio_muted"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope_kind",
+            "scope_key",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope_kind": {
+              "type": "string",
+              "enum": [
+                "account",
+                "device"
+              ]
+            },
+            "scope_key": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "home.carousel_paused"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope_kind",
+            "scope_key",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope_kind": {
+              "type": "string",
+              "enum": [
+                "account"
+              ]
+            },
+            "scope_key": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "profile.show_membership_badge"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope_kind",
+            "scope_key",
+            "expected_base",
+            "value"
+          ]
+        }
+      ]
+    },
+    "exam.admission.simulate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "profile_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "rule_version_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                  }
+                },
+                "required": [
+                  "key",
+                  "value"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "profile_id",
+            "rule_version_id",
+            "inputs"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "profile_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "custom_rule": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "admission.custom_weighted_sum"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "terms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "input_key": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "weight": {
+                            "type": "string",
+                            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+                          }
+                        },
+                        "required": [
+                          "input_key",
+                          "weight"
+                        ]
+                      },
+                      "minItems": 1
+                    },
+                    "output_label": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "terms",
+                    "output_label"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+                  }
+                },
+                "required": [
+                  "key",
+                  "value"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "profile_id",
+            "custom_rule",
+            "inputs"
+          ]
+        }
+      ]
+    },
+    "operations.config.draft": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "identity.registration.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "require_admission_grant": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "require_admission_grant"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "channel"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "identity.challenge.limits"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ttl_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "resend_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "max_attempts": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  },
+                  "required": [
+                    "ttl_seconds",
+                    "resend_seconds",
+                    "max_attempts"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "channel"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "identity.provider.availability"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "provider_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "provider_version_id",
+                    "enabled"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "profile.onboarding.flow"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "template_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "template_version_id",
+                    "enabled"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "profile.preference.defaults"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "definition_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "default_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "definition_id",
+                    "default_version_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "catalog.release.selection"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "release_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "release_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "planning.schedule.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "buffer_ratio": {
+                      "type": "string",
+                      "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+                    },
+                    "max_daily_budget_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  },
+                  "required": [
+                    "buffer_ratio",
+                    "max_daily_budget_seconds"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "planning.template.selection"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "template_version_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "template_version_ids"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "focus.mode.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "pomodoro",
+                        "countdown",
+                        "countup",
+                        "micro_start",
+                        "mock",
+                        "rest"
+                      ]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "policy_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "enabled",
+                    "policy_version_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "focus.lease.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "lease_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "heartbeat_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  },
+                  "required": [
+                    "lease_seconds",
+                    "heartbeat_seconds"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "focus.environment.catalog"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "collection_version_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "collection_version_ids"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "focus.environment.mix"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "max_tracks": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "default_gain": {
+                      "type": "string",
+                      "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+                    }
+                  },
+                  "required": [
+                    "max_tracks",
+                    "default_gain"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "review.schedule.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "policy_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "policy_version_id",
+                    "enabled"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "exam.mode.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "strict_enabled": {
+                      "type": "boolean"
+                    },
+                    "policy_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "strict_enabled",
+                    "policy_version_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "material.capacity.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "max_object_bytes": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "total_bytes": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  },
+                  "required": [
+                    "max_object_bytes",
+                    "total_bytes"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "analytics.metric.selection"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "metric_version_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "metric_version_ids"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "analytics.report.template"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "template_version_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "template_version_ids"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "ai.provider.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "provider_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "provider_version_id",
+                    "enabled"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "ai.route.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "route_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "route_version_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "ai.tool.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "tool_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "max_calls": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "max_rows": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  },
+                  "required": [
+                    "tool_version_id",
+                    "enabled",
+                    "max_calls",
+                    "max_rows"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "ai.prompt.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "prompt_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "prompt_version_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "ai.runtime.budget"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "max_tool_calls": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "max_output_tokens": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "timeout_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  },
+                  "required": [
+                    "max_tool_calls",
+                    "max_output_tokens",
+                    "timeout_seconds"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "ai.context.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "max_context_tokens": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "external_allowed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "max_context_tokens",
+                    "external_allowed"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "social.room.capacity"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "member_limit": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "online_limit": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "media_limit": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "member_limit",
+                    "online_limit",
+                    "media_limit"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "social.match.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "social.media.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "voice_enabled": {
+                      "type": "boolean"
+                    },
+                    "video_enabled": {
+                      "type": "boolean"
+                    },
+                    "screen_enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "voice_enabled",
+                    "video_enabled",
+                    "screen_enabled"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "social.presence.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "heartbeat_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "stale_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  },
+                  "required": [
+                    "heartbeat_seconds",
+                    "stale_seconds"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "incentive.challenge.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "challenge_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "challenge_version_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "incentive.reward.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "reward_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "reward_version_id",
+                    "enabled"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "habit.template.selection"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "template_version_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "template_version_ids"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "commerce.tier.offer"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "tier_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sku_version_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "tier_version_id",
+                    "sku_version_ids"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "commerce.tier.grant"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "tier_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "grant_policy_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "tier_version_id",
+                    "grant_policy_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "commerce.meter.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "meter_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "meter_version_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "channel"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "commerce.payment.channel"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "channel_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "channel_id",
+                    "enabled"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "commerce.campaign.selection"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "campaign_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "campaign_version_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "content.assets.selection"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "collection_version_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "collection_version_ids"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "content.editorial.selection"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "editorial_version_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "editorial_version_ids"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "channel"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "notification.delivery.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "template_version_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "template_version_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "operations.studio.manifest"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "manifest_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "manifest_id"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "segment"
+                    },
+                    "ref_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "operations.home.carousel"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "collection_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "interval_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "autoplay": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "interval_seconds",
+                    "autoplay"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "operations.rollout.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "segment_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "rollout_ratio": {
+                      "type": "string",
+                      "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+                    }
+                  },
+                  "required": [
+                    "rollout_ratio"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "operations.job.retry_policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "max_attempts": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "retry_delay_seconds": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  },
+                  "required": [
+                    "max_attempts",
+                    "retry_delay_seconds"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "operations.audit.retention"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "retention_days": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    }
+                  },
+                  "required": [
+                    "retention_days"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "global"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            },
+            "expected_base": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "absent"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "exists"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "revision"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema_key": {
+                  "const": "attachment.scan.policy"
+                },
+                "schema_version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "value": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "max_object_bytes": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$"
+                    },
+                    "scan_version": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "max_object_bytes",
+                    "scan_version"
+                  ]
+                }
+              },
+              "required": [
+                "schema_key",
+                "schema_version",
+                "value"
+              ]
+            }
+          },
+          "required": [
+            "scope",
+            "expected_base",
+            "value"
+          ]
+        }
+      ]
+    },
+    "operations.studio.draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expected_base": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "absent"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "exists"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "kind",
+                "revision"
+              ]
+            }
+          ]
+        },
+        "instances": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "component_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "instance_key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slot_key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ordinal": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "props": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "schema_key": {
+                        "const": "home.campus_carousel"
+                      },
+                      "schema_version": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      "value": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "collection_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "interval_seconds": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]*$"
+                          },
+                          "autoplay": {
+                            "type": "boolean"
+                          },
+                          "aspect": {
+                            "type": "string",
+                            "enum": [
+                              "wide",
+                              "compact"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "interval_seconds",
+                          "autoplay",
+                          "aspect"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "schema_key",
+                      "schema_version",
+                      "value"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "schema_key": {
+                        "const": "room.member_status"
+                      },
+                      "schema_version": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]*)$"
+                      },
+                      "value": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "show_last_seen": {
+                            "type": "boolean"
+                          },
+                          "layout": {
+                            "type": "string",
+                            "enum": [
+                              "compact",
+                              "expanded"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "layout"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "schema_key",
+                      "schema_version",
+                      "value"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "component_id",
+              "instance_key",
+              "slot_key",
+              "ordinal",
+              "props"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "expected_base",
+        "instances"
+      ]
+    },
+    "operations.ai.provider_draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expected_base": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "absent"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "exists"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              },
+              "required": [
+                "kind",
+                "revision"
+              ]
+            }
+          ]
+        },
+        "endpoint_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "secret_ref": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schema_key": {
+              "const": "ai.provider.registered_adapter"
+            },
+            "schema_version": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "adapter_version_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "egress_policy_version_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "timeout_seconds": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                },
+                "max_concurrent_requests": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                }
+              },
+              "required": [
+                "adapter_version_id",
+                "egress_policy_version_id",
+                "timeout_seconds",
+                "max_concurrent_requests"
+              ]
+            }
+          },
+          "required": [
+            "schema_key",
+            "schema_version",
+            "value"
+          ]
+        }
+      },
+      "required": [
+        "expected_base",
+        "endpoint_ref",
+        "secret_ref",
+        "config"
+      ]
+    }
+  },
+  "runtime_guards": [
+    "path definition/component/provider ID must map exactly to registered key/version and scope",
+    "unknown schema version rejected even if shape matches",
+    "scope owner/delegation and current revision verified",
+    "cross-field validator and dependencies required",
+    "formula keys unique and exactly match inputs; exact decimal, explicit scale and sum weights; no official prediction",
+    "Studio page-level protected components checked for completeness; component_id and props schema key must match deployed registry",
+    "secret and endpoint refs resolve only through controlled server registry; no credentials or arbitrary URL in input/output",
+    "all five remain blocked until concrete registry/domain readiness and actual authorization tests"
+  ]
+}

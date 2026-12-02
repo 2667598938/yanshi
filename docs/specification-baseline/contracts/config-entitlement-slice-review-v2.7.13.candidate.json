@@ -1,0 +1,3112 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "config_definitions": [
+    {
+      "key": "identity.registration.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "require_admission_grant": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "require_admission_grant"
+        ]
+      },
+      "validator_key_candidate": "identity.registration",
+      "typed_dependency_requirement": "协议及准入版本",
+      "protection": "注册确认不可关闭；F0",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "协议及准入版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "identity.challenge.limits",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ttl_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "resend_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_attempts": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "ttl_seconds",
+          "resend_seconds",
+          "max_attempts"
+        ]
+      },
+      "validator_key_candidate": "identity.challenge",
+      "typed_dependency_requirement": "认证政策、真实渠道",
+      "protection": "重发、TTL、次数与风控，数值未定",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "认证政策、真实渠道",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "identity.provider.availability",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider_version_id",
+          "enabled"
+        ]
+      },
+      "validator_key_candidate": "identity.provider",
+      "typed_dependency_requirement": "provider版本、就绪证据",
+      "protection": "禁止删除最后可信方式",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "provider版本、就绪证据",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "profile.onboarding.flow",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "template_version_id",
+          "enabled"
+        ]
+      },
+      "validator_key_candidate": "profile.onboarding",
+      "typed_dependency_requirement": "已发布引导模板",
+      "protection": "旧引导可恢复，显式采纳",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "已发布引导模板",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "profile.preference.defaults",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "default_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "definition_id",
+          "default_version_id"
+        ]
+      },
+      "validator_key_candidate": "profile.preferences",
+      "typed_dependency_requirement": "偏好definition版本",
+      "protection": "不覆盖本人显式值与隐私",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "偏好definition版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "catalog.release.selection",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "release_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "release_id"
+        ]
+      },
+      "validator_key_candidate": "catalog.release",
+      "typed_dependency_requirement": "来源及目录版本",
+      "protection": "个人采纳不自动重写",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "来源及目录版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "planning.schedule.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "buffer_ratio": {
+            "type": "string",
+            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+          },
+          "max_daily_budget_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "buffer_ratio",
+          "max_daily_budget_seconds"
+        ]
+      },
+      "validator_key_candidate": "planning.scheduler",
+      "typed_dependency_requirement": "排程政策、预算与时间规则",
+      "protection": "仅新草稿，原义务保留",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "排程政策、预算与时间规则",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "planning.template.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "template_version_ids"
+        ]
+      },
+      "validator_key_candidate": "planning.template",
+      "typed_dependency_requirement": "已发布模板版本",
+      "protection": "显式采纳，不改已有任务",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "已发布模板版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "focus.mode.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "pomodoro",
+              "countdown",
+              "countup",
+              "micro_start",
+              "mock",
+              "rest"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "policy_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "mode",
+          "enabled",
+          "policy_version_id"
+        ]
+      },
+      "validator_key_candidate": "focus.mode",
+      "typed_dependency_requirement": "专注政策版本",
+      "protection": "运行会话锁定",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "专注政策版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "focus.lease.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lease_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "heartbeat_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "lease_seconds",
+          "heartbeat_seconds"
+        ]
+      },
+      "validator_key_candidate": "focus.lease",
+      "typed_dependency_requirement": "租约政策版本",
+      "protection": "heartbeat<lease，真实并发验收",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "租约政策版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "focus.environment.catalog",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "collection_version_ids"
+        ]
+      },
+      "validator_key_candidate": "content.asset",
+      "typed_dependency_requirement": "授权素材集合",
+      "protection": "撤权即时门，基础音频保留",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "授权素材集合",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "focus.environment.mix",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_tracks": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "default_gain": {
+            "type": "string",
+            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+          }
+        },
+        "required": [
+          "max_tracks",
+          "default_gain"
+        ]
+      },
+      "validator_key_candidate": "profile.preference",
+      "typed_dependency_requirement": "声音及预设定义",
+      "protection": "用户自主播放，静音不改计时",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "声音及预设定义",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "current",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "review.schedule.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "policy_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "policy_version_id",
+          "enabled"
+        ]
+      },
+      "validator_key_candidate": "review.policy",
+      "typed_dependency_requirement": "复习策略版本",
+      "protection": "旧轮不重算",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "复习策略版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "exam.mode.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "strict_enabled": {
+            "type": "boolean"
+          },
+          "policy_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "strict_enabled",
+          "policy_version_id"
+        ]
+      },
+      "validator_key_candidate": "exam.policy",
+      "typed_dependency_requirement": "试卷、严格规则",
+      "protection": "截止和禁止本场AI不可改",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "试卷、严格规则",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "material.capacity.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_object_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "total_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_object_bytes",
+          "total_bytes"
+        ]
+      },
+      "validator_key_candidate": "material.capacity",
+      "typed_dependency_requirement": "基础容量、权益及对象硬上限",
+      "protection": "单文件<=总量；超额不删",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "基础容量、权益及对象硬上限",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "analytics.metric.selection",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "metric_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "metric_version_ids"
+        ]
+      },
+      "validator_key_candidate": "analytics.metric",
+      "typed_dependency_requirement": "指标定义/单位/投影证据",
+      "protection": "旧快照不变",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "指标定义/单位/投影证据",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "analytics.report.template",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "template_version_ids"
+        ]
+      },
+      "validator_key_candidate": "analytics.report",
+      "typed_dependency_requirement": "已发布报告模板",
+      "protection": "普通报告免费",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "已发布报告模板",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "ai.provider.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider_version_id",
+          "enabled"
+        ]
+      },
+      "validator_key_candidate": "ai.provider",
+      "typed_dependency_requirement": "已注册provider及能力证据",
+      "protection": "密钥引用；禁止任意URL",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "已注册provider及能力证据",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "ai.route.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "route_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "route_version_id"
+        ]
+      },
+      "validator_key_candidate": "ai.route",
+      "typed_dependency_requirement": "模型、route、meter版本",
+      "protection": "已接受run锁定，local_only不外发",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "模型、route、meter版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "ai.tool.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tool_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_calls": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_rows": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "tool_version_id",
+          "enabled",
+          "max_calls",
+          "max_rows"
+        ]
+      },
+      "validator_key_candidate": "ai.tool",
+      "typed_dependency_requirement": "工具版本、权限及DTO",
+      "protection": "不跳确认，预算待核",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "工具版本、权限及DTO",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "ai.prompt.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "prompt_version_id"
+        ]
+      },
+      "validator_key_candidate": "ai.prompt",
+      "typed_dependency_requirement": "提示词版本及安全门",
+      "protection": "不能覆盖硬安全",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "提示词版本及安全门",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "ai.runtime.budget",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_tool_calls": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_output_tokens": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "timeout_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_tool_calls",
+          "max_output_tokens",
+          "timeout_seconds"
+        ]
+      },
+      "validator_key_candidate": "ai.runtime",
+      "typed_dependency_requirement": "执行及成本政策",
+      "protection": "Owner独立计量，参数待核",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "执行及成本政策",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "ai.context.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_context_tokens": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "external_allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "max_context_tokens",
+          "external_allowed"
+        ]
+      },
+      "validator_key_candidate": "ai.context",
+      "typed_dependency_requirement": "同意记录、接收方、字段",
+      "protection": "全局允许不代表个人同意",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "同意记录、接收方、字段",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "social.room.capacity",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "member_limit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "online_limit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "media_limit": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        },
+        "required": [
+          "member_limit",
+          "online_limit",
+          "media_limit"
+        ]
+      },
+      "validator_key_candidate": "social.room",
+      "typed_dependency_requirement": "容量/权益政策",
+      "protection": "在线<=成员；超额不踢人",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "容量/权益政策",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "social.match.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "validator_key_candidate": "social.match",
+      "typed_dependency_requirement": "自愿及隐私政策",
+      "protection": "不恢复陌生私信",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "自愿及隐私政策",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "social.media.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "voice_enabled": {
+            "type": "boolean"
+          },
+          "video_enabled": {
+            "type": "boolean"
+          },
+          "screen_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "voice_enabled",
+          "video_enabled",
+          "screen_enabled"
+        ]
+      },
+      "validator_key_candidate": "social.media",
+      "typed_dependency_requirement": "独立发布门及能力证据",
+      "protection": "默认关闭，不强制监控",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "独立发布门及能力证据",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "social.presence.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "heartbeat_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "stale_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "heartbeat_seconds",
+          "stale_seconds"
+        ]
+      },
+      "validator_key_candidate": "social.presence",
+      "typed_dependency_requirement": "心跳、stale政策",
+      "protection": "隐藏非离线；状态区域必显",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "心跳、stale政策",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "incentive.challenge.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challenge_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "challenge_version_id"
+        ]
+      },
+      "validator_key_candidate": "incentive.challenge",
+      "typed_dependency_requirement": "挑战规则版本",
+      "protection": "自愿、规则锁定",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "挑战规则版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "incentive.reward.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reward_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reward_version_id",
+          "enabled"
+        ]
+      },
+      "validator_key_candidate": "incentive.reward",
+      "typed_dependency_requirement": "奖励版本及库存",
+      "protection": "不可兑现金、Token",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "奖励版本及库存",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "habit.template.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "template_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "template_version_ids"
+        ]
+      },
+      "validator_key_candidate": "habit.template",
+      "typed_dependency_requirement": "习惯模板版本",
+      "protection": "不造学习时长",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "习惯模板版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "commerce.tier.offer",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tier_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "tier_version_id",
+          "sku_version_ids"
+        ]
+      },
+      "validator_key_candidate": "commerce.offer",
+      "typed_dependency_requirement": "商品/等级/权益版本",
+      "protection": "未验不售；旧承诺保留",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "商品/等级/权益版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "commerce.tier.grant",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tier_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grant_policy_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "tier_version_id",
+          "grant_policy_id"
+        ]
+      },
+      "validator_key_candidate": "commerce.grant",
+      "typed_dependency_requirement": "发额slot及scope版本",
+      "protection": "基础本地专用，追加独立grant",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "发额slot及scope版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "commerce.meter.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "meter_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "meter_version_id"
+        ]
+      },
+      "validator_key_candidate": "commerce.meter",
+      "typed_dependency_requirement": "计量版本及费率",
+      "protection": "已接受报价不重计",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "计量版本及费率",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "commerce.payment.channel",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel_id",
+          "enabled"
+        ]
+      },
+      "validator_key_candidate": "commerce.payment",
+      "typed_dependency_requirement": "真实签约渠道",
+      "protection": "查单退款不受一般停用阻断",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "真实签约渠道",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "commerce.campaign.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaign_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "campaign_version_id"
+        ]
+      },
+      "validator_key_candidate": "commerce.campaign",
+      "typed_dependency_requirement": "活动、预算、受众版本",
+      "protection": "耗尽新报价，已接受规则保留",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "活动、预算、受众版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "content.assets.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "collection_version_ids"
+        ]
+      },
+      "validator_key_candidate": "content.assets",
+      "typed_dependency_requirement": "授权素材集合版本",
+      "protection": "撤权门即时生效",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "授权素材集合版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "content.editorial.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "editorial_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "editorial_version_ids"
+        ]
+      },
+      "validator_key_candidate": "content.editorial",
+      "typed_dependency_requirement": "来源及编辑版本",
+      "protection": "仅授权内容，非核心可关闭",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "来源及编辑版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "notification.delivery.policy",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "template_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "enabled",
+          "template_version_id"
+        ]
+      },
+      "validator_key_candidate": "notification.delivery",
+      "typed_dependency_requirement": "通知模板及渠道政策",
+      "protection": "勿扰/隐私，安全通知另审",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "通知模板及渠道政策",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "operations.studio.manifest",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "manifest_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "manifest_id"
+        ]
+      },
+      "validator_key_candidate": "operations.studio",
+      "typed_dependency_requirement": "已注册组件及manifest",
+      "protection": "保护轮播、在线状态、AI入口",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "已注册组件及manifest",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "operations.home.carousel",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "interval_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "autoplay": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "interval_seconds",
+          "autoplay"
+        ]
+      },
+      "validator_key_candidate": "operations.carousel",
+      "typed_dependency_requirement": "已授权校园素材",
+      "protection": "暂停、手动、减少动效；不删槽",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "已授权校园素材",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "operations.rollout.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rollout_ratio": {
+            "type": "string",
+            "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+          }
+        },
+        "required": [
+          "rollout_ratio"
+        ]
+      },
+      "validator_key_candidate": "operations.rollout",
+      "typed_dependency_requirement": "分群版本及稳定分流",
+      "protection": "灰度不是授权",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "分群版本及稳定分流",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "operations.job.retry_policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_attempts": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "retry_delay_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_attempts",
+          "retry_delay_seconds"
+        ]
+      },
+      "validator_key_candidate": "operations.jobs",
+      "typed_dependency_requirement": "作业类型及副作用政策",
+      "protection": "unknown先核对",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "作业类型及副作用政策",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "operations.audit.retention",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "retention_days": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "retention_days"
+        ]
+      },
+      "validator_key_candidate": "operations.retention",
+      "typed_dependency_requirement": "留存、法律及财务证据",
+      "protection": "未核不执行删除",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "留存、法律及财务证据",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "key": "attachment.scan.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_object_bytes": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "scan_version": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "max_object_bytes",
+          "scan_version"
+        ]
+      },
+      "validator_key_candidate": "attachment.scan",
+      "typed_dependency_requirement": "扫描版本及容量政策",
+      "protection": "安全扫描不能关闭",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "扫描版本及容量政策",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "slice": "later",
+        "status": "blocked-until-domain-validation",
+        "required_evidence": [
+          "real registered validator implementation",
+          "typed dependencies and active environment",
+          "exact scope/rights and paid floor",
+          "actual release/rollback/generation acceptance"
+        ],
+        "numeric_defaults": "not-approved",
+        "test_state": "not_run"
+      }
+    }
+  ],
+  "entitlement_groups": [
+    {
+      "id": "E01",
+      "key": "ai_monthly_grant",
+      "merge_candidate": "不参加普通权益merge；稳定cycle slot发额；本地scope基础会员专用",
+      "expiry_and_recovery": "月额按合同到期、未使用按账本；购买桶独立；追加独立grant",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "不参加普通权益merge；稳定cycle slot发额；本地scope基础会员专用",
+        "transition": "月额按合同到期、未使用按账本；购买桶独立；追加独立grant",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E02",
+      "key": "ai_model_access",
+      "merge_candidate": "合法model版本集合；实时可用性与价格另核",
+      "expiry_and_recovery": "到期撤增强资格；已接受run按锁定规则处理，安全撤权优先",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "合法model版本集合；实时可用性与价格另核",
+        "transition": "到期撤增强资格；已接受run按锁定规则处理，安全撤权优先",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E03",
+      "key": "ai_execution_budget",
+      "merge_candidate": "上下文/附件/并发逐项max候选，受硬上限",
+      "expiry_and_recovery": "新run检查；运行中不静默降级或额外收费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "上下文/附件/并发逐项max候选，受硬上限",
+        "transition": "新run检查；运行中不静默降级或额外收费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E04",
+      "key": "theme_packs",
+      "merge_candidate": "授权素材集合",
+      "expiry_and_recovery": "降默认主题，保留原选择供恢复；基础主题与无障碍保留",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "授权素材集合",
+        "transition": "降默认主题，保留原选择供恢复；基础主题与无障碍保留",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E05",
+      "key": "focus_environment",
+      "merge_candidate": "素材集合+预设上限max候选",
+      "expiry_and_recovery": "停止新增高级预设，保留配置；基础背景/声音及计时免费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "素材集合+预设上限max候选",
+        "transition": "停止新增高级预设，保留配置；基础背景/声音及计时免费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E06",
+      "key": "study_templates",
+      "merge_candidate": "模板集合+预设上限max",
+      "expiry_and_recovery": "已采纳任务保留；新增高级模板受资格约束",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "模板集合+预设上限max",
+        "transition": "已采纳任务保留；新增高级模板受资格约束",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E07",
+      "key": "advanced_planning",
+      "merge_candidate": "布尔增强资格",
+      "expiry_and_recovery": "已确认计划保留；普通排程免费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "布尔增强资格",
+        "transition": "已确认计划保留；普通排程免费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E08",
+      "key": "advanced_analytics",
+      "merge_candidate": "布尔增强资格",
+      "expiry_and_recovery": "保留核心统计及数据；定制看板降基础、配置不删除",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "布尔增强资格",
+        "transition": "保留核心统计及数据；定制看板降基础、配置不删除",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E09",
+      "key": "report_design",
+      "merge_candidate": "模板集合+定时增强资格",
+      "expiry_and_recovery": "未来高级自动报告暂停，历史/本人导出保留",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "模板集合+定时增强资格",
+        "transition": "未来高级自动报告暂停，历史/本人导出保留",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E10",
+      "key": "material_capacity",
+      "merge_candidate": "同单位容量max候选；实际使用+预约原子校验",
+      "expiry_and_recovery": "超额限新增，允许读/删/导出；恢复后重算实际占用",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "同单位容量max候选；实际使用+预约原子校验",
+        "transition": "超额限新增，允许读/删/导出；恢复后重算实际占用",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E11",
+      "key": "review_enhancements",
+      "merge_candidate": "布尔增强资格",
+      "expiry_and_recovery": "不停基础复习，历史保留",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "布尔增强资格",
+        "transition": "不停基础复习，历史保留",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E12",
+      "key": "exam_enhancements",
+      "merge_candidate": "模板集合+布尔",
+      "expiry_and_recovery": "已提交尝试保留；普通模考录分复刷免费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "模板集合+布尔",
+        "transition": "已提交尝试保留；普通模考录分复刷免费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E13",
+      "key": "cloze_enhancements",
+      "merge_candidate": "布尔+模板集合",
+      "expiry_and_recovery": "已导入卡保留、基础复习免费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "布尔+模板集合",
+        "transition": "已导入卡保留、基础复习免费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E14",
+      "key": "room_enhancements",
+      "merge_candidate": "房主容量max候选+主题集合",
+      "expiry_and_recovery": "超限停新增，不踢成员；在线状态始终展示",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "房主容量max候选+主题集合",
+        "transition": "超限停新增，不踢成员；在线状态始终展示",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E15",
+      "key": "media_capacity",
+      "merge_candidate": "独立硬门及媒体容量max候选",
+      "expiry_and_recovery": "未验不售；到期新连接受限，已存在连接的安全收尾待核",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "独立硬门及媒体容量max候选",
+        "transition": "未验不售；到期新连接受限，已存在连接的安全收尾待核",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E16",
+      "key": "profile_presets",
+      "merge_candidate": "分维度max候选",
+      "expiry_and_recovery": "不删除历史与备选；单当前档案不变",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "分维度max候选",
+        "transition": "不删除历史与备选；单当前档案不变",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E17",
+      "key": "support_priority",
+      "merge_candidate": "普通服务队列布尔资格",
+      "expiry_and_recovery": "不影响安全、恢复、数据权利及申诉；风险优先",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "普通服务队列布尔资格",
+        "transition": "不影响安全、恢复、数据权利及申诉；风险优先",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "E18",
+      "key": "membership_decoration",
+      "merge_candidate": "授权装饰集合",
+      "expiry_and_recovery": "到期不展示高级装饰，用户始终能隐藏徽章",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "授权装饰集合",
+        "transition": "到期不展示高级装饰，用户始终能隐藏徽章",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "v2_7_13_review": {
+        "status": "candidate-not-for-sale",
+        "proof": "current account effective grant, immutable paid terms, key-specific merge, unknown not zero, no deletion on downgrade, real quota/usage/cost and readiness",
+        "test_state": "not_run"
+      }
+    }
+  ],
+  "status": "proposed-disabled; no price/quota/capacity/default approval"
+}

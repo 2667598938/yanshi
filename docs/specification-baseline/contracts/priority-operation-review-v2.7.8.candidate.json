@@ -1,0 +1,415 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "entries": [
+    {
+      "operation_id": "ai.owner.conversation.create",
+      "model_tables_candidates": [
+        "ai_conversations",
+        "ai_branches",
+        "principals"
+      ],
+      "revision_guard": "F0 Owner MFA/delegation, composite branch lineage",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "ai.owner.messages.list",
+      "model_tables_candidates": [
+        "ai_branches",
+        "ai_messages",
+        "ai_conversations",
+        "principals"
+      ],
+      "revision_guard": "Owner projection allowlist/redaction and message blocks",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "ai.owner.context.authorize",
+      "model_tables_candidates": [
+        "ai_context_grants",
+        "ai_conversations",
+        "principals",
+        "role_grants",
+        "ai_consent_records"
+      ],
+      "revision_guard": "M05: separate purpose-scoped egress consent and current receiver version; no private user records or secrets; not enabled.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "ai.conversations.list",
+      "model_tables_candidates": [
+        "ai_conversations",
+        "ai_branches",
+        "principals"
+      ],
+      "revision_guard": "stable cursor, same principal/audience",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "ai.memory.save",
+      "model_tables_candidates": [
+        "ai_memory_items",
+        "principals",
+        "ai_consent_records"
+      ],
+      "revision_guard": "M05: explicit memory-save consent and source proof; no external transfer implied.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.start",
+      "model_tables_candidates": [
+        "tasks",
+        "task_events",
+        "plan_obligations"
+      ],
+      "revision_guard": "SM10 transition and focus independence",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.pause",
+      "model_tables_candidates": [
+        "tasks",
+        "task_events",
+        "plan_obligations"
+      ],
+      "revision_guard": "SM10 transition and focus independence",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.archive",
+      "model_tables_candidates": [
+        "tasks",
+        "task_events",
+        "plan_obligations"
+      ],
+      "revision_guard": "terminal-only candidate archive policy, user confirmation",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.split.preview",
+      "model_tables_candidates": [
+        "tasks",
+        "plan_obligations",
+        "obligation_parts",
+        "planning_drafts",
+        "task_split_records"
+      ],
+      "revision_guard": "M01: immutable source obligation; valid leaf tree; evidence exclusive; no estimate-minute weighting; preview cannot create formal task.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.task.split.apply",
+      "model_tables_candidates": [
+        "planning_drafts",
+        "tasks",
+        "task_events",
+        "plan_obligations",
+        "obligation_parts",
+        "task_split_records"
+      ],
+      "revision_guard": "M01: immutable source obligation; valid leaf tree; evidence exclusive; no estimate-minute weighting; preview cannot create formal task.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "planning.series.create",
+      "model_tables_candidates": [
+        "recurring_series",
+        "series_versions",
+        "series_occurrences",
+        "study_profiles"
+      ],
+      "revision_guard": "M02: date-only first candidate, stable original local key, finite rolling materialization; DST timed recurrence not offered.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "focus.fact.revise",
+      "model_tables_candidates": [
+        "focus_sessions",
+        "focus_fact_versions",
+        "focus_accepted_intervals",
+        "focus_candidates",
+        "focus_conflicts",
+        "award_eligibilities"
+      ],
+      "revision_guard": "M03: server locks session/current fact, stores pending candidate; previous accepted fact remains effective until independent adjudication.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "focus.fact.delete",
+      "model_tables_candidates": [
+        "focus_sessions",
+        "focus_fact_versions",
+        "focus_accepted_intervals",
+        "deletion_tombstones",
+        "award_eligibilities"
+      ],
+      "revision_guard": "M03/TX16: authorization and tombstone precede closing accepted intervals; no deletion of legitimate financial evidence.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "review.cycle.pause",
+      "model_tables_candidates": [
+        "review_targets",
+        "review_cycles",
+        "review_occurrences",
+        "review_schedule_events",
+        "review_settlements"
+      ],
+      "revision_guard": "TX05 unique settlement race, current cycle",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "review.cycle.resume",
+      "model_tables_candidates": [
+        "review_targets",
+        "review_cycles",
+        "review_occurrences",
+        "review_schedule_events",
+        "review_settlements"
+      ],
+      "revision_guard": "explicit keep original due or approved preview; no phantom rounds",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "review.history.list",
+      "model_tables_candidates": [
+        "review_targets",
+        "review_cycles",
+        "review_occurrences",
+        "review_attempts",
+        "review_settlements"
+      ],
+      "revision_guard": "stable cursor and evidence redaction",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "review.plan.preview",
+      "model_tables_candidates": [
+        "review_targets",
+        "review_cycles",
+        "review_occurrences",
+        "review_attempts",
+        "planning_drafts",
+        "tasks",
+        "study_profiles"
+      ],
+      "revision_guard": "requires separate typed adoption; preview cannot advance cycle or create task",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "exam.writer.takeover",
+      "model_tables_candidates": [
+        "exam_attempts",
+        "exam_answer_versions",
+        "exam_submissions",
+        "devices",
+        "principals"
+      ],
+      "revision_guard": "F0 confirmation/deadline race",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "exam.answer.candidate.submit",
+      "model_tables_candidates": [
+        "exam_attempts",
+        "exam_answer_versions",
+        "exam_submissions",
+        "paper_items",
+        "devices",
+        "exam_answer_candidates"
+      ],
+      "revision_guard": "M04: candidate-only persistence, current account/device/fixed item; never writes exam_answer_versions or submission_answers; retention still blocked.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "exam.answer.candidate.resolve",
+      "model_tables_candidates": [
+        "exam_attempts",
+        "exam_submissions",
+        "exam_score_versions",
+        "exam_answer_candidates"
+      ],
+      "revision_guard": "M04: candidate-only persistence, current account/device/fixed item; never writes exam_answer_versions or submission_answers; retention still blocked.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "exam.score.suggest",
+      "model_tables_candidates": [
+        "exam_attempts",
+        "exam_submissions",
+        "exam_score_versions",
+        "ai_runs",
+        "ai_proposals",
+        "ai_proposal_versions",
+        "ai_proposal_items"
+      ],
+      "revision_guard": "M06: completed authorized purpose-bound existing run; matching attempt/submission/rubric; draft only, no new charge or strict scoring.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "material.selection.get",
+      "model_tables_candidates": [
+        "material_versions",
+        "material_annotations",
+        "share_grants",
+        "ai_context_grants",
+        "material_extraction_versions"
+      ],
+      "revision_guard": "M07: fixed material/extraction version, codepoint offset and rectangle bounds; current grant; no implicit OCR or URL fetch.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "material.bookmark.create",
+      "model_tables_candidates": [
+        "material_versions",
+        "material_annotations",
+        "share_grants",
+        "material_extraction_versions"
+      ],
+      "revision_guard": "M07: fixed material/extraction version, codepoint offset and rectangle bounds; current grant; no implicit OCR or URL fetch.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "sync.snapshot.get",
+      "model_tables_candidates": [
+        "data_requests",
+        "export_artifacts",
+        "download_grants",
+        "sync_stream_heads",
+        "sync_devices",
+        "principals",
+        "sync_snapshot_bindings"
+      ],
+      "revision_guard": "M08: consistent committed watermark and scope binding; GET never issues download grants. Separate authorized download command pending.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "social.friend.remove",
+      "model_tables_candidates": [
+        "friendships",
+        "share_grants",
+        "principals"
+      ],
+      "revision_guard": "M09: current relationship/room membership grant provenance; authority revoked synchronously, cleanup async; personal timer and history preserved.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "social.room.dissolve",
+      "model_tables_candidates": [
+        "rooms",
+        "room_memberships",
+        "room_positions",
+        "room_seat_leases",
+        "room_invites",
+        "room_join_requests",
+        "media_grants",
+        "share_grants",
+        "principals"
+      ],
+      "revision_guard": "M09: current relationship/room membership grant provenance; authority revoked synchronously, cleanup async; personal timer and history preserved.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "incentive.challenge.withdraw",
+      "model_tables_candidates": [
+        "challenge_participants",
+        "award_eligibilities",
+        "principals"
+      ],
+      "revision_guard": "earned vs unearned reward decision; privacy suppression",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "commerce.subscription.renew_quote",
+      "model_tables_candidates": [
+        "subscriptions",
+        "subscription_terms",
+        "order_quotes",
+        "sku_versions",
+        "tier_versions",
+        "purchase_orders"
+      ],
+      "revision_guard": "M10: quote purpose, subscription/term versions, proposed adjacent bounds and anchor locked; no grant/charge before verified payment.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "commerce.subscription.cancel_renewal",
+      "model_tables_candidates": [
+        "subscriptions",
+        "subscription_terms"
+      ],
+      "revision_guard": "M11: manual mode has no provider mandate. Return no_mandate only, no false cancellation; auto renewal remains disabled.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "operations.release.diff",
+      "model_tables_candidates": [
+        "release_bundles",
+        "release_items",
+        "release_readiness",
+        "config_versions",
+        "config_definitions",
+        "role_grants",
+        "release_domain_dependencies"
+      ],
+      "revision_guard": "M13: typed immutable domain dependencies, safe redacted diff, registered validator and evidence; no arbitrary domain value or secret.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "operations.work_items.list",
+      "model_tables_candidates": [
+        "work_items",
+        "role_grants",
+        "principals"
+      ],
+      "revision_guard": "current delegation scope, minimal private fields",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    },
+    {
+      "operation_id": "profile.preference.reset",
+      "model_tables_candidates": [
+        "preference_definitions",
+        "preference_values",
+        "principals",
+        "study_profiles",
+        "devices"
+      ],
+      "revision_guard": "M12: all target definition IDs unique semantically; absent vs existing CAS, inherited marker survives offline replay; scope authorization and batch atomic.",
+      "candidate_state": "not-approved-not-implemented",
+      "test_state": "not_run"
+    }
+  ],
+  "additional_gap": {
+    "review.plan.adopt": "separate proposed command; preview hash/current occurrence revisions/unique valid task per occurrence, ordinary deterministic; not added to 32 routes"
+  }
+}

@@ -192,3 +192,26 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 - [105 原子追踪](spec/105-f3-atomic-trace.md) · [106 模型缺口](spec/106-f3-f2-model-gaps.md) · [107 Schema回归](spec/107-f3-schema-regression.md)
 - [108 事件合同](spec/108-f3-event-consumer-refinement.md) · [109 工具及配置](spec/109-f3-tool-config-closure.md)
 下一轮v2.7.8继续F3深化，单独批准后才能推送；F3尚未冻结。
+
+
+## F3 v2.7.8-v2.7.15 and F4-01-F4-04 reviewed increments
+
+- Approved original research files are preserved byte-for-byte. See [path mapping and SHA-256 evidence](review-archives/path-map-F4-04.json).
+- The 11 engineering blocker classes, 32 unmerged interface candidates and 62 disabled AI tool candidates remain; synthetic prototype evidence is not production acceptance.
+- [Integrated offline prototype](prototype/f4-04-linked-preview.html) and [F5 handoff](spec/186-f4-04-f5-handoff.md). F5 and business implementation are outside this import.
+- Original READMEs and manifests are archived by version; F4-02 browser evidence is separately archived at [F4-02 validation](review-archives/F4-02/contracts/browser-validation.results.json). F4-03 retains [its original validation path](contracts/browser-validation.results.json).
+
+| Review | Original README | Original manifest |
+|---|---|---|
+| v2.7.8 | [README](review-archives/v2.7.8/README.md) | [manifest](review-archives/v2.7.8/manifest.json) |
+| v2.7.9 | [README](review-archives/v2.7.9/README.md) | [manifest](review-archives/v2.7.9/manifest.json) |
+| v2.7.10 | [README](review-archives/v2.7.10/README.md) | [manifest](review-archives/v2.7.10/manifest.json) |
+| v2.7.11 | [README](review-archives/v2.7.11/README.md) | [manifest](review-archives/v2.7.11/manifest.json) |
+| v2.7.12 | [README](review-archives/v2.7.12/README.md) | [manifest](review-archives/v2.7.12/manifest.json) |
+| v2.7.13 | [README](review-archives/v2.7.13/README.md) | [manifest](review-archives/v2.7.13/manifest.json) |
+| v2.7.14 | [README](review-archives/v2.7.14/README.md) | [manifest](review-archives/v2.7.14/manifest.json) |
+| v2.7.15 | [README](review-archives/v2.7.15/README.md) | [manifest](review-archives/v2.7.15/manifest.json) |
+| F4-01 | [README](review-archives/F4-01/README.md) | [manifest](review-archives/F4-01/manifest.json) |
+| F4-02 | [README](review-archives/F4-02/README.md) | [manifest](review-archives/F4-02/manifest.json) |
+| F4-03 | [README](review-archives/F4-03/README.md) | [manifest](review-archives/F4-03/manifest.json) |
+| F4-04 | [README](review-archives/F4-04/README.md) | [manifest](review-archives/F4-04/manifest.json) |

@@ -1,0 +1,1015 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "operations": [
+    {
+      "operation_id": "ai.owner.conversation.create",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "F0",
+      "required_guard": "Owner主体与MFA；初始branch同conversation；不得建立普通账号钱包",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/owner/ai/conversations",
+      "authority_candidate": "ai_conversations",
+      "object_permission": "Owner principal/current delegated scope",
+      "lock_contract": "L05",
+      "negative_case": "初始branch同主体；无用户钱包",
+      "source_f2_tables": [
+        "ai_conversations",
+        "ai_branches",
+        "principals"
+      ],
+      "request_root_fields": [
+        "title"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "ai.owner.messages.list",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M05",
+      "required_guard": "Owner上下文和消息块最小投影；每次读取当前委派权限",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "GET",
+      "path": "/owner/ai/branches/{branch_id}/messages",
+      "authority_candidate": "ai_messages / ai_branches",
+      "object_permission": "Owner branch and current role",
+      "lock_contract": "read",
+      "negative_case": "消息块最小投影、撤权后禁止旧页",
+      "source_f2_tables": [
+        "ai_branches",
+        "ai_messages",
+        "ai_conversations",
+        "principals"
+      ],
+      "request_root_fields": [],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "ai.owner.context.authorize",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M05",
+      "required_guard": "授权用途与外发同意分离；接收方、scope hash与epoch",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/owner/ai/context-grants",
+      "authority_candidate": "ai_context_grants / ai_consent_records",
+      "object_permission": "Owner scope and explicit egress consent",
+      "lock_contract": "L05",
+      "negative_case": "拒绝用户私人字段、接收方不匹配",
+      "source_f2_tables": [
+        "ai_context_grants",
+        "ai_conversations",
+        "principals",
+        "role_grants",
+        "ai_consent_records"
+      ],
+      "request_root_fields": [
+        "conversation_id",
+        "refs",
+        "external_allowed",
+        "purpose",
+        "egress_consent_ref",
+        "receiver_version_id"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "ai.conversations.list",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "本人分支metadata，不返回正文或密钥；分页授权",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "GET",
+      "path": "/ai/conversations",
+      "authority_candidate": "ai_conversations",
+      "object_permission": "current user principal",
+      "lock_contract": "read",
+      "negative_case": "cursor不可跨主体复用",
+      "source_f2_tables": [
+        "ai_conversations",
+        "ai_branches",
+        "principals"
+      ],
+      "request_root_fields": [],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "ai.memory.save",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M05",
+      "required_guard": "独立记忆保存同意，不自动外发；撤销与删除",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/ai/memory",
+      "authority_candidate": "ai_memory_items / ai_consent_records",
+      "object_permission": "memory_save consent, not egress",
+      "lock_contract": "L05",
+      "negative_case": "保存同意不能代替外发授权",
+      "source_f2_tables": [
+        "ai_memory_items",
+        "principals",
+        "ai_consent_records"
+      ],
+      "request_root_fields": [
+        "body",
+        "consent_version",
+        "consent_ref"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "planning.task.start",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "CAS todo→in_progress，不启动专注；已拆分父任务拒绝",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/tasks/{task_id}/start",
+      "authority_candidate": "tasks.revision",
+      "object_permission": "account/profile/task",
+      "lock_contract": "L01",
+      "negative_case": "拆分父任务拒绝；不启动专注",
+      "source_f2_tables": [
+        "tasks",
+        "task_events",
+        "plan_obligations"
+      ],
+      "request_root_fields": [
+        "expected_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "planning.task.pause",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "CAS in_progress→paused，不暂停独立专注",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/tasks/{task_id}/pause",
+      "authority_candidate": "tasks.revision",
+      "object_permission": "account/profile/task",
+      "lock_contract": "L01",
+      "negative_case": "不暂停独立专注",
+      "source_f2_tables": [
+        "tasks",
+        "task_events",
+        "plan_obligations"
+      ],
+      "request_root_fields": [
+        "expected_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "planning.task.archive",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M01",
+      "required_guard": "归档独立属性；活动任务归档及拆分父任务边界待核",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/tasks/{task_id}/archive",
+      "authority_candidate": "tasks.revision",
+      "object_permission": "account/profile/task",
+      "lock_contract": "L01",
+      "negative_case": "archive不等于取消原承诺",
+      "source_f2_tables": [
+        "tasks",
+        "task_events",
+        "plan_obligations"
+      ],
+      "request_root_fields": [
+        "expected_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "planning.task.split.preview",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M01",
+      "required_guard": "稳定承诺叶、原revision、原有证据、hash；不创建正式叶",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/tasks/{task_id}/split-previews",
+      "authority_candidate": "tasks.revision",
+      "object_permission": "source task and effective leaves",
+      "lock_contract": "L01",
+      "negative_case": "仅保存草稿，不退役叶",
+      "source_f2_tables": [
+        "tasks",
+        "plan_obligations",
+        "obligation_parts",
+        "planning_drafts",
+        "task_split_records"
+      ],
+      "request_root_fields": [
+        "expected_revision",
+        "parts"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "planning.task.split.apply",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M01",
+      "required_guard": "锁草稿/源任务/有效叶；新增拆分记录和叶；同draft唯一",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/planning/split-previews/{draft_id}/apply",
+      "authority_candidate": "planning_drafts.revision + bound source revision",
+      "object_permission": "draft, task and effective obligations",
+      "lock_contract": "L01",
+      "negative_case": "旧hash/CAS拒绝；同draft一次",
+      "source_f2_tables": [
+        "planning_drafts",
+        "tasks",
+        "task_events",
+        "plan_obligations",
+        "obligation_parts",
+        "task_split_records"
+      ],
+      "request_root_fields": [
+        "hash",
+        "expected_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "planning.series.create",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M02",
+      "required_guard": "稳定原发生键、日期型子集及有界物化；时间型DST未定",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/planning/series",
+      "authority_candidate": "recurring_series / series_versions",
+      "object_permission": "profile ownership",
+      "lock_contract": "L02",
+      "negative_case": "日期型原发生键；时间型阻断",
+      "source_f2_tables": [
+        "recurring_series",
+        "series_versions",
+        "series_occurrences",
+        "study_profiles"
+      ],
+      "request_root_fields": [
+        "profile_id",
+        "title",
+        "timezone",
+        "recurrence",
+        "effective_from",
+        "task_template"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "focus.fact.revise",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M03",
+      "required_guard": "独立候选保留旧事实；裁决后关闭旧区间；竞争资格独立",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/focus/sessions/{session_id}/revise",
+      "authority_candidate": "focus_sessions.revision + focus_fact_versions.fact_version",
+      "object_permission": "session/current fact ownership",
+      "lock_contract": "L03",
+      "negative_case": "只建候选，旧事实保持",
+      "source_f2_tables": [
+        "focus_sessions",
+        "focus_fact_versions",
+        "focus_accepted_intervals",
+        "focus_candidates",
+        "focus_conflicts",
+        "award_eligibilities"
+      ],
+      "request_root_fields": [
+        "expected_revision",
+        "intervals",
+        "reason",
+        "expected_fact_version"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "focus.fact.delete",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M03",
+      "required_guard": "授权与墓碑先生效；真实void事件后重算，不改其他事实",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/focus/sessions/{session_id}/delete",
+      "authority_candidate": "focus_sessions.revision + focus_fact_versions.fact_version",
+      "object_permission": "current subject and confirmation",
+      "lock_contract": "L03/L16",
+      "negative_case": "先撤权墓碑；不重复冲正",
+      "source_f2_tables": [
+        "focus_sessions",
+        "focus_fact_versions",
+        "focus_accepted_intervals",
+        "deletion_tombstones",
+        "award_eligibilities"
+      ],
+      "request_root_fields": [
+        "expected_revision",
+        "confirmation",
+        "expected_fact_version"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "review.cycle.pause",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "当前周期CAS；提醒按轮次取消；不删除原due",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/review/cycles/{cycle_id}/pause",
+      "authority_candidate": "review_cycles.revision",
+      "object_permission": "target/cycle ownership",
+      "lock_contract": "TX05",
+      "negative_case": "不删除原due/轮次",
+      "source_f2_tables": [
+        "review_targets",
+        "review_cycles",
+        "review_occurrences",
+        "review_schedule_events",
+        "review_settlements"
+      ],
+      "request_root_fields": [
+        "expected_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "review.cycle.resume",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "重验cycle state和原due；提醒重算不产生重复轮次",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/review/cycles/{cycle_id}/resume",
+      "authority_candidate": "review_cycles.revision",
+      "object_permission": "target/cycle ownership",
+      "lock_contract": "TX05",
+      "negative_case": "不自动增加正式轮次",
+      "source_f2_tables": [
+        "review_targets",
+        "review_cycles",
+        "review_occurrences",
+        "review_schedule_events",
+        "review_settlements"
+      ],
+      "request_root_fields": [
+        "expected_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "review.history.list",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "正式轮次/自由练习/候选证据区分，当前权限",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "GET",
+      "path": "/review/targets/{target_id}/history",
+      "authority_candidate": "review_attempts / review_settlements",
+      "object_permission": "target and current owner",
+      "lock_contract": "read",
+      "negative_case": "候选、自由练习、正式证据分开",
+      "source_f2_tables": [
+        "review_targets",
+        "review_cycles",
+        "review_occurrences",
+        "review_attempts",
+        "review_settlements"
+      ],
+      "request_root_fields": [],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "review.plan.preview",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "review-adopt-gap",
+      "required_guard": "纯预览不推进轮次；需专用adopt校验轮次与计划版本",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/review/plan-previews",
+      "authority_candidate": "planning_drafts / review_occurrences",
+      "object_permission": "profile and selected targets",
+      "lock_contract": "L17",
+      "negative_case": "缺独立adopt，不可用任意plan apply代替",
+      "source_f2_tables": [
+        "review_targets",
+        "review_cycles",
+        "review_occurrences",
+        "review_attempts",
+        "planning_drafts",
+        "tasks",
+        "study_profiles"
+      ],
+      "request_root_fields": [
+        "profile_id",
+        "budget_seconds",
+        "filters"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "exam.writer.takeover",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M04",
+      "required_guard": "当前attempt CAS、设备授权与单调epoch；不改变deadline",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/exam-attempts/{attempt_id}/writer-takeover",
+      "authority_candidate": "exam_attempts.revision + write_epoch",
+      "object_permission": "device/session/attempt",
+      "lock_contract": "L04",
+      "negative_case": "不改变deadline，旧epoch拒绝",
+      "source_f2_tables": [
+        "exam_attempts",
+        "exam_answer_versions",
+        "exam_submissions",
+        "devices",
+        "principals"
+      ],
+      "request_root_fields": [
+        "device_id",
+        "expected_revision",
+        "confirmation"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "exam.answer.candidate.submit",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M04",
+      "required_guard": "独立候选实体与同卷归属；唯一client_op；不写正式答案",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/exam-attempts/{attempt_id}/answer-candidates",
+      "authority_candidate": "exam_answer_candidates",
+      "object_permission": "device and fixed paper item",
+      "lock_contract": "L04",
+      "negative_case": "申报epoch不是主写权；唯一op",
+      "source_f2_tables": [
+        "exam_attempts",
+        "exam_answer_versions",
+        "exam_submissions",
+        "paper_items",
+        "devices",
+        "exam_answer_candidates"
+      ],
+      "request_root_fields": [
+        "item_id",
+        "client_key",
+        "device_id",
+        "claimed_writer_epoch",
+        "observed_at",
+        "response",
+        "evidence",
+        "related_answer_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "exam.answer.candidate.resolve",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M04",
+      "required_guard": "只拒绝或保留非严格证据；不覆封存、不改严格成绩",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/exam-answer-candidates/{candidate_id}/resolve",
+      "authority_candidate": "exam_answer_candidates.revision",
+      "object_permission": "candidate/attempt current owner",
+      "lock_contract": "L04",
+      "negative_case": "不写封存答案或strict score",
+      "source_f2_tables": [
+        "exam_attempts",
+        "exam_submissions",
+        "exam_score_versions",
+        "exam_answer_candidates"
+      ],
+      "request_root_fields": [
+        "expected_revision",
+        "decision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "exam.score.suggest",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M06,M05",
+      "required_guard": "固定提交/评分规则、允许目的且真实已交付run；只草稿",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/exam-attempts/{attempt_id}/score-suggestions",
+      "authority_candidate": "exam_attempts.revision + run purpose_hash",
+      "object_permission": "submission, rubric, delivered run",
+      "lock_contract": "L07",
+      "negative_case": "只草稿、禁止本场答疑",
+      "source_f2_tables": [
+        "exam_attempts",
+        "exam_submissions",
+        "exam_score_versions",
+        "ai_runs",
+        "ai_proposals",
+        "ai_proposal_versions",
+        "ai_proposal_items"
+      ],
+      "request_root_fields": [
+        "confirmed_run_id",
+        "source_refs",
+        "submission_id",
+        "rubric_version_ref",
+        "expected_attempt_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "material.selection.get",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M07,M05",
+      "required_guard": "定位版本与提取版本；读取不等于外发；无文本unknown",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/material-versions/{version_id}/selection",
+      "authority_candidate": "material_versions / material_extraction_versions",
+      "object_permission": "current material and extraction authorization",
+      "lock_contract": "read",
+      "negative_case": "无文本unknown；读取不自动外发",
+      "source_f2_tables": [
+        "material_versions",
+        "material_annotations",
+        "share_grants",
+        "ai_context_grants",
+        "material_extraction_versions"
+      ],
+      "request_root_fields": [
+        "locator",
+        "context_grant_id"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "material.bookmark.create",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M07",
+      "required_guard": "本人注释，引用固定版本及现有授权；不修改原文",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/material-versions/{version_id}/bookmarks",
+      "authority_candidate": "material_annotations",
+      "object_permission": "annotation owner + source authorization",
+      "lock_contract": "TX17",
+      "negative_case": "不可改原资料；locator固定版本",
+      "source_f2_tables": [
+        "material_versions",
+        "material_annotations",
+        "share_grants",
+        "material_extraction_versions"
+      ],
+      "request_root_fields": [
+        "locator"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "sync.snapshot.get",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M08",
+      "required_guard": "当前设备/流/epoch/水位；GET不发新下载授权",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "GET",
+      "path": "/sync/snapshots/{snapshot_id}",
+      "authority_candidate": "sync_snapshot_bindings / export_artifacts",
+      "object_permission": "device/account/stream/epoch",
+      "lock_contract": "read",
+      "negative_case": "GET不签发新下载grant",
+      "source_f2_tables": [
+        "data_requests",
+        "export_artifacts",
+        "download_grants",
+        "sync_stream_heads",
+        "sync_devices",
+        "principals",
+        "sync_snapshot_bindings"
+      ],
+      "request_root_fields": [],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "social.friend.remove",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M09",
+      "required_guard": "关系及依赖授权同权威事务；独立授权另核",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/friends/{friendship_id}/remove",
+      "authority_candidate": "friendships.revision",
+      "object_permission": "either authorized participant",
+      "lock_contract": "L12",
+      "negative_case": "独立分享不无条件撤销；拉黑优先",
+      "source_f2_tables": [
+        "friendships",
+        "share_grants",
+        "principals"
+      ],
+      "request_root_fields": [
+        "expected_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "social.room.dissolve",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M09",
+      "required_guard": "房间终态同步拒新权限，幂等清理；不停止私人计时",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/rooms/{room_id}/dissolve",
+      "authority_candidate": "rooms.revision",
+      "object_permission": "room owner and confirmation",
+      "lock_contract": "L12",
+      "negative_case": "终态后立即拒新加入，不停止个人计时",
+      "source_f2_tables": [
+        "rooms",
+        "room_memberships",
+        "room_positions",
+        "room_seat_leases",
+        "room_invites",
+        "room_join_requests",
+        "media_grants",
+        "share_grants",
+        "principals"
+      ],
+      "request_root_fields": [
+        "expected_revision",
+        "confirmation_hash"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "incentive.challenge.withdraw",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "none",
+      "required_guard": "当前资格CAS，规则版本及自愿退出；不盲冲正",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/challenges/{version_id}/withdraw",
+      "authority_candidate": "challenge_participants.revision",
+      "object_permission": "current participant and challenge version",
+      "lock_contract": "TX14",
+      "negative_case": "不盲冲正其他奖励",
+      "source_f2_tables": [
+        "challenge_participants",
+        "award_eligibilities",
+        "principals"
+      ],
+      "request_root_fields": [
+        "expected_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "commerce.subscription.renew_quote",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M10",
+      "required_guard": "锁原合同与锚点；报价非发额；真实付款后唯一履约",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/subscriptions/{subscription_id}/renew-quote",
+      "authority_candidate": "subscriptions.revision + subscription_terms.revision (server bound)",
+      "object_permission": "subscription owner, SKU eligibility",
+      "lock_contract": "L11",
+      "negative_case": "仅报价，不能预先发额；order接受需重验",
+      "source_f2_tables": [
+        "subscriptions",
+        "subscription_terms",
+        "order_quotes",
+        "sku_versions",
+        "tier_versions",
+        "purchase_orders"
+      ],
+      "request_root_fields": [
+        "sku_version_id"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "commerce.subscription.cancel_renewal",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M11",
+      "required_guard": "手动无mandate，未来渠道撤约证据；不截已付期",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/subscriptions/{subscription_id}/cancel-renewal",
+      "authority_candidate": "subscriptions.revision / future mandate state",
+      "object_permission": "subscription owner",
+      "lock_contract": "L09",
+      "negative_case": "手动无签约不伪造撤约；未来渠道独立门",
+      "source_f2_tables": [
+        "subscriptions",
+        "subscription_terms"
+      ],
+      "request_root_fields": [
+        "expected_revision"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "operations.release.diff",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M13",
+      "required_guard": "类型化依赖、真实ready；脱敏差异，不暴露密钥",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "GET",
+      "path": "/owner/releases/{release_id}/diff",
+      "authority_candidate": "release_bundles / typed dependencies",
+      "object_permission": "Owner delegation and environment",
+      "lock_contract": "read",
+      "negative_case": "脱敏差异；ready不伪造",
+      "source_f2_tables": [
+        "release_bundles",
+        "release_items",
+        "release_readiness",
+        "config_versions",
+        "config_definitions",
+        "role_grants",
+        "release_domain_dependencies"
+      ],
+      "request_root_fields": [],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "operations.work_items.list",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "委派目的及范围；不输出任意私人正文",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "GET",
+      "path": "/owner/work-items",
+      "authority_candidate": "work_items",
+      "object_permission": "Owner purpose, role and scope",
+      "lock_contract": "read",
+      "negative_case": "禁止无条件私人正文",
+      "source_f2_tables": [
+        "work_items",
+        "role_grants",
+        "principals"
+      ],
+      "request_root_fields": [],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    },
+    {
+      "operation_id": "profile.preference.reset",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M12",
+      "required_guard": "明确继承与CAS；全部目标检查、同组原子；不复活旧值",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "method": "POST",
+      "path": "/me/preferences/reset",
+      "authority_candidate": "preference_values.revision or absent branch",
+      "object_permission": "account/profile/device scope and registered keys",
+      "lock_contract": "L15",
+      "negative_case": "全组原子；旧离线版本拒绝",
+      "source_f2_tables": [
+        "preference_definitions",
+        "preference_values",
+        "principals",
+        "study_profiles",
+        "devices"
+      ],
+      "request_root_fields": [
+        "scope_kind",
+        "scope_key",
+        "targets"
+      ],
+      "gate_state": "blocked-not-merged",
+      "required_evidence": [
+        "domain model and ownership approved",
+        "exact request and response semantic mapping",
+        "negative authorization and concurrency tests",
+        "F0/F5 relevant gates"
+      ]
+    }
+  ]
+}

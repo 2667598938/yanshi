@@ -1,0 +1,117 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "version": "2.7.8",
+  "status": "local-review-only",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1295,
+      "sha256": "65b5866d247731b7e8da2b0473271b4b49f60f433a8aad827ef4fc65e904e805"
+    },
+    {
+      "path": "contracts/ai-tool-contracts-v2.7.8.candidate.json",
+      "bytes": 83451,
+      "sha256": "aa079e1f2b3908138b02644fa9c02f40c20dae94d390ba03bfe419628fedbf19"
+    },
+    {
+      "path": "contracts/atomic-trace-v2.7.8.candidate.json",
+      "bytes": 372888,
+      "sha256": "fd58c29d57496c7635206703346d23d5dd58589f4392b9fc199d9cae9c4df62f"
+    },
+    {
+      "path": "contracts/event-consumer-refinement-v2.7.8.candidate.json",
+      "bytes": 136208,
+      "sha256": "1c425183cd263bbd23e760737a32feb89e84f16ca6de0fe67ba785fc425d8d36"
+    },
+    {
+      "path": "contracts/event-consumer-registry-v2.7.8.candidate.json",
+      "bytes": 142081,
+      "sha256": "02d53a7982abfd8f89ba65f8c2d066cfb4b29d3ad4a7e9681228d3c4b3839c46"
+    },
+    {
+      "path": "contracts/field-semantic-resolution-v2.7.8.candidate.json",
+      "bytes": 53901,
+      "sha256": "2432ecfb90165c71ddcb3fcda4150225fb71250708687f111f6d3250c808b225"
+    },
+    {
+      "path": "contracts/openapi-3.1-official-meta.validation-only.json",
+      "bytes": 15803,
+      "sha256": "6043ae65e9c4fde334172bf144f723d5be0af80332e4fee9c48e18f258bb50da"
+    },
+    {
+      "path": "contracts/openapi-f3-priority-v2.7.8.candidate.json",
+      "bytes": 270905,
+      "sha256": "f78bd9043662f7776207a0334cad080d5f0f409c4cf6ee5ac77149838a4db77f"
+    },
+    {
+      "path": "contracts/priority-merge-gates-v2.7.8.candidate.json",
+      "bytes": 10157,
+      "sha256": "c10bb4e95d24d11e940811d5676eff2e25fa85760e745435c7cea5bb1f599e33"
+    },
+    {
+      "path": "contracts/priority-operation-review-v2.7.8.candidate.json",
+      "bytes": 14474,
+      "sha256": "706ff4773237a736e8fc08bab68c18ebf071d6ee9dde090dcdeeb7ef9c012f92"
+    },
+    {
+      "path": "contracts/registered-entrypoints-v2.7.8.candidate.json",
+      "bytes": 181127,
+      "sha256": "c44708a1285dfd6b742ea8a65bf247d7c696d2f83cd7ee152cd126d5d10d0e6c"
+    },
+    {
+      "path": "contracts/schema-validation-v2.7.8.results.json",
+      "bytes": 121494,
+      "sha256": "ad309a2f18e0d6163a245ac3739e0a97d967570e48b91818a1697f7f072c005e"
+    },
+    {
+      "path": "spec/110-f3-f2-model-resolution-candidates.md",
+      "bytes": 17198,
+      "sha256": "52fb1eec79be0b75cb28ac215a560cd1f0e71f28263316cc94a3ea43905a70ed"
+    },
+    {
+      "path": "spec/111-f3-field-semantic-resolution.md",
+      "bytes": 25929,
+      "sha256": "08bca1ed6d672e004bff9a7732b1cee9a7f425dab9bc34dedeafc0a427b61e89"
+    },
+    {
+      "path": "spec/111-f3-field-semantic-resolution.tsv",
+      "bytes": 24402,
+      "sha256": "fdae77994eca20f2aa6c475e22978e1447e638a2c3a19796ec2d829f09a9334d"
+    },
+    {
+      "path": "spec/112-f3-priority-merge-gates.md",
+      "bytes": 4192,
+      "sha256": "1e53d1299a2d098d956d55f6b8006784033f90bc30fd2cdde1bf62507627f625"
+    },
+    {
+      "path": "spec/114-f3-event-business-keys.md",
+      "bytes": 4760,
+      "sha256": "561109ba52d9e429cf96d8dd2dd2b9c711c082e8b56d6a54557e39a8534d59ac"
+    },
+    {
+      "path": "spec/114-f3-event-tool-refinement.md",
+      "bytes": 1323,
+      "sha256": "ec47d9e0e1769c052683fcefc74cceb82ae535d3b239b37cff1aabaee553f601"
+    },
+    {
+      "path": "spec/115-f3-atomic-trace-increment.md",
+      "bytes": 616,
+      "sha256": "1ab3e7b974d2c9d1322fb5e86b3052a60bcd8671132d402bac5e076d4fc30303"
+    },
+    {
+      "path": "spec/115-f3-atomic-trace-increment.tsv",
+      "bytes": 17299,
+      "sha256": "ffb5732a7e68ad58e8ef84f7b37bca8420a95cfd8cd8f5df5ff23fbc6623cb70"
+    },
+    {
+      "path": "spec/116-f3-priority-and-registered-contracts.md",
+      "bytes": 2435,
+      "sha256": "3db134bc197828b816d6b3dde07370ca5f83137ef794ab0ffae07d94e9118bb2"
+    },
+    {
+      "path": "spec/117-f3-validation-and-gates.md",
+      "bytes": 2031,
+      "sha256": "f35b3f694e17d59cb987a5f4fb42a8b7f94f02e9736409d31829e3be2c2962c6"
+    }
+  ]
+}

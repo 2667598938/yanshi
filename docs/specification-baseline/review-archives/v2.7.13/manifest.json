@@ -1,0 +1,119 @@
+{
+  "version": "2.7.13",
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "local-review-only-no-push",
+  "prior_archives": [
+    {
+      "version": "2.7.8",
+      "files": 22,
+      "zip_sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd"
+    },
+    {
+      "version": "2.7.9",
+      "files": 18,
+      "zip_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e"
+    },
+    {
+      "version": "2.7.10",
+      "files": 11,
+      "zip_sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c"
+    },
+    {
+      "version": "2.7.11",
+      "files": 16,
+      "zip_sha256": "0bb4c7798787caefcd50032ac9e694719ea4079a507f2d212b7d53052616efb5"
+    },
+    {
+      "version": "2.7.12",
+      "files": 21,
+      "zip_sha256": "e22e3853c4c879473a752f520d2b9364f27b812aa397f5da63d91dbdff92584a"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1239,
+      "sha256": "f0e6dd9076541c54b6248f37803297fde07780f86aa2d095b3e0cabb9f1ff360"
+    },
+    {
+      "path": "contracts/ai-tool-slice-review-v2.7.13.candidate.json",
+      "bytes": 439426,
+      "sha256": "4bbb2d00f9dd07770ea558ebe83743b65d621152663df8852c68045c0d3fe412"
+    },
+    {
+      "path": "contracts/config-entitlement-slice-review-v2.7.13.candidate.json",
+      "bytes": 131946,
+      "sha256": "31f8304babed44af4b4ea2927dd2621075890b2f7a0aa4459fab5d462a40f196"
+    },
+    {
+      "path": "contracts/domain-gap-dependency-v2.7.13.candidate.json",
+      "bytes": 68281,
+      "sha256": "c86c9bddf0be5aa17ed3c61de430763e64686a00f45c6e70c6ceb5892bc2da51"
+    },
+    {
+      "path": "contracts/event-constraint-review-v2.7.13.candidate.json",
+      "bytes": 537349,
+      "sha256": "1661adb925327e8d2a4b8b2607b21a81ff2d33b30d9cd492e85e22a4a8aadeec"
+    },
+    {
+      "path": "contracts/field-semantic-batch01-v2.7.13.candidate.json",
+      "bytes": 112364,
+      "sha256": "8f41fa3b6ccff30bb05b65af12556bc37c6e9676c2647c2ae94afc93a812dc81"
+    },
+    {
+      "path": "contracts/freeze-blockers-v2.7.13.candidate.json",
+      "bytes": 4329,
+      "sha256": "2f3923cc448aa37acd9bf66773bf5a2474ed7e67612734d23fa35e85ef07f883"
+    },
+    {
+      "path": "contracts/model-operation-slice-gates-v2.7.13.candidate.json",
+      "bytes": 140399,
+      "sha256": "51eda78fe9646822845843b1d1bcdf5d70e6096b501491f0818c1bbe0d0a0896"
+    },
+    {
+      "path": "contracts/validation-v2.7.13.results.json",
+      "bytes": 13702,
+      "sha256": "69739a67763f73b5f1bcfdc3bc0500e2faf97e763de3fe51d6620b8a06e3986b"
+    },
+    {
+      "path": "spec/148-f3-identity-learning-field-batch01.md",
+      "bytes": 43289,
+      "sha256": "d142dbffffc32fdcda80418961ab73a27fec2a2e28e018220ee16dbf0fe2253a"
+    },
+    {
+      "path": "spec/149-f0-identity-account-slice.md",
+      "bytes": 3878,
+      "sha256": "522306ed1de682c54b23e96fea79cf2df2e69e47ba5d23c1ab0a97e98dad1f85"
+    },
+    {
+      "path": "spec/150-f3-profile-planning-focus-slice.md",
+      "bytes": 4905,
+      "sha256": "304672c43a79f749a6500db491d1205d84a007950c84d69315c1246931187c2e"
+    },
+    {
+      "path": "spec/151-f3-gap-priority-and-dependency.md",
+      "bytes": 6896,
+      "sha256": "59f5a1e113d3ba44a1a82acdb490cab4a4ac3ebca1dbca3f2fc7e67feea707a8"
+    },
+    {
+      "path": "spec/152-f3-event-unique-constraints.md",
+      "bytes": 54627,
+      "sha256": "723ad4076bae8f3a1e0ba6a888a9cda48cb012656a87762fb282b33bafa4a3b4"
+    },
+    {
+      "path": "spec/153-f3-ai-owner-contract-patches.md",
+      "bytes": 1569,
+      "sha256": "7c69d052cd0dd470f8e0ed26c2afc24220409815436a873d95504058e0291b23"
+    },
+    {
+      "path": "spec/154-f3-freeze-evidence-and-validation.md",
+      "bytes": 1071,
+      "sha256": "9efa2f54cb0d4dd6dc7927778167782ba0ed083533f9b9a93afe35c91ee605c1"
+    },
+    {
+      "path": "spec/155-local-review-and-next.md",
+      "bytes": 636,
+      "sha256": "51cf258f834af452e5ff6697a11a8199cb859e92bbf1a89976388f6a896a21ce"
+    }
+  ]
+}

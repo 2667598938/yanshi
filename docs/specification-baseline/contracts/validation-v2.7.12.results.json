@@ -1,0 +1,7180 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "archives_verified": [
+    {
+      "version": "2.7.8",
+      "archive_sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd",
+      "verified_files": 22
+    },
+    {
+      "version": "2.7.9",
+      "archive_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e",
+      "verified_files": 18
+    },
+    {
+      "version": "2.7.10",
+      "archive_sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c",
+      "verified_files": 11
+    },
+    {
+      "version": "2.7.11",
+      "archive_sha256": "0bb4c7798787caefcd50032ac9e694719ea4079a507f2d212b7d53052616efb5",
+      "verified_files": 16
+    }
+  ],
+  "remote_index_match": {
+    "historic_ambiguous": 660,
+    "prior_unique": 392,
+    "current_unique": 268,
+    "matched": 268,
+    "wrong": 0
+  },
+  "same_name": {
+    "count": 849,
+    "column_missing": 0,
+    "basic_type_conflict": 0,
+    "semantic_review_remaining": 849
+  },
+  "schema_records": [
+    {
+      "schema": "user.catalog.search.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.catalog.search.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.catalog.compare.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.catalog.compare.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.profile.get.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.profile.get.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.profile.subjects.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.profile.subjects.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.plans.list.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.plans.list.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.tasks.list.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.tasks.list.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.current.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.current.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.history.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.history.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.mistakes.list.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.mistakes.list.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.review.queue.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.review.queue.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.papers.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.papers.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.attempt.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.attempt.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.material.list.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.material.list.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.analytics.query.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.analytics.query.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.analytics.evidence.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.analytics.evidence.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.rooms.list.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.rooms.list.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.room.members.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.room.members.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.wallet.summary.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.wallet.summary.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.order.get.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.order.get.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.preferences.get.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.preferences.get.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.metrics.query.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.metrics.query.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.capabilities.list.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.capabilities.list.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.config.list.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.config.list.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.jobs.list.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.jobs.list.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.profile.target.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.profile.target.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.create.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.create.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.edit.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.edit.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.reschedule.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.reschedule.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.complete.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.complete.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.cancel.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.task.cancel.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.mistake.capture.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.mistake.capture.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.prepare.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.prepare.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.material.annotation.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.material.annotation.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.cloze.create.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.cloze.create.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.report.create.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.report.create.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.post.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.post.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.policy.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.policy.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.release.prepare.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.release.prepare.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.studio.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.studio.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.time.now.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.time.now.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.goals.get.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.goals.get.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.calendar.free_slots.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.calendar.free_slots.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.plan.adjust.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.plan.adjust.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.start.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.start.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.pause.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.pause.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.end.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.focus.end.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.review.history.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.review.history.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.mistake.edit.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.mistake.edit.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.review.plan.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.review.plan.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.score.suggest.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.score.suggest.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.redo.plan.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.exam.redo.plan.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.material.read_selection.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.material.read_selection.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.notes.save.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.notes.save.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.cloze.list.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.cloze.list.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.social.my_status.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.social.my_status.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.share.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.share.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.preferences.change.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "user.preferences.change.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.provider.health.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.provider.health.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.policy.diff.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.policy.diff.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.moderation.queue.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.moderation.queue.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.campaign.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.campaign.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.moderation.propose.input_schema",
+      "valid": true
+    },
+    {
+      "schema": "owner.moderation.propose.result_schema",
+      "valid": true
+    },
+    {
+      "schema": "identity.registration.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "identity.challenge.limits.value",
+      "valid": true
+    },
+    {
+      "schema": "identity.provider.availability.value",
+      "valid": true
+    },
+    {
+      "schema": "profile.onboarding.flow.value",
+      "valid": true
+    },
+    {
+      "schema": "profile.preference.defaults.value",
+      "valid": true
+    },
+    {
+      "schema": "catalog.release.selection.value",
+      "valid": true
+    },
+    {
+      "schema": "planning.schedule.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "planning.template.selection.value",
+      "valid": true
+    },
+    {
+      "schema": "focus.mode.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "focus.lease.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "focus.environment.catalog.value",
+      "valid": true
+    },
+    {
+      "schema": "focus.environment.mix.value",
+      "valid": true
+    },
+    {
+      "schema": "review.schedule.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "exam.mode.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "material.capacity.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "analytics.metric.selection.value",
+      "valid": true
+    },
+    {
+      "schema": "analytics.report.template.value",
+      "valid": true
+    },
+    {
+      "schema": "ai.provider.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "ai.route.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "ai.tool.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "ai.prompt.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "ai.runtime.budget.value",
+      "valid": true
+    },
+    {
+      "schema": "ai.context.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "social.room.capacity.value",
+      "valid": true
+    },
+    {
+      "schema": "social.match.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "social.media.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "social.presence.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "incentive.challenge.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "incentive.reward.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "habit.template.selection.value",
+      "valid": true
+    },
+    {
+      "schema": "commerce.tier.offer.value",
+      "valid": true
+    },
+    {
+      "schema": "commerce.tier.grant.value",
+      "valid": true
+    },
+    {
+      "schema": "commerce.meter.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "commerce.payment.channel.value",
+      "valid": true
+    },
+    {
+      "schema": "commerce.campaign.selection.value",
+      "valid": true
+    },
+    {
+      "schema": "content.assets.selection.value",
+      "valid": true
+    },
+    {
+      "schema": "content.editorial.selection.value",
+      "valid": true
+    },
+    {
+      "schema": "notification.delivery.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "operations.studio.manifest.value",
+      "valid": true
+    },
+    {
+      "schema": "operations.home.carousel.value",
+      "valid": true
+    },
+    {
+      "schema": "operations.rollout.policy.value",
+      "valid": true
+    },
+    {
+      "schema": "operations.job.retry_policy.value",
+      "valid": true
+    },
+    {
+      "schema": "operations.audit.retention.value",
+      "valid": true
+    },
+    {
+      "schema": "attachment.scan.policy.value",
+      "valid": true
+    }
+  ],
+  "fixtures": [
+    {
+      "schema": "user.catalog.search.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.catalog.search.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.catalog.search.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.catalog.search.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": [],
+        "release_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.catalog.search.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.catalog.search.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.catalog.compare.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "body": {
+          "version_ids": []
+        }
+      }
+    },
+    {
+      "schema": "user.catalog.compare.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "version_ids": []
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.catalog.compare.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "version_ids": []
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.catalog.compare.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.catalog.compare.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.catalog.compare.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.get.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.profile.get.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.get.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.get.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.profile.get.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.get.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.subjects.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.profile.subjects.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.subjects.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.subjects.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.profile.subjects.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.subjects.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.plans.list.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.plans.list.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.plans.list.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.plans.list.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.plans.list.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.plans.list.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.tasks.list.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.tasks.list.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.tasks.list.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.tasks.list.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.tasks.list.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.tasks.list.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.current.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.focus.current.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.current.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.current.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "session": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "mode": "sample",
+          "phase": "sample",
+          "accepted_seconds": "1"
+        },
+        "server_now": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.focus.current.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "session": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "mode": "sample",
+          "phase": "sample",
+          "accepted_seconds": "1"
+        },
+        "server_now": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.current.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "session": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "mode": "sample",
+          "phase": "sample",
+          "accepted_seconds": "1"
+        },
+        "server_now": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.history.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.focus.history.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.history.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.history.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.focus.history.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.history.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistakes.list.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.mistakes.list.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistakes.list.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistakes.list.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.mistakes.list.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistakes.list.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.queue.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.review.queue.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.queue.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.queue.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.review.queue.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.queue.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.papers.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.exam.papers.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.papers.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.papers.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.exam.papers.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.papers.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.attempt.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.exam.attempt.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.attempt.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.attempt.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "attempt": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "kind": "sample",
+          "state": "sample",
+          "deadline_at": "2026-12-02T00:00:00Z",
+          "total_score": "1"
+        }
+      }
+    },
+    {
+      "schema": "user.exam.attempt.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempt": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "kind": "sample",
+          "state": "sample",
+          "deadline_at": "2026-12-02T00:00:00Z",
+          "total_score": "1"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.attempt.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempt": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "kind": "sample",
+          "state": "sample",
+          "deadline_at": "2026-12-02T00:00:00Z",
+          "total_score": "1"
+        },
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.list.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.material.list.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.list.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.list.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.material.list.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.list.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.analytics.query.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111",
+          "metric_keys": [],
+          "from": "2026-12-02T00:00:00Z",
+          "to": "2026-12-02T00:00:00Z",
+          "timezone": "sample"
+        }
+      }
+    },
+    {
+      "schema": "user.analytics.query.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111",
+          "metric_keys": [],
+          "from": "2026-12-02T00:00:00Z",
+          "to": "2026-12-02T00:00:00Z",
+          "timezone": "sample"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.analytics.query.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111",
+          "metric_keys": [],
+          "from": "2026-12-02T00:00:00Z",
+          "to": "2026-12-02T00:00:00Z",
+          "timezone": "sample"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.analytics.query.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": [],
+        "watermark": "1"
+      }
+    },
+    {
+      "schema": "user.analytics.query.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "watermark": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.analytics.query.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "watermark": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.analytics.evidence.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "snapshot_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.analytics.evidence.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "snapshot_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.analytics.evidence.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "snapshot_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.analytics.evidence.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.analytics.evidence.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.analytics.evidence.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.rooms.list.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.rooms.list.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.rooms.list.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.rooms.list.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.rooms.list.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.rooms.list.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.room.members.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "room_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.room.members.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "room_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.room.members.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "room_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.room.members.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.room.members.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.room.members.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.wallet.summary.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.wallet.summary.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.wallet.summary.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.wallet.summary.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "scopes": [],
+        "as_of": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.wallet.summary.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "scopes": [],
+        "as_of": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.wallet.summary.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "scopes": [],
+        "as_of": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.order.get.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "order_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.order.get.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "order_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.order.get.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "order_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.order.get.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "order": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "state": "sample",
+          "payable_minor": "1",
+          "currency": "sample",
+          "fulfillment_state": "sample"
+        }
+      }
+    },
+    {
+      "schema": "user.order.get.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "order": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "state": "sample",
+          "payable_minor": "1",
+          "currency": "sample",
+          "fulfillment_state": "sample"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.order.get.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "order": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "state": "sample",
+          "payable_minor": "1",
+          "currency": "sample",
+          "fulfillment_state": "sample"
+        },
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.preferences.get.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "scope_kind": "sample",
+        "scope_key": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.preferences.get.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "scope_kind": "sample",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.preferences.get.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "scope_kind": "sample",
+        "scope_key": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.preferences.get.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "user.preferences.get.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.preferences.get.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.metrics.query.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "from": "2026-12-02T00:00:00Z",
+        "to": "2026-12-02T00:00:00Z",
+        "metric_keys": []
+      }
+    },
+    {
+      "schema": "owner.metrics.query.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "from": "2026-12-02T00:00:00Z",
+        "to": "2026-12-02T00:00:00Z",
+        "metric_keys": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.metrics.query.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "from": "2026-12-02T00:00:00Z",
+        "to": "2026-12-02T00:00:00Z",
+        "metric_keys": [],
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.metrics.query.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": [],
+        "watermark": "1"
+      }
+    },
+    {
+      "schema": "owner.metrics.query.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "watermark": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.metrics.query.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "watermark": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.capabilities.list.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "owner.capabilities.list.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.capabilities.list.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.capabilities.list.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "owner.capabilities.list.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.capabilities.list.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.config.list.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "owner.config.list.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.config.list.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.config.list.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "owner.config.list.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.config.list.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.jobs.list.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "owner.jobs.list.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.jobs.list.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.jobs.list.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "owner.jobs.list.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.jobs.list.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.target.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1",
+          "is_primary": false
+        }
+      }
+    },
+    {
+      "schema": "user.profile.target.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1",
+          "is_primary": false
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.target.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1",
+          "is_primary": false
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.target.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.profile.target.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.profile.target.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.create.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111",
+          "title": "sample"
+        }
+      }
+    },
+    {
+      "schema": "user.task.create.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111",
+          "title": "sample"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.create.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111",
+          "title": "sample"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.create.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.task.create.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.create.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.edit.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1"
+        }
+      }
+    },
+    {
+      "schema": "user.task.edit.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.edit.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.edit.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.task.edit.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.edit.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.reschedule.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1",
+          "scheduled_day": "2026-12-02"
+        }
+      }
+    },
+    {
+      "schema": "user.task.reschedule.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1",
+          "scheduled_day": "2026-12-02"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.reschedule.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1",
+          "scheduled_day": "2026-12-02"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.reschedule.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.task.reschedule.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.reschedule.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.complete.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1"
+        }
+      }
+    },
+    {
+      "schema": "user.task.complete.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.complete.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.complete.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.task.complete.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.complete.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.cancel.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1"
+        }
+      }
+    },
+    {
+      "schema": "user.task.cancel.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.cancel.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_revision": "1"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.cancel.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.task.cancel.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.task.cancel.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistake.capture.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111"
+        }
+      }
+    },
+    {
+      "schema": "user.mistake.capture.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistake.capture.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistake.capture.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.mistake.capture.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistake.capture.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.prepare.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "body": {
+          "title": "sample"
+        }
+      }
+    },
+    {
+      "schema": "user.exam.prepare.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "title": "sample"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.prepare.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "title": "sample"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.prepare.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.exam.prepare.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.prepare.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.annotation.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "kind": "sample",
+          "locator": {
+            "kind": "sample"
+          }
+        }
+      }
+    },
+    {
+      "schema": "user.material.annotation.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "kind": "sample",
+          "locator": {
+            "kind": "sample"
+          }
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.annotation.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "kind": "sample",
+          "locator": {
+            "kind": "sample"
+          }
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.annotation.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.material.annotation.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.annotation.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.cloze.create.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "body": {
+          "prompt": "sample",
+          "kind": "sample",
+          "blanks": []
+        }
+      }
+    },
+    {
+      "schema": "user.cloze.create.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "prompt": "sample",
+          "kind": "sample",
+          "blanks": []
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.cloze.create.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "prompt": "sample",
+          "kind": "sample",
+          "blanks": []
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.cloze.create.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.cloze.create.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.cloze.create.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.report.create.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111",
+          "kind": "sample",
+          "from": "2026-12-02T00:00:00Z",
+          "to": "2026-12-02T00:00:00Z",
+          "snapshot_ids": []
+        }
+      }
+    },
+    {
+      "schema": "user.report.create.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111",
+          "kind": "sample",
+          "from": "2026-12-02T00:00:00Z",
+          "to": "2026-12-02T00:00:00Z",
+          "snapshot_ids": []
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.report.create.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "profile_id": "11111111-1111-4111-8111-111111111111",
+          "kind": "sample",
+          "from": "2026-12-02T00:00:00Z",
+          "to": "2026-12-02T00:00:00Z",
+          "snapshot_ids": []
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.report.create.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.report.create.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.report.create.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.post.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "body": {
+          "kind": "sample"
+        }
+      }
+    },
+    {
+      "schema": "user.post.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "kind": "sample"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.post.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "kind": "sample"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.post.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.post.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.post.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.policy.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "scope": {
+            "kind": "global"
+          },
+          "expected_base": {
+            "kind": "absent"
+          },
+          "value": {
+            "schema_key": "identity.registration.policy",
+            "schema_version": "1",
+            "value": {
+              "enabled": false,
+              "require_admission_grant": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "schema": "owner.policy.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "scope": {
+            "kind": "global"
+          },
+          "expected_base": {
+            "kind": "absent"
+          },
+          "value": {
+            "schema_key": "identity.registration.policy",
+            "schema_version": "1",
+            "value": {
+              "enabled": false,
+              "require_admission_grant": false
+            }
+          }
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.policy.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "scope": {
+            "kind": "global"
+          },
+          "expected_base": {
+            "kind": "absent"
+          },
+          "value": {
+            "schema_key": "identity.registration.policy",
+            "schema_version": "1",
+            "value": {
+              "enabled": false,
+              "require_admission_grant": false
+            }
+          }
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.policy.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "owner.policy.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.policy.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.release.prepare.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "body": {
+          "config_version_ids": [],
+          "scope_key": "sample"
+        }
+      }
+    },
+    {
+      "schema": "owner.release.prepare.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "config_version_ids": [],
+          "scope_key": "sample"
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.release.prepare.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "body": {
+          "config_version_ids": [],
+          "scope_key": "sample"
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.release.prepare.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "owner.release.prepare.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.release.prepare.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.studio.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "page_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_base": {
+            "kind": "absent"
+          },
+          "instances": [
+            {
+              "component_id": "11111111-1111-4111-8111-111111111111",
+              "instance_key": "sample",
+              "slot_key": "sample",
+              "ordinal": 0,
+              "props": {
+                "schema_key": "home.campus_carousel",
+                "schema_version": "1",
+                "value": {
+                  "interval_seconds": "1",
+                  "autoplay": false,
+                  "aspect": "wide"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "schema": "owner.studio.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "page_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_base": {
+            "kind": "absent"
+          },
+          "instances": [
+            {
+              "component_id": "11111111-1111-4111-8111-111111111111",
+              "instance_key": "sample",
+              "slot_key": "sample",
+              "ordinal": 0,
+              "props": {
+                "schema_key": "home.campus_carousel",
+                "schema_version": "1",
+                "value": {
+                  "interval_seconds": "1",
+                  "autoplay": false,
+                  "aspect": "wide"
+                }
+              }
+            }
+          ]
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.studio.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "page_id": "11111111-1111-4111-8111-111111111111",
+        "body": {
+          "expected_base": {
+            "kind": "absent"
+          },
+          "instances": [
+            {
+              "component_id": "11111111-1111-4111-8111-111111111111",
+              "instance_key": "sample",
+              "slot_key": "sample",
+              "ordinal": 0,
+              "props": {
+                "schema_key": "home.campus_carousel",
+                "schema_version": "1",
+                "value": {
+                  "interval_seconds": "1",
+                  "autoplay": false,
+                  "aspect": "wide"
+                }
+              }
+            }
+          ]
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.studio.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "owner.studio.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.studio.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "state": "ready",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.time.now.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.time.now.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.time.now.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.time.now.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "utc": "2026-12-02T00:00:00Z",
+        "local_date": "2026-12-02",
+        "effective_timezone": "sample",
+        "source": "server_clock"
+      }
+    },
+    {
+      "schema": "user.time.now.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "utc": "2026-12-02T00:00:00Z",
+        "local_date": "2026-12-02",
+        "effective_timezone": "sample",
+        "source": "server_clock",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.time.now.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "utc": "2026-12-02T00:00:00Z",
+        "local_date": "2026-12-02",
+        "effective_timezone": "sample",
+        "source": "server_clock",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.goals.get.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.goals.get.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.goals.get.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.goals.get.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "goals": []
+      }
+    },
+    {
+      "schema": "user.goals.get.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "goals": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.goals.get.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "goals": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.calendar.free_slots.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "from": "2026-12-02T00:00:00Z",
+        "to": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.calendar.free_slots.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "from": "2026-12-02T00:00:00Z",
+        "to": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.calendar.free_slots.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "from": "2026-12-02T00:00:00Z",
+        "to": "2026-12-02T00:00:00Z",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.calendar.free_slots.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "intervals": [],
+        "unresolved_constraints": [],
+        "as_of": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.calendar.free_slots.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "intervals": [],
+        "unresolved_constraints": [],
+        "as_of": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.calendar.free_slots.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "intervals": [],
+        "unresolved_constraints": [],
+        "as_of": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.plan.adjust.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "task_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "constraints": {}
+      }
+    },
+    {
+      "schema": "user.plan.adjust.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "task_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "constraints": {},
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.plan.adjust.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "task_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "constraints": {},
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.plan.adjust.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.plan.adjust.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.plan.adjust.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.start.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "mode": "pomodoro"
+      }
+    },
+    {
+      "schema": "user.focus.start.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "mode": "pomodoro",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.start.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "mode": "pomodoro",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.start.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.focus.start.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.start.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.pause.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1"
+      }
+    },
+    {
+      "schema": "user.focus.pause.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.pause.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.pause.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.focus.pause.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.pause.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.end.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1"
+      }
+    },
+    {
+      "schema": "user.focus.end.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.end.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "session_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.end.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.focus.end.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.focus.end.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.history.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "target_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.review.history.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "target_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.history.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "target_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.history.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "attempts": [],
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "schema": "user.review.history.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempts": [],
+        "next_cursor": "sample",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.history.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempts": [],
+        "next_cursor": "sample",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistake.edit.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "entry_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "selected_fields": {}
+      }
+    },
+    {
+      "schema": "user.mistake.edit.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "entry_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "selected_fields": {},
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistake.edit.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "entry_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "selected_fields": {},
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistake.edit.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.mistake.edit.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.mistake.edit.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.plan.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "budget_seconds": "1",
+        "filters": {}
+      }
+    },
+    {
+      "schema": "user.review.plan.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "budget_seconds": "1",
+        "filters": {},
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.plan.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "profile_id": "11111111-1111-4111-8111-111111111111",
+        "budget_seconds": "1",
+        "filters": {},
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.plan.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.review.plan.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.review.plan.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.score.suggest.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "item_refs": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "rubric_version_ref": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.exam.score.suggest.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "item_refs": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "rubric_version_ref": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.score.suggest.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "item_refs": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "rubric_version_ref": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.score.suggest.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.exam.score.suggest.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.score.suggest.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.redo.plan.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "user.exam.redo.plan.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.redo.plan.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "attempt_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.redo.plan.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.exam.redo.plan.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.exam.redo.plan.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.read_selection.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "locator": {
+          "kind": "page",
+          "page": 1
+        }
+      }
+    },
+    {
+      "schema": "user.material.read_selection.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "locator": {
+          "kind": "page",
+          "page": 1
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.read_selection.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "locator": {
+          "kind": "page",
+          "page": 1
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.read_selection.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "state": "available",
+        "excerpt": "sample",
+        "source": {
+          "version_id": "11111111-1111-4111-8111-111111111111",
+          "locator": {
+            "kind": "page",
+            "page": 1
+          }
+        }
+      }
+    },
+    {
+      "schema": "user.material.read_selection.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "state": "available",
+        "excerpt": "sample",
+        "source": {
+          "version_id": "11111111-1111-4111-8111-111111111111",
+          "locator": {
+            "kind": "page",
+            "page": 1
+          }
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.material.read_selection.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "state": "available",
+        "excerpt": "sample",
+        "source": {
+          "version_id": "11111111-1111-4111-8111-111111111111",
+          "locator": {
+            "kind": "page",
+            "page": 1
+          }
+        },
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.notes.save.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "title": "sample",
+        "body": "sample"
+      }
+    },
+    {
+      "schema": "user.notes.save.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "title": "sample",
+        "body": "sample",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.notes.save.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "title": "sample",
+        "body": "sample",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.notes.save.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.notes.save.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.notes.save.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.cloze.list.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.cloze.list.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.cloze.list.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.cloze.list.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": [],
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "schema": "user.cloze.list.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "next_cursor": "sample",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.cloze.list.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "next_cursor": "sample",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.social.my_status.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "user.social.my_status.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.social.my_status.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.social.my_status.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "my_position_state": "entered",
+        "authorized_learning_state": "learning",
+        "observed_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "schema": "user.social.my_status.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "my_position_state": "entered",
+        "authorized_learning_state": "learning",
+        "observed_at": "2026-12-02T00:00:00Z",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.social.my_status.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "my_position_state": "entered",
+        "authorized_learning_state": "learning",
+        "observed_at": "2026-12-02T00:00:00Z",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.share.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "target_kind": "learning_summary",
+        "target_id": "11111111-1111-4111-8111-111111111111",
+        "grantee": {
+          "kind": "account",
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "field_mask": [
+          "sample"
+        ]
+      }
+    },
+    {
+      "schema": "user.share.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "target_kind": "learning_summary",
+        "target_id": "11111111-1111-4111-8111-111111111111",
+        "grantee": {
+          "kind": "account",
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "field_mask": [
+          "sample"
+        ],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.share.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "target_kind": "learning_summary",
+        "target_id": "11111111-1111-4111-8111-111111111111",
+        "grantee": {
+          "kind": "account",
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "field_mask": [
+          "sample"
+        ],
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.share.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.share.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.share.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "user.preferences.change.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "value_request": {
+          "scope_kind": "account",
+          "scope_key": "11111111-1111-4111-8111-111111111111",
+          "expected_base": {
+            "kind": "absent"
+          },
+          "value": {
+            "schema_key": "display.theme",
+            "schema_version": "1",
+            "value": "system"
+          }
+        }
+      }
+    },
+    {
+      "schema": "user.preferences.change.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "value_request": {
+          "scope_kind": "account",
+          "scope_key": "11111111-1111-4111-8111-111111111111",
+          "expected_base": {
+            "kind": "absent"
+          },
+          "value": {
+            "schema_key": "display.theme",
+            "schema_version": "1",
+            "value": "system"
+          }
+        },
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.preferences.change.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "value_request": {
+          "scope_kind": "account",
+          "scope_key": "11111111-1111-4111-8111-111111111111",
+          "expected_base": {
+            "kind": "absent"
+          },
+          "value": {
+            "schema_key": "display.theme",
+            "schema_version": "1",
+            "value": "system"
+          }
+        },
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "user.preferences.change.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "user.preferences.change.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "user.preferences.change.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.provider.health.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {}
+    },
+    {
+      "schema": "owner.provider.health.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.provider.health.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.provider.health.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": []
+      }
+    },
+    {
+      "schema": "owner.provider.health.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.provider.health.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.policy.diff.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "owner.policy.diff.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.policy.diff.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.policy.diff.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "base_release_id": "11111111-1111-4111-8111-111111111111",
+        "changes": [],
+        "readiness": "ready"
+      }
+    },
+    {
+      "schema": "owner.policy.diff.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "base_release_id": "11111111-1111-4111-8111-111111111111",
+        "changes": [],
+        "readiness": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.policy.diff.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "base_release_id": "11111111-1111-4111-8111-111111111111",
+        "changes": [],
+        "readiness": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.moderation.queue.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "kind": "publication"
+      }
+    },
+    {
+      "schema": "owner.moderation.queue.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "kind": "publication",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.moderation.queue.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "kind": "publication",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.moderation.queue.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "items": [],
+        "next_cursor": "sample"
+      }
+    },
+    {
+      "schema": "owner.moderation.queue.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "next_cursor": "sample",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.moderation.queue.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "items": [],
+        "next_cursor": "sample",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.campaign.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "policy_ref": "11111111-1111-4111-8111-111111111111",
+        "budget_ref": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "owner.campaign.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "policy_ref": "11111111-1111-4111-8111-111111111111",
+        "budget_ref": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.campaign.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "policy_ref": "11111111-1111-4111-8111-111111111111",
+        "budget_ref": "11111111-1111-4111-8111-111111111111",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.campaign.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "owner.campaign.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.campaign.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.moderation.propose.input_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "report_id": "11111111-1111-4111-8111-111111111111",
+        "action": "request_review",
+        "reason": "sample"
+      }
+    },
+    {
+      "schema": "owner.moderation.propose.input_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "report_id": "11111111-1111-4111-8111-111111111111",
+        "action": "request_review",
+        "reason": "sample",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.moderation.propose.input_schema",
+      "case": "reject actor_id",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "report_id": "11111111-1111-4111-8111-111111111111",
+        "action": "request_review",
+        "reason": "sample",
+        "actor_id": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.moderation.propose.result_schema",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "schema": "owner.moderation.propose.result_schema",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "owner.moderation.propose.result_schema",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "proposal_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "11111111-1111-4111-8111-111111111111",
+        "canonical_hash": "sample",
+        "expires_at": "2026-12-02T00:00:00Z",
+        "state": "ready",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "identity.registration.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "enabled": false,
+        "require_admission_grant": false
+      }
+    },
+    {
+      "schema": "identity.registration.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "enabled": false,
+        "require_admission_grant": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "identity.registration.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "enabled": false,
+        "require_admission_grant": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "identity.challenge.limits.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "ttl_seconds": "1",
+        "resend_seconds": "1",
+        "max_attempts": "1"
+      }
+    },
+    {
+      "schema": "identity.challenge.limits.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "ttl_seconds": "1",
+        "resend_seconds": "1",
+        "max_attempts": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "identity.challenge.limits.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "ttl_seconds": "1",
+        "resend_seconds": "1",
+        "max_attempts": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "identity.provider.availability.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false
+      }
+    },
+    {
+      "schema": "identity.provider.availability.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "identity.provider.availability.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "profile.onboarding.flow.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "template_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false
+      }
+    },
+    {
+      "schema": "profile.onboarding.flow.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "template_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "profile.onboarding.flow.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "template_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "profile.preference.defaults.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "default_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "profile.preference.defaults.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "default_version_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "profile.preference.defaults.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "definition_id": "11111111-1111-4111-8111-111111111111",
+        "default_version_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "catalog.release.selection.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "catalog.release.selection.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "catalog.release.selection.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "release_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "planning.schedule.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "buffer_ratio": "1",
+        "max_daily_budget_seconds": "1"
+      }
+    },
+    {
+      "schema": "planning.schedule.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "buffer_ratio": "1",
+        "max_daily_budget_seconds": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "planning.schedule.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "buffer_ratio": "1",
+        "max_daily_budget_seconds": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "planning.template.selection.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "template_version_ids": []
+      }
+    },
+    {
+      "schema": "planning.template.selection.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "template_version_ids": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "planning.template.selection.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "template_version_ids": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "focus.mode.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "mode": "pomodoro",
+        "enabled": false,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "focus.mode.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "mode": "pomodoro",
+        "enabled": false,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "focus.mode.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "mode": "pomodoro",
+        "enabled": false,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "focus.lease.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "lease_seconds": "1",
+        "heartbeat_seconds": "1"
+      }
+    },
+    {
+      "schema": "focus.lease.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "lease_seconds": "1",
+        "heartbeat_seconds": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "focus.lease.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "lease_seconds": "1",
+        "heartbeat_seconds": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "focus.environment.catalog.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "collection_version_ids": []
+      }
+    },
+    {
+      "schema": "focus.environment.catalog.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "collection_version_ids": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "focus.environment.catalog.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "collection_version_ids": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "focus.environment.mix.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "max_tracks": "1",
+        "default_gain": "1"
+      }
+    },
+    {
+      "schema": "focus.environment.mix.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_tracks": "1",
+        "default_gain": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "focus.environment.mix.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_tracks": "1",
+        "default_gain": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "review.schedule.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false
+      }
+    },
+    {
+      "schema": "review.schedule.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "review.schedule.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "exam.mode.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "strict_enabled": false,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "exam.mode.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "strict_enabled": false,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "exam.mode.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "strict_enabled": false,
+        "policy_version_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "material.capacity.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "max_object_bytes": "1",
+        "total_bytes": "1"
+      }
+    },
+    {
+      "schema": "material.capacity.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_object_bytes": "1",
+        "total_bytes": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "material.capacity.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_object_bytes": "1",
+        "total_bytes": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "analytics.metric.selection.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "metric_version_ids": []
+      }
+    },
+    {
+      "schema": "analytics.metric.selection.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "metric_version_ids": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "analytics.metric.selection.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "metric_version_ids": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "analytics.report.template.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "template_version_ids": []
+      }
+    },
+    {
+      "schema": "analytics.report.template.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "template_version_ids": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "analytics.report.template.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "template_version_ids": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.provider.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false
+      }
+    },
+    {
+      "schema": "ai.provider.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.provider.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "provider_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.route.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "route_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "ai.route.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.route.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.tool.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "tool_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "max_calls": "1",
+        "max_rows": "1"
+      }
+    },
+    {
+      "schema": "ai.tool.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "tool_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "max_calls": "1",
+        "max_rows": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.tool.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "tool_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "max_calls": "1",
+        "max_rows": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.prompt.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "prompt_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "ai.prompt.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "prompt_version_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.prompt.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "prompt_version_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.runtime.budget.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "max_tool_calls": "1",
+        "max_output_tokens": "1",
+        "timeout_seconds": "1"
+      }
+    },
+    {
+      "schema": "ai.runtime.budget.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_tool_calls": "1",
+        "max_output_tokens": "1",
+        "timeout_seconds": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.runtime.budget.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_tool_calls": "1",
+        "max_output_tokens": "1",
+        "timeout_seconds": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.context.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "max_context_tokens": "1",
+        "external_allowed": false
+      }
+    },
+    {
+      "schema": "ai.context.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_context_tokens": "1",
+        "external_allowed": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "ai.context.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_context_tokens": "1",
+        "external_allowed": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "social.room.capacity.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "member_limit": "1",
+        "online_limit": "1",
+        "media_limit": "1"
+      }
+    },
+    {
+      "schema": "social.room.capacity.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "member_limit": "1",
+        "online_limit": "1",
+        "media_limit": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "social.room.capacity.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "member_limit": "1",
+        "online_limit": "1",
+        "media_limit": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "social.match.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "enabled": false
+      }
+    },
+    {
+      "schema": "social.match.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "enabled": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "social.match.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "enabled": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "social.media.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "voice_enabled": false,
+        "video_enabled": false,
+        "screen_enabled": false
+      }
+    },
+    {
+      "schema": "social.media.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "voice_enabled": false,
+        "video_enabled": false,
+        "screen_enabled": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "social.media.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "voice_enabled": false,
+        "video_enabled": false,
+        "screen_enabled": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "social.presence.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "heartbeat_seconds": "1",
+        "stale_seconds": "1"
+      }
+    },
+    {
+      "schema": "social.presence.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "heartbeat_seconds": "1",
+        "stale_seconds": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "social.presence.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "heartbeat_seconds": "1",
+        "stale_seconds": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "incentive.challenge.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "challenge_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "incentive.challenge.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "challenge_version_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "incentive.challenge.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "challenge_version_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "incentive.reward.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "reward_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false
+      }
+    },
+    {
+      "schema": "incentive.reward.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "reward_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "incentive.reward.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "reward_version_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "habit.template.selection.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "template_version_ids": []
+      }
+    },
+    {
+      "schema": "habit.template.selection.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "template_version_ids": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "habit.template.selection.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "template_version_ids": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.tier.offer.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "sku_version_ids": []
+      }
+    },
+    {
+      "schema": "commerce.tier.offer.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "sku_version_ids": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.tier.offer.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "sku_version_ids": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.tier.grant.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "grant_policy_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "commerce.tier.grant.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "grant_policy_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.tier.grant.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "tier_version_id": "11111111-1111-4111-8111-111111111111",
+        "grant_policy_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.meter.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "meter_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "commerce.meter.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "meter_version_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.meter.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "meter_version_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.payment.channel.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "channel_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false
+      }
+    },
+    {
+      "schema": "commerce.payment.channel.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "channel_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.payment.channel.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "channel_id": "11111111-1111-4111-8111-111111111111",
+        "enabled": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.campaign.selection.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "campaign_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "commerce.campaign.selection.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "campaign_version_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "commerce.campaign.selection.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "campaign_version_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "content.assets.selection.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "collection_version_ids": []
+      }
+    },
+    {
+      "schema": "content.assets.selection.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "collection_version_ids": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "content.assets.selection.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "collection_version_ids": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "content.editorial.selection.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "editorial_version_ids": []
+      }
+    },
+    {
+      "schema": "content.editorial.selection.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "editorial_version_ids": [],
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "content.editorial.selection.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "editorial_version_ids": [],
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "notification.delivery.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "enabled": false,
+        "template_version_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "notification.delivery.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "enabled": false,
+        "template_version_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "notification.delivery.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "enabled": false,
+        "template_version_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.studio.manifest.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "manifest_id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "operations.studio.manifest.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "manifest_id": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.studio.manifest.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "manifest_id": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.home.carousel.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "interval_seconds": "1",
+        "autoplay": false
+      }
+    },
+    {
+      "schema": "operations.home.carousel.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "interval_seconds": "1",
+        "autoplay": false,
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.home.carousel.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "interval_seconds": "1",
+        "autoplay": false,
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.rollout.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "rollout_ratio": "1"
+      }
+    },
+    {
+      "schema": "operations.rollout.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "rollout_ratio": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.rollout.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "rollout_ratio": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.job.retry_policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "max_attempts": "1",
+        "retry_delay_seconds": "1"
+      }
+    },
+    {
+      "schema": "operations.job.retry_policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_attempts": "1",
+        "retry_delay_seconds": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.job.retry_policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_attempts": "1",
+        "retry_delay_seconds": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.audit.retention.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "retention_days": "1"
+      }
+    },
+    {
+      "schema": "operations.audit.retention.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "retention_days": "1",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "operations.audit.retention.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "retention_days": "1",
+        "access_token": "unexpected"
+      }
+    },
+    {
+      "schema": "attachment.scan.policy.value",
+      "case": "synthetic structural positive",
+      "expected": true,
+      "actual": true,
+      "match": true,
+      "input": {
+        "max_object_bytes": "1",
+        "scan_version": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "schema": "attachment.scan.policy.value",
+      "case": "reject __unexpected",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_object_bytes": "1",
+        "scan_version": "11111111-1111-4111-8111-111111111111",
+        "__unexpected": "unexpected"
+      }
+    },
+    {
+      "schema": "attachment.scan.policy.value",
+      "case": "reject access_token",
+      "expected": false,
+      "actual": false,
+      "match": true,
+      "input": {
+        "max_object_bytes": "1",
+        "scan_version": "11111111-1111-4111-8111-111111111111",
+        "access_token": "unexpected"
+      }
+    }
+  ],
+  "semantic_fixtures": [
+    {
+      "case": "555 unique IDs",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "68 gap IDs exact",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "144 unique event-consumer ordinals",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "97 exact event roots",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "EventConsumed has no dispatch",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "delivery event projection not send",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "proposal applied only projection",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "release same source but old generation rejected",
+      "expected": false,
+      "actual": false,
+      "match": true
+    },
+    {
+      "case": "active generation accepted candidate",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "cross-table duplicate dependency reject",
+      "expected": false,
+      "actual": false,
+      "match": true
+    },
+    {
+      "case": "distinct dependency keys accepted",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "old offline revision cannot override reset",
+      "expected": false,
+      "actual": false,
+      "match": true
+    },
+    {
+      "case": "binary original obligation incomplete",
+      "expected": false,
+      "actual": false,
+      "match": true
+    },
+    {
+      "case": "binary original obligation fulfilled",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "31-day calendar anchor recovers March",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "external quota not covered by local-only",
+      "expected": false,
+      "actual": false,
+      "match": true
+    },
+    {
+      "case": "mixed scope feasible constrained first",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "ordinary expiry not data deletion",
+      "expected": true,
+      "actual": true,
+      "match": true
+    },
+    {
+      "case": "model actor not allowed in tool input",
+      "expected": false,
+      "actual": false,
+      "match": true
+    },
+    {
+      "case": "memory consent not external send",
+      "expected": false,
+      "actual": false,
+      "match": true
+    },
+    {
+      "case": "negative current egress after permission epoch change",
+      "expected": false,
+      "actual": false,
+      "match": true
+    }
+  ],
+  "official_oas_meta_checks": [
+    {
+      "file": "openapi-callbacks.remote-evidence.json",
+      "sha256": "d105e39d130a5e06a102e0e752ef6c5ffb7c6b7d5cd130f9dee3627841f3133c",
+      "git_blob_sha_verified": "7fce1fa77c79fe44a22b0d8416d25f804ef96bd5",
+      "scope": "remote exact byte verified",
+      "errors": []
+    },
+    {
+      "file": "openapi-f3-priority.candidate.json",
+      "sha256": "11f47be95c776fbc5ac905126f675099ae3b8c01be4cac57a9d7ebdbaaa09c1d",
+      "git_blob_sha_verified": null,
+      "scope": "local candidate exact file",
+      "errors": []
+    },
+    {
+      "file": "openapi-f3-priority-v2.7.8.candidate.json",
+      "sha256": "f78bd9043662f7776207a0334cad080d5f0f409c4cf6ee5ac77149838a4db77f",
+      "git_blob_sha_verified": null,
+      "scope": "local candidate exact file",
+      "errors": []
+    }
+  ],
+  "runtime_tests": "not_run",
+  "remote_write": false,
+  "remote_corpus_full_standard_validation": {
+    "complete": false,
+    "exact_remote_files_checked": 1,
+    "remaining_remote_files": [
+      "core",
+      "learning",
+      "ai",
+      "social",
+      "owner",
+      "f3-supplement"
+    ],
+    "blocker": "Connector read all files but no direct original-byte transfer for six large files; direct raw GitHub download DNS/cache miss. No remote write or workflow execution. Remote 258 operations/2689 refs basic check only.",
+    "meta_id": "https://spec.openapis.org/oas/3.1/schema/2025-11-23",
+    "meta_sha256": "6043ae65e9c4fde334172bf144f723d5be0af80332e4fee9c48e18f258bb50da"
+  }
+}

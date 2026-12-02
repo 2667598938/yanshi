@@ -1,0 +1,1307 @@
+{
+  "event_count": 97,
+  "relation_count": 144,
+  "counts": {
+    "existing-key-candidate-not-verified": 136,
+    "explicit-key-proposal-pending": 6,
+    "fanout-unregistered": 2
+  },
+  "entries": [
+    {
+      "event_type": "AccountCreated",
+      "ordinal": 0,
+      "consumer_key": "commerce.registration_benefit",
+      "key_candidate": "account_id + stable registration benefit policy slot",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "建号、协议及证明消费同事务提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AccountCreated",
+      "ordinal": 1,
+      "consumer_key": "profile.bootstrap",
+      "key_candidate": "account_id + initial-default schema key; do not create profile without user consent",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "建号、协议及证明消费同事务提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "IdentityBindingChanged",
+      "ordinal": 0,
+      "consumer_key": "identity.session_guard",
+      "key_candidate": "principal_id + auth/permission epoch; synchronous authority gate already committed",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "绑定/换绑/解绑正式提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "IdentityBindingChanged",
+      "ordinal": 1,
+      "consumer_key": "notification.security",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "绑定/换绑/解绑正式提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "SessionRevoked",
+      "ordinal": 0,
+      "consumer_key": "ai.stream_guard",
+      "key_candidate": "principal/session/grant + epoch; revoke synchronously first",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "会话撤销及epoch持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "SessionRevoked",
+      "ordinal": 1,
+      "consumer_key": "social.presence",
+      "key_candidate": "session_id + auth_epoch + connection_id",
+      "classification": "explicit-key-proposal-pending",
+      "production_condition": "会话撤销及epoch持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "SessionRevoked",
+      "ordinal": 2,
+      "consumer_key": "notification.security",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "会话撤销及epoch持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AccountRecovered",
+      "ordinal": 0,
+      "consumer_key": "identity.session_guard",
+      "key_candidate": "principal_id + auth/permission epoch; synchronous authority gate already committed",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "恢复证明消费及新凭据生效",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AccountRecovered",
+      "ordinal": 1,
+      "consumer_key": "notification.security",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "恢复证明消费及新凭据生效",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AccountDeletionRequested",
+      "ordinal": 0,
+      "consumer_key": "operations.erasure_orchestrator",
+      "key_candidate": "request_id + stable item_key; account deletion and data deletion use one request identity",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "注销请求及访问阻断持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "OnboardingApplied",
+      "ordinal": 0,
+      "consumer_key": "planning.workspace_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "确认草稿并保存档案后",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "GoalVersionAdopted",
+      "ordinal": 0,
+      "consumer_key": "planning.goal_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "用户明确采纳目标版本",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "GoalVersionAdopted",
+      "ordinal": 1,
+      "consumer_key": "analytics.goal_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "用户明确采纳目标版本",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "PreferenceChanged",
+      "ordinal": 0,
+      "consumer_key": "operations.experience_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "允许字段CAS修改提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "PreferenceChanged",
+      "ordinal": 1,
+      "consumer_key": "notification.preference",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "允许字段CAS修改提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CatalogReleasePublished",
+      "ordinal": 0,
+      "consumer_key": "catalog.search_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "已核验目录版本实际激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CatalogReleasePublished",
+      "ordinal": 1,
+      "consumer_key": "notification.catalog_updates",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "已核验目录版本实际激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskCreated",
+      "ordinal": 0,
+      "consumer_key": "analytics.task_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "任务创建提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskCreated",
+      "ordinal": 1,
+      "consumer_key": "notification.task_reminder",
+      "key_candidate": "task_id + reminder kind + effective schedule revision; stale job canceled",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "任务创建提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskRescheduled",
+      "ordinal": 0,
+      "consumer_key": "analytics.task_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "当前排期变更提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskRescheduled",
+      "ordinal": 1,
+      "consumer_key": "notification.task_reminder",
+      "key_candidate": "task_id + reminder kind + effective schedule revision; stale job canceled",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "当前排期变更提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskCompleted",
+      "ordinal": 0,
+      "consumer_key": "analytics.task_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "当前任务真实完成提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskReopened",
+      "ordinal": 0,
+      "consumer_key": "analytics.task_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "重开提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "SeriesVersionApplied",
+      "ordinal": 0,
+      "consumer_key": "planning.series_materializer",
+      "key_candidate": "series_id + original occurrence_key",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "系列版本与实例变更提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "SeriesVersionApplied",
+      "ordinal": 1,
+      "consumer_key": "notification.task_reminder",
+      "key_candidate": "task_id + reminder kind + effective schedule revision; stale job canceled",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "系列版本与实例变更提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FocusLeaseGranted",
+      "ordinal": 0,
+      "consumer_key": "focus.mirror_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "主设备授权fence持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FocusLeaseGranted",
+      "ordinal": 1,
+      "consumer_key": "social.focus_status",
+      "key_candidate": "session_id + fence + viewer_scope_key（投影主键仍是受权scope+session）",
+      "classification": "explicit-key-proposal-pending",
+      "production_condition": "主设备授权fence持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FocusSegmentChanged",
+      "ordinal": 0,
+      "consumer_key": "focus.mirror_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "有效状态迁移及片段持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FocusSegmentChanged",
+      "ordinal": 1,
+      "consumer_key": "social.focus_status",
+      "key_candidate": "session_id + aggregate_revision + event_id + viewer_scope_key（事件水位；不是第二学习事实）",
+      "classification": "explicit-key-proposal-pending",
+      "production_condition": "有效状态迁移及片段持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FocusClosed",
+      "ordinal": 0,
+      "consumer_key": "analytics.focus_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "会话终态与接受事实提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FocusClosed",
+      "ordinal": 1,
+      "consumer_key": "incentive.focus_qualification",
+      "key_candidate": "source fact id + rule family + window_key; new revision recomputes eligibility, not second award",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "会话终态与接受事实提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FocusFactRevised",
+      "ordinal": 0,
+      "consumer_key": "analytics.focus_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "事实新版本获准提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FocusFactRevised",
+      "ordinal": 1,
+      "consumer_key": "incentive.focus_qualification",
+      "key_candidate": "source fact id + rule family + window_key; new revision recomputes eligibility, not second award",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "事实新版本获准提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "MistakeCaptured",
+      "ordinal": 0,
+      "consumer_key": "analytics.review_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "原题及条目真实保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReviewSettled",
+      "ordinal": 0,
+      "consumer_key": "analytics.review_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一正式轮次结算提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReviewSettled",
+      "ordinal": 1,
+      "consumer_key": "incentive.review_qualification",
+      "key_candidate": "occurrence settlement id + rule family + window_key",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一正式轮次结算提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReviewSettled",
+      "ordinal": 2,
+      "consumer_key": "notification.review_reminder",
+      "key_candidate": "occurrence_id + reminder slot + schedule revision",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一正式轮次结算提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamStarted",
+      "ordinal": 0,
+      "consumer_key": "focus.exam_link",
+      "key_candidate": "exam_attempt_id + authorized focus link slot; no new time fact",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "固定卷尝试正式建立",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamStarted",
+      "ordinal": 1,
+      "consumer_key": "exam.deadline_worker",
+      "key_candidate": "attempt_id + deadline rule version; server deadline gate independently authoritative",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "固定卷尝试正式建立",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamAnswerSaved",
+      "ordinal": 0,
+      "consumer_key": "exam.answer_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "截止前合法主写答案版本提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamSubmitted",
+      "ordinal": 0,
+      "consumer_key": "exam.scoring_worker",
+      "key_candidate": "submission_id + scoring rule version + score draft slot; not final score",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一答案集合封存提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamSubmitted",
+      "ordinal": 1,
+      "consumer_key": "analytics.exam_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一答案集合封存提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamScoreRevised",
+      "ordinal": 0,
+      "consumer_key": "analytics.exam_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "独立分数版本确认提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AttachmentReady",
+      "ordinal": 0,
+      "consumer_key": "material.attachment_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "扫描确实通过并标ready",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AttachmentReady",
+      "ordinal": 1,
+      "consumer_key": "review.attachment_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "扫描确实通过并标ready",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CardVersionCreated",
+      "ordinal": 0,
+      "consumer_key": "review.card_version_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "卡片版本保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CardVersionCreated",
+      "ordinal": 1,
+      "consumer_key": "analytics.card_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "卡片版本保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ProjectionActivated",
+      "ordinal": 0,
+      "consumer_key": "operations.metric_health",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "完整投影校验后指针激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ProjectionActivated",
+      "ordinal": 1,
+      "consumer_key": "analytics.read_cache",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "完整投影校验后指针激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiRunReserved",
+      "ordinal": 0,
+      "consumer_key": "ai.dispatch_scheduler",
+      "key_candidate": "run_id + attempt slot; user AiRunReserved or owner AiOwnerRunAccepted only",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "用户run及商业预约真实提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiCancellationRequested",
+      "ordinal": 0,
+      "consumer_key": "ai.cancel_dispatch",
+      "key_candidate": "run_id + provider attempt id + cancellation intent key",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "取消意图持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiProposalConfirmed",
+      "ordinal": 0,
+      "consumer_key": "ai.proposal_executor",
+      "key_candidate": "confirmation_id + group_key; current authorization; successful group never repeats",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "最终版本hash和当前授权确认持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiProposalApplied",
+      "ordinal": 0,
+      "consumer_key": "ai.proposal_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "正式执行组回执持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "QuotaReserved",
+      "ordinal": 0,
+      "consumer_key": "commerce.wallet_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "可行范围预约及分配真实写入",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiRunSettled",
+      "ordinal": 0,
+      "consumer_key": "ai.billing_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "真实交付计量及唯一结算提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiRunSettled",
+      "ordinal": 1,
+      "consumer_key": "commerce.cost_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "真实交付计量及唯一结算提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FriendshipCreated",
+      "ordinal": 0,
+      "consumer_key": "social.friend_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "双向关系真实激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FriendshipCreated",
+      "ordinal": 1,
+      "consumer_key": "notification.friend",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "双向关系真实激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomMemberJoined",
+      "ordinal": 0,
+      "consumer_key": "social.room_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "成员真实激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomMemberJoined",
+      "ordinal": 1,
+      "consumer_key": "notification.room",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "成员真实激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomPositionChanged",
+      "ordinal": 0,
+      "consumer_key": "social.presence_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一共学位置epoch提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomPositionChanged",
+      "ordinal": 1,
+      "consumer_key": "analytics.room_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一共学位置epoch提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ShareRevoked",
+      "ordinal": 0,
+      "consumer_key": "ai.context_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "共享权撤销及epoch提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ShareRevoked",
+      "ordinal": 1,
+      "consumer_key": "attachment.access_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "共享权撤销及epoch提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ShareRevoked",
+      "ordinal": 2,
+      "consumer_key": "social.share_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "共享权撤销及epoch提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ContentReviewDecided",
+      "ordinal": 0,
+      "consumer_key": "operations.moderation_queue",
+      "key_candidate": "publication_version_id + review_slot（待办唯一）；decision_id/revision作为更新条件",
+      "classification": "explicit-key-proposal-pending",
+      "production_condition": "审核决定真实提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ContentReviewDecided",
+      "ordinal": 1,
+      "consumer_key": "notification.moderation",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "审核决定真实提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "StarsGranted",
+      "ordinal": 0,
+      "consumer_key": "incentive.balance_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一资格及星光账本发放",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "StarsGranted",
+      "ordinal": 1,
+      "consumer_key": "notification.reward",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一资格及星光账本发放",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "StarsReversed",
+      "ordinal": 0,
+      "consumer_key": "incentive.balance_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "合法冲正账本提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "StarsReversed",
+      "ordinal": 1,
+      "consumer_key": "incentive.rank_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "合法冲正账本提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "HabitChecked",
+      "ordinal": 0,
+      "consumer_key": "habit.progress_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "习惯实例实际打卡",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "HabitChecked",
+      "ordinal": 1,
+      "consumer_key": "analytics.habit_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "习惯实例实际打卡",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "OrderCreated",
+      "ordinal": 0,
+      "consumer_key": "commerce.order_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "锁报价及订单创建成功",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "PaymentVerified",
+      "ordinal": 0,
+      "consumer_key": "commerce.fulfillment_worker",
+      "key_candidate": "order_id + fulfillment slot; actual verified transaction linked",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "真实交易验签查单后持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "PaymentVerified",
+      "ordinal": 1,
+      "consumer_key": "commerce.reconciliation",
+      "key_candidate": "channel transaction/refund reference + reconciliation case kind",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "真实交易验签查单后持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "OrderFulfilled",
+      "ordinal": 0,
+      "consumer_key": "commerce.entitlement_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "真实会员/额度履约同事务完成",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "OrderFulfilled",
+      "ordinal": 1,
+      "consumer_key": "notification.order",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "真实会员/额度履约同事务完成",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CycleQuotaGranted",
+      "ordinal": 0,
+      "consumer_key": "commerce.wallet_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "稳定cycle slot资格及账本发额完成",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CycleQuotaGranted",
+      "ordinal": 1,
+      "consumer_key": "notification.quota",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "稳定cycle slot资格及账本发额完成",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RefundSubmitted",
+      "ordinal": 0,
+      "consumer_key": "commerce.refund_reconciler",
+      "key_candidate": "refund_id + provider attempt id + query job slot; unknown never blindly re-submit",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "真实渠道已提交证据可核验",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RefundSubmitted",
+      "ordinal": 1,
+      "consumer_key": "commerce.refund_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "真实渠道已提交证据可核验",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RefundResolved",
+      "ordinal": 0,
+      "consumer_key": "commerce.reconciliation",
+      "key_candidate": "channel transaction/refund reference + reconciliation case kind",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "渠道退款终态核验及账本处理提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RefundResolved",
+      "ordinal": 1,
+      "consumer_key": "notification.refund",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "渠道退款终态核验及账本处理提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CampaignActivated",
+      "ordinal": 0,
+      "consumer_key": "commerce.offer_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "实际活动版本/预算生效",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CampaignActivated",
+      "ordinal": 1,
+      "consumer_key": "operations.campaign_monitor",
+      "key_candidate": "campaign_version_id + monitor_rule_key + window_key（监测目标）",
+      "classification": "explicit-key-proposal-pending",
+      "production_condition": "实际活动版本/预算生效",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReleaseActivated",
+      "ordinal": 0,
+      "consumer_key": "operations.experience_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "依赖、审批及指针原子激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReleaseActivated",
+      "ordinal": 1,
+      "consumer_key": null,
+      "key_candidate": "release_id + manifest_hash + dependency_key + consumer_key",
+      "classification": "fanout-unregistered",
+      "production_condition": "依赖、审批及指针原子激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReleaseRolledBack",
+      "ordinal": 0,
+      "consumer_key": "operations.experience_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "兼容的新回滚版本真实激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReleaseRolledBack",
+      "ordinal": 1,
+      "consumer_key": null,
+      "key_candidate": "new_release_id + manifest_hash + dependency_key + consumer_key",
+      "classification": "fanout-unregistered",
+      "production_condition": "兼容的新回滚版本真实激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "WorkItemResolved",
+      "ordinal": 0,
+      "consumer_key": "operations.queue_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "工单处理回执真实提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "WorkItemResolved",
+      "ordinal": 1,
+      "consumer_key": "notification.support",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "工单处理回执真实提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "JobRetryScheduled",
+      "ordinal": 0,
+      "consumer_key": "operations.job_dispatcher",
+      "key_candidate": "job_id + attempt/lease epoch and original business key",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "安全重试意图持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "DataExportRequested",
+      "ordinal": 0,
+      "consumer_key": "operations.export_worker",
+      "key_candidate": "request_id + scope item + artifact version; current authorization",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "本人导出请求持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "DataImportResolved",
+      "ordinal": 0,
+      "consumer_key": "operations.import_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "导入结果逐组真实提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "DataDeletionRequested",
+      "ordinal": 0,
+      "consumer_key": "operations.erasure_orchestrator",
+      "key_candidate": "request_id + stable item_key; account deletion and data deletion use one request identity",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "逐域删除请求及撤权持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "NotificationDeliveryChanged",
+      "ordinal": 0,
+      "consumer_key": "notification.delivery_projection",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "实际发送状态或核对证据变更",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiAttemptDispatched",
+      "ordinal": 0,
+      "consumer_key": "ai.run_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "已持久化尝试的实际dispatch证据",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiAttemptDispatched",
+      "ordinal": 1,
+      "consumer_key": "commerce.cost_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "已持久化尝试的实际dispatch证据",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "DataItemErased",
+      "ordinal": 0,
+      "consumer_key": "operations.erasure_orchestrator",
+      "key_candidate": "request_id + stable item_key; account deletion and data deletion use one request identity",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "领域确认删除/保留裁决回执",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "DataItemErased",
+      "ordinal": 1,
+      "consumer_key": "analytics.erasure_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "领域确认删除/保留裁决回执",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "EventConsumed",
+      "ordinal": 0,
+      "consumer_key": "operations.observability",
+      "key_candidate": "event_id + consumer_key observation; never produce another business Outbox event",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "消费回执或观测记录",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiOwnerRunAccepted",
+      "ordinal": 0,
+      "consumer_key": "ai.dispatch_scheduler",
+      "key_candidate": "run_id + attempt slot; user AiRunReserved or owner AiOwnerRunAccepted only",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "Owner独立run及成本预算接受",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "PersonalTagCreated",
+      "ordinal": 0,
+      "consumer_key": "profile.tag_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "私人标签保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "MistakeBookCreated",
+      "ordinal": 0,
+      "consumer_key": "review.book_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "私人错题本保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "MistakeBookItemAdded",
+      "ordinal": 0,
+      "consumer_key": "review.book_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "唯一条目关联保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamCombinationCreated",
+      "ordinal": 0,
+      "consumer_key": "exam.combination_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "私人组合保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamCombinationItemAdded",
+      "ordinal": 0,
+      "consumer_key": "exam.combination_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "组合尝试引用保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReadingPositionUpdated",
+      "ordinal": 0,
+      "consumer_key": "material.reading_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "授权版本定位CAS提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "MaterialFavorited",
+      "ordinal": 0,
+      "consumer_key": "material.favorite_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "收藏关系真实保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CardDeckCreated",
+      "ordinal": 0,
+      "consumer_key": "material.deck_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "卡组保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "CardDeckItemAdded",
+      "ordinal": 0,
+      "consumer_key": "material.deck_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "卡组引用真实保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "DiagnosticDismissed",
+      "ordinal": 0,
+      "consumer_key": "analytics.diagnostic_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "用户关闭诊断提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "MatchPreferenceDisabled",
+      "ordinal": 0,
+      "consumer_key": "social.match_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "本人撤销匹配许可",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomTransferRequested",
+      "ordinal": 0,
+      "consumer_key": "notification.room_transfer",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "房主发起真实请求",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomTransferAccepted",
+      "ordinal": 0,
+      "consumer_key": "social.room_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "新旧房主原子切换提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomTransferAccepted",
+      "ordinal": 1,
+      "consumer_key": "notification.room_transfer",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "新旧房主原子切换提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "MessageReadCursorAdvanced",
+      "ordinal": 0,
+      "consumer_key": "social.thread_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "读游标合法单调推进",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomGoalCreated",
+      "ordinal": 0,
+      "consumer_key": "social.room_goal_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "私人/授权房间目标保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "PersonalRewardCreated",
+      "ordinal": 0,
+      "consumer_key": "incentive.personal_reward_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "个人自定义激励保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RefundIntentRecorded",
+      "ordinal": 0,
+      "consumer_key": "commerce.refund_dispatcher",
+      "key_candidate": "refund_id + stable provider attempt key; verified channel/policy only",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "原交易资格核验及指定额度冻结提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RefundIntentRecorded",
+      "ordinal": 1,
+      "consumer_key": "commerce.wallet_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "原交易资格核验及指定额度冻结提交",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RefundDispatchUnknown",
+      "ordinal": 0,
+      "consumer_key": "commerce.refund_reconciler",
+      "key_candidate": "refund_id + provider attempt id + query job slot; unknown never blindly re-submit",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "退款dispatch结果无法确认且持久化",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomJoinRequested",
+      "ordinal": 0,
+      "consumer_key": "operations.room_queue",
+      "key_candidate": "room_id + request_id + review_slot（待办唯一）",
+      "classification": "explicit-key-proposal-pending",
+      "production_condition": "准入申请保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomJoinRequested",
+      "ordinal": 1,
+      "consumer_key": "notification.room",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "准入申请保存",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "PublicationPublished",
+      "ordinal": 0,
+      "consumer_key": "content.feed_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "公开授权和版本指针真实激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "PublicationPublished",
+      "ordinal": 1,
+      "consumer_key": "notification.publication",
+      "key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "公开授权和版本指针真实激活",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiConversationCreated",
+      "ordinal": 0,
+      "consumer_key": "ai.conversation_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "conversation and initial branch committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiContextGranted",
+      "ordinal": 0,
+      "consumer_key": "ai.context_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "explicit scoped grant committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "AiMemorySaved",
+      "ordinal": 0,
+      "consumer_key": "ai.memory_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "explicit memory persistence and current consent",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskStarted",
+      "ordinal": 0,
+      "consumer_key": "analytics.task_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "todo to in_progress committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskPaused",
+      "ordinal": 0,
+      "consumer_key": "analytics.task_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "in_progress to paused committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskArchived",
+      "ordinal": 0,
+      "consumer_key": "analytics.task_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "archive attribute committed without deleting fact",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "TaskSplitApplied",
+      "ordinal": 0,
+      "consumer_key": "analytics.task_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "confirmed draft and child mapping atomically persisted",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "SeriesCreated",
+      "ordinal": 0,
+      "consumer_key": "planning.series_materializer",
+      "key_candidate": "series_id + original occurrence_key",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "root and initial rule version committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReviewCyclePaused",
+      "ordinal": 0,
+      "consumer_key": "notification.review_reminder",
+      "key_candidate": "cycle_id + affected occurrence_id + reminder slot + current schedule revision; registry of affected items pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "active to paused committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ReviewCycleResumed",
+      "ordinal": 0,
+      "consumer_key": "notification.review_reminder",
+      "key_candidate": "cycle_id + affected occurrence_id + reminder slot + current schedule revision; registry of affected items pending",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "paused to active committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamWriterTakenOver",
+      "ordinal": 0,
+      "consumer_key": "exam.answer_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "monotonic epoch and verified writer change committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamAnswerCandidateRecorded",
+      "ordinal": 0,
+      "consumer_key": "exam.candidate_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "independent candidate persisted",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ExamAnswerCandidateResolved",
+      "ordinal": 0,
+      "consumer_key": "exam.candidate_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "candidate disposition committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "MaterialBookmarkCreated",
+      "ordinal": 0,
+      "consumer_key": "material.reading_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "fixed version bookmark persisted",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "FriendshipRemoved",
+      "ordinal": 0,
+      "consumer_key": "social.friend_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "relationship ended and dependent grants invalidated",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "RoomDissolved",
+      "ordinal": 0,
+      "consumer_key": "social.room_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "room terminal authority and access barrier committed",
+      "test_state": "not_run"
+    },
+    {
+      "event_type": "ChallengeParticipationWithdrawn",
+      "ordinal": 0,
+      "consumer_key": "incentive.rank_projection",
+      "key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "classification": "existing-key-candidate-not-verified",
+      "production_condition": "participant withdrawal committed",
+      "test_state": "not_run"
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "version": "2.7.14",
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "local-review-only-no-push",
+  "prior_archives": [
+    {
+      "version": "2.7.8",
+      "files": 22,
+      "zip_sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd"
+    },
+    {
+      "version": "2.7.9",
+      "files": 18,
+      "zip_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e"
+    },
+    {
+      "version": "2.7.10",
+      "files": 11,
+      "zip_sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c"
+    },
+    {
+      "version": "2.7.11",
+      "files": 16,
+      "zip_sha256": "0bb4c7798787caefcd50032ac9e694719ea4079a507f2d212b7d53052616efb5"
+    },
+    {
+      "version": "2.7.12",
+      "files": 21,
+      "zip_sha256": "e22e3853c4c879473a752f520d2b9364f27b812aa397f5da63d91dbdff92584a"
+    },
+    {
+      "version": "2.7.13",
+      "files": 17,
+      "zip_sha256": "13a5a34863916e16bdebaf1ad8152c55ee012af6412b1b5f7c731a72dbc2443f"
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "db8c12a58058c022787783f335d3b371574215ac4a11439e8f6debcba6bae1c9"
+    },
+    {
+      "path": "contracts/ai-learning-tool-patches-v2.7.14.candidate.json",
+      "sha256": "74e6c990aa6628c5a9b98edc6d0347cb157c6179545a13bfcc091236a4e9673b"
+    },
+    {
+      "path": "contracts/event-learning-consumer-constraints-v2.7.14.candidate.json",
+      "sha256": "b3ae36960d243fd45c1b6bee71f08fc668bd712df0b8b4ecc9311300ba1c7958"
+    },
+    {
+      "path": "contracts/f2-m04-m07-and-operation-gates-v2.7.14.candidate.json",
+      "sha256": "a6f13385e84102373ea868b18157f5b6325183ede2dff7652a80fbee2c6fa773"
+    },
+    {
+      "path": "contracts/field-semantic-batch02-v2.7.14.candidate.json",
+      "sha256": "7e84daf0c950498210d44cd6f252fa0944b858df1e184ad4d48965f5e1bdd488"
+    },
+    {
+      "path": "contracts/freeze-blockers-v2.7.14.candidate.json",
+      "sha256": "0bccbd412d23744c37434f4324a91da071571f9f2f70dad45da342ba738ff5a7"
+    },
+    {
+      "path": "contracts/learning-domain-contracts-v2.7.14.candidate.json",
+      "sha256": "92eaf4e0a7e300fa78dff02d1ba11a4192d2b192feba5cd3ba82397c46a9fde8"
+    },
+    {
+      "path": "contracts/validation-v2.7.14.results.json",
+      "sha256": "7aa69fc7097c11f325ed26821dd5f53feef23caddeac642a263f9dfb1ff75056"
+    },
+    {
+      "path": "spec/156-f3-core-learning-field-batch02.md",
+      "sha256": "6fc341b1c718d8cf04244eaf734c616127e10710c51d7d5ec5e0208633209af3"
+    },
+    {
+      "path": "spec/157-f3-review-slice.md",
+      "sha256": "c26254de47d987f2aefefaaec55698b75fd2093e8f17bd56037ad16f9800fe08"
+    },
+    {
+      "path": "spec/158-f3-strict-exam-slice.md",
+      "sha256": "14bceb1e2a8cc5520682d9ce51bfbeef978b61db05169eb9d8feaf6a397f5a50"
+    },
+    {
+      "path": "spec/159-f3-material-attachment-slice.md",
+      "sha256": "b272cd7d213ede2b3b0a078792ba658219eacb657dae7b265a4a789999b33996"
+    },
+    {
+      "path": "spec/160-f2-m04-m07-constraints.md",
+      "sha256": "e2037dafaa5ac9dd5dd2558d9f7cba00e350d30fbb29204baac2ed46b2ca86a6"
+    },
+    {
+      "path": "spec/161-f3-learning-ai-tool-contracts.md",
+      "sha256": "105deb3d95aa6f539c15253eaca517e3ce464970070c8084492bf4c14d2745ea"
+    },
+    {
+      "path": "spec/162-f3-learning-event-consumer-constraints.md",
+      "sha256": "c6d8d841f5950a3daab21c2d8482407d03d28a303efb0927d3e901cc0ce71ee5"
+    },
+    {
+      "path": "spec/163-f3-validation-and-freeze-evidence.md",
+      "sha256": "dbb2b7299531cb592989935d0e1a4bd3bb15f3631fcf3f1317c9c02f04a4274d"
+    },
+    {
+      "path": "spec/164-local-review-and-next.md",
+      "sha256": "24801c859ee04b87dfb4fb44b2b735a54b2f03e43387e4141ca9284c1835f206"
+    }
+  ]
+}

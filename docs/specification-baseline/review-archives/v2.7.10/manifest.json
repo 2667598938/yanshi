@@ -1,0 +1,63 @@
+{
+  "version": "2.7.10",
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "local-review-only",
+  "prior_archive_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 881,
+      "sha256": "9e32ea0e02ddb777356ebd837dcbdcb9c3caf9590cccf5f5e66a0bf3c90739fc"
+    },
+    {
+      "path": "contracts/ai-tool-projection-v2.7.10.candidate.json",
+      "bytes": 21700,
+      "sha256": "ca6b0490b715abcb149d72dabd74fa545c821673494b0f1c1353aa11d5225658"
+    },
+    {
+      "path": "contracts/atomic-trace-v2.7.10.candidate.json",
+      "bytes": 458716,
+      "sha256": "2560812cad85bdaeca214fc8ebce9cb4415f9e19d98b860ed3202297e4866bb0"
+    },
+    {
+      "path": "contracts/field-semantic-increment-v2.7.10.candidate.json",
+      "bytes": 25227,
+      "sha256": "c374d6b05a89ae054dd1dc431268134dbf68390b87c996694a043d7540b3a463"
+    },
+    {
+      "path": "contracts/release-fanout-v2.7.10.candidate.json",
+      "bytes": 6013,
+      "sha256": "6faaa95695ff05b09d4f91cc8af8da142855f6a445cd9fbb8be6d94d6868fea3"
+    },
+    {
+      "path": "contracts/release-schema-validation-v2.7.10.results.json",
+      "bytes": 17433,
+      "sha256": "d9a4196203bd799a8d990d144c3040ff5c29d28f6a8a4993b0397470a8053c6e"
+    },
+    {
+      "path": "spec/126-f3-ai-commerce-social-owner-field-resolution.md",
+      "bytes": 13731,
+      "sha256": "2a05567e286c08daabc2afa92c7c28fe97041c649dfd7a447702c5b47571ce00"
+    },
+    {
+      "path": "spec/127-f3-atomic-trace-increment.md",
+      "bytes": 5471,
+      "sha256": "878709b76cb9aa386a59e55f3dbbe3586d9572bba7f77f414208e14a4f523e23"
+    },
+    {
+      "path": "spec/128-f3-release-event-fanout.md",
+      "bytes": 2328,
+      "sha256": "25a0469fd9cacf85856b87b387ab90bc8cdefed77e17b1d7b4106a4cf6ec4635"
+    },
+    {
+      "path": "spec/129-f3-existing-tool-minimal-projection.md",
+      "bytes": 9327,
+      "sha256": "7ff9197c4fa0920e1da5b78ed6e18a31c433b1b3c3b2e8affdc8b3544516588e"
+    },
+    {
+      "path": "spec/130-f3-validation-and-next-gates.md",
+      "bytes": 1679,
+      "sha256": "14d01508d971b9e79c12c7cb096ab4aa7dfa9a836d104f321289ee0125ca0550"
+    }
+  ]
+}

@@ -1,0 +1,3452 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "proposed-disabled",
+  "events": [
+    {
+      "event_type": "AccountCreated",
+      "producer_domain": "identity",
+      "production_condition": "建号、协议及证明消费同事务提交",
+      "consumers": [
+        {
+          "consumer_key": "commerce.registration_benefit",
+          "effect": "核验礼包资格",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "account_id + stable registration benefit policy slot",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "profile.bootstrap",
+          "effect": "初始化必要默认",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "account_id + initial-default schema key; do not create profile without user consent",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "礼包按账户与活动稳定资格键；不强造档案；F0",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AccountCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "IdentityBindingChanged",
+      "producer_domain": "identity",
+      "production_condition": "绑定/换绑/解绑正式提交",
+      "consumers": [
+        {
+          "consumer_key": "identity.session_guard",
+          "effect": "同步撤权",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "principal_id + auth/permission epoch; synchronous authority gate already committed",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.security",
+          "effect": "安全告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "当前授权先于投影，旧身份不能复活",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/IdentityBindingChanged",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "SessionRevoked",
+      "producer_domain": "identity",
+      "production_condition": "会话撤销及epoch持久化",
+      "consumers": [
+        {
+          "consumer_key": "ai.stream_guard",
+          "effect": "关闭受影响流",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "principal/session/grant + epoch; revoke synchronously first",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "social.presence",
+          "effect": "移除连接",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": null,
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "session_id + revoked_auth_epoch",
+          "v2_7_8_guard": "invalidate only devices/session-derived projection; current epoch read gate precedes; no user offline assertion solely from one session"
+        },
+        {
+          "consumer_key": "notification.security",
+          "effect": "告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "服务端同步拒绝旧凭据，不等待消费",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/SessionRevoked",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AccountRecovered",
+      "producer_domain": "identity",
+      "production_condition": "恢复证明消费及新凭据生效",
+      "consumers": [
+        {
+          "consumer_key": "identity.session_guard",
+          "effect": "撤旧会话",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "principal_id + auth/permission epoch; synchronous authority gate already committed",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.security",
+          "effect": "告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "F0阻断；不复用旧凭据",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AccountRecovered",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AccountDeletionRequested",
+      "producer_domain": "identity",
+      "production_condition": "注销请求及访问阻断持久化",
+      "consumers": [
+        {
+          "consumer_key": "operations.erasure_orchestrator",
+          "effect": "逐域清理",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "request_id + stable item_key; account deletion and data deletion use one request identity",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "与DataDeletionRequested共用请求ID，不重复删；保留合法义务",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AccountDeletionRequested",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "OnboardingApplied",
+      "producer_domain": "profile",
+      "production_condition": "确认草稿并保存档案后",
+      "consumers": [
+        {
+          "consumer_key": "planning.workspace_projection",
+          "effect": "刷新默认展示",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不自动生成未确认任务；缺专用payload",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/OnboardingApplied",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "GoalVersionAdopted",
+      "producer_domain": "profile",
+      "production_condition": "用户明确采纳目标版本",
+      "consumers": [
+        {
+          "consumer_key": "planning.goal_projection",
+          "effect": "显示变更",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "analytics.goal_projection",
+          "effect": "新目标版本",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "旧任务、考试事实不重写",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/GoalVersionAdopted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "PreferenceChanged",
+      "producer_domain": "profile",
+      "production_condition": "允许字段CAS修改提交",
+      "consumers": [
+        {
+          "consumer_key": "operations.experience_projection",
+          "effect": "刷新受众",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.preference",
+          "effect": "更新投递策略",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "运行中规则锁定；隐私撤销同步生效",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/PreferenceChanged",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "CatalogReleasePublished",
+      "producer_domain": "catalog",
+      "production_condition": "已核验目录版本实际激活",
+      "consumers": [
+        {
+          "consumer_key": "catalog.search_projection",
+          "effect": "重建索引",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.catalog_updates",
+          "effect": "按订阅提醒",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "按release版本去重，不强制采纳",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/CatalogReleasePublished",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "TaskCreated",
+      "producer_domain": "planning",
+      "production_condition": "任务创建提交",
+      "consumers": [
+        {
+          "consumer_key": "analytics.task_projection",
+          "effect": "新增实际任务",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.task_reminder",
+          "effect": "调度提醒",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "task_id + reminder kind + effective schedule revision; stale job canceled",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "不凭任务创建产生时长",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/TaskCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "TaskRescheduled",
+      "producer_domain": "planning",
+      "production_condition": "当前排期变更提交",
+      "consumers": [
+        {
+          "consumer_key": "analytics.task_projection",
+          "effect": "更新实时排期",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.task_reminder",
+          "effect": "取消旧提醒重排",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "task_id + reminder kind + effective schedule revision; stale job canceled",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "原承诺分母不变；旧提醒不得迟发",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/TaskRescheduled",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "TaskCompleted",
+      "producer_domain": "planning",
+      "production_condition": "当前任务真实完成提交",
+      "consumers": [
+        {
+          "consumer_key": "analytics.task_projection",
+          "effect": "计实际完成",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不生成focus/review/exam事实；重开触发重算",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/TaskCompleted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "TaskReopened",
+      "producer_domain": "planning",
+      "production_condition": "重开提交",
+      "consumers": [
+        {
+          "consumer_key": "analytics.task_projection",
+          "effect": "更新当前状态",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "保留历史完成事实，禁止逆写原事件",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/TaskReopened",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "SeriesVersionApplied",
+      "producer_domain": "planning",
+      "production_condition": "系列版本与实例变更提交",
+      "consumers": [
+        {
+          "consumer_key": "planning.series_materializer",
+          "effect": "生成未来实例",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "series_id + original occurrence_key",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.task_reminder",
+          "effect": "重排",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "task_id + reminder kind + effective schedule revision; stale job canceled",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "稳定原occurrence键，不克隆已存在实例",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/SeriesVersionApplied",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "FocusLeaseGranted",
+      "producer_domain": "focus",
+      "production_condition": "主设备授权fence持久化",
+      "consumers": [
+        {
+          "consumer_key": "focus.mirror_projection",
+          "effect": "新主设备",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "social.focus_status",
+          "effect": "受权镜像",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": null,
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "account_id + session_id + fence",
+          "v2_7_8_guard": "resolve current authorized visible focus state; older fence ignored; no actual learning duration"
+        }
+      ],
+      "special_guard": "旧fence同步拒绝，消费不授予写权",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/FocusLeaseGranted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "FocusSegmentChanged",
+      "producer_domain": "focus",
+      "production_condition": "有效状态迁移及片段持久化",
+      "consumers": [
+        {
+          "consumer_key": "focus.mirror_projection",
+          "effect": "刷新相位",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "social.focus_status",
+          "effect": "刷新可见状态",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": null,
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "session_id + segment_revision + visibility_epoch",
+          "v2_7_8_guard": "load current phase and room position, not raw event interval; stale ignored"
+        }
+      ],
+      "special_guard": "暂停非结束，不改变模考deadline",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/FocusSegmentChanged",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "FocusClosed",
+      "producer_domain": "focus",
+      "production_condition": "会话终态与接受事实提交",
+      "consumers": [
+        {
+          "consumer_key": "analytics.focus_projection",
+          "effect": "按有效区间重算",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "incentive.focus_qualification",
+          "effect": "核验资格",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "source fact id + rule family + window_key; new revision recomputes eligibility, not second award",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "合规在线来源才默认竞争，休息不计",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/FocusClosed",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "FocusFactRevised",
+      "producer_domain": "focus",
+      "production_condition": "事实新版本获准提交",
+      "consumers": [
+        {
+          "consumer_key": "analytics.focus_projection",
+          "effect": "重算",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "incentive.focus_qualification",
+          "effect": "冲正旧资格并核新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "source fact id + rule family + window_key; new revision recomputes eligibility, not second award",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "旧版本不覆盖新；非负星光",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/FocusFactRevised",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "MistakeCaptured",
+      "producer_domain": "review",
+      "production_condition": "原题及条目真实保存",
+      "consumers": [
+        {
+          "consumer_key": "analytics.review_projection",
+          "effect": "更新错题量",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不自动推进正式复习；缺专门payload",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/MistakeCaptured",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ReviewSettled",
+      "producer_domain": "review",
+      "production_condition": "唯一正式轮次结算提交",
+      "consumers": [
+        {
+          "consumer_key": "analytics.review_projection",
+          "effect": "更新复习证据",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "incentive.review_qualification",
+          "effect": "核验可用规则",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "occurrence settlement id + rule family + window_key",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.review_reminder",
+          "effect": "下一轮提醒",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "occurrence_id + reminder slot + schedule revision",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "仅正式轮次，复刷/候选不伪装",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ReviewSettled",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ExamStarted",
+      "producer_domain": "exam",
+      "production_condition": "固定卷尝试正式建立",
+      "consumers": [
+        {
+          "consumer_key": "focus.exam_link",
+          "effect": "关联而非自动重复计时",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "exam_attempt_id + authorized focus link slot; no new time fact",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "exam.deadline_worker",
+          "effect": "安排严格截止",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "attempt_id + deadline rule version; server deadline gate independently authoritative",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "截止不依赖worker是否在线；服务端读写守卫",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ExamStarted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ExamAnswerSaved",
+      "producer_domain": "exam",
+      "production_condition": "截止前合法主写答案版本提交",
+      "consumers": [
+        {
+          "consumer_key": "exam.answer_projection",
+          "effect": "同步镜像",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "同题revision顺序；不泄露答案给其他用户",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ExamAnswerSaved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ExamSubmitted",
+      "producer_domain": "exam",
+      "production_condition": "唯一答案集合封存提交",
+      "consumers": [
+        {
+          "consumer_key": "exam.scoring_worker",
+          "effect": "按策略评分候选",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "submission_id + scoring rule version + score draft slot; not final score",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "analytics.exam_projection",
+          "effect": "记录尝试",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不假造分数，客观评分另真实事实",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ExamSubmitted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ExamScoreRevised",
+      "producer_domain": "exam",
+      "production_condition": "独立分数版本确认提交",
+      "consumers": [
+        {
+          "consumer_key": "analytics.exam_projection",
+          "effect": "可比成绩重算",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "原答卷不变，旧分数留历史",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ExamScoreRevised",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AttachmentReady",
+      "producer_domain": "attachment",
+      "production_condition": "扫描确实通过并标ready",
+      "consumers": [
+        {
+          "consumer_key": "material.attachment_projection",
+          "effect": "刷新可见状态",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "review.attachment_projection",
+          "effect": "刷新引用",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "扫描通过不等于公开授权，逐业务引用检查",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AttachmentReady",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "CardVersionCreated",
+      "producer_domain": "material",
+      "production_condition": "卡片版本保存",
+      "consumers": [
+        {
+          "consumer_key": "review.card_version_projection",
+          "effect": "允许明确纳入复习",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "analytics.card_projection",
+          "effect": "更新卡片数量",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不自动造回忆证据或改变旧轮次",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/CardVersionCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ProjectionActivated",
+      "producer_domain": "analytics",
+      "production_condition": "完整投影校验后指针激活",
+      "consumers": [
+        {
+          "consumer_key": "operations.metric_health",
+          "effect": "更新水位",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "analytics.read_cache",
+          "effect": "失效",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不得触发无限自建投影循环",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ProjectionActivated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AiRunReserved",
+      "producer_domain": "ai",
+      "production_condition": "用户run及商业预约真实提交",
+      "consumers": [
+        {
+          "consumer_key": "ai.dispatch_scheduler",
+          "effect": "准备执行",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "run_id + attempt slot; user AiRunReserved or owner AiOwnerRunAccepted only",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "与QuotaReserved只选一个dispatch触发；Owner不得发",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AiRunReserved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AiCancellationRequested",
+      "producer_domain": "ai",
+      "production_condition": "取消意图持久化",
+      "consumers": [
+        {
+          "consumer_key": "ai.cancel_dispatch",
+          "effect": "受控取消供应商请求",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "run_id + provider attempt id + cancellation intent key",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "取消意图非终态；未知先核对，不重复发送",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AiCancellationRequested",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AiProposalConfirmed",
+      "producer_domain": "ai",
+      "production_condition": "最终版本hash和当前授权确认持久化",
+      "consumers": [
+        {
+          "consumer_key": "ai.proposal_executor",
+          "effect": "编排已确认组",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "confirmation_id + group_key; current authorization; successful group never repeats",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "组幂等，失败组重新确认，不重跑成功组",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AiProposalConfirmed",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AiProposalApplied",
+      "producer_domain": "ai",
+      "production_condition": "正式执行组回执持久化",
+      "consumers": [
+        {
+          "consumer_key": "ai.proposal_projection",
+          "effect": "显示真实逐组结果",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "部分结果不显示全部成功；不再扣确认费",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AiProposalApplied",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "QuotaReserved",
+      "producer_domain": "commerce",
+      "production_condition": "可行范围预约及分配真实写入",
+      "consumers": [
+        {
+          "consumer_key": "commerce.wallet_projection",
+          "effect": "更新可用及预占",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不重复dispatch；过期/取消按账本释放",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/QuotaReserved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AiRunSettled",
+      "producer_domain": "commerce",
+      "production_condition": "真实交付计量及唯一结算提交",
+      "consumers": [
+        {
+          "consumer_key": "ai.billing_projection",
+          "effect": "收据",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "commerce.cost_projection",
+          "effect": "计量/成本",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "Owner仅计量；不二次扣费",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AiRunSettled",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "FriendshipCreated",
+      "producer_domain": "social",
+      "production_condition": "双向关系真实激活",
+      "consumers": [
+        {
+          "consumer_key": "social.friend_projection",
+          "effect": "刷新列表",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.friend",
+          "effect": "告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "不自动共享私人历史，不恢复旧授权",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/FriendshipCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RoomMemberJoined",
+      "producer_domain": "social",
+      "production_condition": "成员真实激活",
+      "consumers": [
+        {
+          "consumer_key": "social.room_projection",
+          "effect": "刷新成员",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.room",
+          "effect": "告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "申请事件不能替代入房；容量先核",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RoomMemberJoined",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RoomPositionChanged",
+      "producer_domain": "social",
+      "production_condition": "唯一共学位置epoch提交",
+      "consumers": [
+        {
+          "consumer_key": "social.presence_projection",
+          "effect": "更新位置",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "analytics.room_projection",
+          "effect": "计算授权归属交集",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不改focus时长，不推断在线",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RoomPositionChanged",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ShareRevoked",
+      "producer_domain": "social",
+      "production_condition": "共享权撤销及epoch提交",
+      "consumers": [
+        {
+          "consumer_key": "ai.context_projection",
+          "effect": "清派生",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "attachment.access_projection",
+          "effect": "清授权缓存",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "social.share_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "同步授权门先拒绝；旧下载无法召回",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ShareRevoked",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ContentReviewDecided",
+      "producer_domain": "content",
+      "production_condition": "审核决定真实提交",
+      "consumers": [
+        {
+          "consumer_key": "operations.moderation_queue",
+          "effect": "更新待办",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": null,
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "publication_version_id + review_decision_id",
+          "v2_7_8_guard": "refresh work item with real review decision, not publication activated"
+        },
+        {
+          "consumer_key": "notification.moderation",
+          "effect": "告知作者",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "审核通过不是公开发布",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ContentReviewDecided",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "StarsGranted",
+      "producer_domain": "incentive",
+      "production_condition": "唯一资格及星光账本发放",
+      "consumers": [
+        {
+          "consumer_key": "incentive.balance_projection",
+          "effect": "余额刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.reward",
+          "effect": "通知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "同资格唯一，不转Token或现金",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/StarsGranted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "StarsReversed",
+      "producer_domain": "incentive",
+      "production_condition": "合法冲正账本提交",
+      "consumers": [
+        {
+          "consumer_key": "incentive.balance_projection",
+          "effect": "重算",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "incentive.rank_projection",
+          "effect": "重算",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "非负，未决冲正独立",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/StarsReversed",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "HabitChecked",
+      "producer_domain": "habit",
+      "production_condition": "习惯实例实际打卡",
+      "consumers": [
+        {
+          "consumer_key": "habit.progress_projection",
+          "effect": "自报记录",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "analytics.habit_projection",
+          "effect": "计数",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不得生成focus时长或自动任务完成",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/HabitChecked",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "OrderCreated",
+      "producer_domain": "commerce",
+      "production_condition": "锁报价及订单创建成功",
+      "consumers": [
+        {
+          "consumer_key": "commerce.order_projection",
+          "effect": "更新状态",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不发权益，不自动付款",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/OrderCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "PaymentVerified",
+      "producer_domain": "commerce",
+      "production_condition": "真实交易验签查单后持久化",
+      "consumers": [
+        {
+          "consumer_key": "commerce.fulfillment_worker",
+          "effect": "唯一订单履约",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "order_id + fulfillment slot; actual verified transaction linked",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "commerce.reconciliation",
+          "effect": "财务核对",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "channel transaction/refund reference + reconciliation case kind",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "唯一渠道交易及order履约；重复到账单独退款核对",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/PaymentVerified",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "OrderFulfilled",
+      "producer_domain": "commerce",
+      "production_condition": "真实会员/额度履约同事务完成",
+      "consumers": [
+        {
+          "consumer_key": "commerce.entitlement_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.order",
+          "effect": "告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "不因通知重复发权益",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/OrderFulfilled",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "CycleQuotaGranted",
+      "producer_domain": "commerce",
+      "production_condition": "稳定cycle slot资格及账本发额完成",
+      "consumers": [
+        {
+          "consumer_key": "commerce.wallet_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.quota",
+          "effect": "可选提醒",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "政策版本变更不得重复发同slot",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/CycleQuotaGranted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RefundSubmitted",
+      "producer_domain": "commerce",
+      "production_condition": "真实渠道已提交证据可核验",
+      "consumers": [
+        {
+          "consumer_key": "commerce.refund_reconciler",
+          "effect": "查单",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "refund_id + provider attempt id + query job slot; unknown never blindly re-submit",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "commerce.refund_projection",
+          "effect": "更新状态",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不是到账；未知保持冻结",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RefundSubmitted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RefundResolved",
+      "producer_domain": "commerce",
+      "production_condition": "渠道退款终态核验及账本处理提交",
+      "consumers": [
+        {
+          "consumer_key": "commerce.reconciliation",
+          "effect": "对账",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "channel transaction/refund reference + reconciliation case kind",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.refund",
+          "effect": "告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "成功冲正一次，明确失败释放；unknown非终态",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RefundResolved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "CampaignActivated",
+      "producer_domain": "commerce",
+      "production_condition": "实际活动版本/预算生效",
+      "consumers": [
+        {
+          "consumer_key": "commerce.offer_projection",
+          "effect": "新报价",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "operations.campaign_monitor",
+          "effect": "监测预算",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": null,
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "campaign_version_id + activation_release_id",
+          "v2_7_8_guard": "monitor projection only; not grant or reservation"
+        }
+      ],
+      "special_guard": "已授权run不改价，耗尽重新报价",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/CampaignActivated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ReleaseActivated",
+      "producer_domain": "operations",
+      "production_condition": "依赖、审批及指针原子激活",
+      "consumers": [
+        {
+          "consumer_key": "operations.experience_projection",
+          "effect": "发布manifest",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": null,
+          "fanout_registry_required": true,
+          "effect": "重新读有效版本",
+          "effect_key": null,
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "release_id + dependency_key + prepared_hash + consumer_key",
+          "v2_7_8_guard": "registered fanout only; durable target registry snapshot and per-consumer acknowledgment; no generic unbounded fanout"
+        }
+      ],
+      "special_guard": "缓存只读版本；安全停用优先；不复制域事实",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ReleaseActivated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ReleaseRolledBack",
+      "producer_domain": "operations",
+      "production_condition": "兼容的新回滚版本真实激活",
+      "consumers": [
+        {
+          "consumer_key": "operations.experience_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": null,
+          "fanout_registry_required": true,
+          "effect": "重新读版本",
+          "effect_key": null,
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "rollback_release_id + dependency_key + prepared_hash + consumer_key",
+          "v2_7_8_guard": "new version activation; do not reverse business facts"
+        }
+      ],
+      "special_guard": "不回滚交易、学习事实或撤权",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ReleaseRolledBack",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "WorkItemResolved",
+      "producer_domain": "operations",
+      "production_condition": "工单处理回执真实提交",
+      "consumers": [
+        {
+          "consumer_key": "operations.queue_projection",
+          "effect": "移出待办",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.support",
+          "effect": "告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "工单关闭不替代领域命令",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/WorkItemResolved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "JobRetryScheduled",
+      "producer_domain": "operations",
+      "production_condition": "安全重试意图持久化",
+      "consumers": [
+        {
+          "consumer_key": "operations.job_dispatcher",
+          "effect": "按原业务key调度",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "job_id + attempt/lease epoch and original business key",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "unknown外部操作先核对，不盲重发",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/JobRetryScheduled",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "DataExportRequested",
+      "producer_domain": "operations",
+      "production_condition": "本人导出请求持久化",
+      "consumers": [
+        {
+          "consumer_key": "operations.export_worker",
+          "effect": "逐域授权导出",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "request_id + scope item + artifact version; current authorization",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "下载重新鉴权，不输出无权对象",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/DataExportRequested",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "DataImportResolved",
+      "producer_domain": "operations",
+      "production_condition": "导入结果逐组真实提交",
+      "consumers": [
+        {
+          "consumer_key": "operations.import_projection",
+          "effect": "汇总回执",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不二次导入成功组，不复活墓碑/钱包",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/DataImportResolved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "DataDeletionRequested",
+      "producer_domain": "operations",
+      "production_condition": "逐域删除请求及撤权持久化",
+      "consumers": [
+        {
+          "consumer_key": "operations.erasure_orchestrator",
+          "effect": "分域调度",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "request_id + stable item_key; account deletion and data deletion use one request identity",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "按request/item稳定键与注销请求去重",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/DataDeletionRequested",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "NotificationDeliveryChanged",
+      "producer_domain": "notification",
+      "production_condition": "实际发送状态或核对证据变更",
+      "consumers": [
+        {
+          "consumer_key": "notification.delivery_projection",
+          "effect": "更新回执",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_guard": "projection only; MUST NOT create a new notification intent from NotificationDeliveryChanged",
+          "v2_7_8_effect_key_proposal": "delivery_id + delivery_revision"
+        }
+      ],
+      "special_guard": "站内消息不等于外部送达；unknown先查",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/NotificationDeliveryChanged",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AiAttemptDispatched",
+      "producer_domain": "ai",
+      "production_condition": "已持久化尝试的实际dispatch证据",
+      "consumers": [
+        {
+          "consumer_key": "ai.run_projection",
+          "effect": "刷新尝试状态",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "commerce.cost_projection",
+          "effect": "记录观察",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不以发送即成功或扣款；unknown另核",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AiAttemptDispatched",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "DataItemErased",
+      "producer_domain": "operations",
+      "production_condition": "领域确认删除/保留裁决回执",
+      "consumers": [
+        {
+          "consumer_key": "operations.erasure_orchestrator",
+          "effect": "汇总",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "request_id + stable item_key; account deletion and data deletion use one request identity",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "analytics.erasure_projection",
+          "effect": "重建",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "墓碑优先，未删除项标原因；不假称全量完成",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/DataItemErased",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "EventConsumed",
+      "producer_domain": "operations",
+      "production_condition": "消费回执或观测记录",
+      "consumers": [
+        {
+          "consumer_key": "operations.observability",
+          "effect": "非递归观测",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "event_id + consumer_key observation; never produce another business Outbox event",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "禁止为每个EventConsumed再发EventConsumed；建议移出业务Outbox",
+      "dispatch_class": "observation-only-no-recursive-outbox",
+      "schema_ref": "existing domain-events.schema.json#/$defs/EventConsumed",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "observation-only-proposed; original schema retained; not added to business outbox"
+    },
+    {
+      "event_type": "AiOwnerRunAccepted",
+      "producer_domain": "ai",
+      "production_condition": "Owner独立run及成本预算接受",
+      "consumers": [
+        {
+          "consumer_key": "ai.dispatch_scheduler",
+          "effect": "准备执行",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "run_id + attempt slot; user AiRunReserved or owner AiOwnerRunAccepted only",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "无用户wallet预约；audience隔离",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/AiOwnerRunAccepted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "PersonalTagCreated",
+      "producer_domain": "profile",
+      "production_condition": "私人标签保存",
+      "consumers": [
+        {
+          "consumer_key": "profile.tag_projection",
+          "effect": "刷新列表",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不能成为公共分类",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/PersonalTagCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "MistakeBookCreated",
+      "producer_domain": "review",
+      "production_condition": "私人错题本保存",
+      "consumers": [
+        {
+          "consumer_key": "review.book_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不复制错题或正式轮次",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/MistakeBookCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "MistakeBookItemAdded",
+      "producer_domain": "review",
+      "production_condition": "唯一条目关联保存",
+      "consumers": [
+        {
+          "consumer_key": "review.book_projection",
+          "effect": "刷新成员",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "关系幂等，不造新错题",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/MistakeBookItemAdded",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ExamCombinationCreated",
+      "producer_domain": "exam",
+      "production_condition": "私人组合保存",
+      "consumers": [
+        {
+          "consumer_key": "exam.combination_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不生成考试尝试",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ExamCombinationCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ExamCombinationItemAdded",
+      "producer_domain": "exam",
+      "production_condition": "组合尝试引用保存",
+      "consumers": [
+        {
+          "consumer_key": "exam.combination_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "成绩可比性另判，不复制成绩",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ExamCombinationItemAdded",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ReadingPositionUpdated",
+      "producer_domain": "material",
+      "production_condition": "授权版本定位CAS提交",
+      "consumers": [
+        {
+          "consumer_key": "material.reading_projection",
+          "effect": "同步位置",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不生成学习时长",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/ReadingPositionUpdated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "MaterialFavorited",
+      "producer_domain": "material",
+      "production_condition": "收藏关系真实保存",
+      "consumers": [
+        {
+          "consumer_key": "material.favorite_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "收藏不是永久访问权",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/MaterialFavorited",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "CardDeckCreated",
+      "producer_domain": "material",
+      "production_condition": "卡组保存",
+      "consumers": [
+        {
+          "consumer_key": "material.deck_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不创建正式复习轮次",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/CardDeckCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "CardDeckItemAdded",
+      "producer_domain": "material",
+      "production_condition": "卡组引用真实保存",
+      "consumers": [
+        {
+          "consumer_key": "material.deck_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "多个组不复制同一卡片调度",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/CardDeckItemAdded",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "DiagnosticDismissed",
+      "producer_domain": "analytics",
+      "production_condition": "用户关闭诊断提交",
+      "consumers": [
+        {
+          "consumer_key": "analytics.diagnostic_projection",
+          "effect": "隐藏提示",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不改变原指标证据",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/DiagnosticDismissed",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "MatchPreferenceDisabled",
+      "producer_domain": "social",
+      "production_condition": "本人撤销匹配许可",
+      "consumers": [
+        {
+          "consumer_key": "social.match_projection",
+          "effect": "移出候选池",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "同步门控优先，不恢复陌生私信",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/MatchPreferenceDisabled",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RoomTransferRequested",
+      "producer_domain": "social",
+      "production_condition": "房主发起真实请求",
+      "consumers": [
+        {
+          "consumer_key": "notification.room_transfer",
+          "effect": "通知受邀人",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "尚未切换房主，过期/拒绝不转让",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RoomTransferRequested",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RoomTransferAccepted",
+      "producer_domain": "social",
+      "production_condition": "新旧房主原子切换提交",
+      "consumers": [
+        {
+          "consumer_key": "social.room_projection",
+          "effect": "更新权限",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.room_transfer",
+          "effect": "告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "旧owner权限撤销同步生效",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RoomTransferAccepted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "MessageReadCursorAdvanced",
+      "producer_domain": "social",
+      "production_condition": "读游标合法单调推进",
+      "consumers": [
+        {
+          "consumer_key": "social.thread_projection",
+          "effect": "未读更新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不代表外部送达，已读隐私另核",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/MessageReadCursorAdvanced",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RoomGoalCreated",
+      "producer_domain": "social",
+      "production_condition": "私人/授权房间目标保存",
+      "consumers": [
+        {
+          "consumer_key": "social.room_goal_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不生成有效时长",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RoomGoalCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "PersonalRewardCreated",
+      "producer_domain": "incentive",
+      "production_condition": "个人自定义激励保存",
+      "consumers": [
+        {
+          "consumer_key": "incentive.personal_reward_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "不承诺平台奖品或星光发放",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/PersonalRewardCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RefundIntentRecorded",
+      "producer_domain": "commerce",
+      "production_condition": "原交易资格核验及指定额度冻结提交",
+      "consumers": [
+        {
+          "consumer_key": "commerce.refund_dispatcher",
+          "effect": "按批准政策提交候选",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "refund_id + stable provider attempt key; verified channel/policy only",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "commerce.wallet_projection",
+          "effect": "刷新",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "真实渠道及独审未核关闭；不发Submitted",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RefundIntentRecorded",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RefundDispatchUnknown",
+      "producer_domain": "commerce",
+      "production_condition": "退款dispatch结果无法确认且持久化",
+      "consumers": [
+        {
+          "consumer_key": "commerce.refund_reconciler",
+          "effect": "查询真实状态",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "refund_id + provider attempt id + query job slot; unknown never blindly re-submit",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "保持冻结，禁止盲重发",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RefundDispatchUnknown",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RoomJoinRequested",
+      "producer_domain": "social",
+      "production_condition": "准入申请保存",
+      "consumers": [
+        {
+          "consumer_key": "operations.room_queue",
+          "effect": "审核待办",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": null,
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "room_id + request_id",
+          "v2_7_8_guard": "upsert actual current request state, no member activation"
+        },
+        {
+          "consumer_key": "notification.room",
+          "effect": "通知房主",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "拒绝/撤回不产生MemberJoined",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/RoomJoinRequested",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "PublicationPublished",
+      "producer_domain": "content",
+      "production_condition": "公开授权和版本指针真实激活",
+      "consumers": [
+        {
+          "consumer_key": "content.feed_projection",
+          "effect": "索引",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        },
+        {
+          "consumer_key": "notification.publication",
+          "effect": "告知",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+          "status": "proposed-disabled",
+          "v2_7_8_notification_key": "semantic fact kind + authoritative transition ID + recipient + channel + purpose + stable reminder/occurrence slot if applicable",
+          "v2_7_8_delivery_guard": "template version is captured on first intent, not a new business send key; retry reuses intent; check current consent/authority; unknown provider result reconcile; channel-specific rules pending"
+        }
+      ],
+      "special_guard": "撤权同步拒读，索引清理异步；审核非发布",
+      "dispatch_class": "candidate-domain-fact",
+      "schema_ref": "existing domain-events.schema.json#/$defs/PublicationPublished",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AiConversationCreated",
+      "producer_domain": "ai",
+      "production_condition": "conversation and initial branch committed",
+      "consumers": [
+        {
+          "consumer_key": "ai.conversation_projection",
+          "effect": "metadata refresh only; owner/user audience isolated",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "metadata refresh only; owner/user audience isolated",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/AiConversationCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AiContextGranted",
+      "producer_domain": "ai",
+      "production_condition": "explicit scoped grant committed",
+      "consumers": [
+        {
+          "consumer_key": "ai.context_projection",
+          "effect": "grant not egress permission by itself",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "grant not egress permission by itself",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/AiContextGranted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "AiMemorySaved",
+      "producer_domain": "ai",
+      "production_condition": "explicit memory persistence and current consent",
+      "consumers": [
+        {
+          "consumer_key": "ai.memory_projection",
+          "effect": "no body or implicit external disclosure",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "no body or implicit external disclosure",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/AiMemorySaved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "TaskStarted",
+      "producer_domain": "planning",
+      "production_condition": "todo to in_progress committed",
+      "consumers": [
+        {
+          "consumer_key": "analytics.task_projection",
+          "effect": "does not start focus",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "does not start focus",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/TaskStarted",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "TaskPaused",
+      "producer_domain": "planning",
+      "production_condition": "in_progress to paused committed",
+      "consumers": [
+        {
+          "consumer_key": "analytics.task_projection",
+          "effect": "does not pause focus",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "does not pause focus",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/TaskPaused",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "TaskArchived",
+      "producer_domain": "planning",
+      "production_condition": "archive attribute committed without deleting fact",
+      "consumers": [
+        {
+          "consumer_key": "analytics.task_projection",
+          "effect": "preserve original obligation and history",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "preserve original obligation and history",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/TaskArchived",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "TaskSplitApplied",
+      "producer_domain": "planning",
+      "production_condition": "confirmed draft and child mapping atomically persisted",
+      "consumers": [
+        {
+          "consumer_key": "analytics.task_projection",
+          "effect": "original obligation counted once; M01 blocked",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "original obligation counted once; M01 blocked",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/TaskSplitApplied",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "SeriesCreated",
+      "producer_domain": "planning",
+      "production_condition": "root and initial rule version committed",
+      "consumers": [
+        {
+          "consumer_key": "planning.series_materializer",
+          "effect": "stable occurrence key and finite materialization",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "series_id + original occurrence_key",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "stable occurrence key and finite materialization",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/SeriesCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ReviewCyclePaused",
+      "producer_domain": "review",
+      "production_condition": "active to paused committed",
+      "consumers": [
+        {
+          "consumer_key": "notification.review_reminder",
+          "effect": "cancel/disable stale reminders without deleting occurrences",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "cycle_id + affected occurrence_id + reminder slot + current schedule revision; registry of affected items pending",
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "cycle_id + occurrence_id + reminder_slot + schedule_revision",
+          "v2_7_8_guard": "disable only affected reminders by current cycle; no formal occurrence settlement; no new AI"
+        }
+      ],
+      "special_guard": "cancel/disable stale reminders without deleting occurrences",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/ReviewCyclePaused",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ReviewCycleResumed",
+      "producer_domain": "review",
+      "production_condition": "paused to active committed",
+      "consumers": [
+        {
+          "consumer_key": "notification.review_reminder",
+          "effect": "re-evaluate actual due list; no duplicate formal occurrence",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "cycle_id + affected occurrence_id + reminder slot + current schedule revision; registry of affected items pending",
+          "status": "blocked-pending-key-payload-and-authority-verification",
+          "v2_7_8_effect_key_proposal": "cycle_id + occurrence_id + reminder_slot + schedule_revision",
+          "v2_7_8_guard": "recompute current due and authorization, not duplicate reminders; original due preserved"
+        }
+      ],
+      "special_guard": "re-evaluate actual due list; no duplicate formal occurrence",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/ReviewCycleResumed",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ExamWriterTakenOver",
+      "producer_domain": "exam",
+      "production_condition": "monotonic epoch and verified writer change committed",
+      "consumers": [
+        {
+          "consumer_key": "exam.answer_projection",
+          "effect": "old authority blocked synchronously; deadline unchanged",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "old authority blocked synchronously; deadline unchanged",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/ExamWriterTakenOver",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ExamAnswerCandidateRecorded",
+      "producer_domain": "exam",
+      "production_condition": "independent candidate persisted",
+      "consumers": [
+        {
+          "consumer_key": "exam.candidate_projection",
+          "effect": "no official answer or score change; M04 blocked",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "no official answer or score change; M04 blocked",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/ExamAnswerCandidateRecorded",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ExamAnswerCandidateResolved",
+      "producer_domain": "exam",
+      "production_condition": "candidate disposition committed",
+      "consumers": [
+        {
+          "consumer_key": "exam.candidate_projection",
+          "effect": "no promotion to sealed strict answer",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "no promotion to sealed strict answer",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/ExamAnswerCandidateResolved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "MaterialBookmarkCreated",
+      "producer_domain": "material",
+      "production_condition": "fixed version bookmark persisted",
+      "consumers": [
+        {
+          "consumer_key": "material.reading_projection",
+          "effect": "current access gate; not time fact",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "current access gate; not time fact",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/MaterialBookmarkCreated",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "FriendshipRemoved",
+      "producer_domain": "social",
+      "production_condition": "relationship ended and dependent grants invalidated",
+      "consumers": [
+        {
+          "consumer_key": "social.friend_projection",
+          "effect": "authority gate before projection",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "authority gate before projection",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/FriendshipRemoved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "RoomDissolved",
+      "producer_domain": "social",
+      "production_condition": "room terminal authority and access barrier committed",
+      "consumers": [
+        {
+          "consumer_key": "social.room_projection",
+          "effect": "no personal timer stop; cleanup separately idempotent",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "no personal timer stop; cleanup separately idempotent",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/RoomDissolved",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    },
+    {
+      "event_type": "ChallengeParticipationWithdrawn",
+      "producer_domain": "incentive",
+      "production_condition": "participant withdrawal committed",
+      "consumers": [
+        {
+          "consumer_key": "incentive.rank_projection",
+          "effect": "remove according to current privacy; no blind confiscation",
+          "inbox_unique": [
+            "consumer_key",
+            "event_id"
+          ],
+          "effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+          "status": "proposed-disabled"
+        }
+      ],
+      "special_guard": "remove according to current privacy; no blind confiscation",
+      "dispatch_class": "candidate-new-domain-fact",
+      "schema_ref": "f3-new-events.candidate.schema.json#/$defs/ChallengeParticipationWithdrawn",
+      "business_fixtures": [
+        "no-production-before-condition",
+        "same-event-redelivery-no-second-effect",
+        "new-event-same-business-key-no-duplicate",
+        "out-of-order-or-gap-reconcile",
+        "failure-retry-or-reconcile",
+        "current-authorization-and-deletion-gate"
+      ],
+      "fixture_status": "not_run",
+      "status": "proposed-disabled"
+    }
+  ],
+  "refined_prior_blocked_relationships": 10,
+  "global_rules": [
+    "Inbox(consumer_key,event_id) is transport uniqueness, not effect uniqueness",
+    "effect key protects distinct events for same business fact",
+    "EventConsumed observation never emits recursive Outbox",
+    "notification intent template version not part of stable effect key; capture version once",
+    "projections may rebuild but cannot manufacture payments/points/grants",
+    "external unknown reconcile before retry",
+    "current authorization synchronous, asynchronous cleanup does not grant access"
+  ]
+}

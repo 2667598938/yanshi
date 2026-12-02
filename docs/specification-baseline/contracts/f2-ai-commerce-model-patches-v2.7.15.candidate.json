@@ -1,0 +1,510 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "original_groups": [
+    {
+      "id": "M05",
+      "title": "AI同意与外发",
+      "tx": "TX07/TX09/TX16",
+      "entities": [
+        {
+          "entity": "ai.ai_consent_records",
+          "action": "new",
+          "fields": [
+            {
+              "field": "id",
+              "type": "UUID",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "created_at",
+              "type": "UTC",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "revision",
+              "type": "BIGINT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "principal_id",
+              "type": "UUID",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "audience",
+              "type": "TEXT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "purpose",
+              "type": "TEXT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "policy_version",
+              "type": "BIGINT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "scope_hash",
+              "type": "DIGEST",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "receiver_version_id",
+              "type": "UUID",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "source_grant_id",
+              "type": "UUID",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "accepted_at",
+              "type": "UTC",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "revoked_at",
+              "type": "UTC",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "expires_at",
+              "type": "UTC",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "confirmation_receipt_id",
+              "type": "UUID",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            }
+          ],
+          "constraints": "确认回执唯一；外发用途receiver必填；记忆保存不允许把receiver当隐式外发；source_grant只作可空历史引用，不能形成必填环"
+        },
+        {
+          "entity": "ai.ai_context_grants",
+          "action": "extend",
+          "fields": [
+            {
+              "field": "scope_hash",
+              "type": "DIGEST",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "consent_ref",
+              "type": "UUID",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            }
+          ],
+          "constraints": "本地授权可无外发同意；外发同意必须同主体/受众/用途/接收方及scope"
+        },
+        {
+          "entity": "ai.ai_memory_items",
+          "action": "extend",
+          "fields": [
+            {
+              "field": "consent_ref",
+              "type": "UUID",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            }
+          ],
+          "constraints": "同principal及memory_save用途；旧数据无证据不能自动补同意"
+        }
+      ],
+      "invariants": [
+        "读取、记忆保存、外发三门独立",
+        "当前授权撤销阻断后续读取和外发",
+        "Owner不得凭后台身份读取任意私人数据",
+        "已发送数据不可承诺召回"
+      ],
+      "transition": "单独同意→按用途授权→当前权限核验→外发；撤销门先于投影清理",
+      "event_boundary": "同意记录与授权事件不得携带原文或秘密",
+      "blockers": "同意证据留存、接收方合同、旧记忆无同意迁移策略和授权线性化待核",
+      "status": "proposed-not-frozen"
+    },
+    {
+      "id": "M06",
+      "title": "AI评分目的绑定",
+      "tx": "TX07/TX09/TX06",
+      "entities": [
+        {
+          "entity": "ai.ai_runs",
+          "action": "extend",
+          "fields": [
+            {
+              "field": "run_purpose",
+              "type": "TEXT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "purpose_schema_version",
+              "type": "BIGINT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "purpose_ref",
+              "type": "REGISTERED",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "purpose_hash",
+              "type": "DIGEST",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            }
+          ],
+          "constraints": "首期候选选择直接扩展run，不另建同义表；目的不可变；评分绑定已结束attempt、固定paper、submission、rubric及证据"
+        },
+        {
+          "entity": "ai.ai_quotes",
+          "action": "extend",
+          "fields": [
+            {
+              "field": "purpose_hash",
+              "type": "DIGEST",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            }
+          ],
+          "constraints": "报价与接受的run目的摘要一致；一般聊天目的另注册，旧报价不自动填充"
+        }
+      ],
+      "invariants": [
+        "真实已交付同目的Run才可形成评分草稿",
+        "保存建议不二次调用模型",
+        "正式评分通过原score.revise并重验",
+        "不得在严格考试期间返回本场答案"
+      ],
+      "transition": "确定性报价→真实运行及交付→评分草稿→确认→独立考试评分修订",
+      "event_boundary": "AI建议与ExamScoreRevised分离",
+      "blockers": "rubric权威版本、评分边界、quote与F0/计量缺口待核",
+      "status": "proposed-not-frozen"
+    },
+    {
+      "id": "M10",
+      "title": "续费报价",
+      "tx": "TX10/TX11/TX12",
+      "entities": [
+        {
+          "entity": "commerce.order_quotes",
+          "action": "extend",
+          "fields": [
+            {
+              "field": "purchase_purpose",
+              "type": "TEXT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "target_subscription_id",
+              "type": "UUID",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "base_term_id",
+              "type": "UUID",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "base_subscription_revision",
+              "type": "BIGINT",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "base_term_revision",
+              "type": "BIGINT",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "proposed_start_at",
+              "type": "UTC",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "proposed_end_at",
+              "type": "UTC",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "anchor_snapshot",
+              "type": "REGISTERED",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "compatibility_policy_version",
+              "type": "BIGINT",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            }
+          ],
+          "constraints": "renew时订阅/term/revisions/起止/锚点/策略均非空；new/token_pack禁止伪续费引用；quote_hash覆盖目的及条款；原SKU唯一价格权威"
+        }
+      ],
+      "invariants": [
+        "报价不发额",
+        "服务期限不重叠",
+        "保护原公历锚点",
+        "迟到真付款不能吞款"
+      ],
+      "transition": "报价→接受→真实付款→唯一履约→对应月发额",
+      "event_boundary": "报价或付款受理不等于履约",
+      "blockers": "并发预约选择、已过期续费策略、差额、退款及真实渠道",
+      "status": "proposed-not-frozen"
+    },
+    {
+      "id": "M11",
+      "title": "未来自动续费",
+      "tx": "TX10/TX11/TX12",
+      "entities": [
+        {
+          "entity": "commerce.auto_renew_mandates",
+          "action": "new",
+          "fields": [
+            {
+              "field": "id",
+              "type": "UUID",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "created_at",
+              "type": "UTC",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "revision",
+              "type": "BIGINT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "account_id",
+              "type": "UUID",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "subscription_id",
+              "type": "UUID",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "channel_id",
+              "type": "UUID",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "provider_mandate_ref",
+              "type": "TEXT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "consent_version",
+              "type": "BIGINT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "terms_hash",
+              "type": "DIGEST",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "price_snapshot_minor",
+              "type": "BIGINT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "currency",
+              "type": "TEXT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "sku_version_id",
+              "type": "UUID",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "consented_at",
+              "type": "UTC",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "state",
+              "type": "TEXT",
+              "nullable": false,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "cancel_requested_at",
+              "type": "UTC",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            },
+            {
+              "field": "provider_confirmed_canceled_at",
+              "type": "UTC",
+              "nullable": true,
+              "status": "candidate",
+              "source": "v2.7.8 spec/110 + v2.7.9 review"
+            }
+          ],
+          "constraints": "渠道+外部签约引用唯一且保密；已确认取消需实际证据；价格快照非新价格权威"
+        }
+      ],
+      "invariants": [
+        "首期手动续费无真实mandate",
+        "取消请求不是已撤约",
+        "不截断已付期",
+        "不得迁移旧签约"
+      ],
+      "transition": "首期manual/no_mandate；未来签约、撤约、未知查询独立",
+      "event_boundary": "实际渠道确认才发取消成功",
+      "blockers": "独立渠道与法律证据，后续能力门，首期保持关闭",
+      "status": "proposed-not-frozen"
+    }
+  ],
+  "refinements": [
+    {
+      "id": "M05",
+      "candidate": "consent_records",
+      "constraints": [
+        "同principal/audience、purpose、receiver_version、scope_hash、policy_version；撤销后不可恢复旧记录",
+        "授权撤销与读取/外发dispatch线性化；任何已发送字节不可召回",
+        "旧记忆缺同意证据不得自动迁移成外发许可"
+      ],
+      "gap": "需要receiver类型/本地不外发分支、明确留存及授权epoch锁图"
+    },
+    {
+      "id": "M06",
+      "candidate": "ai_runs/ai_quotes purpose binding",
+      "constraints": [
+        "purpose_ref指向实际exam_submission及固定评分依据",
+        "quote与run purpose_hash相等，实际交付后形成唯一建议引用；同run同目的重放不产生二次收费",
+        "正式score_version不可引用晚到候选为原严格封存"
+      ],
+      "gap": "评分依据注册、精度及引用复合约束待审"
+    },
+    {
+      "id": "M10",
+      "candidate": "order_quotes renewal binding",
+      "constraints": [
+        "同账户订阅、原term、版本及anchor快照；接受时重新核验",
+        "建议同订阅至多一个有效待支付续费意图，期限及恢复规则待审；迟到真实付款仍核对",
+        "履约事务防止term重叠；过期续费新起点及锚点政策未批准"
+      ],
+      "gap": "需要续费意图持久根及排他约束；不自动平移已付款报价"
+    },
+    {
+      "id": "M11",
+      "candidate": "auto_renew_mandates",
+      "constraints": [
+        "首期manual/no mandate，无真实自动扣款",
+        "未来签约按主体/订阅/渠道/merchant namespace归属，渠道确认才激活",
+        "撤销请求即时停平台新扣款，渠道unknown继续核对；确认撤约才标canceled，不改变已付term"
+      ],
+      "gap": "独立渠道签约、消费者同意、提醒、真实撤约仍阻断"
+    }
+  ],
+  "additional_gaps": [
+    {
+      "id": "Q15",
+      "issue": "ai_quotes缺完整请求、分支、上下文grant、用途parent_run绑定",
+      "status": "blocked"
+    },
+    {
+      "id": "R15",
+      "issue": "退款quote独立持久根及原交易快照缺失",
+      "status": "blocked"
+    },
+    {
+      "id": "A15",
+      "issue": "Owner成本预约不能复用用户钱包quota_reservations；需要独立权威预算与attempt关联",
+      "status": "blocked"
+    }
+  ]
+}

@@ -1,0 +1,7972 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "prior_archives": [
+    {
+      "version": "2.7.8",
+      "files": 22,
+      "zip_sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd"
+    },
+    {
+      "version": "2.7.9",
+      "files": 18,
+      "zip_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e"
+    },
+    {
+      "version": "2.7.10",
+      "files": 11,
+      "zip_sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c"
+    },
+    {
+      "version": "2.7.11",
+      "files": 16,
+      "zip_sha256": "0bb4c7798787caefcd50032ac9e694719ea4079a507f2d212b7d53052616efb5"
+    },
+    {
+      "version": "2.7.12",
+      "files": 21,
+      "zip_sha256": "e22e3853c4c879473a752f520d2b9364f27b812aa397f5da63d91dbdff92584a"
+    },
+    {
+      "version": "2.7.13",
+      "files": 17,
+      "zip_sha256": "13a5a34863916e16bdebaf1ad8152c55ee012af6412b1b5f7c731a72dbc2443f"
+    },
+    {
+      "version": "2.7.14",
+      "files": 17,
+      "zip_sha256": "8d9b4b7a7ab03445658e15fd8d7fdd0f6701b27acd4190a09544b9edebc02874"
+    }
+  ],
+  "prior_files": 122,
+  "field_count": 101,
+  "fingerprint": "e5dd1e72",
+  "schema_count": 4,
+  "schema_cases": [
+    {
+      "schema": "quote_binding",
+      "case": "valid",
+      "input": {
+        "quote_id": "11111111-1111-4111-8111-111111111111",
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "purpose_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "permission_epoch": "1",
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "max_tokens": "0",
+        "budget_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z",
+        "kind": "initial"
+      },
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "schema": "quote_binding",
+      "case": "extra_actor",
+      "input": {
+        "quote_id": "11111111-1111-4111-8111-111111111111",
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "purpose_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "permission_epoch": "1",
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "max_tokens": "0",
+        "budget_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z",
+        "kind": "initial",
+        "actor_override": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "quote_binding",
+      "case": "missing_required",
+      "input": {
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "purpose_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "permission_epoch": "1",
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "max_tokens": "0",
+        "budget_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z",
+        "kind": "initial"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "quote_binding",
+      "case": "extension missing run",
+      "input": {
+        "quote_id": "11111111-1111-4111-8111-111111111111",
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "purpose_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "permission_epoch": "1",
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "max_tokens": "0",
+        "budget_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z",
+        "kind": "extension"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "quote_binding",
+      "case": "extension with run",
+      "input": {
+        "quote_id": "11111111-1111-4111-8111-111111111111",
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "purpose_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "permission_epoch": "1",
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "max_tokens": "0",
+        "budget_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z",
+        "kind": "extension",
+        "parent_run_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "schema": "quote_binding",
+      "case": "initial with parent",
+      "input": {
+        "quote_id": "11111111-1111-4111-8111-111111111111",
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "purpose_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "permission_epoch": "1",
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "max_tokens": "0",
+        "budget_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z",
+        "kind": "initial",
+        "parent_run_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "quote_binding",
+      "case": "negative quota",
+      "input": {
+        "quote_id": "11111111-1111-4111-8111-111111111111",
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "branch_id": "11111111-1111-4111-8111-111111111111",
+        "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "purpose_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "permission_epoch": "1",
+        "route_version_id": "11111111-1111-4111-8111-111111111111",
+        "max_tokens": "-1",
+        "budget_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z",
+        "kind": "initial"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "consent",
+      "case": "valid",
+      "input": {
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "purpose": "memory_store",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": "1"
+      },
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "schema": "consent",
+      "case": "extra_actor",
+      "input": {
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "purpose": "memory_store",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": "1",
+        "actor_override": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "consent",
+      "case": "missing_required",
+      "input": {
+        "audience": "user",
+        "purpose": "memory_store",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": "1"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "consent",
+      "case": "external missing receiver",
+      "input": {
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "purpose": "external_send",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": "1"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "consent",
+      "case": "external with receiver",
+      "input": {
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "purpose": "external_send",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": "1",
+        "receiver_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "schema": "consent",
+      "case": "memory with receiver",
+      "input": {
+        "principal_id": "11111111-1111-4111-8111-111111111111",
+        "audience": "user",
+        "purpose": "memory_store",
+        "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": "1",
+        "receiver_version_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "renew_quote",
+      "case": "valid",
+      "input": {
+        "subscription_id": "11111111-1111-4111-8111-111111111111",
+        "base_term_id": "11111111-1111-4111-8111-111111111111",
+        "base_subscription_revision": "1",
+        "base_term_revision": "2",
+        "sku_version_id": "11111111-1111-4111-8111-111111111111",
+        "anchor_day": 31,
+        "terms_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "schema": "renew_quote",
+      "case": "extra_actor",
+      "input": {
+        "subscription_id": "11111111-1111-4111-8111-111111111111",
+        "base_term_id": "11111111-1111-4111-8111-111111111111",
+        "base_subscription_revision": "1",
+        "base_term_revision": "2",
+        "sku_version_id": "11111111-1111-4111-8111-111111111111",
+        "anchor_day": 31,
+        "terms_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "actor_override": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "renew_quote",
+      "case": "missing_required",
+      "input": {
+        "base_term_id": "11111111-1111-4111-8111-111111111111",
+        "base_subscription_revision": "1",
+        "base_term_revision": "2",
+        "sku_version_id": "11111111-1111-4111-8111-111111111111",
+        "anchor_day": 31,
+        "terms_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "renew_quote",
+      "case": "bad anchor",
+      "input": {
+        "subscription_id": "11111111-1111-4111-8111-111111111111",
+        "base_term_id": "11111111-1111-4111-8111-111111111111",
+        "base_subscription_revision": "1",
+        "base_term_revision": "2",
+        "sku_version_id": "11111111-1111-4111-8111-111111111111",
+        "anchor_day": 32,
+        "terms_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "renew_quote",
+      "case": "invalid revision",
+      "input": {
+        "subscription_id": "11111111-1111-4111-8111-111111111111",
+        "base_term_id": "11111111-1111-4111-8111-111111111111",
+        "base_subscription_revision": "1",
+        "base_term_revision": "-1",
+        "sku_version_id": "11111111-1111-4111-8111-111111111111",
+        "anchor_day": 31,
+        "terms_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "refund_quote",
+      "case": "valid",
+      "input": {
+        "refund_quote_id": "11111111-1111-4111-8111-111111111111",
+        "payment_transaction_id": "11111111-1111-4111-8111-111111111111",
+        "order_id": "11111111-1111-4111-8111-111111111111",
+        "amount_minor": "100",
+        "currency": "CNY",
+        "source_revisions_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "quote_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z"
+      },
+      "expected_valid": true,
+      "actual_valid": true
+    },
+    {
+      "schema": "refund_quote",
+      "case": "extra_actor",
+      "input": {
+        "refund_quote_id": "11111111-1111-4111-8111-111111111111",
+        "payment_transaction_id": "11111111-1111-4111-8111-111111111111",
+        "order_id": "11111111-1111-4111-8111-111111111111",
+        "amount_minor": "100",
+        "currency": "CNY",
+        "source_revisions_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "quote_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z",
+        "actor_override": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "refund_quote",
+      "case": "missing_required",
+      "input": {
+        "payment_transaction_id": "11111111-1111-4111-8111-111111111111",
+        "order_id": "11111111-1111-4111-8111-111111111111",
+        "amount_minor": "100",
+        "currency": "CNY",
+        "source_revisions_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "quote_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "refund_quote",
+      "case": "negative refund",
+      "input": {
+        "refund_quote_id": "11111111-1111-4111-8111-111111111111",
+        "payment_transaction_id": "11111111-1111-4111-8111-111111111111",
+        "order_id": "11111111-1111-4111-8111-111111111111",
+        "amount_minor": "-1",
+        "currency": "CNY",
+        "source_revisions_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "quote_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    },
+    {
+      "schema": "refund_quote",
+      "case": "bad currency",
+      "input": {
+        "refund_quote_id": "11111111-1111-4111-8111-111111111111",
+        "payment_transaction_id": "11111111-1111-4111-8111-111111111111",
+        "order_id": "11111111-1111-4111-8111-111111111111",
+        "amount_minor": "100",
+        "currency": "人民币",
+        "source_revisions_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "quote_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_at": "2027-01-01T00:00:00Z"
+      },
+      "expected_valid": false,
+      "actual_valid": false
+    }
+  ],
+  "flow_algorithm": "networkx 3.6.1 min_cost_flow lexicographic small integer weights vs independent exhaustive per-unit assignment; small synthetic fixtures only",
+  "flow_cases": [
+    {
+      "id": "FLOW-001",
+      "capacity": [
+        1,
+        1
+      ],
+      "demand": [
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-002",
+      "capacity": [
+        3,
+        2
+      ],
+      "demand": [
+        1,
+        3
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-003",
+      "capacity": [
+        0,
+        0
+      ],
+      "demand": [
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-004",
+      "capacity": [
+        1,
+        0,
+        1
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-005",
+      "capacity": [
+        2,
+        0,
+        1
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-006",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          2,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-007",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-008",
+      "capacity": [
+        3,
+        1
+      ],
+      "demand": [
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-009",
+      "capacity": [
+        3,
+        2
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-010",
+      "capacity": [
+        0,
+        2
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-011",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        2,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-012",
+      "capacity": [
+        2,
+        3
+      ],
+      "demand": [
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-013",
+      "capacity": [
+        2,
+        2
+      ],
+      "demand": [
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-014",
+      "capacity": [
+        2,
+        0,
+        2
+      ],
+      "demand": [
+        2,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-015",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-016",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-017",
+      "capacity": [
+        0,
+        3
+      ],
+      "demand": [
+        0,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-018",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-019",
+      "capacity": [
+        3,
+        3
+      ],
+      "demand": [
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-020",
+      "capacity": [
+        1,
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-021",
+      "capacity": [
+        1,
+        0
+      ],
+      "demand": [
+        0,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-022",
+      "capacity": [
+        0,
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-023",
+      "capacity": [
+        1,
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-024",
+      "capacity": [
+        3,
+        3,
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-025",
+      "capacity": [
+        3,
+        1,
+        3
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-026",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-027",
+      "capacity": [
+        0,
+        2
+      ],
+      "demand": [
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-028",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-029",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        1,
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-030",
+      "capacity": [
+        0,
+        0,
+        3
+      ],
+      "demand": [
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-031",
+      "capacity": [
+        0,
+        2,
+        0
+      ],
+      "demand": [
+        1,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-032",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-033",
+      "capacity": [
+        1,
+        0,
+        0
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-034",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-035",
+      "capacity": [
+        2,
+        3,
+        0
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-036",
+      "capacity": [
+        0,
+        0,
+        2
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-037",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-038",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        2,
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-039",
+      "capacity": [
+        2,
+        1,
+        3
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-040",
+      "capacity": [
+        0,
+        2,
+        0
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-041",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-042",
+      "capacity": [
+        2,
+        1
+      ],
+      "demand": [
+        1,
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-043",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-044",
+      "capacity": [
+        3,
+        3,
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-045",
+      "capacity": [
+        1,
+        0,
+        3
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-046",
+      "capacity": [
+        0,
+        2
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-047",
+      "capacity": [
+        1,
+        3
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-048",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          2
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-049",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        2,
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-050",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-051",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-052",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-053",
+      "capacity": [
+        2,
+        2,
+        3
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-054",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        1,
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-055",
+      "capacity": [
+        2,
+        2
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          2
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-056",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        2,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-057",
+      "capacity": [
+        1,
+        3,
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-058",
+      "capacity": [
+        3,
+        2,
+        1
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-059",
+      "capacity": [
+        3,
+        1
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-060",
+      "capacity": [
+        3,
+        1,
+        2
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-061",
+      "capacity": [
+        2,
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-062",
+      "capacity": [
+        3,
+        1
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-063",
+      "capacity": [
+        0,
+        1
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-064",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-065",
+      "capacity": [
+        3,
+        2
+      ],
+      "demand": [
+        1,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ],
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-066",
+      "capacity": [
+        1,
+        3
+      ],
+      "demand": [
+        0,
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-067",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-068",
+      "capacity": [
+        3,
+        1
+      ],
+      "demand": [
+        1,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-069",
+      "capacity": [
+        3,
+        2,
+        3
+      ],
+      "demand": [
+        2,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-070",
+      "capacity": [
+        0,
+        2,
+        1
+      ],
+      "demand": [
+        0,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-071",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        2,
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-072",
+      "capacity": [
+        0,
+        2
+      ],
+      "demand": [
+        2,
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-073",
+      "capacity": [
+        1,
+        2
+      ],
+      "demand": [
+        1,
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-074",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-075",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        1,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-076",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-077",
+      "capacity": [
+        2,
+        0,
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-078",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-079",
+      "capacity": [
+        0,
+        0,
+        0
+      ],
+      "demand": [
+        0,
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          true,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-080",
+      "capacity": [
+        0,
+        2
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-081",
+      "capacity": [
+        2,
+        1
+      ],
+      "demand": [
+        0,
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-082",
+      "capacity": [
+        2,
+        2
+      ],
+      "demand": [
+        1,
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-083",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-084",
+      "capacity": [
+        1,
+        3,
+        3
+      ],
+      "demand": [
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-085",
+      "capacity": [
+        3,
+        2
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-086",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-087",
+      "capacity": [
+        2,
+        2
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-088",
+      "capacity": [
+        0,
+        1,
+        2
+      ],
+      "demand": [
+        1,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-089",
+      "capacity": [
+        0,
+        1
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-090",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-091",
+      "capacity": [
+        2,
+        3
+      ],
+      "demand": [
+        0,
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          2,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-092",
+      "capacity": [
+        2,
+        2,
+        1
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-093",
+      "capacity": [
+        2,
+        0
+      ],
+      "demand": [
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-094",
+      "capacity": [
+        1,
+        2,
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-095",
+      "capacity": [
+        3,
+        1,
+        0
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-096",
+      "capacity": [
+        1,
+        2
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-097",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          2,
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-098",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-099",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-100",
+      "capacity": [
+        3,
+        2
+      ],
+      "demand": [
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-101",
+      "capacity": [
+        2,
+        2
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-102",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-103",
+      "capacity": [
+        1,
+        2,
+        1
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-104",
+      "capacity": [
+        0,
+        2
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-105",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        2,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-106",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        1,
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-107",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-108",
+      "capacity": [
+        3,
+        2
+      ],
+      "demand": [
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-109",
+      "capacity": [
+        2,
+        0
+      ],
+      "demand": [
+        0,
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-110",
+      "capacity": [
+        2,
+        3,
+        3
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-111",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        2,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-112",
+      "capacity": [
+        0,
+        3
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-113",
+      "capacity": [
+        1,
+        0,
+        3
+      ],
+      "demand": [
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-114",
+      "capacity": [
+        0,
+        2,
+        1
+      ],
+      "demand": [
+        1,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-115",
+      "capacity": [
+        2,
+        0
+      ],
+      "demand": [
+        2,
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-116",
+      "capacity": [
+        0,
+        3,
+        2
+      ],
+      "demand": [
+        2,
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-117",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-118",
+      "capacity": [
+        3,
+        0,
+        1
+      ],
+      "demand": [
+        1,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-119",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        2,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-120",
+      "capacity": [
+        3,
+        2,
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-121",
+      "capacity": [
+        3,
+        0,
+        0
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-122",
+      "capacity": [
+        0,
+        1
+      ],
+      "demand": [
+        1,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-123",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-124",
+      "capacity": [
+        3,
+        1
+      ],
+      "demand": [
+        1,
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-125",
+      "capacity": [
+        0,
+        2,
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-126",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        0,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          2,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-127",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-128",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-129",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-130",
+      "capacity": [
+        2,
+        3,
+        2
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-131",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-132",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-133",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-134",
+      "capacity": [
+        0,
+        1
+      ],
+      "demand": [
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-135",
+      "capacity": [
+        3,
+        0
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-136",
+      "capacity": [
+        2,
+        1
+      ],
+      "demand": [
+        2,
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-137",
+      "capacity": [
+        0,
+        2,
+        2
+      ],
+      "demand": [
+        0,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          false
+        ],
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-138",
+      "capacity": [
+        3,
+        1,
+        1
+      ],
+      "demand": [
+        0,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-139",
+      "capacity": [
+        0,
+        0,
+        3
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-140",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-141",
+      "capacity": [
+        1,
+        2,
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-142",
+      "capacity": [
+        3,
+        2,
+        1
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-143",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-144",
+      "capacity": [
+        3,
+        3,
+        1
+      ],
+      "demand": [
+        0,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-145",
+      "capacity": [
+        0,
+        2,
+        0
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-146",
+      "capacity": [
+        3,
+        1,
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-147",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-148",
+      "capacity": [
+        1,
+        2
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-149",
+      "capacity": [
+        0,
+        2,
+        1
+      ],
+      "demand": [
+        2,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-150",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-151",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-152",
+      "capacity": [
+        3,
+        0,
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-153",
+      "capacity": [
+        1,
+        3
+      ],
+      "demand": [
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-154",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-155",
+      "capacity": [
+        0,
+        2,
+        3
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-156",
+      "capacity": [
+        0,
+        1,
+        1
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-157",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-158",
+      "capacity": [
+        3,
+        3,
+        1
+      ],
+      "demand": [
+        0,
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-159",
+      "capacity": [
+        0,
+        2,
+        0
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-160",
+      "capacity": [
+        2,
+        3
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-161",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        1,
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-162",
+      "capacity": [
+        3,
+        0,
+        1
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-163",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-164",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-165",
+      "capacity": [
+        3,
+        2,
+        0
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-166",
+      "capacity": [
+        0,
+        3,
+        1
+      ],
+      "demand": [
+        0,
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-167",
+      "capacity": [
+        2,
+        1,
+        1
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-168",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-169",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-170",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        0,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          2
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-171",
+      "capacity": [
+        1,
+        3,
+        3
+      ],
+      "demand": [
+        0,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-172",
+      "capacity": [
+        3,
+        1,
+        0
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-173",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-174",
+      "capacity": [
+        0,
+        1,
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-175",
+      "capacity": [
+        3,
+        1
+      ],
+      "demand": [
+        2,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-176",
+      "capacity": [
+        0,
+        1,
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-177",
+      "capacity": [
+        1,
+        2
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-178",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-179",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          2
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-180",
+      "capacity": [
+        2,
+        3,
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-181",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-182",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          2
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-183",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-184",
+      "capacity": [
+        3,
+        3,
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-185",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-186",
+      "capacity": [
+        3,
+        1
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-187",
+      "capacity": [
+        3,
+        2,
+        2
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          1
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-188",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        2,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-189",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        0,
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-190",
+      "capacity": [
+        2,
+        3,
+        1
+      ],
+      "demand": [
+        1,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-191",
+      "capacity": [
+        2,
+        3,
+        3
+      ],
+      "demand": [
+        2,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ],
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          2,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-192",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1,
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-193",
+      "capacity": [
+        3,
+        3
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-194",
+      "capacity": [
+        0,
+        3,
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-195",
+      "capacity": [
+        0,
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-196",
+      "capacity": [
+        0,
+        0,
+        2
+      ],
+      "demand": [
+        0,
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ],
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-197",
+      "capacity": [
+        3,
+        0
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-198",
+      "capacity": [
+        1,
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-199",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-200",
+      "capacity": [
+        0,
+        0,
+        3
+      ],
+      "demand": [
+        2,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-201",
+      "capacity": [
+        0,
+        0,
+        0
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-202",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-203",
+      "capacity": [
+        1,
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-204",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-205",
+      "capacity": [
+        0,
+        1
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-206",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        0,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-207",
+      "capacity": [
+        1,
+        0,
+        3
+      ],
+      "demand": [
+        2,
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ],
+        [
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-208",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-209",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          2
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-210",
+      "capacity": [
+        1,
+        0
+      ],
+      "demand": [
+        2,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          true,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-211",
+      "capacity": [
+        2,
+        1,
+        3
+      ],
+      "demand": [
+        1,
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-212",
+      "capacity": [
+        2,
+        1,
+        0
+      ],
+      "demand": [
+        1,
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          false
+        ],
+        [
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-213",
+      "capacity": [
+        3,
+        2,
+        0
+      ],
+      "demand": [
+        2,
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-214",
+      "capacity": [
+        0,
+        3,
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-215",
+      "capacity": [
+        2,
+        3
+      ],
+      "demand": [
+        1,
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-216",
+      "capacity": [
+        2,
+        1,
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-217",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-218",
+      "capacity": [
+        0,
+        1,
+        2
+      ],
+      "demand": [
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-219",
+      "capacity": [
+        3,
+        1
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-220",
+      "capacity": [
+        1,
+        1,
+        0
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-221",
+      "capacity": [
+        0,
+        1
+      ],
+      "demand": [
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-222",
+      "capacity": [
+        1,
+        0
+      ],
+      "demand": [
+        1,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false,
+          true
+        ],
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-223",
+      "capacity": [
+        3,
+        2,
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-224",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-225",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1,
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-226",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        2,
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-227",
+      "capacity": [
+        0,
+        3,
+        2
+      ],
+      "demand": [
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-228",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        0,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-229",
+      "capacity": [
+        1
+      ],
+      "demand": [
+        2,
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-230",
+      "capacity": [
+        1,
+        2,
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-231",
+      "capacity": [
+        1,
+        0
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-232",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-233",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-234",
+      "capacity": [
+        1,
+        1
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-235",
+      "capacity": [
+        2,
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          1
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-236",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        1,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-237",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        1,
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-238",
+      "capacity": [
+        3,
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-239",
+      "capacity": [
+        0,
+        2,
+        0
+      ],
+      "demand": [
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-240",
+      "capacity": [
+        0,
+        3,
+        1
+      ],
+      "demand": [
+        0,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-241",
+      "capacity": [
+        3,
+        0,
+        0
+      ],
+      "demand": [
+        2,
+        2,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          false
+        ],
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-242",
+      "capacity": [
+        0,
+        3
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-243",
+      "capacity": [
+        3
+      ],
+      "demand": [
+        2,
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-244",
+      "capacity": [
+        2,
+        1,
+        0
+      ],
+      "demand": [
+        2,
+        1,
+        1
+      ],
+      "eligible": [
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          false,
+          true,
+          false
+        ],
+        [
+          true,
+          false,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-245",
+      "capacity": [
+        0,
+        0
+      ],
+      "demand": [
+        0,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-246",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-247",
+      "capacity": [
+        0,
+        1
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-248",
+      "capacity": [
+        3,
+        2,
+        1
+      ],
+      "demand": [
+        2
+      ],
+      "eligible": [
+        [
+          false
+        ],
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ],
+        [
+          2
+        ],
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-249",
+      "capacity": [
+        0,
+        2
+      ],
+      "demand": [
+        2,
+        2
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          true
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-250",
+      "capacity": [
+        2,
+        0,
+        2
+      ],
+      "demand": [
+        2,
+        0
+      ],
+      "eligible": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-251",
+      "capacity": [
+        2
+      ],
+      "demand": [
+        0
+      ],
+      "eligible": [
+        [
+          true
+        ]
+      ],
+      "feasible": true,
+      "allocation": [
+        [
+          0
+        ]
+      ],
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-252",
+      "capacity": [
+        1,
+        3,
+        0
+      ],
+      "demand": [
+        1,
+        2
+      ],
+      "eligible": [
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    },
+    {
+      "id": "FLOW-253",
+      "capacity": [
+        0
+      ],
+      "demand": [
+        1
+      ],
+      "eligible": [
+        [
+          false
+        ]
+      ],
+      "feasible": false,
+      "allocation": null,
+      "exhaustive_agreement": true
+    }
+  ],
+  "ledger_checks": [
+    {
+      "case": "reserve",
+      "before": [
+        10,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "delta": [
+        -4,
+        4,
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        6,
+        4,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected_valid": true,
+      "pass": true
+    },
+    {
+      "case": "overspend",
+      "before": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "delta": [
+        -3,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        -1,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected_valid": false,
+      "pass": true
+    },
+    {
+      "case": "settle",
+      "before": [
+        6,
+        4,
+        0,
+        0,
+        0,
+        0
+      ],
+      "delta": [
+        0,
+        -3,
+        0,
+        3,
+        0,
+        0
+      ],
+      "after": [
+        6,
+        1,
+        0,
+        3,
+        0,
+        0
+      ],
+      "expected_valid": true,
+      "pass": true
+    },
+    {
+      "case": "release expired",
+      "before": [
+        0,
+        2,
+        0,
+        3,
+        5,
+        0
+      ],
+      "delta": [
+        0,
+        -2,
+        0,
+        0,
+        2,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0,
+        3,
+        7,
+        0
+      ],
+      "expected_valid": true,
+      "pass": true
+    },
+    {
+      "case": "refund freeze",
+      "before": [
+        4,
+        3,
+        0,
+        3,
+        0,
+        0
+      ],
+      "delta": [
+        -2,
+        0,
+        2,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        2,
+        3,
+        2,
+        3,
+        0,
+        0
+      ],
+      "expected_valid": true,
+      "pass": true
+    },
+    {
+      "case": "refund success",
+      "before": [
+        2,
+        3,
+        2,
+        3,
+        0,
+        0
+      ],
+      "delta": [
+        0,
+        0,
+        -2,
+        0,
+        0,
+        2
+      ],
+      "after": [
+        2,
+        3,
+        0,
+        3,
+        0,
+        2
+      ],
+      "expected_valid": true,
+      "pass": true
+    },
+    {
+      "case": "refund fail",
+      "before": [
+        2,
+        3,
+        2,
+        3,
+        0,
+        0
+      ],
+      "delta": [
+        2,
+        0,
+        -2,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        4,
+        3,
+        0,
+        3,
+        0,
+        0
+      ],
+      "expected_valid": true,
+      "pass": true
+    },
+    {
+      "case": "invalid mint",
+      "before": [
+        2,
+        3,
+        2,
+        3,
+        0,
+        0
+      ],
+      "delta": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        3,
+        3,
+        2,
+        3,
+        0,
+        0
+      ],
+      "expected_valid": false,
+      "pass": true
+    }
+  ],
+  "calendar_checks": [
+    {
+      "year": 2027,
+      "month": 2,
+      "anchor_day": 31,
+      "day": 28,
+      "pass": true
+    },
+    {
+      "year": 2027,
+      "month": 3,
+      "anchor_day": 31,
+      "day": 31,
+      "pass": true
+    },
+    {
+      "year": 2028,
+      "month": 2,
+      "anchor_day": 31,
+      "day": 29,
+      "pass": true
+    },
+    {
+      "year": 2028,
+      "month": 3,
+      "anchor_day": 31,
+      "day": 31,
+      "pass": true
+    },
+    {
+      "year": 2027,
+      "month": 4,
+      "anchor_day": 31,
+      "day": 30,
+      "pass": true
+    },
+    {
+      "year": 2027,
+      "month": 5,
+      "anchor_day": 30,
+      "day": 30,
+      "pass": true
+    }
+  ],
+  "official_meta_checks": [
+    {
+      "file": "openapi-f3-priority.candidate.json",
+      "errors": 0,
+      "sha256": "11f47be95c776fbc5ac905126f675099ae3b8c01be4cac57a9d7ebdbaaa09c1d",
+      "details": []
+    },
+    {
+      "file": "openapi-f3-priority-v2.7.8.candidate.json",
+      "errors": 0,
+      "sha256": "f78bd9043662f7776207a0334cad080d5f0f409c4cf6ee5ac77149838a4db77f",
+      "details": []
+    },
+    {
+      "file": "openapi-callbacks.remote-evidence.json",
+      "errors": 0,
+      "sha256": "d105e39d130a5e06a102e0e752ef6c5ffb7c6b7d5cd130f9dee3627841f3133c",
+      "details": []
+    }
+  ],
+  "remaining_remote_originals": "6/7 not transferred: raw.githubusercontent.com DNS failure; no full validation of these six; historical callback evidence only",
+  "runtime_tests": "not_run",
+  "remote_write": false
+}

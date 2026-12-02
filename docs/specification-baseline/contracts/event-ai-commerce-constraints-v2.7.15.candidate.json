@@ -1,0 +1,983 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "full_registry_events": 97,
+  "full_registry_relations": 144,
+  "slice_relations": [
+    {
+      "event_type": "AiRunReserved",
+      "ordinal": 0,
+      "original_consumer_key": "ai.dispatch_scheduler",
+      "candidate_dispatch_key": "ai.dispatch_scheduler",
+      "actual_payload_fields": [
+        "run_id",
+        "reservation_id",
+        "quote_id"
+      ],
+      "business_effect_key_candidate": "run_id + attempt slot; user AiRunReserved or owner AiOwnerRunAccepted only",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "用户run及商业预约真实提交",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_runs.id=payload.run_id; quota_reservations.id=payload.reservation_id; ai_quotes.id=payload.quote_id",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "ai_runs.id",
+        "ai_run_attempts.attempt_no"
+      ],
+      "f2_columns_or_candidate": "ai_run_attempts.run_id/attempt_no/request_key",
+      "effect_guard": "same run dispatch once; Owner accepted distinct from user reserve; unknown query before retry",
+      "remaining_proof": "unique and provider idempotency pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "锁定run、当前epoch与持久attempt；唯一(run_id,attempt_no)；用户必须已预约，Owner独立成本许可；同一run不因QuotaReserved重复调度",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiCancellationRequested",
+      "ordinal": 0,
+      "original_consumer_key": "ai.cancel_dispatch",
+      "candidate_dispatch_key": "ai.cancel_dispatch",
+      "actual_payload_fields": [
+        "aggregate_ref",
+        "revision",
+        "change_kind"
+      ],
+      "business_effect_key_candidate": "run_id + provider attempt id + cancellation intent key",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "取消意图持久化",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_runs.id=registered aggregate_ref",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "ai_runs.id",
+        "ai_run_attempts.id",
+        "cancel_intent_slot"
+      ],
+      "f2_columns_or_candidate": "ai_run_attempts + background_jobs.dedupe_key",
+      "effect_guard": "cancel attempt idempotent; unknown not terminal",
+      "remaining_proof": "cancel intent model gap",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "锁run与attempt；取消意图稳定slot，外部unknown查证；不据取消请求释放有效预约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiProposalConfirmed",
+      "ordinal": 0,
+      "original_consumer_key": "ai.proposal_executor",
+      "candidate_dispatch_key": "ai.proposal_executor",
+      "actual_payload_fields": [
+        "proposal_id",
+        "confirmation_id",
+        "version_id"
+      ],
+      "business_effect_key_candidate": "confirmation_id + group_key; current authorization; successful group never repeats",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "最终版本hash和当前授权确认持久化",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_confirmations.id=payload.confirmation_id -> ai_proposal_items.version_id",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "ai_confirmations.id",
+        "ai_proposal_items.group_key"
+      ],
+      "f2_columns_or_candidate": "ai_execution_receipts.confirmation_id/group_key",
+      "effect_guard": "current permission/hash/versions before each group; successful group never reruns",
+      "remaining_proof": "candidate unique existing columns",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "唯一(confirmation_id,group_key)，重验当前权限及目标版本，真实领域回执后提交；重复事件不再次执行",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiProposalApplied",
+      "ordinal": 0,
+      "original_consumer_key": "ai.proposal_projection",
+      "candidate_dispatch_key": "ai.proposal_projection",
+      "actual_payload_fields": [
+        "proposal_id",
+        "confirmation_id",
+        "result_state"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "正式执行组回执持久化",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_confirmations.id=payload.confirmation_id -> ai_execution_receipts.confirmation_id",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "QuotaReserved",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.wallet_projection",
+      "candidate_dispatch_key": "commerce.wallet_projection",
+      "actual_payload_fields": [
+        "run_id",
+        "reservation_id"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "可行范围预约及分配真实写入",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "quota_reservations.id=payload.reservation_id",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiRunSettled",
+      "ordinal": 0,
+      "original_consumer_key": "ai.billing_projection",
+      "candidate_dispatch_key": "ai.billing_projection",
+      "actual_payload_fields": [
+        "run_id",
+        "receipt_id",
+        "billing_state"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "真实交付计量及唯一结算提交",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "usage_settlements.run_id=payload.run_id; receipt linkage must be proven",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiRunSettled",
+      "ordinal": 1,
+      "original_consumer_key": "commerce.cost_projection",
+      "candidate_dispatch_key": "commerce.cost_projection",
+      "actual_payload_fields": [
+        "run_id",
+        "receipt_id",
+        "billing_state"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "真实交付计量及唯一结算提交",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "usage_settlements.run_id=payload.run_id; receipt linkage must be proven",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "OrderCreated",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.order_projection",
+      "candidate_dispatch_key": "commerce.order_projection",
+      "actual_payload_fields": [
+        "aggregate_ref",
+        "revision",
+        "change_kind"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "锁报价及订单创建成功",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "purchase_orders.id=registered aggregate_ref",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "PaymentVerified",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.fulfillment_worker",
+      "candidate_dispatch_key": "commerce.fulfillment_worker",
+      "actual_payload_fields": [
+        "order_id",
+        "transaction_ref",
+        "amount_minor",
+        "currency"
+      ],
+      "business_effect_key_candidate": "order_id + fulfillment slot; actual verified transaction linked",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "真实交易验签查单后持久化",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "payment_transactions.id=payload.transaction_ref candidate; verify typed ref and order_id",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "purchase_orders.id",
+        "order_fulfillments.benefit_key",
+        "cycle_key"
+      ],
+      "f2_columns_or_candidate": "order_fulfillments.order_id/benefit_key/cycle_key",
+      "effect_guard": "actual verified transaction and quote; second payment reconcile not new fulfillment",
+      "remaining_proof": "NULL key canonicalization and constraint pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "先读真实payment及order，订单级唯一benefit/非空cycle slot；第二笔付款走异常，不产生第二份履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "PaymentVerified",
+      "ordinal": 1,
+      "original_consumer_key": "commerce.reconciliation",
+      "candidate_dispatch_key": "commerce.reconciliation",
+      "actual_payload_fields": [
+        "order_id",
+        "transaction_ref",
+        "amount_minor",
+        "currency"
+      ],
+      "business_effect_key_candidate": "channel transaction/refund reference + reconciliation case kind",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "真实交易验签查单后持久化",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "payment_transactions.id=payload.transaction_ref candidate; verify typed ref and order_id",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "reconciliation_cases.subject_kind",
+        "subject_ref",
+        "case_kind"
+      ],
+      "f2_columns_or_candidate": "reconciliation_cases.subject_kind/subject_ref/case_kind",
+      "effect_guard": "payment/refund case unique; later verified evidence updates same case",
+      "remaining_proof": "case lifecycle and uniqueness pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "按真实subject_kind/ref及case_kind登记，重复证据更新现有开放case；关闭后新异常的代际策略待审",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "OrderFulfilled",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.entitlement_projection",
+      "candidate_dispatch_key": "commerce.entitlement_projection",
+      "actual_payload_fields": [
+        "order_id",
+        "fulfillment_id",
+        "benefit_refs"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "真实会员/额度履约同事务完成",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "order_fulfillments.id=payload.fulfillment_id and order_id",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "OrderFulfilled",
+      "ordinal": 1,
+      "original_consumer_key": "notification.order",
+      "candidate_dispatch_key": "notification.order",
+      "actual_payload_fields": [
+        "order_id",
+        "fulfillment_id",
+        "benefit_refs"
+      ],
+      "business_effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "binding_mode": "notification-intent-authority-reread",
+      "source_guard": "真实会员/额度履约同事务完成",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "order_fulfillments.id=payload.fulfillment_id and order_id",
+      "effect_class": "notification",
+      "typed_effect_key_parts": [
+        "recipient_account_id",
+        "notification_purpose",
+        "stable_transition_ref",
+        "transition_revision_or_fact_version"
+      ],
+      "f2_columns_or_candidate": "notifications.account_id/kind/dedupe_key/source_ref; notification_deliveries.notification_id/channel_key/attempt_no",
+      "effect_guard": "resolve actual recipients and current category/channel/device/DND policy; template version bound to intent but not extra delivery qualification; no arbitrary private text; provider unknown reconcile",
+      "remaining_proof": "exact stable recipient/transition and template/exception policy pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "仅真实已确认状态触发通知；按账户/用途/稳定事实及合法transition版本唯一；不由送达回调反向再发",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "CycleQuotaGranted",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.wallet_projection",
+      "candidate_dispatch_key": "commerce.wallet_projection",
+      "actual_payload_fields": [
+        "subscription_id",
+        "cycle_grant_id",
+        "cycle_start",
+        "grant_slot_key"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "稳定cycle slot资格及账本发额完成",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "cycle_grants.id=payload.cycle_grant_id and subscription_id",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "CycleQuotaGranted",
+      "ordinal": 1,
+      "original_consumer_key": "notification.quota",
+      "candidate_dispatch_key": "notification.quota",
+      "actual_payload_fields": [
+        "subscription_id",
+        "cycle_grant_id",
+        "cycle_start",
+        "grant_slot_key"
+      ],
+      "business_effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "binding_mode": "notification-intent-authority-reread",
+      "source_guard": "稳定cycle slot资格及账本发额完成",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "cycle_grants.id=payload.cycle_grant_id and subscription_id",
+      "effect_class": "notification",
+      "typed_effect_key_parts": [
+        "recipient_account_id",
+        "notification_purpose",
+        "stable_transition_ref",
+        "transition_revision_or_fact_version"
+      ],
+      "f2_columns_or_candidate": "notifications.account_id/kind/dedupe_key/source_ref; notification_deliveries.notification_id/channel_key/attempt_no",
+      "effect_guard": "resolve actual recipients and current category/channel/device/DND policy; template version bound to intent but not extra delivery qualification; no arbitrary private text; provider unknown reconcile",
+      "remaining_proof": "exact stable recipient/transition and template/exception policy pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "仅真实已确认状态触发通知；按账户/用途/稳定事实及合法transition版本唯一；不由送达回调反向再发",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "RefundSubmitted",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.refund_reconciler",
+      "candidate_dispatch_key": "commerce.refund_reconciler",
+      "actual_payload_fields": [
+        "refund_id",
+        "payment_transaction_id"
+      ],
+      "business_effect_key_candidate": "refund_id + provider attempt id + query job slot; unknown never blindly re-submit",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "真实渠道已提交证据可核验",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "refund_requests.id=payload.refund_id and payment_transaction_id",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "refund_attempts.id",
+        "reconciliation_query_slot"
+      ],
+      "f2_columns_or_candidate": "refund_attempts.id + background_jobs.dedupe_key",
+      "effect_guard": "read provider status and update known result; query not another refund",
+      "remaining_proof": "provider and retry policy pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "同退款attempt的持久核对作业；真实查询决定终态，重复事件不生成新退款",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "RefundSubmitted",
+      "ordinal": 1,
+      "original_consumer_key": "commerce.refund_projection",
+      "candidate_dispatch_key": "commerce.refund_projection",
+      "actual_payload_fields": [
+        "refund_id",
+        "payment_transaction_id"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "真实渠道已提交证据可核验",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "refund_requests.id=payload.refund_id and payment_transaction_id",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "RefundResolved",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.reconciliation",
+      "candidate_dispatch_key": "commerce.reconciliation",
+      "actual_payload_fields": [
+        "refund_id",
+        "state"
+      ],
+      "business_effect_key_candidate": "channel transaction/refund reference + reconciliation case kind",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "渠道退款终态核验及账本处理提交",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "refund_requests.id=payload.refund_id",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "reconciliation_cases.subject_kind",
+        "subject_ref",
+        "case_kind"
+      ],
+      "f2_columns_or_candidate": "reconciliation_cases.subject_kind/subject_ref/case_kind",
+      "effect_guard": "payment/refund case unique; later verified evidence updates same case",
+      "remaining_proof": "case lifecycle and uniqueness pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "按真实subject_kind/ref及case_kind登记，重复证据更新现有开放case；关闭后新异常的代际策略待审",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "RefundResolved",
+      "ordinal": 1,
+      "original_consumer_key": "notification.refund",
+      "candidate_dispatch_key": "notification.refund",
+      "actual_payload_fields": [
+        "refund_id",
+        "state"
+      ],
+      "business_effect_key_candidate": "domain object + transition revision + recipient + channel + template/version + notification purpose; exact policy pending",
+      "binding_mode": "notification-intent-authority-reread",
+      "source_guard": "渠道退款终态核验及账本处理提交",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "refund_requests.id=payload.refund_id",
+      "effect_class": "notification",
+      "typed_effect_key_parts": [
+        "recipient_account_id",
+        "notification_purpose",
+        "stable_transition_ref",
+        "transition_revision_or_fact_version"
+      ],
+      "f2_columns_or_candidate": "notifications.account_id/kind/dedupe_key/source_ref; notification_deliveries.notification_id/channel_key/attempt_no",
+      "effect_guard": "resolve actual recipients and current category/channel/device/DND policy; template version bound to intent but not extra delivery qualification; no arbitrary private text; provider unknown reconcile",
+      "remaining_proof": "exact stable recipient/transition and template/exception policy pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "仅真实已确认状态触发通知；按账户/用途/稳定事实及合法transition版本唯一；不由送达回调反向再发",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "CampaignActivated",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.offer_projection",
+      "candidate_dispatch_key": "commerce.offer_projection",
+      "actual_payload_fields": [
+        "aggregate_ref",
+        "revision",
+        "change_kind"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "实际活动版本/预算生效",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "campaign_versions.id=registered aggregate_ref",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "CampaignActivated",
+      "ordinal": 1,
+      "original_consumer_key": "operations.campaign_monitor",
+      "candidate_dispatch_key": "operations.campaign_monitor",
+      "actual_payload_fields": [
+        "aggregate_ref",
+        "revision",
+        "change_kind"
+      ],
+      "business_effect_key_candidate": "campaign_version_id + monitor_rule_key + window_key（监测目标）",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "实际活动版本/预算生效",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "campaign_versions.id=registered aggregate_ref",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "campaign_versions.id",
+        "monitor_rule_key",
+        "window_key"
+      ],
+      "f2_columns_or_candidate": "campaign_versions.id + registered monitoring rule/window",
+      "effect_guard": "monitor only, no budget debit",
+      "remaining_proof": "monitor key registry pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "campaign版本、注册规则与时间窗口；监控不自动改费率或余额",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiAttemptDispatched",
+      "ordinal": 0,
+      "original_consumer_key": "ai.run_projection",
+      "candidate_dispatch_key": "ai.run_projection",
+      "actual_payload_fields": [
+        "attempt_id",
+        "run_id"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "已持久化尝试的实际dispatch证据",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_run_attempts.id=payload.attempt_id and run_id",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiAttemptDispatched",
+      "ordinal": 1,
+      "original_consumer_key": "commerce.cost_projection",
+      "candidate_dispatch_key": "commerce.cost_projection",
+      "actual_payload_fields": [
+        "attempt_id",
+        "run_id"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "已持久化尝试的实际dispatch证据",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_run_attempts.id=payload.attempt_id and run_id",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiOwnerRunAccepted",
+      "ordinal": 0,
+      "original_consumer_key": "ai.dispatch_scheduler",
+      "candidate_dispatch_key": "ai.dispatch_scheduler",
+      "actual_payload_fields": [
+        "run_id",
+        "quote_id"
+      ],
+      "business_effect_key_candidate": "run_id + attempt slot; user AiRunReserved or owner AiOwnerRunAccepted only",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "Owner独立run及成本预算接受",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_runs.id=payload.run_id and quote_id; Owner principal",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "ai_runs.id",
+        "ai_run_attempts.attempt_no"
+      ],
+      "f2_columns_or_candidate": "ai_run_attempts.run_id/attempt_no/request_key",
+      "effect_guard": "same run dispatch once; Owner accepted distinct from user reserve; unknown query before retry",
+      "remaining_proof": "unique and provider idempotency pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "锁定run、当前epoch与持久attempt；唯一(run_id,attempt_no)；用户必须已预约，Owner独立成本许可；同一run不因QuotaReserved重复调度",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "RefundIntentRecorded",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.refund_dispatcher",
+      "candidate_dispatch_key": "commerce.refund_dispatcher",
+      "actual_payload_fields": [
+        "refund_id",
+        "payment_transaction_id",
+        "state"
+      ],
+      "business_effect_key_candidate": "refund_id + stable provider attempt key; verified channel/policy only",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "原交易资格核验及指定额度冻结提交",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "refund_requests.id=payload.refund_id and payment_transaction_id; verify refund_freezes",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "refund_requests.id",
+        "refund_attempts.request_key"
+      ],
+      "f2_columns_or_candidate": "refund_attempts.refund_id/request_key",
+      "effect_guard": "real freeze and provider readiness; unknown no blind retry",
+      "remaining_proof": "provider contract pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "真实冻结后持久化唯一(refund_id,request_key)；渠道unknown保留冻结，禁止生成新的request key绕过",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "RefundIntentRecorded",
+      "ordinal": 1,
+      "original_consumer_key": "commerce.wallet_projection",
+      "candidate_dispatch_key": "commerce.wallet_projection",
+      "actual_payload_fields": [
+        "refund_id",
+        "payment_transaction_id",
+        "state"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "irreversible-effect-requires-business-key",
+      "source_guard": "原交易资格核验及指定额度冻结提交",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "refund_requests.id=payload.refund_id and payment_transaction_id; verify refund_freezes",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "RefundDispatchUnknown",
+      "ordinal": 0,
+      "original_consumer_key": "commerce.refund_reconciler",
+      "candidate_dispatch_key": "commerce.refund_reconciler",
+      "actual_payload_fields": [
+        "refund_id",
+        "attempt_id"
+      ],
+      "business_effect_key_candidate": "refund_id + provider attempt id + query job slot; unknown never blindly re-submit",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "退款dispatch结果无法确认且持久化",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "refund_attempts.id=payload.attempt_id and refund_id",
+      "effect_class": "effect",
+      "typed_effect_key_parts": [
+        "refund_attempts.id",
+        "reconciliation_query_slot"
+      ],
+      "f2_columns_or_candidate": "refund_attempts.id + background_jobs.dedupe_key",
+      "effect_guard": "read provider status and update known result; query not another refund",
+      "remaining_proof": "provider and retry policy pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "同退款attempt的持久核对作业；真实查询决定终态，重复事件不生成新退款",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiConversationCreated",
+      "ordinal": 0,
+      "original_consumer_key": "ai.conversation_projection",
+      "candidate_dispatch_key": "ai.conversation_projection",
+      "actual_payload_fields": [
+        "conversation_id",
+        "branch_id"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "conversation and initial branch committed",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_conversations.id=payload.conversation_id and branch_id",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiContextGranted",
+      "ordinal": 0,
+      "original_consumer_key": "ai.context_projection",
+      "candidate_dispatch_key": "ai.context_projection",
+      "actual_payload_fields": [
+        "grant_id",
+        "permission_epoch"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "explicit scoped grant committed",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_context_grants.id=payload.grant_id and permission_epoch",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    },
+    {
+      "event_type": "AiMemorySaved",
+      "ordinal": 0,
+      "original_consumer_key": "ai.memory_projection",
+      "candidate_dispatch_key": "ai.memory_projection",
+      "actual_payload_fields": [
+        "memory_id",
+        "consent_version"
+      ],
+      "business_effect_key_candidate": "consumer key + aggregate identity + source revision/ordinal; rebuild idempotently, never replace newer projection with older",
+      "binding_mode": "authority-reread-required",
+      "source_guard": "explicit memory persistence and current consent",
+      "authority_resolution": "依据事件聚合类型及引用重新读权威事实/版本；若缺业务键、权限、环境、版本或生产证据则阻断；禁止从事件ID推导业务资格",
+      "failure": "未知外部效果先核对；本地失败回滚Inbox+效果；重复/旧版本不重复消费，缺口隔离；撤权同步优先",
+      "test_state": "not_run",
+      "status": "proposed-disabled",
+      "v2_7_12_root_resolution": "ai_memory_items.id=payload.memory_id and consent_version",
+      "effect_class": "projection",
+      "typed_effect_key_parts": [
+        "projection_key",
+        "current_generation",
+        "typed_source_root_ref"
+      ],
+      "f2_columns_or_candidate": "projection_generations.projection_key/generation; projection_cursors.generation_id/consumer_key/source_partition/watermark; domain projection unique root candidate",
+      "effect_guard": "re-read authoritative root and related facts; replace/recompute deterministic current view, not append repeated deltas; compare source revision and generation; preserve historical facts; current viewer permissions",
+      "remaining_proof": "concrete target projection unique root and source partition/CAS schema pending",
+      "transport_unique": [
+        "consumer_inbox.consumer_key",
+        "consumer_inbox.event_id"
+      ],
+      "v2_7_15_guard": "只按当前权威根/版本刷新受权投影；generation与root唯一，旧事件不得倒退；缺具体投影表或键保留阻断，不执行扣款或履约",
+      "physical_constraint_state": "candidate-not-applied"
+    }
+  ],
+  "status": "proposed-disabled"
+}

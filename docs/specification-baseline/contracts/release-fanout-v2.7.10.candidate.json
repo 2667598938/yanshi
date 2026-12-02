@@ -1,0 +1,251 @@
+{
+  "status": "proposed-disabled; no remote event schema change",
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "schemas": {
+    "ReleaseActivatedV2Payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifest_hash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generation": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "previous_release_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dispatch_plan_hash": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "release_id",
+        "manifest_hash",
+        "generation",
+        "environment",
+        "scope_key",
+        "previous_release_id",
+        "dispatch_plan_hash"
+      ]
+    },
+    "ReleaseRolledBackV2Payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifest_hash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generation": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "previous_release_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dispatch_plan_hash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rollback_target_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "release_id",
+        "manifest_hash",
+        "generation",
+        "environment",
+        "scope_key",
+        "previous_release_id",
+        "dispatch_plan_hash",
+        "rollback_target_id"
+      ]
+    },
+    "ReleaseDispatchPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifest_hash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generation": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "dependency_key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "consumer_key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "consumer_version": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "target_version_hash": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "dependency_key",
+              "consumer_key",
+              "consumer_version",
+              "target_version_hash"
+            ]
+          }
+        },
+        "dispatch_plan_hash": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "release_id",
+        "manifest_hash",
+        "generation",
+        "environment",
+        "scope_key",
+        "entries",
+        "dispatch_plan_hash"
+      ]
+    },
+    "ReleaseRefreshIntent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifest_hash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generation": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dependency_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "consumer_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "consumer_version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "target_version_hash": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "release_id",
+        "manifest_hash",
+        "generation",
+        "environment",
+        "scope_key",
+        "dependency_key",
+        "consumer_key",
+        "consumer_version",
+        "target_version_hash"
+      ]
+    }
+  },
+  "consumer_key_candidate": "operations.release.refresh_dispatch",
+  "effect_key": [
+    "release_id",
+    "manifest_hash",
+    "dependency_key",
+    "consumer_key"
+  ],
+  "activation_requires": [
+    "registered consumer versions",
+    "manifest and dispatch plan digest",
+    "same environment/scope",
+    "readiness proof",
+    "authorized approval",
+    "current base CAS"
+  ],
+  "delivery": "Outbox/Inbox + durable refresh intents; no recursive EventConsumed; consumers never flip active pointer",
+  "existing_fanout_relations": 2
+}

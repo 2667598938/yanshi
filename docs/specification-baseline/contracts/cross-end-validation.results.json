@@ -1,0 +1,226 @@
+{
+  "flows": [
+    {
+      "id": "X01",
+      "title": "校园轮播及主题",
+      "status": "pass",
+      "assertions": [
+        "保护组件不可删",
+        "标题说明和DOM排序即时生效",
+        "草稿与激活版分离",
+        "撤销回到激活版"
+      ],
+      "screenshot": "prototype/X01-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X02",
+      "title": "本地AI减免活动",
+      "status": "pass",
+      "assertions": [
+        "未激活不减免",
+        "双预算扣减",
+        "耗尽新报价恢复常规",
+        "旧接受报价不变"
+      ],
+      "screenshot": "prototype/X02-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X03",
+      "title": "会员权益新版本",
+      "status": "pass",
+      "assertions": [
+        "草稿不销售",
+        "未来版本变更",
+        "已付版本和期限不变"
+      ],
+      "screenshot": "prototype/X03-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X04",
+      "title": "范围钱包",
+      "status": "pass",
+      "assertions": [
+        "范围不足拒绝",
+        "全额预占",
+        "取消释放",
+        "交付结算守恒"
+      ],
+      "screenshot": "prototype/X04-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X05",
+      "title": "未知支付",
+      "status": "pass",
+      "assertions": [
+        "未知不履约",
+        "盲重试拒绝",
+        "合成证据触发唯一履约"
+      ],
+      "screenshot": "prototype/X05-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X06",
+      "title": "退款",
+      "status": "pass",
+      "assertions": [
+        "试算后冻结",
+        "未知保留冻结",
+        "拒绝重复提交",
+        "合成原路证据核定"
+      ],
+      "screenshot": "prototype/X06-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X07",
+      "title": "AI路由和工具",
+      "status": "pass",
+      "assertions": [
+        "策略草稿不生效",
+        "外发授权门",
+        "撤权作废旧草稿",
+        "独立确认"
+      ],
+      "screenshot": "prototype/X07-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X08",
+      "title": "账户恢复",
+      "status": "pass",
+      "assertions": [
+        "工单及本人证明",
+        "拒绝代设密码",
+        "本人模拟恢复后撤销旧会话"
+      ],
+      "screenshot": "prototype/X08-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X09",
+      "title": "复习政策",
+      "status": "pass",
+      "assertions": [
+        "当前规则固定",
+        "重复结算唯一",
+        "自由练习不推进"
+      ],
+      "screenshot": "prototype/X09-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X10",
+      "title": "严格考试政策",
+      "status": "pass",
+      "assertions": [
+        "运行期全局AI禁用",
+        "AI深链跳回考试",
+        "迟到候选不改封存"
+      ],
+      "screenshot": "prototype/X10-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X11",
+      "title": "招生数据更新",
+      "status": "pass",
+      "assertions": [
+        "证据核对后模拟发布",
+        "个人采纳独立",
+        "未知不伪造"
+      ],
+      "screenshot": "prototype/X11-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X12",
+      "title": "共学治理",
+      "status": "pass",
+      "assertions": [
+        "在线组件保护",
+        "隐私非离线",
+        "媒体授权独立",
+        "撤权隐藏"
+      ],
+      "screenshot": "prototype/X12-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X13",
+      "title": "素材授权撤销",
+      "status": "pass",
+      "assertions": [
+        "撤销隐藏正文",
+        "旧链接拒绝"
+      ],
+      "screenshot": "prototype/X13-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X14",
+      "title": "工单关闭",
+      "status": "pass",
+      "assertions": [
+        "工单关闭不代表退款",
+        "送达独立"
+      ],
+      "screenshot": "prototype/X14-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X15",
+      "title": "发布回滚",
+      "status": "pass",
+      "assertions": [
+        "回滚新generation",
+        "过期事件拒绝",
+        "非配置事实不变"
+      ],
+      "screenshot": "prototype/X15-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X16",
+      "title": "删除与恢复",
+      "status": "pass",
+      "assertions": [
+        "隔离恢复",
+        "墓碑核验",
+        "生产切换禁止"
+      ],
+      "screenshot": "prototype/X16-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X17",
+      "title": "权限撤销",
+      "status": "pass",
+      "assertions": [
+        "撤权epoch更新",
+        "旧缓存拒绝",
+        "其他页面隐藏"
+      ],
+      "screenshot": "prototype/X17-evidence.png",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "X18",
+      "title": "数据权利",
+      "status": "pass",
+      "assertions": [
+        "本人导出免费",
+        "逐域删除",
+        "未完成不宣告全部删除"
+      ],
+      "screenshot": "prototype/X18-evidence.png",
+      "production_acceptance": "not_run"
+    }
+  ],
+  "page_errors": [],
+  "http_requests": []
+}

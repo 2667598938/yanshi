@@ -1,0 +1,1190 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "config_review": [
+    {
+      "key": "ai.provider.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider_version_id",
+          "enabled"
+        ]
+      },
+      "validator_key_candidate": "ai.provider",
+      "typed_dependency_requirement": "已注册provider及能力证据",
+      "protection": "密钥引用；禁止任意URL",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "已注册provider及能力证据",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "ai.route.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "route_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "route_version_id"
+        ]
+      },
+      "validator_key_candidate": "ai.route",
+      "typed_dependency_requirement": "模型、route、meter版本",
+      "protection": "已接受run锁定，local_only不外发",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "模型、route、meter版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "ai.tool.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tool_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_calls": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_rows": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "tool_version_id",
+          "enabled",
+          "max_calls",
+          "max_rows"
+        ]
+      },
+      "validator_key_candidate": "ai.tool",
+      "typed_dependency_requirement": "工具版本、权限及DTO",
+      "protection": "不跳确认，预算待核",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "工具版本、权限及DTO",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "ai.prompt.policy",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "prompt_version_id"
+        ]
+      },
+      "validator_key_candidate": "ai.prompt",
+      "typed_dependency_requirement": "提示词版本及安全门",
+      "protection": "不能覆盖硬安全",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "提示词版本及安全门",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "ai.runtime.budget",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_tool_calls": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "max_output_tokens": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "timeout_seconds": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "max_tool_calls",
+          "max_output_tokens",
+          "timeout_seconds"
+        ]
+      },
+      "validator_key_candidate": "ai.runtime",
+      "typed_dependency_requirement": "执行及成本政策",
+      "protection": "Owner独立计量，参数待核",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "执行及成本政策",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "ai.context.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "max_context_tokens": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "external_allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "max_context_tokens",
+          "external_allowed"
+        ]
+      },
+      "validator_key_candidate": "ai.context",
+      "typed_dependency_requirement": "同意记录、接收方、字段",
+      "protection": "全局允许不代表个人同意",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "同意记录、接收方、字段",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "commerce.tier.offer",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tier_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "tier_version_id",
+          "sku_version_ids"
+        ]
+      },
+      "validator_key_candidate": "commerce.offer",
+      "typed_dependency_requirement": "商品/等级/权益版本",
+      "protection": "未验不售；旧承诺保留",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "商品/等级/权益版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "commerce.tier.grant",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tier_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grant_policy_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "tier_version_id",
+          "grant_policy_id"
+        ]
+      },
+      "validator_key_candidate": "commerce.grant",
+      "typed_dependency_requirement": "发额slot及scope版本",
+      "protection": "基础本地专用，追加独立grant",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "发额slot及scope版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "commerce.meter.policy",
+      "allowed_scope": [
+        "global"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "meter_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "meter_version_id"
+        ]
+      },
+      "validator_key_candidate": "commerce.meter",
+      "typed_dependency_requirement": "计量版本及费率",
+      "protection": "已接受报价不重计",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "计量版本及费率",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "commerce.payment.channel",
+      "allowed_scope": [
+        "global",
+        "channel"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel_id",
+          "enabled"
+        ]
+      },
+      "validator_key_candidate": "commerce.payment",
+      "typed_dependency_requirement": "真实签约渠道",
+      "protection": "查单退款不受一般停用阻断",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "真实签约渠道",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    },
+    {
+      "key": "commerce.campaign.selection",
+      "allowed_scope": [
+        "global",
+        "segment"
+      ],
+      "value_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaign_version_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "campaign_version_id"
+        ]
+      },
+      "validator_key_candidate": "commerce.campaign",
+      "typed_dependency_requirement": "活动、预算、受众版本",
+      "protection": "耗尽新报价，已接受规则保留",
+      "activation": "exact environment, scope, registered definition/schema version, immutable domain reference+digest, current permission, validated manifest and atomic pointer CAS",
+      "default_status": "unapproved",
+      "readiness": "blocked-until-domain-validation",
+      "test_state": "not_run",
+      "v2_7_12_resolution": {
+        "ordered_gates": [
+          "registered key, exact schema version and allowed scope",
+          "canonical type validation and registered domain validator",
+          "typed reference existence, environment, digest and real readiness",
+          "current actor/permission, risk approval and immutable diff",
+          "paid floor and personal explicit preference, hard safety and data rights",
+          "atomic pointer CAS, fixed consumer plan and effect key",
+          "runtime generation and current authority; rollback is new activation"
+        ],
+        "reference_requirement": "活动、预算、受众版本",
+        "denial": "unknown key/ref/validator, unsafe scope, stale base or not-ready blocks publish; no partial activation",
+        "status": "blocked-until-domain-validation",
+        "test_state": "not_run"
+      },
+      "slice_gate": "注册及真实领域版本→当前授权/风险审批→价格/成本/范围/已付下限验证→隔离预览→不可变发布计划及CAS；不修改历史报价、余额或已售承诺；急停不能阻断查询退款及审计。"
+    }
+  ],
+  "entitlement_review": [
+    {
+      "id": "E01",
+      "key": "ai_monthly_grant",
+      "merge_candidate": "不参加普通权益merge；稳定cycle slot发额；本地scope基础会员专用",
+      "expiry_and_recovery": "月额按合同到期、未使用按账本；购买桶独立；追加独立grant",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "不参加普通权益merge；稳定cycle slot发额；本地scope基础会员专用",
+        "transition": "月额按合同到期、未使用按账本；购买桶独立；追加独立grant",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E02",
+      "key": "ai_model_access",
+      "merge_candidate": "合法model版本集合；实时可用性与价格另核",
+      "expiry_and_recovery": "到期撤增强资格；已接受run按锁定规则处理，安全撤权优先",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "合法model版本集合；实时可用性与价格另核",
+        "transition": "到期撤增强资格；已接受run按锁定规则处理，安全撤权优先",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E03",
+      "key": "ai_execution_budget",
+      "merge_candidate": "上下文/附件/并发逐项max候选，受硬上限",
+      "expiry_and_recovery": "新run检查；运行中不静默降级或额外收费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "上下文/附件/并发逐项max候选，受硬上限",
+        "transition": "新run检查；运行中不静默降级或额外收费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E04",
+      "key": "theme_packs",
+      "merge_candidate": "授权素材集合",
+      "expiry_and_recovery": "降默认主题，保留原选择供恢复；基础主题与无障碍保留",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "授权素材集合",
+        "transition": "降默认主题，保留原选择供恢复；基础主题与无障碍保留",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E05",
+      "key": "focus_environment",
+      "merge_candidate": "素材集合+预设上限max候选",
+      "expiry_and_recovery": "停止新增高级预设，保留配置；基础背景/声音及计时免费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "素材集合+预设上限max候选",
+        "transition": "停止新增高级预设，保留配置；基础背景/声音及计时免费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E06",
+      "key": "study_templates",
+      "merge_candidate": "模板集合+预设上限max",
+      "expiry_and_recovery": "已采纳任务保留；新增高级模板受资格约束",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "模板集合+预设上限max",
+        "transition": "已采纳任务保留；新增高级模板受资格约束",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E07",
+      "key": "advanced_planning",
+      "merge_candidate": "布尔增强资格",
+      "expiry_and_recovery": "已确认计划保留；普通排程免费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "布尔增强资格",
+        "transition": "已确认计划保留；普通排程免费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E08",
+      "key": "advanced_analytics",
+      "merge_candidate": "布尔增强资格",
+      "expiry_and_recovery": "保留核心统计及数据；定制看板降基础、配置不删除",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "布尔增强资格",
+        "transition": "保留核心统计及数据；定制看板降基础、配置不删除",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E09",
+      "key": "report_design",
+      "merge_candidate": "模板集合+定时增强资格",
+      "expiry_and_recovery": "未来高级自动报告暂停，历史/本人导出保留",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "模板集合+定时增强资格",
+        "transition": "未来高级自动报告暂停，历史/本人导出保留",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E10",
+      "key": "material_capacity",
+      "merge_candidate": "同单位容量max候选；实际使用+预约原子校验",
+      "expiry_and_recovery": "超额限新增，允许读/删/导出；恢复后重算实际占用",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "同单位容量max候选；实际使用+预约原子校验",
+        "transition": "超额限新增，允许读/删/导出；恢复后重算实际占用",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E11",
+      "key": "review_enhancements",
+      "merge_candidate": "布尔增强资格",
+      "expiry_and_recovery": "不停基础复习，历史保留",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "布尔增强资格",
+        "transition": "不停基础复习，历史保留",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E12",
+      "key": "exam_enhancements",
+      "merge_candidate": "模板集合+布尔",
+      "expiry_and_recovery": "已提交尝试保留；普通模考录分复刷免费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "模板集合+布尔",
+        "transition": "已提交尝试保留；普通模考录分复刷免费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E13",
+      "key": "cloze_enhancements",
+      "merge_candidate": "布尔+模板集合",
+      "expiry_and_recovery": "已导入卡保留、基础复习免费",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "布尔+模板集合",
+        "transition": "已导入卡保留、基础复习免费",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E14",
+      "key": "room_enhancements",
+      "merge_candidate": "房主容量max候选+主题集合",
+      "expiry_and_recovery": "超限停新增，不踢成员；在线状态始终展示",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "房主容量max候选+主题集合",
+        "transition": "超限停新增，不踢成员；在线状态始终展示",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E15",
+      "key": "media_capacity",
+      "merge_candidate": "独立硬门及媒体容量max候选",
+      "expiry_and_recovery": "未验不售；到期新连接受限，已存在连接的安全收尾待核",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "独立硬门及媒体容量max候选",
+        "transition": "未验不售；到期新连接受限，已存在连接的安全收尾待核",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E16",
+      "key": "profile_presets",
+      "merge_candidate": "分维度max候选",
+      "expiry_and_recovery": "不删除历史与备选；单当前档案不变",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "分维度max候选",
+        "transition": "不删除历史与备选；单当前档案不变",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E17",
+      "key": "support_priority",
+      "merge_candidate": "普通服务队列布尔资格",
+      "expiry_and_recovery": "不影响安全、恢复、数据权利及申诉；风险优先",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "普通服务队列布尔资格",
+        "transition": "不影响安全、恢复、数据权利及申诉；风险优先",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    },
+    {
+      "id": "E18",
+      "key": "membership_decoration",
+      "merge_candidate": "授权装饰集合",
+      "expiry_and_recovery": "到期不展示高级装饰，用户始终能隐藏徽章",
+      "resolve_sequence": [
+        "verify account and current authority",
+        "filter effective grants by [start,end), source/status/version",
+        "protect paid contractual floor and perpetual rights",
+        "apply key-specific merge only",
+        "check capability and hard safety",
+        "check usage/reservations and scope wallet separately",
+        "return effective source, readiness, usage and reason; unknown not zero"
+      ],
+      "test_state": "not_run",
+      "numeric_defaults": null,
+      "v2_7_12_resolution": {
+        "effective_grants": "only same account and definition, verified source, effective [start,end), no revoked grant",
+        "merge": "授权装饰集合",
+        "transition": "到期不展示高级装饰，用户始终能隐藏徽章",
+        "preserve": "paid terms/issued grants protected; independent purchased Token, data rights and existing facts remain",
+        "hard_gate": "entitlement alone does not enable unsafe/unready feature; actual cost/limit/usage+reservation verified",
+        "status": "candidate-not-for-sale",
+        "test_state": "not_run"
+      },
+      "slice_gate": "同账号/定义/版本及有效期，合法来源，已付下限；基础功能及数据权利不锁；安全/就绪独立；额度不等于资格。E01独立月额slot。具体值未批准。"
+    }
+  ],
+  "operation_gates": [
+    {
+      "operation_id": "ai.owner.conversation.create",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "F0",
+      "required_guard": "Owner主体与MFA；初始branch同conversation；不得建立普通账号钱包",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "v2_7_15_gate": "保持未合并；专项模型、逐对象授权、报价/运行/账本事务与事件证据；无真实启用"
+    },
+    {
+      "operation_id": "ai.owner.messages.list",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M05",
+      "required_guard": "Owner上下文和消息块最小投影；每次读取当前委派权限",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "v2_7_15_gate": "保持未合并；专项模型、逐对象授权、报价/运行/账本事务与事件证据；无真实启用"
+    },
+    {
+      "operation_id": "ai.owner.context.authorize",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M05",
+      "required_guard": "授权用途与外发同意分离；接收方、scope hash与epoch",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "v2_7_15_gate": "保持未合并；专项模型、逐对象授权、报价/运行/账本事务与事件证据；无真实启用"
+    },
+    {
+      "operation_id": "ai.conversations.list",
+      "old_state": "proposed-disabled-not-implemented",
+      "model_gap": "none",
+      "required_guard": "本人分支metadata，不返回正文或密钥；分页授权",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "v2_7_15_gate": "保持未合并；专项模型、逐对象授权、报价/运行/账本事务与事件证据；无真实启用"
+    },
+    {
+      "operation_id": "ai.memory.save",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M05",
+      "required_guard": "独立记忆保存同意，不自动外发；撤销与删除",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "v2_7_15_gate": "保持未合并；专项模型、逐对象授权、报价/运行/账本事务与事件证据；无真实启用"
+    },
+    {
+      "operation_id": "commerce.subscription.renew_quote",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M10",
+      "required_guard": "锁原合同与锚点；报价非发额；真实付款后唯一履约",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "v2_7_15_gate": "保持未合并；专项模型、逐对象授权、报价/运行/账本事务与事件证据；无真实启用"
+    },
+    {
+      "operation_id": "commerce.subscription.cancel_renewal",
+      "old_state": "blocked-pending-contract-validation",
+      "model_gap": "M11",
+      "required_guard": "手动无mandate，未来渠道撤约证据；不截已付期",
+      "merge_state": "proposed-not-merged",
+      "test_state": "not_run",
+      "v2_7_15_gate": "保持未合并；专项模型、逐对象授权、报价/运行/账本事务与事件证据；无真实启用"
+    }
+  ],
+  "tool_review": [
+    {
+      "tool_key": "user.wallet.summary",
+      "operation_id": "commerce.wallet.get",
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "user.order.get",
+      "operation_id": "commerce.order.get",
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.metrics.query",
+      "operation_id": "operations.analytics.summary",
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.capabilities.list",
+      "operation_id": "operations.capabilities.list",
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.config.list",
+      "operation_id": "operations.config.list",
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.jobs.list",
+      "operation_id": "operations.jobs.list",
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.policy.propose",
+      "operation_id": "operations.config.draft",
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.release.prepare.propose",
+      "operation_id": "operations.release.create",
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.studio.propose",
+      "operation_id": "operations.studio.draft",
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "user.time.now",
+      "operation_id": null,
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "user.goals.get",
+      "operation_id": null,
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。沿用153目标自身goal_revision修订。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.provider.health",
+      "operation_id": null,
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.policy.diff",
+      "operation_id": null,
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.moderation.queue",
+      "operation_id": null,
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。沿用153移除模型可见游标修订，不以本旧DTO覆盖。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.campaign.propose",
+      "operation_id": null,
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    },
+    {
+      "tool_key": "owner.moderation.propose",
+      "operation_id": null,
+      "guard": "运行时持有游标及主体，按实际业务权限最小投影；Owner草稿不得直接发布、付款、退款或调账；用户主动AI按BILL-D01，仅Owner专用身份只记量；当前用途/接收方/字段授权单独外发，未核禁用。",
+      "status": "proposed-disabled",
+      "test_state": "not_run"
+    }
+  ],
+  "status": "candidate",
+  "numeric_defaults": null
+}

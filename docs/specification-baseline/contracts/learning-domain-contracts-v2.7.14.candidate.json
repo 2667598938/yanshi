@@ -1,0 +1,195 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "contracts": [
+    {
+      "id": "REV14-01",
+      "scenario": "捕获错题与答案",
+      "authority": "mistake_entries→problems→problem_versions / answer_versions",
+      "transaction": "先锁本人profile/subject与来源权限；题干/图片、用户实际答案、参考答案及解释分别记录。新问题/答案版本、entry和Outbox同事务。来源仅声明不能标已核；用户可记录未知答案。",
+      "event": "仅真实捕获后MistakeCaptured；AI只草稿",
+      "negative": "跨账号图片、无题干无合法图片、伪官方答案拒绝或降证据；空参考答案仍可记录",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "REV14-02",
+      "scenario": "注册目标及周期",
+      "authority": "review_targets→review_cycles",
+      "transaction": "目标mistake_id XOR card_id；同账户；目标稳定，不因题目新版本复制；在target锁下至多一活动周期(active/paused)，归档后新周期新版本；规则版本固定。",
+      "event": "ReviewCyclePaused/Resumed只在状态真实变化时",
+      "negative": "两个并发加入仅一个活动周期；未批准间隔策略不物化",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "REV14-03",
+      "scenario": "延期与预览",
+      "authority": "review_occurrences→review_schedule_events",
+      "transaction": "TX05 target→cycle→occurrence；expected_revision绑定occurrence；original_due_at不改；新due_at与历史原因同事务。预览不写正式轮，采纳另确认；暂停保留原实例并停提醒，恢复按原计划重算待办，不批量视为完成。",
+      "event": "事件仅真实调度变更；不以预览触发",
+      "negative": "重复延期幂等；旧版本拒绝；预览取消无事实",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "REV14-04",
+      "scenario": "正式复习结算",
+      "authority": "review_attempts→review_settlements→review_occurrences",
+      "transaction": "锁target→cycle→occurrence；核对当前活动周期、目标版本及答案kind；服务端命令派生attempt.kind=scheduled；完整提交后唯一settlement(occurrence_id)、下一轮稳定(cycle_id,ordinal)，两者与outbox同事务。",
+      "event": "ReviewSettled仅正式结算成功",
+      "negative": "重复网络提交不产生新attempt/轮次/奖励；同键异hash冲突；暂停或旧离线仅候选",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "REV14-05",
+      "scenario": "自由练习及离线候选",
+      "authority": "review_attempts",
+      "transaction": "free/redo与scheduled独立，occurrence_id为空或仅受控来源关联，不进入正式settlement；客户端actual_at与received_at分离；不伪造focus事实。离线冲突先保留候选，裁决后的合法正式结果仍须通过原唯一门。",
+      "event": "只记录真实练习事实；无自动ReviewSettled",
+      "negative": "同一错题多次复刷可保留历史；不能用自由练习刷正式轮或竞争奖励",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "REV14-06",
+      "scenario": "复习历史及归档",
+      "authority": "mistake_entries / review_targets / review_cycles",
+      "transaction": "本人历史按固定problem/card/answer版本显示；题目修订不改变旧attempt。归档先阻止新调度，取消/暂停提醒；恢复显式新策略，保留已结算历史；删除走数据权利与墓碑。",
+      "event": "投影刷新非业务结算",
+      "negative": "归档后迟到提醒抑制；撤权后历史正文不可读；不能复用旧轮次",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "REV14-07",
+      "scenario": "多空制卡与答题",
+      "authority": "cloze_cards→cloze_versions→cloze_blanks→review_attempts/cloze_attempt_parts",
+      "transaction": "每版blank_key及ordinal唯一，答案集合/匹配规则固定；正式结算属于review；各空结果为证据，整卡一次settlement。发布草稿经确认；不自动把模型生成答案视为已核。",
+      "event": "卡创建/更新与复习结算独立",
+      "negative": "重复blank_key拒绝；部分缺答不伪全对；历史尝试仍指旧卡版本",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "EX14-01",
+      "scenario": "固定试卷与开考",
+      "authority": "papers→paper_versions→exam_attempts",
+      "transaction": "授权私人/公开卷和已发布版本，记录kind、retry_index、固定时间/评分规则；严格模式须具备合法题组和截止规则；录分模式不伪造严格计时；重做新attempt。",
+      "event": "ExamStarted仅真实开考",
+      "negative": "未授权卷、缺证据严格卷拒绝；卷变更不改运行中的attempt",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "EX14-02",
+      "scenario": "在线保存与接管",
+      "authority": "exam_attempts→exam_answer_versions",
+      "transaction": "TX06先授权真实attempt及当前会话设备；锁attempt后读取服务器时间，核验in_progress、write_epoch及截止；题项必须固定卷，按item的answer_revision CAS，服务端追加版本。接管锁同attempt且epoch递增、旧设备失效、不改deadline。",
+      "event": "ExamAnswerSaved/ExamWriterTakenOver仅真实版本",
+      "negative": "旧epoch、错卷、截止边界拒绝权威写；幂等重试返回已提交的安全回执",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "EX14-03",
+      "scenario": "截止封存与手动交卷",
+      "authority": "exam_attempts→exam_submissions→submission_answers",
+      "transaction": "deadline为半开边界；保存与交卷/Worker共同锁attempt；建议以取得attempt锁后的可信服务器时间判断是否仍可保存，不能信客户端observed_at。达到截止只封存此前已合法提交的各item最新版本；唯一submission(attempt_id)，固定清单hash由服务端计算，空卷亦有submission。",
+      "event": "ExamSubmitted仅唯一真实封存",
+      "negative": "截止与提交并发仅一submission；晚到候选不得进入清单；Worker延迟不延长答题",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "EX14-04",
+      "scenario": "离线候选与裁决",
+      "authority": "exam_answer_candidates",
+      "transaction": "M04独立实体；同attempt/device/client_op_id唯一，request_hash匹配重放；candidate只pending→rejected/retained_non_strict；正式答案FK绝不指候选。另核定非严格证据的展示和留存，不修改已封存版本。",
+      "event": "CandidateRecorded/Resolved只刷新候选投影",
+      "negative": "客户端时间在截止前但服务器迟到仍不是正式答案；同键异hash拒绝；旧设备候选不得获得正式成绩",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "EX14-05",
+      "scenario": "客观评分与主观建议",
+      "authority": "exam_submissions→exam_score_versions→exam_item_scores",
+      "transaction": "固定评分依据及题项/选做规则；确定性客观评分可由域服务产生；主观AI建议需要真实已交付Run及授权、固定submission/rubric、仅草稿；未评分null不等于零。评分确认追加版本、更新current_score_version CAS。",
+      "event": "ExamScoreRevised仅确认新成绩版本",
+      "negative": "严格考试未封存禁止本场AI；Run未交付/来源不匹配拒绝；分数超上限拒绝；确认不重写submission",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "EX14-06",
+      "scenario": "成绩组合及比较",
+      "authority": "exam_combinations/exam_combination_items",
+      "transaction": "同档案、同尝试唯一组合关联；指标须核对科目、满分、评分规则、选做和可比性，不能把缺失或未确认记0；重做独立成绩。",
+      "event": "组合投影非正式成绩变化",
+      "negative": "不同规则/满分不静默合并；跨账号尝试拒绝",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "MAT14-01",
+      "scenario": "上传、扫描与引用",
+      "authority": "upload_intents→objects→object_references",
+      "transaction": "先受权用途及容量预占；实际bytes/hash/MIME由存储和扫描证据确定，complete非ready；扫描结果版本固定，未ready不可引用给模型/下载；失败清理可重试但不重复收费。",
+      "event": "AttachmentReady仅实际扫描成功",
+      "negative": "伪MIME/摘要、超限、旧扫描结果、无授权对象拒绝",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "MAT14-02",
+      "scenario": "版本化资料",
+      "authority": "materials→material_versions",
+      "transaction": "私人/共享/公开及引用权限分开；kind与内容互斥；外链仅登记，不自动访问不可信URL；内容替换追加版本，历史批注仍固定旧版。",
+      "event": "版本更新只刷新资料投影",
+      "negative": "跨主体对象未授权拒绝；旧内容版本不被替换",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "MAT14-03",
+      "scenario": "PDF提取与定位",
+      "authority": "material_extraction_versions→material_annotations.locator",
+      "transaction": "M07固定源material_version、源摘要、extractor/normalization版本；ready需要真实提取摘要及授权派生对象。页号从1开始；文本offset为每页规范化Unicode码点半开区间；rect用旋转归一后页面坐标，x+w/y+h≤1。未知提取显示text_unavailable，不调用外部模型兜底。",
+      "event": "提取就绪不代表当前可读",
+      "negative": "提取版本不匹配、offset越界、rect越界、页超界拒绝；旧定位不得自动迁移",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "MAT14-04",
+      "scenario": "书签、批注与阅读位置",
+      "authority": "material_annotations / reading_positions",
+      "transaction": "先授权资料版本，再授权本人批注或共享作者范围；书签候选复用annotation.kind=bookmark，locator同注册结构；阅读位置仅本人版本和显式CAS，非时长事实。",
+      "event": "MaterialBookmarkCreated仅真实书签记录",
+      "negative": "撤权后旧书签可留受限元数据但不返回正文；阅读位置不产生有效时长",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "MAT14-05",
+      "scenario": "授权读取与AI外发",
+      "authority": "object_references→download_grants / context grant",
+      "transaction": "当前业务引用、对象ready、主体/权限epoch及用途均满足才允许读取；派生提取继承源权限；外发另核recipient/version/purpose/fields；下载短期凭证不得作为模型工具返回。",
+      "event": "撤权同步优先于投影清理",
+      "negative": "撤权后旧缓存/下载链接不继续授权；外部传输同意不能反向授权私密读取",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    },
+    {
+      "id": "MAT14-06",
+      "scenario": "摘录、制卡、删除",
+      "authority": "material_versions / cloze_versions / data_requests",
+      "transaction": "摘录仅受权选区，不泄露物理路径；制卡草稿绑定来源版本，确认后写本人卡片；删除源后清理索引/摘要/派生缓存，保留法律允许最小证据，不伪造不存在原文。",
+      "event": "正式卡片发布与复习事实分离",
+      "negative": "源撤权、版本漂移后拒绝草稿确认或重预览；删除传播未完成不得宣称完成",
+      "state": "proposed-not-frozen",
+      "test_state": "not_run"
+    }
+  ]
+}

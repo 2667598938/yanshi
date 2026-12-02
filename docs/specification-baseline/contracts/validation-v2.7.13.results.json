@@ -1,0 +1,425 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "archive_checks": [
+    {
+      "version": "2.7.8",
+      "files": 22,
+      "zip_sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd"
+    },
+    {
+      "version": "2.7.9",
+      "files": 18,
+      "zip_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e"
+    },
+    {
+      "version": "2.7.10",
+      "files": 11,
+      "zip_sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c"
+    },
+    {
+      "version": "2.7.11",
+      "files": 16,
+      "zip_sha256": "0bb4c7798787caefcd50032ac9e694719ea4079a507f2d212b7d53052616efb5"
+    },
+    {
+      "version": "2.7.12",
+      "files": 21,
+      "zip_sha256": "e22e3853c4c879473a752f520d2b9364f27b812aa397f5da63d91dbdff92584a"
+    }
+  ],
+  "local_schema_checks": [
+    "user.catalog.search:input_schema",
+    "user.catalog.search:result_schema",
+    "user.catalog.compare:input_schema",
+    "user.catalog.compare:result_schema",
+    "user.profile.get:input_schema",
+    "user.profile.get:result_schema",
+    "user.profile.subjects:input_schema",
+    "user.profile.subjects:result_schema",
+    "user.plans.list:input_schema",
+    "user.plans.list:result_schema",
+    "user.tasks.list:input_schema",
+    "user.tasks.list:result_schema",
+    "user.focus.current:input_schema",
+    "user.focus.current:result_schema",
+    "user.focus.history:input_schema",
+    "user.focus.history:result_schema",
+    "user.mistakes.list:input_schema",
+    "user.mistakes.list:result_schema",
+    "user.review.queue:input_schema",
+    "user.review.queue:result_schema",
+    "user.exam.papers:input_schema",
+    "user.exam.papers:result_schema",
+    "user.exam.attempt:input_schema",
+    "user.exam.attempt:result_schema",
+    "user.material.list:input_schema",
+    "user.material.list:result_schema",
+    "user.analytics.query:input_schema",
+    "user.analytics.query:result_schema",
+    "user.analytics.evidence:input_schema",
+    "user.analytics.evidence:result_schema",
+    "user.rooms.list:input_schema",
+    "user.rooms.list:result_schema",
+    "user.room.members:input_schema",
+    "user.room.members:result_schema",
+    "user.wallet.summary:input_schema",
+    "user.wallet.summary:result_schema",
+    "user.order.get:input_schema",
+    "user.order.get:result_schema",
+    "user.preferences.get:input_schema",
+    "user.preferences.get:result_schema",
+    "owner.metrics.query:input_schema",
+    "owner.metrics.query:result_schema",
+    "owner.capabilities.list:input_schema",
+    "owner.capabilities.list:result_schema",
+    "owner.config.list:input_schema",
+    "owner.config.list:result_schema",
+    "owner.jobs.list:input_schema",
+    "owner.jobs.list:result_schema",
+    "user.profile.target.propose:input_schema",
+    "user.profile.target.propose:result_schema",
+    "user.task.create.propose:input_schema",
+    "user.task.create.propose:result_schema",
+    "user.task.edit.propose:input_schema",
+    "user.task.edit.propose:result_schema",
+    "user.task.reschedule.propose:input_schema",
+    "user.task.reschedule.propose:result_schema",
+    "user.task.complete.propose:input_schema",
+    "user.task.complete.propose:result_schema",
+    "user.task.cancel.propose:input_schema",
+    "user.task.cancel.propose:result_schema",
+    "user.mistake.capture.propose:input_schema",
+    "user.mistake.capture.propose:result_schema",
+    "user.exam.prepare.propose:input_schema",
+    "user.exam.prepare.propose:result_schema",
+    "user.material.annotation.propose:input_schema",
+    "user.material.annotation.propose:result_schema",
+    "user.cloze.create.propose:input_schema",
+    "user.cloze.create.propose:result_schema",
+    "user.report.create.propose:input_schema",
+    "user.report.create.propose:result_schema",
+    "user.post.propose:input_schema",
+    "user.post.propose:result_schema",
+    "owner.policy.propose:input_schema",
+    "owner.policy.propose:result_schema",
+    "owner.release.prepare.propose:input_schema",
+    "owner.release.prepare.propose:result_schema",
+    "owner.studio.propose:input_schema",
+    "owner.studio.propose:result_schema",
+    "user.time.now:input_schema",
+    "user.time.now:result_schema",
+    "user.goals.get:input_schema",
+    "user.goals.get:result_schema",
+    "user.calendar.free_slots:input_schema",
+    "user.calendar.free_slots:result_schema",
+    "user.plan.adjust.propose:input_schema",
+    "user.plan.adjust.propose:result_schema",
+    "user.focus.start.propose:input_schema",
+    "user.focus.start.propose:result_schema",
+    "user.focus.pause.propose:input_schema",
+    "user.focus.pause.propose:result_schema",
+    "user.focus.end.propose:input_schema",
+    "user.focus.end.propose:result_schema",
+    "user.review.history:input_schema",
+    "user.review.history:result_schema",
+    "user.mistake.edit.propose:input_schema",
+    "user.mistake.edit.propose:result_schema",
+    "user.review.plan.propose:input_schema",
+    "user.review.plan.propose:result_schema",
+    "user.exam.score.suggest:input_schema",
+    "user.exam.score.suggest:result_schema",
+    "user.exam.redo.plan.propose:input_schema",
+    "user.exam.redo.plan.propose:result_schema",
+    "user.material.read_selection:input_schema",
+    "user.material.read_selection:result_schema",
+    "user.notes.save.propose:input_schema",
+    "user.notes.save.propose:result_schema",
+    "user.cloze.list:input_schema",
+    "user.cloze.list:result_schema",
+    "user.social.my_status:input_schema",
+    "user.social.my_status:result_schema",
+    "user.share.propose:input_schema",
+    "user.share.propose:result_schema",
+    "user.preferences.change.propose:input_schema",
+    "user.preferences.change.propose:result_schema",
+    "owner.provider.health:input_schema",
+    "owner.provider.health:result_schema",
+    "owner.policy.diff:input_schema",
+    "owner.policy.diff:result_schema",
+    "owner.moderation.queue:input_schema",
+    "owner.moderation.queue:result_schema",
+    "owner.campaign.propose:input_schema",
+    "owner.campaign.propose:result_schema",
+    "owner.moderation.propose:input_schema",
+    "owner.moderation.propose:result_schema",
+    "identity.registration.policy:value_schema",
+    "identity.challenge.limits:value_schema",
+    "identity.provider.availability:value_schema",
+    "profile.onboarding.flow:value_schema",
+    "profile.preference.defaults:value_schema",
+    "catalog.release.selection:value_schema",
+    "planning.schedule.policy:value_schema",
+    "planning.template.selection:value_schema",
+    "focus.mode.policy:value_schema",
+    "focus.lease.policy:value_schema",
+    "focus.environment.catalog:value_schema",
+    "focus.environment.mix:value_schema",
+    "review.schedule.policy:value_schema",
+    "exam.mode.policy:value_schema",
+    "material.capacity.policy:value_schema",
+    "analytics.metric.selection:value_schema",
+    "analytics.report.template:value_schema",
+    "ai.provider.policy:value_schema",
+    "ai.route.policy:value_schema",
+    "ai.tool.policy:value_schema",
+    "ai.prompt.policy:value_schema",
+    "ai.runtime.budget:value_schema",
+    "ai.context.policy:value_schema",
+    "social.room.capacity:value_schema",
+    "social.match.policy:value_schema",
+    "social.media.policy:value_schema",
+    "social.presence.policy:value_schema",
+    "incentive.challenge.policy:value_schema",
+    "incentive.reward.policy:value_schema",
+    "habit.template.selection:value_schema",
+    "commerce.tier.offer:value_schema",
+    "commerce.tier.grant:value_schema",
+    "commerce.meter.policy:value_schema",
+    "commerce.payment.channel:value_schema",
+    "commerce.campaign.selection:value_schema",
+    "content.assets.selection:value_schema",
+    "content.editorial.selection:value_schema",
+    "notification.delivery.policy:value_schema",
+    "operations.studio.manifest:value_schema",
+    "operations.home.carousel:value_schema",
+    "operations.rollout.policy:value_schema",
+    "operations.job.retry_policy:value_schema",
+    "operations.audit.retention:value_schema",
+    "attachment.scan.policy:value_schema"
+  ],
+  "fixtures": [
+    {
+      "tool": "owner.moderation.queue",
+      "part": "input_schema",
+      "case": "registered kind",
+      "input": {
+        "kind": "report"
+      },
+      "expected": true,
+      "actual": true
+    },
+    {
+      "tool": "owner.moderation.queue",
+      "part": "input_schema",
+      "case": "model supplied cursor",
+      "input": {
+        "kind": "report",
+        "cursor": "opaque"
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "tool": "owner.moderation.queue",
+      "part": "result_schema",
+      "case": "no cursor",
+      "input": {
+        "items": []
+      },
+      "expected": true,
+      "actual": true
+    },
+    {
+      "tool": "owner.moderation.queue",
+      "part": "result_schema",
+      "case": "legacy cursor leak",
+      "input": {
+        "items": [],
+        "next_cursor": null
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "tool": "user.goals.get",
+      "part": "result_schema",
+      "case": "goal revision",
+      "input": {
+        "goals": [
+          {
+            "goal_ref": "11111111-1111-4111-8111-111111111111",
+            "goal_revision": "9007199254740993",
+            "evidence_state": "unknown"
+          }
+        ]
+      },
+      "expected": true,
+      "actual": true
+    },
+    {
+      "tool": "user.goals.get",
+      "part": "result_schema",
+      "case": "legacy version",
+      "input": {
+        "goals": [
+          {
+            "goal_ref": "11111111-1111-4111-8111-111111111111",
+            "version": "2",
+            "evidence_state": "unknown"
+          }
+        ]
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "tool": "user.goals.get",
+      "part": "result_schema",
+      "case": "numeric revision",
+      "input": {
+        "goals": [
+          {
+            "goal_ref": "11111111-1111-4111-8111-111111111111",
+            "goal_revision": 2,
+            "evidence_state": "unknown"
+          }
+        ]
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "tool": "user.mistake.edit.propose",
+      "part": "input_schema",
+      "case": "empty patch",
+      "input": {
+        "entry_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "selected_fields": {}
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "tool": "user.mistake.edit.propose",
+      "part": "input_schema",
+      "case": "explicit note clear",
+      "input": {
+        "entry_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "selected_fields": {
+          "note": null
+        }
+      },
+      "expected": true,
+      "actual": true
+    },
+    {
+      "tool": "user.mistake.edit.propose",
+      "part": "input_schema",
+      "case": "unknown field",
+      "input": {
+        "entry_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "selected_fields": {
+          "actor_id": "11111111-1111-4111-8111-111111111111"
+        }
+      },
+      "expected": false,
+      "actual": false
+    },
+    {
+      "tool": "user.mistake.edit.propose",
+      "part": "input_schema",
+      "case": "duplicate tags",
+      "input": {
+        "entry_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "1",
+        "selected_fields": {
+          "tag_ids": [
+            "11111111-1111-4111-8111-111111111111",
+            "11111111-1111-4111-8111-111111111111"
+          ]
+        }
+      },
+      "expected": false,
+      "actual": false
+    }
+  ],
+  "semantic_checks": [
+    {
+      "case": "170 distinct source positions",
+      "actual": 170,
+      "expected": 170
+    },
+    {
+      "case": "remote source index fingerprint",
+      "actual": "c04e1c61",
+      "expected": "c04e1c61"
+    },
+    {
+      "case": "68 gap ids and acyclic proposed graph",
+      "actual": 68,
+      "expected": 68
+    },
+    {
+      "case": "28 effect contracts exact indices",
+      "actual": 28,
+      "expected": 28
+    },
+    {
+      "case": "144 relation count",
+      "actual": 144,
+      "expected": 144
+    },
+    {
+      "case": "32 operation gates remain blocked",
+      "actual": 32,
+      "expected": 32
+    },
+    {
+      "case": "stable repeat occurrence survives version change",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "case": "same obligation leaves two of three not fulfilled",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "case": "same obligation all leaves fulfilled",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "case": "source key ignores fact revision",
+      "actual": true,
+      "expected": true
+    }
+  ],
+  "official_meta_checks": [
+    {
+      "file": "openapi-callbacks.remote-evidence.json",
+      "sha256": "d105e39d130a5e06a102e0e752ef6c5ffb7c6b7d5cd130f9dee3627841f3133c",
+      "git_blob_sha": "7fce1fa77c79fe44a22b0d8416d25f804ef96bd5",
+      "errors": []
+    },
+    {
+      "file": "openapi-f3-priority.candidate.json",
+      "sha256": "11f47be95c776fbc5ac905126f675099ae3b8c01be4cac57a9d7ebdbaaa09c1d",
+      "git_blob_sha": "138e233629242e734027929387803d5092846621",
+      "errors": []
+    },
+    {
+      "file": "openapi-f3-priority-v2.7.8.candidate.json",
+      "sha256": "f78bd9043662f7776207a0334cad080d5f0f409c4cf6ee5ac77149838a4db77f",
+      "git_blob_sha": "257f4f3ff639f96ca32341647df904b5b6438496",
+      "errors": []
+    }
+  ],
+  "official_remote_originals": "1/7",
+  "blocked": "Six remote original OAS bytes not transferred; raw URL DNS failure and web cache miss. No reconstruction claimed.",
+  "runtime_tests": "not_run",
+  "remote_write": false
+}

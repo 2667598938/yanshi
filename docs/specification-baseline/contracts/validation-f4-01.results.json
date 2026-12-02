@@ -1,0 +1,22 @@
+{
+  "page_count": 116,
+  "user_pages": 66,
+  "owner_pages": 50,
+  "unique_pages": 116,
+  "unique_routes": 116,
+  "atomic_count": 555,
+  "classes": {
+    "direct-partial-candidate": 340,
+    "domain-gap": 68,
+    "F5": 114,
+    "F4": 33
+  },
+  "explicit_F4_scenarios": 33,
+  "other_family_level": 522,
+  "html_anchor_count": 154,
+  "unresolved_anchors": [],
+  "archive_path_conflicts_resolved_in_proposal_only": true,
+  "remote_write": false,
+  "browser_visual_test": "not_run",
+  "runtime_tests": "not_run"
+}

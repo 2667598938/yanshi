@@ -1,0 +1,134 @@
+{
+  "version": "2.7.12",
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "local-review-only-no-push",
+  "prior_archives": [
+    {
+      "version": "2.7.8",
+      "archive_sha256": "0b0888bca2f7f67e40aeaff42b32b126d2e10a21517338f9c5fca32d08e40dcd",
+      "verified_files": 22
+    },
+    {
+      "version": "2.7.9",
+      "archive_sha256": "6cb62cb3d55c993291e11630e96b06e6bfbf4ea5f40e3350c336d9b56d179c8e",
+      "verified_files": 18
+    },
+    {
+      "version": "2.7.10",
+      "archive_sha256": "b46f1d41853fc4a20dd9fc21c97590b6eeca883c9b1ab400c1617aa686898d9c",
+      "verified_files": 11
+    },
+    {
+      "version": "2.7.11",
+      "archive_sha256": "0bb4c7798787caefcd50032ac9e694719ea4079a507f2d212b7d53052616efb5",
+      "verified_files": 16
+    }
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1617,
+      "sha256": "45bdf146dfab8ad960742d917fb9e64fd0519e07d49ea0b6a4051090bd87a969"
+    },
+    {
+      "path": "contracts/ai-tool-services-v2.7.12.candidate.json",
+      "bytes": 416576,
+      "sha256": "3486c6eeb49e061f32dabbea785660e05c04b9254c41fbf1b71d55cfaaad8c03"
+    },
+    {
+      "path": "contracts/config-entitlement-resolution-v2.7.12.candidate.json",
+      "bytes": 107152,
+      "sha256": "f4f5c530ca61f86bbb6a407f03bebe5e5cb5003b2466aa7b6605e4a6b27b3346"
+    },
+    {
+      "path": "contracts/domain-gap-contracts-v2.7.12.candidate.json",
+      "bytes": 46294,
+      "sha256": "e2f1dff10ff3ef4f4ea81d0bebb328065b407a98429f538c8b8b90290c79bfb5"
+    },
+    {
+      "path": "contracts/event-effect-keys-v2.7.12.candidate.json",
+      "bytes": 421489,
+      "sha256": "c76a902bc8dcc820f6ad79f70380448dc01747de8cf0511e2bfb1d9e8f3ba895"
+    },
+    {
+      "path": "contracts/f2-operation-gates-v2.7.12.candidate.json",
+      "bytes": 127955,
+      "sha256": "7988b347bfb00c203d509eb5da766aa0962a1e8e8b7643d5c9d348440ff563b1"
+    },
+    {
+      "path": "contracts/f4-f5-handoff-v2.7.12.candidate.json",
+      "bytes": 118107,
+      "sha256": "1aa74d55913b0036b82858612c1c5fb56ca33aeba0d7196d5641977366d1f81b"
+    },
+    {
+      "path": "contracts/field-semantic-v2.7.12.candidate.json",
+      "bytes": 74449,
+      "sha256": "c40734081b5424e41236c01bdc7d8fb332ef93bc20b55e095fc4989c00a1818f"
+    },
+    {
+      "path": "contracts/freeze-blockers-v2.7.12.candidate.json",
+      "bytes": 2460,
+      "sha256": "c88195fa0415a1c922a51c88ec207a799be94abe1813044484ec8d8c08cc1a9b"
+    },
+    {
+      "path": "contracts/openapi-callbacks.remote-evidence.json",
+      "bytes": 952,
+      "sha256": "d105e39d130a5e06a102e0e752ef6c5ffb7c6b7d5cd130f9dee3627841f3133c"
+    },
+    {
+      "path": "contracts/same-name-column-audit-v2.7.12.results.json",
+      "bytes": 2352,
+      "sha256": "d1e4dd5608647dc5a90128ebffc787d8ea575e573ddb4777aaf05f327dba49ec"
+    },
+    {
+      "path": "contracts/validation-v2.7.12.results.json",
+      "bytes": 187064,
+      "sha256": "0d7766ebc3e1b2332269719ba7620e4ca3240fdfc31fc21cbd5bb5d47188237e"
+    },
+    {
+      "path": "spec/139-f3-field-resolution-and-name-audit.md",
+      "bytes": 41757,
+      "sha256": "7280ada9bdab08c75212a427bcb1d84c752793758931456ed39a0688461af919"
+    },
+    {
+      "path": "spec/140-f3-domain-gaps-and-stage-handoff.md",
+      "bytes": 35112,
+      "sha256": "63a4586ace4d094d3ba8c130343dafa85d44ad7fbbae277ed0661bfee40a18d3"
+    },
+    {
+      "path": "spec/141-f3-event-effect-key-contract.md",
+      "bytes": 56335,
+      "sha256": "50099277bf4e41efd9f4a9f7fa85b2040d44d4ec09db3abb73c45db9c8d18326"
+    },
+    {
+      "path": "spec/142-f2-model-and-operation-merge-closure.md",
+      "bytes": 9606,
+      "sha256": "d5b042b58b76b61dab65c90b07f6b98bb95f07a4fc5f0dd8f1df65b8e296a069"
+    },
+    {
+      "path": "spec/143-f3-ai-tool-service-and-egress-gates.md",
+      "bytes": 3808,
+      "sha256": "895b2c100068b12e172ba92d591413cdd758c4dca4390a8a3bf2b7c83a5a590a"
+    },
+    {
+      "path": "spec/144-f3-owner-config-and-entitlement-resolution.md",
+      "bytes": 8140,
+      "sha256": "a3bc01911ca383cd48a6da221557225ddc077008f0bd3010d18ecef0a9dec4b1"
+    },
+    {
+      "path": "spec/145-f0-auth-evidence-and-threat-gates.md",
+      "bytes": 2914,
+      "sha256": "d4a233bf5ee24c6183918582b8f420d0df580910a7047fee47fd26a220d292d0"
+    },
+    {
+      "path": "spec/146-f3-standard-validation-and-freeze-audit.md",
+      "bytes": 2946,
+      "sha256": "2a1c25fe6ca5da03cf50934eed123878f5dc8152b15aed2c30e61a06f4ee4caa"
+    },
+    {
+      "path": "spec/147-local-review-decision-and-next.md",
+      "bytes": 1360,
+      "sha256": "59bc411a5574019ba78b89fd242e57c86961f870f7ee49478259aeffb32223ea"
+    }
+  ]
+}
