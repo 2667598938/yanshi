@@ -24,3 +24,7 @@
 [总路线图及四个任务池](management/MASTER-ROADMAP.md) · [项目状态](management/PROJECT-STATUS.md) · [Issues 对照](management/ISSUE-REGISTER.json)。研究与实施并行；历史归档闸门、A 本地例外、B/R1-02 实施禁令不变。
 
 [下一任务领取合同](management/NEXT-TASK.md) 是 C2 任务交接入口；不改变现有授权。历史原件继续补齐，未完成完整核验前保留研究闸门。
+
+## R-HIST 第二轮 Owner 已批准（部分原件归档）
+R-HIST 第二轮：历史49 ZIP中45条已有固定远端SHA-256回读记录（38此前、7本轮）；F4-04原ZIP待远端归档、3条隔离待处置。96独立文件：77同摘要父ZIP成员、2固定远端Git blob匹配、17待处置；并非96条独立远端SHA-256验证。HIST仍open，R-B1/B2/R-02研究阻断。
+[原始报告](review-archives/R-HIST-round2/README.md) · [独立工程审计](review-archives/R-HIST-round2/INDEPENDENT-AUDIT.md) · [7条原始回读证据](review-archives/R-HIST-round2/remote-readback-delta.json) · [豆包交接](review-archives/R-HIST-round2/DOUBAO-CONTINUE.md) · [原候选索引](review-archives/R-HIST-round2/INDEX-UPDATE-CANDIDATE.md) · [原清单摘要](review-archives/R-HIST-round2/SHA256SUMS.txt)。上述6文件原字节Git blob回读一致；disposition.json与原始研究ZIP尚未传输，清单不是完整入库凭证。已批准不等于已完整归档。保留旧报告原文及所有授权闸门。
