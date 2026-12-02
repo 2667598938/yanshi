@@ -1,0 +1,17 @@
+{
+  "name": "yanshi-r100-synthetic-build",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --moduleResolution bundler --module esnext --target es2022 --lib ES2022,DOM src.ts",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "vite": "8.3.5",
+    "typescript": "5.8.3"
+  }
+}

@@ -1,0 +1,57 @@
+name: R1-00 Closeout Synthetic
+on:
+  push:
+    branches: [rebuild/r1-00-foundation]
+    paths:
+      - '.github/workflows/r1-00-closeout.yml'
+      - 'rebuild/r1-00-foundation/closeout/**'
+permissions:
+  contents: read
+concurrency:
+  group: r1-00-synthetic-foundation
+  cancel-in-progress: true
+jobs:
+  closeout:
+    if: github.ref == 'refs/heads/rebuild/r1-00-foundation' && github.repository == '2667598938/yanshi' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: rebuild/r1-00-foundation
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Verify immutable original evidence and source
+        id: source
+        run: |
+          python ci-validation/verify_original.py
+          echo '06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f  evidence/ci-archive/46806643999/original.zip' | sha256sum -c -
+      - name: Hash-locked Python clean installation and tests
+        if: always() && !cancelled() && steps.source.outcome == 'success'
+        run: python closeout/clean.py python
+      - name: Vue Vite TypeScript clean offline build
+        if: always() && !cancelled() && steps.source.outcome == 'success'
+        run: python closeout/clean.py node
+      - name: Actual isolated S3 object lifecycle
+        if: always() && !cancelled() && steps.source.outcome == 'success'
+        run: python closeout/services.py object
+      - name: Actual isolated worker and crash rollback
+        if: always() && !cancelled() && steps.source.outcome == 'success'
+        run: python closeout/services.py worker
+      - name: Upload evidence only
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r1-00-closeout-evidence
+          path: rebuild/r1-00-foundation/closeout-evidence/*
+          retention-days: 3
+          if-no-files-found: error

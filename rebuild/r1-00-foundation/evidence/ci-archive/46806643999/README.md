@@ -1,0 +1,3 @@
+# Original CI evidence
+Run 46806643999, job 143206249746, head 3ebb3da18a54e78281228685420bff315e7b89ed.
+Artifact 15569480370: original ZIP, 2106 bytes; SHA-256 06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f, Git blob f91f1baf075d47fc2bb23c32ffbdefc0caf4edc5. Downloaded from GitHub and locally verified against the API digest. Contains database-preflight.json, pg-probe-ci.results.json, source-integrity.json, vue-probe.results.json. No change to original 33-file package. Vue runtime compiler result is not a Vite application build. See https://github.com/2667598938/yanshi/actions/runs/46806643999 .
