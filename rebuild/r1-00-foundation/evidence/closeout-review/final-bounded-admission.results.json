@@ -1,0 +1,143 @@
+{
+  "tested_head": "dfc9d4ac90f5a092b0c08899e9411e5c790b6eb7",
+  "contract_review_head": "4af2ff5073c600d804ae30a5d8479a9b10d706c8",
+  "main": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "branch": "rebuild/r1-00-foundation",
+  "run": {
+    "id": 46814131987,
+    "job": 143231383136,
+    "conclusion": "success",
+    "steps": [
+      {
+        "name": "Set up job",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+        "conclusion": "success"
+      },
+      {
+        "name": "Verify immutable original evidence and source",
+        "conclusion": "success"
+      },
+      {
+        "name": "Hash-locked Python clean installation and tests",
+        "conclusion": "success"
+      },
+      {
+        "name": "Vue Vite TypeScript clean offline build",
+        "conclusion": "success"
+      },
+      {
+        "name": "Dependency license and notice inventory",
+        "conclusion": "success"
+      },
+      {
+        "name": "Scoped secret scan with positive control",
+        "conclusion": "success"
+      },
+      {
+        "name": "Upload evidence only",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "conclusion": "success"
+      }
+    ],
+    "artifact": {
+      "id": 15572316487,
+      "size": 19742,
+      "sha256": "sha256:1fdb0ebb4d1ba5cd22d409cb45093570f503eac4c6b7b7415294c08c2987fc86",
+      "local_git_blob_sha1": "4e2b2936c9af7e6337cc5d2ab250a48beecee83f",
+      "archive_status": "downloaded and checked; raw ZIP not yet attached to Git tree, available in run and local delivery"
+    }
+  },
+  "actual": {
+    "python_wheels": 19,
+    "python_tests": 21,
+    "npm_lock_entries": 67,
+    "npm_lock_sha256": "58e434514a884aaea6d82d185597065d2b86249144279883e73d233deece2509",
+    "license_entries": 86,
+    "license_unknown": 0,
+    "gitleaks_tracked": 60,
+    "gitleaks_plain": 57,
+    "gitleaks_archive_members": 13,
+    "gitleaks_positive_control": "pass",
+    "gitleaks_findings": 0
+  },
+  "protection": {
+    "branch_protected": false,
+    "required_contexts": [],
+    "main_protected": false,
+    "main_detail": "403 observed earlier in this review",
+    "rulesets_count": 0,
+    "modified": false
+  },
+  "gates": [
+    {
+      "id": "A00-01",
+      "status": "pass",
+      "reason": "real main parent and scope isolation"
+    },
+    {
+      "id": "A00-02",
+      "status": "pass_isolated_scope",
+      "reason": "fixed Python 19-wheel and npm 67-entry byte-identical lock; 86 license records classified; production CVE/legal/image/toolchain review separate"
+    },
+    {
+      "id": "A00-03",
+      "status": "pass_isolated_scope",
+      "reason": "prior actual non-root network/cgroup evidence; Gitleaks scoped 60 tracked files/13 archive members positive control and zero findings; not whole repository/history or runner"
+    },
+    {
+      "id": "A00-04",
+      "status": "pass",
+      "reason": "prior PG/Redis/worker tests unchanged"
+    },
+    {
+      "id": "A00-05",
+      "status": "partial",
+      "reason": "actual CI successful; branch protection false and required contexts empty"
+    },
+    {
+      "id": "A00-06",
+      "status": "pass",
+      "reason": "codegen rejection; B08 open"
+    },
+    {
+      "id": "A00-07",
+      "status": "pass",
+      "reason": "prior synthetic backup restore and logs"
+    },
+    {
+      "id": "A00-08",
+      "status": "blocked",
+      "reason": "A00-05 enforcement not closed; R1-01 additionally needs separate F0 contract admission"
+    }
+  ],
+  "r1_01_implementation_authorized": false,
+  "production_ready": false,
+  "scope": "6 gates passed within isolated scope, 1 partial governance, 1 blocked",
+  "note": "Scan and CI cover tested SHA. Subsequent evidence-only files not included in scan. No production CVE scan."
+}
