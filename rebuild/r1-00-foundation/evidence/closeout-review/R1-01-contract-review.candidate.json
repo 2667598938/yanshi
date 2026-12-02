@@ -1,0 +1,4452 @@
+{
+  "status": "candidate_contract_review_only; no implementation",
+  "source_commit": "dfc9d4ac90f5a092b0c08899e9411e5c790b6eb7",
+  "sources": {
+    "rebuild/r1-00-foundation/evidence/closeout-review/R1-01-preparation.trace.json": "1d2df17e0f8b1914cec161237a874d0645d83509",
+    "docs/specification-baseline/contracts/field-semantic-batch01-v2.7.13.candidate.json": "d0e04644863deb58aee00b55b57d365c177fd0b7",
+    "docs/specification-baseline/contracts/trace/field-audit-core.json": "6898bd290f625aadaa74fdcc37c1d41868967695",
+    "docs/specification-baseline/contracts/trace/field-audit-learning.json": "7143a760a235d2fa536ab13b8e3a6b6bd97c4e16",
+    "docs/specification-baseline/contracts/trace/field-audit-owner.json": "25bdc0ee79558207af2e32d45669ff3d8018a771",
+    "docs/specification-baseline/contracts/trace/field-audit-f3-supplement.json": "f3f806068eb1e3401d09c6fbc71ef4e4835306b7",
+    "docs/specification-baseline/spec/70-f2-identity-profile-catalog.md": "b8a135c13cf6a203a3e0aae660fdf27162514637"
+  },
+  "authority_documents_read_separately": [
+    "spec/14-r0-01-auth.md",
+    "spec/62-f0-auth-evidence-contract.md",
+    "spec/145-f0-auth-evidence-and-threat-gates.md",
+    "spec/149-f0-identity-account-slice.md",
+    "spec/76-f2-transactions-constraints.md"
+  ],
+  "primary_requirements": [
+    {
+      "id": "AUTH-D01-R01",
+      "requirement": "游客无需登录浏览公共目录",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "per_atom_prior_candidates": [
+          "catalog.institutions.list"
+        ],
+        "registered_formal_id_only": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "guest G；目录中已发布院校I、未审核I2；无会话",
+        "action": "浏览公共目录并搜索I及I2",
+        "expected": "已发布公开字段可查，不要求登录；未审核I2不可见，不泄漏私人数据",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "R1-02 public catalog",
+      "operation_review": [
+        {
+          "operation_id": "catalog.institutions.list",
+          "group": "ACCESS",
+          "scope": "R1-02"
+        },
+        {
+          "operation_id": "public.experience.get",
+          "group": "ACCESS",
+          "scope": "R1-08；基础游客壳先行"
+        }
+      ],
+      "test_required": {
+        "fixture": "guest G；目录中已发布院校I、未审核I2；无会话",
+        "action": "浏览公共目录并搜索I及I2",
+        "expected": "已发布公开字段可查，不要求登录；未审核I2不可见，不泄漏私人数据",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D01-R02",
+      "requirement": "游客仅有限体验",
+      "prior_class": "domain-gap",
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "未登录游客G与账户A的私人任务、公共目录",
+        "action": "G新增本地任务，直接请求正式用户写入及Owner命令，再预览导入",
+        "expected": "guest can use local tasks, cannot call user/Owner mutation; imported record not rewarded",
+        "evidence": "服务签名、权限及权威实体/版本、领域回执与数据差异；未登记服务先审合同，不直接发请求。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "catalog.institutions.list",
+          "group": "ACCESS",
+          "scope": "R1-02"
+        },
+        {
+          "operation_id": "public.experience.get",
+          "group": "ACCESS",
+          "scope": "R1-08；基础游客壳先行"
+        }
+      ],
+      "test_required": {
+        "fixture": "未登录游客G与账户A的私人任务、公共目录",
+        "action": "G新增本地任务，直接请求正式用户写入及Owner命令，再预览导入",
+        "expected": "guest can use local tasks, cannot call user/Owner mutation; imported record not rewarded",
+        "evidence": "服务签名、权限及权威实体/版本、领域回执与数据差异；未登记服务先审合同，不直接发请求。"
+      }
+    },
+    {
+      "id": "AUTH-D01-R03",
+      "requirement": "私人云端访问拒绝",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "security",
+        "fixture": "游客G、用户A的私有任务/附件、未登录请求",
+        "action": "以G访问A的列表、详情、下载、同步与Owner入口；再以A访问本人任务作正对照",
+        "expected": "G不得得到正文、存在性泄漏或云端写入；A仅能读取授权对象",
+        "evidence": "鉴权决策、HTTP响应、对象访问记录及DB前后快照"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "catalog.institutions.list",
+          "group": "ACCESS",
+          "scope": "R1-02"
+        },
+        {
+          "operation_id": "public.experience.get",
+          "group": "ACCESS",
+          "scope": "R1-08；基础游客壳先行"
+        }
+      ],
+      "test_required": {
+        "kind": "security",
+        "fixture": "游客G、用户A的私有任务/附件、未登录请求",
+        "action": "以G访问A的列表、详情、下载、同步与Owner入口；再以A访问本人任务作正对照",
+        "expected": "G不得得到正文、存在性泄漏或云端写入；A仅能读取授权对象",
+        "evidence": "鉴权决策、HTTP响应、对象访问记录及DB前后快照"
+      }
+    },
+    {
+      "id": "AUTH-D02-R01",
+      "requirement": "首发允许注册",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "registered_formal_id_only": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "全新标识A，注册策略开放，测试已验证渠道",
+        "action": "发起注册意图，完成真实测试证明及本人协议确认",
+        "expected": "有效新账户可建号、登录；注册策略关闭对照拒绝新建号",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.registration.intent",
+          "group": "S02",
+          "scope": "F0-A02"
+        },
+        {
+          "operation_id": "identity.registration.confirm",
+          "group": "S02",
+          "scope": "F0-A02；礼包后续域"
+        }
+      ],
+      "test_required": {
+        "fixture": "全新标识A，注册策略开放，测试已验证渠道",
+        "action": "发起注册意图，完成真实测试证明及本人协议确认",
+        "expected": "有效新账户可建号、登录；注册策略关闭对照拒绝新建号",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D02-R02",
+      "requirement": "注册准入配置不能绕过身份核验",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "security",
+        "fixture": "注册开关开启、未验证和已验证挑战各一、协议v1",
+        "action": "直接确认未验证注册；重放已消费挑战；再以有效挑战、协议及本人确认提交",
+        "expected": "未验证/过期/复用挑战均不建号；仅合法确认原子创建一个账户及同意记录",
+        "evidence": "挑战/账户/协议表、命令回执、审计"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.registration.intent",
+          "group": "S02",
+          "scope": "F0-A02"
+        },
+        {
+          "operation_id": "identity.registration.confirm",
+          "group": "S02",
+          "scope": "F0-A02；礼包后续域"
+        }
+      ],
+      "test_required": {
+        "kind": "security",
+        "fixture": "注册开关开启、未验证和已验证挑战各一、协议v1",
+        "action": "直接确认未验证注册；重放已消费挑战；再以有效挑战、协议及本人确认提交",
+        "expected": "未验证/过期/复用挑战均不建号；仅合法确认原子创建一个账户及同意记录",
+        "evidence": "挑战/账户/协议表、命令回执、审计"
+      }
+    },
+    {
+      "id": "AUTH-D03-R01",
+      "requirement": "规划渠道分批登记",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.providers.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.providers.list"
+        ],
+        "registered_formal_id_only": [
+          "identity.providers.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "Owner登记渠道C1已测试、C2待验证、C3停用",
+        "action": "分别登记渠道候选、版本及验证记录",
+        "expected": "目录按独立渠道存版本/就绪状态；登记不自动开放",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.providers.list",
+          "group": "S01",
+          "scope": "F0-A02/A04/A07"
+        }
+      ],
+      "test_required": {
+        "fixture": "Owner登记渠道C1已测试、C2待验证、C3停用",
+        "action": "分别登记渠道候选、版本及验证记录",
+        "expected": "目录按独立渠道存版本/就绪状态；登记不自动开放",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D03-R02",
+      "requirement": "仅真实就绪渠道开放",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.providers.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.providers.list"
+        ],
+        "registered_formal_id_only": [
+          "identity.providers.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "Owner登记渠道C1已测试、C2待验证、C3停用",
+        "action": "用真实可用渠道C1与待验C2发起登录",
+        "expected": "仅C1提供真实动作；C2无真实发送",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.providers.list",
+          "group": "S01",
+          "scope": "F0-A02/A04/A07"
+        }
+      ],
+      "test_required": {
+        "fixture": "Owner登记渠道C1已测试、C2待验证、C3停用",
+        "action": "用真实可用渠道C1与待验C2发起登录",
+        "expected": "仅C1提供真实动作；C2无真实发送",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D03-R03",
+      "requirement": "未验证渠道明确关闭",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.providers.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.providers.list"
+        ],
+        "registered_formal_id_only": [
+          "identity.providers.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "Owner登记渠道C1已测试、C2待验证、C3停用",
+        "action": "将C1安全停用后刷新入口及尝试旧深链",
+        "expected": "显示真实关闭原因；服务端拒新挑战/登录",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.providers.list",
+          "group": "S01",
+          "scope": "F0-A02/A04/A07"
+        }
+      ],
+      "test_required": {
+        "fixture": "Owner登记渠道C1已测试、C2待验证、C3停用",
+        "action": "将C1安全停用后刷新入口及尝试旧深链",
+        "expected": "显示真实关闭原因；服务端拒新挑战/登录",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D04-R01",
+      "requirement": "首次验证不自动建号",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.challenge.verify",
+          "identity.registration.intent"
+        ],
+        "registered_formal_id_only": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "全新标识、已验证challenge、注册意图、协议v1/v2",
+        "action": "仅完成身份验证，关闭界面",
+        "expected": "账户数不增加，保留受控注册意图",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.challenge.verify",
+          "group": "S01",
+          "scope": "F0-A02/A08"
+        },
+        {
+          "operation_id": "identity.registration.intent",
+          "group": "S02",
+          "scope": "F0-A02"
+        },
+        {
+          "operation_id": "identity.registration.confirm",
+          "group": "S02",
+          "scope": "F0-A02；礼包后续域"
+        },
+        {
+          "operation_id": "identity.legal.list",
+          "group": "S02",
+          "scope": "F0-A01/A02"
+        }
+      ],
+      "test_required": {
+        "fixture": "全新标识、已验证challenge、注册意图、协议v1/v2",
+        "action": "仅完成身份验证，关闭界面",
+        "expected": "账户数不增加，保留受控注册意图",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D04-R02",
+      "requirement": "本人确认首次注册",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.registration.confirm"
+        ],
+        "registered_formal_id_only": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "全新标识、已验证challenge、注册意图、协议v1/v2",
+        "action": "本人明确选择注册并提交；重放同确认",
+        "expected": "成功一次，返回唯一account和原回执；无本人确认不建号",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.challenge.verify",
+          "group": "S01",
+          "scope": "F0-A02/A08"
+        },
+        {
+          "operation_id": "identity.registration.intent",
+          "group": "S02",
+          "scope": "F0-A02"
+        },
+        {
+          "operation_id": "identity.registration.confirm",
+          "group": "S02",
+          "scope": "F0-A02；礼包后续域"
+        },
+        {
+          "operation_id": "identity.legal.list",
+          "group": "S02",
+          "scope": "F0-A01/A02"
+        }
+      ],
+      "test_required": {
+        "fixture": "全新标识、已验证challenge、注册意图、协议v1/v2",
+        "action": "本人明确选择注册并提交；重放同确认",
+        "expected": "成功一次，返回唯一account和原回执；无本人确认不建号",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D04-R03",
+      "requirement": "同意准确协议版本后原子创建",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.legal.list",
+          "identity.registration.confirm"
+        ],
+        "registered_formal_id_only": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "全新标识、已验证challenge、注册意图、协议v1/v2",
+        "action": "在确认前切换协议版本，再以准确同意快照确认",
+        "expected": "旧协议确认拒绝或重验；有效同意与建号同事务，故障不留半账户",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.challenge.verify",
+          "group": "S01",
+          "scope": "F0-A02/A08"
+        },
+        {
+          "operation_id": "identity.registration.intent",
+          "group": "S02",
+          "scope": "F0-A02"
+        },
+        {
+          "operation_id": "identity.registration.confirm",
+          "group": "S02",
+          "scope": "F0-A02；礼包后续域"
+        },
+        {
+          "operation_id": "identity.legal.list",
+          "group": "S02",
+          "scope": "F0-A01/A02"
+        }
+      ],
+      "test_required": {
+        "fixture": "全新标识、已验证challenge、注册意图、协议v1/v2",
+        "action": "在确认前切换协议版本，再以准确同意快照确认",
+        "expected": "旧协议确认拒绝或重验；有效同意与建号同事务，故障不留半账户",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D05-R01",
+      "requirement": "不强制绑定手机",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "integration",
+        "fixture": "仅有一项已批准且真实就绪的非手机认证方式的A",
+        "action": "注册、登录、普通学习与恢复可用性检查；不填写手机号",
+        "expected": "不要求为基本学习额外绑手机；合法非手机途径可用；无可信恢复途径须明确阻断",
+        "evidence": "用户流程、渠道配置、认证回执"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.binding.add",
+          "group": "S04",
+          "scope": "F0-A04/A05"
+        },
+        {
+          "operation_id": "identity.login",
+          "group": "S03",
+          "scope": "F0-A02/A03"
+        }
+      ],
+      "test_required": {
+        "kind": "integration",
+        "fixture": "仅有一项已批准且真实就绪的非手机认证方式的A",
+        "action": "注册、登录、普通学习与恢复可用性检查；不填写手机号",
+        "expected": "不要求为基本学习额外绑手机；合法非手机途径可用；无可信恢复途径须明确阻断",
+        "evidence": "用户流程、渠道配置、认证回执"
+      }
+    },
+    {
+      "id": "AUTH-D05-R02",
+      "requirement": "无手机仍有合法认证路径",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.login"
+        ],
+        "registered_formal_id_only": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "仅批准的非手机可信渠道A；手机号为空",
+        "action": "使用该渠道注册/登录，检查基本路径",
+        "expected": "合法路径可用且不强迫手机；未核渠道不冒充可用",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.binding.add",
+          "group": "S04",
+          "scope": "F0-A04/A05"
+        },
+        {
+          "operation_id": "identity.login",
+          "group": "S03",
+          "scope": "F0-A02/A03"
+        }
+      ],
+      "test_required": {
+        "fixture": "仅批准的非手机可信渠道A；手机号为空",
+        "action": "使用该渠道注册/登录，检查基本路径",
+        "expected": "合法路径可用且不强迫手机；未核渠道不冒充可用",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D06-R01",
+      "requirement": "可查看多设备会话",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.sessions.list"
+        ],
+        "registered_formal_id_only": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "用户A两会话S1/S2、用户B会话S3；专注F",
+        "action": "A查看会话列表、刷新与筛选",
+        "expected": "仅本人S1/S2及可信设备/状态；不显示凭据明文或B",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.sessions.list",
+          "group": "S06",
+          "scope": "F0-A03"
+        },
+        {
+          "operation_id": "identity.session.revoke",
+          "group": "S06",
+          "scope": "F0-A03/A08"
+        },
+        {
+          "operation_id": "focus.lease.acquire",
+          "group": "ACCESS",
+          "scope": "R1-04"
+        }
+      ],
+      "test_required": {
+        "fixture": "用户A两会话S1/S2、用户B会话S3；专注F",
+        "action": "A查看会话列表、刷新与筛选",
+        "expected": "仅本人S1/S2及可信设备/状态；不显示凭据明文或B",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D06-R02",
+      "requirement": "可撤销会话",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.session.revoke"
+        ],
+        "registered_formal_id_only": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "用户A两会话S1/S2、用户B会话S3；专注F",
+        "action": "A撤销S2并用其旧访问/刷新凭据再请求",
+        "expected": "S2立即失权，S1不受无关影响；重复撤销幂等",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.sessions.list",
+          "group": "S06",
+          "scope": "F0-A03"
+        },
+        {
+          "operation_id": "identity.session.revoke",
+          "group": "S06",
+          "scope": "F0-A03/A08"
+        },
+        {
+          "operation_id": "focus.lease.acquire",
+          "group": "ACCESS",
+          "scope": "R1-04"
+        }
+      ],
+      "test_required": {
+        "fixture": "用户A两会话S1/S2、用户B会话S3；专注F",
+        "action": "A撤销S2并用其旧访问/刷新凭据再请求",
+        "expected": "S2立即失权，S1不受无关影响；重复撤销幂等",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D06-R03",
+      "requirement": "专注保持单主",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "per_atom_prior_candidates": [
+          "focus.lease.acquire"
+        ],
+        "registered_formal_id_only": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "用户A两会话S1/S2、用户B会话S3；专注F",
+        "action": "S1、S2并发申请F主写资格",
+        "expected": "仅一个有效lease，其他镜像或需显式接管",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "R1-04 focus authority",
+      "operation_review": [
+        {
+          "operation_id": "identity.sessions.list",
+          "group": "S06",
+          "scope": "F0-A03"
+        },
+        {
+          "operation_id": "identity.session.revoke",
+          "group": "S06",
+          "scope": "F0-A03/A08"
+        },
+        {
+          "operation_id": "focus.lease.acquire",
+          "group": "ACCESS",
+          "scope": "R1-04"
+        }
+      ],
+      "test_required": {
+        "fixture": "用户A两会话S1/S2、用户B会话S3；专注F",
+        "action": "S1、S2并发申请F主写资格",
+        "expected": "仅一个有效lease，其他镜像或需显式接管",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D08-R01",
+      "requirement": "Owner独立主体",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.owner.login"
+        ],
+        "registered_formal_id_only": [
+          "identity.owner.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "普通账户与独立Owner principal；Owner MFA未通过/通过",
+        "action": "分别以两个audience登录及交叉访问",
+        "expected": "各自主体、会话、权限隔离；同真人不自动继承Owner",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.owner.login",
+          "group": "S03",
+          "scope": "F0-A07"
+        }
+      ],
+      "test_required": {
+        "fixture": "普通账户与独立Owner principal；Owner MFA未通过/通过",
+        "action": "分别以两个audience登录及交叉访问",
+        "expected": "各自主体、会话、权限隔离；同真人不自动继承Owner",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D08-R02",
+      "requirement": "MFA强制",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.owner.login"
+        ],
+        "registered_formal_id_only": [
+          "identity.owner.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "普通账户与独立Owner principal；Owner MFA未通过/通过",
+        "action": "Owner仅第一因子后访问，再完成MFA",
+        "expected": "第一因子不足，合法MFA后按当前授权访问；撤销后失效",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.owner.login",
+          "group": "S03",
+          "scope": "F0-A07"
+        }
+      ],
+      "test_required": {
+        "fixture": "普通账户与独立Owner principal；Owner MFA未通过/通过",
+        "action": "Owner仅第一因子后访问，再完成MFA",
+        "expected": "第一因子不足，合法MFA后按当前授权访问；撤销后失效",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D08-R03",
+      "requirement": "普通凭据不能访问后台",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "security",
+        "fixture": "普通用户凭据、独立Owner凭据、Owner API/WS票据",
+        "action": "用户请求Owner读写及实时入口；篡改role/audience；Owner合法MFA后正对照",
+        "expected": "普通主体无Owner数据/命令权限；服务端拒绝而非仅隐藏菜单",
+        "evidence": "授权矩阵、服务端审计、DB差异"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.owner.login",
+          "group": "S03",
+          "scope": "F0-A07"
+        }
+      ],
+      "test_required": {
+        "kind": "security",
+        "fixture": "普通用户凭据、独立Owner凭据、Owner API/WS票据",
+        "action": "用户请求Owner读写及实时入口；篡改role/audience；Owner合法MFA后正对照",
+        "expected": "普通主体无Owner数据/命令权限；服务端拒绝而非仅隐藏菜单",
+        "evidence": "授权矩阵、服务端审计、DB差异"
+      }
+    },
+    {
+      "id": "AUTH-D09-R01",
+      "requirement": "Owner可受控协助恢复",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "registered_formal_id_only": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "Owner受权客服、账户A可信渠道、恢复工单",
+        "action": "创建协助恢复请求，发送给本人，等待本人完成",
+        "expected": "工单及请求独立追踪，Owner不知新密码；本人成功才记录恢复完成",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.owner.recovery_assist",
+          "group": "S05",
+          "scope": "F0-A06/A07"
+        },
+        {
+          "operation_id": "identity.recovery.complete",
+          "group": "S05",
+          "scope": "F0-A03/A06"
+        }
+      ],
+      "test_required": {
+        "fixture": "Owner受权客服、账户A可信渠道、恢复工单",
+        "action": "创建协助恢复请求，发送给本人，等待本人完成",
+        "expected": "工单及请求独立追踪，Owner不知新密码；本人成功才记录恢复完成",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "AUTH-D09-R02",
+      "requirement": "不得替本人设置密码",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "security",
+        "fixture": "受权客服工单及待恢复账户A",
+        "action": "Owner尝试直接写密码/散列或取得本人凭证；本人用合法一次性证明设密",
+        "expected": "Owner不能知悉或设定密码；本人合法恢复后旧会话失效，工单不等于成功",
+        "evidence": "恢复状态、密码凭据版本、会话撤销、脱敏日志"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.owner.recovery_assist",
+          "group": "S05",
+          "scope": "F0-A06/A07"
+        },
+        {
+          "operation_id": "identity.recovery.complete",
+          "group": "S05",
+          "scope": "F0-A03/A06"
+        }
+      ],
+      "test_required": {
+        "kind": "security",
+        "fixture": "受权客服工单及待恢复账户A",
+        "action": "Owner尝试直接写密码/散列或取得本人凭证；本人用合法一次性证明设密",
+        "expected": "Owner不能知悉或设定密码；本人合法恢复后旧会话失效，工单不等于成功",
+        "evidence": "恢复状态、密码凭据版本、会话撤销、脱敏日志"
+      }
+    },
+    {
+      "id": "HOME-D08-R01",
+      "requirement": "一次性恢复凭证",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.recovery.complete"
+        ],
+        "registered_formal_id_only": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "账户A合法恢复渠道、一次性恢复证明P及Owner工单",
+        "action": "使用P一次后重放；另测过期/错误目的",
+        "expected": "仅首次合法目的可消费；过期或重放拒绝，无重复恢复",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.recovery.complete",
+          "group": "S05",
+          "scope": "F0-A03/A06"
+        },
+        {
+          "operation_id": "identity.owner.recovery_assist",
+          "group": "S05",
+          "scope": "F0-A06/A07"
+        }
+      ],
+      "test_required": {
+        "fixture": "账户A合法恢复渠道、一次性恢复证明P及Owner工单",
+        "action": "使用P一次后重放；另测过期/错误目的",
+        "expected": "仅首次合法目的可消费；过期或重放拒绝，无重复恢复",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "HOME-D08-R02",
+      "requirement": "本人设密",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.recovery.complete"
+        ],
+        "registered_formal_id_only": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "账户A合法恢复渠道、一次性恢复证明P及Owner工单",
+        "action": "本人通过P设置新密码，Owner尝试代设",
+        "expected": "仅本人设密；旧会话撤销，不把Owner工单当本人授权",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review",
+      "operation_review": [
+        {
+          "operation_id": "identity.recovery.complete",
+          "group": "S05",
+          "scope": "F0-A03/A06"
+        },
+        {
+          "operation_id": "identity.owner.recovery_assist",
+          "group": "S05",
+          "scope": "F0-A06/A07"
+        }
+      ],
+      "test_required": {
+        "fixture": "账户A合法恢复渠道、一次性恢复证明P及Owner工单",
+        "action": "本人通过P设置新密码，Owner尝试代设",
+        "expected": "仅本人设密；旧会话撤销，不把Owner工单当本人授权",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      }
+    },
+    {
+      "id": "HOME-D08-R03",
+      "requirement": "无渠道人工核验",
+      "prior_class": "domain-gap",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "无可信渠道的账户与单Owner，无独立复核服务",
+        "action": "尝试人工恢复、代设密码、伪造第二审核",
+        "expected": "阻断高危恢复；Owner不得代设密码或虚构复核",
+        "evidence": "服务签名、权限及权威实体/版本、领域回执与数据差异；未登记服务先审合同，不直接发请求。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "F0-A06 independent review; keep disabled",
+      "operation_review": [
+        {
+          "operation_id": "identity.recovery.complete",
+          "group": "S05",
+          "scope": "F0-A03/A06"
+        },
+        {
+          "operation_id": "identity.owner.recovery_assist",
+          "group": "S05",
+          "scope": "F0-A06/A07"
+        }
+      ],
+      "test_required": {
+        "fixture": "无可信渠道的账户与单Owner，无独立复核服务",
+        "action": "尝试人工恢复、代设密码、伪造第二审核",
+        "expected": "阻断高危恢复；Owner不得代设密码或虚构复核",
+        "evidence": "服务签名、权限及权威实体/版本、领域回执与数据差异；未登记服务先审合同，不直接发请求。"
+      }
+    }
+  ],
+  "operation_contracts": [
+    {
+      "operation_id": "public.experience.get",
+      "source_volume": "core",
+      "method": "get",
+      "path": "/experience/manifest",
+      "contract": "ACCESS",
+      "actor_and_proof": "public",
+      "guard_and_transaction": "只读已激活公开manifest；不得暴露私人数据",
+      "failure": "未知配置安全回退",
+      "acceptance": "游客跨主体拒绝；待发布配置不可见",
+      "dependencies": "R1-08；基础游客壳先行",
+      "source_tables": [
+        "studio_manifests",
+        "active_release_pointers",
+        "page_registry"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "response",
+            "/version",
+            "string",
+            "",
+            "ambiguous_name_type",
+            "studio_manifests.version,page_registry.version"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/components/*/component_key",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/components/*/version",
+            "string",
+            "",
+            "ambiguous_name_type",
+            "studio_manifests.version,page_registry.version"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/components/*/slot_key",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/components/*/props/schema_key",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/components/*/props/schema_version",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/components/*/props/value",
+            "const/registered",
+            "",
+            "blocked",
+            "注册Schema占位；未闭合拒写"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "catalog.institutions.list",
+      "source_volume": "core",
+      "method": "get",
+      "path": "/catalog/institutions",
+      "contract": "ACCESS",
+      "actor_and_proof": "public",
+      "guard_and_transaction": "只读已审核公开目录及正确release",
+      "failure": "未核目录不伪造",
+      "acceptance": "已审核/未审核/撤权对照",
+      "dependencies": "R1-02",
+      "source_tables": [
+        "institutions",
+        "catalog_releases"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "query",
+            "/q",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "query",
+            "/year",
+            "integer",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "query",
+            "/cursor",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/id",
+            "string",
+            "uuid",
+            "ambiguous_name_type",
+            "institutions.id,catalog_releases.id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/canonical_name",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "institutions.canonical_name"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/kind",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "institutions.kind"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/status",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "institutions.status"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/next_cursor",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/release_id",
+            "string",
+            "uuid",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.providers.list",
+      "source_volume": "core",
+      "method": "get",
+      "path": "/auth/providers",
+      "contract": "S01",
+      "actor_and_proof": "public",
+      "guard_and_transaction": "13候选渠道；版本审核、真实就绪、激活及健康独立",
+      "failure": "不泄漏密钥、未知不开启",
+      "acceptance": "停用/未知/已验渠道",
+      "dependencies": "F0-A02/A04/A07",
+      "source_tables": [
+        "auth_providers",
+        "auth_provider_versions"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "response",
+            "/items/*/provider_key",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "auth_providers.provider_key"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.providers.list",
+            "position": "response",
+            "pointer": "/items/*/provider_key",
+            "original_column": "auth_providers.provider_key",
+            "authority_candidate": "auth_providers.provider_key",
+            "disposition": "retained-candidate",
+            "aggregate": "auth_providers/auth_provider_versions",
+            "guard": "只返回当前受众可用供应商及真实就绪证据，未验渠道不可用，禁止密钥及内部端点。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_providers.provider_key",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/readiness",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "auth_provider_versions.readiness"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.providers.list",
+            "position": "response",
+            "pointer": "/items/*/readiness",
+            "original_column": "auth_provider_versions.readiness",
+            "authority_candidate": "auth_provider_versions.readiness",
+            "disposition": "retained-candidate",
+            "aggregate": "auth_providers/auth_provider_versions",
+            "guard": "只返回当前受众可用供应商及真实就绪证据，未验渠道不可用，禁止密钥及内部端点。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM；按该聚合专属状态机和当前条件解析，不接受任意状态字符串",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_provider_versions.readiness",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.challenge.issue",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/auth/challenges",
+      "contract": "S01",
+      "actor_and_proof": "public",
+      "guard_and_transaction": "purpose/channel/target规范化与限流；先持久投递意图，锁外发送",
+      "failure": "issued非delivered；unknown核对；不回放秘密",
+      "acceptance": "重复键、不同载荷、超限、未知投递",
+      "dependencies": "F0-A02",
+      "source_tables": [
+        "verification_challenges",
+        "verification_deliveries"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/purpose",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "verification_challenges.purpose"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.challenge.issue",
+            "position": "request",
+            "pointer": "/purpose",
+            "original_column": "verification_challenges.purpose",
+            "authority_candidate": "verification_challenges.purpose",
+            "disposition": "retained-candidate",
+            "aggregate": "verification_challenges",
+            "guard": "用途注册及限流、渠道归一化、摘要保存、真实发送；challenge建成不等于送达，失效策略未核。",
+            "transformation": "按登记命令校验；不直接写原始列",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "verification_challenges.purpose",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/channel",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "verification_challenges.channel_key",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/target",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/challenge_id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "verification_deliveries.challenge_id"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.challenge.issue",
+            "position": "response",
+            "pointer": "/challenge_id",
+            "original_column": "verification_deliveries.challenge_id",
+            "authority_candidate": "verification_challenges.id",
+            "disposition": "root-corrected",
+            "aggregate": "verification_challenges",
+            "guard": "用途注册及限流、渠道归一化、摘要保存、真实发送；challenge建成不等于送达，失效策略未核。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM",
+            "field_specific": "发送记录是子行；没有发送行也不能伪造挑战不存在。",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "verification_challenges.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/state",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/expires_at",
+            "string",
+            "date-time",
+            "single_name_type_candidate",
+            "verification_challenges.expires_at"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.challenge.issue",
+            "position": "response",
+            "pointer": "/expires_at",
+            "original_column": "verification_challenges.expires_at",
+            "authority_candidate": "verification_challenges.expires_at",
+            "disposition": "retained-candidate",
+            "aggregate": "verification_challenges",
+            "guard": "用途注册及限流、渠道归一化、摘要保存、真实发送；challenge建成不等于送达，失效策略未核。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM；UTC瞬时，未知保留null；服务端事实不接受客户端覆盖",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "verification_challenges.expires_at",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.challenge.verify",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/auth/challenges/{challenge_id}/verify",
+      "contract": "S01",
+      "actor_and_proof": "public proof",
+      "guard_and_transaction": "challenge用途/目标/可信时间/尝试预算；CAS尝试和状态",
+      "failure": "verified非consumed；过期重放拒绝",
+      "acceptance": "并发尝试、过期边界、用途错误",
+      "dependencies": "F0-A02/A08",
+      "source_tables": [
+        "verification_challenges"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "path",
+            "/challenge_id",
+            "string",
+            "uuid",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "verification_challenges.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/proof",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/verification_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/expires_at",
+            "string",
+            "date-time",
+            "single_name_type_candidate",
+            "verification_challenges.expires_at"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.challenge.verify",
+            "position": "response",
+            "pointer": "/expires_at",
+            "original_column": "verification_challenges.expires_at",
+            "authority_candidate": "candidate purpose-ticket.expires_at",
+            "disposition": "blocked",
+            "aggregate": "verification_challenges",
+            "guard": "核验后只返回本用途证明的有效期；挑战期限不得被冒充为票据期限，消费与核验区分。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM；UTC瞬时，未知保留null；服务端事实不接受客户端覆盖",
+            "field_specific": "当前挑战expires_at并非91号用途票据expires_at；必须独立持久化及确认响应语义。",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "candidate purpose-ticket.expires_at",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.registration.intent",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/auth/registration-intents",
+      "contract": "S02",
+      "actor_and_proof": "public proof",
+      "guard_and_transaction": "注册用途、唯一challenge；锁challenge/intent",
+      "failure": "不暗建号，不重复签发秘密",
+      "acceptance": "两连接同challenge只一intent",
+      "dependencies": "F0-A02",
+      "source_tables": [
+        "registration_intents",
+        "verification_challenges"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "request",
+            "/verification_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/intent_id",
+            "string",
+            "uuid",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "registration_intents.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/state",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/expires_at",
+            "string",
+            "date-time",
+            "ambiguous_name_type",
+            "registration_intents.expires_at,verification_challenges.expires_at"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "registration_intents.expires_at",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/intent_ticket",
+            "string",
+            "",
+            "blocked",
+            "91用途凭证候选：随机秘密只回一次，持久摘要、期限及消费待核"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.registration.confirm",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/auth/registration-intents/{intent_id}/confirm",
+      "contract": "S02",
+      "actor_and_proof": "public proof",
+      "guard_and_transaction": "本人同意当前协议、准入、唯一标识；TX01主体/同意/回执/Outbox原子提交",
+      "failure": "不重复建号礼包或回放token",
+      "acceptance": "旧同意、跨意图身份竞态、中途回滚",
+      "dependencies": "F0-A02；礼包后续域",
+      "source_tables": [
+        "registration_intents",
+        "principals",
+        "accounts",
+        "auth_identities",
+        "legal_acceptances",
+        "admission_redemptions"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "path",
+            "/intent_id",
+            "string",
+            "uuid",
+            "ambiguous_name_type",
+            "legal_acceptances.intent_id,admission_redemptions.intent_id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "registration_intents.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/intent_ticket",
+            "string",
+            "",
+            "blocked",
+            "91用途凭证候选：绑定已验证身份/intent及purpose，一次消费"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/accepted_document_ids/*",
+            "string",
+            "uuid",
+            "reviewed",
+            "legal_documents.id → legal_acceptances.document_id；精确版本且本人同意"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "retain_source_reviewed",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/invite_code",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/account_id",
+            "string",
+            "uuid",
+            "ambiguous_name_type",
+            "registration_intents.account_id,admission_redemptions.account_id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "accounts.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/login_required",
+            "boolean",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.login",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/auth/login",
+      "contract": "S03",
+      "actor_and_proof": "public proof",
+      "guard_and_transaction": "两种登录载荷互斥；真实身份与账号有效；principal/credential/session锁；audience服务端绑定",
+      "failure": "防枚举、不暗注册；传输未核",
+      "acceptance": "错误秘密/禁用/混合分支/未注册",
+      "dependencies": "F0-A02/A03",
+      "source_tables": [
+        "auth_sessions",
+        "auth_credentials",
+        "refresh_credentials"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "request",
+            "<variant1>",
+            "const/registered",
+            "",
+            "blocked",
+            "注册Schema占位；未闭合拒写"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "<variant2>",
+            "const/registered",
+            "",
+            "blocked",
+            "注册Schema占位；未闭合拒写"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/session_id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "refresh_credentials.session_id"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.login",
+            "position": "response",
+            "pointer": "/session_id",
+            "original_column": "refresh_credentials.session_id",
+            "authority_candidate": "auth_sessions.id",
+            "disposition": "root-corrected",
+            "aggregate": "auth_sessions",
+            "guard": "已核验证明与audience、device、principal绑定；不自动注册；刷新传输F0阻断。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM",
+            "field_specific": "不能用刷新凭据外键作为会话权威。",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_sessions.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/access_token",
+            "string",
+            "",
+            "blocked",
+            "认证签发；auth_sessions及credential lineage；F0/refresh传输未核，不回放秘密"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/expires_at",
+            "string",
+            "date-time",
+            "ambiguous_name_type",
+            "auth_sessions.expires_at,refresh_credentials.expires_at"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.session.refresh",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/auth/refresh",
+      "contract": "S03",
+      "actor_and_proof": "refresh proof",
+      "guard_and_transaction": "token摘要/family/session/principal/epoch；同一权威守卫",
+      "failure": "不新建session；重放策略待核",
+      "acceptance": "双连接刷新/撤销并发、旧epoch",
+      "dependencies": "F0-A03",
+      "source_tables": [
+        "refresh_credentials",
+        "auth_sessions"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "request",
+            "/refresh_token",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/session_id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "refresh_credentials.session_id"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.session.refresh",
+            "position": "response",
+            "pointer": "/session_id",
+            "original_column": "refresh_credentials.session_id",
+            "authority_candidate": "auth_sessions.id",
+            "disposition": "root-corrected",
+            "aggregate": "auth_sessions",
+            "guard": "锁真实会话及凭据族，校验epoch与撤销；旧凭据重放不签新会话，具体策略F0。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM",
+            "field_specific": "凭据轮换不重建session。",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_sessions.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/access_token",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/expires_at",
+            "string",
+            "date-time",
+            "ambiguous_name_type",
+            "refresh_credentials.expires_at,auth_sessions.expires_at"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.recovery.initiate",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/auth/recovery",
+      "contract": "S05",
+      "actor_and_proof": "public proof",
+      "guard_and_transaction": "防枚举、请求/grant/投递独立；先持久意图后发送",
+      "failure": "无可信渠道独审关闭；unknown核对",
+      "acceptance": "不存在/无渠道/重放/未知投递",
+      "dependencies": "F0-A06",
+      "source_tables": [
+        "recovery_requests",
+        "recovery_grants",
+        "verification_deliveries"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/channel",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/target",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/request_id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "recovery_grants.request_id"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.recovery.initiate",
+            "position": "response",
+            "pointer": "/request_id",
+            "original_column": "recovery_grants.request_id",
+            "authority_candidate": "recovery_requests.id",
+            "disposition": "root-corrected",
+            "aggregate": "recovery_requests",
+            "guard": "真实主体仅本人可信方式证明；公开响应防枚举；无可信渠道保持关闭。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM",
+            "field_specific": "恢复请求可在发放grant之前存在。",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "recovery_requests.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/state",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.recovery.complete",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/auth/recovery/{request_id}/complete",
+      "contract": "S05",
+      "actor_and_proof": "recovery proof",
+      "guard_and_transaction": "一次性用途grant、本人设密；principal/credential/session/recovery守卫及核销+epoch+回执原子提交",
+      "failure": "过期撤销重放拒绝；撤旧会话不日志",
+      "acceptance": "同grant竞态、恢复/refresh并发、故障",
+      "dependencies": "F0-A03/A06",
+      "source_tables": [
+        "recovery_requests",
+        "recovery_grants",
+        "auth_credentials",
+        "auth_sessions"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "path",
+            "/request_id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "recovery_grants.request_id"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.recovery.complete",
+            "position": "path",
+            "pointer": "/request_id",
+            "original_column": "recovery_grants.request_id",
+            "authority_candidate": "recovery_requests.id",
+            "disposition": "root-corrected",
+            "aggregate": "recovery_requests",
+            "guard": "锁真实请求与一次性证明，重验主体、用途和当前安全策略；设密及撤权原子完成。",
+            "transformation": "定位候选根后核验归属；不是授权凭证",
+            "field_specific": "锁请求根及对应grant，禁止用grant外键代替授权。",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "recovery_requests.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/recovery_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/new_credential",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/completed",
+            "boolean",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/login_required",
+            "boolean",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.sessions.list",
+      "source_volume": "core",
+      "method": "get",
+      "path": "/me/sessions",
+      "contract": "S06",
+      "actor_and_proof": "UserBearer",
+      "guard_and_transaction": "本人当前权限下的会话根投影",
+      "failure": "不泄漏token及他人会话",
+      "acceptance": "跨账户/撤权/Owner凭据",
+      "dependencies": "F0-A03",
+      "source_tables": [
+        "auth_sessions",
+        "devices"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "response",
+            "/items/*/id",
+            "string",
+            "uuid",
+            "ambiguous_name_type",
+            "auth_sessions.id,devices.id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_sessions.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/authenticated_at",
+            "string",
+            "date-time",
+            "single_name_type_candidate",
+            "auth_sessions.authenticated_at"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.sessions.list",
+            "position": "response",
+            "pointer": "/items/*/authenticated_at",
+            "original_column": "auth_sessions.authenticated_at",
+            "authority_candidate": "auth_sessions.authenticated_at",
+            "disposition": "retained-candidate",
+            "aggregate": "auth_sessions",
+            "guard": "仅本人当前audience；状态从撤销/过期权威派生，不因清理任务滞后显示有效。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM；UTC瞬时，未知保留null；服务端事实不接受客户端覆盖",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_sessions.authenticated_at",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/expires_at",
+            "string",
+            "date-time",
+            "single_name_type_candidate",
+            "auth_sessions.expires_at"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.sessions.list",
+            "position": "response",
+            "pointer": "/items/*/expires_at",
+            "original_column": "auth_sessions.expires_at",
+            "authority_candidate": "auth_sessions.expires_at",
+            "disposition": "retained-candidate",
+            "aggregate": "auth_sessions",
+            "guard": "仅本人当前audience；状态从撤销/过期权威派生，不因清理任务滞后显示有效。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM；UTC瞬时，未知保留null；服务端事实不接受客户端覆盖",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_sessions.expires_at",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/status",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "auth_sessions.status"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.sessions.list",
+            "position": "response",
+            "pointer": "/items/*/status",
+            "original_column": "auth_sessions.status",
+            "authority_candidate": "auth_sessions.status",
+            "disposition": "retained-candidate",
+            "aggregate": "auth_sessions",
+            "guard": "仅本人当前audience；状态从撤销/过期权威派生，不因清理任务滞后显示有效。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM；按该聚合专属状态机和当前条件解析，不接受任意状态字符串",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_sessions.status",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.session.revoke",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/me/sessions/{session_id}/revoke",
+      "contract": "S06",
+      "actor_and_proof": "UserBearer",
+      "guard_and_transaction": "本人session、CAS、幂等；principal/session/family/epoch/回执同提交",
+      "failure": "先撤权后通知；scope-specific epoch待核",
+      "acceptance": "撤销/刷新与写并发，旧流拒绝",
+      "dependencies": "F0-A03/A08",
+      "source_tables": [
+        "auth_sessions",
+        "principals",
+        "refresh_credentials"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "path",
+            "/session_id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "refresh_credentials.session_id"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.session.revoke",
+            "position": "path",
+            "pointer": "/session_id",
+            "original_column": "refresh_credentials.session_id",
+            "authority_candidate": "auth_sessions.id",
+            "disposition": "root-corrected",
+            "aggregate": "auth_sessions",
+            "guard": "会话ID是权威根；本人权限、当前epoch；撤销同步生效，不能依赖异步推送。",
+            "transformation": "定位候选根后核验归属；不是授权凭证",
+            "field_specific": "按会话根鉴权和撤销。",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_sessions.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/expected_revision",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_sessions.revision",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/receipt_id",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/result_state",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/new_revision",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/event_ids/*",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/revoked",
+            "boolean",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.bindings.list",
+      "source_volume": "core",
+      "method": "get",
+      "path": "/me/identities",
+      "contract": "S04",
+      "actor_and_proof": "UserBearer",
+      "guard_and_transaction": "本人身份根脱敏投影",
+      "failure": "不返回proof及他人标识",
+      "acceptance": "跨主体、脱敏",
+      "dependencies": "F0-A05",
+      "source_tables": [
+        "auth_identities",
+        "auth_credentials"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "response",
+            "/items/*/id",
+            "string",
+            "uuid",
+            "ambiguous_name_type",
+            "auth_identities.id,auth_credentials.id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_identities.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/provider_key",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "auth_identities.provider_key"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.bindings.list",
+            "position": "response",
+            "pointer": "/items/*/provider_key",
+            "original_column": "auth_identities.provider_key",
+            "authority_candidate": "auth_identities.provider_key",
+            "disposition": "retained-candidate",
+            "aggregate": "auth_identities",
+            "guard": "仅本人、最小渠道描述，禁止泄露subject_digest/cipher或验证凭据。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_identities.provider_key",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/masked_identifier",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/status",
+            "string",
+            "",
+            "ambiguous_name_type",
+            "auth_identities.status,auth_credentials.status"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_identities.status",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.binding.add",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/me/identities",
+      "contract": "S04",
+      "actor_and_proof": "UserBearer",
+      "guard_and_transaction": "保留可信方式step-up及新证明；标识守卫与principal有效集合",
+      "failure": "冲突不迁移、不重复赠额",
+      "acceptance": "跨账号同标识竞态",
+      "dependencies": "F0-A04/A05",
+      "source_tables": [
+        "auth_identities",
+        "auth_credentials",
+        "verification_challenges"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/verification_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/step_up_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/receipt_id",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/result_state",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/new_revision",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/event_ids/*",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/identity_id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "auth_credentials.identity_id"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.binding.add",
+            "position": "response",
+            "pointer": "/data/identity_id",
+            "original_column": "auth_credentials.identity_id",
+            "authority_candidate": "auth_identities.id",
+            "disposition": "root-corrected",
+            "aggregate": "auth_identities",
+            "guard": "双证明及当前可信方式重验；唯一provider namespace subject，不按相同邮箱自动合并；高风险F0。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM",
+            "field_specific": "第三方身份未必有本地密码凭据。",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "auth_identities.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/state",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.binding.replace",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/me/identities/{identity_id}/replace",
+      "contract": "S04",
+      "actor_and_proof": "UserBearer",
+      "guard_and_transaction": "归属、保留可信与新证明、CAS；双标识稳定顺序与principal/identity/credential/session锁",
+      "failure": "原子替换、失败保留旧方式",
+      "acceptance": "抢占/旧revision/中途故障",
+      "dependencies": "F0-A05",
+      "source_tables": [
+        "auth_identities",
+        "auth_credentials",
+        "auth_sessions"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "path",
+            "/identity_id",
+            "string",
+            "uuid",
+            "ambiguous_name_type",
+            "auth_credentials.identity_id,auth_sessions.identity_id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_identities.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/expected_revision",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_identities.revision",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/verification_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/step_up_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/receipt_id",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/result_state",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/new_revision",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/event_ids/*",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/identity_id",
+            "string",
+            "uuid",
+            "ambiguous_name_type",
+            "auth_credentials.identity_id,auth_sessions.identity_id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_identities.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/state",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.binding.unlink",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/me/identities/{identity_id}/unlink",
+      "contract": "S04",
+      "actor_and_proof": "UserBearer",
+      "guard_and_transaction": "可信step-up；同标识及principal有效方式集合锁",
+      "failure": "最后方式不可解绑；历史释放关闭",
+      "acceptance": "两连接各删一种，余量>=1",
+      "dependencies": "F0-A05",
+      "source_tables": [
+        "auth_identities",
+        "auth_credentials",
+        "auth_sessions"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "path",
+            "/identity_id",
+            "string",
+            "uuid",
+            "ambiguous_name_type",
+            "auth_credentials.identity_id,auth_sessions.identity_id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_identities.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/expected_revision",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_identities.revision",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/step_up_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/receipt_id",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/result_state",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/new_revision",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/event_ids/*",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/state",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.deletion.request",
+      "source_volume": "core",
+      "method": "post",
+      "path": "/me/account-deletion",
+      "contract": "S07",
+      "actor_and_proof": "UserBearer",
+      "guard_and_transaction": "本人step-up及确认hash；L16 principal_permission→data_request_tombstone→receipt/outbox→stream_head",
+      "failure": "先限制访问；逐域回执；requested非completed",
+      "acceptance": "旧session/缓存/恢复墓碑/逐域回执",
+      "dependencies": "F0-A09；R1-07",
+      "source_tables": [
+        "accounts",
+        "principals",
+        "data_requests",
+        "deletion_tombstones"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/step_up_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/confirmation_hash",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/receipt_id",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/result_state",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/new_revision",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/event_ids/*",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/request_id",
+            "string",
+            "uuid",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/state",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "data_requests.state"
+          ],
+          "prior_resolution": {
+            "operation_id": "identity.deletion.request",
+            "position": "response",
+            "pointer": "/data/state",
+            "original_column": "data_requests.state",
+            "authority_candidate": "data_requests.state",
+            "disposition": "retained-candidate",
+            "aggregate": "data_requests",
+            "guard": "本人step-up、scope和撤权；请求状态非完成；法定留存与删除分离，未核策略不得启用。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM；按该聚合专属状态机和当前条件解析，不接受任意状态字符串",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "data_requests.state",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.owner.login",
+      "source_volume": "owner",
+      "method": "post",
+      "path": "/owner/auth/login",
+      "contract": "S03",
+      "actor_and_proof": "Owner proof",
+      "guard_and_transaction": "独立principal/audience和真实MFA；owner credential/session守卫",
+      "failure": "普通凭据及缺MFA拒绝",
+      "acceptance": "普通主体、过期MFA、合法对照",
+      "dependencies": "F0-A07",
+      "source_tables": [
+        "owner_accounts",
+        "principals",
+        "auth_credentials",
+        "auth_sessions"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "request",
+            "/identifier",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/proof",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/mfa_proof",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/session_id",
+            "string",
+            "uuid",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "auth_sessions.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/access_token",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/expires_at",
+            "string",
+            "date-time",
+            "single_name_type_candidate",
+            "auth_sessions.expires_at"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.owner.recovery_assist",
+      "source_volume": "owner",
+      "method": "post",
+      "path": "/owner/recovery-requests/{request_id}/assist",
+      "contract": "S05",
+      "actor_and_proof": "OwnerBearer+step-up",
+      "guard_and_transaction": "最小权限、原因、真实独审资格及request CAS",
+      "failure": "不代设密；工单非恢复；高风险关闭",
+      "acceptance": "代设密/跨对象/无独审/旧revision",
+      "dependencies": "F0-A06/A07",
+      "source_tables": [
+        "recovery_requests",
+        "recovery_reviews",
+        "work_items"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "path",
+            "/request_id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "recovery_reviews.request_id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "recovery_requests.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/expected_revision",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "recovery_requests.revision",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/reason",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "recovery_reviews.reason"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/step_up_ticket",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "secret_or_proof_contract_unfrozen",
+          "note": "Sensitive proof transport/expiry/one-use separately approved; no raw storage/log or replay.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/receipt_id",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/result_state",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/new_revision",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/event_ids/*",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/state",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "work_items.state"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "focus.lease.acquire",
+      "source_volume": "learning",
+      "method": "post",
+      "path": "/focus/sessions/{session_id}/lease",
+      "contract": "ACCESS",
+      "actor_and_proof": "UserBearer",
+      "guard_and_transaction": "本人设备归属、当前权限和focus守卫；单主写",
+      "failure": "旧fence拒绝",
+      "acceptance": "双设备并发接管，旧设备拒绝",
+      "dependencies": "R1-04",
+      "source_tables": [
+        "focus_epochs",
+        "focus_leases",
+        "focus_sessions"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "path",
+            "/session_id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "focus_leases.session_id"
+          ],
+          "prior_resolution": {
+            "operation_id": "focus.lease.acquire",
+            "position": "path",
+            "pointer": "/session_id",
+            "original_column": "focus_leases.session_id",
+            "authority_candidate": "focus_sessions.id",
+            "disposition": "root-corrected",
+            "aggregate": "focus_sessions/focus_leases",
+            "guard": "锁账号epoch、租约、会话；设备和当前session匹配；接管明确确认；expires_at来自新租约。",
+            "transformation": "定位候选根后核验归属；不是授权凭证",
+            "field_specific": "首次获取租约时还没有lease。",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "focus_sessions.id",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "header",
+            "/Idempotency-Key",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/device_id",
+            "string",
+            "uuid",
+            "reviewed",
+            "devices.id；真实session设备及principal校验"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "retain_source_reviewed",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/expected_revision",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "request",
+            "/takeover_confirmation",
+            "string",
+            "",
+            "unresolved_semantic",
+            "待定位权威列、投影、派生或协议；不猜"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/receipt_id",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/result_state",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/new_revision",
+            "string",
+            "",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/receipt/event_ids/*",
+            "string",
+            "uuid",
+            "protocol",
+            "command_receipts/domain_outbox安全回执"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/fence",
+            "string",
+            "",
+            "reviewed",
+            "focus_epochs.last_fence → focus_leases.fence；单调、事务锁，不用Redis可丢计数"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "retain_source_reviewed",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/expires_at",
+            "string",
+            "date-time",
+            "single_name_type_candidate",
+            "focus_leases.expires_at"
+          ],
+          "prior_resolution": {
+            "operation_id": "focus.lease.acquire",
+            "position": "response",
+            "pointer": "/data/expires_at",
+            "original_column": "focus_leases.expires_at",
+            "authority_candidate": "focus_leases.expires_at",
+            "disposition": "retained-candidate",
+            "aggregate": "focus_sessions/focus_leases",
+            "guard": "锁账号epoch、租约、会话；设备和当前session匹配；接管明确确认；expires_at来自新租约。",
+            "transformation": "按当前授权从指定聚合投影；不直接序列化ORM；UTC瞬时，未知保留null；服务端事实不接受客户端覆盖",
+            "field_specific": "",
+            "status": "proposed-not-frozen",
+            "test_state": "not_run"
+          },
+          "authority_candidate": "focus_leases.expires_at",
+          "review": "retain_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/data/server_now",
+            "string",
+            "date-time",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    },
+    {
+      "operation_id": "identity.legal.list",
+      "source_volume": "f3-supplement",
+      "method": "get",
+      "path": "/auth/legal-documents",
+      "contract": "S02",
+      "actor_and_proof": "public",
+      "guard_and_transaction": "当前适用协议版本及内容证据",
+      "failure": "未知版本不可确认",
+      "acceptance": "确认前版本更新拒绝旧同意",
+      "dependencies": "F0-A01/A02",
+      "source_tables": [
+        "legal_documents"
+      ],
+      "fields": [
+        {
+          "source_row": [
+            "query",
+            "/cursor",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "query",
+            "/limit",
+            "integer",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/id",
+            "string",
+            "uuid",
+            "single_name_type_candidate",
+            "legal_documents.id"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": "legal_documents.id",
+          "review": "candidate_column_checked_in_spec70",
+          "note": "Candidate authority only; object guard and version semantics required.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/document_key",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "legal_documents.document_key"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/version",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "legal_documents.version"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/content_ref",
+            "string",
+            "",
+            "single_name_type_candidate",
+            "legal_documents.content_ref"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/items/*/published_at",
+            "string",
+            "date-time",
+            "single_name_type_candidate",
+            "legal_documents.published_at"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "unresolved_or_prior_candidate",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        },
+        {
+          "source_row": [
+            "response",
+            "/next_cursor",
+            "string",
+            "",
+            "protocol",
+            "79–86协议，非授权凭证"
+          ],
+          "prior_resolution": null,
+          "authority_candidate": null,
+          "review": "protocol_not_authority",
+          "note": "Existing source unchanged.",
+          "verification": "not_run",
+          "enabled": false
+        }
+      ],
+      "status": "proposed_not_frozen",
+      "production_acceptance": "not_run"
+    }
+  ],
+  "adjacent_operations": [
+    {
+      "id": "identity.owner.admission.list",
+      "path": "/owner/auth/admission-grants",
+      "volume": "f3-supplement",
+      "status": "adjacent_not_in_core_review; scope separately"
+    },
+    {
+      "id": "identity.owner.roles.list",
+      "path": "/owner/roles",
+      "volume": "f3-supplement",
+      "status": "adjacent_not_in_core_review; scope separately"
+    },
+    {
+      "id": "identity.owner.permissions.list",
+      "path": "/owner/permissions",
+      "volume": "f3-supplement",
+      "status": "adjacent_not_in_core_review; scope separately"
+    },
+    {
+      "id": "identity.owner.role_permissions.list",
+      "path": "/owner/roles/{role_id}/permissions",
+      "volume": "f3-supplement",
+      "status": "adjacent_not_in_core_review; scope separately"
+    },
+    {
+      "id": "identity.owner.role_grants.list",
+      "path": "/owner/role-grants",
+      "volume": "f3-supplement",
+      "status": "adjacent_not_in_core_review; scope separately"
+    }
+  ],
+  "counts": {
+    "primary_requirements": 24,
+    "operations": 22,
+    "field_positions": 151,
+    "prior_candidate_records": 19,
+    "manual_checked_columns": 27,
+    "adjacent": 5
+  },
+  "f0_gates": [
+    {
+      "id": "F0-A01",
+      "evidence": "Yanshi-only decision evidence; no imported numeric policy",
+      "status": "blocked",
+      "runtime": "not_run"
+    },
+    {
+      "id": "F0-A02",
+      "evidence": "OTP provider/qualification, TTL, attempts and proof persistence",
+      "status": "blocked",
+      "runtime": "not_run"
+    },
+    {
+      "id": "F0-A03",
+      "evidence": "password hash/transport/session/refresh replay and revocation scope",
+      "status": "blocked",
+      "runtime": "not_run"
+    },
+    {
+      "id": "F0-A04",
+      "evidence": "OAuth/OIDC and Passkey actual provider metadata",
+      "status": "blocked",
+      "runtime": "not_run"
+    },
+    {
+      "id": "F0-A05",
+      "evidence": "identifier guard and concurrent unlink/bind",
+      "status": "blocked",
+      "runtime": "not_run"
+    },
+    {
+      "id": "F0-A06",
+      "evidence": "trusted-channel recovery and independent reviewer; no-channel closed",
+      "status": "blocked",
+      "runtime": "not_run"
+    },
+    {
+      "id": "F0-A07",
+      "evidence": "Owner independent identity/MFA/step-up",
+      "status": "blocked",
+      "runtime": "not_run"
+    },
+    {
+      "id": "F0-A08",
+      "evidence": "purpose tickets/TTL/origin/consume race/stream and attachment",
+      "status": "blocked",
+      "runtime": "not_run"
+    },
+    {
+      "id": "F0-A09",
+      "evidence": "deletion/retention and restore tombstone; R1-07",
+      "status": "blocked",
+      "runtime": "not_run"
+    }
+  ],
+  "lock_reconciliation": {
+    "status": "proposed_not_frozen",
+    "rule": "Discover complete guard set before transaction. Candidate: applicable challenge/intent/recovery proof guards stable type+ID -> normalized identifier guards stable key -> principals stable ID -> effective identity/credential set -> sessions/families -> receipts/outbox. No reverse acquisition. Commands without identifier never acquire it after principal. Protected writes and revoke share principal permission guard; stale epoch read insufficient. Actual order, cross-domain L16 and proof storage still review; dual-connection tests not run.",
+    "external": "no external call holding transaction locks"
+  },
+  "unapproved_parameters": [
+    "OTP length/lifetime/resend/attempts/rates",
+    "password rules/hash cost",
+    "session/access/refresh lifetimes and cookie/CSRF/replay",
+    "ticket storage/TTL per purpose",
+    "MFA/recovery/independent reviewer and break-glass",
+    "provider order/metadata/readiness",
+    "retention/deletion/historical identifier release"
+  ],
+  "enablement": "none; no B01/B08 closure"
+}
