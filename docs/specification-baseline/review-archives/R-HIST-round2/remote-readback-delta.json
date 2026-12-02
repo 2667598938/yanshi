@@ -1,0 +1,68 @@
+{
+  "method": "Remote base64 decoded and SHA-256 computed in current run; abc and empty standard vectors passed. Seven results recorded from actual connector responses. Prior 38 not rerun.",
+  "checks": [
+    {
+      "name": "r1-00-ci-46814131987-original.zip",
+      "ref": "b0d6890084e7aafdd37fdee7c362078150bdc97a",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/original.zip",
+      "expected_sha256": "1fdb0ebb4d1ba5cd22d409cb45093570f503eac4c6b7b7415294c08c2987fc86",
+      "observed_sha256": "1fdb0ebb4d1ba5cd22d409cb45093570f503eac4c6b7b7415294c08c2987fc86",
+      "observed_bytes": 19742,
+      "pass_": true
+    },
+    {
+      "name": "yanshi-R1-00-ci-candidate.zip",
+      "ref": "b0d6890084e7aafdd37fdee7c362078150bdc97a",
+      "path": "rebuild/r1-00-foundation/evidence/historical-originals/zips/yanshi-R1-00-ci-candidate.zip",
+      "expected_sha256": "aba556937a3724c971bda81461a72bcf9b54d2eccc2431914a79c99931d8a228",
+      "observed_sha256": "aba556937a3724c971bda81461a72bcf9b54d2eccc2431914a79c99931d8a228",
+      "observed_bytes": 7758,
+      "pass_": true
+    },
+    {
+      "name": "yanshi-R1-00-ci-evidence.zip",
+      "ref": "b0d6890084e7aafdd37fdee7c362078150bdc97a",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46806643999/original.zip",
+      "expected_sha256": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f",
+      "observed_sha256": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f",
+      "observed_bytes": 2106,
+      "pass_": true
+    },
+    {
+      "name": "yanshi-R1-00-foundation-review.zip",
+      "ref": "b0d6890084e7aafdd37fdee7c362078150bdc97a",
+      "path": "rebuild/r1-00-foundation/evidence/historical-originals/zips/yanshi-R1-00-foundation-review.zip",
+      "expected_sha256": "939f115a60f433d3253e59593c166e516f244a47dc0365b8715ea0d8a95552dd",
+      "observed_sha256": "939f115a60f433d3253e59593c166e516f244a47dc0365b8715ea0d8a95552dd",
+      "observed_bytes": 39060,
+      "pass_": true
+    },
+    {
+      "name": "yanshi-R1-01A-admission.zip",
+      "ref": "44b998928b7d97142bce4cc0f833376b47e954d4",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/original.zip",
+      "expected_sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+      "observed_sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+      "observed_bytes": 41182,
+      "pass_": true
+    },
+    {
+      "name": "yanshi-R1-01A-developer-handoff.zip",
+      "ref": "44b998928b7d97142bce4cc0f833376b47e954d4",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/original.zip",
+      "expected_sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+      "observed_sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+      "observed_bytes": 62330,
+      "pass_": true
+    },
+    {
+      "name": "yanshi-R1-01B-review.zip",
+      "ref": "44b998928b7d97142bce4cc0f833376b47e954d4",
+      "path": "docs/specification-baseline/review-archives/R1-01B/original.zip",
+      "expected_sha256": "3e621fca46e149eec5d2ad79f5c7e72e531d307640adbb99abdedd161a5ef214",
+      "observed_sha256": "3e621fca46e149eec5d2ad79f5c7e72e531d307640adbb99abdedd161a5ef214",
+      "observed_bytes": 100616,
+      "pass_": true
+    }
+  ]
+}
