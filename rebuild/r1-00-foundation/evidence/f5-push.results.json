@@ -1,0 +1,19 @@
+{
+  "repository": "2667598938/yanshi",
+  "ref": "refs/heads/main",
+  "previous_commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+  "verified_commit": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "verified_tree": "abceb6d686016c14af01ed5a059b573d3339362f",
+  "original_files_verified": 37,
+  "source_blobs_reused": 13,
+  "added": 38,
+  "modified": 1,
+  "deleted": 0,
+  "unchanged": 962,
+  "force": false,
+  "all_paths_in_docs_specification_baseline": true,
+  "readme_blob": "ef556cec884c8200079c20372ce76da02f517eb9",
+  "f5_manifest_blob": "aca30adb1e840ffe3165b4ed80da4832df07aea2",
+  "path_map_blob": "85dc551d3b174f7da3858327513f5799e2cac061",
+  "r1_00_remote_write": false
+}

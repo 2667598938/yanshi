@@ -1,0 +1,57 @@
+[PY-VENV] $ /opt/pyvenv/bin/python -m venv --without-pip /tmp/yanshi-r100-local-epazk3ef/venv
+
+exit=0, expected=0
+
+[PY-COPY-OBSERVED] $ /opt/pyvenv/bin/python foundation/scripts/materialize_observed_dependencies.py /tmp/yanshi-r100-local-epazk3ef/venv
+{"packages": 19, "files": 916, "bytes": 16123149, "distributions": {"annotated-doc": {"version": "0.0.4", "files": 10, "installed_file_manifest_sha256": "ad4e247c5739dcffdc3542f7b170629d7e276e4cc5d003684fdf6f87291f22f9"}, "annotated-types": {"version": "0.8.0", "files": 10, "installed_file_manifest_sha256": "1c7523b8aa3a5db7490c8ac30751c31b5ede110335515bcf21d5e5294c619a57"}, "anyio": {"version": "4.13.0", "files": 51, "installed_file_manifest_sha256": "31516a648cf7a37fac6a9b5ddc1b23a1606a44e335a8ec6efa5576defd596366"}, "certifi": {"version": "2026.5.20", "files": 12, "installed_file_manifest_sha256": "3184c8e0ae63c38938b3e482e5e6c3425974b8322f6298be56fc8e5ad8c529eb"}, "fastapi": {"version": "0.128.2", "files": 55, "installed_file_manifest_sha256": "2aa820024bf2d5c707ccb206abfd1b9319b47076fa9b036c7aca189a683b5639"}, "h11": {"version": "0.16.0", "files": 19, "installed_file_manifest_sha256": "2ab557ad6b1913f2f7b7ecfa55a04975e3d988aa6840311943602137f722958e"}, "httpcore": {"version": "1.0.9", "files": 38, "installed_file_manifest_sha256": "761247364ed251e4c7d6e57f0bc9f58727fe2b8276958a723f596ea9ab5ecfde"}, "httpx": {"version": "0.28.1", "files": 31, "installed_file_manifest_sha256": "ba5c24ad4ab07bf134b6aeea7fc99020000e2ab4f8194fda9aa27d9f47f01971"}, "idna": {"version": "3.17", "files": 18, "installed_file_manifest_sha256": "fe5b666366307d33222ee9078575ec9cdaa4599de93ecaee2f0e45d34ec24b4d"}, "iniconfig": {"version": "2.3.0", "files": 12, "installed_file_manifest_sha256": "05a391b9499a09817a8097d46d053052a5107722c969e4fbc2327968e949c588"}, "packaging": {"version": "25.0", "files": 25, "installed_file_manifest_sha256": "65fc0384b1f846a769d878fcfd96c7f17b8ba925812e978d94224d9a8a7276e4"}, "pluggy": {"version": "1.6.0", "files": 16, "installed_file_manifest_sha256": "561ea7dead2f9482f88f1c31a4c4bd304ce3621d114b0108f4365229bc6a817c"}, "pydantic": {"version": "2.13.5", "files": 114, "installed_file_manifest_sha256": "d71ff1c157cf9a771a8a46dd9172c689fcc304fca421ac5712ff9c58c11acd65"}, "pydantic-core": {"version": "2.46.5", "files": 13, "installed_file_manifest_sha256": "d3cccacd1dc96dc0a85bacf0c52e6ce311b8307af2b553d3660ddc32529c5ab6"}, "pygments": {"version": "2.20.0", "files": 347, "installed_file_manifest_sha256": "287f84bd0b4c9c88607836232c58a70ad4db6ac7253c99b4aa7b45146f8338f2"}, "pytest": {"version": "9.0.2", "files": 84, "installed_file_manifest_sha256": "e31cf6fa842cfd19954cc88f787deb6f7324ae600a758ea206d79afd1ae768d3"}, "starlette": {"version": "0.50.0", "files": 41, "installed_file_manifest_sha256": "15296889d43ded7987dd7ee333b54365adcd692482dd63c4d4c990df60ddc7fe"}, "typing-extensions": {"version": "4.16.0", "files": 8, "installed_file_manifest_sha256": "8e35077ed99aec2acbf729e9dd119f30a381e25867756eb7a9d0bdb03fc91c41"}, "typing-inspection": {"version": "0.4.4", "files": 12, "installed_file_manifest_sha256": "8c80bdeccc27616ce19ec8774afb52961cf6e724d55a226b43c7c1035bd29c45"}}, "network_install": false, "verified_wheel_hashes": false, "copy_mode": "installed distribution files only; no system-site-packages"}
+
+exit=0, expected=0
+
+[PY-LOCK] $ /tmp/yanshi-r100-local-epazk3ef/venv/bin/python -c import importlib.metadata as m,json,sys; d=json.load(open('foundation/contracts/toolchain-lock.candidate.json')); a={n:m.version(n) for n in d['python_probe_dependencies']}; assert a==d['python_probe_dependencies']; from packaging.specifiers import SpecifierSet; assert all(SpecifierSet(x['constraint']).contains(a[x['to']],prereleases=True) for x in d['python_probe_edges']); print(json.dumps({'packages':len(a),'constraints':len(d['python_probe_edges']),'isolated_prefix':sys.prefix!=sys.base_prefix,'reuses_system_site_packages':False}))
+{"packages": 19, "constraints": 23, "isolated_prefix": true, "reuses_system_site_packages": false}
+
+exit=0, expected=0
+
+[PY-AST] $ /tmp/yanshi-r100-local-epazk3ef/venv/bin/python -c import ast,pathlib; files=list(pathlib.Path('foundation').rglob('*.py')); [ast.parse(p.read_text(encoding='utf-8'),filename=str(p)) for p in files]; print('parsed',len(files),'Python sources')
+parsed 8 Python sources
+
+exit=0, expected=0
+
+[PYTEST] $ /tmp/yanshi-r100-local-epazk3ef/venv/bin/python -m pytest -q -p no:cacheprovider foundation/tests
+.....................                                                    [100%]
+21 passed in 0.48s
+
+exit=0, expected=0
+
+[CODEGEN-DENY] $ /tmp/yanshi-r100-local-epazk3ef/venv/bin/python foundation/scripts/codegen_gate.py
+{"allowed": false, "gate": "B08", "historical_original_pass": 1, "new_codegen_files": 0, "reason": "FORMAL_CONTRACT_NOT_APPROVED", "source_volumes": 7}
+
+exit=2, expected=2
+
+[PG-PREREQUISITE] $ /tmp/yanshi-r100-local-epazk3ef/venv/bin/python foundation/postgres/run_pg_probe.py --evidence /mnt/data/yanshi-R1-00-foundation/evidence/pg-probe.results.json
+{"scope": "synthetic-only", "database": "yanshi_r1_probe", "status": "blocked", "checks": [], "production_migration": false, "remote_write": false, "reason": "DOCKER_NOT_INSTALLED"}
+
+exit=2, expected=2
+
+[TS-VERSION] $ /opt/nvm/versions/node/v22.16.0/bin/tsc --version
+Version 5.8.3
+
+exit=0, expected=0
+
+[NODE-VERSION] $ /opt/nvm/versions/node/v22.16.0/bin/node --version
+v22.16.0
+
+exit=0, expected=0
+
+[TS-STRICT] $ /opt/nvm/versions/node/v22.16.0/bin/tsc --project foundation/frontend/tsconfig.json --noEmit --pretty false
+
+exit=0, expected=0
+
+[TS-COMPILE] $ /opt/nvm/versions/node/v22.16.0/bin/tsc --project foundation/frontend/tsconfig.json --outDir /tmp/yanshi-r100-local-epazk3ef/js --pretty false
+
+exit=0, expected=0
+
+[TS-RUNTIME] $ /opt/nvm/versions/node/v22.16.0/bin/node /tmp/yanshi-r100-local-epazk3ef/js/probe-contract.js
+{"passed":8,"scope":"typescript-only","vue":"not_installed"}
+
+exit=0, expected=0

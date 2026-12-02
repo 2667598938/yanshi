@@ -1,0 +1,54 @@
+{
+  "scope": "R1-00 admission review; not a production gate certificate",
+  "local_checks": "pass",
+  "local_passed": 19,
+  "local_total": 19,
+  "database_probe": "blocked",
+  "os_network_namespace": 1,
+  "checks": [
+    {
+      "id": "A00-01",
+      "status": "partial",
+      "reason": "Verified remote baseline; local independent branch only, not a clone or descendant. No remote R1 branch."
+    },
+    {
+      "id": "A00-02",
+      "status": "partial",
+      "reason": "Observed Python and TypeScript lock verified; wheel hashes, Vue, PG/Redis/object-store versions/digests and licenses still pending."
+    },
+    {
+      "id": "A00-03",
+      "status": "partial",
+      "reason": "Fresh temporary venv, sanitized environment and Python socket guard tested; OS network namespace denied; Compose runtime isolation not exercised."
+    },
+    {
+      "id": "A00-04",
+      "status": "blocked",
+      "reason": "PG fixture, lock/CAS, rollback and uniqueness scripts prepared; current server evidence is blocked."
+    },
+    {
+      "id": "A00-05",
+      "status": "partial",
+      "reason": "Local runner executed; no remote CI configuration/required checks installed or verified."
+    },
+    {
+      "id": "A00-06",
+      "status": "pass",
+      "reason": "Formal code generation denied; 7 source SHA references pinned; no claim of full OpenAPI validation."
+    },
+    {
+      "id": "A00-07",
+      "status": "partial",
+      "reason": "Structured log allowlist tested; real PG backup/restore evidence unavailable."
+    },
+    {
+      "id": "A00-08",
+      "status": "blocked",
+      "reason": "Independent admission still blocked. R1-01 identity contracts and implementation require separate authorization."
+    }
+  ],
+  "ready_for_r1_01": false,
+  "status": "blocked",
+  "formal_business_tests": 0,
+  "next_authorization_required": true
+}

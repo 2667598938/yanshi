@@ -1,0 +1,9 @@
+{
+  "scope": "synthetic-only",
+  "database": "yanshi_r1_probe",
+  "status": "blocked",
+  "checks": [],
+  "production_migration": false,
+  "remote_write": false,
+  "reason": "DOCKER_NOT_INSTALLED"
+}

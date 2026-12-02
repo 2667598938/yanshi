@@ -1,0 +1,70 @@
+[PY-VENV] $ /opt/pyvenv/bin/python -m venv --system-site-packages --without-pip /tmp/yanshi-r100-local-dx2tri2a/venv
+
+exit=0, expected=0
+
+[PY-LOCK] $ /tmp/yanshi-r100-local-dx2tri2a/venv/bin/python -c import importlib.metadata as m,json,sys; d=json.load(open('foundation/contracts/toolchain-lock.candidate.json')); a={n:m.version(n) for n in d['python_probe_dependencies']}; assert a==d['python_probe_dependencies']; from packaging.specifiers import SpecifierSet; assert all(SpecifierSet(x['constraint']).contains(a[x['to']],prereleases=True) for x in d['python_probe_edges']); print(json.dumps({'packages':len(a),'constraints':len(d['python_probe_edges']),'isolated_prefix':sys.prefix!=sys.base_prefix,'reuses_system_site_packages':True}))
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/importlib/metadata/__init__.py", line 407, in from_name
+    return next(iter(cls.discover(name=name)))
+StopIteration
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import importlib.metadata as m,json,sys; d=json.load(open('foundation/contracts/toolchain-lock.candidate.json')); a={n:m.version(n) for n in d['python_probe_dependencies']}; assert a==d['python_probe_dependencies']; from packaging.specifiers import SpecifierSet; assert all(SpecifierSet(x['constraint']).contains(a[x['to']],prereleases=True) for x in d['python_probe_edges']); print(json.dumps({'packages':len(a),'constraints':len(d['python_probe_edges']),'isolated_prefix':sys.prefix!=sys.base_prefix,'reuses_system_site_packages':True}))
+                                                                                                                           ~~~~~~~~~^^^
+  File "/usr/lib/python3.13/importlib/metadata/__init__.py", line 987, in version
+    return distribution(distribution_name).version
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/importlib/metadata/__init__.py", line 960, in distribution
+    return Distribution.from_name(distribution_name)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/importlib/metadata/__init__.py", line 409, in from_name
+    raise PackageNotFoundError(name)
+importlib.metadata.PackageNotFoundError: No package metadata was found for pytest
+
+exit=1, expected=0
+
+[PY-AST] $ /tmp/yanshi-r100-local-dx2tri2a/venv/bin/python -c import ast,pathlib; files=list(pathlib.Path('foundation').rglob('*.py')); [ast.parse(p.read_text(encoding='utf-8'),filename=str(p)) for p in files]; print('parsed',len(files),'Python sources')
+parsed 7 Python sources
+
+exit=0, expected=0
+
+[PYTEST] $ /tmp/yanshi-r100-local-dx2tri2a/venv/bin/python -m pytest -q -p no:cacheprovider foundation/tests
+/tmp/yanshi-r100-local-dx2tri2a/venv/bin/python: No module named pytest
+
+exit=1, expected=0
+
+[CODEGEN-DENY] $ /tmp/yanshi-r100-local-dx2tri2a/venv/bin/python foundation/scripts/codegen_gate.py
+{"allowed": false, "gate": "B08", "historical_original_pass": 1, "new_codegen_files": 0, "reason": "FORMAL_CONTRACT_NOT_APPROVED", "source_volumes": 7}
+
+exit=2, expected=2
+
+[PG-PREREQUISITE] $ /tmp/yanshi-r100-local-dx2tri2a/venv/bin/python foundation/postgres/run_pg_probe.py --evidence /mnt/data/yanshi-R1-00-foundation/evidence/pg-probe.results.json
+{"scope": "synthetic-only", "database": "yanshi_r1_probe", "status": "blocked", "checks": [], "production_migration": false, "remote_write": false, "reason": "DOCKER_NOT_INSTALLED"}
+
+exit=2, expected=2
+
+[TS-VERSION] $ /opt/nvm/versions/node/v22.16.0/bin/tsc --version
+Version 5.8.3
+
+exit=0, expected=0
+
+[NODE-VERSION] $ /opt/nvm/versions/node/v22.16.0/bin/node --version
+v22.16.0
+
+exit=0, expected=0
+
+[TS-STRICT] $ /opt/nvm/versions/node/v22.16.0/bin/tsc --project foundation/frontend/tsconfig.json --noEmit --pretty false
+
+exit=0, expected=0
+
+[TS-COMPILE] $ /opt/nvm/versions/node/v22.16.0/bin/tsc --project foundation/frontend/tsconfig.json --outDir /tmp/yanshi-r100-local-dx2tri2a/js --pretty false
+
+exit=0, expected=0
+
+[TS-RUNTIME] $ /opt/nvm/versions/node/v22.16.0/bin/node /tmp/yanshi-r100-local-dx2tri2a/js/probe-contract.js
+{"passed":8,"scope":"typescript-only","vue":"not_installed"}
+
+exit=0, expected=0

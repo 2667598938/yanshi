@@ -1,0 +1,169 @@
+{
+  "stage": "R1-00",
+  "status": "partial_local_foundation_admission_blocked",
+  "source_commit": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 105,
+      "sha256": "fa74c0089a868fd15f2c2552a758e57bec4cb8134842b70649937d8430cbc5e5"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5140,
+      "sha256": "28499e731c0d79dba7d7191857a48431572bd2cc5a57f9d76305c15c24f64311"
+    },
+    {
+      "path": "baseline-lock.json",
+      "bytes": 797,
+      "sha256": "16609875cff7f44b2a771dcb6b5062d830a613bcc76a31e2db39a2c1d50f0be7"
+    },
+    {
+      "path": "evidence/environment-observation.json",
+      "bytes": 1305,
+      "sha256": "c3712bba0956999fa80efffdd8d984a8ae757ccfcc219584083dd3a711407185"
+    },
+    {
+      "path": "evidence/f5-push.results.json",
+      "bytes": 682,
+      "sha256": "52ada3cac565d0d7d671fec960abc628a4a3d872da3897f4dbf015f65668c37b"
+    },
+    {
+      "path": "evidence/independent-static.results.json",
+      "bytes": 261,
+      "sha256": "01457cba4cdbc59ea7f3826dde452aa8a128d27ef2953f928c250c26299630fa"
+    },
+    {
+      "path": "evidence/local-branch-scope.json",
+      "bytes": 1669,
+      "sha256": "2fb4f8cca69e5532fc7a93621182b5bb5cc3b2d52035d1163a64a1805b796bb6"
+    },
+    {
+      "path": "evidence/local-test.initial-failure.log",
+      "bytes": 4206,
+      "sha256": "cab26d5e0fd8ab5302ca23b1dc39a45f77d018e9b67ea18301f3690b29bd4214"
+    },
+    {
+      "path": "evidence/local-test.log",
+      "bytes": 5955,
+      "sha256": "7931ec331fcc2a8bd73b295dab9131af2690dd24dae61e7365f258efd9c9c2bc"
+    },
+    {
+      "path": "evidence/local-validation.initial-failure.json",
+      "bytes": 3073,
+      "sha256": "f6fc55ed6a7c773812eb885ca2507c7e3163aad4332da74d2843388d1a45d2d1"
+    },
+    {
+      "path": "evidence/local-validation.results.json",
+      "bytes": 7311,
+      "sha256": "2d234a67f8da15744003c0cccea0a7c51f00b845b681f56ff1933cb215073f69"
+    },
+    {
+      "path": "evidence/pg-probe.results.json",
+      "bytes": 198,
+      "sha256": "1e63c6e06d95b53282603a9aac6ea8a0d48213e7e6070935599631fe025c0d76"
+    },
+    {
+      "path": "evidence/r1-00-admission.results.json",
+      "bytes": 1842,
+      "sha256": "8265d4f3b97cb62315afa4b56dbd158a808cb11716434541f70fda553766e25a"
+    },
+    {
+      "path": "foundation/backend/probe_app.py",
+      "bytes": 525,
+      "sha256": "cacde027839b1cb18721dd3399c72a68205344edb8fbdcfb4f33639b3fe43b5b"
+    },
+    {
+      "path": "foundation/backend/probe_policy.py",
+      "bytes": 1286,
+      "sha256": "27d12d06e680c685c9ac7473f73974312d886aa4bf03fc0fd1868858d04b039f"
+    },
+    {
+      "path": "foundation/ci/README.md",
+      "bytes": 643,
+      "sha256": "a3c51c47fd246a6cd30ae85ed900e5124a09726a7095797271a39b09be66fca1"
+    },
+    {
+      "path": "foundation/ci/checks.json",
+      "bytes": 826,
+      "sha256": "93e2f28fe05abe90aee35485021940b306dc5d6917651e3a9a8abaa828076625"
+    },
+    {
+      "path": "foundation/contracts/environment-policy.json",
+      "bytes": 511,
+      "sha256": "1117efe1a63bfa2d83816cb7338946bcbad897edc56f9e8096c368fab5efce74"
+    },
+    {
+      "path": "foundation/contracts/openapi-gate.json",
+      "bytes": 1369,
+      "sha256": "47ed14bbf7d9b27d2635951450295a0b6ca9e906ac8971456b8d6c149178f95a"
+    },
+    {
+      "path": "foundation/contracts/requirements-probe.lock",
+      "bytes": 446,
+      "sha256": "46345d60fc1e6113b949d8c7d0e5b17e308b5723fd951f931128f01e136180b7"
+    },
+    {
+      "path": "foundation/contracts/toolchain-lock.candidate.json",
+      "bytes": 4355,
+      "sha256": "19f6428d07007e4e54605a9cf2e0e8469cb29499277ac46e6515bca16ef199b5"
+    },
+    {
+      "path": "foundation/frontend/probe-contract.ts",
+      "bytes": 1272,
+      "sha256": "7ee3c22574ad9078764d5ca2ced0a556fc47cf4d95c46720e8a1b7ac98278d57"
+    },
+    {
+      "path": "foundation/frontend/tsconfig.json",
+      "bytes": 178,
+      "sha256": "3a0e221b7fb2831709eebbbcc39261be774ef343e9618e4667a870aabc910889"
+    },
+    {
+      "path": "foundation/postgres/compose.probe.yml",
+      "bytes": 1209,
+      "sha256": "8ba91fac0c6593d38b718403041c5c84246a4887614d8ff7ff554052247a63d9"
+    },
+    {
+      "path": "foundation/postgres/fixture.sql",
+      "bytes": 714,
+      "sha256": "218fae4602669707e15f5ab3d7a79f2a6d55a745542086379fa2293d4e7b9683"
+    },
+    {
+      "path": "foundation/postgres/run_pg_probe.py",
+      "bytes": 12450,
+      "sha256": "2bb7a366ab64f7ce6443fdb47f269431276871bc81fb15e795e6476a11f2e7e4"
+    },
+    {
+      "path": "foundation/scripts/check_admission.py",
+      "bytes": 2513,
+      "sha256": "ffdb56a44c6bfb5fd2ef1a9d954fbf048015a60944714826bc1c5418e2b92104"
+    },
+    {
+      "path": "foundation/scripts/codegen_gate.py",
+      "bytes": 597,
+      "sha256": "1d7b1f644991e8728e7cbb88e90114acd8234f8d17688491313094171a7b0cb4"
+    },
+    {
+      "path": "foundation/scripts/materialize_observed_dependencies.py",
+      "bytes": 3393,
+      "sha256": "1ee5efe0f3be187b3f6ac06e64a80da0d0a9ecf775900077fb4f1b91f81ffd07"
+    },
+    {
+      "path": "foundation/scripts/run_local.py",
+      "bytes": 7791,
+      "sha256": "9c29d082506e2679d0722fb5474c88445bb4711e6e035c30f29b1c30986a262e"
+    },
+    {
+      "path": "foundation/tests/conftest.py",
+      "bytes": 128,
+      "sha256": "20d0e19429bdd19225706c7899451bdb4b93e3631c8d425d21b1c6440e89dd6b"
+    },
+    {
+      "path": "foundation/tests/test_foundation.py",
+      "bytes": 2953,
+      "sha256": "b70ef2a7a52703ead8c407dc97d5d2a2e66b81b411f04d786c4a9e41cc07d5b3"
+    }
+  ],
+  "r1_01_authorized": false,
+  "new_remote_write": false
+}

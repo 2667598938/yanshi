@@ -1,0 +1,7 @@
+{
+  "status": "local_runner_only; not a deployed GitHub Actions workflow",
+  "required_on_foundation_candidate": ["python_dependency_closure", "python_ast_compile", "pytest", "typescript_strict_typecheck", "typescript_runtime", "formal_codegen_must_deny", "synthetic_isolation_scan", "postgres_lock_cas", "postgres_backup_restore"],
+  "blocked_checks_must_not_pass": true,
+  "merge_policy": "Only reviewed isolated scope; separately authorized branch/PR; no automatic main merge or production release",
+  "network_capable_ci_requirements": ["Pin runner and actions by verified versions/digests", "Ephemeral synthetic containers, network none and no published ports", "No production credentials", "Require actual exit codes and evidence", "Verify branch protection and required check in GitHub after separate authorization"]
+}

@@ -1,0 +1,145 @@
+{
+  "scope": "R1-00 synthetic local foundation only",
+  "remote_baseline": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "status": "fail",
+  "steps": [
+    {
+      "id": "PY-VENV",
+      "status": "pass",
+      "exit_code": 0,
+      "expected": 0,
+      "elapsed_ms": 822
+    },
+    {
+      "id": "PY-LOCK",
+      "status": "fail",
+      "exit_code": 1,
+      "expected": 0,
+      "elapsed_ms": 50
+    },
+    {
+      "id": "PY-AST",
+      "status": "pass",
+      "exit_code": 0,
+      "expected": 0,
+      "elapsed_ms": 24
+    },
+    {
+      "id": "PYTEST",
+      "status": "fail",
+      "exit_code": 1,
+      "expected": 0,
+      "elapsed_ms": 10
+    },
+    {
+      "id": "CODEGEN-DENY",
+      "status": "pass",
+      "exit_code": 2,
+      "expected": 2,
+      "elapsed_ms": 18
+    },
+    {
+      "id": "CODEGEN-DENY-SEMANTIC",
+      "status": "pass"
+    },
+    {
+      "id": "PG-PREREQUISITE",
+      "status": "pass",
+      "exit_code": 2,
+      "expected": 2,
+      "elapsed_ms": 36
+    },
+    {
+      "id": "PG-FAIL-CLOSED",
+      "status": "pass"
+    },
+    {
+      "id": "TS-VERSION",
+      "status": "pass",
+      "exit_code": 0,
+      "expected": 0,
+      "elapsed_ms": 51
+    },
+    {
+      "id": "TS-LOCK",
+      "status": "pass"
+    },
+    {
+      "id": "NODE-VERSION",
+      "status": "pass",
+      "exit_code": 0,
+      "expected": 0,
+      "elapsed_ms": 4
+    },
+    {
+      "id": "NODE-LOCK",
+      "status": "pass"
+    },
+    {
+      "id": "TS-STRICT",
+      "status": "pass",
+      "exit_code": 0,
+      "expected": 0,
+      "elapsed_ms": 996
+    },
+    {
+      "id": "TS-COMPILE",
+      "status": "pass",
+      "exit_code": 0,
+      "expected": 0,
+      "elapsed_ms": 892
+    },
+    {
+      "id": "TS-RUNTIME",
+      "status": "pass",
+      "exit_code": 0,
+      "expected": 0,
+      "elapsed_ms": 24
+    },
+    {
+      "id": "NARROW-SECRET-SCAN",
+      "status": "pass",
+      "files_checked": 16,
+      "matched_files": [],
+      "limits": "three patterns; not exhaustive"
+    },
+    {
+      "id": "SYNTHETIC-POLICY",
+      "status": "pass"
+    },
+    {
+      "id": "COMPOSE-STATIC-BOUNDARY",
+      "status": "pass",
+      "limits": "text-level check only; no Docker runtime"
+    }
+  ],
+  "production_business_tests": 0,
+  "remote_ci": "not_run",
+  "database_acceptance": "not_run",
+  "python_venv": "temporary --system-site-packages, not hermetic",
+  "codegen_evidence": {
+    "allowed": false,
+    "gate": "B08",
+    "historical_original_pass": 1,
+    "new_codegen_files": 0,
+    "reason": "FORMAL_CONTRACT_NOT_APPROVED",
+    "source_volumes": 7
+  },
+  "postgres_prerequisite": {
+    "scope": "synthetic-only",
+    "database": "yanshi_r1_probe",
+    "status": "blocked",
+    "checks": [],
+    "production_migration": false,
+    "remote_write": false,
+    "reason": "DOCKER_NOT_INSTALLED"
+  },
+  "typescript_runtime_evidence": {
+    "passed": 8,
+    "scope": "typescript-only",
+    "vue": "not_installed"
+  },
+  "local_checks_passed": 16,
+  "local_checks_total": 18,
+  "log_sha256": "cab26d5e0fd8ab5302ca23b1dc39a45f77d018e9b67ea18301f3690b29bd4214"
+}

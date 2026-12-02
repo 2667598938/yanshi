@@ -1,0 +1,11 @@
+{
+  "repository": "2667598938/yanshi",
+  "remote_ref": "main",
+  "remote_commit": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "remote_tree": "abceb6d686016c14af01ed5a059b573d3339362f",
+  "source_f5_manifest_blob": "aca30adb1e840ffe3165b4ed80da4832df07aea2",
+  "local_history": "standalone synthetic foundation; not a clone or descendant of remote commit",
+  "allowed_scope": ["foundation/", "evidence/", "README.md", "baseline-lock.json", ".gitignore"],
+  "authorization": "R1-00 only: isolated test foundation and synthetic probes; R1-01 and all later slices not authorized; no subsequent remote writes",
+  "forbidden": ["production data", "formal business code or DDL", "real AI/payment/identity providers", "production migration", "generated formal API clients", "automatic merge or push"]
+}

@@ -1,0 +1,17 @@
+{
+  "source_commit": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "gate": "B08",
+  "codegen_enabled": false,
+  "candidate_operations_unmerged": 32,
+  "historical_original_meta_schema_pass": 1,
+  "files": [
+    {"name":"openapi-ai.json","git_blob":"7df3483048b076f2a0efa6ef77b1e19124d74e5d","bytes":120202,"standard_validation":"not_run"},
+    {"name":"openapi-callbacks.json","git_blob":"7fce1fa77c79fe44a22b0d8416d25f804ef96bd5","bytes":952,"standard_validation":"historical_original_pass_not_reexecuted"},
+    {"name":"openapi-core.json","git_blob":"f15c5f6bc0daca9c1cf1a05d84484b03a883b569","bytes":171182,"standard_validation":"not_run"},
+    {"name":"openapi-f3-supplement.json","git_blob":"9651cf01ed13901c134793585891ed42cf9357ed","bytes":242736,"standard_validation":"not_run"},
+    {"name":"openapi-learning.json","git_blob":"459483c630fd74ddadc59261db6224c28ff8db9e","bytes":169460,"standard_validation":"not_run"},
+    {"name":"openapi-owner.json","git_blob":"640594e31ac420d296f71a83ffad85090958be59","bytes":129859,"standard_validation":"not_run"},
+    {"name":"openapi-social.json","git_blob":"14b42c2d49f9727d531a28e85be33b07349a7166","bytes":89349,"standard_validation":"not_run"}
+  ],
+  "release_condition": "Original bytes, official meta-schema, refs, operation ownership and slice approval all required. This probe cannot enable code generation."
+}

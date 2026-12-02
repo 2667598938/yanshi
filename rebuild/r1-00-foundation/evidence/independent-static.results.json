@@ -1,0 +1,10 @@
+{
+  "compose_static_yaml_parsed": true,
+  "services": 2,
+  "network_none_declarations": 2,
+  "published_ports_declared": 0,
+  "python_sources_parsed": 9,
+  "local_log_hash_verified": true,
+  "initial_failure_preserved": true,
+  "docker_runtime_tested": false
+}

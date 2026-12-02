@@ -1,0 +1,20 @@
+{
+  "os": "Debian GNU/Linux 13 (trixie), x86_64",
+  "observed_python": "3.13.5",
+  "observed_node": "22.16.0",
+  "observed_npm": "10.9.2",
+  "observed_typescript": "5.8.3",
+  "observed_fastapi": "0.128.2",
+  "observed_libpq_debian_package": "17.11-0+deb13u1 (client library only)",
+  "missing_executables": ["psql", "postgres", "pg_ctl", "initdb", "pg_dump", "pg_restore", "redis-server", "redis-cli", "docker", "podman", "minio"],
+  "registry_connectivity_attempts": [
+    {"host":"pypi.org", "http_status":"000", "failure":"curl exit 6, could not resolve host"},
+    {"host":"registry.npmjs.org", "http_status":"000", "failure":"curl exit 28, DNS timeout"},
+    {"host":"deb.debian.org", "http_status":"000", "failure":"curl exit 6, could not resolve host"},
+    {"host":"github.com", "http_status":"000", "failure":"curl exit 28, DNS timeout; cannot clone remote repository in local container"}
+  ],
+  "apt_postgresql_candidate": "none",
+  "os_network_namespace_probe": {"command":"unshare -n -- true","exit":1,"stderr":"unshare: unshare failed: Operation not permitted"},
+  "dependency_installation": "No external packages downloaded; only 19 existing observed Python distributions copied into a fresh temporary venv. No production wheel/image digest approval.",
+  "real_database_tests_executed": 0
+}

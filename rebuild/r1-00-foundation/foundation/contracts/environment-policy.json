@@ -1,0 +1,12 @@
+{
+  "mode": "synthetic",
+  "production_connections": false,
+  "external_ai": false,
+  "external_payment": false,
+  "external_auth_channels": false,
+  "formal_business_tables": false,
+  "formal_api_codegen": false,
+  "python_isolation": "sanitized subprocess environment plus in-process socket audit hook; no OS network isolation claim",
+  "database_probe_isolation": "unique Compose project, network_mode none, no published ports, tmpfs, synthetic data only, no external DSN",
+  "production_migration": false
+}
