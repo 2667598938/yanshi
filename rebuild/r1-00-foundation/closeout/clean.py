@@ -8,17 +8,18 @@ def run(args,env,cwd=R,timeout=150):
 def save(name,v): (E/name).write_text(json.dumps(v,indent=2)+'\n')
 def isolated(args,env,cwd=R):
     prefix=['sudo','-n','unshare','--net','--setgid',str(os.getgid()),'--setuid',str(os.getuid()),'env','-i']
-    return run(prefix+[k+'='+v for k,v in env.items()]+['timeout','150s']+list(args),env,cwd)
+    return run(prefix+[k+'='+v for k,v in env.items()]+['timeout','150s',sys.executable,'-c',"import os,socket,sys; assert {n for _,n in socket.if_nameindex()}=={'lo'}; assert os.getuid()!=0; os.execvp(sys.argv[1],sys.argv[1:])"]+list(args),env,cwd)
 with tempfile.TemporaryDirectory(prefix='r100-clean-') as tmp:
     p=pathlib.Path(tmp); home=p/'home'; home.mkdir()
-    env={'PATH':os.environ['PATH'],'HOME':str(home),'LANG':'C.UTF-8','LC_ALL':'C.UTF-8','TZ':'UTC','PYTHONNOUSERSITE':'1','PIP_CONFIG_FILE':os.devnull,'NPM_CONFIG_USERCONFIG':os.devnull,'NPM_CONFIG_GLOBALCONFIG':os.devnull,'NPM_CONFIG_CACHE':str(p/'npm-cache'),'NPM_CONFIG_REGISTRY':'https://registry.npmjs.org','NODE_OPTIONS':'--max-old-space-size=512','CI':'true'}
+    env={'PATH':os.environ['PATH'],'HOME':str(home),'LANG':'C.UTF-8','LC_ALL':'C.UTF-8','TZ':'UTC','PYTHONNOUSERSITE':'1','PIP_CONFIG_FILE':os.devnull,'NPM_CONFIG_USERCONFIG':os.devnull,'NPM_CONFIG_GLOBALCONFIG':str(p/'empty-global.npmrc'),'NPM_CONFIG_CACHE':str(p/'npm-cache'),'NPM_CONFIG_REGISTRY':'https://registry.npmjs.org','NODE_OPTIONS':'--max-old-space-size=512','CI':'true'}
+    (p/'empty-global.npmrc').touch()
     which=sys.argv[1]
     if which=='python':
-        lock=R/'foundation/contracts/requirements-probe.lock'
-        req=dict(line.strip().split('==') for line in lock.read_text().splitlines() if line.strip() and not line.startswith('#'))
+        lock=R/'closeout/python-linux-amd64-cp313.requirements.txt'
+        req=dict(line.strip().split()[0].split('==') for line in lock.read_text().splitlines() if line.strip() and not line.startswith('#'))
         normal=lambda s: re.sub(r'[-_.]+','-',s).lower()
         wheels=p/'wheels'; wheels.mkdir()
-        run([sys.executable,'-m','pip','--isolated','download','--index-url','https://pypi.org/simple','--only-binary=:all:','--no-cache-dir','-r',lock,'-d',wheels],env)
+        run([sys.executable,'-m','pip','--isolated','download','--index-url','https://pypi.org/simple','--only-binary=:all:','--no-cache-dir','--require-hashes','-r',lock,'-d',wheels],env)
         found={}
         for f in sorted(wheels.glob('*.whl')):
             name,version=f.name.split('-')[:2]; name=normal(name)
@@ -30,8 +31,9 @@ with tempfile.TemporaryDirectory(prefix='r100-clean-') as tmp:
         assert set(found)==set(req), (set(req)-set(found),set(found)-set(req))
         hashed=E/'python-linux-amd64-cp313.requirements.txt'
         hashed.write_text(''.join(f"{name}=={x['version']} --hash=sha256:{x['sha256']}\n" for name,x in sorted(found.items())))
+        assert hashed.read_bytes()==lock.read_bytes()
         run([sys.executable,'-m','venv',p/'venv'],env); py=str(p/'venv/bin/python')
-        namespace=isolated([py,'-c',"import os,socket; assert set(os.listdir('/sys/class/net'))=={'lo'}; print(os.readlink('/proc/self/ns/net'))"],env).strip()
+        namespace=isolated([py,'-c',"import os,socket; assert {name for _,name in socket.if_nameindex()}=={'lo'}; print(os.readlink('/proc/self/ns/net'))"],env).strip()
         assert namespace!=os.readlink('/proc/self/ns/net')
         installed=isolated([py,'-m','pip','--isolated','install','--no-index','--find-links',str(wheels),'--require-hashes','-r',str(hashed)],env)
         checked=isolated([py,'-m','pip','check'],env).strip()
@@ -50,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='r100-clean-') as tmp:
         shutil.copy2(src/'package-lock.json',E/'frontend.package-lock.json')
         run(['npm','ci','--ignore-scripts','--no-audit','--no-fund'],env,src)
         shutil.rmtree(src/'node_modules')
-        namespace=isolated([sys.executable,'-c',"import os; assert set(os.listdir('/sys/class/net'))=={'lo'}; print(os.readlink('/proc/self/ns/net'))"],env,src).strip()
+        namespace=isolated([sys.executable,'-c',"import os,socket; assert {name for _,name in socket.if_nameindex()}=={'lo'}; print(os.readlink('/proc/self/ns/net'))"],env,src).strip()
         assert namespace!=os.readlink('/proc/self/ns/net')
         isolated(['npm','ci','--offline','--ignore-scripts','--no-audit','--no-fund'],env,src)
         typed=isolated(['npm','run','typecheck'],env,src)

@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory(prefix=name) as td:
             out['aws_cli']=call([aws,'--version']).stdout.strip() or 'version reported on stderr'
             ae={'PATH':env['PATH'],'HOME':str(home),'AWS_ACCESS_KEY_ID':key,'AWS_SECRET_ACCESS_KEY':secret,'AWS_DEFAULT_REGION':'garage','AWS_EC2_METADATA_DISABLED':'true','AWS_MAX_ATTEMPTS':'1','AWS_CONFIG_FILE':os.devnull,'AWS_SHARED_CREDENTIALS_FILE':os.devnull,'AWS_PAGER':''}
             def s3(*args,check=True):
-                return call(['sudo','-n','nsenter','-t',str(pid),'-n','env','-i',*[k+'='+v for k,v in ae.items()],aws,'--no-cli-pager','--endpoint-url','http://127.0.0.1:3900',*args],check=check,timeout=30)
+                return call(['sudo','-n','nsenter','-t',str(pid),'-n','setpriv','--reuid',str(os.getuid()),'--regid',str(os.getgid()),'--clear-groups','env','-i',*[k+'='+v for k,v in ae.items()],aws,'--no-cli-pager','--endpoint-url','http://127.0.0.1:3900',*args],check=check,timeout=30)
             payload=p/'payload';payload.write_bytes(b'R1-00 SYNTHETIC attachment\n'); received=p/'received'
             s3('s3api','put-object','--bucket','synthetic-files','--key','staging/a','--body',payload)
             s3('s3api','get-object','--bucket','synthetic-files','--key','staging/a',received)
