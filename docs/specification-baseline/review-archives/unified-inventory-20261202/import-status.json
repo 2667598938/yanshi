@@ -72,13 +72,14 @@
     "branch": "rebuild/r1-00-foundation",
     "path": "rebuild/r1-00-foundation/evidence/ci-archive/46806643999/original.zip",
     "git_blob": "f91f1baf075d47fc2bb23c32ffbdefc0caf4edc5",
-    "sha256": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f"
+    "sha256": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f",
+    "remote_tree_verified": true
   },
   "pending": [
     "R1-01A admission full 17 members + original ZIP",
     "R1-01A handoff remaining 7 of 10 members + original ZIP",
     "R1-01B remaining 15 of 16 members + original ZIP",
-    "latest CI original ZIP only on isolation branch",
+    "latest CI original ZIP + five remaining members, only on isolation branch",
     "old historical designs, standalone unmatched originals and full member inventory pending transport/dedup/publication review"
   ],
   "quarantine": [
@@ -87,5 +88,24 @@
   ],
   "security_note": "Scoped archive path and common secret regex screening only; not exhaustive. No business execution.",
   "verification_base": "20e6caa1acbe1c3b58b7f255df51c92e9c66b777",
-  "note": "Corrected F3/F4 path-map key from target_path to actual target; original evidence kept in Git history. Git blob hashes independently matched the fixed remote tree; SHA-256 is from exact local source bytes, not all remote bodies rehashed."
+  "note": "Corrected F3/F4 path-map key from target_path to actual target; original evidence kept in Git history. Git blob hashes independently matched the fixed remote tree; SHA-256 is from exact local source bytes, not all remote bodies rehashed.",
+  "latest_ci": {
+    "branch": "rebuild/r1-00-foundation",
+    "commit": "c24818d327dcd5dbb38d034a358551647f7b03c3",
+    "state": "partial_archive",
+    "verified_originals": [
+      {
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/python-linux-amd64-cp313.requirements.txt",
+        "git_blob": "0387d51bc46ed9c17fb06541f7fa694c1b6e0d69",
+        "match": true
+      },
+      {
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/secret-scan.results.json",
+        "git_blob": "7e97bf4539f2b37a858d775512275b4d96e43488",
+        "match": true
+      }
+    ],
+    "manifest": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/archive-manifest.json",
+    "pending_original_zip_and_members": 6
+  }
 }
