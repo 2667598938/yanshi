@@ -1,0 +1,60 @@
+{
+  "schema_version": "C2.1",
+  "date": "2026-12-02",
+  "repository": "2667598938/yanshi",
+  "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
+  "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "blockers": [
+    {
+      "id": "HIST",
+      "state": "open",
+      "affects": [
+        "R-B1",
+        "R-B2",
+        "R-02"
+      ],
+      "evidence": "docs/specification-baseline/review-archives/unified-inventory-20261202/import-status.json"
+    },
+    {
+      "id": "A00-05",
+      "state": "partial",
+      "affects": [
+        "overall_admission"
+      ]
+    },
+    {
+      "id": "A00-08",
+      "state": "blocked",
+      "affects": [
+        "overall_admission"
+      ]
+    },
+    {
+      "id": "F0-A01–09",
+      "state": "blocked",
+      "affects": [
+        "F0_formal_admission"
+      ]
+    },
+    {
+      "id": "LOCAL-EVIDENCE",
+      "state": "unknown",
+      "affects": [
+        "V-A1",
+        "V-A2",
+        "V-A3",
+        "V-A4",
+        "V-A5"
+      ]
+    },
+    {
+      "id": "G-B06",
+      "state": "blocked",
+      "affects": [
+        "Owner_assisted_recovery"
+      ]
+    }
+  ],
+  "rule": "Do not silently close blockers; bounded local exception retained."
+}

@@ -1,0 +1,232 @@
+{
+  "schema_version": "C2.1",
+  "date": "2026-12-02",
+  "repository": "2667598938/yanshi",
+  "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
+  "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "tasks": [
+    {
+      "id": "D-A1",
+      "title": "底座及隔离数据模型",
+      "issue": {
+        "number": 22,
+        "url": "https://github.com/2667598938/yanshi/issues/22"
+      },
+      "source_id": "A1",
+      "state": "local_progress_unverified",
+      "depends_on": [],
+      "local_authorization": "existing_A_exception_only",
+      "remote_write": false,
+      "runtime_evidence": null,
+      "operations": [],
+      "tests": [],
+      "requirements": [
+        "全部候选表、原始字段差异及FK图；实际独立迁移脚本、空库迁移/回滚验证；不改旧库"
+      ],
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    },
+    {
+      "id": "D-A2",
+      "title": "验证渠道及注册前置",
+      "issue": {
+        "number": 23,
+        "url": "https://github.com/2667598938/yanshi/issues/23"
+      },
+      "source_id": "A2",
+      "state": "local_progress_unverified",
+      "depends_on": [
+        "D-A1"
+      ],
+      "local_authorization": "existing_A_exception_only",
+      "remote_write": false,
+      "runtime_evidence": null,
+      "operations": [
+        "identity.providers.list",
+        "identity.challenge.issue",
+        "identity.challenge.verify",
+        "identity.registration.intent",
+        "identity.legal.list"
+      ],
+      "tests": [
+        "R1-01A-T01",
+        "R1-01A-T02",
+        "R1-01A-T03",
+        "R1-01A-T04",
+        "R1-01A-T05",
+        "R1-01A-T06",
+        "R1-01A-T07",
+        "R1-01A-T08",
+        "R1-01A-T09",
+        "R1-01A-T10",
+        "R1-01A-T11",
+        "R1-01A-T12",
+        "R1-01A-T13",
+        "R1-01A-T14",
+        "R1-01A-T15",
+        "R1-01A-T16",
+        "R1-01A-T17",
+        "R1-01A-T18",
+        "R1-01A-T19",
+        "R1-01A-T20",
+        "R1-01A-T21"
+      ],
+      "requirements": [
+        "合成邮件仅进程内测试；失败计数提交；真实渠道不开放"
+      ],
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    },
+    {
+      "id": "D-A3",
+      "title": "原子注册",
+      "issue": {
+        "number": 24,
+        "url": "https://github.com/2667598938/yanshi/issues/24"
+      },
+      "source_id": "A3",
+      "state": "local_progress_unverified",
+      "depends_on": [
+        "D-A2"
+      ],
+      "local_authorization": "existing_A_exception_only",
+      "remote_write": false,
+      "runtime_evidence": null,
+      "operations": [
+        "identity.registration.confirm"
+      ],
+      "tests": [
+        "R1-01A-T22",
+        "R1-01A-T23",
+        "R1-01A-T24",
+        "R1-01A-T25",
+        "R1-01A-T26",
+        "R1-01A-T27",
+        "R1-01A-T28",
+        "R1-01A-T29",
+        "R1-01A-T30"
+      ],
+      "requirements": [
+        "精确协议集合及密码；主体、凭据、回执、事件同提交"
+      ],
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    },
+    {
+      "id": "D-A4",
+      "title": "登录、刷新、会话与撤销",
+      "issue": {
+        "number": 25,
+        "url": "https://github.com/2667598938/yanshi/issues/25"
+      },
+      "source_id": "A4",
+      "state": "local_progress_unverified",
+      "depends_on": [
+        "D-A3"
+      ],
+      "local_authorization": "existing_A_exception_only",
+      "remote_write": false,
+      "runtime_evidence": null,
+      "operations": [
+        "identity.login",
+        "identity.session.refresh",
+        "identity.sessions.list",
+        "identity.session.revoke"
+      ],
+      "tests": [
+        "R1-01A-T31",
+        "R1-01A-T32",
+        "R1-01A-T33",
+        "R1-01A-T34",
+        "R1-01A-T35",
+        "R1-01A-T36",
+        "R1-01A-T37",
+        "R1-01A-T38",
+        "R1-01A-T39",
+        "R1-01A-T40",
+        "R1-01A-T41",
+        "R1-01A-T42",
+        "R1-01A-T43",
+        "R1-01A-T44",
+        "R1-01A-T45",
+        "R1-01A-T46",
+        "R1-01A-T47"
+      ],
+      "requirements": [
+        "服务端真实授权；同源Cookie/CSRF；并发刷新、撤销及防枚举"
+      ],
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    },
+    {
+      "id": "D-A5",
+      "title": "前端联调与最终验收",
+      "issue": {
+        "number": 26,
+        "url": "https://github.com/2667598938/yanshi/issues/26"
+      },
+      "source_id": "A5",
+      "state": "local_progress_unverified",
+      "depends_on": [
+        "D-A4"
+      ],
+      "local_authorization": "existing_A_exception_only",
+      "remote_write": false,
+      "runtime_evidence": null,
+      "operations": [],
+      "tests": [
+        "R1-01A-T01",
+        "R1-01A-T02",
+        "R1-01A-T03",
+        "R1-01A-T04",
+        "R1-01A-T05",
+        "R1-01A-T06",
+        "R1-01A-T07",
+        "R1-01A-T08",
+        "R1-01A-T09",
+        "R1-01A-T10",
+        "R1-01A-T11",
+        "R1-01A-T12",
+        "R1-01A-T13",
+        "R1-01A-T14",
+        "R1-01A-T15",
+        "R1-01A-T16",
+        "R1-01A-T17",
+        "R1-01A-T18",
+        "R1-01A-T19",
+        "R1-01A-T20",
+        "R1-01A-T21",
+        "R1-01A-T22",
+        "R1-01A-T23",
+        "R1-01A-T24",
+        "R1-01A-T25",
+        "R1-01A-T26",
+        "R1-01A-T27",
+        "R1-01A-T28",
+        "R1-01A-T29",
+        "R1-01A-T30",
+        "R1-01A-T31",
+        "R1-01A-T32",
+        "R1-01A-T33",
+        "R1-01A-T34",
+        "R1-01A-T35",
+        "R1-01A-T36",
+        "R1-01A-T37",
+        "R1-01A-T38",
+        "R1-01A-T39",
+        "R1-01A-T40",
+        "R1-01A-T41",
+        "R1-01A-T42",
+        "R1-01A-T43",
+        "R1-01A-T44",
+        "R1-01A-T45",
+        "R1-01A-T46",
+        "R1-01A-T47",
+        "R1-01A-T48"
+      ],
+      "requirements": [
+        "登录/注册/验证码/协议/设备/退出页面；全48项运行验收及适用历史测试；不伪造后续功能"
+      ],
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    }
+  ],
+  "implementation_progress": null,
+  "reason": "no actual local implementation evidence received"
+}

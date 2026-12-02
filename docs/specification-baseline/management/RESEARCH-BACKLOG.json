@@ -1,0 +1,66 @@
+{
+  "schema_version": "C2.1",
+  "date": "2026-12-02",
+  "repository": "2667598938/yanshi",
+  "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
+  "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "tasks": [
+    {
+      "id": "R-HIST",
+      "title": "历史原件归档",
+      "issue": {
+        "number": 18,
+        "url": "https://github.com/2667598938/yanshi/issues/18"
+      },
+      "state": "in_progress",
+      "depends_on": [],
+      "authorization": "approved",
+      "acceptance": "safe exact originals, dedup, quarantined sources, fixed-ref SHA-256 readback and index"
+    },
+    {
+      "id": "R-B1",
+      "title": "身份恢复及绑定",
+      "issue": {
+        "number": 19,
+        "url": "https://github.com/2667598938/yanshi/issues/19"
+      },
+      "state": "blocked",
+      "depends_on": [
+        "R-HIST"
+      ],
+      "scope": "research_only",
+      "source": "docs/specification-baseline/review-archives/R1-01B/"
+    },
+    {
+      "id": "R-B2",
+      "title": "Owner 独立身份",
+      "issue": {
+        "number": 20,
+        "url": "https://github.com/2667598938/yanshi/issues/20"
+      },
+      "state": "blocked",
+      "depends_on": [
+        "R-HIST",
+        "R-B1"
+      ],
+      "scope": "research_only",
+      "source": "docs/specification-baseline/review-archives/R1-01B/"
+    },
+    {
+      "id": "R-02",
+      "title": "档案、目标及偏好",
+      "issue": {
+        "number": 21,
+        "url": "https://github.com/2667598938/yanshi/issues/21"
+      },
+      "state": "blocked",
+      "depends_on": [
+        "R-HIST",
+        "R-B2"
+      ],
+      "scope": "research_only",
+      "source": "docs/specification-baseline/review-archives/R1-01B/contracts/R1-02-preparation.refined.json"
+    }
+  ]
+}

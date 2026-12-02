@@ -1,0 +1,74 @@
+{
+  "schema_version": "C2.1",
+  "date": "2026-12-02",
+  "repository": "2667598938/yanshi",
+  "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
+  "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "tasks": [
+    {
+      "id": "D-A1",
+      "scope": "local_only",
+      "state": "reconcile_existing_local_work_before_start",
+      "depends_on": [],
+      "issue": {
+        "number": 22,
+        "url": "https://github.com/2667598938/yanshi/issues/22"
+      },
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    },
+    {
+      "id": "D-A2",
+      "scope": "local_only",
+      "state": "dependency_check_required",
+      "depends_on": [
+        "D-A1"
+      ],
+      "issue": {
+        "number": 23,
+        "url": "https://github.com/2667598938/yanshi/issues/23"
+      },
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    },
+    {
+      "id": "D-A3",
+      "scope": "local_only",
+      "state": "dependency_check_required",
+      "depends_on": [
+        "D-A2"
+      ],
+      "issue": {
+        "number": 24,
+        "url": "https://github.com/2667598938/yanshi/issues/24"
+      },
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    },
+    {
+      "id": "D-A4",
+      "scope": "local_only",
+      "state": "dependency_check_required",
+      "depends_on": [
+        "D-A3"
+      ],
+      "issue": {
+        "number": 25,
+        "url": "https://github.com/2667598938/yanshi/issues/25"
+      },
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    },
+    {
+      "id": "D-A5",
+      "scope": "local_only",
+      "state": "dependency_check_required",
+      "depends_on": [
+        "D-A4"
+      ],
+      "issue": {
+        "number": 26,
+        "url": "https://github.com/2667598938/yanshi/issues/26"
+      },
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+    }
+  ],
+  "rule": "queue entry does not grant permission; do not start until dependencies and explicit scope are checked"
+}

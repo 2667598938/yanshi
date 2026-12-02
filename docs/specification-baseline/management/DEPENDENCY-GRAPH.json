@@ -1,0 +1,72 @@
+{
+  "schema_version": "C2.1",
+  "date": "2026-12-02",
+  "repository": "2667598938/yanshi",
+  "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
+  "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "edges": [
+    {
+      "from": "R-HIST",
+      "to": "R-B1"
+    },
+    {
+      "from": "R-HIST",
+      "to": "R-B2"
+    },
+    {
+      "from": "R-B1",
+      "to": "R-B2"
+    },
+    {
+      "from": "R-HIST",
+      "to": "R-02"
+    },
+    {
+      "from": "R-B2",
+      "to": "R-02"
+    },
+    {
+      "from": "D-A1",
+      "to": "D-A2"
+    },
+    {
+      "from": "D-A2",
+      "to": "D-A3"
+    },
+    {
+      "from": "D-A3",
+      "to": "D-A4"
+    },
+    {
+      "from": "D-A4",
+      "to": "D-A5"
+    },
+    {
+      "from": "D-A1",
+      "to": "V-A1"
+    },
+    {
+      "from": "D-A2",
+      "to": "V-A2"
+    },
+    {
+      "from": "D-A3",
+      "to": "V-A3"
+    },
+    {
+      "from": "D-A4",
+      "to": "V-A4"
+    },
+    {
+      "from": "D-A5",
+      "to": "V-A5"
+    }
+  ],
+  "rules": [
+    "Research is independent of A completion; B research can produce conditional candidates only.",
+    "Implementation depends on actual accepted contracts, runtime evidence and specific Owner approval.",
+    "A local exception does not transfer to B.",
+    "A blocker propagates only to affected dependencies; nonblocking independent work may proceed."
+  ]
+}

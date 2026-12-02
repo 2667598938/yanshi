@@ -1,0 +1,45 @@
+{
+  "schema_version": "C2.1",
+  "date": "2026-12-02",
+  "repository": "2667598938/yanshi",
+  "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
+  "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "records": [
+    {
+      "id": "AUTH-C2",
+      "state": "approved",
+      "scope": "C2 dual-track management docs on main and issue tracking; continue prior authorized archive import",
+      "prohibitions": [
+        "business implementation",
+        "expand Doubao permission",
+        "deployment",
+        "production data"
+      ]
+    },
+    {
+      "id": "AUTH-HIST",
+      "state": "approved",
+      "scope": "safe historical originals; R1-01A/B main docs, R1-00 evidence isolated; do not overwrite current spec"
+    },
+    {
+      "id": "AUTH-A-LOCAL",
+      "state": "approved_bounded",
+      "scope": "A1–A5 local isolated synthetic implementation only",
+      "remote_write": false
+    },
+    {
+      "id": "AUTH-B-DEV",
+      "state": "not_granted"
+    },
+    {
+      "id": "AUTH-R02-DEV",
+      "state": "not_granted"
+    },
+    {
+      "id": "AUTH-CODE-PUSH-MERGE-DEPLOY",
+      "state": "separate_approval_required"
+    }
+  ],
+  "future_research_push": "per-round explicit approval"
+}

@@ -1,0 +1,47 @@
+{
+  "schema_version": "C2.1",
+  "date": "2026-12-02",
+  "repository": "2667598938/yanshi",
+  "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
+  "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "handoffs": [
+    {
+      "id": "H-A",
+      "state": "remote_verified",
+      "spec_ref": "f4360154592d6e2635208b041792000691f04643",
+      "code_base_ref": null,
+      "code_base_reason": "Doubao must report actual local parent; do not assume main or foundation evidence head",
+      "paths": [
+        "docs/specification-baseline/review-archives/R1-01A-admission/",
+        "docs/specification-baseline/review-archives/R1-01A-handoff/"
+      ],
+      "manifest": "docs/specification-baseline/review-archives/unified-inventory-20261202/import-status.json",
+      "authorization": "AUTH-A-LOCAL",
+      "receiver_evidence": "awaiting"
+    },
+    {
+      "id": "H-B",
+      "state": "research_only_remote_verified",
+      "spec_ref": "f4360154592d6e2635208b041792000691f04643",
+      "paths": [
+        "docs/specification-baseline/review-archives/R1-01B/"
+      ],
+      "authorization": "not_granted_for_implementation"
+    }
+  ],
+  "required_fields": [
+    "task_id",
+    "spec_ref",
+    "code_base_ref",
+    "file_paths",
+    "sha256",
+    "scope",
+    "authorization_id",
+    "diff",
+    "test_commands",
+    "exit_codes",
+    "runtime_results",
+    "audit_status"
+  ]
+}

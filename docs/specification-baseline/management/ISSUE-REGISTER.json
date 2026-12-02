@@ -1,0 +1,61 @@
+{
+  "schema_version": "C2.1",
+  "date": "2026-12-02",
+  "repository": "2667598938/yanshi",
+  "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
+  "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "issues": [
+    {
+      "task_id": "R-HIST",
+      "number": 18,
+      "url": "https://github.com/2667598938/yanshi/issues/18"
+    },
+    {
+      "task_id": "R-B1",
+      "number": 19,
+      "url": "https://github.com/2667598938/yanshi/issues/19"
+    },
+    {
+      "task_id": "R-B2",
+      "number": 20,
+      "url": "https://github.com/2667598938/yanshi/issues/20"
+    },
+    {
+      "task_id": "R-02",
+      "number": 21,
+      "url": "https://github.com/2667598938/yanshi/issues/21"
+    },
+    {
+      "task_id": "D-A1",
+      "number": 22,
+      "url": "https://github.com/2667598938/yanshi/issues/22"
+    },
+    {
+      "task_id": "D-A2",
+      "number": 23,
+      "url": "https://github.com/2667598938/yanshi/issues/23"
+    },
+    {
+      "task_id": "D-A3",
+      "number": 24,
+      "url": "https://github.com/2667598938/yanshi/issues/24"
+    },
+    {
+      "task_id": "D-A4",
+      "number": 25,
+      "url": "https://github.com/2667598938/yanshi/issues/25"
+    },
+    {
+      "task_id": "D-A5",
+      "number": 26,
+      "url": "https://github.com/2667598938/yanshi/issues/26"
+    },
+    {
+      "task_id": "V-A",
+      "number": 27,
+      "url": "https://github.com/2667598938/yanshi/issues/27"
+    }
+  ],
+  "rule": "Link commit, contract/requirement ID, and evidence; issue creation is not permission."
+}

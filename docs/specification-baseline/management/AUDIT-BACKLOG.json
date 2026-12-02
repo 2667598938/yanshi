@@ -1,0 +1,75 @@
+{
+  "schema_version": "C2.1",
+  "date": "2026-12-02",
+  "repository": "2667598938/yanshi",
+  "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
+  "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
+  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "tasks": [
+    {
+      "id": "V-A1",
+      "issue": {
+        "number": 27,
+        "url": "https://github.com/2667598938/yanshi/issues/27"
+      },
+      "target": "D-A1",
+      "state": "awaiting_evidence",
+      "depends_on": [
+        "D-A1"
+      ],
+      "acceptance": "actual diff, reproducible test evidence, severity and remediation; no invented pass"
+    },
+    {
+      "id": "V-A2",
+      "issue": {
+        "number": 27,
+        "url": "https://github.com/2667598938/yanshi/issues/27"
+      },
+      "target": "D-A2",
+      "state": "awaiting_evidence",
+      "depends_on": [
+        "D-A2"
+      ],
+      "acceptance": "actual diff, reproducible test evidence, severity and remediation; no invented pass"
+    },
+    {
+      "id": "V-A3",
+      "issue": {
+        "number": 27,
+        "url": "https://github.com/2667598938/yanshi/issues/27"
+      },
+      "target": "D-A3",
+      "state": "awaiting_evidence",
+      "depends_on": [
+        "D-A3"
+      ],
+      "acceptance": "actual diff, reproducible test evidence, severity and remediation; no invented pass"
+    },
+    {
+      "id": "V-A4",
+      "issue": {
+        "number": 27,
+        "url": "https://github.com/2667598938/yanshi/issues/27"
+      },
+      "target": "D-A4",
+      "state": "awaiting_evidence",
+      "depends_on": [
+        "D-A4"
+      ],
+      "acceptance": "actual diff, reproducible test evidence, severity and remediation; no invented pass"
+    },
+    {
+      "id": "V-A5",
+      "issue": {
+        "number": 27,
+        "url": "https://github.com/2667598938/yanshi/issues/27"
+      },
+      "target": "D-A5",
+      "state": "awaiting_evidence",
+      "depends_on": [
+        "D-A5"
+      ],
+      "acceptance": "actual diff, reproducible test evidence, severity and remediation; no invented pass"
+    }
+  ]
+}
