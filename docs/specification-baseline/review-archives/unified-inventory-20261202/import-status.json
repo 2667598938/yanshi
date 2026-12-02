@@ -107,5 +107,91 @@
     ],
     "manifest": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/archive-manifest.json",
     "pending_original_zip_and_members": 6
+  },
+  "direct_remote_sha256": {
+    "method": "fetch exact remote base64 at fixed commit, decode bytes, recompute SHA-256 with two standard-vector self-tests",
+    "result": "10/10",
+    "checks": [
+      {
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/DOUBAO-开发总指令.md",
+        "ref": "1babbc5aabe7f9985d6fdeacaf4fc56a8785ad60",
+        "sha256": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b",
+        "expected_sha256": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b",
+        "bytes": 3926,
+        "match": true
+      },
+      {
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-01B-research.candidate.json",
+        "ref": "1babbc5aabe7f9985d6fdeacaf4fc56a8785ad60",
+        "sha256": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de",
+        "expected_sha256": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de",
+        "bytes": 3599,
+        "match": true
+      },
+      {
+        "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-02-preparation.json",
+        "ref": "1babbc5aabe7f9985d6fdeacaf4fc56a8785ad60",
+        "sha256": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5",
+        "expected_sha256": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5",
+        "bytes": 26027,
+        "match": true
+      },
+      {
+        "path": "docs/specification-baseline/review-archives/R1-01B/contracts/R1-02-preparation.refined.json",
+        "ref": "1babbc5aabe7f9985d6fdeacaf4fc56a8785ad60",
+        "sha256": "3c7d58c12d975aa1131cd31a1126da0e50757988bb33863a796ceb4648ca745d",
+        "expected_sha256": "3c7d58c12d975aa1131cd31a1126da0e50757988bb33863a796ceb4648ca745d",
+        "bytes": 52623,
+        "match": true
+      },
+      {
+        "path": "docs/specification-baseline/review-archives/unified-inventory-20261202/inventory.json",
+        "ref": "1babbc5aabe7f9985d6fdeacaf4fc56a8785ad60",
+        "sha256": "da5194ded50d10ced920329efbf073d9bdc07c32f72993396b11dde79afc7c57",
+        "expected_sha256": "da5194ded50d10ced920329efbf073d9bdc07c32f72993396b11dde79afc7c57",
+        "bytes": 65813,
+        "match": true
+      },
+      {
+        "path": "docs/specification-baseline/review-archives/unified-inventory-20261202/ENGINEERING-INDEX.review.md",
+        "ref": "1babbc5aabe7f9985d6fdeacaf4fc56a8785ad60",
+        "sha256": "f5f4691c9d4ffe12ee5eb3457247274bda30bd59c1b8a23d01b97e64c0d12ed9",
+        "expected_sha256": "f5f4691c9d4ffe12ee5eb3457247274bda30bd59c1b8a23d01b97e64c0d12ed9",
+        "bytes": 5383,
+        "match": true
+      },
+      {
+        "path": "docs/specification-baseline/review-archives/unified-inventory-20261202/DOUBAO-START-HERE.review.md",
+        "ref": "1babbc5aabe7f9985d6fdeacaf4fc56a8785ad60",
+        "sha256": "5387b16e7bc480be7a6c670517c8e057cb31573273e94ebb1473bac4e5885cb3",
+        "expected_sha256": "5387b16e7bc480be7a6c670517c8e057cb31573273e94ebb1473bac4e5885cb3",
+        "bytes": 2577,
+        "match": true
+      },
+      {
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/python-linux-amd64-cp313.requirements.txt",
+        "ref": "c24818d327dcd5dbb38d034a358551647f7b03c3",
+        "sha256": "0ee468a559a3c7ea0ec8b5a9aedc137993f5154e19ab01457b64d7a4b72b0dda",
+        "expected_sha256": "0ee468a559a3c7ea0ec8b5a9aedc137993f5154e19ab01457b64d7a4b72b0dda",
+        "bytes": 1834,
+        "match": true
+      },
+      {
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/secret-scan.results.json",
+        "ref": "c24818d327dcd5dbb38d034a358551647f7b03c3",
+        "sha256": "30679bcdd93d8ceae0f07427adda0674e1dd6ce7b87c9db5c672c3da71220e8a",
+        "expected_sha256": "30679bcdd93d8ceae0f07427adda0674e1dd6ce7b87c9db5c672c3da71220e8a",
+        "bytes": 454,
+        "match": true
+      },
+      {
+        "path": "rebuild/r1-00-foundation/evidence/ci-archive/46806643999/original.zip",
+        "ref": "c24818d327dcd5dbb38d034a358551647f7b03c3",
+        "sha256": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f",
+        "expected_sha256": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f",
+        "bytes": 2106,
+        "match": true
+      }
+    ]
   }
 }
