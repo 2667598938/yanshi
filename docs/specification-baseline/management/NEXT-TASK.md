@@ -1,0 +1,13 @@
+# 豆包下一任务领取合同（C2）
+
+本文件落实已批准 C2 Q1–Q6，不授予新开发或远端写入权限。
+
+每次开工、恢复、切片完成后，读取 main 最新 [开发入口](../DOUBAO-START-HERE.md)、[待开发任务池](READY-BACKLOG.json)、[实施池](DEVELOPMENT-BACKLOG.json)、[依赖](DEPENDENCY-GRAPH.json)、[授权](AUTHORIZATION-LEDGER.json)、[交接](HANDOFF-REGISTER.json)、[阻断](BLOCKER-REGISTER.json) 与 [审计池](AUDIT-BACKLOG.json)，固定实际 spec_ref，并单独报告本地代码父基线。
+
+1. 对照本地 git status/log/diff、合成迁移与运行证据；只跳过已有真实通过证据的工作，不重复开发，不覆盖本地成果。
+2. 按任务 ID 与依赖拓扑领取首个未完成、已授权、前置条件已满足的切片。A1→A2→A3→A4→A5。下一切片的硬依赖必须核验，不需等待无关切片的审计；依赖审计发现 blocker 时停止受影响链。候选、待审批、待证据的记录不能当作通过。
+3. 每片完成后保留本地提交或 diff、命令/环境/退出码/真实输出、测试 ID、证据 SHA-256、失败与阻断；交 Owner 转给独立审计。禁止在没有代码推送授权时上传代码或自行更新 GitHub。无远端写权限时本地记录进度，不假设远端任务池已同步。
+4. 再读最新任务池，比较规范变更；如影响已做工作，提交差异审计，不自行改变合同。若存在已授权且无阻断依赖的任务，继续执行。若没有，返回 NO_AUTHORIZED_TASK/BLOCKED 与原因；只做已授权的整改、合成回归或证据整理，不制造新功能。
+5. A5 完成后，B1/B2/R1-02 必须分别具备 Owner 实施授权、已入库并远端核验的交接包、依赖及安全准入。研究完成或 Issue 已创建都不等于实施准入。研究方持续更新队列，Owner 不需复制全部规范。
+
+返回格式：task_id, spec_ref, code_base_ref, local_commit/diff, test_results, evidence_paths_sha256, blockers, next_task_id, next_task_eligibility, next_task_reason。明确 pass/fail/blocked/not_run；独立审计由 ChatGPT 根据证据完成。两 AI 不具备默认直接通信或后台自动执行，须由 Owner 触发工作并交接尚未共享的证据。

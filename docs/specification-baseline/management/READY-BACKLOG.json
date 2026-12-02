@@ -70,5 +70,14 @@
       "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
     }
   ],
-  "rule": "queue entry does not grant permission; do not start until dependencies and explicit scope are checked"
+  "rule": "queue entry does not grant permission; do not start until dependencies and explicit scope are checked",
+  "claim_policy": {
+    "entrypoint": "docs/specification-baseline/management/NEXT-TASK.md",
+    "refresh": "At every start, slice completion, resume, and before claiming next task; read current main and pin spec_ref.",
+    "selection": "Reconcile actual local evidence; skip only proven complete tasks. Select first incomplete authorized task with all blocking prerequisites satisfied; do not wait for unrelated audit.",
+    "after_slice": "Preserve local commit or diff and synthetic runtime evidence; deliver to Owner for independent audit; never mark independent audit passed yourself.",
+    "next_stage": "No automatic B1/B2/R1-02 implementation. Require verified research/handoff, explicit Owner implementation authorization and applicable admission evidence.",
+    "when_none": "Report BLOCKED or NO_AUTHORIZED_TASK and exact unmet dependency; only already-authorized remediation/regression is allowed.",
+    "remote_write": false
+  }
 }

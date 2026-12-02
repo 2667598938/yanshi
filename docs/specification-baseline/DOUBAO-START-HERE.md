@@ -16,3 +16,6 @@
 
 ## C2 任务领取
 先读 [研发管理入口](management/MASTER-ROADMAP.md) 和 [开发任务池](management/DEVELOPMENT-BACKLOG.json)。按实际依赖及既有授权执行 A1–A5，逐切片交证据，勿等待整个阶段结束；研究与实施不互相阻塞无依赖的任务。Issue 不授予新权限。
+
+## 下一任务自动领取（按授权和依赖）
+[下一任务领取合同](management/NEXT-TASK.md)：每次开工、恢复或完成切片后重新读取任务池；只领取已授权且依赖满足的任务。A5 后未获 B 实施授权即停在边界。

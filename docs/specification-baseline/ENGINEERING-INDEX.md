@@ -22,3 +22,5 @@
 
 ## C2 研发管理
 [总路线图及四个任务池](management/MASTER-ROADMAP.md) · [项目状态](management/PROJECT-STATUS.md) · [Issues 对照](management/ISSUE-REGISTER.json)。研究与实施并行；历史归档闸门、A 本地例外、B/R1-02 实施禁令不变。
+
+[下一任务领取合同](management/NEXT-TASK.md) 是 C2 任务交接入口；不改变现有授权。历史原件继续补齐，未完成完整核验前保留研究闸门。
