@@ -14,7 +14,9 @@
         "R-B2",
         "R-02"
       ],
-      "evidence": "docs/specification-baseline/review-archives/unified-inventory-20261202/import-status.json"
+      "evidence": "docs/specification-baseline/review-archives/unified-inventory-20261202/import-status.json",
+      "round2_evidence": "docs/specification-baseline/review-archives/R-HIST-round2/remote-readback-delta.json",
+      "remaining": "F4-04 exact ZIP transport and fixed-ref SHA-256 readback, 17 standalone dispositions, 3 quarantined entries, original round2 package and disposition.json transfer; no gate closure."
     },
     {
       "id": "A00-05",
