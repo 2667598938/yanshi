@@ -78,6 +78,9 @@
     "after_slice": "Preserve local commit or diff and synthetic runtime evidence; deliver to Owner for independent audit; never mark independent audit passed yourself.",
     "next_stage": "No automatic B1/B2/R1-02 implementation. Require verified research/handoff, explicit Owner implementation authorization and applicable admission evidence.",
     "when_none": "Report BLOCKED or NO_AUTHORIZED_TASK and exact unmet dependency; only already-authorized remediation/regression is allowed.",
-    "remote_write": false
+    "remote_write": false,
+    "a1_acceptance": "tests=[] does not waive migration, rollback, field/FK and isolation evidence; apply original worklist.",
+    "audit_state": "Report local_status and audit_status separately; independent audit cannot be self-approved.",
+    "repair_limit": "At most 3 automatic repair attempts for the same failure within existing scope; report blocker thereafter."
   }
 }
