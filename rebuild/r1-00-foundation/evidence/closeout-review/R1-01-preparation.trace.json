@@ -1,0 +1,769 @@
+{
+  "source_commit": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "source_blob": "53794a1e39a1204fc0a6b82078a5700077df80e7",
+  "scope": "candidate contract preparation only; not authorized implementation",
+  "authority": [
+    "spec/62",
+    "spec/145",
+    "spec/149"
+  ],
+  "requirements": [
+    {
+      "id": "AUTH-D01-R01",
+      "requirement": "游客无需登录浏览公共目录",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "per_atom_prior_candidates": [
+          "catalog.institutions.list"
+        ],
+        "registered_formal_id_only": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "guest G；目录中已发布院校I、未审核I2；无会话",
+        "action": "浏览公共目录并搜索I及I2",
+        "expected": "已发布公开字段可查，不要求登录；未审核I2不可见，不泄漏私人数据",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "R1-02 public catalog"
+    },
+    {
+      "id": "AUTH-D01-R02",
+      "requirement": "游客仅有限体验",
+      "prior_class": "domain-gap",
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "未登录游客G与账户A的私人任务、公共目录",
+        "action": "G新增本地任务，直接请求正式用户写入及Owner命令，再预览导入",
+        "expected": "guest can use local tasks, cannot call user/Owner mutation; imported record not rewarded",
+        "evidence": "服务签名、权限及权威实体/版本、领域回执与数据差异；未登记服务先审合同，不直接发请求。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D01-R03",
+      "requirement": "私人云端访问拒绝",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "security",
+        "fixture": "游客G、用户A的私有任务/附件、未登录请求",
+        "action": "以G访问A的列表、详情、下载、同步与Owner入口；再以A访问本人任务作正对照",
+        "expected": "G不得得到正文、存在性泄漏或云端写入；A仅能读取授权对象",
+        "evidence": "鉴权决策、HTTP响应、对象访问记录及DB前后快照"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D02-R01",
+      "requirement": "首发允许注册",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "registered_formal_id_only": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "全新标识A，注册策略开放，测试已验证渠道",
+        "action": "发起注册意图，完成真实测试证明及本人协议确认",
+        "expected": "有效新账户可建号、登录；注册策略关闭对照拒绝新建号",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D02-R02",
+      "requirement": "注册准入配置不能绕过身份核验",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "security",
+        "fixture": "注册开关开启、未验证和已验证挑战各一、协议v1",
+        "action": "直接确认未验证注册；重放已消费挑战；再以有效挑战、协议及本人确认提交",
+        "expected": "未验证/过期/复用挑战均不建号；仅合法确认原子创建一个账户及同意记录",
+        "evidence": "挑战/账户/协议表、命令回执、审计"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D03-R01",
+      "requirement": "规划渠道分批登记",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.providers.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.providers.list"
+        ],
+        "registered_formal_id_only": [
+          "identity.providers.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "Owner登记渠道C1已测试、C2待验证、C3停用",
+        "action": "分别登记渠道候选、版本及验证记录",
+        "expected": "目录按独立渠道存版本/就绪状态；登记不自动开放",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D03-R02",
+      "requirement": "仅真实就绪渠道开放",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.providers.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.providers.list"
+        ],
+        "registered_formal_id_only": [
+          "identity.providers.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "Owner登记渠道C1已测试、C2待验证、C3停用",
+        "action": "用真实可用渠道C1与待验C2发起登录",
+        "expected": "仅C1提供真实动作；C2无真实发送",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D03-R03",
+      "requirement": "未验证渠道明确关闭",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.providers.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.providers.list"
+        ],
+        "registered_formal_id_only": [
+          "identity.providers.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "Owner登记渠道C1已测试、C2待验证、C3停用",
+        "action": "将C1安全停用后刷新入口及尝试旧深链",
+        "expected": "显示真实关闭原因；服务端拒新挑战/登录",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D04-R01",
+      "requirement": "首次验证不自动建号",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.challenge.verify",
+          "identity.registration.intent"
+        ],
+        "registered_formal_id_only": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "全新标识、已验证challenge、注册意图、协议v1/v2",
+        "action": "仅完成身份验证，关闭界面",
+        "expected": "账户数不增加，保留受控注册意图",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D04-R02",
+      "requirement": "本人确认首次注册",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.registration.confirm"
+        ],
+        "registered_formal_id_only": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "全新标识、已验证challenge、注册意图、协议v1/v2",
+        "action": "本人明确选择注册并提交；重放同确认",
+        "expected": "成功一次，返回唯一account和原回执；无本人确认不建号",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D04-R03",
+      "requirement": "同意准确协议版本后原子创建",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.legal.list",
+          "identity.registration.confirm"
+        ],
+        "registered_formal_id_only": [
+          "identity.challenge.verify",
+          "identity.registration.intent",
+          "identity.registration.confirm",
+          "identity.legal.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "全新标识、已验证challenge、注册意图、协议v1/v2",
+        "action": "在确认前切换协议版本，再以准确同意快照确认",
+        "expected": "旧协议确认拒绝或重验；有效同意与建号同事务，故障不留半账户",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D05-R01",
+      "requirement": "不强制绑定手机",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "integration",
+        "fixture": "仅有一项已批准且真实就绪的非手机认证方式的A",
+        "action": "注册、登录、普通学习与恢复可用性检查；不填写手机号",
+        "expected": "不要求为基本学习额外绑手机；合法非手机途径可用；无可信恢复途径须明确阻断",
+        "evidence": "用户流程、渠道配置、认证回执"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D05-R02",
+      "requirement": "无手机仍有合法认证路径",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.login"
+        ],
+        "registered_formal_id_only": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "仅批准的非手机可信渠道A；手机号为空",
+        "action": "使用该渠道注册/登录，检查基本路径",
+        "expected": "合法路径可用且不强迫手机；未核渠道不冒充可用",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D06-R01",
+      "requirement": "可查看多设备会话",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.sessions.list"
+        ],
+        "registered_formal_id_only": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "用户A两会话S1/S2、用户B会话S3；专注F",
+        "action": "A查看会话列表、刷新与筛选",
+        "expected": "仅本人S1/S2及可信设备/状态；不显示凭据明文或B",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D06-R02",
+      "requirement": "可撤销会话",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.session.revoke"
+        ],
+        "registered_formal_id_only": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "用户A两会话S1/S2、用户B会话S3；专注F",
+        "action": "A撤销S2并用其旧访问/刷新凭据再请求",
+        "expected": "S2立即失权，S1不受无关影响；重复撤销幂等",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D06-R03",
+      "requirement": "专注保持单主",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "per_atom_prior_candidates": [
+          "focus.lease.acquire"
+        ],
+        "registered_formal_id_only": [
+          "identity.sessions.list",
+          "identity.session.revoke",
+          "focus.lease.acquire"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "用户A两会话S1/S2、用户B会话S3；专注F",
+        "action": "S1、S2并发申请F主写资格",
+        "expected": "仅一个有效lease，其他镜像或需显式接管",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "R1-04 focus authority"
+    },
+    {
+      "id": "AUTH-D08-R01",
+      "requirement": "Owner独立主体",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.owner.login"
+        ],
+        "registered_formal_id_only": [
+          "identity.owner.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "普通账户与独立Owner principal；Owner MFA未通过/通过",
+        "action": "分别以两个audience登录及交叉访问",
+        "expected": "各自主体、会话、权限隔离；同真人不自动继承Owner",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D08-R02",
+      "requirement": "MFA强制",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.owner.login"
+        ],
+        "registered_formal_id_only": [
+          "identity.owner.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "普通账户与独立Owner principal；Owner MFA未通过/通过",
+        "action": "Owner仅第一因子后访问，再完成MFA",
+        "expected": "第一因子不足，合法MFA后按当前授权访问；撤销后失效",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D08-R03",
+      "requirement": "普通凭据不能访问后台",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "security",
+        "fixture": "普通用户凭据、独立Owner凭据、Owner API/WS票据",
+        "action": "用户请求Owner读写及实时入口；篡改role/audience；Owner合法MFA后正对照",
+        "expected": "普通主体无Owner数据/命令权限；服务端拒绝而非仅隐藏菜单",
+        "evidence": "授权矩阵、服务端审计、DB差异"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D09-R01",
+      "requirement": "Owner可受控协助恢复",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "registered_formal_id_only": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "Owner受权客服、账户A可信渠道、恢复工单",
+        "action": "创建协助恢复请求，发送给本人，等待本人完成",
+        "expected": "工单及请求独立追踪，Owner不知新密码；本人成功才记录恢复完成",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "AUTH-D09-R02",
+      "requirement": "不得替本人设置密码",
+      "prior_class": "F5",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "kind": "security",
+        "fixture": "受权客服工单及待恢复账户A",
+        "action": "Owner尝试直接写密码/散列或取得本人凭证；本人用合法一次性证明设密",
+        "expected": "Owner不能知悉或设定密码；本人合法恢复后旧会话失效，工单不等于成功",
+        "evidence": "恢复状态、密码凭据版本、会话撤销、脱敏日志"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "HOME-D08-R01",
+      "requirement": "一次性恢复凭证",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.recovery.complete"
+        ],
+        "registered_formal_id_only": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "账户A合法恢复渠道、一次性恢复证明P及Owner工单",
+        "action": "使用P一次后重放；另测过期/错误目的",
+        "expected": "仅首次合法目的可消费；过期或重放拒绝，无重复恢复",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "HOME-D08-R02",
+      "requirement": "本人设密",
+      "prior_class": "direct-partial-candidate",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "per_atom_prior_candidates": [
+          "identity.recovery.complete"
+        ],
+        "registered_formal_id_only": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "账户A合法恢复渠道、一次性恢复证明P及Owner工单",
+        "action": "本人通过P设置新密码，Owner尝试代设",
+        "expected": "仅本人设密；旧会话撤销，不把Owner工单当本人授权",
+        "evidence": "脱敏请求/响应、实际operation_id与版本、领域回执、权威前后快照；适用时界面截图。父级候选绑定须经切片审核。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "per-operation authority and F0 evidence review"
+    },
+    {
+      "id": "HOME-D08-R03",
+      "requirement": "无渠道人工核验",
+      "prior_class": "domain-gap",
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.recovery.complete",
+          "identity.owner.recovery_assist"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "case": {
+        "fixture": "无可信渠道的账户与单Owner，无独立复核服务",
+        "action": "尝试人工恢复、代设密码、伪造第二审核",
+        "expected": "阻断高危恢复；Owner不得代设密码或虚构复核",
+        "evidence": "服务签名、权限及权威实体/版本、领域回执与数据差异；未登记服务先审合同，不直接发请求。"
+      },
+      "verification": "not_run",
+      "contract_status": "review_required",
+      "implementation_authorized": false,
+      "extra_dependency": "F0-A06 independent review; keep disabled"
+    }
+  ],
+  "inherited_blockers": [
+    "F0-A01",
+    "F0-A02",
+    "F0-A03",
+    "F0-A04",
+    "F0-A05",
+    "F0-A06",
+    "F0-A07",
+    "F0-A08",
+    "F0-A09"
+  ],
+  "note": "24 primary R1-01 requirements only, not entire identity scope; R1-07 data rights and other dependent stages retained. No numeric OTP/password/session policy frozen."
+}

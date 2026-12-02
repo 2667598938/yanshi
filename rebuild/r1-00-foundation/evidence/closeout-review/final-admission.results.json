@@ -1,0 +1,169 @@
+{
+  "scope": "independent read-only remote and original-artifact evidence review; no production authorization",
+  "main": "6bcca995ad06fbd6ce70957b9f18da62e758d63f",
+  "branch": "rebuild/r1-00-foundation",
+  "tested_head": "6d2f2325754baabc0ba4767ab2e41018d24c435e",
+  "original_33_blobs_unchanged": true,
+  "original_parent_files_unchanged": 1001,
+  "branch_only_changes_before_final_archive": 53,
+  "protection": {
+    "branch_protected": false,
+    "branch_required_contexts": [],
+    "main_protected": false,
+    "repository_rulesets_count": 0,
+    "main_detailed_protection": "403 from prior read; no admin access",
+    "modified": false
+  },
+  "runs": [
+    {
+      "id": 46806643999,
+      "head": "3ebb3da18a54e78281228685420bff315e7b89ed",
+      "conclusion": "success",
+      "artifact": 15569480370,
+      "digest": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f"
+    },
+    {
+      "id": 46809714341,
+      "head": "f8bce0baa3f3deb072fa97580a0addbe5ab94c0c",
+      "conclusion": "failure",
+      "artifact": 15569449380,
+      "digest": "138016c6072e5ab8c4fdb17c6a9d855ee6647beba2673242b90d693272d43d49"
+    },
+    {
+      "id": 46810075474,
+      "head": "6d2f2325754baabc0ba4767ab2e41018d24c435e",
+      "conclusion": "success",
+      "artifact": 15569254788,
+      "digest": "d03f9b9d879613057fb7692bb2ac789cb8419cf55e6032c27a551b40bbe18d31",
+      "job": 143217785203,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify immutable original evidence and source",
+          "conclusion": "success"
+        },
+        {
+          "name": "Hash-locked Python clean installation and tests",
+          "conclusion": "success"
+        },
+        {
+          "name": "Vue Vite TypeScript clean offline build",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual isolated S3 object lifecycle",
+          "conclusion": "success"
+        },
+        {
+          "name": "Actual isolated worker and crash rollback",
+          "conclusion": "success"
+        },
+        {
+          "name": "Upload evidence only",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "results": {
+    "python_wheels": 19,
+    "python_tests_passed": 21,
+    "npm_lock_entries": 67,
+    "vue": "3.5.44",
+    "vite": "8.3.5",
+    "typescript": "5.8.3",
+    "s3_checks_passed": 6,
+    "worker_checks_passed": 4,
+    "postgres_redis_prior_checks_passed": 8,
+    "service_memory_bytes": 536870912,
+    "service_cpu_quota": "100000 100000",
+    "service_pids": 128,
+    "service_network": "none",
+    "public_ports": 0
+  },
+  "gates": [
+    {
+      "id": "A00-01",
+      "status": "pass",
+      "reason": "real parent ancestry and original files unchanged; branch-only writes"
+    },
+    {
+      "id": "A00-02",
+      "status": "partial",
+      "reason": "Python 19-wheel Linux amd64 CPython 3.13 lock committed and clean installed; npm 67-entry lock preserved in artifact and npm ci offline tested, future CI does not yet consume immutable prior npm lock; license and production/platform review pending"
+    },
+    {
+      "id": "A00-03",
+      "status": "partial",
+      "reason": "actual offline subprocess netns, non-root execution and service cgroups/no ports passed; hosted runner itself online for authorized dependency acquisition; full secret scan and broader environment review not evidenced"
+    },
+    {
+      "id": "A00-04",
+      "status": "pass",
+      "reason": "prior actual PostgreSQL rollback, unique, atomic receipt/outbox, two connections lock/CAS; current independent worker crash and replay"
+    },
+    {
+      "id": "A00-05",
+      "status": "partial",
+      "reason": "actual CI successful for tested SHA; branch metadata says protection disabled and no required contexts; no settings changes; required checks enforcement not verified"
+    },
+    {
+      "id": "A00-06",
+      "status": "pass",
+      "reason": "original codegen rejection re-run; B08 remains open"
+    },
+    {
+      "id": "A00-07",
+      "status": "pass",
+      "reason": "synthetic backup restore and original log policy tests passed; production RPO/RTO not approved"
+    },
+    {
+      "id": "A00-08",
+      "status": "blocked",
+      "reason": "A00-02/03/05 remain partial; R1-01 independently requires F0 and specific contract approval"
+    }
+  ],
+  "ready_for_r1_01_implementation": false,
+  "production_tests": 0,
+  "production_deployment": false,
+  "limitations": [
+    "S3 single node test only, no antivirus or production auth/lifecycle/retention; no production storage selection",
+    "Worker uses actual independent PostgreSQL client and synthetic transaction, not formal broker/lease implementation",
+    "Action Node 20 runtime deprecation warnings; pin updated supported actions before long-term production CI",
+    "No browser DOM execution of new Vite build",
+    "No full production dependency/CVE/license review or full secret scan",
+    "No new production data or credentials",
+    "Final evidence-only commit will not trigger CI; tested ancestor is explicitly recorded"
+  ]
+}
