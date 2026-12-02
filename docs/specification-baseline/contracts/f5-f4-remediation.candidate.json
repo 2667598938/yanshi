@@ -1,0 +1,530 @@
+{
+  "source_commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+  "items": [
+    {
+      "id": "ONB-D01-R01",
+      "requirement": "游客本地计时",
+      "prototype_status": "partial",
+      "remaining_from_F4": "游客身份和注册迁移未真实隔离；仅本地计时",
+      "remediation": "实现访客命名空间、IndexedDB持久化与显式导入；真实设备校验后台计时",
+      "owner_domain_candidate": "focus/identity",
+      "target_slice_candidate": "R1-04",
+      "page_ids": [
+        "U06"
+      ],
+      "test_id": "F5-T-ONB-D01-R01",
+      "retest": {
+        "fixture": "未登录G，设备A，本地计时0；账户B已有历史",
+        "action": "启动25分钟示例计时；离线刷新、结束；以B登录但不确认导入，再确认指定候选",
+        "expected": "本地计时独立恢复；未确认不得出现云端记录；确认后有唯一候选及来源，不自动发奖",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D01-R02",
+      "requirement": "游客本地任务",
+      "prototype_status": "partial",
+      "remaining_from_F4": "游客任务持久化及真实导入未实现",
+      "remediation": "增加游客任务独立存储、导入选择和回执",
+      "owner_domain_candidate": "planning/identity",
+      "target_slice_candidate": "R1-03",
+      "page_ids": [
+        "U04",
+        "U02a"
+      ],
+      "test_id": "F5-T-ONB-D01-R02",
+      "retest": {
+        "fixture": "游客G本地任务T；B已存在同标题任务",
+        "action": "新增、刷新、登录B，查看导入预览并重复确认同一批",
+        "expected": "游客任务保持本地；预览差异及冲突；只有确认项导入且同键无重复",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D02-R02",
+      "requirement": "保存断点",
+      "prototype_status": "partial",
+      "remaining_from_F4": "刷新及断点持久化未验证",
+      "remediation": "实现版本化断点存储、失败反馈和账户隔离",
+      "owner_domain_candidate": "profile",
+      "target_slice_candidate": "R1-02",
+      "page_ids": [
+        "U02"
+      ],
+      "test_id": "F5-T-ONB-D02-R02",
+      "retest": {
+        "fixture": "引导版本V1，账户A已完成目标步骤",
+        "action": "填写科目但未完成全部步骤；刷新、退出登录并重新登录",
+        "expected": "恢复已确认字段及精确断点；未提交字段标本地草稿；无重复任务",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D02-R03",
+      "requirement": "恢复",
+      "prototype_status": "partial",
+      "remaining_from_F4": "仅同一原型会话的跨页恢复，刷新与账号持久化未实现",
+      "remediation": "实现跨设备断点读取、CAS冲突提示",
+      "owner_domain_candidate": "profile",
+      "target_slice_candidate": "R1-02",
+      "page_ids": [
+        "U02"
+      ],
+      "test_id": "F5-T-ONB-D02-R03",
+      "retest": {
+        "fixture": "A、B不同引导断点，A在两设备",
+        "action": "分别登录、刷新、恢复；尝试使用B断点",
+        "expected": "恢复本人最新有效步骤；其他账号数据不可见；冲突可重选",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D02-R04",
+      "requirement": "重新配置",
+      "prototype_status": "not_run",
+      "remaining_from_F4": "尚无历史不变的完整重新配置控件",
+      "remediation": "提供重新配置向导、影响预览、取消与回执",
+      "owner_domain_candidate": "profile",
+      "target_slice_candidate": "R1-02",
+      "page_ids": [
+        "U02",
+        "U22d"
+      ],
+      "test_id": "F5-T-ONB-D02-R04",
+      "retest": {
+        "fixture": "A有历史任务、时长、科目S及旧目标",
+        "action": "设置进入重新配置；修改目标和模板，预览后确认",
+        "expected": "仅应用新配置或明确选择的未来任务；原历史及基线不变",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D02-R01",
+      "requirement": "用户可调整非核心组件",
+      "prototype_status": "not_run",
+      "remaining_from_F4": "用户非核心组件独立调整未实现",
+      "remediation": "实现个人布局编辑、保护槽及独立偏好回执",
+      "owner_domain_candidate": "profile/experience",
+      "target_slice_candidate": "R1-08",
+      "page_ids": [
+        "U03a",
+        "OWN-W05"
+      ],
+      "test_id": "F5-T-HOME-D02-R01",
+      "retest": {
+        "fixture": "受保护任务/校园/计时组件及可选公告组件",
+        "action": "调整可选组件顺序、隐藏，再尝试永久移除受保护项",
+        "expected": "只保存可选组件合法变更；核心入口仍可达；其他账户不受影响",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D02-R02",
+      "requirement": "主题",
+      "prototype_status": "partial",
+      "remaining_from_F4": "并非用户个人主题持久化；全组件对比度未验收",
+      "remediation": "持久化主题token并实测所有关键组件对比度",
+      "owner_domain_candidate": "profile/experience",
+      "target_slice_candidate": "R1-08",
+      "page_ids": [
+        "U03a",
+        "U22d"
+      ],
+      "test_id": "F5-T-HOME-D02-R02",
+      "retest": {
+        "fixture": "A浅色、B深色，Owner默认更新",
+        "action": "A修改个人主题，刷新、跨设备、切换B并测主要文本",
+        "expected": "个人选择优先于可覆盖默认；不串号；常规正文对比度至少4.5:1，大字至少3:1",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D02-R03",
+      "requirement": "快捷入口",
+      "prototype_status": "not_run",
+      "remaining_from_F4": "个性化快捷入口实际保存与跨端同步未实现",
+      "remediation": "实现快捷入口注册、顺序保存及冲突反馈",
+      "owner_domain_candidate": "profile/experience",
+      "target_slice_candidate": "R1-08",
+      "page_ids": [
+        "U03a"
+      ],
+      "test_id": "F5-T-HOME-D02-R03",
+      "retest": {
+        "fixture": "A个人快捷入口计划、复习；未就绪功能X",
+        "action": "排序新增合法入口，尝试添加X，刷新并切换设备",
+        "expected": "合法入口同步；X不冒充可用；关键导航仍可达",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D06-R03",
+      "requirement": "业务上下文入口",
+      "prototype_status": "partial",
+      "remaining_from_F4": "业务上下文、授权及任务绑定尚无完整控件",
+      "remediation": "完成上下文选择、最小授权、草稿确认与失权提示",
+      "owner_domain_candidate": "ai/profile",
+      "target_slice_candidate": "R2-ai",
+      "page_ids": [
+        "U04a",
+        "U10",
+        "U18a"
+      ],
+      "test_id": "F5-T-HOME-D06-R03",
+      "retest": {
+        "fixture": "本人任务T、他人任务T2、外发授权关闭",
+        "action": "从T打开AI面板；查看数据范围、报价；尝试传入T2",
+        "expected": "绑定稳定T及版本；授权独立、范围可见；T2不进入上下文；不自动执行",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D07-R02",
+      "requirement": "不遮挡核心学习",
+      "prototype_status": "partial",
+      "remaining_from_F4": "活动Banner尚未实现实际跨端渲染，仅验证核心控件未覆盖",
+      "remediation": "实现注册Banner实际渲染、配置联动及视口测试",
+      "owner_domain_candidate": "operations/commerce",
+      "target_slice_candidate": "R3-commerce",
+      "page_ids": [
+        "U03",
+        "U06"
+      ],
+      "test_id": "F5-T-HOME-D07-R02",
+      "retest": {
+        "fixture": "Owner草稿活动Banner，首页有任务和复习",
+        "action": "预览、模拟激活/失效，比较PC和手机首页",
+        "expected": "仅有效活动展示；不抢占主任务和复习控件；失效后恢复",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D07-R03",
+      "requirement": "不遮挡计时",
+      "prototype_status": "partial",
+      "remaining_from_F4": "运行期间营销展示完整验收尚未执行",
+      "remediation": "加入运行中营销抑制、跨页面和真机测试",
+      "owner_domain_candidate": "operations/commerce",
+      "target_slice_candidate": "R3-commerce",
+      "page_ids": [
+        "U06"
+      ],
+      "test_id": "F5-T-HOME-D07-R03",
+      "retest": {
+        "fixture": "运行计时、活动开始及结束、页面弹窗",
+        "action": "计时中模拟活动发布并切页",
+        "expected": "计时控制与迷你条始终可达；不自动弹全屏营销、不改变计时事实",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "FOCUS-D02-R01",
+      "requirement": "后台锁屏计时",
+      "prototype_status": "partial",
+      "remaining_from_F4": "真实移动后台及锁屏能力未运行",
+      "remediation": "使用真机后台/锁屏、休眠和网络恢复测试，不以JS计时器通过代替",
+      "owner_domain_candidate": "focus",
+      "target_slice_candidate": "R1-04",
+      "page_ids": [
+        "U06",
+        "U07"
+      ],
+      "test_id": "F5-T-FOCUS-D02-R01",
+      "retest": {
+        "fixture": "真实移动浏览器，设备时钟与服务器可信时间",
+        "action": "启动计时，后台/锁屏后恢复；再断网与接管",
+        "expected": "持续时长按权威区间核定；无失权伪写；不支持的平台明确限制",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "STAT-D03-R02",
+      "requirement": "热力",
+      "prototype_status": "partial",
+      "remaining_from_F4": "原型使用柱图，真实热力图及统一水位未实现",
+      "remediation": "实现热力格、颜色图例、数据口径及事实下钻",
+      "owner_domain_candidate": "analytics",
+      "target_slice_candidate": "R1-06",
+      "page_ids": [
+        "U12"
+      ],
+      "test_id": "F5-T-STAT-D03-R02",
+      "retest": {
+        "fixture": "跨日时长、0秒、未知水位及两个科目",
+        "action": "切换日期、科目、时区，点击热力格并核对明细",
+        "expected": "热力、明细与同版本统计水位一致；零/未知不同；可无障碍替代",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "AI-D01-R02",
+      "requirement": "独立全局业务Owner入口",
+      "prototype_status": "partial",
+      "remaining_from_F4": "共同运行时及业务上下文绑定未实现",
+      "remediation": "统一runtime适配及四入口贯通验收，未验证能力保持禁用",
+      "owner_domain_candidate": "ai",
+      "target_slice_candidate": "R2-ai",
+      "page_ids": [
+        "U13",
+        "U14",
+        "OWN-W06-04"
+      ],
+      "test_id": "F5-T-AI-D01-R02",
+      "retest": {
+        "fixture": "普通用户与独立Owner身份，任务上下文T",
+        "action": "分别从独立AI、全局、任务及Owner入口发合成请求",
+        "expected": "各入口共享协议但主体/权限/预算隔离；Owner只计量；业务上下文最小化",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "SOC-D07-R04",
+      "requirement": "避免泛社交",
+      "prototype_status": "partial",
+      "remaining_from_F4": "未进行完整社区内容与反泛社交视觉验收",
+      "remediation": "逐页内容治理及视觉评审，明确产品边界",
+      "owner_domain_candidate": "social",
+      "target_slice_candidate": "R4-social",
+      "page_ids": [
+        "U17"
+      ],
+      "test_id": "F5-T-SOC-D07-R04",
+      "retest": {
+        "fixture": "学习动态、未审内容、举报、公开/私有身份",
+        "action": "人工走查动态列表、发帖、筛选及举报；尝试非学习导向内容",
+        "expected": "行动围绕学习；未审/禁显内容不公开；无泛社交成瘾式强制入口",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "PREF-D02-R03",
+      "requirement": "搜索",
+      "prototype_status": "partial",
+      "remaining_from_F4": "设置项级搜索与作用范围尚未实现",
+      "remediation": "实现设置项级索引与别名、权限过滤",
+      "owner_domain_candidate": "profile",
+      "target_slice_candidate": "R1-02",
+      "page_ids": [
+        "U22",
+        "U22d"
+      ],
+      "test_id": "F5-T-PREF-D02-R03",
+      "retest": {
+        "fixture": "设置目录含主题、隐私、通知及作用范围",
+        "action": "搜索关键词及无结果、键盘定位、点入并返回",
+        "expected": "返回授权设置准确入口及作用范围；无结果清晰；不显示秘密配置",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "PREF-D04-R03",
+      "requirement": "主题声音无障碍",
+      "prototype_status": "not_run",
+      "remaining_from_F4": "环境音与无障碍独立设置的真实效果未验收",
+      "remediation": "实现注册偏好及实际声音、主题、无障碍效果回归",
+      "owner_domain_candidate": "profile",
+      "target_slice_candidate": "R1-02",
+      "page_ids": [
+        "U06a",
+        "U22d"
+      ],
+      "test_id": "F5-T-PREF-D04-R03",
+      "retest": {
+        "fixture": "不同主题、声音预设及系统减少动效",
+        "action": "分别修改三项；测试计时、弹窗、轮播；刷新",
+        "expected": "三项独立生效；减少动效不影响核心交互；不自动播放强制声音",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "PREF-D06-R01",
+      "requirement": "缓存清除",
+      "prototype_status": "not_run",
+      "remaining_from_F4": "缓存清除和云删除的独立实际操作未实现",
+      "remediation": "提供双独立入口、清理范围/影响和数据权利回执",
+      "owner_domain_candidate": "operations/privacy",
+      "target_slice_candidate": "R1-07",
+      "page_ids": [
+        "U22c"
+      ],
+      "test_id": "F5-T-PREF-D06-R01",
+      "retest": {
+        "fixture": "本人本机缓存、云端已确认学习事实、本地未同步草稿",
+        "action": "预览清缓存影响，确认清除；再独立启动云删除请求",
+        "expected": "清缓存不删除云事实；未同步风险明确；云删除另授权并可查询",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D02-R02",
+      "requirement": "任务异常行动优先",
+      "prototype_status": "partial",
+      "remaining_from_F4": "任务优先级排序的完整视觉及真实数据验收仍待做",
+      "remediation": "实现受权待办聚合与排序，真实数据及人工视觉验收",
+      "owner_domain_candidate": "operations",
+      "target_slice_candidate": "R1-07",
+      "page_ids": [
+        "OWN-W01"
+      ],
+      "test_id": "F5-T-OWN-D02-R02",
+      "retest": {
+        "fixture": "待退款、未知支付、待审核、普通任务并存",
+        "action": "查看总览排序，点击异常及下一行动，改变筛选",
+        "expected": "优先级来源可解释；业务结果与工单独立；未知不标成功",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D05-R03",
+      "requirement": "暂停手动减少动效",
+      "prototype_status": "partial",
+      "remaining_from_F4": "自动轮播未实现，焦点悬停暂停与真实授权素材待验收",
+      "remediation": "补授权素材、自动轮播与焦点暂停完整控件",
+      "owner_domain_candidate": "operations/experience",
+      "target_slice_candidate": "R1-08",
+      "page_ids": [
+        "U03",
+        "OWN-W05-02"
+      ],
+      "test_id": "F5-T-OWN-D05-R03",
+      "retest": {
+        "fixture": "三张授权图片、缺图、减少动效与焦点状态",
+        "action": "手动前后切换、悬停/聚焦暂停、恢复、系统减少动效",
+        "expected": "可暂停及恢复；缺图不阻塞行动；减少动效不强制播放；替代文本可读",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D15-R01",
+      "requirement": "工作流式后台",
+      "prototype_status": "partial",
+      "remaining_from_F4": "真实领域命令回执及全页面操作未验收",
+      "remediation": "逐领域替换通用模拟动作，真实回执逐页验证",
+      "owner_domain_candidate": "operations",
+      "target_slice_candidate": "R1-07",
+      "page_ids": [
+        "OWN-W01",
+        "OWN-W07-05",
+        "OWN-W13-01"
+      ],
+      "test_id": "F5-T-OWN-D15-R01",
+      "retest": {
+        "fixture": "商品草稿、退款、配置发布、事故工作流",
+        "action": "各流程按角色执行预览/确认/查询；制造未知结果",
+        "expected": "工作流步骤和回执真实；高危不能跳门；未知保留核对入口",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D15-R02",
+      "requirement": "响应式无障碍",
+      "prototype_status": "partial",
+      "remaining_from_F4": "200%文本、读屏、软键盘及真实触控未验收",
+      "remediation": "实测200%文本、读屏、软键盘、真机触控；人工可用性记录",
+      "owner_domain_candidate": "operations",
+      "target_slice_candidate": "R1-07",
+      "page_ids": [
+        "OWN-W01",
+        "OWN-W05-02"
+      ],
+      "test_id": "F5-T-OWN-D15-R02",
+      "retest": {
+        "fixture": "桌面、390手机、200%文本、键盘、读屏及触控",
+        "action": "逐页检查重要控件、焦点、文本、弹窗和软键盘",
+        "expected": "必要信息不截断；焦点和标签可读；确认可达；复杂高危操作按授权",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D15-R03",
+      "requirement": "列表向导画布回执",
+      "prototype_status": "partial",
+      "remaining_from_F4": "实际所有步骤及列表批量操作未完整验收",
+      "remediation": "补批量与步骤细节、回执链接、失败重试策略",
+      "owner_domain_candidate": "operations",
+      "target_slice_candidate": "R1-07",
+      "page_ids": [
+        "OWN-W05-01",
+        "OWN-W07-01",
+        "OWN-W13-01"
+      ],
+      "test_id": "F5-T-OWN-D15-R03",
+      "retest": {
+        "fixture": "受权列表筛选、五步活动向导、Studio草稿及回执",
+        "action": "冻结批选目标，改变源列表；逐步创建活动、画布编辑并查回执",
+        "expected": "冻结目标不漂移；部分失败可核；草稿和生效隔离；不伪造成功",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D15-R04",
+      "requirement": "非CRUD堆积",
+      "prototype_status": "partial",
+      "remaining_from_F4": "非CRUD设计需人工逐页视觉评审；低频页共享通用组件",
+      "remediation": "人工逐页审查、低频页替换泛用控件及签审",
+      "owner_domain_candidate": "operations",
+      "target_slice_candidate": "R1-07",
+      "page_ids": [
+        "OWN-W01",
+        "OWN-W06-02",
+        "OWN-W08-01"
+      ],
+      "test_id": "F5-T-OWN-D15-R04",
+      "retest": {
+        "fixture": "50个后台页面和15工作区的真实候选任务",
+        "action": "逐页人工走查，记录主要行动、数据来源、例外及状态",
+        "expected": "每页服务实际运营任务；表格仅适用事实列表；无重复CRUD编辑权威",
+        "evidence": "原注册页面ID、角色、设备、版本、浏览器轨迹及截图；持久化/权限需独立真实服务证据，真机及人工检查另签。"
+      },
+      "status": "open",
+      "runtime_acceptance": "not_run"
+    }
+  ],
+  "count": 24
+}

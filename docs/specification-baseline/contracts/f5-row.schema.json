@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "id",
+    "parent_decision",
+    "requirement",
+    "prior_class",
+    "test_id",
+    "responsible_domain_candidate",
+    "implementation_slice_candidate",
+    "test_level",
+    "case",
+    "operation_trace",
+    "production_acceptance",
+    "spec_status",
+    "prototype_evidence_status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z]+-D[0-9]+-R[0-9]+$"
+    },
+    "prior_class": {
+      "enum": [
+        "direct-partial-candidate",
+        "F5",
+        "F4",
+        "domain-gap"
+      ]
+    },
+    "production_acceptance": {
+      "const": "not_run"
+    },
+    "spec_status": {
+      "const": "proposed_review_required"
+    },
+    "case": {
+      "type": "object",
+      "required": [
+        "fixture",
+        "action",
+        "expected",
+        "evidence"
+      ],
+      "properties": {
+        "fixture": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "parent_decision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requirement": {
+      "type": "string",
+      "minLength": 1
+    },
+    "test_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "responsible_domain_candidate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "implementation_slice_candidate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "test_level": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prototype_evidence_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation_trace": {
+      "type": "object",
+      "required": [
+        "parent_candidates",
+        "per_atom_prior_candidates",
+        "unresolved_id_or_alias",
+        "binding_status"
+      ]
+    }
+  }
+}

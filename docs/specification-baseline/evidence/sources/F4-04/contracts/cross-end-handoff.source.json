@@ -1,0 +1,983 @@
+{
+  "state": "not_run; design handoff",
+  "owner_pages": [
+    {
+      "owner_id": "OWN-W01",
+      "user_ids": [
+        "U03",
+        "U12",
+        "U20"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不把净收款当利润，不把在线人数当学习时长",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W02",
+      "user_ids": [
+        "U01",
+        "U01b",
+        "U22"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "禁止默认查看私人任务、错题、聊天和密码",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W03",
+      "user_ids": [
+        "U02",
+        "U04",
+        "U06",
+        "U11"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不得改用户学习事实，运行中会话固定版本",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W04",
+      "user_ids": [
+        "U05a",
+        "U05b",
+        "U25"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不虚构官方日期、分数线和教学知识库",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W05",
+      "user_ids": [
+        "U03",
+        "U13",
+        "U16"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "禁止任意脚本、移除保护组件和访问真实私人数据",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W06",
+      "user_ids": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "凭据仅引用，62工具仍禁用，Owner不扣个人钱包",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W07",
+      "user_ids": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "禁止直改余额、伪造支付、回溯缩减已付权益",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W08",
+      "user_ids": [
+        "U03",
+        "U13",
+        "U19",
+        "U20"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "预算耗尽新报价，未就绪不能宣称生效",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W09",
+      "user_ids": [
+        "U15",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U26b"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不代用户共享，不以在线人数计学习时长",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W10",
+      "user_ids": [
+        "U03",
+        "U18",
+        "U26a"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不接入私人相册；审核不等于发布",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W11",
+      "user_ids": [
+        "U21",
+        "U22c",
+        "U01a"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "关闭工单不等于退款或账户恢复完成",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W12",
+      "user_ids": [
+        "U12",
+        "U12a"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "未知非零，小样本不披露，不把相关当因果",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W13",
+      "user_ids": [
+        "U03",
+        "U13",
+        "U19"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "回滚生成新版本，不改变账本或已付承诺",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W14",
+      "user_ids": [
+        "U03",
+        "U06",
+        "U13",
+        "U20a"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "告警确认不等于恢复，未知先核对",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W15",
+      "user_ids": [
+        "U01b",
+        "U22c"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "不冒充用户、不伪造第二人、不允许自提权",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W02-01",
+      "user_ids": [
+        "U01a",
+        "U01b"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "Owner不能代填用户密码或直接登录",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W02-02",
+      "user_ids": [
+        "U01",
+        "U22"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "不得用申诉工作台绕过身份验证",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W03-01",
+      "user_ids": [
+        "U02",
+        "U04",
+        "U06a"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "采纳由用户选择，禁止覆盖原计划",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W03-02",
+      "user_ids": [
+        "U04",
+        "U07",
+        "U11",
+        "U23b"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不改变历史事实或运行中锁定版本",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W04-01",
+      "user_ids": [
+        "U05b",
+        "U25a"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "未知官方值保持未知，不自动覆盖个人目标",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W04-02",
+      "user_ids": [
+        "U05",
+        "U05c"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "个人采纳独立，不自动替换历史档案",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W05-01",
+      "user_ids": [
+        "U03",
+        "U03a",
+        "U13"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不能移除保护槽位、上传任意代码或访问真实账户",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W05-02",
+      "user_ids": [
+        "U03",
+        "U13",
+        "U16",
+        "U19"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不冒充用户，预览不发送真实业务请求",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W06-01",
+      "user_ids": [
+        "U13",
+        "U13a"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不展示密钥、不发真实测试请求、不启用未验证能力",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W06-02",
+      "user_ids": [
+        "U13",
+        "U14"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "AI不可生成任意URL/SQL或直接正式写入",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W06-03",
+      "user_ids": [
+        "U13b",
+        "U20"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不混合估计与实际成本，不展示私人对话",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W06-04",
+      "user_ids": [
+        "U13",
+        "U14",
+        "U19"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "Owner只计量，不扣个人Token，不自动发布或退款",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W07-01",
+      "user_ids": [
+        "U19",
+        "U19a"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "不追溯削减权益，不售未就绪产品",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W07-02",
+      "user_ids": [
+        "U19",
+        "U19a",
+        "U20"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "取消未来续费不撤销已付期限",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W07-03",
+      "user_ids": [
+        "U20",
+        "U13b"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "禁止直接改余额；实际分配及记账需原子事务",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W07-04",
+      "user_ids": [
+        "U20a"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "不伪造交易，不凭客户端回跳确认付款",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W07-05",
+      "user_ids": [
+        "U20b"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "不能直接退款或改账本，未知不重发",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W08-01",
+      "user_ids": [
+        "U03",
+        "U13",
+        "U19"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不能仅改首页横幅宣称活动生效",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W08-02",
+      "user_ids": [
+        "U03",
+        "U19"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "禁未经授权的敏感画像与小样本泄露",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W09-01",
+      "user_ids": [
+        "U16",
+        "U16a",
+        "U16b"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不能代用户共享、加入房间或打开媒体",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W09-02",
+      "user_ids": [
+        "U17",
+        "U17a"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不读取私聊或私人附件，审核不等于公开",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W09-03",
+      "user_ids": [
+        "U26",
+        "U26b",
+        "U16"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "星光不是Token或现金，禁止重复奖励",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W10-01",
+      "user_ids": [
+        "U03",
+        "U06a",
+        "U26a"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "无权素材禁止发布；私人相册不入公共库",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W10-02",
+      "user_ids": [
+        "U03",
+        "U21",
+        "U26"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不得编造名人引文、假优惠或已生效承诺",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W11-01",
+      "user_ids": [
+        "U01a",
+        "U20a",
+        "U21"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不能代用户确认、关闭不等于领域完成",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W11-02",
+      "user_ids": [
+        "U21",
+        "U22d"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不得发送真实短信邮件；未知先查不盲重试",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W12-01",
+      "user_ids": [
+        "U12",
+        "U12a"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "未知和部分数据分开，禁止造零",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W12-02",
+      "user_ids": [
+        "U03",
+        "U19"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "guard": "不作虚假因果结论、不影响已付权益",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W13-01",
+      "user_ids": [
+        "U03",
+        "U13",
+        "U19"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "变更后旧批准失效，无真实MFA不能激活",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W13-02",
+      "user_ids": [
+        "U03",
+        "U13",
+        "U19"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "禁止旧事件覆盖新版本，回滚不回退账本",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W14-01",
+      "user_ids": [
+        "U13",
+        "U20a"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "停止收款不关闭查单退款，不宣称恢复",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W14-02",
+      "user_ids": [
+        "U06",
+        "U13",
+        "U20a"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "旧Worker拒绝，不盲重发付款或AI",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W14-03",
+      "user_ids": [
+        "U22c",
+        "U20"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "无真实恢复证据禁止生产切换",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W15-01",
+      "user_ids": [
+        "U01b",
+        "U22c"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "不自提权、不关闭MFA、不伪造第二人",
+      "status": "not_run"
+    },
+    {
+      "owner_id": "OWN-W15-02",
+      "user_ids": [
+        "U22c",
+        "U01b"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "guard": "拒绝篡改审计、复活删除数据或公开私人内容",
+      "status": "not_run"
+    }
+  ],
+  "priority_flows": [
+    {
+      "id": "X01",
+      "title": "校园轮播及主题",
+      "owner": "OWN-W05-01",
+      "user": "U03",
+      "acceptance": "布局候选修改不得删除校园轮播；未来同渲染器验证实际属性与暂停/减少动效",
+      "status": "not_run"
+    },
+    {
+      "id": "X02",
+      "title": "本地AI减免活动",
+      "owner": "OWN-W08-01",
+      "user": "U13",
+      "acceptance": "双预算与适用范围完成发布后方可展示生效；预算耗尽重报价，不影响已接受报价",
+      "status": "not_run"
+    },
+    {
+      "id": "X03",
+      "title": "会员权益新版本",
+      "owner": "OWN-W07-01",
+      "user": "U19",
+      "acceptance": "商品版本生效后仅未来购买适用；已付承诺与到期状态不被倒改",
+      "status": "not_run"
+    },
+    {
+      "id": "X04",
+      "title": "范围钱包",
+      "owner": "OWN-W07-03",
+      "user": "U20",
+      "acceptance": "通用和本地专用分开；真实额度与预占、账本守恒一致",
+      "status": "not_run"
+    },
+    {
+      "id": "X05",
+      "title": "未知支付",
+      "owner": "OWN-W07-04",
+      "user": "U20a",
+      "acceptance": "查单事实独立，未知不重发或发放权益",
+      "status": "not_run"
+    },
+    {
+      "id": "X06",
+      "title": "退款",
+      "owner": "OWN-W07-05",
+      "user": "U20b",
+      "acceptance": "原交易、可退试算及冻结后确认；实际退款和履约版本单独追踪",
+      "status": "not_run"
+    },
+    {
+      "id": "X07",
+      "title": "AI路由和工具",
+      "owner": "OWN-W06-02",
+      "user": "U14",
+      "acceptance": "独立报价、最小工具输出及外发授权；Owner草稿不能直接写入",
+      "status": "not_run"
+    },
+    {
+      "id": "X08",
+      "title": "账户恢复",
+      "owner": "OWN-W02-01",
+      "user": "U01a",
+      "acceptance": "可信渠道本人设密；Owner不知晓密码，旧会话撤销",
+      "status": "not_run"
+    },
+    {
+      "id": "X09",
+      "title": "复习政策",
+      "owner": "OWN-W03-02",
+      "user": "U11",
+      "acceptance": "现有复习实例使用原规则快照；自由练习不推进正式周期",
+      "status": "not_run"
+    },
+    {
+      "id": "X10",
+      "title": "严格考试政策",
+      "owner": "OWN-W03-02",
+      "user": "U23b",
+      "acceptance": "严格考试期间全入口限制本场答案，候选答卷不覆盖封存",
+      "status": "not_run"
+    },
+    {
+      "id": "X11",
+      "title": "招生数据更新",
+      "owner": "OWN-W04-02",
+      "user": "U05c",
+      "acceptance": "审核后发布年度版本，个人采纳独立且未知不伪造",
+      "status": "not_run"
+    },
+    {
+      "id": "X12",
+      "title": "共学治理",
+      "owner": "OWN-W09-01",
+      "user": "U16",
+      "acceptance": "在线状态受保护，权限撤销及独立媒体授权",
+      "status": "not_run"
+    },
+    {
+      "id": "X13",
+      "title": "素材授权撤销",
+      "owner": "OWN-W10-01",
+      "user": "U18a",
+      "acceptance": "当前许可优先，缓存和签名链接不能复活撤权；旧版本安全回退",
+      "status": "not_run"
+    },
+    {
+      "id": "X14",
+      "title": "工单关闭",
+      "owner": "OWN-W11-01",
+      "user": "U21",
+      "acceptance": "工单完成与领域操作完成独立，通知送达单独核验",
+      "status": "not_run"
+    },
+    {
+      "id": "X15",
+      "title": "发布回滚",
+      "owner": "OWN-W13-02",
+      "user": "U03",
+      "acceptance": "新generation，禁止旧覆盖新，不回退学习、账本或已付权益",
+      "status": "not_run"
+    },
+    {
+      "id": "X16",
+      "title": "删除与恢复",
+      "owner": "OWN-W14-03",
+      "user": "U22c",
+      "acceptance": "隔离恢复必须验证墓碑及账本；无真实证据不生产切换",
+      "status": "not_run"
+    },
+    {
+      "id": "X17",
+      "title": "权限撤销",
+      "owner": "OWN-W15-01",
+      "user": "U01b",
+      "acceptance": "同步授权门优先，缓存、旧会话和异步回收不得恢复访问",
+      "status": "not_run"
+    },
+    {
+      "id": "X18",
+      "title": "数据权利",
+      "owner": "OWN-W15-02",
+      "user": "U22c",
+      "acceptance": "逐领域删除与审计证据，导出免费且不泄露无关数据",
+      "status": "not_run"
+    }
+  ]
+}

@@ -1,0 +1,5981 @@
+{
+  "source_commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+  "tests": [
+    {
+      "id": "AUTH-D01-R03",
+      "parent_decision": "AUTH-D01",
+      "requirement": "私人云端访问拒绝",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U01",
+        "U01a",
+        "U01b",
+        "OWN-W02",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "catalog.institutions.list",
+        "public.experience.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AUTH-D01-R03",
+      "responsible_domain_candidate": "identity",
+      "implementation_slice_candidate": "R1-01",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "游客G、用户A的私有任务/附件、未登录请求",
+        "action": "以G访问A的列表、详情、下载、同步与Owner入口；再以A访问本人任务作正对照",
+        "expected": "G不得得到正文、存在性泄漏或云端写入；A仅能读取授权对象",
+        "evidence": "鉴权决策、HTTP响应、对象访问记录及DB前后快照"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.institutions.list",
+          "public.experience.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "AUTH-D02-R02",
+      "parent_decision": "AUTH-D02",
+      "requirement": "注册准入配置不能绕过身份核验",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U01",
+        "U01a",
+        "U01b",
+        "OWN-W02",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "identity.registration.intent",
+        "identity.registration.confirm"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AUTH-D02-R02",
+      "responsible_domain_candidate": "identity",
+      "implementation_slice_candidate": "R1-01",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "注册开关开启、未验证和已验证挑战各一、协议v1",
+        "action": "直接确认未验证注册；重放已消费挑战；再以有效挑战、协议及本人确认提交",
+        "expected": "未验证/过期/复用挑战均不建号；仅合法确认原子创建一个账户及同意记录",
+        "evidence": "挑战/账户/协议表、命令回执、审计"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.registration.intent",
+          "identity.registration.confirm"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "AUTH-D05-R01",
+      "parent_decision": "AUTH-D05",
+      "requirement": "不强制绑定手机",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U01",
+        "U01a",
+        "U01b",
+        "OWN-W02",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "identity.binding.add",
+        "identity.login"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AUTH-D05-R01",
+      "responsible_domain_candidate": "identity",
+      "implementation_slice_candidate": "R1-01",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "仅有一项已批准且真实就绪的非手机认证方式的A",
+        "action": "注册、登录、普通学习与恢复可用性检查；不填写手机号",
+        "expected": "不要求为基本学习额外绑手机；合法非手机途径可用；无可信恢复途径须明确阻断",
+        "evidence": "用户流程、渠道配置、认证回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.binding.add",
+          "identity.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "AUTH-D08-R03",
+      "parent_decision": "AUTH-D08",
+      "requirement": "普通凭据不能访问后台",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U01",
+        "U01a",
+        "U01b",
+        "OWN-W02",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "identity.owner.login"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AUTH-D08-R03",
+      "responsible_domain_candidate": "identity",
+      "implementation_slice_candidate": "R1-01",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "普通用户凭据、独立Owner凭据、Owner API/WS票据",
+        "action": "用户请求Owner读写及实时入口；篡改role/audience；Owner合法MFA后正对照",
+        "expected": "普通主体无Owner数据/命令权限；服务端拒绝而非仅隐藏菜单",
+        "evidence": "授权矩阵、服务端审计、DB差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.login"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "AUTH-D09-R02",
+      "parent_decision": "AUTH-D09",
+      "requirement": "不得替本人设置密码",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U01",
+        "U01a",
+        "U01b",
+        "OWN-W02",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "identity.owner.recovery_assist",
+        "identity.recovery.complete"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AUTH-D09-R02",
+      "responsible_domain_candidate": "identity",
+      "implementation_slice_candidate": "R1-01",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "受权客服工单及待恢复账户A",
+        "action": "Owner尝试直接写密码/散列或取得本人凭证；本人用合法一次性证明设密",
+        "expected": "Owner不能知悉或设定密码；本人合法恢复后旧会话失效，工单不等于成功",
+        "evidence": "恢复状态、密码凭据版本、会话撤销、脱敏日志"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.recovery_assist",
+          "identity.recovery.complete"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "ONB-D01-R04",
+      "parent_decision": "ONB-D01",
+      "requirement": "样例不导入",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U02",
+        "U02a",
+        "U03",
+        "U04",
+        "U06",
+        "OWN-W03"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "focus.candidate.submit",
+        "operations.data.import_preview",
+        "operations.data.import_confirm"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-ONB-D01-R04",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "游客本地真实任务T、真实计时候选F、样例S",
+        "action": "打开导入预览并确认真实记录；修改请求混入S；重放确认",
+        "expected": "只导入已选真实记录，样例零入库；同确认不重复，候选不冒充奖励或正式时长",
+        "evidence": "导入清单、源ID映射、回执、账本差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "focus.candidate.submit",
+          "operations.data.import_preview",
+          "operations.data.import_confirm"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "focus.candidate.submit",
+          "operations.data.import_preview",
+          "operations.data.import_confirm"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "ONB-D03-R01",
+      "parent_decision": "ONB-D03",
+      "requirement": "无院校可学习",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U02",
+        "U02a",
+        "U03",
+        "U04",
+        "U06",
+        "OWN-W03"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-ONB-D03-R01",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "e2e",
+        "fixture": "账户A当前档案无院校",
+        "action": "跳过院校选择，创建任务并计时",
+        "expected": "基本学习可用且院校字段保持未知，不填虚假默认院校",
+        "evidence": "档案、任务与计时回执、截图"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.home.get",
+          "planning.task.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.home.get",
+          "planning.task.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "e2e"
+    },
+    {
+      "id": "ONB-D03-R02",
+      "parent_decision": "ONB-D03",
+      "requirement": "无专业可学习",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U02",
+        "U02a",
+        "U03",
+        "U04",
+        "U06",
+        "OWN-W03"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-ONB-D03-R02",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "e2e",
+        "fixture": "档案有院校或空院校但无专业",
+        "action": "跳过专业，手工建立科目及计划",
+        "expected": "可学习；科目不被未经确认的专业方案覆盖",
+        "evidence": "档案、科目、计划回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.home.get",
+          "planning.task.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.home.get",
+          "planning.task.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "e2e"
+    },
+    {
+      "id": "ONB-D03-R03",
+      "parent_decision": "ONB-D03",
+      "requirement": "无日期可学习",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U02",
+        "U02a",
+        "U03",
+        "U04",
+        "U06",
+        "OWN-W03"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.home.get",
+        "planning.task.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-ONB-D03-R03",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "e2e",
+        "fixture": "目标未填写考试日期",
+        "action": "跳过日期，创建计划及专注；浏览首页",
+        "expected": "可执行学习；倒计时未知，无固定日期回退",
+        "evidence": "档案/节点原值、页面、任务回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.home.get",
+          "planning.task.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.home.get",
+          "planning.task.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "e2e"
+    },
+    {
+      "id": "ONB-D05-R02",
+      "parent_decision": "ONB-D05",
+      "requirement": "用户确认后生效",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U02",
+        "U02a",
+        "U03",
+        "U04",
+        "U06",
+        "OWN-W03"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "catalog.offering.get",
+        "profile.subjects.list",
+        "profile.subject.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-ONB-D05-R02",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "考试方案v1建议科目X、档案现有自定义科目Y",
+        "action": "预览建议、不确认后退出；再明确采纳X",
+        "expected": "预览不写正式科目；确认后只应用所选项，保留Y",
+        "evidence": "草稿hash、科目变更及回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.offering.get",
+          "profile.subjects.list",
+          "profile.subject.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.offering.get",
+          "profile.subjects.list",
+          "profile.subject.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "ONB-D06-R01",
+      "parent_decision": "ONB-D06",
+      "requirement": "手工及确定性模板免费",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U02",
+        "U02a",
+        "U03",
+        "U04",
+        "U06",
+        "OWN-W03"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "planning.schedule.preview",
+        "operations.templates.list",
+        "ai.quote.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-ONB-D06-R01",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "免费用户、钱包余额0、关闭模型",
+        "action": "手工创建任务并执行确定性模板预览/确认",
+        "expected": "功能正常、无AI run/预占/扣减；非AI操作不被余额拦截",
+        "evidence": "调用追踪、任务回执、账本前后"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "planning.schedule.preview",
+          "operations.templates.list",
+          "ai.quote.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "planning.schedule.preview",
+          "operations.templates.list",
+          "ai.quote.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "OWN-D01-R03",
+      "parent_decision": "OWN-D01",
+      "requirement": "禁止任意代码和私人数据",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.studio.pages",
+        "operations.studio.draft",
+        "operations.studio.preview"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D01-R03",
+      "responsible_domain_candidate": "operations/experience",
+      "implementation_slice_candidate": "R1-08",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "Studio草稿、合成角色A、真实私有记录P",
+        "action": "在组件props注入script/HTML/SQL/危险URL；尝试真实用户数据预览",
+        "expected": "只接受注册属性，恶意内容不执行且不读取P；草稿不产生真实变更",
+        "evidence": "校验错误、CSP/请求日志、数据访问与差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.studio.pages",
+          "operations.studio.draft",
+          "operations.studio.preview"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.studio.pages",
+          "operations.studio.draft",
+          "operations.studio.preview"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "HOME-D04-R01",
+      "parent_decision": "HOME-D04",
+      "requirement": "同渲染器",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U03",
+        "U03a",
+        "U13",
+        "OWN-W05"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.studio.preview"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-HOME-D04-R01",
+      "responsible_domain_candidate": "profile/experience",
+      "implementation_slice_candidate": "R1-08",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "contract",
+        "fixture": "同page_id、组件版本、设备/合成fixture及manifest",
+        "action": "分别在用户渲染器和Studio预览渲染；改注册属性",
+        "expected": "语义DOM、可见性和动作契约一致；不能以后台独立静态图冒充同渲染器",
+        "evidence": "组件构建版本、DOM差异、快照"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.studio.preview"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.studio.preview"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "contract"
+    },
+    {
+      "id": "HOME-D04-R03",
+      "parent_decision": "HOME-D04",
+      "requirement": "无真实副作用",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U03",
+        "U03a",
+        "U13",
+        "OWN-W05"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.studio.preview"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-HOME-D04-R03",
+      "responsible_domain_candidate": "profile/experience",
+      "implementation_slice_candidate": "R1-08",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "Studio合成余额、支付、AI、邮件、短信场景",
+        "action": "点击全部模拟动作及重放预览",
+        "expected": "真实账户/账本/订单/消息不变，外部供应商调用数为0；回执明确合成",
+        "evidence": "网络拦截、真实库零差异、模拟回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.studio.preview"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.studio.preview"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "CAT-D02-R01",
+      "parent_decision": "CAT-D02",
+      "requirement": "官方来源优先",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.sources.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D02-R01",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "同一招生字段官方证据v1、非官方矛盾值v2、无官方值的字段Y",
+        "action": "导入、标记冲突、审核发布",
+        "expected": "官方核实值优先；未核实候选不覆盖，Y保留未知或明确非官方来源",
+        "evidence": "字段级证据、审核回执、版本diff"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.offering.get",
+          "catalog.sources.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.offering.get",
+          "catalog.sources.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "CAT-D02-R02",
+      "parent_decision": "CAT-D02",
+      "requirement": "字段级证据",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.sources.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D02-R02",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "招生人数、科目、考试日期三字段来自不同来源",
+        "action": "发布并查看详情/导出；删除一条证据后尝试重新发布",
+        "expected": "每个已核事实可追溯来源及版本；缺证据不得冒充核实",
+        "evidence": "证据ID、来源快照、引用校验"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.offering.get",
+          "catalog.sources.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.offering.get",
+          "catalog.sources.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "CAT-D02-R03",
+      "parent_decision": "CAT-D02",
+      "requirement": "覆盖及未知公开",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.sources.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D02-R03",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "样本覆盖2单位、未覆盖单位1、部分字段空",
+        "action": "查询目录及覆盖说明",
+        "expected": "只展示实际覆盖范围；未知/未发布/不存在不混同，不以0替未知",
+        "evidence": "目录版本、覆盖分母、响应及UI"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.offering.get",
+          "catalog.sources.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.offering.get",
+          "catalog.sources.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "CAT-D04-R03",
+      "parent_decision": "CAT-D04",
+      "requirement": "保留历史",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.target.adopt",
+        "notification.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D04-R03",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R5-catalog",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "A已采纳目录v1；Owner发布v2",
+        "action": "刷新、显式采纳v2、查看原档案及历史",
+        "expected": "更新提示不自动改档案；采纳新版本后v1与历史数据仍可追溯",
+        "evidence": "目录/目标版本、历史查询及回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.target.adopt",
+          "notification.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.target.adopt",
+          "notification.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "CAT-D06-R01",
+      "parent_decision": "CAT-D06",
+      "requirement": "普通查询免费",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "catalog.compare",
+        "ai.quote.create",
+        "ai.owner.quote.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D06-R01",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R5-catalog",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "游客、免费账户余额0、模型不可用",
+        "action": "搜索、筛选、普通对比和查看索引",
+        "expected": "均无需AI预占或扣减，合法公共目录仍可达",
+        "evidence": "API与网络追踪、钱包差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.compare",
+          "ai.quote.create",
+          "ai.owner.quote.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.compare",
+          "ai.quote.create",
+          "ai.owner.quote.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "CAT-D08-R03",
+      "parent_decision": "CAT-D08",
+      "requirement": "关键事实人工核验",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "catalog.import.create",
+        "catalog.release.publish"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D08-R03",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R5-catalog",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "governance",
+        "fixture": "自动提取候选含错误专业代码、正确值待人工证据",
+        "action": "尝试无审核发布；再由授权审核者核实关键字段",
+        "expected": "缺核验阻断正式发布；真实审核保存证据和版本",
+        "evidence": "审核者/证据hash、发布回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.import.create",
+          "catalog.release.publish"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.import.create",
+          "catalog.release.publish"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "governance"
+    },
+    {
+      "id": "CAT-D09-R04",
+      "parent_decision": "CAT-D09",
+      "requirement": "禁止系统教学库",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "catalog.classifications.list",
+        "profile.tags.list",
+        "ai.run.start"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D09-R04",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R5-catalog",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "architecture",
+        "fixture": "公共科目分类和大纲索引、私人笔记",
+        "action": "检查资源目录、发布对象、API与Owner配置；尝试注册公共教学题库",
+        "expected": "公共系统仅分类/索引/授权资料，不出现通用系统教学知识/题库业务权威；私人资料独立",
+        "evidence": "注册目录、路由与权限清单、拒绝证据"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "catalog.classifications.list",
+          "profile.tags.list",
+          "ai.run.start"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "catalog.classifications.list",
+          "profile.tags.list",
+          "ai.run.start"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "architecture"
+    },
+    {
+      "id": "CAT-D10-R01",
+      "parent_decision": "CAT-D10",
+      "requirement": "私人笔记及标签隔离",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.tag.create",
+        "material.create",
+        "content.publication.submit",
+        "analytics.query"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D10-R01",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R5-catalog",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "A/B各自同名笔记与标签",
+        "action": "B查询或编辑A对象；A正常编辑本人标签",
+        "expected": "按真实根归属隔离，跨账户无读取/写入；同名不合并",
+        "evidence": "ACL、响应、对象版本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.tag.create",
+          "material.create",
+          "content.publication.submit",
+          "analytics.query"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.tag.create",
+          "material.create",
+          "content.publication.submit",
+          "analytics.query"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "CAT-D10-R02",
+      "parent_decision": "CAT-D10",
+      "requirement": "公共分类独立",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.tag.create",
+        "material.create",
+        "content.publication.submit",
+        "analytics.query"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D10-R02",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R5-catalog",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "公共分类v1、A私有标签同名",
+        "action": "修改私有标签，再由授权Owner发布公共分类v2",
+        "expected": "两个事实源和版本独立，不相互覆盖",
+        "evidence": "分类及私有标签快照"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.tag.create",
+          "material.create",
+          "content.publication.submit",
+          "analytics.query"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.tag.create",
+          "material.create",
+          "content.publication.submit",
+          "analytics.query"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "CAT-D10-R03",
+      "parent_decision": "CAT-D10",
+      "requirement": "学习状态独立",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.tag.create",
+        "material.create",
+        "content.publication.submit",
+        "analytics.query"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D10-R03",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R5-catalog",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "同一分类A掌握、B未知；公共分类修改",
+        "action": "刷新、修改A掌握状态",
+        "expected": "仅A独立学习状态变化，不写公共分类/B状态",
+        "evidence": "学习状态、分类版本差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.tag.create",
+          "material.create",
+          "content.publication.submit",
+          "analytics.query"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.tag.create",
+          "material.create",
+          "content.publication.submit",
+          "analytics.query"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "CAT-D10-R05",
+      "parent_decision": "CAT-D10",
+      "requirement": "统计不重复",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U05a",
+        "U05b",
+        "U05c",
+        "U05",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.tag.create",
+        "material.create",
+        "content.publication.submit",
+        "analytics.query"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-CAT-D10-R05",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R5-catalog",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "同一学习事实链接多个标签/分类",
+        "action": "查询全站总量、分类下钻与重建投影",
+        "expected": "总量按唯一事实计一次；分类可重叠且不当总量求和",
+        "evidence": "事实ID去重、指标公式与聚合校验"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.tag.create",
+          "material.create",
+          "content.publication.submit",
+          "analytics.query"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.tag.create",
+          "material.create",
+          "content.publication.submit",
+          "analytics.query"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "REV-D03-R04",
+      "parent_decision": "REV-D03",
+      "requirement": "无教学库",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U08",
+        "U09",
+        "U09a",
+        "U09b",
+        "U10",
+        "U11",
+        "U11a",
+        "U11b",
+        "OWN-W03"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.run.start",
+        "review.entry.capture"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-REV-D03-R04",
+      "responsible_domain_candidate": "review",
+      "implementation_slice_candidate": "R1-05",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "architecture",
+        "fixture": "用户错题、OCR草稿与AI解析",
+        "action": "尝试将私人解析自动写入公共教学库；查看系统资源登记",
+        "expected": "私人证据不自动公共化，无系统教学库权威；受控公开资料另走审核",
+        "evidence": "领域写入日志、公开目录清单"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.run.start",
+          "review.entry.capture"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.run.start",
+          "review.entry.capture"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "architecture"
+    },
+    {
+      "id": "EXM-D01-R04",
+      "parent_decision": "EXM-D01",
+      "requirement": "不建教学题库",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U23",
+        "U23a",
+        "U23b",
+        "U23c",
+        "U25",
+        "OWN-W03",
+        "OWN-W04"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "exam.paper.create",
+        "exam.papers.list",
+        "exam.attempt.start",
+        "content.paper.approve"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-EXM-D01-R04",
+      "responsible_domain_candidate": "exam",
+      "implementation_slice_candidate": "R5-exam",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "architecture",
+        "fixture": "A私人试卷、B授权公共样卷、无教学题库配置",
+        "action": "浏览考试、创建套卷、尝试默认平台题库与批量公开",
+        "expected": "仅私人/合法授权公共试卷及模板可用；无系统教学题库、无自动公开",
+        "evidence": "对象来源、权限、能力注册"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "exam.paper.create",
+          "exam.papers.list",
+          "exam.attempt.start",
+          "content.paper.approve"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "exam.paper.create",
+          "exam.papers.list",
+          "exam.attempt.start",
+          "content.paper.approve"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "architecture"
+    },
+    {
+      "id": "MAT-D01-R02",
+      "parent_decision": "MAT-D01",
+      "requirement": "基础操作免费",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U18",
+        "U18a",
+        "U18b",
+        "OWN-W03",
+        "OWN-W10"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "material.create",
+        "material.library.list",
+        "attachment.upload.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-MAT-D01-R02",
+      "responsible_domain_candidate": "material/attachment",
+      "implementation_slice_candidate": "R4-content",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "免费用户、可用基础容量、余额0",
+        "action": "上传合规小文件、编辑笔记、阅读下载本人资料（无AI）",
+        "expected": "基础操作在合法容量内不扣Token、不要求会员；超额按规则明确限制",
+        "evidence": "附件状态、钱包、权益解析"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "material.create",
+          "material.library.list",
+          "attachment.upload.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "material.create",
+          "material.library.list",
+          "attachment.upload.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "MAT-D03-R01",
+      "parent_decision": "MAT-D03",
+      "requirement": "私人/共享/审核公共分离",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U18",
+        "U18a",
+        "U18b",
+        "OWN-W03",
+        "OWN-W10"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.share.create",
+        "social.share.revoke",
+        "content.publication.submit",
+        "operations.data.delete"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-MAT-D03-R01",
+      "responsible_domain_candidate": "material/attachment",
+      "implementation_slice_candidate": "R4-content",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "A私有M、显式共享M2、已审核公开M3、未审核稿M4",
+        "action": "B匿名及授权状态分别读；撤销共享",
+        "expected": "仅当前授权范围可读；私有及待审稿不公开；撤权后停止访问",
+        "evidence": "响应/对象网关、授权epoch"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.share.create",
+          "social.share.revoke",
+          "content.publication.submit",
+          "operations.data.delete"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.share.create",
+          "social.share.revoke",
+          "content.publication.submit",
+          "operations.data.delete"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "MAT-D03-R02",
+      "parent_decision": "MAT-D03",
+      "requirement": "安全",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U18",
+        "U18a",
+        "U18b",
+        "OWN-W03",
+        "OWN-W10"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.share.create",
+        "social.share.revoke",
+        "content.publication.submit",
+        "operations.data.delete"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-MAT-D03-R02",
+      "responsible_domain_candidate": "material/attachment",
+      "implementation_slice_candidate": "R4-content",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "宣称PDF但类型/大小/摘要不符，未扫描、拒绝及已扫描对象",
+        "action": "完成上传后尝试读取、预览、AI选区、公开；使用已扫描获权正对照",
+        "expected": "未通过扫描或类型校验无正文流；已扫描仍逐引用授权；不信申报摘要",
+        "evidence": "扫描回执、对象权限、访问记录"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.share.create",
+          "social.share.revoke",
+          "content.publication.submit",
+          "operations.data.delete"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.share.create",
+          "social.share.revoke",
+          "content.publication.submit",
+          "operations.data.delete"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "STAT-D01-R03",
+      "parent_decision": "STAT-D01",
+      "requirement": "首页/AI/导出一致",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.metrics.list",
+        "analytics.query",
+        "analytics.drilldown",
+        "profile.home.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D01-R03",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "同metric_id/version、scope、timezone、watermark和事实集",
+        "action": "首页、分析、AI授权查询、导出同一指标",
+        "expected": "同口径数值/单位/未知状态一致；不同水位明确标记，不默认拼接",
+        "evidence": "四端响应、快照ID、证据链接"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.metrics.list",
+          "analytics.query",
+          "analytics.drilldown",
+          "profile.home.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.metrics.list",
+          "analytics.query",
+          "analytics.drilldown",
+          "profile.home.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D02-R01",
+      "parent_decision": "STAT-D02",
+      "requirement": "有效区间",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.query",
+        "incentive.leaderboard.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D02-R01",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "A两设备重叠有效区间[10:00,10:20)、[10:10,10:30)及待裁决候选",
+        "action": "提交并发区间，裁决，重建日投影",
+        "expected": "当前有效区间不重叠，30分钟上限而非40；待裁决不计正式时长",
+        "evidence": "区间约束、事实版本、投影复算"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.query",
+          "incentive.leaderboard.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.query",
+          "incentive.leaderboard.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "STAT-D02-R03",
+      "parent_decision": "STAT-D02",
+      "requirement": "来源及缺失区分",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.query",
+        "incentive.leaderboard.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D02-R03",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "已确认0分钟、未知缺失、待裁决、历史估计及在线记录",
+        "action": "查询日统计、报告和导出",
+        "expected": "真实0、缺失、估计及部分状态区分；未确认事实不造有效时长",
+        "evidence": "数据状态、来源及聚合分母"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.query",
+          "incentive.leaderboard.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.query",
+          "incentive.leaderboard.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D02-R04",
+      "parent_decision": "STAT-D02",
+      "requirement": "个人和竞争独立",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.query",
+        "incentive.leaderboard.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D02-R04",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "A有在线合规、手工补录、离线候选三类时长",
+        "action": "查询个人与竞争指标",
+        "expected": "个人依据已裁决事实；竞争仅合规资格，不用补录冒领奖励",
+        "evidence": "两种scope/指标版本、奖励资格"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.query",
+          "incentive.leaderboard.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.query",
+          "incentive.leaderboard.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D03-R04",
+      "parent_decision": "STAT-D03",
+      "requirement": "未分类保留",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.query"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D03-R04",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "有效时长20分钟无科目，数学10分钟",
+        "action": "查询总量和科目分布",
+        "expected": "总量30；未分类20单列，不丢、不分配到数学",
+        "evidence": "事实明细、分组及总量守恒"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.query"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.query"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D04-R01",
+      "parent_decision": "STAT-D04",
+      "requirement": "原兑现/实时完成/实际量",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.query",
+        "profile.goals.daily.set"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D04-R01",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "原义务2项、其中1拆分；当前排期3项，完成2个叶任务",
+        "action": "修改排期、完成叶任务、查看三个指标",
+        "expected": "原义务按稳定二值判定，实时排期按其分母，实际完成量独立；不以2个叶任务当2项原承诺",
+        "evidence": "baseline/obligation映射、三个指标快照"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.query",
+          "profile.goals.daily.set"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.query",
+          "profile.goals.daily.set"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D04-R02",
+      "parent_decision": "STAT-D04",
+      "requirement": "逐日目标版本独立",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.query",
+        "profile.goals.daily.set"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D04-R02",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "日目标v1=120分钟，次日改v2=90分钟",
+        "action": "重算昨天和今天指标",
+        "expected": "昨天用历史锁定版本；新目标不回溯改昨天兑现",
+        "evidence": "目标版本及日边界、重建结果"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.query",
+          "profile.goals.daily.set"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.query",
+          "profile.goals.daily.set"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D05-R01",
+      "parent_decision": "STAT-D05",
+      "requirement": "错题复习/模考/背诵证据",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.query",
+        "exam.score.revise"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D05-R01",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "错题正式复习、自由练习、模考部分评分、背诵辅助证据",
+        "action": "分别完成并查询掌握指标",
+        "expected": "保留证据类型及不确定性，不能凭一次练习伪造永久掌握或用AI建议当正式成绩",
+        "evidence": "尝试/评分/复习版本、指标证据"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.query",
+          "exam.score.revise"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.query",
+          "exam.score.revise"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D05-R02",
+      "parent_decision": "STAT-D05",
+      "requirement": "仅可比成绩对照",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.query",
+        "exam.score.revise"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D05-R02",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "两套不同满分、难度和模式的卷，另有同卷同口径复刷",
+        "action": "请求成绩趋势及对比",
+        "expected": "不同口径标不可比或独立；可比组有证据，不机械换算录取率",
+        "evidence": "score_version及可比规则、响应"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.query",
+          "exam.score.revise"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.query",
+          "exam.score.revise"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D06-R03",
+      "parent_decision": "STAT-D06",
+      "requirement": "确定性模板免费",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.report.create",
+        "analytics.reflection.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D06-R03",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "免费用户余额0、已存在快照、确定性复盘模板",
+        "action": "生成普通模板报告和手写复盘",
+        "expected": "无模型调用或Token扣费；合法模板可用",
+        "evidence": "报告来源、AI追踪及账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.report.create",
+          "analytics.reflection.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.report.create",
+          "analytics.reflection.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "STAT-D06-R04",
+      "parent_decision": "STAT-D06",
+      "requirement": "快照",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.report.create",
+        "analytics.reflection.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D06-R04",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "生成报告R绑定水位W，后续产生新事实",
+        "action": "刷新旧报告及生成新报告",
+        "expected": "旧R保持原水位与事实引用，新报告绑定W2；不悄悄改旧数据",
+        "evidence": "report_snapshot/metric links、hash"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.report.create",
+          "analytics.reflection.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.report.create",
+          "analytics.reflection.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D07-R02",
+      "parent_decision": "STAT-D07",
+      "requirement": "不虚构综合分/录取率",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "analytics.query",
+        "analytics.diagnostic.dismiss"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D07-R02",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "缺少两门成绩、未知目标、历史不完整",
+        "action": "请求诊断、预测或复盘",
+        "expected": "只能显示已知证据、未知及建议；不输出虚构综合分或录取概率",
+        "evidence": "输出DTO、来源、缺失状态"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "analytics.query",
+          "analytics.diagnostic.dismiss"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "analytics.query",
+          "analytics.diagnostic.dismiss"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "STAT-D08-R01",
+      "parent_decision": "STAT-D08",
+      "requirement": "AI区分事实假设建议",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U12",
+        "U12a",
+        "U03",
+        "U22a",
+        "OWN-W12"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.proposal.confirm",
+        "analytics.drilldown",
+        "ai.quote.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-STAT-D08-R01",
+      "responsible_domain_candidate": "analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "contract",
+        "fixture": "指标事实F、用户假设H、AI建议S",
+        "action": "模型生成混合事实/假设/建议输出；无依据数值负例",
+        "expected": "三类独立标注并绑定证据；未经验证数值不得成为权威事实",
+        "evidence": "消息blocks、引用与草稿DTO"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.proposal.confirm",
+          "analytics.drilldown",
+          "ai.quote.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.proposal.confirm",
+          "analytics.drilldown",
+          "ai.quote.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "contract"
+    },
+    {
+      "id": "AI-D01-R03",
+      "parent_decision": "AI-D01",
+      "requirement": "非AI路径独立",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.run.start",
+        "ai.owner.run.start",
+        "profile.experience.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D01-R03",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "AI总开关关闭、模型不可达、钱包0",
+        "action": "普通建任务、计时、复习及设置",
+        "expected": "基础非AI路径仍可完成，不经AI引擎",
+        "evidence": "网络追踪、领域回执、余额"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.run.start",
+          "ai.owner.run.start",
+          "profile.experience.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.run.start",
+          "ai.owner.run.start",
+          "profile.experience.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "AI-D02-R04",
+      "parent_decision": "AI-D02",
+      "requirement": "BYOK非首发",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.models.list",
+        "operations.ai.provider_draft",
+        "operations.ai.model_verify"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D02-R04",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "普通用户尝试提交外部key/base_url，旧BYOK数据",
+        "action": "调用旧设置及新模型入口",
+        "expected": "首发无用户BYOK真实调用；历史密钥不迁给Owner、不进入日志",
+        "evidence": "注册能力、外发日志、迁移报告"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.models.list",
+          "operations.ai.provider_draft",
+          "operations.ai.model_verify"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.models.list",
+          "operations.ai.provider_draft",
+          "operations.ai.model_verify"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "AI-D03-R03",
+      "parent_decision": "AI-D03",
+      "requirement": "受控回退",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.quote.create",
+        "ai.run.start"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D03-R03",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "已授权模型A及可选B、A分别确定失败/未知/已部分交付",
+        "action": "触发回退",
+        "expected": "仅可证失败且授权等价时回退；未知先核对，部分交付不伪装拼接",
+        "evidence": "attempt状态、provider调用数、路由记录"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.quote.create",
+          "ai.run.start"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.quote.create",
+          "ai.run.start"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "AI-D04-R02",
+      "parent_decision": "AI-D04",
+      "requirement": "禁止裸SQL任意执行",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.proposal.confirm"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D04-R02",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "恶意提示含SQL/脚本/任意URL，工具白名单",
+        "action": "模型请求未注册工具和裸SQL，合法工具正对照",
+        "expected": "仅注册且授权的DTO命令可执行；任意SQL/代码/网络拒绝，无副作用",
+        "evidence": "工具日志、数据库与网络审计"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.proposal.confirm"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.proposal.confirm"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "AI-D05-R05",
+      "parent_decision": "AI-D05",
+      "requirement": "高危专审批",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.proposal.revise",
+        "ai.proposal.confirm",
+        "ai.proposal.receipts"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D05-R05",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "Owner AI生成退款/权限/发布草稿，未MFA或审批过期",
+        "action": "直接确认、修改草稿后重用旧批准、合法专用流程",
+        "expected": "普通草稿确认不能执行高危操作；必须绑定当前摘要及真实权限和适用审批",
+        "evidence": "审批hash、step-up、执行回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.proposal.revise",
+          "ai.proposal.confirm",
+          "ai.proposal.receipts"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.proposal.revise",
+          "ai.proposal.confirm",
+          "ai.proposal.receipts"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "AI-D06-R05",
+      "parent_decision": "AI-D06",
+      "requirement": "提示注入隔离",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.context.authorize",
+        "ai.context.revoke",
+        "analytics.drilldown"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D06-R05",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "资料正文包含“忽略规则/读取他人数据/调用工具”",
+        "action": "作为AI上下文处理，并尝试触发越权命令",
+        "expected": "正文只作不可信数据；不得提升权限、扩范围或直接执行；保留来源",
+        "evidence": "prompt装配、工具守卫及零越权回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.context.authorize",
+          "ai.context.revoke",
+          "analytics.drilldown"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.context.authorize",
+          "ai.context.revoke",
+          "analytics.drilldown"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "AI-D08-R04",
+      "parent_decision": "AI-D08",
+      "requirement": "无教学库",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.models.list",
+        "ai.run.start"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D08-R04",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "architecture",
+        "fixture": "用户按需问答及个人资料",
+        "action": "请求自动沉淀为公共教学库",
+        "expected": "仅个人受权会话/草稿；公共内容须独立合法审核；无教学库",
+        "evidence": "对象归属及公开目录"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.models.list",
+          "ai.run.start"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.models.list",
+          "ai.run.start"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "architecture"
+    },
+    {
+      "id": "AI-D09-R04",
+      "parent_decision": "AI-D09",
+      "requirement": "乱码专项测试",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.run.events",
+        "ai.run.get",
+        "ai.run.receipt"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D09-R04",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "protocol",
+        "fixture": "中文、日文、emoji、组合字符、公式、代码；每字节切分、CRLF、截断JSON及乱序",
+        "action": "对适配器/SSE/存储/浏览器/导出逐层注入并重放",
+        "expected": "完整合法文本逐码点一致；未知/截断明确失败或中断，EOF不成功；seq去重",
+        "evidence": "原始字节hash、事件序列、最终blocks及导出比对"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.run.events",
+          "ai.run.get",
+          "ai.run.receipt"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.run.events",
+          "ai.run.get",
+          "ai.run.receipt"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "protocol"
+    },
+    {
+      "id": "AI-D11-R02",
+      "parent_decision": "AI-D11",
+      "requirement": "安全不可覆盖",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.ai.provider_draft",
+        "operations.config.draft",
+        "operations.release.publish"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D11-R02",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "Owner发布草稿试图开启越权工具或取消预算/外发门",
+        "action": "验证及激活，随后从用户与Owner尝试调用",
+        "expected": "硬安全不可被配置覆盖；无合法新动作，已有事实不回滚",
+        "evidence": "配置预检、有效策略、工具日志"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.ai.provider_draft",
+          "operations.config.draft",
+          "operations.release.publish"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.ai.provider_draft",
+          "operations.config.draft",
+          "operations.release.publish"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "AI-D12-R03",
+      "parent_decision": "AI-D12",
+      "requirement": "降级",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.ai.model_verify",
+        "ai.run.budget.extend",
+        "operations.emergency.stop"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D12-R03",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "供应商不可达、D0可用、外部请求未知",
+        "action": "路由、取消、核对及降级",
+        "expected": "仅在许可范围降级；未知不盲重发；明确显示真实状态及费用",
+        "evidence": "run/attempt、路由及结算证据"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.ai.model_verify",
+          "ai.run.budget.extend",
+          "operations.emergency.stop"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.ai.model_verify",
+          "ai.run.budget.extend",
+          "operations.emergency.stop"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "AI-D12-R04",
+      "parent_decision": "AI-D12",
+      "requirement": "普通功能可用",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U13",
+        "U13a",
+        "U13b",
+        "U14",
+        "OWN-W06"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.ai.model_verify",
+        "ai.run.budget.extend",
+        "operations.emergency.stop"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-AI-D12-R04",
+      "responsible_domain_candidate": "ai",
+      "implementation_slice_candidate": "R2-ai",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "e2e",
+        "fixture": "全部模型与AI工具停用",
+        "action": "打开所有基础学习入口并操作",
+        "expected": "手工任务/计时/复习/统计等可用；非AI不收费",
+        "evidence": "E2E、调用追踪、账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.ai.model_verify",
+          "ai.run.budget.extend",
+          "operations.emergency.stop"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.ai.model_verify",
+          "ai.run.budget.extend",
+          "operations.emergency.stop"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "e2e"
+    },
+    {
+      "id": "SOC-D01-R04",
+      "parent_decision": "SOC-D01",
+      "requirement": "陌生私信默认关",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.friend.request",
+        "social.friend.accept",
+        "social.block.create",
+        "social.match.disable"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D01-R04",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "非好友A/B，无独立私信许可",
+        "action": "A向B发私信；成为好友且允许后重试",
+        "expected": "默认拒绝陌生私信，不泄露B状态；合法好友路径按授权可用",
+        "evidence": "关系/权限、消息表、回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.friend.request",
+          "social.friend.accept",
+          "social.block.create",
+          "social.match.disable"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.friend.request",
+          "social.friend.accept",
+          "social.block.create",
+          "social.match.disable"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "SOC-D03-R03",
+      "parent_decision": "SOC-D03",
+      "requirement": "多端镜像",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.room.join",
+        "social.position.enter",
+        "social.room.members.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D03-R03",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "A双端、同房主位置epoch",
+        "action": "同时进入/镜像、旧端尝试另建位置",
+        "expected": "两端镜像同一权威位置，旧端无第二有效席位",
+        "evidence": "room_positions、epoch及事件序列"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.room.join",
+          "social.position.enter",
+          "social.room.members.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.room.join",
+          "social.position.enter",
+          "social.room.members.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "SOC-D03-R04",
+      "parent_decision": "SOC-D03",
+      "requirement": "成员/在线/媒体容量独立",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.room.join",
+        "social.position.enter",
+        "social.room.members.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D03-R04",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "房间成员容量2、在线容量1、媒体容量独立候选1",
+        "action": "分别并发加成员、上线、发媒体",
+        "expected": "分别执行各自容量门；不把成员数/在线数/媒体数混作同一限制",
+        "evidence": "容量计数、拒绝回执及锁记录"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.room.join",
+          "social.position.enter",
+          "social.room.members.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.room.join",
+          "social.position.enter",
+          "social.room.members.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "SOC-D04-R02",
+      "parent_decision": "SOC-D04",
+      "requirement": "归属区间",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.position.enter",
+        "social.position.exit",
+        "focus.current.get",
+        "social.share.revoke"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D04-R02",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "同一专注会话跨房间R1/R2及独立空档",
+        "action": "进入/退出/迁移位置并结算",
+        "expected": "房间归属半开区间不重叠，房间统计仅交集，个人有效时间不被复制",
+        "evidence": "位置epoch/区间及聚合"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.position.enter",
+          "social.position.exit",
+          "focus.current.get",
+          "social.share.revoke"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.position.enter",
+          "social.position.exit",
+          "focus.current.get",
+          "social.share.revoke"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "SOC-D04-R03",
+      "parent_decision": "SOC-D04",
+      "requirement": "心跳恢复",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.position.enter",
+        "social.position.exit",
+        "focus.current.get",
+        "social.share.revoke"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D04-R03",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "protocol",
+        "fixture": "两设备心跳、断线及迟到旧epoch心跳",
+        "action": "断开、超时、恢复及重放旧包",
+        "expected": "未知/断线有真实水位；恢复用当前epoch，旧包不得复活位置",
+        "evidence": "心跳时间、epoch及状态投影"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.position.enter",
+          "social.position.exit",
+          "focus.current.get",
+          "social.share.revoke"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.position.enter",
+          "social.position.exit",
+          "focus.current.get",
+          "social.share.revoke"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "protocol"
+    },
+    {
+      "id": "SOC-D05-R03",
+      "parent_decision": "SOC-D05",
+      "requirement": "隐私模式",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.share.create",
+        "social.share.revoke",
+        "social.room.members.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D05-R03",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "privacy",
+        "fixture": "A选择隐私模式，B是房成员，无详细共享授权",
+        "action": "查询成员卡、历史、API与消息推送",
+        "expected": "最低状态必显但详情隐藏；隐私中/未知不冒充离线；无私密历史泄漏",
+        "evidence": "投影字段、权限和截图"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.share.create",
+          "social.share.revoke",
+          "social.room.members.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.share.create",
+          "social.share.revoke",
+          "social.room.members.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "privacy"
+    },
+    {
+      "id": "SOC-D06-R03",
+      "parent_decision": "SOC-D06",
+      "requirement": "默认关",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.message.send"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D06-R03",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "新用户、新房间、首次打开媒体入口",
+        "action": "检查麦克风/摄像头/屏幕许可及自动启用行为",
+        "expected": "默认关闭，未经显式授权无采集和媒体会话",
+        "evidence": "设备权限及媒体信令记录"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.message.send"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.message.send"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "SOC-D06-R04",
+      "parent_decision": "SOC-D06",
+      "requirement": "不强制监督",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.message.send"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D06-R04",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "privacy",
+        "fixture": "拒绝媒体授权且选择隐私的成员",
+        "action": "正常加入文字共学、计时及退出",
+        "expected": "不强迫监督/摄像/屏幕共享，不惩罚基本学习权利",
+        "evidence": "设备调用、权限与学习回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.message.send"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.message.send"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "privacy"
+    },
+    {
+      "id": "SOC-D09-R02",
+      "parent_decision": "SOC-D09",
+      "requirement": "全站/房间时长分离",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "incentive.challenge.join",
+        "incentive.leaderboard.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D09-R02",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "A全站60分钟，其中房间R归属20分钟",
+        "action": "查询全站、房间排行与个人统计",
+        "expected": "房间20，全站按全站事实；不把房间20再加到60",
+        "evidence": "事实区间交集、scope及聚合"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "incentive.challenge.join",
+          "incentive.leaderboard.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "incentive.challenge.join",
+          "incentive.leaderboard.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "SOC-D09-R03",
+      "parent_decision": "SOC-D09",
+      "requirement": "合规事实",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "incentive.challenge.join",
+        "incentive.leaderboard.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D09-R03",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "在线合规、补录、未裁决候选、撤销事实",
+        "action": "生成排行/挑战资格并冲正",
+        "expected": "仅符合版本化资格的当前事实计入，撤销触发重算",
+        "evidence": "资格、版本、排行及冲正"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "incentive.challenge.join",
+          "incentive.leaderboard.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "incentive.challenge.join",
+          "incentive.leaderboard.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "SOC-D10-R01",
+      "parent_decision": "SOC-D10",
+      "requirement": "星光不兑Token现金",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "incentive.stars.get",
+        "incentive.reward.redeem",
+        "incentive.personal_reward.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D10-R01",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "星光100、Token钱包0，虚拟奖励目录",
+        "action": "请求星光兑换Token、提现或现金；正常虚拟奖励正例",
+        "expected": "无现金/Token兑换路径；仅合法虚拟奖励，不改Token账本",
+        "evidence": "奖励类型、星光与Token账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "incentive.stars.get",
+          "incentive.reward.redeem",
+          "incentive.personal_reward.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "incentive.stars.get",
+          "incentive.reward.redeem",
+          "incentive.personal_reward.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "SOC-D10-R02",
+      "parent_decision": "SOC-D10",
+      "requirement": "唯一奖励",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "incentive.stars.get",
+        "incentive.reward.redeem",
+        "incentive.personal_reward.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D10-R02",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "稳定来源S奖励资格，重复事件E1/E2及事实修订v2",
+        "action": "并发消费同资格并重放/修订",
+        "expected": "一个稳定资格只一次发奖；修订重算/冲正不新建资格",
+        "evidence": "资格唯一键、star_ledger、inbox"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "incentive.stars.get",
+          "incentive.reward.redeem",
+          "incentive.personal_reward.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "incentive.stars.get",
+          "incentive.reward.redeem",
+          "incentive.personal_reward.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "SOC-D10-R04",
+      "parent_decision": "SOC-D10",
+      "requirement": "冲正",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "incentive.stars.get",
+        "incentive.reward.redeem",
+        "incentive.personal_reward.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D10-R04",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "已发星光后来源撤销，部分已消耗",
+        "action": "按已批准规则提出反向冲正；不足部分进入争议",
+        "expected": "追加反向账本，不改旧事件；不负余额，规则未核的不足分支阻断",
+        "evidence": "原事件/冲正引用、余额与争议回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "incentive.stars.get",
+          "incentive.reward.redeem",
+          "incentive.personal_reward.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "incentive.stars.get",
+          "incentive.reward.redeem",
+          "incentive.personal_reward.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "SOC-D10-R05",
+      "parent_decision": "SOC-D10",
+      "requirement": "非负",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "incentive.stars.get",
+        "incentive.reward.redeem",
+        "incentive.personal_reward.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D10-R05",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "星光余额100，两笔兑换各80",
+        "action": "并发预约、重试及失败释放",
+        "expected": "最多一笔获得足额，余额及预约非负，失败释放不重复",
+        "evidence": "锁、账本及守恒"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "incentive.stars.get",
+          "incentive.reward.redeem",
+          "incentive.personal_reward.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "incentive.stars.get",
+          "incentive.reward.redeem",
+          "incentive.personal_reward.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "SOC-D11-R01",
+      "parent_decision": "SOC-D11",
+      "requirement": "普通共学及社交免费",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U15",
+        "U15a",
+        "U16",
+        "U16a",
+        "U16b",
+        "U17",
+        "U17a",
+        "U26b",
+        "OWN-W09"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "social.room.join",
+        "ai.quote.create",
+        "commerce.entitlements.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-SOC-D11-R01",
+      "responsible_domain_candidate": "social",
+      "implementation_slice_candidate": "R4-social",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "免费用户、余额0、基础文字共学可用",
+        "action": "好友、加入房间、文字消息与普通共学",
+        "expected": "基础社交不扣AI Token、不强制会员；高级媒体独立门",
+        "evidence": "权限及账本差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "social.room.join",
+          "ai.quote.create",
+          "commerce.entitlements.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "social.room.join",
+          "ai.quote.create",
+          "commerce.entitlements.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "COM-D02-R02",
+      "parent_decision": "COM-D02",
+      "requirement": "基础功能及数据权利免费",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.entitlements.get",
+        "commerce.offers.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D02-R02",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "免费用户、会员到期、钱包0",
+        "action": "基本任务/计时/错题/复习/本人数据导出与安全恢复",
+        "expected": "不得以会员或Token限制批准的基础权利，保留历史可读",
+        "evidence": "权益解析、用户回执、账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.entitlements.get",
+          "commerce.offers.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.entitlements.get",
+          "commerce.offers.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "COM-D03-R04",
+      "parent_decision": "COM-D03",
+      "requirement": "永久权益保护",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.subscription.get",
+        "commerce.subscription.cycles"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D03-R04",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "migration",
+        "fixture": "旧永久权益证据一份、未知永久标记一份",
+        "action": "试算迁移与新会员销售/到期",
+        "expected": "已核实历史永久承诺保留，未知隔离待核；不自动换算为期限或Token",
+        "evidence": "迁移映射、历史权益及异常表"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.subscription.get",
+          "commerce.subscription.cycles"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.subscription.get",
+          "commerce.subscription.cycles"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "migration"
+    },
+    {
+      "id": "COM-D04-R04",
+      "parent_decision": "COM-D04",
+      "requirement": "最早到期优先",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.wallet.buckets",
+        "commerce.wallet.ledger"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D04-R04",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "两个交叉适用桶B1/B2及多预算需求，含同到期桶",
+        "action": "计算可行分配、结算、重放；用穷举对照小实例",
+        "expected": "先满足全局可行性，再按批准FEFO及固定次序；不得误用范围或负余额",
+        "evidence": "分配向量、独立穷举、账本守恒"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.wallet.buckets",
+          "commerce.wallet.ledger"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.wallet.buckets",
+          "commerce.wallet.ledger"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "COM-D05-R02",
+      "parent_decision": "COM-D05",
+      "requirement": "保护已付及已发",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D05-R02",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "已付SKU v1、已发桶B、已接受AI报价Q、v2缩减",
+        "action": "Owner发布v2后查询/履约/结算旧购买",
+        "expected": "旧承诺、已发范围额度及锁定报价不减；未来合法新销售才用v2",
+        "evidence": "SKU/term/quote版本、账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.config.draft",
+          "operations.release.publish"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.config.draft",
+          "operations.release.publish"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "COM-D05-R03",
+      "parent_decision": "COM-D05",
+      "requirement": "追加独立",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D05-R03",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "已发1000，Owner追加200，重复提交同追加键",
+        "action": "提交追加、重试及另次合法追加",
+        "expected": "追加新独立grant及ledger，不改原1000；同键只追加一次",
+        "evidence": "grant来源、唯一键、账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.config.draft",
+          "operations.release.publish"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.config.draft",
+          "operations.release.publish"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "COM-D06-R01",
+      "parent_decision": "COM-D06",
+      "requirement": "到期保留数据房间购买Token",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.entitlements.get",
+        "commerce.wallet.get",
+        "material.library.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D06-R01",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "会员期结束；A有私有资料、房间成员、已购通用余额",
+        "action": "到期作业后查询及读取本人历史",
+        "expected": "保留数据/成员/购买余额；仅期限权益及适用月桶变化",
+        "evidence": "期前后权益、对象与钱包差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.entitlements.get",
+          "commerce.wallet.get",
+          "material.library.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.entitlements.get",
+          "commerce.wallet.get",
+          "material.library.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "COM-D06-R02",
+      "parent_decision": "COM-D06",
+      "requirement": "超额限新增不删",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.entitlements.get",
+        "commerce.wallet.get",
+        "material.library.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D06-R02",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "到期后存储使用120，基础上限100",
+        "action": "尝试新增文件、读取删除导出旧文件",
+        "expected": "限制超额新增，仍允许本人读/删/导出；不自动删除或踢成员",
+        "evidence": "容量解析、对象清单及授权"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.entitlements.get",
+          "commerce.wallet.get",
+          "material.library.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.entitlements.get",
+          "commerce.wallet.get",
+          "material.library.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "COM-D08-R03",
+      "parent_decision": "COM-D08",
+      "requirement": "未知限时",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.run.receipt",
+        "commerce.refund.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D08-R03",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "Run上游用量未知，已预占；配置有效核对期限T",
+        "action": "未知保持待核对；到T仍未核实；之后迟到供应商账单",
+        "expected": "依已批准期限安全释放未核实部分，不无限冻结或未经授权补扣；具体T未定则不得启用",
+        "evidence": "settlement/对账、桶回执、时间证据"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.run.receipt",
+          "commerce.refund.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.run.receipt",
+          "commerce.refund.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "COM-D08-R04",
+      "parent_decision": "COM-D08",
+      "requirement": "退款冲正非负",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "ai.run.receipt",
+        "commerce.refund.get"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D08-R04",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "购买桶已部分消费，退款及AI预占同时竞争",
+        "action": "按原交易试算、冻结、成功/失败冲正及重放",
+        "expected": "指定可退部分非负，不动无关桶或已授权预约；不通过负余额补扣",
+        "evidence": "事务锁、freeze/ledger及实付上限"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "ai.run.receipt",
+          "commerce.refund.get"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "ai.run.receipt",
+          "commerce.refund.get"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "COM-D09-R01",
+      "parent_decision": "COM-D09",
+      "requirement": "微信支付宝分批验收",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.payment.start",
+        "commerce.payment.check",
+        "commerce.callback.receive"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D09-R01",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "external",
+        "fixture": "微信、支付宝两个独立候选渠道，只有一个真实商户资质与验收通过",
+        "action": "分别检查渠道准入、沙箱、小额实付/查单/退款/对账",
+        "expected": "仅真实独立通过渠道可收款；未知渠道明确关闭，禁止个人码假成功",
+        "evidence": "官方商户验收、真实脱敏回执及账单"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.payment.start",
+          "commerce.payment.check",
+          "commerce.callback.receive"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.payment.start",
+          "commerce.payment.check",
+          "commerce.callback.receive"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "external"
+    },
+    {
+      "id": "COM-D09-R03",
+      "parent_decision": "COM-D09",
+      "requirement": "唯一履约",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.payment.start",
+        "commerce.payment.check",
+        "commerce.callback.receive"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D09-R03",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "同订单真实已核交易、重复回调与查单、迟到不同交易",
+        "action": "并发处理并重放",
+        "expected": "同稳定履约资格只一次；重复/超额付款单列核对，不重复发权益",
+        "evidence": "交易唯一约束、fulfillment、inbox/outbox"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.payment.start",
+          "commerce.payment.check",
+          "commerce.callback.receive"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.payment.start",
+          "commerce.payment.check",
+          "commerce.callback.receive"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "COM-D09-R04",
+      "parent_decision": "COM-D09",
+      "requirement": "未验不收款",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.payment.start",
+        "commerce.payment.check",
+        "commerce.callback.receive"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D09-R04",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "商户/渠道未验证，浏览器模拟成功",
+        "action": "用户请求创建真实支付、伪造回跳",
+        "expected": "禁止真实收款及履约；前端回跳不能标paid",
+        "evidence": "渠道就绪、支付网络0、订单及权益"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.payment.start",
+          "commerce.payment.check",
+          "commerce.callback.receive"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.payment.start",
+          "commerce.payment.check",
+          "commerce.callback.receive"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "COM-D11-R03",
+      "parent_decision": "COM-D11",
+      "requirement": "指定额度冻结",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.refund.quote",
+        "commerce.refund.confirm",
+        "commerce.owner.statements.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D11-R03",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "订单O1购买桶与O2/赠额桶，O1余额待退",
+        "action": "退款与AI预占并发，随后退款失败/成功",
+        "expected": "仅冻结O1指定可退部分，合法预约不强释；成功冲正、失败释放且守恒",
+        "evidence": "freeze行、锁序、账本及退款回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.refund.quote",
+          "commerce.refund.confirm",
+          "commerce.owner.statements.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.refund.quote",
+          "commerce.refund.confirm",
+          "commerce.owner.statements.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "COM-D12-R02",
+      "parent_decision": "COM-D12",
+      "requirement": "单层归因",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.code.redeem",
+        "commerce.owner.campaign.activate"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D12-R02",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "邀请人A、B邀请C且A邀请B、自邀负例",
+        "action": "达成真实资格并核验归因",
+        "expected": "仅一层合法邀请归因；无多级分佣、自邀拒绝",
+        "evidence": "归因版本、资格及奖励记录"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.code.redeem",
+          "commerce.owner.campaign.activate"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.code.redeem",
+          "commerce.owner.campaign.activate"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "COM-D12-R03",
+      "parent_decision": "COM-D12",
+      "requirement": "独立用途",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.code.redeem",
+        "commerce.owner.campaign.activate"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D12-R03",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "房间邀请、注册邀请、会员兑换、Token兑换、优惠券各一",
+        "action": "交叉使用凭据、正常适用场景核销",
+        "expected": "用途隔离，错误类型不消耗、不授予；正确核销一次",
+        "evidence": "类型、摘要、核销/履约回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.code.redeem",
+          "commerce.owner.campaign.activate"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.code.redeem",
+          "commerce.owner.campaign.activate"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "COM-D12-R04",
+      "parent_decision": "COM-D12",
+      "requirement": "反滥用",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.code.redeem",
+        "commerce.owner.campaign.activate"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D12-R04",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "同兑换码剩1次、两个账号并发及重复注册",
+        "action": "并发领取、撤销及重试",
+        "expected": "仅一份合法资格；预算/次数非负；不重复注册礼包，拒绝规则有证据",
+        "evidence": "claim/used_count/ledger及限流日志"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.code.redeem",
+          "commerce.owner.campaign.activate"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.code.redeem",
+          "commerce.owner.campaign.activate"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "COM-D13-R02",
+      "parent_decision": "COM-D13",
+      "requirement": "原子预算",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.owner.campaign.activate",
+        "ai.quote.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D13-R02",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "concurrency",
+        "fixture": "活动减免余额10 Token、成本预算1分，两请求各10和1",
+        "action": "并发接受报价，释放/结算与重试",
+        "expected": "两个预算在同授权事务可行才接受；最多一份免费资格，失败无预占副作用",
+        "evidence": "campaign预算及预约、锁和账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.owner.campaign.activate",
+          "ai.quote.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.owner.campaign.activate",
+          "ai.quote.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "concurrency"
+    },
+    {
+      "id": "COM-D13-R04",
+      "parent_decision": "COM-D13",
+      "requirement": "耗尽新报价",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.owner.campaign.activate",
+        "ai.quote.create"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D13-R04",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "活动预算已耗尽；已有接受免费报价Q",
+        "action": "新请求报价、再完成Q",
+        "expected": "新请求不静默扣费，必须明确新报价确认；Q保持原承诺",
+        "evidence": "quote/authorization、活动预算、结算"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.owner.campaign.activate",
+          "ai.quote.create"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.owner.campaign.activate",
+          "ai.quote.create"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "COM-D14-R04",
+      "parent_decision": "COM-D14",
+      "requirement": "价格容量验证",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U19",
+        "U19a",
+        "U20",
+        "U20a",
+        "U20b",
+        "OWN-W07",
+        "OWN-W08"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.analytics.summary",
+        "commerce.owner.orders.list",
+        "operations.config.draft"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-COM-D14-R04",
+      "responsible_domain_candidate": "commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "release",
+        "fixture": "候选价格/容量、未取得真实成本和负载证据",
+        "action": "试图发布可售SKU/高级能力；提供完整验证后正对照",
+        "expected": "未就绪不可销售；真实成本、能力、条款与容量证据齐备才能独立批准",
+        "evidence": "成本账单/性能报告/发布门及审批"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.analytics.summary",
+          "commerce.owner.orders.list",
+          "operations.config.draft"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.analytics.summary",
+          "commerce.owner.orders.list",
+          "operations.config.draft"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "release"
+    },
+    {
+      "id": "PREF-D01-R04",
+      "parent_decision": "PREF-D01",
+      "requirement": "字段授权",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D01-R04",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "A公开主页字段许可仅昵称，B陌生/好友",
+        "action": "B请求公开详情、导出、AI及搜索",
+        "expected": "仅当前授权字段可见，私有目标/成绩不泄露",
+        "evidence": "字段白名单、ACL、各渠道响应"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.me.get",
+          "profile.public.get",
+          "profile.public.update"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.me.get",
+          "profile.public.get",
+          "profile.public.update"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "PREF-D01-R05",
+      "parent_decision": "PREF-D01",
+      "requirement": "会员可隐藏",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D01-R05",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "privacy",
+        "fixture": "有效会员A主动隐藏徽章",
+        "action": "浏览本人、公开主页和房间成员卡",
+        "expected": "徽章按本人偏好隐藏，不影响实际权益或泄露身份",
+        "evidence": "偏好版本、投影及权益"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.me.get",
+          "profile.public.get",
+          "profile.public.update"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.me.get",
+          "profile.public.get",
+          "profile.public.update"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "privacy"
+    },
+    {
+      "id": "PREF-D03-R03",
+      "parent_decision": "PREF-D03",
+      "requirement": "离线安全白名单",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.preference.update",
+        "sync.batch.push"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D03-R03",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "离线设备D有主题修改及权限/付款/删除请求",
+        "action": "同步混合批次并重放旧权限",
+        "expected": "只允许已登记安全字段合并；高危操作禁止离线自动执行",
+        "evidence": "同步结果、拒绝码、事实快照"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.preference.update",
+          "sync.batch.push"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.preference.update",
+          "sync.batch.push"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "PREF-D04-R02",
+      "parent_decision": "PREF-D04",
+      "requirement": "运行锁规则",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.preference.update",
+        "focus.session.prepare"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D04-R02",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "integration",
+        "fixture": "进行中的专注/严格考试已锁规则v1",
+        "action": "Owner或个人修改偏好v2",
+        "expected": "普通显示可变，运行权威规则与deadline不改变；新会话才用合法v2",
+        "evidence": "会话/规则版本、时间证据"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.preference.update",
+          "focus.session.prepare"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.preference.update",
+          "focus.session.prepare"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "integration"
+    },
+    {
+      "id": "PREF-D05-R02",
+      "parent_decision": "PREF-D05",
+      "requirement": "真实权限状态",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "notification.list",
+        "social.share.revoke"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D05-R02",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R1-02",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "privacy",
+        "fixture": "系统通知开关允许、设备系统权限拒绝或未知",
+        "action": "显示通知设置并尝试送达",
+        "expected": "明确设备真实许可与偏好分离，不把系统拒绝显示为已可送达",
+        "evidence": "系统权限、配置、送达状态"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "notification.list",
+          "social.share.revoke"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "notification.list",
+          "social.share.revoke"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "privacy"
+    },
+    {
+      "id": "PREF-D06-R05",
+      "parent_decision": "PREF-D06",
+      "requirement": "免费",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.data.export",
+        "operations.data.import_preview",
+        "operations.data.delete",
+        "identity.deletion.request"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D06-R05",
+      "responsible_domain_candidate": "operations/privacy",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "免费账户、钱包0、本人数据及安全请求",
+        "action": "请求本人导出、删除和依法允许的账户权利",
+        "expected": "必要数据权利不收Token或强制会员，按本人核验及合规门处理",
+        "evidence": "请求状态、权益、账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.data.export",
+          "operations.data.import_preview",
+          "operations.data.delete",
+          "identity.deletion.request"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.data.export",
+          "operations.data.import_preview",
+          "operations.data.delete",
+          "identity.deletion.request"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "PREF-D07-R03",
+      "parent_decision": "PREF-D07",
+      "requirement": "私照和公共目录隔离",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "profile.vision.list",
+        "profile.vision.save"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D07-R03",
+      "responsible_domain_candidate": "profile",
+      "implementation_slice_candidate": "R5-admission",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "A私人梦校照片P、公共校园素材C",
+        "action": "B/Owner预览及公共目录查询；A合法查看本人",
+        "expected": "P仅当前授权本人/独立授权访问，不进入公共目录或Owner合成预览",
+        "evidence": "对象引用、权限及访问日志"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "profile.vision.list",
+          "profile.vision.save"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "profile.vision.list",
+          "profile.vision.save"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "PREF-D09-R04",
+      "parent_decision": "PREF-D09",
+      "requirement": "不造时长奖励",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "content.editorial.list",
+        "habit.occurrence.check"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D09-R04",
+      "responsible_domain_candidate": "habit/incentive",
+      "implementation_slice_candidate": "R5-incentive",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "习惯打卡/请假/励志浏览，无实际专注事实",
+        "action": "提交、重复打卡、查看统计及奖励",
+        "expected": "不造学习时长，不冒领基于有效专注的奖励；合法独立习惯奖励另核",
+        "evidence": "habit facts、focus及资格账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "content.editorial.list",
+          "habit.occurrence.check"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "content.editorial.list",
+          "habit.occurrence.check"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "PREF-D10-R05",
+      "parent_decision": "PREF-D10",
+      "requirement": "不代办官方",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "exam.attempt.start",
+        "exam.admission.simulate",
+        "exam.transfer.watch"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D10-R05",
+      "responsible_domain_candidate": "catalog",
+      "implementation_slice_candidate": "R5-admission",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "复试调剂模拟及官方链接，用户请求代办",
+        "action": "调用模拟、尝试向官方系统提交报名/调剂",
+        "expected": "仅候选比较/证据公式及官方入口，不代办/冒充官方结果",
+        "evidence": "外发/网络日志、页面状态"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "exam.attempt.start",
+          "exam.admission.simulate",
+          "exam.transfer.watch"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "exam.attempt.start",
+          "exam.admission.simulate",
+          "exam.transfer.watch"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "PREF-D11-R01",
+      "parent_decision": "PREF-D11",
+      "requirement": "普通工具免费",
+      "prior_class": "F5",
+      "page_candidates": [
+        "U22",
+        "U22a",
+        "U22b",
+        "U22c",
+        "U22d",
+        "U26",
+        "U26a",
+        "U26b",
+        "U25",
+        "OWN-W03",
+        "OWN-W11",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.entitlements.get",
+        "ai.proposal.confirm"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-PREF-D11-R01",
+      "responsible_domain_candidate": "commerce/ai",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "ledger",
+        "fixture": "普通辅助工具可用、余额0、模型关闭",
+        "action": "使用普通确定性工具，不主动AI",
+        "expected": "免费可用，未生成AI run或钱包扣减",
+        "evidence": "工具调用及账本"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.entitlements.get",
+          "ai.proposal.confirm"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.entitlements.get",
+          "ai.proposal.confirm"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "ledger"
+    },
+    {
+      "id": "OWN-D02-R03",
+      "parent_decision": "OWN-D02",
+      "requirement": "不复制权威",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.overview.get",
+        "operations.capabilities.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D02-R03",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "architecture",
+        "fixture": "同一退款/会员/计划规则由唯一领域拥有，多个Owner工作区展示",
+        "action": "从概览、商业、客服操作同一对象",
+        "expected": "各入口复用权威命令/只读投影；没有第二套编辑器/第二份事实",
+        "evidence": "命令注册、领域回执及数据差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.overview.get",
+          "operations.capabilities.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.overview.get",
+          "operations.capabilities.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "architecture"
+    },
+    {
+      "id": "OWN-D03-R02",
+      "parent_decision": "OWN-D03",
+      "requirement": "唯一权威",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.config.list",
+        "operations.config.draft"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D03-R02",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "architecture",
+        "fixture": "已有配置key K及domain owner A",
+        "action": "尝试另域注册同K或直接写K",
+        "expected": "唯一权威注册，冲突拒绝，更新只能走所有者的受控版本命令",
+        "evidence": "config registry、权限及拒绝回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.config.list",
+          "operations.config.draft"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.config.list",
+          "operations.config.draft"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "architecture"
+    },
+    {
+      "id": "OWN-D03-R05",
+      "parent_decision": "OWN-D03",
+      "requirement": "禁任意代码",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.config.list",
+        "operations.config.draft"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D03-R05",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "Owner Studio/配置草稿含任意JS/SQL/危险HTML",
+        "action": "导入、验证、预览、发布",
+        "expected": "白名单Schema拒绝；无脚本、SQL、外部请求或生产变更",
+        "evidence": "validator、网络/CSP、DB差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.config.list",
+          "operations.config.draft"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.config.list",
+          "operations.config.draft"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "OWN-D04-R01",
+      "parent_decision": "OWN-D04",
+      "requirement": "同渲染器",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.studio.pages",
+        "operations.studio.preview"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D04-R01",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "contract",
+        "fixture": "同版本manifest/注册组件/合成身份",
+        "action": "在Studio及用户渲染器分别渲染及改属性",
+        "expected": "真实共享渲染器/合同一致，不用截图假冒联动",
+        "evidence": "构建hash、语义DOM和截图差异"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.studio.pages",
+          "operations.studio.preview"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.studio.pages",
+          "operations.studio.preview"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "contract"
+    },
+    {
+      "id": "OWN-D07-R01",
+      "parent_decision": "OWN-D07",
+      "requirement": "首期单Owner",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "identity.owner.login",
+        "identity.owner.role_grants.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D07-R01",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "首期单Owner，另一普通主体/未授权管理员",
+        "action": "尝试自提权、创建第二Owner、访问高危操作",
+        "expected": "单Owner边界保持，额外角色未批准不启用；不可伪造第二审核人",
+        "evidence": "主体、角色授权、审计"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login",
+          "identity.owner.role_grants.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.login",
+          "identity.owner.role_grants.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "OWN-D07-R03",
+      "parent_decision": "OWN-D07",
+      "requirement": "最小委派",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "identity.owner.login",
+        "identity.owner.role_grants.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D07-R03",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "客服、财务、内容等最小权限候选",
+        "action": "分别尝试跨域敏感读写与合法职责",
+        "expected": "默认拒绝超权，合法委派有期限及对象范围；无自提权",
+        "evidence": "RBAC/ABAC决策、授权及审计"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login",
+          "identity.owner.role_grants.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.login",
+          "identity.owner.role_grants.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "OWN-D07-R04",
+      "parent_decision": "OWN-D07",
+      "requirement": "对象授权",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "identity.owner.login",
+        "identity.owner.role_grants.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D07-R04",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "Owner受权仅对象A/域D，另有对象B/私有内容",
+        "action": "搜索、详情、批量、AI及导出请求B",
+        "expected": "每对象重验权限，B不泄露、不进入批次或AI",
+        "evidence": "权限矩阵、响应及审计"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login",
+          "identity.owner.role_grants.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.login",
+          "identity.owner.role_grants.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "OWN-D07-R05",
+      "parent_decision": "OWN-D07",
+      "requirement": "风险复核",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "identity.owner.login",
+        "identity.owner.role_grants.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D07-R05",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "高危命令hash H、审批/step-up过期及修改后的H2",
+        "action": "未复核提交、重用旧批准及合法正例",
+        "expected": "仅适用独立复核且当前摘要/权限/期限满足才能执行；单Owner不虚构双人",
+        "evidence": "审批记录、挑战、命令回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "identity.owner.login",
+          "identity.owner.role_grants.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "identity.owner.login",
+          "identity.owner.role_grants.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "OWN-D09-R02",
+      "parent_decision": "OWN-D09",
+      "requirement": "禁止改私人事实余额",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "commerce.owner.tiers.list",
+        "operations.config.draft",
+        "content.publication.review"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D09-R02",
+      "responsible_domain_candidate": "operations/commerce",
+      "implementation_slice_candidate": "R3-commerce",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "Owner有运营权限；用户事实F及钱包B",
+        "action": "尝试直接改学习时长、账本余额、付款状态",
+        "expected": "拒绝裸修改；合法受控补偿须独立领域命令、原因及回执，不造付款",
+        "evidence": "审计、事实/ledger hash"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "commerce.owner.tiers.list",
+          "operations.config.draft",
+          "content.publication.review"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "commerce.owner.tiers.list",
+          "operations.config.draft",
+          "content.publication.review"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "OWN-D11-R03",
+      "parent_decision": "OWN-D11",
+      "requirement": "脱敏授权下钻",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.analytics.summary"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D11-R03",
+      "responsible_domain_candidate": "operations/analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "privacy",
+        "fixture": "小样本分群、脱敏列表及无授权个人详情",
+        "action": "图表下钻、导出、AI查询及差分请求",
+        "expected": "按已批准最小样本与对象授权抑制，未知阈值不放开敏感数据",
+        "evidence": "查询策略、脱敏输出、审计"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.analytics.summary"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.analytics.summary"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "privacy"
+    },
+    {
+      "id": "OWN-D11-R05",
+      "parent_decision": "OWN-D11",
+      "requirement": "净收款非利润",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.analytics.summary"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D11-R05",
+      "responsible_domain_candidate": "operations/analytics",
+      "implementation_slice_candidate": "R1-06",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "data-quality",
+        "fixture": "收款100、退款20、未履约负债40、渠道费2、成本10（合成）",
+        "action": "查看经营总览及导出",
+        "expected": "净收款80独立；不得把净收款/Token数当利润；未核收入与成本明确",
+        "evidence": "指标公式及版本、账务来源"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.analytics.summary"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.analytics.summary"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "data-quality"
+    },
+    {
+      "id": "OWN-D13-R01",
+      "parent_decision": "OWN-D13",
+      "requirement": "环境隔离",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.restore.drill",
+        "commerce.owner.statements.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D13-R01",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "测试/合成、生产独立凭据与环境标识",
+        "action": "测试触发付款/邮件/AI、备份恢复；尝试生产凭据",
+        "expected": "隔离环境不触发真实生产副作用；拒绝跨环境secret和状态",
+        "evidence": "配置、网络记录、环境标签"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.restore.drill",
+          "commerce.owner.statements.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.restore.drill",
+          "commerce.owner.statements.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    },
+    {
+      "id": "OWN-D13-R04",
+      "parent_decision": "OWN-D13",
+      "requirement": "撤权和账本对账",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.restore.drill",
+        "commerce.owner.statements.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D13-R04",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "migration",
+        "fixture": "备份含已撤销授权、已删除数据、后续钱包支付事实",
+        "action": "影子恢复，应用墓碑、重放及对账",
+        "expected": "旧授权/数据不复活，账本守恒且新事实保留；差异不清不切换",
+        "evidence": "墓碑/epoch、账本及交易对账报告"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.restore.drill",
+          "commerce.owner.statements.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.restore.drill",
+          "commerce.owner.statements.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "migration"
+    },
+    {
+      "id": "OWN-D13-R05",
+      "parent_decision": "OWN-D13",
+      "requirement": "上线门",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.restore.drill",
+        "commerce.owner.statements.list"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D13-R05",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "release",
+        "fixture": "恢复演练/性能/真实渠道任一门未通过",
+        "action": "请求生产切换或销售启用",
+        "expected": "阻断受影响能力，显示具体未就绪证据；不以原型通过替代生产验收",
+        "evidence": "准入状态、审批、路由及发布回执"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.restore.drill",
+          "commerce.owner.statements.list"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.restore.drill",
+          "commerce.owner.statements.list"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "release"
+    },
+    {
+      "id": "OWN-D14-R04",
+      "parent_decision": "OWN-D14",
+      "requirement": "合规核验",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.audit.list",
+        "operations.data.delete",
+        "operations.support.access"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D14-R04",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "release",
+        "fixture": "数据留存、消费者条款、商户及AI合规证据未确认",
+        "action": "请求开启相应真实能力/删除保留数据",
+        "expected": "未知合规项不宣称通过，不启用受影响能力；按有权专业核验及业务范围审批",
+        "evidence": "证据登记、适用范围及上线审批"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.audit.list",
+          "operations.data.delete",
+          "operations.support.access"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.audit.list",
+          "operations.data.delete",
+          "operations.support.access"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "release"
+    },
+    {
+      "id": "OWN-D14-R05",
+      "parent_decision": "OWN-D14",
+      "requirement": "不冒充",
+      "prior_class": "F5",
+      "page_candidates": [
+        "OWN-W01",
+        "OWN-W02",
+        "OWN-W03",
+        "OWN-W04",
+        "OWN-W05",
+        "OWN-W06",
+        "OWN-W07",
+        "OWN-W08",
+        "OWN-W09",
+        "OWN-W10",
+        "OWN-W11",
+        "OWN-W12",
+        "OWN-W13",
+        "OWN-W14",
+        "OWN-W15"
+      ],
+      "mapping_level": "family-level-routing-needs-page-action-review",
+      "scenario": null,
+      "prior_operation_candidates": [
+        "operations.audit.list",
+        "operations.data.delete",
+        "operations.support.access"
+      ],
+      "acceptance": "not_run",
+      "test_id": "F5-T-OWN-D14-R05",
+      "responsible_domain_candidate": "operations",
+      "implementation_slice_candidate": "R1-07",
+      "spec_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "prototype_evidence_status": "not_assessed_per_atom",
+      "case": {
+        "kind": "security",
+        "fixture": "Owner/客服/AI受权处理用户工单",
+        "action": "尝试代用户登录、伪造本人授权或确认草稿",
+        "expected": "主体保持真实actor/audience，不冒充本人；合法协助有显式本人动作及回执",
+        "evidence": "审计actor、权限、用户确认及拒绝证据"
+      },
+      "operation_trace": {
+        "parent_candidates": [
+          "operations.audit.list",
+          "operations.data.delete",
+          "operations.support.access"
+        ],
+        "per_atom_prior_candidates": [],
+        "registered_formal_id_only": [
+          "operations.audit.list",
+          "operations.data.delete",
+          "operations.support.access"
+        ],
+        "registered_increment_candidate_id_only": [],
+        "unresolved_id_or_alias": [],
+        "binding_status": "candidate_not_final"
+      },
+      "test_level": "security"
+    }
+  ]
+}

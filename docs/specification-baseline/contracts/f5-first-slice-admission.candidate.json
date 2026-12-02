@@ -1,0 +1,72 @@
+{
+  "source_commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+  "recommended_next_authorization": "R1-00 isolated engineering foundation only; do not grant here",
+  "status": "proposed_not_authorized",
+  "items": [
+    {
+      "id": "A00-01",
+      "title": "授权与隔离",
+      "source": "11/60/ADR-F15",
+      "requirement": "明确批准R1-00范围；记录起始提交、单独重建分支、旧系统保持只读参考；禁止自动入main",
+      "evidence": "授权记录、分支差异白名单、基线SHA",
+      "result": "not_run"
+    },
+    {
+      "id": "A00-02",
+      "title": "选型与依赖锁定",
+      "source": "ADR-F01/F02",
+      "requirement": "模块化单体+Worker；Vue3+TS/FastAPI/PostgreSQL/Redis/IndexedDB/对象存储，版本、许可和复现步骤评审；不选择未批准的具体版本",
+      "evidence": "版本锁、依赖清单、可复现构建记录",
+      "result": "not_run"
+    },
+    {
+      "id": "A00-03",
+      "title": "环境隔离",
+      "source": "ADR-F03/F12/F14",
+      "requirement": "只用合成身份和数据；本地/测试/生产环境隔离，默认无外部模型/支付/短信，密钥不进Git",
+      "evidence": "网络出站检查、合成环境清单、秘密扫描",
+      "result": "not_run"
+    },
+    {
+      "id": "A00-04",
+      "title": "PG并发探针",
+      "source": "DB-C22/TX17",
+      "requirement": "仅测试命名空间，用无业务含义的临时记录验证唯一键、事务提交/回滚、显式锁与CAS、故障注入；不得生成正式域DDL",
+      "evidence": "双独立连接并发轨迹、失败回滚、原子提交证据",
+      "result": "not_run"
+    },
+    {
+      "id": "A00-05",
+      "title": "测试与CI基线",
+      "source": "DEL-04/12",
+      "requirement": "固定测试命令、lint/typecheck、单元/集成分层及失败返回码；本地可复现；未通过CI不合并",
+      "evidence": "实际命令、输出、退出码、隔离fixture和run ID",
+      "result": "not_run"
+    },
+    {
+      "id": "A00-06",
+      "title": "协议准入",
+      "source": "B08/79–97",
+      "requirement": "七卷原件未完整标准验证前，不做全量客户端生成；未来R1操作需单独证据及签字",
+      "evidence": "API生成禁用记录、待验OAS清单",
+      "result": "not_run"
+    },
+    {
+      "id": "A00-07",
+      "title": "日志、备份及恢复基础",
+      "source": "ADR-F14/77",
+      "requirement": "定义trace、脱敏规则、测试数据库备份及恢复检验；不获取生产快照，不许恢复真实用户或旧token",
+      "evidence": "合成备份hash、恢复报告及无秘密日志",
+      "result": "not_run"
+    },
+    {
+      "id": "A00-08",
+      "title": "出站及审阅门",
+      "source": "12/60/B11",
+      "requirement": "人工审阅仅基础设施变更，失败修正后重测；无R1-01认证业务、无生产迁移、无生产发布",
+      "evidence": "变更清单、测试结果、未决台账及下一轮授权",
+      "result": "not_run"
+    }
+  ],
+  "next_gate": "R1-01 must separately pass identity/channel/ownership/lock-order/permissions/field/API review; do not unblock B01 by foundation completion"
+}

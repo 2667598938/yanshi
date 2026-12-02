@@ -215,3 +215,12 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 | F4-02 | [README](review-archives/F4-02/README.md) | [manifest](review-archives/F4-02/manifest.json) |
 | F4-03 | [README](review-archives/F4-03/README.md) | [manifest](review-archives/F4-03/manifest.json) |
 | F4-04 | [README](review-archives/F4-04/README.md) | [manifest](review-archives/F4-04/manifest.json) |
+
+
+## F5 统一验收与实施准入（已评审，非业务实现）
+
+- [统一验收矩阵](spec/187-f5-unified-acceptance-matrix.md) · [114项不变量](spec/188-f5-engineering-invariant-specs.md) · [实施切片](spec/189-f5-slice-admission.md)
+- [实施与迁移计划](spec/190-f5-implementation-and-migration-plan.md) · [F4整改](spec/191-f5-f4-remediation.md) · [发布准入](spec/192-f5-release-gates-and-review.md)
+- [555项验收规格](contracts/f5-atomic-acceptance-matrix.candidate.json) · [验证记录](contracts/f5-independent-validation.results.json) · [源证据锁](contracts/f5-source-lock.json)
+- [原始README](review-archives/F5/README.md) · [原始manifest](review-archives/F5/manifest.json) · [原件路径与摘要索引](review-archives/F5/path-map.json)。归档README中的相对路径按原始评审包根目录解析。
+- 555项生产验收仍未运行，11类阻断仍保留；24项F4缺口及39项跨阶段启用边界按切片处理。R1-00仅允许隔离底座与合成探针，R1-01需另行批准。

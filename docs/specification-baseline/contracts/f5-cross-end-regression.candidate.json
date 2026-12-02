@@ -1,0 +1,405 @@
+{
+  "source_commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+  "flows": [
+    {
+      "id": "X01",
+      "title": "校园轮播及主题",
+      "owner": "OWN-W05-01",
+      "user": "U03",
+      "acceptance": "布局候选修改不得删除校园轮播；未来同渲染器验证实际属性与暂停/减少动效",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X01",
+        "title": "校园轮播及主题",
+        "status": "pass",
+        "assertions": [
+          "保护组件不可删",
+          "标题说明和DOM排序即时生效",
+          "草稿与激活版分离",
+          "撤销回到激活版"
+        ],
+        "screenshot": "prototype/X01-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X02",
+      "title": "本地AI减免活动",
+      "owner": "OWN-W08-01",
+      "user": "U13",
+      "acceptance": "双预算与适用范围完成发布后方可展示生效；预算耗尽重报价，不影响已接受报价",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X02",
+        "title": "本地AI减免活动",
+        "status": "pass",
+        "assertions": [
+          "未激活不减免",
+          "双预算扣减",
+          "耗尽新报价恢复常规",
+          "旧接受报价不变"
+        ],
+        "screenshot": "prototype/X02-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X03",
+      "title": "会员权益新版本",
+      "owner": "OWN-W07-01",
+      "user": "U19",
+      "acceptance": "商品版本生效后仅未来购买适用；已付承诺与到期状态不被倒改",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X03",
+        "title": "会员权益新版本",
+        "status": "pass",
+        "assertions": [
+          "草稿不销售",
+          "未来版本变更",
+          "已付版本和期限不变"
+        ],
+        "screenshot": "prototype/X03-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X04",
+      "title": "范围钱包",
+      "owner": "OWN-W07-03",
+      "user": "U20",
+      "acceptance": "通用和本地专用分开；真实额度与预占、账本守恒一致",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X04",
+        "title": "范围钱包",
+        "status": "pass",
+        "assertions": [
+          "范围不足拒绝",
+          "全额预占",
+          "取消释放",
+          "交付结算守恒"
+        ],
+        "screenshot": "prototype/X04-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X05",
+      "title": "未知支付",
+      "owner": "OWN-W07-04",
+      "user": "U20a",
+      "acceptance": "查单事实独立，未知不重发或发放权益",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X05",
+        "title": "未知支付",
+        "status": "pass",
+        "assertions": [
+          "未知不履约",
+          "盲重试拒绝",
+          "合成证据触发唯一履约"
+        ],
+        "screenshot": "prototype/X05-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X06",
+      "title": "退款",
+      "owner": "OWN-W07-05",
+      "user": "U20b",
+      "acceptance": "原交易、可退试算及冻结后确认；实际退款和履约版本单独追踪",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X06",
+        "title": "退款",
+        "status": "pass",
+        "assertions": [
+          "试算后冻结",
+          "未知保留冻结",
+          "拒绝重复提交",
+          "合成原路证据核定"
+        ],
+        "screenshot": "prototype/X06-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X07",
+      "title": "AI路由和工具",
+      "owner": "OWN-W06-02",
+      "user": "U14",
+      "acceptance": "独立报价、最小工具输出及外发授权；Owner草稿不能直接写入",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X07",
+        "title": "AI路由和工具",
+        "status": "pass",
+        "assertions": [
+          "策略草稿不生效",
+          "外发授权门",
+          "撤权作废旧草稿",
+          "独立确认"
+        ],
+        "screenshot": "prototype/X07-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X08",
+      "title": "账户恢复",
+      "owner": "OWN-W02-01",
+      "user": "U01a",
+      "acceptance": "可信渠道本人设密；Owner不知晓密码，旧会话撤销",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X08",
+        "title": "账户恢复",
+        "status": "pass",
+        "assertions": [
+          "工单及本人证明",
+          "拒绝代设密码",
+          "本人模拟恢复后撤销旧会话"
+        ],
+        "screenshot": "prototype/X08-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X09",
+      "title": "复习政策",
+      "owner": "OWN-W03-02",
+      "user": "U11",
+      "acceptance": "现有复习实例使用原规则快照；自由练习不推进正式周期",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X09",
+        "title": "复习政策",
+        "status": "pass",
+        "assertions": [
+          "当前规则固定",
+          "重复结算唯一",
+          "自由练习不推进"
+        ],
+        "screenshot": "prototype/X09-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X10",
+      "title": "严格考试政策",
+      "owner": "OWN-W03-02",
+      "user": "U23b",
+      "acceptance": "严格考试期间全入口限制本场答案，候选答卷不覆盖封存",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X10",
+        "title": "严格考试政策",
+        "status": "pass",
+        "assertions": [
+          "运行期全局AI禁用",
+          "AI深链跳回考试",
+          "迟到候选不改封存"
+        ],
+        "screenshot": "prototype/X10-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X11",
+      "title": "招生数据更新",
+      "owner": "OWN-W04-02",
+      "user": "U05c",
+      "acceptance": "审核后发布年度版本，个人采纳独立且未知不伪造",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X11",
+        "title": "招生数据更新",
+        "status": "pass",
+        "assertions": [
+          "证据核对后模拟发布",
+          "个人采纳独立",
+          "未知不伪造"
+        ],
+        "screenshot": "prototype/X11-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X12",
+      "title": "共学治理",
+      "owner": "OWN-W09-01",
+      "user": "U16",
+      "acceptance": "在线状态受保护，权限撤销及独立媒体授权",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X12",
+        "title": "共学治理",
+        "status": "pass",
+        "assertions": [
+          "在线组件保护",
+          "隐私非离线",
+          "媒体授权独立",
+          "撤权隐藏"
+        ],
+        "screenshot": "prototype/X12-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X13",
+      "title": "素材授权撤销",
+      "owner": "OWN-W10-01",
+      "user": "U18a",
+      "acceptance": "当前许可优先，缓存和签名链接不能复活撤权；旧版本安全回退",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X13",
+        "title": "素材授权撤销",
+        "status": "pass",
+        "assertions": [
+          "撤销隐藏正文",
+          "旧链接拒绝"
+        ],
+        "screenshot": "prototype/X13-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X14",
+      "title": "工单关闭",
+      "owner": "OWN-W11-01",
+      "user": "U21",
+      "acceptance": "工单完成与领域操作完成独立，通知送达单独核验",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X14",
+        "title": "工单关闭",
+        "status": "pass",
+        "assertions": [
+          "工单关闭不代表退款",
+          "送达独立"
+        ],
+        "screenshot": "prototype/X14-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X15",
+      "title": "发布回滚",
+      "owner": "OWN-W13-02",
+      "user": "U03",
+      "acceptance": "新generation，禁止旧覆盖新，不回退学习、账本或已付权益",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X15",
+        "title": "发布回滚",
+        "status": "pass",
+        "assertions": [
+          "回滚新generation",
+          "过期事件拒绝",
+          "非配置事实不变"
+        ],
+        "screenshot": "prototype/X15-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X16",
+      "title": "删除与恢复",
+      "owner": "OWN-W14-03",
+      "user": "U22c",
+      "acceptance": "隔离恢复必须验证墓碑及账本；无真实证据不生产切换",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X16",
+        "title": "删除与恢复",
+        "status": "pass",
+        "assertions": [
+          "隔离恢复",
+          "墓碑核验",
+          "生产切换禁止"
+        ],
+        "screenshot": "prototype/X16-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X17",
+      "title": "权限撤销",
+      "owner": "OWN-W15-01",
+      "user": "U01b",
+      "acceptance": "同步授权门优先，缓存、旧会话和异步回收不得恢复访问",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X17",
+        "title": "权限撤销",
+        "status": "pass",
+        "assertions": [
+          "撤权epoch更新",
+          "旧缓存拒绝",
+          "其他页面隐藏"
+        ],
+        "screenshot": "prototype/X17-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    },
+    {
+      "id": "X18",
+      "title": "数据权利",
+      "owner": "OWN-W15-02",
+      "user": "U22c",
+      "acceptance": "逐领域删除与审计证据，导出免费且不泄露无关数据",
+      "status": "not_run",
+      "prototype_evidence": {
+        "id": "X18",
+        "title": "数据权利",
+        "status": "pass",
+        "assertions": [
+          "本人导出免费",
+          "逐域删除",
+          "未完成不宣告全部删除"
+        ],
+        "screenshot": "prototype/X18-evidence.png",
+        "production_acceptance": "not_run"
+      },
+      "production_acceptance": "not_run",
+      "production_evidence_required": "真实受权双端操作、对应领域回执及权威快照、trace/版本和故障负例；禁止用合成截图替代"
+    }
+  ]
+}

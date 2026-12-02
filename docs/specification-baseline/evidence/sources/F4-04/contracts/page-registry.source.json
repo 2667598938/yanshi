@@ -1,0 +1,2060 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "status": "F4-01 proposed; not implemented",
+  "pages": [
+    {
+      "id": "U01",
+      "title": "登录与注册",
+      "route_candidate": "/auth/login",
+      "nav": "认证",
+      "domain": "identity",
+      "primary_action": "验证身份、游客入口、协议确认",
+      "specific_states": "渠道未核、验证码失败、注册关闭",
+      "blockers": [
+        "B01"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U02",
+      "title": "首次引导",
+      "route_candidate": "/onboarding",
+      "nav": "认证",
+      "domain": "profile",
+      "primary_action": "目标可跳过、档案科目时间及计划预览",
+      "specific_states": "未设置目标、断点、跳过",
+      "blockers": [
+        "B01",
+        "B03"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U03",
+      "title": "今日",
+      "route_candidate": "/today",
+      "nav": "今日",
+      "domain": "profile/planning/focus/review/analytics/ai",
+      "primary_action": "今日行动、校园轮播、目标、AI输入、复习队列",
+      "specific_states": "未知日期、统计水位、轮播缺图",
+      "blockers": [
+        "B02",
+        "B06",
+        "B10"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U04",
+      "title": "学习计划",
+      "route_candidate": "/plan",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "日周月、任务列表、日历及排程",
+      "specific_states": "排程冲突、旧版本、未排期",
+      "blockers": [
+        "B02",
+        "B03",
+        "B04"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U05",
+      "title": "学习目标",
+      "route_candidate": "/plan/goals",
+      "nav": "计划",
+      "domain": "profile/catalog",
+      "primary_action": "主目标、备选目标、阶段及节点",
+      "specific_states": "未知目标、官方更新待采纳",
+      "blockers": [
+        "B02",
+        "B03"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U06",
+      "title": "专注",
+      "route_candidate": "/focus",
+      "nav": "专注",
+      "domain": "focus",
+      "primary_action": "模式、主计时、任务绑定、环境音",
+      "specific_states": "断网、旧epoch、镜像、待裁决",
+      "blockers": [
+        "B04",
+        "B09"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U07",
+      "title": "专注历史",
+      "route_candidate": "/focus/history",
+      "nav": "专注",
+      "domain": "focus/analytics",
+      "primary_action": "事实时间轴、异常候选、修订及删除",
+      "specific_states": "本地待裁决、统计刷新",
+      "blockers": [
+        "B04",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U08",
+      "title": "复习",
+      "route_candidate": "/review",
+      "nav": "复习",
+      "domain": "review/exam/material",
+      "primary_action": "待复习、错题、模考、卡片、复刷",
+      "specific_states": "无到期、未知、未开放",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U09",
+      "title": "错题本",
+      "route_candidate": "/review/mistakes",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "查找、分类、捕获错题、归档",
+      "specific_states": "扫描中、空、权限",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U10",
+      "title": "错题详情",
+      "route_candidate": "/review/mistakes/:id",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "题目、答案、作答、复习证据、AI草稿",
+      "specific_states": "无已核答案、版本冲突",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U11",
+      "title": "正式复习",
+      "route_candidate": "/review/session",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "单实例作答与正式结算",
+      "specific_states": "离线候选、结算重复、旧版本",
+      "blockers": [
+        "B04",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U12",
+      "title": "学习分析",
+      "route_candidate": "/analytics",
+      "nav": "今日",
+      "domain": "analytics",
+      "primary_action": "统一时长趋势、热力、目标与事实下钻",
+      "specific_states": "零、未知、部分、水位",
+      "blockers": [
+        "B02",
+        "B05"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U13",
+      "title": "研时AI",
+      "route_candidate": "/ai",
+      "nav": "AI",
+      "domain": "ai",
+      "primary_action": "历史、独立对话、上下文、报价、流及草稿",
+      "specific_states": "余额不足、外发拒绝、断线、结果未知",
+      "blockers": [
+        "B06",
+        "B07",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U14",
+      "title": "AI草稿确认",
+      "route_candidate": "dialog:ai-proposal",
+      "nav": "AI",
+      "domain": "ai",
+      "primary_action": "最终差异、影响、确认、逐组回执",
+      "specific_states": "过期、冲突、部分完成、未知",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U15",
+      "title": "共学发现",
+      "route_candidate": "/community/rooms",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "搜索、我的房间、申请及创建",
+      "specific_states": "私密、容量、待审核",
+      "blockers": [
+        "B03",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U16",
+      "title": "共学房间",
+      "route_candidate": "/community/rooms/:id",
+      "nav": "共学",
+      "domain": "social/focus",
+      "primary_action": "成员状态、目标、留言、共享、排行",
+      "specific_states": "隐私中、待确认、退出位置、失权",
+      "blockers": [
+        "B05",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U17",
+      "title": "学习动态",
+      "route_candidate": "/community/feed",
+      "nav": "共学",
+      "domain": "content/social",
+      "primary_action": "学习分享、评论、举报、受控发布",
+      "specific_states": "审核待定、下架、私密",
+      "blockers": [
+        "B03",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U18",
+      "title": "资料",
+      "route_candidate": "/resources",
+      "nav": "复习",
+      "domain": "material/content",
+      "primary_action": "本人资料、公共授权目录、收藏、版本",
+      "specific_states": "扫描中、撤权、容量超额",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U19",
+      "title": "会员中心",
+      "route_candidate": "/membership",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "18组权益、周期、价格、已付保护",
+      "specific_states": "未就绪不售、到期、已购保留",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U20",
+      "title": "Token钱包",
+      "route_candidate": "/wallet",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "范围额度、预占、消耗、到期、订单",
+      "specific_states": "外部可用不足、计量未知、退款冻结",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U21",
+      "title": "消息",
+      "route_candidate": "/messages",
+      "nav": "全局",
+      "domain": "notification/social",
+      "primary_action": "分类、未读、业务深链及送达状态",
+      "specific_states": "勿扰、失权、送达未知",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U22",
+      "title": "设置",
+      "route_candidate": "/settings",
+      "nav": "个人",
+      "domain": "profile/identity",
+      "primary_action": "账户、安全、偏好、隐私、数据、搜索",
+      "specific_states": "继承值、同步冲突、撤权",
+      "blockers": [
+        "B01",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U23",
+      "title": "套卷与复刷",
+      "route_candidate": "/review/papers",
+      "nav": "复习",
+      "domain": "exam",
+      "primary_action": "固定试卷版本、尝试、录分、比较",
+      "specific_states": "严格资格、未知分数、晚到候选",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U24",
+      "title": "挖空卡片",
+      "route_candidate": "/review/cloze",
+      "nav": "复习",
+      "domain": "material/review",
+      "primary_action": "卡组、编辑、多空作答",
+      "specific_states": "无答案泄露、旧版本",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U25",
+      "title": "复试调剂",
+      "route_candidate": "/admission",
+      "nav": "计划",
+      "domain": "exam/catalog",
+      "primary_action": "复试任务、公式依据、调剂候选",
+      "specific_states": "未知公式、不代办、无录取承诺",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U26",
+      "title": "梦校与激励",
+      "route_candidate": "/motivation",
+      "nav": "个人",
+      "domain": "profile/habit/incentive",
+      "primary_action": "愿景、节点、习惯、星光及私人奖励",
+      "specific_states": "未知日期、请假非时长、奖励冲正",
+      "blockers": [
+        "B03",
+        "B05"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U01a",
+      "title": "账户恢复",
+      "route_candidate": "/auth/recovery",
+      "nav": "认证",
+      "domain": "identity",
+      "primary_action": "证明、本人设密、恢复结果",
+      "specific_states": "无可信渠道关闭、旧会话撤销",
+      "blockers": [
+        "B01"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U01b",
+      "title": "登录方式与安全",
+      "route_candidate": "/settings/security",
+      "nav": "个人",
+      "domain": "identity",
+      "primary_action": "绑定换绑、会话、设备",
+      "specific_states": "最后登录方式保护、当前权限",
+      "blockers": [
+        "B01"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U02a",
+      "title": "游客数据导入",
+      "route_candidate": "/onboarding/import",
+      "nav": "认证",
+      "domain": "profile/operations",
+      "primary_action": "本地数据预览、选择与确认",
+      "specific_states": "重复导入、来源、部分失败",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U03a",
+      "title": "首页个性化",
+      "route_candidate": "/today/customize",
+      "nav": "今日",
+      "domain": "profile/operations",
+      "primary_action": "非核心槽位、快捷入口、主题",
+      "specific_states": "保护校园轮播、AI、计时",
+      "blockers": [
+        "B10"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U04a",
+      "title": "任务详情",
+      "route_candidate": "/plan/tasks/:id",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "原义务、排期、状态、历史",
+      "specific_states": "归档、任务完成不造时长",
+      "blockers": [
+        "B02",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U04b",
+      "title": "排程预览",
+      "route_candidate": "/plan/schedule",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "固定日程、弹性预算、结转、冲突差异",
+      "specific_states": "未确认不写入、旧版本",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U04c",
+      "title": "重复任务与模板",
+      "route_candidate": "/plan/templates",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "日期规则、例外、模板采纳",
+      "specific_states": "历史保护、重复发生键",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U04d",
+      "title": "任务拆分",
+      "route_candidate": "dialog:task-split",
+      "nav": "计划",
+      "domain": "planning",
+      "primary_action": "剩余义务、叶节点预览",
+      "specific_states": "原承诺不复制、过期",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U05a",
+      "title": "院校目录",
+      "route_candidate": "/plan/catalog",
+      "nav": "计划",
+      "domain": "catalog",
+      "primary_action": "院校年度、方向、方式及考试单元",
+      "specific_states": "来源未知、版本",
+      "blockers": [
+        "B03"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U05b",
+      "title": "院校详情与比较",
+      "route_candidate": "/plan/catalog/compare",
+      "nav": "计划",
+      "domain": "catalog",
+      "primary_action": "证据、差异、备选目标采纳",
+      "specific_states": "不自动覆盖档案",
+      "blockers": [
+        "B03"
+      ],
+      "audience": "guest/user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U05c",
+      "title": "收藏及更新",
+      "route_candidate": "/plan/catalog/watch",
+      "nav": "计划",
+      "domain": "catalog",
+      "primary_action": "收藏、更新订阅、版本通知",
+      "specific_states": "撤订、旧版本",
+      "blockers": [
+        "B03"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U06a",
+      "title": "专注模式与声音",
+      "route_candidate": "/focus/presets",
+      "nav": "专注",
+      "domain": "focus/profile",
+      "primary_action": "计时预设、环境音、背景",
+      "specific_states": "运行规则锁定、静音",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U07a",
+      "title": "事实冲突裁决",
+      "route_candidate": "/focus/conflicts",
+      "nav": "专注",
+      "domain": "focus",
+      "primary_action": "原事实、候选、有效区间",
+      "specific_states": "待裁决、拒绝、不得竞争升级",
+      "blockers": [
+        "B04",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U09a",
+      "title": "捕获错题",
+      "route_candidate": "/review/mistakes/new",
+      "nav": "复习",
+      "domain": "review/attachment",
+      "primary_action": "文字、图片、错因、答案来源",
+      "specific_states": "未核答案、附件扫描",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U09b",
+      "title": "错题归档",
+      "route_candidate": "/review/mistakes/archive",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "归档、恢复及数据权利",
+      "specific_states": "墓碑拒绝恢复、历史保留",
+      "blockers": [
+        "B03"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U11a",
+      "title": "自由练习",
+      "route_candidate": "/review/practice",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "独立练习、答案与自评",
+      "specific_states": "不推进正式周期",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U11b",
+      "title": "复习计划及历史",
+      "route_candidate": "/review/history",
+      "nav": "复习",
+      "domain": "review",
+      "primary_action": "暂停恢复、计划预览、结算历史",
+      "specific_states": "预览不结算、固定版本",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U12a",
+      "title": "报告与复盘",
+      "route_candidate": "/analytics/reports",
+      "nav": "今日",
+      "domain": "analytics",
+      "primary_action": "私人报告、手工反思、AI草稿",
+      "specific_states": "水位、分享、导出免费",
+      "blockers": [
+        "B03",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U13a",
+      "title": "AI设置与记忆",
+      "route_candidate": "/ai/settings",
+      "nav": "AI",
+      "domain": "ai",
+      "primary_action": "模型资格、记忆、外发授权、用量",
+      "specific_states": "撤权、模型关闭",
+      "blockers": [
+        "B06",
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U13b",
+      "title": "AI用量与收据",
+      "route_candidate": "/ai/receipts",
+      "nav": "AI",
+      "domain": "ai/commerce",
+      "primary_action": "真实交付、结算与释放",
+      "specific_states": "未知、部分交付、重放不扣费",
+      "blockers": [
+        "B06",
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U15a",
+      "title": "好友与搭子",
+      "route_candidate": "/community/friends",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "好友请求、拉黑、自愿匹配",
+      "specific_states": "默认陌生私信关闭",
+      "blockers": [
+        "B03",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U16a",
+      "title": "房间管理",
+      "route_candidate": "/community/rooms/:id/manage",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "准入、转让、解散、成员权限",
+      "specific_states": "无权、房间状态与位置独立",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U16b",
+      "title": "共学媒体授权",
+      "route_candidate": "dialog:room-media",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "语音视频屏幕独立同意",
+      "specific_states": "未就绪默认关闭",
+      "blockers": [
+        "B03",
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U17a",
+      "title": "私信",
+      "route_candidate": "/community/messages",
+      "nav": "共学",
+      "domain": "social",
+      "primary_action": "已授权会话、已读、举报",
+      "specific_states": "拉黑、陌生限制",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U18a",
+      "title": "资料详情及阅读",
+      "route_candidate": "/resources/:id/read",
+      "nav": "复习",
+      "domain": "material/attachment",
+      "primary_action": "固定源/提取版本、页码、选区、批注",
+      "specific_states": "提取变更、撤权、无自动迁移",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U18b",
+      "title": "资料上传",
+      "route_candidate": "/resources/new",
+      "nav": "复习",
+      "domain": "material/attachment",
+      "primary_action": "上传、扫描、实际摘要、关联任务",
+      "specific_states": "申报与实际不混用",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U19a",
+      "title": "购买与续费报价",
+      "route_candidate": "/membership/checkout",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "范围、周期、价款、条款、确认",
+      "specific_states": "过期、未验渠道不真实收款",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U20a",
+      "title": "订单与支付",
+      "route_candidate": "/wallet/orders",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "查单、履约、付款状态",
+      "specific_states": "支付未知、迟到付款、无假成功",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U20b",
+      "title": "退款及收据",
+      "route_candidate": "/wallet/refunds",
+      "nav": "个人",
+      "domain": "commerce",
+      "primary_action": "试算、确认、冻结、渠道核对",
+      "specific_states": "未知不盲重试",
+      "blockers": [
+        "B07"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U22a",
+      "title": "个人工作台",
+      "route_candidate": "/me",
+      "nav": "个人",
+      "domain": "profile/analytics",
+      "primary_action": "私人概况、统计、档案",
+      "specific_states": "空与未知、会员徽标可隐藏",
+      "blockers": [
+        "B02"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U22b",
+      "title": "公开主页",
+      "route_candidate": "/people/:id",
+      "nav": "个人",
+      "domain": "profile/social",
+      "primary_action": "经授权字段、隐私控制",
+      "specific_states": "撤权不泄漏存在性",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U22c",
+      "title": "数据权利",
+      "route_candidate": "/settings/data",
+      "nav": "个人",
+      "domain": "operations",
+      "primary_action": "清缓存、导出、导入、删除注销",
+      "specific_states": "独立流程、免费、撤权优先",
+      "blockers": [
+        "B01",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U22d",
+      "title": "偏好及通知",
+      "route_candidate": "/settings/preferences",
+      "nav": "个人",
+      "domain": "profile/notification",
+      "primary_action": "设置搜索、继承、重置、勿扰",
+      "specific_states": "OS权限、冲突",
+      "blockers": [
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U23a",
+      "title": "试卷编辑与固定版本",
+      "route_candidate": "/review/papers/:id",
+      "nav": "复习",
+      "domain": "exam",
+      "primary_action": "题项、题组、评分规则",
+      "specific_states": "来源、固定版本、版权",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U23b",
+      "title": "严格模考",
+      "route_candidate": "/review/exams/:id",
+      "nav": "复习",
+      "domain": "exam",
+      "primary_action": "截止、主写、答卷保存、交卷",
+      "specific_states": "晚到候选、AI本场禁用",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U23c",
+      "title": "成绩及评分建议",
+      "route_candidate": "/review/exams/:id/result",
+      "nav": "复习",
+      "domain": "exam/ai",
+      "primary_action": "固定提交、客观评分、确认建议",
+      "specific_states": "未知分数、真实交付证据",
+      "blockers": [
+        "B04",
+        "B06"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U24a",
+      "title": "卡片编辑与练习",
+      "route_candidate": "/review/cloze/:id",
+      "nav": "复习",
+      "domain": "material/review",
+      "primary_action": "多空、原文、正式/自由练习",
+      "specific_states": "版本、重复空位拒绝",
+      "blockers": [
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U25a",
+      "title": "复试规则计算",
+      "route_candidate": "/admission/scenario",
+      "nav": "计划",
+      "domain": "exam/catalog",
+      "primary_action": "规则来源、个人假设、版本及对比",
+      "specific_states": "未知规则不补默认",
+      "blockers": [
+        "B03",
+        "B04"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U26a",
+      "title": "梦校愿景板",
+      "route_candidate": "/motivation/vision",
+      "nav": "个人",
+      "domain": "profile",
+      "primary_action": "私人授权图片、多目标、节点",
+      "specific_states": "不公开图片、未知目标",
+      "blockers": [
+        "B03",
+        "B09"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "U26b",
+      "title": "习惯与挑战",
+      "route_candidate": "/motivation/habits",
+      "nav": "个人",
+      "domain": "habit/incentive",
+      "primary_action": "打卡、请假、星光、奖励",
+      "specific_states": "独立学习事实、规则锁定",
+      "blockers": [
+        "B05"
+      ],
+      "audience": "user",
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W01",
+      "title": "经营总览",
+      "route_candidate": "/owner/overview",
+      "nav": "Owner",
+      "domain": "operations/analytics",
+      "primary_action": "经营指标、待办、异常及发布计划",
+      "specific_states": "净收款非利润、未知水位",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O01"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W02",
+      "title": "用户与账户",
+      "route_candidate": "/owner/users",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "脱敏用户、会话、注册准入、恢复、封禁申诉",
+      "specific_states": "无可信渠道关闭、无冒充",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O02"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W03",
+      "title": "学习产品",
+      "route_candidate": "/owner/learning",
+      "nav": "Owner",
+      "domain": "profile/planning/focus/review/exam/material/analytics",
+      "primary_action": "引导、科目、规则、模板及学习功能策略",
+      "specific_states": "运行版本锁定、私人事实不可写",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W04",
+      "title": "招生数据",
+      "route_candidate": "/owner/catalog",
+      "nav": "Owner",
+      "domain": "catalog",
+      "primary_action": "院校、导入证据、年度版本、差异及复试规则",
+      "specific_states": "未核证据不发布",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W05",
+      "title": "Product Studio",
+      "route_candidate": "/owner/experience",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "页面树、画布、属性、设备预览、版本",
+      "specific_states": "注册组件、保护槽位、合成隔离",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O14",
+        "O15"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W06",
+      "title": "AI控制中心",
+      "route_candidate": "/owner/ai-control",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "供应商、模型、路由、工具、质量、用量及预算",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O09",
+        "O10",
+        "O11",
+        "O12",
+        "O21"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W07",
+      "title": "商业控制台",
+      "route_candidate": "/owner/commerce",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "商品权益、订阅、钱包、费率、支付、订单、退款、对账",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O04",
+        "O05",
+        "O06",
+        "O07",
+        "O08"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W08",
+      "title": "活动运营",
+      "route_candidate": "/owner/campaigns",
+      "nav": "Owner",
+      "domain": "commerce/operations",
+      "primary_action": "礼包、券码、邀请、分群、活动预算及发布",
+      "specific_states": "预算耗尽重报价、无假优惠",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O03",
+        "O13"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W09",
+      "title": "共学社区",
+      "route_candidate": "/owner/community",
+      "nav": "Owner",
+      "domain": "social/incentive/content",
+      "primary_action": "房间规格、搭子、媒体、挑战、举报申诉",
+      "specific_states": "不代共享、独立媒体许可",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O17"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W10",
+      "title": "内容与素材",
+      "route_candidate": "/owner/content",
+      "nav": "Owner",
+      "domain": "content",
+      "primary_action": "公共资料、授权素材、校园轮播图源、励志、帮助",
+      "specific_states": "版权、撤权、审核与发布独立",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O16"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W11",
+      "title": "消息与客服",
+      "route_candidate": "/owner/support",
+      "nav": "Owner",
+      "domain": "notification/operations",
+      "primary_action": "通知策略、送达、工单、访问授权",
+      "specific_states": "工单关闭非业务完成",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W12",
+      "title": "运营分析",
+      "route_candidate": "/owner/analytics",
+      "nav": "Owner",
+      "domain": "analytics",
+      "primary_action": "指标、漏斗、分群、质量、实验及成本",
+      "specific_states": "小样本、未知、授权下钻",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O18"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W13",
+      "title": "发布中心",
+      "route_candidate": "/owner/releases",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "差异、依赖、预检、审批、灰度及回滚",
+      "specific_states": "有效与期望分离、旧版本不覆盖",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W14",
+      "title": "运行中心",
+      "route_candidate": "/owner/ops",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "健康、队列、告警、事故、备份恢复",
+      "specific_states": "未知非健康、真实恢复证据",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O19"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W15",
+      "title": "安全与审计",
+      "route_candidate": "/owner/security",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "角色、MFA、风险命令、审计及数据权利",
+      "specific_states": "真实复核、撤权、最小权限",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "legacy_ids": [
+        "O20"
+      ],
+      "status": "prototype-only",
+      "acceptance": "not_run"
+    },
+    {
+      "id": "OWN-W02-01",
+      "title": "账户与安全详情",
+      "route_candidate": "/owner/users/account",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "恢复工单、会话撤销、准入管理",
+      "specific_states": "无可信渠道关闭、无冒充",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W02"
+    },
+    {
+      "id": "OWN-W02-02",
+      "title": "封禁与申诉",
+      "route_candidate": "/owner/users/appeals",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "风险证据、处理及通知回执",
+      "specific_states": "无可信渠道关闭、无冒充",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W02"
+    },
+    {
+      "id": "OWN-W03-01",
+      "title": "学习模板与引导",
+      "route_candidate": "/owner/learning/templates",
+      "nav": "Owner",
+      "domain": "profile/planning/focus/review/exam/material/analytics",
+      "primary_action": "模板草稿、预览、采纳依赖",
+      "specific_states": "运行版本锁定、私人事实不可写",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W03"
+    },
+    {
+      "id": "OWN-W03-02",
+      "title": "计划计时复习规则",
+      "route_candidate": "/owner/learning/policies",
+      "nav": "Owner",
+      "domain": "profile/planning/focus/review/exam/material/analytics",
+      "primary_action": "当前/候选政策、真实就绪",
+      "specific_states": "运行版本锁定、私人事实不可写",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W03"
+    },
+    {
+      "id": "OWN-W04-01",
+      "title": "证据导入与差异",
+      "route_candidate": "/owner/catalog/imports",
+      "nav": "Owner",
+      "domain": "catalog",
+      "primary_action": "导入来源、冲突、审核",
+      "specific_states": "未核证据不发布",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W04"
+    },
+    {
+      "id": "OWN-W04-02",
+      "title": "招生版本",
+      "route_candidate": "/owner/catalog/versions",
+      "nav": "Owner",
+      "domain": "catalog",
+      "primary_action": "发布、回滚、个人采纳独立",
+      "specific_states": "未核证据不发布",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W04"
+    },
+    {
+      "id": "OWN-W05-01",
+      "title": "页面地图与画布",
+      "route_candidate": "/owner/experience/pages",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "组件树、响应式画布、属性检查",
+      "specific_states": "注册组件、保护槽位、合成隔离",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W05"
+    },
+    {
+      "id": "OWN-W05-02",
+      "title": "设备与角色预览",
+      "route_candidate": "/owner/experience/preview",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "合成游客、会员、离线及失败",
+      "specific_states": "注册组件、保护槽位、合成隔离",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W05"
+    },
+    {
+      "id": "OWN-W06-01",
+      "title": "供应商与模型",
+      "route_candidate": "/owner/ai-control/providers",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "真实验证、凭据引用、启停",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W06"
+    },
+    {
+      "id": "OWN-W06-02",
+      "title": "路由与工具提示词",
+      "route_candidate": "/owner/ai-control/routes",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "版本、评估、外发及预算",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W06"
+    },
+    {
+      "id": "OWN-W06-03",
+      "title": "用量与质量",
+      "route_candidate": "/owner/ai-control/usage",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "真实/估计成本及错误证据",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W06"
+    },
+    {
+      "id": "OWN-W06-04",
+      "title": "Owner AI工作台",
+      "route_candidate": "/owner/ai-control/assistant",
+      "nav": "Owner",
+      "domain": "ai",
+      "primary_action": "独立会话、草稿及专门审批",
+      "specific_states": "真实就绪、Owner只计量、密钥引用",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W06"
+    },
+    {
+      "id": "OWN-W07-01",
+      "title": "商品与权益",
+      "route_candidate": "/owner/commerce/offers",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "18组权益、版本化SKU",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07"
+    },
+    {
+      "id": "OWN-W07-02",
+      "title": "订阅与发放",
+      "route_candidate": "/owner/commerce/subscriptions",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "周期、稳定发放资格",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07"
+    },
+    {
+      "id": "OWN-W07-03",
+      "title": "范围钱包及费率",
+      "route_candidate": "/owner/commerce/wallets",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "账本、预占、冲正向导",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07"
+    },
+    {
+      "id": "OWN-W07-04",
+      "title": "订单及支付",
+      "route_candidate": "/owner/commerce/orders",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "查单、履约、对账",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07"
+    },
+    {
+      "id": "OWN-W07-05",
+      "title": "退款工作台",
+      "route_candidate": "/owner/commerce/refunds",
+      "nav": "Owner",
+      "domain": "commerce",
+      "primary_action": "原交易、可退试算、审批、回执",
+      "specific_states": "已付承诺、原交易、未知查单",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W07"
+    },
+    {
+      "id": "OWN-W08-01",
+      "title": "活动向导",
+      "route_candidate": "/owner/campaigns/editor",
+      "nav": "Owner",
+      "domain": "commerce/operations",
+      "primary_action": "范围、人群、时段、优惠、双预算",
+      "specific_states": "预算耗尽重报价、无假优惠",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W08"
+    },
+    {
+      "id": "OWN-W08-02",
+      "title": "分群及实验",
+      "route_candidate": "/owner/campaigns/segments",
+      "nav": "Owner",
+      "domain": "commerce/operations",
+      "primary_action": "稳定分流、估计/精确人数",
+      "specific_states": "预算耗尽重报价、无假优惠",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W08"
+    },
+    {
+      "id": "OWN-W09-01",
+      "title": "房间与媒体治理",
+      "route_candidate": "/owner/community/rooms",
+      "nav": "Owner",
+      "domain": "social/incentive/content",
+      "primary_action": "容量、状态及准入、故障",
+      "specific_states": "不代共享、独立媒体许可",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W09"
+    },
+    {
+      "id": "OWN-W09-02",
+      "title": "社区审核与申诉",
+      "route_candidate": "/owner/community/moderation",
+      "nav": "Owner",
+      "domain": "social/incentive/content",
+      "primary_action": "审核与发布分离",
+      "specific_states": "不代共享、独立媒体许可",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W09"
+    },
+    {
+      "id": "OWN-W09-03",
+      "title": "挑战及星光",
+      "route_candidate": "/owner/community/rewards",
+      "nav": "Owner",
+      "domain": "social/incentive/content",
+      "primary_action": "资格、规则版本、冲正",
+      "specific_states": "不代共享、独立媒体许可",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W09"
+    },
+    {
+      "id": "OWN-W10-01",
+      "title": "素材授权与引用",
+      "route_candidate": "/owner/content/assets",
+      "nav": "Owner",
+      "domain": "content",
+      "primary_action": "图源、alt、顺序、撤权",
+      "specific_states": "版权、撤权、审核与发布独立",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W10"
+    },
+    {
+      "id": "OWN-W10-02",
+      "title": "公告及励志",
+      "route_candidate": "/owner/content/editorial",
+      "nav": "Owner",
+      "domain": "content",
+      "primary_action": "来源、草稿、审核及发布",
+      "specific_states": "版权、撤权、审核与发布独立",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W10"
+    },
+    {
+      "id": "OWN-W11-01",
+      "title": "客服工单",
+      "route_candidate": "/owner/support/cases",
+      "nav": "Owner",
+      "domain": "notification/operations",
+      "primary_action": "目的、期限、访问范围、真实回执",
+      "specific_states": "工单关闭非业务完成",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W11"
+    },
+    {
+      "id": "OWN-W11-02",
+      "title": "通知送达",
+      "route_candidate": "/owner/support/delivery",
+      "nav": "Owner",
+      "domain": "notification/operations",
+      "primary_action": "渠道、失败、未知与重试",
+      "specific_states": "工单关闭非业务完成",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W11"
+    },
+    {
+      "id": "OWN-W12-01",
+      "title": "指标与质量",
+      "route_candidate": "/owner/analytics/metrics",
+      "nav": "Owner",
+      "domain": "analytics",
+      "primary_action": "来源、水位、指标版本",
+      "specific_states": "小样本、未知、授权下钻",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W12"
+    },
+    {
+      "id": "OWN-W12-02",
+      "title": "实验分析",
+      "route_candidate": "/owner/analytics/experiments",
+      "nav": "Owner",
+      "domain": "analytics",
+      "primary_action": "样本、分母、护栏",
+      "specific_states": "小样本、未知、授权下钻",
+      "blockers": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W12"
+    },
+    {
+      "id": "OWN-W13-01",
+      "title": "发布草稿与差异",
+      "route_candidate": "/owner/releases/draft",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "版本、影响、依赖及合成预览",
+      "specific_states": "有效与期望分离、旧版本不覆盖",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W13"
+    },
+    {
+      "id": "OWN-W13-02",
+      "title": "激活与回滚",
+      "route_candidate": "/owner/releases/activation",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "generation、核验、未知查证",
+      "specific_states": "有效与期望分离、旧版本不覆盖",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W13"
+    },
+    {
+      "id": "OWN-W14-01",
+      "title": "告警与事故",
+      "route_candidate": "/owner/ops/incidents",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "定位、有限急停、复盘",
+      "specific_states": "未知非健康、真实恢复证据",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W14"
+    },
+    {
+      "id": "OWN-W14-02",
+      "title": "作业与队列",
+      "route_candidate": "/owner/ops/jobs",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "租约、失败、未知对账",
+      "specific_states": "未知非健康、真实恢复证据",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W14"
+    },
+    {
+      "id": "OWN-W14-03",
+      "title": "备份及恢复演练",
+      "route_candidate": "/owner/ops/restore",
+      "nav": "Owner",
+      "domain": "operations",
+      "primary_action": "隔离恢复、墓碑、账本核对",
+      "specific_states": "未知非健康、真实恢复证据",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W14"
+    },
+    {
+      "id": "OWN-W15-01",
+      "title": "权限及MFA",
+      "route_candidate": "/owner/security/roles",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "委派、撤权、风险确认",
+      "specific_states": "真实复核、撤权、最小权限",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W15"
+    },
+    {
+      "id": "OWN-W15-02",
+      "title": "审计与隐私请求",
+      "route_candidate": "/owner/security/audit",
+      "nav": "Owner",
+      "domain": "identity/operations",
+      "primary_action": "追加证据、逐域删除、授权下钻",
+      "specific_states": "真实复核、撤权、最小权限",
+      "blockers": [
+        "B01",
+        "B02",
+        "B03",
+        "B05",
+        "B07",
+        "B09",
+        "B10",
+        "B11"
+      ],
+      "audience": "owner",
+      "status": "prototype-only",
+      "acceptance": "not_run",
+      "parent": "OWN-W15"
+    }
+  ]
+}

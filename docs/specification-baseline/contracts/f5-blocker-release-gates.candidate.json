@@ -1,0 +1,116 @@
+{
+  "source_commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+  "blockers": [
+    {
+      "id": "B01",
+      "area": "F0认证及归属",
+      "original_closure_evidence": "真实研时证据/供应商、认证策略、票据和MFA/独审；威胁测试",
+      "status": "blocked",
+      "scope": "R1-01 scope/real channels",
+      "design_or_implementation_admission": "研时认证证据、最小授权及每个身份操作的DTO、锁序先审；未核实渠道/恢复/MFA禁止启用",
+      "runtime_or_release_admission": "威胁测试、真实渠道、MFA及撤权证据；不得移植研序决定",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B02",
+      "area": "原849同名字段语义",
+      "original_closure_evidence": "逐位置确认权威列、类型、nullable、归属、读写、单位、事务；已登记660项仍待核定",
+      "status": "blocked",
+      "scope": "每个涉及字段的切片",
+      "design_or_implementation_admission": "逐字段核定权威表/投影、类型、null、单位、时区、对象权限及读写语义；剩余399同名候选按切片，不得直接生成代码",
+      "runtime_or_release_admission": "切片实际API/DB契约测试及负例；已处置660仍须最终核定",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B03",
+      "area": "68领域缺口",
+      "original_closure_evidence": "逐候选服务审核具体数据及请求/响应/事件/权限/测试；不新增任意路由",
+      "status": "blocked",
+      "scope": "涉及68个缺口的切片",
+      "design_or_implementation_admission": "服务签名、DTO、事件、权威实体、权限及依赖审核；未审缺口不新增路由",
+      "runtime_or_release_admission": "对应68项实际场景通过；未完成能力保持关闭",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B04",
+      "area": "13组模型及32操作",
+      "original_closure_evidence": "字段和约束批准、锁序和并发证据、正式OAS合并准入",
+      "status": "blocked",
+      "scope": "涉及13组模型/32操作的切片",
+      "design_or_implementation_admission": "独立审批候选模型、复合FK、唯一约束、锁序及正式接口；32项不批量合并",
+      "runtime_or_release_admission": "真实PG并发、迁移及正式OAS验收",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B05",
+      "area": "97事件/144关系",
+      "original_closure_evidence": "业务键精确持久约束、消费者注册、源事实与Inbox/Outbox、unknown和补偿实测",
+      "status": "blocked",
+      "scope": "每个事件/消费者注册前",
+      "design_or_implementation_admission": "97事件与144关系中相关业务键、生产者/消费者、载荷及事务审核",
+      "runtime_or_release_admission": "真实outbox/inbox、重复/乱序、未知与补偿、观测水位测试",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B06",
+      "area": "62工具",
+      "original_closure_evidence": "7专用服务及其他服务适配、独立DTO、当前授权/外发、预算计量/草稿确认验证",
+      "status": "blocked",
+      "scope": "R2及后续工具启用",
+      "design_or_implementation_admission": "7专用服务及62独立DTO/授权/外发/预算合同逐工具核验",
+      "runtime_or_release_admission": "真实工具/供应商、草稿、撤权及计量证据；默认禁用",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B07",
+      "area": "44配置/18权益",
+      "original_closure_evidence": "真实validator/依赖版本、已售承诺、真实价格容量及商业/支付/退款验收",
+      "status": "blocked",
+      "scope": "相关配置发布/R3真实售卖",
+      "design_or_implementation_admission": "44配置和18权益逐键validator及依赖/合同边界，具体价格不冻结",
+      "runtime_or_release_admission": "真实成本/容量、资质、支付退款及已售承诺保护；禁止未验收售卖",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B08",
+      "area": "全量OpenAPI",
+      "original_closure_evidence": "原七卷全部原字节及正式验证器；本轮1/7实际原件通过，其余6卷待核；候选两卷另测",
+      "status": "blocked",
+      "scope": "正式F3冻结/代码生成",
+      "design_or_implementation_admission": "固定提交取得七卷原字节，SHA匹配后用官方OpenAPI 3.1元Schema及独立ref/operation验证；现行仅1/7已通过原件验证",
+      "runtime_or_release_admission": "七卷及新增批准操作均验证；禁止以候选两卷替代正式七卷；未完成不批量生成",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B09",
+      "area": "实时/离线/数据权利",
+      "original_closure_evidence": "UTF-8/SSE、票据、WS、提交水位、同步、撤权/删除/备份/恢复竞态",
+      "status": "blocked",
+      "scope": "相关实时/离线/数据权利切片",
+      "design_or_implementation_admission": "固定票据audience/epoch、同步水位、删除传播、备份墓碑等合同；UTF-8流边界",
+      "runtime_or_release_admission": "真实双端、WS/SSE、离线冲突、权限撤销、删除与恢复竞态测试",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B10",
+      "area": "F4/F5承接",
+      "original_closure_evidence": "33原型、114不变量、340部分接口和68领域要求的最终逐项验收；均not_run",
+      "status": "blocked",
+      "scope": "F5逐切片准入与发布",
+      "design_or_implementation_admission": "555项规格编制与绑定审核；24项F4遗留按切片；不将规格视为测试结果",
+      "runtime_or_release_admission": "每切片适用原子及必要跨端测试真实通过，失败/未跑不放行",
+      "closed_by_F5": false
+    },
+    {
+      "id": "B11",
+      "area": "性能/迁移",
+      "original_closure_evidence": "真实锁/索引/容量、两次迁移演练、对账及保护新事实回滚",
+      "status": "blocked",
+      "scope": "数据库及生产迁移",
+      "design_or_implementation_admission": "真实锁/索引/容量验证方案，迁移映射、对账及回滚方案；RPO/RTO/SLO需核定",
+      "runtime_or_release_admission": "两次真实授权隔离演练、对账、备份恢复及性能证据；未解决差异禁切换",
+      "closed_by_F5": false
+    }
+  ],
+  "runtime_acceptance": "not_run"
+}

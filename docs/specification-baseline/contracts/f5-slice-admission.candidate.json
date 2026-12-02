@@ -1,0 +1,428 @@
+{
+  "source_commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+  "slices": [
+    {
+      "id": "R1-00",
+      "title": "工程底座与隔离测试",
+      "domain": "operations/infrastructure",
+      "requires": [],
+      "blockers": [
+        "B08",
+        "B11"
+      ],
+      "scope": "独立候选重建分支；锁定技术栈/依赖版本，CI、PostgreSQL/Redis/对象存储隔离环境、合成fixture、脱敏日志、命令回执/幂等/事务测试框架；不迁真实数据，不接真实服务",
+      "before_implementation": "技术版本与构建脚本单独审批；不从未验证OAS批量生成客户端；仅测试环境、秘密不进Git",
+      "before_release": "空环境可复现构建；真实PG事务/唯一键最小探针；CI阻断测试失败；秘密扫描与恢复演练计划",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 0
+    },
+    {
+      "id": "R1-01",
+      "title": "身份与最小授权",
+      "domain": "identity",
+      "requires": [
+        "R1-00"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B04",
+        "B09"
+      ],
+      "scope": "独立用户/Owner audience；注册意图/挑战/会话/撤权、本人恢复、游客隔离；供应商未核只用明确测试adapter",
+      "before_implementation": "逐渠道确认研时证据；审核主体、验证证明、锁序、会话票据、权限矩阵；无可信渠道恢复关闭",
+      "before_release": "跨主体访问拒绝；双解绑保留最后有效方式；挑战复用无建号；撤权后旧会话失败；真MFA/渠道启用另验",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 24
+    },
+    {
+      "id": "R1-02",
+      "title": "档案、目标与时间规则",
+      "domain": "profile/catalog",
+      "requires": [
+        "R1-01"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B04"
+      ],
+      "scope": "本人档案/科目/目标、未知考试日期、时间规则；可用已审核目录样本，允许手工未知目标",
+      "before_implementation": "目标与档案独立权威；时区/日期来源及当前档案唯一约束",
+      "before_release": "并发仅一当前档案；历史日期/目标版本不被改写；未知不伪造",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 49
+    },
+    {
+      "id": "R1-03",
+      "title": "计划、任务与义务",
+      "domain": "planning",
+      "requires": [
+        "R1-02"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B04",
+        "B05"
+      ],
+      "scope": "计划、任务与原义务，版本化排程预览、拆分及重复规则；命令/回执/outbox",
+      "before_implementation": "审核M01/M02、原义务二值兑现、复合归属、锁序；未批准排程参数仅候选",
+      "before_release": "重复提交不重复建号/任务；拆分分母不变；旧revision冲突；重复物化与结转唯一",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 33
+    },
+    {
+      "id": "R1-04",
+      "title": "专注与有效事实",
+      "domain": "focus",
+      "requires": [
+        "R1-03"
+      ],
+      "blockers": [
+        "B02",
+        "B04",
+        "B05",
+        "B09",
+        "B11"
+      ],
+      "scope": "计时会话、主写epoch、可信有效区间与离线候选；独立裁决，不直接发奖",
+      "before_implementation": "M03及账号级守卫、UTC/日期规则和事务负例；旧设备不能提交权威记录",
+      "before_release": "真实双设备、断网/锁屏、重叠区间、DST及修订原子性；有效秒守恒",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 37
+    },
+    {
+      "id": "R1-05",
+      "title": "错题与基础复习",
+      "domain": "review",
+      "requires": [
+        "R1-03"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B04",
+        "B05"
+      ],
+      "scope": "独立错题/答案/复习实例、自由练习，基础附件安全入口",
+      "before_implementation": "独立题目版本、结算唯一、对象归属、附件门；AI关闭",
+      "before_release": "正式结算一次，练习不推进周期，归档保留历史",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 34
+    },
+    {
+      "id": "R1-06",
+      "title": "基础统计与事实投影",
+      "domain": "analytics",
+      "requires": [
+        "R1-04",
+        "R1-05"
+      ],
+      "blockers": [
+        "B02",
+        "B05",
+        "B11"
+      ],
+      "scope": "统一指标/水位、任务义务、时长、复习统计、首页及报告基础投影",
+      "before_implementation": "注册指标定义与源事实、投影版本/重建；不可用未知",
+      "before_release": "指标跨入口一致；重放不重复；未知不作0；区间日切片守恒",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 37
+    },
+    {
+      "id": "R1-07",
+      "title": "同步、数据权利及基础Owner",
+      "domain": "operations/privacy",
+      "requires": [
+        "R1-01",
+        "R1-04",
+        "R1-05"
+      ],
+      "blockers": [
+        "B01",
+        "B02",
+        "B04",
+        "B05",
+        "B09",
+        "B11"
+      ],
+      "scope": "本人导出/删除、离线同步/撤权、最小Owner管理与操作回执、备份恢复；身份阶段先接最小数据权利入口，不延后必要权利",
+      "before_implementation": "墓碑、留存依据、旧游标/票据、最小权限；迁移只准合成环境直到专项授权",
+      "before_release": "撤权立即停止读取；恢复不复活墓碑；真实数据库/备份/恢复和双端同步测试",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 47
+    },
+    {
+      "id": "R1-08",
+      "title": "今日工作台及校园轮播",
+      "domain": "profile/operations/content",
+      "requires": [
+        "R1-03",
+        "R1-04",
+        "R1-06",
+        "R1-07"
+      ],
+      "blockers": [
+        "B02",
+        "B03",
+        "B07",
+        "B10"
+      ],
+      "scope": "首页行动优先、真实授权校园素材、基础配置发布及个人偏好；保留AI入口设计但未就绪不调用",
+      "before_implementation": "保护槽、授权素材、组件白名单、配置版本及空态；真实数据权利可达",
+      "before_release": "轮播不可永久删、可暂停/手动；任务/计时不被营销遮挡；用户与Owner端回归",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 25
+    },
+    {
+      "id": "R2-ledger",
+      "title": "范围化账本与试验额度",
+      "domain": "commerce",
+      "requires": [
+        "R1-08"
+      ],
+      "blockers": [
+        "B04",
+        "B05",
+        "B07",
+        "B11"
+      ],
+      "scope": "整数Token、范围桶、最小费用流候选、预占结算与试验额度；无真实购买",
+      "before_implementation": "全局可行分配、已接受报价、账本守恒与并发；禁止真实销售",
+      "before_release": "随机/穷举对照、并发预占、过期释放、未知用量及重复结算",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 6
+    },
+    {
+      "id": "R2-ai",
+      "title": "AI运行时及统一入口",
+      "domain": "ai",
+      "requires": [
+        "R2-ledger"
+      ],
+      "blockers": [
+        "B05",
+        "B06",
+        "B08",
+        "B09"
+      ],
+      "scope": "本地与接入模型、工具、草稿、UTF-8流、Owner独立计量；外发默认关闭",
+      "before_implementation": "独立工具DTO/服务注册、预算、同意/撤权、真实供应商核验；不得启用62候选全部能力",
+      "before_release": "无外发本地路径；报价/取消/重连/交付结算；权限及乱码测试；只有通过能力独立启用",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 51
+    },
+    {
+      "id": "R3-commerce",
+      "title": "商业与运营",
+      "domain": "commerce/operations",
+      "requires": [
+        "R2-ai"
+      ],
+      "blockers": [
+        "B05",
+        "B07",
+        "B11"
+      ],
+      "scope": "18权益、44配置适用项、SKU、真实商户准入、支付退款活动、Studio完整控制",
+      "before_implementation": "合法主体/渠道/价格/退款及预算独立核验；未验收不开收款",
+      "before_release": "真实沙箱/小额支付退款对账、重复通知唯一履约、预算与回滚保护",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 71
+    },
+    {
+      "id": "R4-social",
+      "title": "共学与社区",
+      "domain": "social",
+      "requires": [
+        "R3-commerce"
+      ],
+      "blockers": [
+        "B03",
+        "B05",
+        "B09"
+      ],
+      "scope": "房间、好友、匹配、消息、挑战相关公共入口、授权共享；媒体独立关闭",
+      "before_implementation": "成员/授权/实时票据、隐私状态、内容治理及容量",
+      "before_release": "撤权竞态、WS旧票据、容量、共学/计时独立",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 52
+    },
+    {
+      "id": "R4-content",
+      "title": "学习资料与内容",
+      "domain": "content/material",
+      "requires": [
+        "R3-commerce"
+      ],
+      "blockers": [
+        "B03",
+        "B04",
+        "B09"
+      ],
+      "scope": "合法公共资料审核、附件版本、私人材料与引用；基础附件早期可在R1独立批准",
+      "before_implementation": "扫描、授权、版本、下载撤权；版权治理",
+      "before_release": "旧链接撤权、正文/申报分离、对象回收与共享引用测试",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 11
+    },
+    {
+      "id": "R5-catalog",
+      "title": "招生目录增强",
+      "domain": "catalog",
+      "requires": [
+        "R4-content"
+      ],
+      "blockers": [
+        "B03",
+        "B04",
+        "B10"
+      ],
+      "scope": "年度招生版本、审核证据、收藏、提醒与差异",
+      "before_implementation": "人工核验来源；不建全科知识库",
+      "before_release": "新版本不自动覆盖个人目标、回滚新generation",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 29
+    },
+    {
+      "id": "R5-exam",
+      "title": "严格模考及评分",
+      "domain": "exam",
+      "requires": [
+        "R4-content",
+        "R1-05"
+      ],
+      "blockers": [
+        "B04",
+        "B05",
+        "B06",
+        "B09"
+      ],
+      "scope": "固定试卷、答卷封存、离线候选、独立评分",
+      "before_implementation": "M04与截止后锁时间、旧epoch、复合归属；AI评分后交付再确认",
+      "before_release": "截止竞态、固定版本、候选隔离及严格考试全入口AI门",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 28
+    },
+    {
+      "id": "R5-cloze",
+      "title": "背诵卡及增强复习",
+      "domain": "material/review",
+      "requires": [
+        "R4-content",
+        "R1-05"
+      ],
+      "blockers": [
+        "B03",
+        "B04",
+        "B06"
+      ],
+      "scope": "卡片/原文版本、正式复习与自由练习、PDF定位",
+      "before_implementation": "M07定位规则、授权及提取版本；AI草稿不推进复习",
+      "before_release": "版本变更不自动迁移旧位置；复习幂等",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 5
+    },
+    {
+      "id": "R5-admission",
+      "title": "复试调剂与愿景增强",
+      "domain": "profile/catalog",
+      "requires": [
+        "R5-catalog"
+      ],
+      "blockers": [
+        "B03",
+        "B10"
+      ],
+      "scope": "院校引用、目标及日期、复试公式、调剂工作区",
+      "before_implementation": "未知日期/公式、来源及个人采纳独立",
+      "before_release": "未知不伪造，计算只标自定义/来源",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 12
+    },
+    {
+      "id": "R5-incentive",
+      "title": "扩展习惯、星光与激励",
+      "domain": "habit/incentive",
+      "requires": [
+        "R4-social",
+        "R1-06"
+      ],
+      "blockers": [
+        "B04",
+        "B05"
+      ],
+      "scope": "习惯打卡、请假、稳定奖励资格及星光账本",
+      "before_implementation": "星光独立于Token；稳定源键及冲正",
+      "before_release": "事实修订不重复奖励，打卡不计时长",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 4
+    },
+    {
+      "id": "R6-explore",
+      "title": "可选探索",
+      "domain": "operations",
+      "requires": [
+        "R5-exam",
+        "R5-cloze",
+        "R5-admission",
+        "R5-incentive"
+      ],
+      "blockers": [
+        "B06",
+        "B07",
+        "B09",
+        "B11"
+      ],
+      "scope": "音视频、BYOK、插件、规模优化独立评审",
+      "before_implementation": "不作为首发承诺；单独资源、安全与运营证据",
+      "before_release": "按新批准ADR执行，不自动开放",
+      "status": "proposed_not_authorized",
+      "runtime_acceptance": "not_run",
+      "assigned_atomic_count": 0
+    }
+  ],
+  "topological_order": [
+    "R1-00",
+    "R1-01",
+    "R1-02",
+    "R1-03",
+    "R1-04",
+    "R1-05",
+    "R1-06",
+    "R1-07",
+    "R1-08",
+    "R2-ledger",
+    "R2-ai",
+    "R3-commerce",
+    "R4-social",
+    "R4-content",
+    "R5-incentive",
+    "R5-catalog",
+    "R5-exam",
+    "R5-cloze",
+    "R5-admission",
+    "R6-explore"
+  ],
+  "authorization": "none; research only"
+}

@@ -1,0 +1,74 @@
+{
+  "stage": "F4-04",
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "source_packages": [
+    {
+      "version": "01",
+      "manifest_entries": 11,
+      "zip_sha256": "cb7b585e18e4baa2aaf499ed969dc731918677794fa894b083f6f85695611440"
+    },
+    {
+      "version": "02",
+      "manifest_entries": 11,
+      "zip_sha256": "f50865f4242d7983fdcd0bebd176065ab203083f23f3f0e2cdd360277532f7a0"
+    },
+    {
+      "version": "03",
+      "manifest_entries": 18,
+      "zip_sha256": "afb800c44774864fd5371769c228fcbed75d7907b62db116cf712ff40cf2a90d"
+    }
+  ],
+  "prototype_sha256": "0e0068f43d7c42dde83faa29c83330bb68ccaac054e6f2ecb8e9889afcaf4955",
+  "cross_end": {
+    "pass": 18,
+    "total": 18
+  },
+  "viewports": {
+    "pass": 464,
+    "total": 464,
+    "page_count": 116
+  },
+  "direct_scenarios": {
+    "partial": 19,
+    "pass": 9,
+    "not_run": 5
+  },
+  "supplemental_checks": [
+    {
+      "id": "file-url",
+      "status": "not_verified",
+      "observed": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at file:///mnt/data/yanshi-F4-04-review/prototype/f4-04-linked-preview.html\nCall log:\n  - navigating to \"file:///mnt/data/yanshi-F4-04-review/prototype/f4-04-linked-preview.html\", waiting until \"load\"\n"
+    },
+    {
+      "id": "studio-file-render",
+      "status": "pass",
+      "observed": "原用户端任务组件显示编辑后的标题"
+    },
+    {
+      "id": "owner-permission",
+      "status": "pass",
+      "observed": "Owner异常权限态隐藏联动控制"
+    },
+    {
+      "id": "user-offline",
+      "status": "pass",
+      "observed": "用户离线态隐藏联动操作"
+    },
+    {
+      "id": "device-theme",
+      "status": "pass",
+      "observed": "390px实际内层视口，深色token生效"
+    }
+  ],
+  "atom_count": 555,
+  "atom_classes": {
+    "direct-partial-candidate": 340,
+    "domain-gap": 68,
+    "F5": 114,
+    "F4": 33
+  },
+  "production_acceptance": "not_run",
+  "remote_write": false,
+  "f4_status": "main linked paths validated; remaining direct and complex interaction requirements open",
+  "f5_status": "proposed parallel preparation, not approved for implementation"
+}

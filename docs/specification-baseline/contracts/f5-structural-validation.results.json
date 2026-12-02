@@ -1,0 +1,39 @@
+{
+  "source_commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+  "scope": "structural/source verification, not runtime test execution",
+  "source_lock_verified": 13,
+  "original_requirements": 555,
+  "parent_decisions": 154,
+  "classes": {
+    "direct-partial-candidate": 340,
+    "domain-gap": 68,
+    "F5": 114,
+    "F4": 33
+  },
+  "test_ids_unique": 555,
+  "specs_nonempty_and_schema_valid": 555,
+  "invariant_specs": 114,
+  "domain_gaps": 68,
+  "direct_specs": 340,
+  "ui_specs": 33,
+  "f4_original_audit_status": {
+    "partial": 19,
+    "pass": 9,
+    "not_run": 5
+  },
+  "f4_open": 24,
+  "prototype_flows_prior_pass": 18,
+  "production_acceptance_not_run": 555,
+  "formal_operation_id_count": 258,
+  "candidate_operation_id_count": 32,
+  "unresolved_operation_rows": 0,
+  "unresolved_page_rows": 0,
+  "direct_without_per_atom_prior_ref": 0,
+  "slice_count": 20,
+  "slice_dag_acyclic": true,
+  "gap_dependency_edges": 36,
+  "gap_dag_acyclic": true,
+  "blockers_open": 11,
+  "business_code_changed": false,
+  "f5_remote_write": false
+}

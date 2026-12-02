@@ -1,0 +1,1991 @@
+{
+  "source_commit": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+  "gaps": [
+    {
+      "id": "AUTH-D01-R02",
+      "requirement": "游客仅有限体验",
+      "service_candidate": "identity.guest_capability.resolve (local/internal)",
+      "contract_route": "public.experience.get + local namespace",
+      "authority_candidate": "capability_registry/page_registry",
+      "guard": "guest cannot authorize formal writes; local timer/tasks stored separately; explicit import preview only",
+      "acceptance_case": "guest can use local tasks, cannot call user/Owner mutation; imported record not rewarded",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "catalog.institutions.list",
+        "public.experience.get"
+      ],
+      "v2_7_13": {
+        "slice": "identity",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "AUTH-D07-R01",
+      "requirement": "Owner可配注册礼包",
+      "service_candidate": "commerce.registration_benefit.policy.draft",
+      "contract_route": "Owner config/release draft",
+      "authority_candidate": "campaign_versions, tier_grant_policies",
+      "guard": "registration offer keyed by immutable eligibility slot; scope and budget; only actual AccountCreated",
+      "acceptance_case": "change offer after accepted registration does not duplicate or retroactively shrink",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "identity.owner.admission.list",
+        "operations.config.draft"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "AUTH-D07-R02",
+      "requirement": "会员赠予独立",
+      "service_candidate": "commerce.registration_benefit.fulfill membership slot",
+      "contract_route": "internal verified eligibility",
+      "authority_candidate": "order_fulfillments/entitlement_grants or independent grant origin (model decision pending)",
+      "guard": "membership gift not paid order; distinguish gift term and Token grants; no false payment",
+      "acceptance_case": "duplicate event creates one gift term only, no payment transaction",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "identity.owner.admission.list",
+        "operations.config.draft"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [
+          "AUTH-D07-R01"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "AUTH-D07-R03",
+      "requirement": "Token唯一发放",
+      "service_candidate": "commerce.registration_benefit.fulfill quota slot",
+      "contract_route": "internal verified eligibility",
+      "authority_candidate": "wallet_buckets/wallet_ledger",
+      "guard": "one account+stable benefit slot; scope/expiry/budget snapshot; idempotent ledger",
+      "acceptance_case": "recovery/binding/login do not reissue gift",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "identity.owner.admission.list",
+        "operations.config.draft"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [
+          "AUTH-D07-R01"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "ONB-D06-R03",
+      "requirement": "默认建议七天",
+      "service_candidate": "planning.onboarding.suggest",
+      "contract_route": "deterministic preview, existing planning.schedule.preview adapter",
+      "authority_candidate": "template_versions/planning_drafts",
+      "guard": "seven-day suggestion is editable onboarding template, not forced deadline; no external model without paid AI request",
+      "acceptance_case": "skip, change days, empty goals still supported; no task until confirm",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "planning.schedule.preview",
+        "operations.templates.list",
+        "ai.quote.create"
+      ],
+      "v2_7_13": {
+        "slice": "planning",
+        "priority": "P0",
+        "requires_atomic_candidates": [
+          "PLAN-D03-R01",
+          "PLAN-D03-R05"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "ONB-D07-R01",
+      "requirement": "Owner调整引导流程及文案",
+      "service_candidate": "profile.onboarding.template.draft",
+      "contract_route": "registered Owner draft and release",
+      "authority_candidate": "template_versions/config_versions",
+      "guard": "versioned step/copy keys, protected skip/resume, current active version",
+      "acceptance_case": "new flow affects new adoption not accepted steps",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish",
+        "operations.release.rollback"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "ONB-D07-R02",
+      "requirement": "模板和分群",
+      "service_candidate": "profile.onboarding.template.target",
+      "contract_route": "registered segment reference",
+      "authority_candidate": "segments/rollout_assignments/template_versions",
+      "guard": "stable cohort without discriminatory security bypass; deterministic scope",
+      "acceptance_case": "same eligible subject stable assignment, revoked cohort not authorization",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish",
+        "operations.release.rollback"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "ONB-D07-R01"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "ONB-D07-R03",
+      "requirement": "活动",
+      "service_candidate": "profile.onboarding.campaign.reference",
+      "contract_route": "reference published campaign only",
+      "authority_candidate": "campaign_versions/template_versions",
+      "guard": "campaign copy references genuine terms, never compulsory conversion",
+      "acceptance_case": "expired campaign not offered; ordinary onboarding remains",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish",
+        "operations.release.rollback"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "ONB-D07-R01",
+          "COM-D12-R01"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "OWN-D01-R02",
+      "requirement": "调整注册组件",
+      "service_candidate": "operations.studio.component.registration",
+      "contract_route": "Owner selects reviewed component version; platform registration separate engineering",
+      "authority_candidate": "component_registry/page_registry",
+      "guard": "Owner adjusts registered components only, not arbitrary executable code",
+      "acceptance_case": "unknown component rejected, protected slots preserved",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.studio.pages",
+        "operations.studio.draft",
+        "operations.studio.preview"
+      ],
+      "v2_7_13": {
+        "slice": "owner",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "HOME-D03-R02",
+      "requirement": "布局/组件/内容/主题/分群可配",
+      "service_candidate": "operations.studio.manifest.compose",
+      "contract_route": "existing studio draft+preview, concrete props per component",
+      "authority_candidate": "studio_manifests/studio_component_instances",
+      "guard": "same renderer, all registered pages progressively; theme tokens and audience versioned",
+      "acceptance_case": "synthetic mobile/desktop preview; AI/timer/carousel protected",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.studio.pages",
+        "operations.studio.draft"
+      ],
+      "v2_7_13": {
+        "slice": "owner",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "OWN-D01-R02"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "HOME-D07-R01",
+      "requirement": "活动可配置",
+      "service_candidate": "operations.home.campaign.placement",
+      "contract_route": "registered campaign slot draft",
+      "authority_candidate": "studio_component_instances/campaign_versions",
+      "guard": "slot visibility does not grant rights; no timer obstruction; real eligibility",
+      "acceptance_case": "inactive campaign invisible without changing core timer",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "commerce.owner.campaign.activate",
+        "operations.studio.draft"
+      ],
+      "v2_7_13": {
+        "slice": "owner",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "HOME-D03-R02",
+          "COM-D12-R01"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "HOME-D08-R03",
+      "requirement": "无渠道人工核验",
+      "service_candidate": "identity.recovery.manual_review",
+      "contract_route": "separate restricted case workflow",
+      "authority_candidate": "recovery_requests/recovery_reviews/support_access_grants",
+      "guard": "no trusted channel remains closed until real independent reviewer, evidence and risk policy approved",
+      "acceptance_case": "single owner cannot simulate dual review or issue password",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "identity.recovery.complete",
+        "identity.owner.recovery_assist"
+      ],
+      "v2_7_13": {
+        "slice": "identity",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CAT-D03-R01",
+      "requirement": "按年度/院系/方向/学习方式区分",
+      "service_candidate": "catalog.offering.search",
+      "contract_route": "dedicated read/filter service; existing compare/get reused",
+      "authority_candidate": "offerings/offering_versions/departments",
+      "guard": "published release/year and institution/department/direction/mode filter",
+      "acceptance_case": "same major code across years stays distinct",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.classifications.list"
+      ],
+      "v2_7_13": {
+        "slice": "catalog",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CAT-D03-R02",
+      "requirement": "动态考试单元",
+      "service_candidate": "catalog.exam_units.resolve",
+      "contract_route": "published offering unit projection",
+      "authority_candidate": "offering_exam_units/exam_unit_versions",
+      "guard": "choice group and ordering, no fixed subject list",
+      "acceptance_case": "dynamic units follow selected offering version, unknown distinct",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "catalog.offering.get",
+        "catalog.classifications.list"
+      ],
+      "v2_7_13": {
+        "slice": "catalog",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "CAT-D03-R01"
+        ],
+        "requires_open_blockers": [
+          "B02",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CAT-D04-R01",
+      "requirement": "更新提示",
+      "service_candidate": "catalog.adoption.diff",
+      "contract_route": "read version diff + notification intent",
+      "authority_candidate": "goal_candidates/catalog_claims/catalog_releases",
+      "guard": "adopted version remains until user explicit adopt",
+      "acceptance_case": "new data prompts not overwrites goal",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "profile.target.adopt",
+        "notification.list"
+      ],
+      "v2_7_13": {
+        "slice": "catalog",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "CAT-D03-R01"
+        ],
+        "requires_open_blockers": [
+          "B02",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CAT-D05-R03",
+      "requirement": "收藏",
+      "service_candidate": "catalog.watch.set",
+      "contract_route": "dedicated user watch/favorite relationship candidate",
+      "authority_candidate": "new user catalog watch relation (not exam transfer watchlist)",
+      "guard": "scope by account and stable target, no public share",
+      "acceptance_case": "repeat favorite unique; archived release remains historical",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "catalog.institutions.list",
+        "catalog.compare",
+        "profile.target.adopt"
+      ],
+      "v2_7_13": {
+        "slice": "catalog",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CAT-D05-R04",
+      "requirement": "提醒",
+      "service_candidate": "catalog.watch.notification",
+      "contract_route": "internal change detection and notification preference",
+      "authority_candidate": "catalog watch candidate/notifications",
+      "guard": "dedupe per watched target and material version; respect withdrawal",
+      "acceptance_case": "no duplicate alert on same release, no alert after unsubscribe",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "catalog.institutions.list",
+        "catalog.compare",
+        "profile.target.adopt"
+      ],
+      "v2_7_13": {
+        "slice": "catalog",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "CAT-D05-R03",
+          "CAT-D04-R01"
+        ],
+        "requires_open_blockers": [
+          "B02",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CAT-D07-R01",
+      "requirement": "目录工作台",
+      "service_candidate": "catalog.owner.workbench.query",
+      "contract_route": "read import jobs/claims/release evidence",
+      "authority_candidate": "catalog_import_jobs/catalog_claims",
+      "guard": "show unknown/provenance/conflicts; no raw private data",
+      "acceptance_case": "readiness reflects actual verified evidence",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "catalog.import.create",
+        "catalog.release.publish",
+        "operations.studio.preview"
+      ],
+      "v2_7_13": {
+        "slice": "catalog",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CAT-D07-R03",
+      "requirement": "回滚",
+      "service_candidate": "catalog.release.rollback.draft",
+      "contract_route": "new release referencing verified previous content, then publish",
+      "authority_candidate": "catalog_releases/catalog_claims",
+      "guard": "rollback prospective; adopted goals unchanged; CAS active catalog pointer",
+      "acceptance_case": "old release event cannot undo newer pointer",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "catalog.import.create",
+        "catalog.release.publish",
+        "operations.studio.preview"
+      ],
+      "v2_7_13": {
+        "slice": "catalog",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "CAT-D07-R01"
+        ],
+        "requires_open_blockers": [
+          "B02",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CAT-D08-R01",
+      "requirement": "自动发现及提取",
+      "service_candidate": "catalog.discovery.job",
+      "contract_route": "internal registered source discovery with human verification",
+      "authority_candidate": "sources/source_documents/catalog_import_jobs",
+      "guard": "source permissions and provenance; no auto-publish",
+      "acceptance_case": "failed extraction remains unknown, not guessed values",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "catalog.import.create",
+        "catalog.release.publish"
+      ],
+      "v2_7_13": {
+        "slice": "catalog",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CAT-D08-R02",
+      "requirement": "差异草稿",
+      "service_candidate": "catalog.import.diff.preview",
+      "contract_route": "read candidate-vs-active evidence diff",
+      "authority_candidate": "catalog_import_jobs/catalog_claims",
+      "guard": "separate proposed fields, conflicts and source locator",
+      "acceptance_case": "reject stale base; publish requires human review",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "catalog.import.create",
+        "catalog.release.publish"
+      ],
+      "v2_7_13": {
+        "slice": "catalog",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "CAT-D08-R01"
+        ],
+        "requires_open_blockers": [
+          "B02",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PLAN-D03-R01",
+      "requirement": "固定日程",
+      "service_candidate": "planning.availability.set",
+      "contract_route": "versioned fixed schedule edit command",
+      "authority_candidate": "availability_rules/schedule_blocks",
+      "guard": "current owner and timezone, conflict preview; no fabricated completion",
+      "acceptance_case": "overlap returned as conflict, cannot silently erase obligations",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "planning.schedule.preview",
+        "profile.goals.daily.set"
+      ],
+      "v2_7_13": {
+        "slice": "planning",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PLAN-D03-R05",
+      "requirement": "可调弹性",
+      "service_candidate": "planning.flexibility.policy",
+      "contract_route": "registered personal constraints / deterministic schedule preview",
+      "authority_candidate": "availability_rules/planning_drafts",
+      "guard": "budget and buffer bounds; no arbitrary override of fixed schedule",
+      "acceptance_case": "tight budget yields explicit conflicts not deleted tasks",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "planning.schedule.preview",
+        "profile.goals.daily.set"
+      ],
+      "v2_7_13": {
+        "slice": "planning",
+        "priority": "P0",
+        "requires_atomic_candidates": [
+          "PLAN-D03-R01"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PLAN-D04-R01",
+      "requirement": "结转",
+      "service_candidate": "planning.carry_forward.preview_apply",
+      "contract_route": "typed reschedule draft reused",
+      "authority_candidate": "planning_drafts/tasks/plan_obligations",
+      "guard": "original due/baseline unchanged; separate current schedule",
+      "acceptance_case": "carry repeatedly does not raise denominator",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "planning.schedule.preview",
+        "planning.schedule.apply",
+        "planning.task.cancel"
+      ],
+      "v2_7_13": {
+        "slice": "planning",
+        "priority": "P0",
+        "requires_atomic_candidates": [
+          "PLAN-D03-R01",
+          "PLAN-D03-R05"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PLAN-D05-R04",
+      "requirement": "版本化模板",
+      "service_candidate": "planning.template.adopt",
+      "contract_route": "versioned template preview and explicit adoption",
+      "authority_candidate": "template_versions/planning_drafts",
+      "guard": "stable adoption key; repeated apply idempotent; no auto overwrite",
+      "acceptance_case": "new template version does not rewrite prior plan",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "planning.series.apply",
+        "operations.templates.list"
+      ],
+      "v2_7_13": {
+        "slice": "planning",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "FOCUS-D04-R01",
+      "requirement": "游客及正式用户离线计时",
+      "service_candidate": "focus.local_candidate.import",
+      "contract_route": "guest namespace import + focus.candidate.submit",
+      "authority_candidate": "focus_candidates/focus_fact_versions",
+      "guard": "real source/interval proof; no reward upgrade from local",
+      "acceptance_case": "guest/local accepted duration marked source, stale account rejected",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "focus.candidate.submit",
+        "focus.conflict.resolve",
+        "sync.batch.push"
+      ],
+      "v2_7_13": {
+        "slice": "focus",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B04",
+          "B05",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "REV-D10-R02",
+      "requirement": "归档",
+      "service_candidate": "review.entry.archive",
+      "contract_route": "typed lifecycle command candidate",
+      "authority_candidate": "mistake_entries/review_cycles",
+      "guard": "pause future occurrences; retain historical attempt/settlement",
+      "acceptance_case": "archive does not delete past review metrics",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "social.share.create",
+        "operations.data.export",
+        "operations.data.delete"
+      ],
+      "v2_7_13": {
+        "slice": "review-exam-material",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "REV-D10-R04",
+      "requirement": "恢复",
+      "service_candidate": "review.entry.restore",
+      "contract_route": "typed lifecycle command candidate",
+      "authority_candidate": "mistake_entries/review_cycles/deletion_tombstones",
+      "guard": "restore only retained archive; cannot revive deleted or old share",
+      "acceptance_case": "restore current rights; deleted tombstone rejects",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "social.share.create",
+        "operations.data.export",
+        "operations.data.delete"
+      ],
+      "v2_7_13": {
+        "slice": "review-exam-material",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "MAT-D01-R03",
+      "requirement": "容量待核",
+      "service_candidate": "material.capacity.resolve",
+      "contract_route": "read effective limit + write reservation",
+      "authority_candidate": "entitlement_grants/objects/object_references",
+      "guard": "count bytes once by defined ownership policy; quarantine and reservation bounded; base cap unapproved",
+      "acceptance_case": "over-limit prevents new write, no data deletion",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "material.create",
+        "material.library.list",
+        "attachment.upload.create"
+      ],
+      "v2_7_13": {
+        "slice": "review-exam-material",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "MAT-D02-R04",
+      "requirement": "联动错题任务",
+      "service_candidate": "material.link.propose",
+      "contract_route": "typed link to task/mistake and versioned annotation",
+      "authority_candidate": "material_annotations/tasks/mistake_entries",
+      "guard": "independent state; same owner and current reference authorization",
+      "acceptance_case": "deleting link does not delete either fact",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "material.annotation.create",
+        "material.reading_position.set"
+      ],
+      "v2_7_13": {
+        "slice": "review-exam-material",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "MAT-D01-R03"
+        ],
+        "requires_open_blockers": [
+          "B02",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "MAT-D03-R04",
+      "requirement": "导出删除",
+      "service_candidate": "material.data.scope",
+      "contract_route": "specific registered export/delete scope",
+      "authority_candidate": "data_requests/data_request_items/object_references",
+      "guard": "export owned authorized data; remove references before garbage collection; sharing revocation",
+      "acceptance_case": "delete own ref never destroys other legitimate owner's data",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "social.share.create",
+        "social.share.revoke",
+        "content.publication.submit",
+        "operations.data.delete"
+      ],
+      "v2_7_13": {
+        "slice": "review-exam-material",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "CLZ-D01-R02",
+      "requirement": "AI草稿",
+      "service_candidate": "material.cloze.propose",
+      "contract_route": "AI draft creation + confirmed material.card.publish",
+      "authority_candidate": "ai_proposals/cloze_versions/cloze_blanks",
+      "guard": "stable blank keys and valid answer structure, no strict exam assistance",
+      "acceptance_case": "draft no formal card or review progression",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "material.card.publish",
+        "review.cycle.enroll",
+        "review.occurrence.settle"
+      ],
+      "v2_7_13": {
+        "slice": "review-exam-material",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "AI-D04-R01"
+        ],
+        "requires_open_blockers": [
+          "B02",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "STAT-D03-R03",
+      "requirement": "科目/活动趋势",
+      "service_candidate": "analytics.metric.trend",
+      "contract_route": "registered subject/activity dimensions read",
+      "authority_candidate": "metric_versions/metric_snapshots",
+      "guard": "same time rule/unit and source eligibility, unknown not zero",
+      "acceptance_case": "compare periods only compatible metric definitions",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "analytics.query"
+      ],
+      "v2_7_13": {
+        "slice": "analytics",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B05"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "STAT-D07-R01",
+      "requirement": "多维证据评估",
+      "service_candidate": "analytics.diagnostic.evaluate",
+      "contract_route": "evidence multidimensional rule service",
+      "authority_candidate": "metric_snapshots/diagnostic_observations",
+      "guard": "explicit source/limitation, no single fake mastery or admission score",
+      "acceptance_case": "missing dimension remains unknown with explanation",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "analytics.query",
+        "analytics.diagnostic.dismiss"
+      ],
+      "v2_7_13": {
+        "slice": "analytics",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "STAT-D03-R03"
+        ],
+        "requires_open_blockers": [
+          "B02",
+          "B05"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "STAT-D09-R01",
+      "requirement": "Owner指标字典/投影/运营聚合/模板AIStudio",
+      "service_candidate": "analytics.owner.metric.draft",
+      "contract_route": "versioned metric dictionary/projection and template release",
+      "authority_candidate": "metric_versions/projection_generations/template_versions",
+      "guard": "no arbitrary SQL; domain validation/rebuild and generation CAS",
+      "acceptance_case": "new metric version does not alter immutable report",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.analytics.summary",
+        "operations.config.draft"
+      ],
+      "v2_7_13": {
+        "slice": "analytics",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B05"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "STAT-D10-R01",
+      "requirement": "私人报告",
+      "service_candidate": "analytics.report.list_get",
+      "contract_route": "private report query",
+      "authority_candidate": "report_snapshots/report_metrics",
+      "guard": "owner and profile, explicit authorized share separate",
+      "acceptance_case": "other account cannot enumerate reports",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "social.share.create",
+        "operations.data.export",
+        "operations.data.delete"
+      ],
+      "v2_7_13": {
+        "slice": "analytics",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B05"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "STAT-D10-R04",
+      "requirement": "删除传播及访问控制",
+      "service_candidate": "analytics.report.erase",
+      "contract_route": "registered deletion item and projection invalidation",
+      "authority_candidate": "data_request_items/deletion_tombstones/report_snapshots",
+      "guard": "synchronous access revoke, async actual erasure and legal hold",
+      "acceptance_case": "stale link/cache cannot reveal deleted report",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "social.share.create",
+        "operations.data.export",
+        "operations.data.delete"
+      ],
+      "v2_7_13": {
+        "slice": "analytics",
+        "priority": "P0",
+        "requires_atomic_candidates": [
+          "STAT-D10-R01"
+        ],
+        "requires_open_blockers": [
+          "B02",
+          "B05"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "AI-D04-R01",
+      "requirement": "全域最小权限读及草稿",
+      "service_candidate": "ai.tool.dispatch.registry",
+      "contract_route": "internal typed read/proposal services, not generic proxy",
+      "authority_candidate": "ai_tool_versions/ai_tool_invocations/ai_context_grants",
+      "guard": "62 disabled, least privilege, egress consent and strict exam gate",
+      "acceptance_case": "unregistered tool/actor forgery denied",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "ai.proposal.confirm"
+      ],
+      "v2_7_13": {
+        "slice": "ai",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B06",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "AI-D05-R04",
+      "requirement": "受控撤销",
+      "service_candidate": "ai.proposal.compensate",
+      "contract_route": "domain-specific inverse command after confirmation",
+      "authority_candidate": "ai_execution_receipts/command_receipts",
+      "guard": "undo only supported effects; no rollback of paid ledger or private external send",
+      "acceptance_case": "stale inverse version conflicts; receipt retains history",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "ai.proposal.revise",
+        "ai.proposal.confirm",
+        "ai.proposal.receipts"
+      ],
+      "v2_7_13": {
+        "slice": "ai",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B06",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "AI-D08-R01",
+      "requirement": "文字图片PDF公式代码",
+      "service_candidate": "ai.input.block.validate",
+      "contract_route": "registered text/image/PDF/math/code blocks",
+      "authority_candidate": "ai_messages/objects/object_references",
+      "guard": "scan/format/authorization and model capability; no hidden OCR/model cost",
+      "acceptance_case": "unsupported kind rejects before dispatch",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "ai.models.list",
+        "ai.run.start"
+      ],
+      "v2_7_13": {
+        "slice": "ai",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B06",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "AI-D11-R01",
+      "requirement": "Owner模型路由工具提示成本活动Studio版本治理",
+      "service_candidate": "ai.owner.version.workbench",
+      "contract_route": "registered provider/model/route/tool/prompt/meter references",
+      "authority_candidate": "ai_provider_versions/ai_model_versions/ai_tool_versions/config_versions",
+      "guard": "Owner independent audience; no secrets/SSRF; activation validates real capability",
+      "acceptance_case": "draft/verified/activated distinct; no user wallet",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.ai.provider_draft",
+        "operations.config.draft",
+        "operations.release.publish"
+      ],
+      "v2_7_13": {
+        "slice": "ai",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B06",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "SOC-D01-R03",
+      "requirement": "自愿匹配",
+      "service_candidate": "social.match.opt_in",
+      "contract_route": "dedicated voluntary settings and matching service",
+      "authority_candidate": "match_preferences",
+      "guard": "opt-in, coarse fields and block gate; never opens stranger messaging",
+      "acceptance_case": "withdrawal prevents new matches and removes stale projection",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "social.friend.request",
+        "social.friend.accept",
+        "social.block.create",
+        "social.match.disable"
+      ],
+      "v2_7_13": {
+        "slice": "social",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "SOC-D06-R02",
+      "requirement": "语音视频屏幕独立门",
+      "service_candidate": "social.media.grant",
+      "contract_route": "independent media authorization service",
+      "authority_candidate": "media_grants/room_memberships",
+      "guard": "voice/video/screen independently consented, real channel readiness, no monitoring",
+      "acceptance_case": "revoked member cannot join media; default disabled",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "social.message.send"
+      ],
+      "v2_7_13": {
+        "slice": "social",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "SOC-D08-R03",
+      "requirement": "通知勿扰",
+      "service_candidate": "notification.preference.resolve",
+      "contract_route": "registered category/channel/device DND resolver",
+      "authority_candidate": "preference_values/notification_deliveries",
+      "guard": "distinguish read/delivery; security/legal exceptions separately approved",
+      "acceptance_case": "DND changes suppress ordinary notification not message fact",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "social.message.send",
+        "social.messages.list",
+        "notification.list",
+        "content.report.create",
+        "content.appeal.create"
+      ],
+      "v2_7_13": {
+        "slice": "notification",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "SOC-D11-R03",
+      "requirement": "媒体高级按商业门",
+      "service_candidate": "social.media.entitlement.resolve",
+      "contract_route": "resolve paid advanced media capability separate from membership",
+      "authority_candidate": "entitlement_grants/media_grants",
+      "guard": "capability verified plus explicit media grant; ordinary room free",
+      "acceptance_case": "membership does not override disabled media or consent",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "social.room.join",
+        "ai.quote.create",
+        "commerce.entitlements.get"
+      ],
+      "v2_7_13": {
+        "slice": "social",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "SOC-D06-R02",
+          "PREF-D11-R02"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "SOC-D12-R01",
+      "requirement": "Owner房间/匹配/社区/消息/激励/隐私/实时/AI/Studio治理",
+      "service_candidate": "social.owner.policy.workbench",
+      "contract_route": "registered version references across existing domains",
+      "authority_candidate": "config_versions/component_registry/capability_registry",
+      "guard": "no arbitrary private room actions; moderation case receipt; protected member state",
+      "acceptance_case": "unsafe policy cannot publish; support access bounded",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.config.draft",
+        "content.publication.review",
+        "operations.studio.draft"
+      ],
+      "v2_7_13": {
+        "slice": "social",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "COM-D01-R04",
+      "requirement": "后续等级可配",
+      "service_candidate": "commerce.tier.draft",
+      "contract_route": "typed tier and SKU draft authoring",
+      "authority_candidate": "membership_tiers/tier_versions/sku_versions",
+      "guard": "future configurable tier only verified benefits; preserve old promises",
+      "acceptance_case": "draft cannot be purchased before readiness",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "commerce.offers.list",
+        "commerce.order.quote",
+        "commerce.owner.tiers.list"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "COM-D05-R01",
+      "requirement": "新销售计量及未来授予可调",
+      "service_candidate": "commerce.offer_meter.publish",
+      "contract_route": "typed future price/meter/grant versions",
+      "authority_candidate": "sku_versions/meter_versions/tier_grant_policies",
+      "guard": "accepted quote/run/issued buckets locked; new effective scope only",
+      "acceptance_case": "price change leaves accepted quote unchanged",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.config.draft",
+        "operations.release.publish"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "COM-D11-R01",
+      "requirement": "退款规则公示",
+      "service_candidate": "commerce.refund.policy.read",
+      "contract_route": "versioned terms and refund applicability projection",
+      "authority_candidate": "sku_versions/refund_requests",
+      "guard": "show actual terms/current case, no guarantee unknown real channel",
+      "acceptance_case": "refund quote references exact original payment and policy",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "commerce.refund.quote",
+        "commerce.refund.confirm",
+        "commerce.owner.statements.list"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "COM-D12-R01",
+      "requirement": "礼包试用兑换码券",
+      "service_candidate": "commerce.promotion.draft",
+      "contract_route": "registered gift/trial/code/coupon types",
+      "authority_candidate": "commercial_codes/campaign_versions/commercial_redemptions",
+      "guard": "one effect per stable qualification; no double budget, no fake payments",
+      "acceptance_case": "duplicate redemption same receipt, expired code denied",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "commerce.code.redeem",
+        "commerce.owner.campaign.activate"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "COM-D14-R02",
+      "requirement": "成本贡献分析",
+      "service_candidate": "commerce.cost_contribution.query",
+      "contract_route": "read aggregate paid receipts minus refunds and observed cost",
+      "authority_candidate": "payment_transactions/refund_requests/cost_observations",
+      "guard": "cash receipts != profit; unknown cost separate; currency not mixed",
+      "acceptance_case": "unknown costs cannot report precise profit",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.analytics.summary",
+        "commerce.owner.orders.list",
+        "operations.config.draft"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "COM-D14-R03",
+      "requirement": "Studio及发布",
+      "service_candidate": "commerce.studio.offer.bind",
+      "contract_route": "reference verified offer in protected component",
+      "authority_candidate": "studio_manifests/sku_versions",
+      "guard": "layout preview not actual sale or entitlement grant",
+      "acceptance_case": "unready SKU cannot be shown as purchasable",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.analytics.summary",
+        "commerce.owner.orders.list",
+        "operations.config.draft"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [
+          "HOME-D03-R02",
+          "COM-D01-R04"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D01-R03",
+      "requirement": "统一统计",
+      "service_candidate": "profile.workbench.metrics",
+      "contract_route": "same analytics.query projection",
+      "authority_candidate": "metric_snapshots",
+      "guard": "private workspace only, no duplicate client computation",
+      "acceptance_case": "home/profile/report match same snapshot",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "profile.me.get",
+        "profile.public.get",
+        "profile.public.update"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D04-R01",
+      "requirement": "学习专注预设复用域",
+      "service_candidate": "profile.study_preset.adopt",
+      "contract_route": "typed preset with domain refs",
+      "authority_candidate": "preference_definitions/preference_values/focus_policies",
+      "guard": "personal preferences do not change active session rules",
+      "acceptance_case": "new preset prospective, running focus locked",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "profile.preference.update",
+        "focus.session.prepare"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D05-R01",
+      "requirement": "通知类别渠道设备及勿扰",
+      "service_candidate": "notification.settings.update",
+      "contract_route": "registered per-category/channel/device preferences",
+      "authority_candidate": "preference_values/devices",
+      "guard": "current actual OS permission separate from requested setting",
+      "acceptance_case": "disabled system permission not claimed sent",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "notification.list",
+        "social.share.revoke"
+      ],
+      "v2_7_13": {
+        "slice": "notification",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D07-R02",
+      "requirement": "多目标引用",
+      "service_candidate": "profile.vision.goal_refs",
+      "contract_route": "private board-to-goal association candidate",
+      "authority_candidate": "vision_boards/goal_candidates",
+      "guard": "multiple authorized goal references, no forced primary",
+      "acceptance_case": "removing vision reference not deleting goal",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "profile.vision.list",
+        "profile.vision.save"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D08-R02",
+      "requirement": "官方估计自定义未知",
+      "service_candidate": "profile.milestone.source.validate",
+      "contract_route": "typed day/instant/unknown precision",
+      "authority_candidate": "personal_milestones/catalog_events",
+      "guard": "source official/estimated/custom/unknown; date and instant not conflated",
+      "acceptance_case": "unknown date renders unknown, no fabricated countdown",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "profile.milestones.list",
+        "profile.milestone.save"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D08-R03",
+      "requirement": "模板预览",
+      "service_candidate": "profile.milestone.template.preview",
+      "contract_route": "versioned template diff and adoption",
+      "authority_candidate": "milestone_template_adoptions/template_versions",
+      "guard": "preview only; stable adoption key, user confirm",
+      "acceptance_case": "duplicate template not duplicate milestones",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "profile.milestones.list",
+        "profile.milestone.save"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "PREF-D08-R02"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D08-R04",
+      "requirement": "更新提示",
+      "service_candidate": "profile.milestone.version_notice",
+      "contract_route": "source change notification and adopt",
+      "authority_candidate": "catalog_events/personal_milestones/notifications",
+      "guard": "preserve personal override, suggest diff",
+      "acceptance_case": "no automatic replacement of user date",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "profile.milestones.list",
+        "profile.milestone.save"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "PREF-D08-R02"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D09-R02",
+      "requirement": "自定义寄语可关闭",
+      "service_candidate": "profile.motto.preference",
+      "contract_route": "private text and visibility toggle",
+      "authority_candidate": "vision_boards/preference_values",
+      "guard": "ordinary personalization free, content rights separate",
+      "acceptance_case": "disabled quotes hidden; no loss of private note",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "content.editorial.list",
+        "habit.occurrence.check"
+      ],
+      "v2_7_13": {
+        "slice": "profile",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B02",
+          "B04"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D09-R03",
+      "requirement": "习惯打卡请假独立",
+      "service_candidate": "habit.occurrence.excuse",
+      "contract_route": "distinct check/leave/skip command",
+      "authority_candidate": "habit_occurrences/habit_events",
+      "guard": "no manufactured streak or focus fact; versioned rule",
+      "acceptance_case": "leave not credited as completed study",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "content.editorial.list",
+        "habit.occurrence.check"
+      ],
+      "v2_7_13": {
+        "slice": "social",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D10-R02",
+      "requirement": "复试准备",
+      "service_candidate": "exam.retest.prepare",
+      "contract_route": "private task/checklist plan plus evidence calculator",
+      "authority_candidate": "tasks/admission_scenarios/transfer_watchlist",
+      "guard": "no official application or fabricated ratio; fixed rules",
+      "acceptance_case": "unknown retest formula not defaulted",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "exam.attempt.start",
+        "exam.admission.simulate",
+        "exam.transfer.watch"
+      ],
+      "v2_7_13": {
+        "slice": "review-exam-material",
+        "priority": "P1",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B02",
+          "B04",
+          "B09"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D11-R02",
+      "requirement": "增强按权益",
+      "service_candidate": "commerce.entitlement.resolve",
+      "contract_route": "effective typed entitlement read/gate",
+      "authority_candidate": "entitlement_definitions/entitlement_grants",
+      "guard": "advanced feature only; protect free baseline and data rights",
+      "acceptance_case": "expiry blocks new excess only, no data loss",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "commerce.entitlements.get",
+        "ai.proposal.confirm"
+      ],
+      "v2_7_13": {
+        "slice": "commerce",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B05",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D11-R03",
+      "requirement": "AI计量",
+      "service_candidate": "ai.billing.route.resolve",
+      "contract_route": "same quote/reserve/settle pipeline",
+      "authority_candidate": "ai_quotes/meter_versions/wallet_buckets",
+      "guard": "all active AI metered, ordinary auxiliary use free, Owner only measure",
+      "acceptance_case": "replay and confirm not billed twice",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "commerce.entitlements.get",
+        "ai.proposal.confirm"
+      ],
+      "v2_7_13": {
+        "slice": "ai",
+        "priority": "P0",
+        "requires_atomic_candidates": [
+          "AI-D04-R01"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B06",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "PREF-D12-R01",
+      "requirement": "Owner偏好默认/素材/模板/招生规则/数据治理/帮助Studio",
+      "service_candidate": "operations.preference_content.workbench",
+      "contract_route": "registered defaults/assets/templates/catalog release/help",
+      "authority_candidate": "config_definitions/template_versions/asset_collections/catalog_releases",
+      "guard": "version refs, same Studio renderer, protected privacy",
+      "acceptance_case": "default change does not overwrite personal preference",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.config.draft",
+        "content.assets.list",
+        "operations.studio.draft"
+      ],
+      "v2_7_13": {
+        "slice": "owner",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "HOME-D03-R02",
+          "PREF-D08-R03"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "OWN-D08-R05",
+      "requirement": "数据权利",
+      "service_candidate": "operations.data.rights.queue",
+      "contract_route": "purpose-limited data request query and audited domain handling",
+      "authority_candidate": "data_requests/data_request_items/support_access_grants",
+      "guard": "rights free; case/field scope; no arbitrary impersonation",
+      "acceptance_case": "support cannot browse unrelated export or private payload",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.users.list",
+        "operations.support.access",
+        "identity.owner.recovery_assist",
+        "content.appeal.create"
+      ],
+      "v2_7_13": {
+        "slice": "owner",
+        "priority": "P0",
+        "requires_atomic_candidates": [],
+        "requires_open_blockers": [
+          "B01",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "OWN-D09-R01",
+      "requirement": "商业等级钱包AI活动内容复用权威",
+      "service_candidate": "operations.commerce_ai_control.workbench",
+      "contract_route": "single domain authority references in shared workbench",
+      "authority_candidate": "tier_versions/sku_versions/ai_tool_versions/campaign_versions",
+      "guard": "no second price or wallet authority; domain command/approval",
+      "acceptance_case": "duplicate config cannot override actual ledger",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "commerce.owner.tiers.list",
+        "operations.config.draft",
+        "content.publication.review"
+      ],
+      "v2_7_13": {
+        "slice": "owner",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "COM-D01-R04",
+          "COM-D05-R01",
+          "AI-D11-R01"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    },
+    {
+      "id": "OWN-D11-R04",
+      "requirement": "实验",
+      "service_candidate": "operations.experiment.resolve",
+      "contract_route": "stable assignment and aggregated experiment evidence",
+      "authority_candidate": "segments/rollout_assignments/metric_snapshots",
+      "guard": "no unsafe experiments on security/paid floor; sample/denominator/watermark",
+      "acceptance_case": "same assignment stable, missing data not causal proof",
+      "status": "domain-contract-proposed-not-closed",
+      "test_state": "not_run",
+      "existing_operation_candidates": [
+        "operations.analytics.summary"
+      ],
+      "v2_7_13": {
+        "slice": "owner",
+        "priority": "P1",
+        "requires_atomic_candidates": [
+          "HOME-D03-R02"
+        ],
+        "requires_open_blockers": [
+          "B01",
+          "B07"
+        ],
+        "state": "queued-not-closed",
+        "test_state": "not_run"
+      }
+    }
+  ],
+  "topological_order": [
+    "PREF-D10-R02",
+    "COM-D11-R01",
+    "MAT-D01-R03",
+    "REV-D10-R02",
+    "CAT-D03-R01",
+    "PREF-D05-R01",
+    "COM-D01-R04",
+    "AI-D11-R01",
+    "COM-D05-R01",
+    "OWN-D01-R02",
+    "PLAN-D03-R01",
+    "MAT-D03-R04",
+    "AI-D04-R01",
+    "SOC-D01-R03",
+    "AUTH-D07-R01",
+    "CAT-D08-R01",
+    "CAT-D07-R01",
+    "HOME-D08-R03",
+    "STAT-D03-R03",
+    "PREF-D08-R02",
+    "FOCUS-D04-R01",
+    "STAT-D10-R01",
+    "PREF-D11-R02",
+    "PREF-D07-R02",
+    "AUTH-D01-R02",
+    "PREF-D09-R02",
+    "SOC-D08-R03",
+    "STAT-D09-R01",
+    "SOC-D12-R01",
+    "PLAN-D05-R04",
+    "SOC-D06-R02",
+    "COM-D12-R01",
+    "AI-D05-R04",
+    "CAT-D05-R03",
+    "COM-D14-R02",
+    "OWN-D08-R05",
+    "REV-D10-R04",
+    "PREF-D01-R03",
+    "AI-D08-R01",
+    "PREF-D09-R03",
+    "ONB-D07-R01",
+    "PREF-D04-R01",
+    "MAT-D02-R04",
+    "CAT-D04-R01",
+    "CAT-D03-R02",
+    "OWN-D09-R01",
+    "HOME-D03-R02",
+    "PLAN-D03-R05",
+    "PREF-D11-R03",
+    "CLZ-D01-R02",
+    "AUTH-D07-R03",
+    "AUTH-D07-R02",
+    "CAT-D08-R02",
+    "CAT-D07-R03",
+    "STAT-D07-R01",
+    "PREF-D08-R04",
+    "PREF-D08-R03",
+    "STAT-D10-R04",
+    "SOC-D11-R03",
+    "ONB-D07-R02",
+    "ONB-D07-R03",
+    "CAT-D05-R04",
+    "OWN-D11-R04",
+    "COM-D14-R03",
+    "HOME-D07-R01",
+    "ONB-D06-R03",
+    "PLAN-D04-R01",
+    "PREF-D12-R01"
+  ],
+  "status": "proposed-not-frozen",
+  "handoff_preserved": {
+    "F4": 33,
+    "F5": 114,
+    "direct_partial": 340
+  }
+}

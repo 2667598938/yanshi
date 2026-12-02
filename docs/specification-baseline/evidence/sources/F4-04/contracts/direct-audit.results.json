@@ -1,0 +1,283 @@
+{
+  "viewport_checks": [],
+  "direct_scenarios": [
+    {
+      "id": "ONB-D01-R01",
+      "requirement": "游客本地计时",
+      "status": "partial",
+      "observed": "本地倒计时运行，跨页迷你条可见，结束候选未计入真实时长",
+      "remaining": "游客身份和注册迁移未真实隔离；仅本地计时",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D01-R02",
+      "requirement": "游客本地任务",
+      "status": "partial",
+      "observed": "任务勾选与显式导入页面可达",
+      "remaining": "游客任务持久化及真实导入未实现",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D02-R01",
+      "requirement": "引导可跳过",
+      "status": "pass",
+      "observed": "跳过后步进变化",
+      "remaining": "仅本地合成场景，生产验收未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D02-R02",
+      "requirement": "保存断点",
+      "status": "partial",
+      "observed": "同一会话步骤前后切换保留草稿",
+      "remaining": "刷新及断点持久化未验证",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D02-R03",
+      "requirement": "恢复",
+      "status": "partial",
+      "observed": "跨页恢复步骤2",
+      "remaining": "仅同一原型会话的跨页恢复，刷新与账号持久化未实现",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D02-R04",
+      "requirement": "重新配置",
+      "status": "not_run",
+      "observed": "重新配置入口候选存在",
+      "remaining": "尚无历史不变的完整重新配置控件",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "ONB-D03-R04",
+      "requirement": "未知倒计时不伪造",
+      "status": "pass",
+      "observed": "未知目标未伪造日期",
+      "remaining": "仅本地合成场景，生产验收未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D01-R01",
+      "requirement": "桌面六主入口",
+      "status": "pass",
+      "observed": "桌面六个主导航按钮",
+      "remaining": "仅本地合成场景，生产验收未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D01-R02",
+      "requirement": "移动五入口及更多",
+      "status": "pass",
+      "observed": "移动五入口及更多可定位共学",
+      "remaining": "仅本地合成场景，生产验收未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D01-R03",
+      "requirement": "行动优先",
+      "status": "pass",
+      "observed": "今日任务位于统计摘要之前",
+      "remaining": "仅本地合成场景，生产验收未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D02-R01",
+      "requirement": "用户可调整非核心组件",
+      "status": "not_run",
+      "observed": "个性化页面存在；Studio为Owner专用",
+      "remaining": "用户非核心组件独立调整未实现",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D02-R02",
+      "requirement": "主题",
+      "status": "partial",
+      "observed": "双端深色token切换成功",
+      "remaining": "并非用户个人主题持久化；全组件对比度未验收",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D02-R03",
+      "requirement": "快捷入口",
+      "status": "not_run",
+      "observed": "首页个性化快捷入口设计已登记",
+      "remaining": "个性化快捷入口实际保存与跨端同步未实现",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D06-R01",
+      "requirement": "独立AI页",
+      "status": "pass",
+      "observed": "独立AI聊天工作台可达",
+      "remaining": "仅本地合成场景，生产验收未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D06-R02",
+      "requirement": "全局入口",
+      "status": "pass",
+      "observed": "全局AI可导航至独立工作台",
+      "remaining": "仅本地合成场景，生产验收未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D06-R03",
+      "requirement": "业务上下文入口",
+      "status": "partial",
+      "observed": [
+        {
+          "page": "U04a",
+          "has_ai_text": false
+        },
+        {
+          "page": "U10",
+          "has_ai_text": true
+        },
+        {
+          "page": "U18a",
+          "has_ai_text": true
+        }
+      ],
+      "remaining": "业务上下文、授权及任务绑定尚无完整控件",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D07-R02",
+      "requirement": "不遮挡核心学习",
+      "status": "partial",
+      "observed": "合成活动激活后任务及计时控件仍可见",
+      "remaining": "活动Banner尚未实现实际跨端渲染，仅验证核心控件未覆盖",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "HOME-D07-R03",
+      "requirement": "不遮挡计时",
+      "status": "partial",
+      "observed": "本地倒计时运行，跨页迷你条可见，结束候选未计入真实时长",
+      "remaining": "运行期间营销展示完整验收尚未执行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "FOCUS-D02-R01",
+      "requirement": "后台锁屏计时",
+      "status": "partial",
+      "observed": "本地倒计时运行，跨页迷你条可见，结束候选未计入真实时长",
+      "remaining": "真实移动后台及锁屏能力未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "STAT-D03-R02",
+      "requirement": "热力",
+      "status": "partial",
+      "observed": "七日柱图与表格替代可见，非热力图",
+      "remaining": "原型使用柱图，真实热力图及统一水位未实现",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "AI-D01-R02",
+      "requirement": "独立全局业务Owner入口",
+      "status": "partial",
+      "observed": "独立、全局、Owner入口可达，业务入口仅文本审查",
+      "remaining": "共同运行时及业务上下文绑定未实现",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "SOC-D07-R04",
+      "requirement": "避免泛社交",
+      "status": "partial",
+      "observed": "学习动态页面可达；内容定位需产品评审",
+      "remaining": "未进行完整社区内容与反泛社交视觉验收",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "PREF-D02-R03",
+      "requirement": "搜索",
+      "status": "partial",
+      "observed": "全局页面索引可检索设置",
+      "remaining": "设置项级搜索与作用范围尚未实现",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "PREF-D04-R03",
+      "requirement": "主题声音无障碍",
+      "status": "not_run",
+      "observed": "主题切换已单独测试",
+      "remaining": "环境音与无障碍独立设置的真实效果未验收",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "PREF-D06-R01",
+      "requirement": "缓存清除",
+      "status": "not_run",
+      "observed": "数据权利页面已登记",
+      "remaining": "缓存清除和云删除的独立实际操作未实现",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D02-R01",
+      "requirement": "统一15工作区",
+      "status": "pass",
+      "observed": "15个工作区主导航实际渲染",
+      "remaining": "仅本地合成场景，生产验收未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D02-R02",
+      "requirement": "任务异常行动优先",
+      "status": "partial",
+      "observed": "首屏待办与快捷操作区存在",
+      "remaining": "任务优先级排序的完整视觉及真实数据验收仍待做",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D05-R03",
+      "requirement": "暂停手动减少动效",
+      "status": "partial",
+      "observed": "手动切换、收起恢复及浏览器减少动效条件生效",
+      "remaining": "自动轮播未实现，焦点悬停暂停与真实授权素材待验收",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D05-R04",
+      "requirement": "不可永久移除",
+      "status": "pass",
+      "observed": "移除保护槽位按钮禁用，首页组件仍存在",
+      "remaining": "仅本地合成场景，生产验收未运行",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D15-R01",
+      "requirement": "工作流式后台",
+      "status": "partial",
+      "observed": "独立退款和发布工作台可达；跨端X06/X15已另测",
+      "remaining": "真实领域命令回执及全页面操作未验收",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D15-R02",
+      "requirement": "响应式无障碍",
+      "status": "partial",
+      "observed": "移动视口导航及键盘焦点可见，464次尺寸检查另表",
+      "remaining": "200%文本、读屏、软键盘及真实触控未验收",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D15-R03",
+      "requirement": "列表向导画布回执",
+      "status": "partial",
+      "observed": "Studio、商品工作室、发布工作室可切换；X01/X03/X15提供模拟回执",
+      "remaining": "实际所有步骤及列表批量操作未完整验收",
+      "production_acceptance": "not_run"
+    },
+    {
+      "id": "OWN-D15-R04",
+      "requirement": "非CRUD堆积",
+      "status": "partial",
+      "observed": "总览、路由工具及活动向导拥有独立页面布局",
+      "remaining": "非CRUD设计需人工逐页视觉评审；低频页共享通用组件",
+      "production_acceptance": "not_run"
+    }
+  ],
+  "page_errors": []
+}

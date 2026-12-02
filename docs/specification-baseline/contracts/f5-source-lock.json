@@ -1,0 +1,143 @@
+{
+  "remote_commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+  "source_lock": [
+    {
+      "version": "F4-04",
+      "source": "contracts/atomic-page-handoff.source.json",
+      "target": "docs/specification-baseline/contracts/atomic-page-handoff.source.json",
+      "bytes": 321457,
+      "sha256": "d1b0c34465e7f3d3547671a9620387ea9ba8684980a714a40c43a471c5fb2220",
+      "git_blob_sha": "28c6884f082643ce840118bc0b2420024c6f534f",
+      "snapshot": "evidence/sources/F4-04/contracts/atomic-page-handoff.source.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "v2.7.11",
+      "source": "contracts/atomic-trace-v2.7.11.candidate.json",
+      "target": "docs/specification-baseline/contracts/atomic-trace-v2.7.11.candidate.json",
+      "bytes": 552619,
+      "sha256": "76113f09ab2f154e2ca672acd13ce1190e9b29be6fa368eb08e495426aa93176",
+      "git_blob_sha": "6e28453d5376e055a16315dd8d6fcb34512fabfb",
+      "snapshot": "evidence/sources/v2.7.11/contracts/atomic-trace-v2.7.11.candidate.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "F4-04",
+      "source": "contracts/page-registry.source.json",
+      "target": "docs/specification-baseline/contracts/page-registry.source.json",
+      "bytes": 55737,
+      "sha256": "5e88b6ee6aa4a529339d6f2d82c27007b98599a63a2b4f821b50960c12db1ef2",
+      "git_blob_sha": "43f489acd9993c7a4c9f829e366d2cbd371094dd",
+      "snapshot": "evidence/sources/F4-04/contracts/page-registry.source.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "F4-04",
+      "source": "contracts/f4-direct-scenarios.source.json",
+      "target": "docs/specification-baseline/contracts/f4-direct-scenarios.source.json",
+      "bytes": 22806,
+      "sha256": "193f0f4494f5321f0af5634c6079d492d6209b402ce5c22c39e58c8dea27b7b3",
+      "git_blob_sha": "c14197dcb1a634f4da2bdc42b957348bc243f30e",
+      "snapshot": "evidence/sources/F4-04/contracts/f4-direct-scenarios.source.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "F4-04",
+      "source": "contracts/direct-audit.results.json",
+      "target": "docs/specification-baseline/contracts/direct-audit.results.json",
+      "bytes": 9921,
+      "sha256": "d6023a14d827e913435f8f51f13b1d6ddf75f54901445d55d2f7dd72490b222d",
+      "git_blob_sha": "35bfc12b1dc56fdf92c90da08cb3c6ff149e3f4f",
+      "snapshot": "evidence/sources/F4-04/contracts/direct-audit.results.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "F4-04",
+      "source": "contracts/cross-end-validation.results.json",
+      "target": "docs/specification-baseline/contracts/cross-end-validation.results.json",
+      "bytes": 5660,
+      "sha256": "e8b285055466aa0b6fe4ad1ccfc8d4c1f127cccf5bf7c963ee774d988205ee21",
+      "git_blob_sha": "ce57e5bdb0cc2a59e3cf046cb87d2c27e3a59f4a",
+      "snapshot": "evidence/sources/F4-04/contracts/cross-end-validation.results.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "F4-04",
+      "source": "contracts/cross-end-handoff.source.json",
+      "target": "docs/specification-baseline/contracts/cross-end-handoff.source.json",
+      "bytes": 20063,
+      "sha256": "64ff152829a49ec6fc5b278c8bbcf01724e97cdee4b2581901efdff5c695fb35",
+      "git_blob_sha": "cda40cf158a22122c0039c309c026035f053c2af",
+      "snapshot": "evidence/sources/F4-04/contracts/cross-end-handoff.source.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "F4-04",
+      "source": "contracts/summary-validation.results.json",
+      "target": "docs/specification-baseline/contracts/summary-validation.results.json",
+      "bytes": 2147,
+      "sha256": "c9b222d4404f28a89090e04483597ccb46bd4629463a5e05d7930769c7cb5ea9",
+      "git_blob_sha": "5db4a0890de60d7d0eb62d28e80de706417ef0a4",
+      "snapshot": "evidence/sources/F4-04/contracts/summary-validation.results.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "v2.7.13",
+      "source": "contracts/domain-gap-dependency-v2.7.13.candidate.json",
+      "target": "docs/specification-baseline/contracts/domain-gap-dependency-v2.7.13.candidate.json",
+      "bytes": 68281,
+      "sha256": "c86c9bddf0be5aa17ed3c61de430763e64686a00f45c6e70c6ceb5892bc2da51",
+      "git_blob_sha": "8046f381e33125f4de8b8e497e0658365d439a65",
+      "snapshot": "evidence/sources/v2.7.13/contracts/domain-gap-dependency-v2.7.13.candidate.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "v2.7.15",
+      "source": "contracts/stage-gate-reclassification-v2.7.15.candidate.json",
+      "target": "docs/specification-baseline/contracts/stage-gate-reclassification-v2.7.15.candidate.json",
+      "bytes": 8691,
+      "sha256": "c482d1e9b376d7f433de374d974d628bdd8d94d4d15e5f8498fea68c85f3a7d5",
+      "git_blob_sha": "dd86135d4e4729ed14070bba66820ffe93eef047",
+      "snapshot": "evidence/sources/v2.7.15/contracts/stage-gate-reclassification-v2.7.15.candidate.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "v2.7.8",
+      "source": "contracts/openapi-f3-priority-v2.7.8.candidate.json",
+      "target": "docs/specification-baseline/contracts/openapi-f3-priority-v2.7.8.candidate.json",
+      "bytes": 270905,
+      "sha256": "f78bd9043662f7776207a0334cad080d5f0f409c4cf6ee5ac77149838a4db77f",
+      "git_blob_sha": "257f4f3ff639f96ca32341647df904b5b6438496",
+      "snapshot": "evidence/sources/v2.7.8/contracts/openapi-f3-priority-v2.7.8.candidate.json",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "version": "F4-04",
+      "source": "spec/186-f4-04-f5-handoff.md",
+      "target": "docs/specification-baseline/spec/186-f4-04-f5-handoff.md",
+      "bytes": 1986,
+      "sha256": "af1812f2019f389f572a47036149a05de706a087dd80238c103be1c435d09faf",
+      "git_blob_sha": "52cdc66ee66269480309b4d94eba55e1c78610e6",
+      "snapshot": "evidence/sources/F4-04/spec/186-f4-04-f5-handoff.md",
+      "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f"
+    },
+    {
+      "snapshot": "evidence/sources/operation-ids-v2.7.6.source.txt",
+      "sha256": "785e1a24d40aa576cb04c5343b0277d4f86f64f9c2783969f0723b4ff1eb8bc3",
+      "git_blob_sha": "acb2af091725ba0635cc1720c9074dc77a6c91a1",
+      "provenance": "v2.7.6原始评审包；现行七卷操作ID源清单，非七卷原件验证"
+    }
+  ],
+  "remote_push_evidence": {
+    "previous": "f19df568d04da287dcc69a6975970c342a8dfb3d",
+    "commit": "d2b0e3e82aefa3021343df44633313b65f79fe3f",
+    "tree": "8e91f11f4d74c3faa317c74062ec7ef574c76c6d",
+    "added": 236,
+    "modified": 1,
+    "deleted": 0,
+    "unchanged": 726,
+    "original_target_paths": 235,
+    "original_entries": 237,
+    "force": false
+  }
+}
