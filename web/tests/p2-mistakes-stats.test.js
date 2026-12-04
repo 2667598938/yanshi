@@ -156,6 +156,42 @@ describe('P2 统计口径：规则写死、可查', () => {
     expect(wrapper.text()).not.toContain('本周期')
   })
 
+  function renderContentStats() {
+    useClockStore().today = '2026-12-31'
+    useTimerStore().sessions = [
+      { id: 'last', date: '2026-12-31', status: 'done', actualSec: 600, subjectId: 'math' },
+      { id: 'next', date: '2027-01-01', status: 'done', actualSec: 1200, subjectId: 'math' },
+      { id: 'later', date: '2027-01-02', status: 'done', actualSec: 1800, subjectId: 'math' },
+    ]
+    wrapper = mount(StatsView, {
+      global: { plugins: [getActivePinia()], stubs: { Heatmap: true, SubjectIcon: true } },
+    })
+  }
+
+  it('默认今日内容统计跨北京时间零点自动更新日期与时长', async () => {
+    renderContentStats()
+    expect(wrapper.get('.content-pie').attributes('aria-label')).toBe('今日专注10分钟')
+    useClockStore().today = '2027-01-01'
+    await flushPromises()
+    expect(wrapper.get('[aria-label="统计日期"]').element.value).toBe('2027-01-01')
+    expect(wrapper.get('.content-pie').attributes('aria-label')).toBe('今日专注20分钟')
+  })
+
+  it('手选历史日期跨天保持选择，标签不冒称今日；点今天后恢复跟随', async () => {
+    renderContentStats()
+    await wrapper.get('[aria-label="统计日期"]').setValue('2026-12-31')
+    useClockStore().today = '2027-01-01'
+    await flushPromises()
+    expect(wrapper.get('[aria-label="统计日期"]').element.value).toBe('2026-12-31')
+    expect(wrapper.get('.content-pie').attributes('aria-label')).toBe('2026-12-31专注10分钟')
+    await wrapper.get('.date-today').trigger('click')
+    expect(wrapper.get('.content-pie').attributes('aria-label')).toBe('今日专注20分钟')
+    useClockStore().today = '2027-01-02'
+    await flushPromises()
+    expect(wrapper.get('[aria-label="统计日期"]').element.value).toBe('2027-01-02')
+    expect(wrapper.get('.content-pie').attributes('aria-label')).toBe('今日专注30分钟')
+  })
+
   it('没有专注记录时，仍能独立看到任务完成与错题掌握情况', () => {
     const today = useClockStore().today
     useTasksStore().list = [{ id: 'task', dueDate: today, done: 1 }]

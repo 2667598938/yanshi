@@ -44,10 +44,21 @@ const thisMonday = computed(() => weekStartKey(today.value))
 const isEmpty = computed(() => timer.totalMin === 0)
 const contentPeriod = ref('day')
 const contentOpen = ref(typeof window === 'undefined' || window.innerWidth >= 960)
-// 饼图标题随当前周期动态显示：默认周期是“日”。
-const periodLabel = computed(() => ({ day: '今日', week: '本周', month: '本月', year: '今年' }[contentPeriod.value] || '今日'))
-const contentDate = ref(today.value)
-const contentStats = computed(() => contentBreakdown(filterSessions(rows.value, periodBounds(contentPeriod.value, contentDate.value || today.value))))
+// 未手选日期时跟随北京时间换日；查看历史时保留选择，点“今天”恢复跟随。
+const selectedContentDate = ref('')
+const contentDate = computed({
+  get: () => selectedContentDate.value || today.value,
+  set: value => { selectedContentDate.value = value },
+})
+const contentBounds = computed(() => periodBounds(contentPeriod.value, contentDate.value))
+const periodLabel = computed(() => {
+  const current = periodBounds(contentPeriod.value, today.value)
+  const isCurrent = current.start === contentBounds.value.start && current.end === contentBounds.value.end
+  return isCurrent
+    ? { day: '今日', week: '本周', month: '本月', year: '今年' }[contentPeriod.value]
+    : { day: contentDate.value, week: '所选周', month: '所选月', year: '所选年' }[contentPeriod.value]
+})
+const contentStats = computed(() => contentBreakdown(filterSessions(rows.value, contentBounds.value)))
 const contentTotal = computed(() => contentStats.value.reduce((sum, row) => sum + row.sec, 0))
 const totalLabel = computed(() => `${Math.round(contentTotal.value / 60)} 分钟`)
 const pieStyle = computed(() => {
@@ -289,7 +300,7 @@ function exportCsv() {
         <div class="date-field">
           <CalendarDays :size="16" />
           <input v-model="contentDate" aria-label="统计日期" type="date" class="input" />
-          <button type="button" class="date-today" @click="contentDate = today">今天</button>
+          <button type="button" class="date-today" @click="selectedContentDate = ''">今天</button>
         </div>
         <div class="content-chart">
           <div class="content-pie-wrap">
