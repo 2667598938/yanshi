@@ -6,6 +6,7 @@ import Heatmap from '../components/Heatmap.vue'
 import StatePanel from '../components/StatePanel.vue'
 import { planApi } from '../api/plan'
 import { ApiError } from '../api/http'
+import { useFocusStore } from '../stores/focus'
 import { usePlanStore } from '../stores/plan'
 import { useSessionStore } from '../stores/session'
 
@@ -13,10 +14,13 @@ import { useSessionStore } from '../stores/session'
  * 学习计划：考试目标、每日任务、完成证据与进度。
  *
  * 任务由用户显式创建——自动排期规则尚未冻结，页面不会伪造一份"系统生成"的计划。
+ * 完成记录区分两种来源（审计 C5-R7 F05/F11）：计时器证据按精确整数秒写入，
+ * 手工申报按用户填写的分钟数写入；两者都不做"向上取整"之类的夸大换算。
  */
 const router = useRouter()
 const session = useSessionStore()
 const plan = usePlanStore()
+const focus = useFocusStore()
 
 const showGoalForm = ref(false)
 const showTaskForm = ref(false)
@@ -99,37 +103,88 @@ async function submitTask() {
   }
 }
 
-/** Completing records evidence, not a checkbox: the focused minutes actually spent. */
-const spentInput = ref(0)
-/** Live focus seconds from the timer; used as default evidence for the next completion. */
-const focusSeconds = ref(0)
+// ------------------------------------------------------------ completion
 
-function onTimerTick(seconds: number) {
-  focusSeconds.value = seconds
-}
+/** 手工申报的分钟数（用户显式声明，与计时证据分开）。 */
+const spentInput = ref(0)
+/** 完成框来源：'evidence' 使用计时器证据的精确秒数；'manual' 使用手工分钟。 */
+const completeSource = ref<'evidence' | 'manual'>('manual')
+/** 正在随完成框一起提交的证据段 id（避免提交期间被替换的段误消费）。 */
+const consumingSegmentId = ref('')
+
+const pendingEvidence = computed(() => focus.evidence)
+
+const evidenceText = computed(() => {
+  const e = pendingEvidence.value
+  if (!e) return ''
+  const minutes = Math.floor(e.seconds / 60)
+  const seconds = e.seconds % 60
+  return `${minutes} 分 ${seconds} 秒（${e.seconds} 秒）`
+})
 
 function startComplete(taskId: string, plannedMinutes: number) {
   completingId.value = taskId
-  spentInput.value =
-    focusSeconds.value > 0 ? Math.max(1, Math.round(focusSeconds.value / 60)) : plannedMinutes
+  if (pendingEvidence.value) {
+    completeSource.value = 'evidence'
+    consumingSegmentId.value = pendingEvidence.value.segmentId
+  } else {
+    completeSource.value = 'manual'
+    spentInput.value = plannedMinutes
+  }
+}
+
+function useManualInput() {
+  completeSource.value = 'manual'
 }
 
 function cancelComplete() {
   completingId.value = ''
+  consumingSegmentId.value = ''
 }
 
+/**
+ * 只在回执成功后消费证据并关闭输入框（F11）：失败保留草稿与证据，可直接重试；
+ * 证据按 segmentId 恰好消费一次（F04）。
+ */
 async function confirmComplete(taskId: string) {
-  if (!Number.isFinite(spentInput.value) || spentInput.value < 0) {
-    plan.actionError = '请输入 0 或正整数分钟。'
-    return
+  let spentSeconds: number
+  if (completeSource.value === 'evidence' && pendingEvidence.value) {
+    if (pendingEvidence.value.segmentId !== consumingSegmentId.value) {
+      plan.actionError = '计时证据已变化，请重新选择。'
+      return
+    }
+    spentSeconds = pendingEvidence.value.seconds
+  } else {
+    const minutes = spentInput.value
+    if (!Number.isFinite(minutes) || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440) {
+      plan.actionError = '请输入 0–1440 的整数分钟。'
+      return
+    }
+    spentSeconds = minutes * 60
   }
-  await plan.completeTask(taskId, Math.round(spentInput.value * 60))
-  completingId.value = ''
-  focusSeconds.value = 0
+
+  const done = await plan.completeTask(taskId, spentSeconds)
+  if (done) {
+    if (completeSource.value === 'evidence') {
+      focus.consumeEvidence(consumingSegmentId.value)
+    }
+    completingId.value = ''
+    consumingSegmentId.value = ''
+  }
+  // 失败：保留输入框与证据，plan.actionError 已由 store 展示。
 }
 
 function isToday(date: string): boolean {
   return date === (plan.overview?.server_date ?? new Date().toISOString().slice(0, 10))
+}
+
+/** 精确展示：不足 1 分钟显示秒，避免 3 秒被显示成「0 分钟」。 */
+function formatDuration(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  if (minutes === 0) return `${seconds} 秒`
+  if (seconds === 0) return `${minutes} 分钟`
+  return `${minutes} 分 ${seconds} 秒`
 }
 
 onMounted(() => {
@@ -336,26 +391,38 @@ onMounted(() => {
                 <p class="task-title">{{ task.title }}</p>
                 <p class="task-meta">
                   {{ task.subject }} · 计划 {{ task.planned_minutes }} 分钟
-                  <template v-if="task.state === 'DONE'"> · 实际 {{ Math.round(task.spent_seconds / 60) }} 分钟</template>
+                  <template v-if="task.state === 'DONE'"> · 实际 {{ formatDuration(task.spent_seconds) }}</template>
                 </p>
               </div>
               <span class="task-state" :class="task.state === 'DONE' ? 'done' : 'todo'">
                 {{ task.state === 'DONE' ? '已完成' : '待完成' }}
               </span>
               <div v-if="completingId === task.task_id" class="complete-box">
-                <label class="sr-only" :for="`spent-${task.task_id}`">实际专注分钟</label>
-                <input
-                  :id="`spent-${task.task_id}`"
-                  v-model.number="spentInput"
-                  class="input complete-input"
-                  type="number"
-                  min="0"
-                  max="1440"
-                />
-                <span class="muted">分钟</span>
-                <button class="btn btn-primary btn-sm" type="button" @click="confirmComplete(task.task_id)">
-                  保存记录
-                </button>
+                <template v-if="pendingEvidence && completeSource === 'evidence'">
+                  <span class="evidence-chip">
+                    计时证据：{{ evidenceText }}（按秒写入，不取整）
+                  </span>
+                  <button class="btn btn-primary btn-sm" type="button" :disabled="plan.pendingAction === 'completeTask'" @click="confirmComplete(task.task_id)">
+                    使用证据记录
+                  </button>
+                  <button class="btn btn-ghost btn-sm" type="button" @click="useManualInput">改为手填</button>
+                </template>
+                <template v-else>
+                  <label class="sr-only" :for="`spent-${task.task_id}`">实际专注分钟（手工申报）</label>
+                  <input
+                    :id="`spent-${task.task_id}`"
+                    v-model.number="spentInput"
+                    class="input complete-input"
+                    type="number"
+                    min="0"
+                    max="1440"
+                    step="1"
+                  />
+                  <span class="muted">分钟（手工申报）</span>
+                  <button class="btn btn-primary btn-sm" type="button" :disabled="plan.pendingAction === 'completeTask'" @click="confirmComplete(task.task_id)">
+                    保存记录
+                  </button>
+                </template>
                 <button class="btn btn-ghost btn-sm" type="button" @click="cancelComplete">取消</button>
               </div>
               <button
@@ -373,9 +440,9 @@ onMounted(() => {
         <!-- Focus timer (PLAN-05) -->
         <section class="card">
           <h2>专注计时</h2>
-          <FocusTimer @tick="onTimerTick" />
-          <p v-if="focusSeconds > 0" class="note">
-            本次已计时 {{ focusSeconds }} 秒；点任务上的「记录完成」会默认填入这段时长（向上取整到分钟）。
+          <FocusTimer />
+          <p v-if="pendingEvidence" class="note">
+            有一段 {{ evidenceText }} 的计时证据待使用：点任务上的「记录完成」会优先采用这段精确秒数。
           </p>
         </section>
 

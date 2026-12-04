@@ -27,10 +27,13 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * opposite with real rows:
  *
  *   1. build a V9-shaped schema in a scratch database (raw proof_ref column);
- *   2. seed one open proof, one consumption-audit row and one replacement intent;
+ *   2. seed one open proof, one consumption-audit row and one replacement intent
+ *      plus a historical REPLACEMENT_REQUIRED receipt holding the RAW ref and a
+ *      SESSION_CREATED receipt holding a session id (C5-R7-09 / F09);
  *   3. migrate to the current head;
  *   4. assert the same rows are still there, keyed by the digest AuthService
- *      computes, and that no raw credential column survives.
+ *      computes, and that no raw credential column survives — including in the
+ *      receipt table, whose historical rows V14 converts in place.
  *
  * The scratch database needs a CREATE privilege on the studyweave_migtest*
  * namespace. Where that privilege is absent the test is skipped rather than
@@ -71,6 +74,7 @@ class A1MigrationRehearsalTest {
             String rawProof = "p1_" + UUID.randomUUID().toString().replace("-", "");
             String rawConsumed = "p1_" + UUID.randomUUID().toString().replace("-", "");
             String rawReplacement = Ulid.next();
+            String sessionRef = Ulid.next();
             LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
             try (Connection c = DriverManager.getConnection(url, user, password);
@@ -94,6 +98,21 @@ class A1MigrationRehearsalTest {
                         + " user_id, identity_id, keep_signed_in, state, expires_at, created_at)"
                         + " VALUES ('migtest', '" + rawReplacement + "', 1, 1, 0, 'OPEN', '"
                         + now.plusMinutes(10) + "', '" + now + "')");
+                // C5-R7-09 (F09): the pre-V12 login flow stored the RAW replacement
+                // ref in the receipt. V12 widened the column but left these rows;
+                // V14 must convert them in place.
+                s.execute("INSERT INTO a1_auth_receipts (environment, request_key, request_id,"
+                        + " command, state, result_ref, result_code, original_http_status, created_at)"
+                        + " VALUES ('migtest', 'login-replay-key-000001', '" + Ulid.next()
+                        + "', 'login', 'REPLACEMENT_REQUIRED', '" + rawReplacement
+                        + "', 'REPLACEMENT_REQUIRED', 200, '" + now + "')");
+                // A session receipt also holds a 26-char value: V14 must NOT touch
+                // its semantics (the session id is not a redeemable credential).
+                s.execute("INSERT INTO a1_auth_receipts (environment, request_key, request_id,"
+                        + " command, state, result_ref, result_code, original_http_status, created_at)"
+                        + " VALUES ('migtest', 'login-session-key-00001', '" + Ulid.next()
+                        + "', 'login', 'SESSION_CREATED', '" + sessionRef
+                        + "', 'SESSION_CREATED', 200, '" + now + "')");
             }
 
             // Upgrade from the V9 shape to the current head (V10, V11, V12, ...).
@@ -137,9 +156,30 @@ class A1MigrationRehearsalTest {
                         + " AND column_name='result_ref'"))
                         .as("the receipt column is wide enough for a digest").isEqualTo(64);
 
+                // C5-R7-09 (F09): the historical REPLACEMENT_REQUIRED receipt must
+                // now hold the digest — the same value the intent table carries —
+                // and no 26-char raw credential may survive anywhere in it.
+                assertThat(count(s, "SELECT COUNT(*) FROM a1_auth_receipts"
+                        + " WHERE environment='migtest' AND command='login'"
+                        + " AND state='REPLACEMENT_REQUIRED'"
+                        + " AND result_ref='" + sha256Hex("replacement:" + rawReplacement) + "'"))
+                        .as("the historical replacement receipt is converted to the digest")
+                        .isEqualTo(1);
+                assertThat(count(s, "SELECT COUNT(*) FROM a1_auth_receipts"
+                        + " WHERE environment='migtest' AND command='login'"
+                        + " AND state='REPLACEMENT_REQUIRED' AND CHAR_LENGTH(result_ref) <> 64"))
+                        .as("no raw replacement credential survives in the receipts").isZero();
+                assertThat(count(s, "SELECT COUNT(*) FROM a1_auth_receipts"
+                        + " WHERE environment='migtest' AND command='login'"
+                        + " AND state='SESSION_CREATED' AND result_ref='" + sessionRef + "'"))
+                        .as("V14 does not change other receipt semantics").isEqualTo(1);
+                assertThat(count(s, "SELECT COUNT(*) FROM a1_auth_receipts"
+                        + " WHERE environment='migtest' AND result_ref='" + rawReplacement + "'"))
+                        .as("the raw ref is gone from every table").isZero();
+
                 assertThat(count(s, "SELECT COUNT(*) FROM flyway_schema_history"
-                        + " WHERE success=1 AND version IN ('10','11','12')"))
-                        .as("the upgrade is recorded, not silently skipped").isEqualTo(3);
+                        + " WHERE success=1 AND version IN ('10','11','12','13','14')"))
+                        .as("the upgrade is recorded, not silently skipped").isEqualTo(5);
             }
         } finally {
             try (Connection admin = DriverManager.getConnection(baseUrl, user, password);

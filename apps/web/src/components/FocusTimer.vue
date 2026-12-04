@@ -1,145 +1,162 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed } from 'vue'
+import {
+  CUSTOM_MINUTES_MAX,
+  CUSTOM_MINUTES_MIN,
+  useFocusStore,
+  type FocusMode,
+} from '../stores/focus'
 
 /**
- * 专注计时器：番茄钟（25 分钟 + 5 分钟休息）、自定义倒计时、正计时。
- *
- * 只做计时与提醒，不自动写入任何学习记录——把这段专注归到哪个任务，由用户在
- * 「记录完成」里确认，避免计时器替用户编造学习证据。
+ * 专注计时器视图（PLAN-05）：番茄钟（25 分钟专注 + 5 分钟休息）、自定义倒计时、
+ * 正计时。全部状态在 focus store（时间戳基准、跨路由、刷新可恢复），
+ * 组件只做展示与操作入口——不在组件里累计秒数，也就没有父子状态不同步的旧缺陷。
  */
-type Mode = 'pomodoro' | 'countdown' | 'stopwatch'
-
 const props = defineProps<{ disabled?: boolean }>()
-const emit = defineEmits<{ finished: [seconds: number]; tick: [seconds: number] }>()
+const focus = useFocusStore()
 
-const FOCUS_SECONDS = 25 * 60
-const BREAK_SECONDS = 5 * 60
-
-const mode = ref<Mode>('pomodoro')
-const running = ref(false)
-const elapsed = ref(0) // seconds counted up (stopwatch) or consumed (pomodoro/countdown)
-const target = ref(FOCUS_SECONDS)
-const customMinutes = ref(45)
-const onBreak = ref(false)
-const finishedSeconds = ref(0)
-let ticker: number | undefined
-
-const remaining = computed(() => {
-  if (mode.value === 'stopwatch') return elapsed.value
-  return Math.max(0, target.value - elapsed.value)
-})
+const modes: { key: FocusMode; text: string }[] = [
+  { key: 'pomodoro', text: '番茄钟' },
+  { key: 'countdown', text: '倒计时' },
+  { key: 'stopwatch', text: '正计时' },
+]
 
 const display = computed(() => {
-  const total = mode.value === 'stopwatch' ? elapsed.value : remaining.value
+  const total =
+    focus.mode === 'stopwatch' ? focus.displaySeconds : focus.remainingSeconds
   const minutes = Math.floor(total / 60)
   const seconds = total % 60
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 })
 
-const progress = computed(() => {
-  if (mode.value === 'stopwatch' || target.value === 0) return 0
-  return Math.min(100, Math.round((elapsed.value / target.value) * 100))
-})
+const hasSegment = computed(() => focus.segmentId !== '' && (focus.running || focus.displaySeconds > 0))
 
-const label = computed(() => {
-  if (mode.value === 'pomodoro') return onBreak.value ? '休息' : '专注'
-  return mode.value === 'countdown' ? '倒计时' : '正计时'
-})
-
-function start() {
-  if (running.value) return
-  if (mode.value === 'countdown') target.value = Math.max(1, customMinutes.value) * 60
-  if (mode.value === 'pomodoro' && elapsed.value === 0) target.value = onBreak.value ? BREAK_SECONDS : FOCUS_SECONDS
-  running.value = true
-  ticker = window.setInterval(() => {
-    elapsed.value += 1
-    emit('tick', elapsed.value)
-    if (mode.value !== 'stopwatch' && elapsed.value >= target.value) {
-      stop(true)
-    }
-  }, 1000)
+function onStart() {
+  focus.start()
 }
 
-function stop(finished = false) {
-  running.value = false
-  window.clearInterval(ticker)
-  ticker = undefined
-  emit('tick', elapsed.value)
-  if (finished) {
-    finishedSeconds.value = elapsed.value
-    emit('finished', elapsed.value)
+/** 手动结束当前段：专注/倒计时/正计时生成精确到秒的证据；休息段直接结束。 */
+function onEndSegment() {
+  focus.endSegment()
+}
+
+function onCustomInput(event: Event) {
+  const raw = (event.target as HTMLInputElement).value
+  if (raw.trim() === '') {
+    focus.setCustomMinutes(NaN)
+    return
   }
+  focus.setCustomMinutes(Number(raw))
 }
 
-function reset() {
-  stop()
-  elapsed.value = 0
-  onBreak.value = false
-  finishedSeconds.value = 0
-  if (mode.value === 'pomodoro') target.value = FOCUS_SECONDS
-}
-
-function switchMode(next: Mode) {
-  stop()
-  mode.value = next
-  elapsed.value = 0
-  onBreak.value = false
-  if (next === 'pomodoro') target.value = FOCUS_SECONDS
-  if (next === 'countdown') target.value = Math.max(1, customMinutes.value) * 60
-}
-
-watch(customMinutes, (value) => {
-  if (mode.value === 'countdown' && !running.value) target.value = Math.max(1, value) * 60
+const evidenceText = computed(() => {
+  const e = focus.evidence
+  if (!e) return ''
+  const minutes = Math.floor(e.seconds / 60)
+  const seconds = e.seconds % 60
+  const head = e.mode === 'pomodoro' ? '本段专注' : e.mode === 'countdown' ? '本段倒计时' : '本段正计时'
+  return `${head} ${minutes} 分 ${seconds} 秒（${e.seconds} 秒）`
 })
-
-onBeforeUnmount(() => window.clearInterval(ticker))
 </script>
 
 <template>
   <div class="timer">
     <div class="timer-modes" role="tablist" aria-label="计时模式">
       <button
-        v-for="item in (['pomodoro', 'countdown', 'stopwatch'] as Mode[])"
-        :key="item"
+        v-for="item in modes"
+        :key="item.key"
         class="timer-mode"
-        :class="{ active: mode === item }"
+        :class="{ active: focus.mode === item.key }"
         type="button"
         role="tab"
-        :aria-selected="mode === item"
-        :disabled="props.disabled"
-        @click="switchMode(item)"
+        :aria-selected="focus.mode === item.key"
+        :disabled="props.disabled || focus.running"
+        @click="focus.switchMode(item.key)"
       >
-        {{ item === 'pomodoro' ? '番茄钟' : item === 'countdown' ? '倒计时' : '正计时' }}
+        {{ item.text }}
       </button>
     </div>
 
-    <p class="timer-label">{{ label }}{{ mode === 'pomodoro' ? '（25 分钟 + 5 分钟休息）' : '' }}</p>
+    <p class="timer-label">
+      {{ focus.label
+      }}{{
+        focus.mode === 'pomodoro'
+          ? focus.pomodoroPhase === 'focus'
+            ? '（25 分钟，结束后自动进入 5 分钟休息）'
+            : '（5 分钟，结束后回到专注）'
+          : ''
+      }}
+      <template v-if="focus.mode === 'pomodoro' && focus.cycles > 0"> · 已完成 {{ focus.cycles }} 轮</template>
+    </p>
     <p class="timer-display" role="timer" aria-live="off">{{ display }}</p>
 
     <div class="timer-track" aria-hidden="true">
-      <span class="timer-fill" :style="{ width: progress + '%' }"></span>
+      <span class="timer-fill" :style="{ width: focus.progress + '%' }"></span>
     </div>
 
-    <label v-if="mode === 'countdown'" class="timer-custom">
-      <span class="field-label">倒计时长（分钟）</span>
-      <input v-model.number="customMinutes" class="input" type="number" min="1" max="180" :disabled="running" />
+    <label v-if="focus.mode === 'countdown'" class="timer-custom">
+      <span class="field-label">倒计时长（分钟，{{ CUSTOM_MINUTES_MIN }}–{{ CUSTOM_MINUTES_MAX }} 整数）</span>
+      <input
+        class="input"
+        type="number"
+        :min="CUSTOM_MINUTES_MIN"
+        :max="CUSTOM_MINUTES_MAX"
+        step="1"
+        :value="focus.customMinutes"
+        :disabled="focus.running"
+        :aria-invalid="focus.customMinutesError ? 'true' : 'false'"
+        @input="onCustomInput"
+      />
+      <span v-if="focus.customMinutesError" class="timer-error" role="alert">{{ focus.customMinutesError }}</span>
     </label>
 
     <div class="timer-actions">
-      <button v-if="!running" class="btn btn-primary" type="button" :disabled="props.disabled" @click="start">
-        开始
+      <button
+        v-if="!focus.running"
+        class="btn btn-primary"
+        type="button"
+        :disabled="props.disabled || (focus.mode === 'countdown' && !!focus.customMinutesError)"
+        @click="onStart"
+      >
+        {{ focus.displaySeconds > 0 ? '继续' : '开始' }}
       </button>
-      <button v-else class="btn btn-ghost" type="button" @click="stop()">暂停</button>
-      <button class="btn btn-ghost" type="button" :disabled="props.disabled || (elapsed === 0 && !running)" @click="reset">
+      <button v-else class="btn btn-ghost" type="button" @click="focus.pause()">暂停</button>
+      <button
+        v-if="hasSegment"
+        class="btn btn-ghost"
+        type="button"
+        :disabled="props.disabled"
+        @click="onEndSegment"
+      >
+        结束本段
+      </button>
+      <button
+        v-if="focus.mode === 'pomodoro' && focus.pomodoroPhase === 'break'"
+        class="btn btn-ghost"
+        type="button"
+        :disabled="props.disabled"
+        @click="focus.skipBreak()"
+      >
+        跳过休息
+      </button>
+      <button
+        class="btn btn-ghost"
+        type="button"
+        :disabled="props.disabled || (!focus.running && focus.displaySeconds === 0)"
+        @click="focus.reset()"
+      >
         重置
       </button>
     </div>
 
-    <p v-if="finishedSeconds > 0" class="timer-finished">
-      本段{{ label }}结束：{{ Math.round(finishedSeconds / 60) }} 分钟。可在任务上点「记录完成」写入这段专注。
+    <p v-if="focus.evidence" class="timer-finished">
+      {{ evidenceText }}，尚未记录到任务。完成任务时可一键使用这段精确秒数；
+      <button class="link-like" type="button" @click="focus.discardEvidence()">丢弃</button>。
+      开始并结束新一段会替换这条证据。
     </p>
     <p v-else class="timer-note">
-      计时器不会自动写入学习记录；完成时请把它归到具体任务，作为真实专注证据。
+      计时器不会自动写入学习记录；计时按真实经过时间累计（后台、休眠、刷新都不少计），
+      完成一段后请在任务上使用这段精确秒数，或手动申报分钟数。
     </p>
   </div>
 </template>
