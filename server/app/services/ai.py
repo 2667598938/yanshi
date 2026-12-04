@@ -662,11 +662,25 @@ class ModelCatalog(list):
         self.details = []
 
 
+def _catalog_rows(data) -> list:
+    """兼容 OpenAI、New API 和部分中转站的模型目录响应结构。"""
+    if isinstance(data, list):
+        return data
+    if not isinstance(data, dict):
+        return []
+    for key in ("data", "models", "items"):
+        rows = data.get(key)
+        if isinstance(rows, list):
+            return rows
+    return []
+
+
 async def fetch_models(base_url: str, api_key: str, provider: str | None = None) -> list:
     """用用户 Key 实时拉取模型列表；失败由调用方降级为手填。
 
     Claude 走 Anthropic 原生 GET /v1/models（x-api-key + anthropic-version），
-    其余服务商走 OpenAI 兼容 GET /models。
+    其余服务商走 OpenAI 兼容 GET /models。目录不截断前 200 条，最多保留 5000 个
+    去重后的模型，兼容 data/models/顶层数组三种返回结构。
     """
     is_anthropic = PROVIDERS.get(provider or "", {}).get("protocol") == "anthropic"
     url = base_url.rstrip("/") + ("/v1/models" if is_anthropic else "/models")
@@ -691,11 +705,13 @@ async def fetch_models(base_url: str, api_key: str, provider: str | None = None)
             }.get(status, "AI_UPSTREAM_ERROR")
             return failed_catalog(code, resp.headers.get("Retry-After"))
         data = resp.json()
-        rows = data.get("data") if isinstance(data, dict) else None
-        if not isinstance(rows, list):
+        rows = _catalog_rows(data)
+        if not rows:
             return failed_catalog("AI_MODELS_EMPTY")
         models = ModelCatalog()
-        for row in rows[:1000]:
+        for row in rows:
+            if len(models) >= 5000:
+                break
             mid = row.get("id") if isinstance(row, dict) else None
             if isinstance(mid, str) and 0 < len(mid) <= 120 and mid not in models:
                 models.append(mid)
@@ -723,8 +739,6 @@ async def fetch_models(base_url: str, api_key: str, provider: str | None = None)
                         "supports_images": vision if isinstance(vision, bool) else None,
                     }
                 )
-                if len(models) >= 200:
-                    break
         return models if models else failed_catalog("AI_MODELS_EMPTY")
     except httpx.TimeoutException:
         return failed_catalog("AI_UPSTREAM_TIMEOUT")
