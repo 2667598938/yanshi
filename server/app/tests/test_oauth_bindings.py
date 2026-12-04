@@ -246,3 +246,48 @@ def test_binding_validation_never_returns_password_inputs(client,binding_account
     response = start(client,auth,password)
     assert response.status_code == 400
     assert 'DoNotEcho2028' not in response.text and '敏' not in response.text
+
+
+@pytest.mark.parametrize('failure,reason',[('cancelled','cancelled'),('provider','unavailable'),('conflict','conflict'),('session','session_changed'),('disabled','unavailable')])
+def test_browser_binding_failures_return_to_fixed_account_page(client,binding_accounts,monkeypatch,failure,reason):
+    from app.errors import ApiError
+    (a,b),auth = binding_accounts
+    state = start(client,auth).json()['data']['state']
+    cookie = client.cookies.get(REFRESH_COOKIE)
+    if failure == 'conflict':
+        with client.app.state.session_factory() as db:
+            db.add(UserAuth(user_id=b,provider='github',provider_uid='501'));db.commit()
+    elif failure == 'session':
+        login(client,'binding-b@test.com','Binding2028')
+        cookie = client.cookies.get(REFRESH_COOKIE)
+    elif failure == 'disabled':
+        client.app.state.settings.auth_channels = 'email'
+    async def broken_profile(*_):
+        raise ApiError(502,50201,'private-provider-message','secret-provider-detail')
+    if failure == 'provider': monkeypatch.setattr(oauth,'_github_profile',broken_profile)
+    params = {'state':state,'code':'synthetic-binding-code','return_to':'https://untrusted.example.invalid'}
+    if failure == 'cancelled':
+        params.pop('code');params['error']='access_denied'
+    response = client.get('/api/v1/auth/oauth/github/callback',params=params,follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers['location'] == client.app.state.settings.public_origin.rstrip('/')+'/me/account?binding_error='+reason
+    assert 'secret' not in response.text and 'private-provider' not in response.headers['location']
+    assert client.cookies.get(REFRESH_COOKIE) == cookie
+    assert client.cookies.get('yanshi_oauth_state') is None
+    assert 'yanshi_refresh' not in response.headers.get('set-cookie','')
+    with client.app.state.session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(UserAuth).where(UserAuth.user_id==a)) == 0
+        assert db.get(LearningRecord,(a,'binding-a-private')) is not None
+        assert db.get(LearningRecord,(b,'binding-b-private')) is not None
+    assert finish(client,state).status_code in (400,403)
+
+
+def test_json_binding_provider_failure_preserves_error_status(client,binding_accounts,monkeypatch):
+    from app.errors import ApiError
+    _,auth = binding_accounts
+    state = start(client,auth).json()['data']['state']
+    async def broken(*_): raise ApiError(502,50201,'GitHub 暂时不可用')
+    monkeypatch.setattr(oauth,'_github_profile',broken)
+    response = finish(client,state)
+    assert response.status_code == 502
+    assert 'location' not in response.headers

@@ -4,16 +4,16 @@ import { reactive } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import LoginBindings from '../src/components/LoginBindings.vue'
 import { authApi } from '../src/api'
-const state = vi.hoisted(() => ({ auth: null, replace: vi.fn(), epoch: 0 }))
+const state = vi.hoisted(() => ({ auth: null, replace: vi.fn(), epoch: 0, query: {} }))
 vi.mock('../src/api', () => ({ authApi: { bindings: vi.fn(), bindGitHub: vi.fn(), revokeBinding: vi.fn() } }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => state.auth }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ replace: state.replace }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ replace: state.replace }), useRoute: () => ({ query: state.query }) }))
 vi.mock('../src/db', () => ({ localAccountScope: () => { const epoch = state.epoch; return { assertCurrent() { if (epoch !== state.epoch) throw new Error('账号已切换') } } } }))
 const snapshot = (items = []) => ({ items, can_bind_github: true })
 const github = { id: 4, provider: 'github', label: 'GitHub', nickname: 'my GitHub', available: true }
 let wrapper
 beforeEach(() => {
-  vi.clearAllMocks(); state.epoch = 0
+  vi.clearAllMocks(); state.epoch = 0; state.query = {}
   state.auth = reactive({ user: { id: 1 }, isAdmin: false, finishSessionRevocation: vi.fn(async () => { state.auth.user = null; state.epoch += 1; return true }) })
   authApi.bindings.mockResolvedValue(snapshot())
 })
@@ -84,4 +84,20 @@ it('同账号本地库已更换时拒绝迟到响应，但解除忙碌状态供�
   expect(state.auth.finishSessionRevocation).not.toHaveBeenCalled()
   expect(wrapper.get('[role=alert]').text()).toContain('账号已切换')
   expect(wrapper.get('input').attributes('disabled')).toBeUndefined()
+})
+
+it.each(['cancelled', 'session_changed', 'conflict', 'unavailable', 'failed'])('回调 %s 只显示安全提示，并继续读取本人真实绑定列表', async (reason) => {
+  state.query = { binding_error: reason, binding: 'github', code: 'do-not-display' }
+  await show()
+  expect(wrapper.get('[role=status]').text()).toMatch(/绑定|GitHub/)
+  expect(wrapper.text()).toContain('尚未绑定第三方')
+  expect(wrapper.text()).not.toContain('do-not-display')
+  expect(wrapper.text()).not.toContain('绑定成功')
+  expect(authApi.bindings).toHaveBeenCalledTimes(1)
+})
+it('未知回调提示不能将查询字符串注入页面', async () => {
+  state.query = { binding_error: '<script>private-provider-detail</script>' }
+  await show()
+  expect(wrapper.text()).not.toContain('private-provider-detail')
+  expect(wrapper.find('script').exists()).toBe(false)
 })

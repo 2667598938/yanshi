@@ -280,6 +280,38 @@ def revoke_binding(body: OAuthBindingInput, request: Request, response: Response
     return ok({'unbound': True, 'reauthenticate': True})
 
 
+async def _binding_callback(request, response, db, provider, expected, code):
+    """Browser failures return to a fixed local page without provider details."""
+    reason = 'failed'
+    try:
+        _require_channel(request, provider)
+        _check_binding_context(request, db, provider, expected['binding'])
+        db.rollback()
+        if request.query_params.get('error') == 'access_denied':
+            reason = 'cancelled'
+            raise ApiError(400, 40001, '已取消绑定')
+        if not code:
+            raise ApiError(400, 40001, '缺少授权码')
+        uid, nickname, avatar, _ = await _github_profile(
+            request.app.state.settings, code, _callback_url(request, provider),
+            expected.get('pkce_verifier', ''))
+        return _complete_binding(request, response, db, provider, uid, nickname, avatar, expected['binding'])
+    except ApiError as error:
+        db.rollback()
+        if request.query_params.get('format') == 'json':
+            raise
+        if error.status == 401:
+            reason = 'session_changed'
+        elif error.status == 409:
+            reason = 'conflict'
+        elif error.status in (403, 502, 503):
+            reason = 'unavailable'
+        origin = request.app.state.settings.public_origin.rstrip('/')
+        redirect = RedirectResponse(origin + '/me/account?binding_error=' + reason, status_code=303)
+        redirect.delete_cookie('yanshi_oauth_state', path='/api/v1/auth/oauth')
+        return redirect
+
+
 @router.get("/oauth/{provider}/callback")
 async def callback(
     request: Request,
@@ -289,11 +321,16 @@ async def callback(
     state: str = "",
     db=Depends(get_db),
 ):
-    _require_channel(request, provider)
     if provider == "phone":
+        _require_channel(request, provider)
         raise ApiError(400, 40001, "手机号登录请使用短信接口")
-    if not code:
-        raise ApiError(400, 40001, "缺少授权码")
+
+    # Preserve closed-channel errors for unsolicited callbacks. A valid stored
+    # binding intent may instead return its browser to the fixed account page.
+    if provider not in request.app.state.settings.enabled_auth_channels and (
+        not state or not secrets.compare_digest(request.cookies.get('yanshi_oauth_state', ''), state)
+    ):
+        _require_channel(request, provider)
 
     store = request.app.state.transient
     if not state or not secrets.compare_digest(
@@ -305,14 +342,16 @@ async def callback(
         expected = json.loads(raw_state or "{}")
     except ValueError:
         expected = {}
-    if expected.get("provider") != provider:
+    if not isinstance(expected, dict) or expected.get("provider") != provider:
         raise ApiError(400, 40001, "授权状态校验失败，请重新发起登录")
 
     settings = request.app.state.settings
     binding = expected.get('binding')
     if binding is not None:
-        _check_binding_context(request, db, provider, binding)
-        db.rollback()  # Release the account snapshot before awaiting the provider.
+        return await _binding_callback(request, response, db, provider, expected, code)
+    _require_channel(request, provider)
+    if not code:
+        raise ApiError(400, 40001, "缺少授权码")
     verified_email = None
     if provider == "github":
         uid, nickname, avatar, verified_email = await _github_profile(settings, code, _callback_url(request,provider), expected.get("pkce_verifier", ""))
@@ -323,8 +362,6 @@ async def callback(
             settings, code, _callback_url(request, provider)
         )
 
-    if binding is not None:
-        return _complete_binding(request, response, db, provider, uid, nickname, avatar, binding)
     user, _ = _get_or_create_user(
         db,
         request,

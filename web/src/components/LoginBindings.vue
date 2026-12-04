@@ -1,12 +1,22 @@
 <script setup>
-import { ref, watch, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { authApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { localAccountScope } from '../db'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
+const notices = {
+  cancelled: '已取消本次绑定，可继续使用原登录方式。需要绑定时请重新验证密码。',
+  session_changed: '授权期间登录会话已变化，本次未完成绑定。请核对当前账号后重新验证密码。',
+  conflict: '此 GitHub 身份无法绑定到当前账号。请继续使用原登录方式，或使用另一个 GitHub 身份。',
+  unavailable: 'GitHub 绑定暂时不可用，可继续使用原登录方式，稍后重试。',
+  failed: '本次绑定未完成。请刷新登录方式确认当前状态，再重新验证密码发起绑定。',
+}
+const bindingNotice = computed(() => typeof route.query?.binding_error === 'string'
+  && Object.hasOwn(notices, route.query.binding_error) ? notices[route.query.binding_error] : '')
 const data = ref(null)
 const loading = ref(false)
 const busy = ref(false)
@@ -75,6 +85,7 @@ onBeforeUnmount(() => { alive = false; generation += 1; password.value = '' })
   <section class="card login-bindings" aria-labelledby="login-bindings-title">
     <div class="bindings-heading"><h2 id="login-bindings-title">登录方式</h2><button type="button" class="btn btn-outline btn-sm" :disabled="loading || busy" @click="load">刷新登录方式</button></div>
     <p>绑定后使用同一个研时账号，学习记录保持不变。第三方邮箱相同也不会自动合并账号。</p>
+    <p v-if="bindingNotice" role="status">{{ bindingNotice }}</p>
     <p v-if="loading" role="status">正在读取登录方式…</p>
     <template v-if="data">
       <p v-if="!data.items.length">尚未绑定第三方登录方式。</p>
