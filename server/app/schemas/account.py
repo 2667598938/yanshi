@@ -1,7 +1,7 @@
 import re
 from datetime import datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 EMAIL_RE = re.compile(r"^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$")
 PHONE_RE = re.compile(r"^1[3-9]\d{9}$")
@@ -68,6 +68,10 @@ class LoginInput(Strict):
     password: str = Field(min_length=1, max_length=72)
 
     _email = field_validator("email")(email_value)
+
+
+class OAuthBindingInput(Strict):
+    password: SecretStr = Field(min_length=1, max_length=72)
 
 
 class TokenInput(Strict):

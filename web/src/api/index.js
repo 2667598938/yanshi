@@ -16,6 +16,9 @@ export const publicApi = {
 
 // ------------------------------------------------------------ 认证 / 账号
 export const authApi = {
+  bindings: () => http.get('/auth/bindings'),
+  bindGitHub: (password) => http.post('/auth/bindings/github/authorize', { password }),
+  revokeBinding: (id, password) => http.post(`/auth/bindings/${id}/revoke`, { password }),
   bindPhoneCode: (phone) => http.post('/users/me/phone/send-code', { phone }),
   bindPhone: (phone, code) => http.put('/users/me/phone', { phone, code }),
   sendCode: (email, scene = 'register') =>

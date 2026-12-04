@@ -11,16 +11,19 @@ import hashlib
 from urllib.parse import quote
 
 import httpx
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from sqlalchemy.exc import IntegrityError
 
-from ..deps import audit, clock, get_db
+from ..deps import audit, clock, get_current_user, get_db
+from ..database import begin_development_transaction
 from ..errors import ApiError, ok
-from ..models import LoginLog, User, UserAuth
-from ..schemas.account import OAuthTicketInput, PhoneCodeInput, PhoneVerifyInput
-from ..services.security import hash_password, issue_session
+from ..models import LoginLog, RefreshToken, User, UserAuth
+from ..schemas.account import OAuthBindingInput, OAuthTicketInput, PhoneCodeInput, PhoneVerifyInput
+from ..services.security import clear_refresh_cookie, hash_password, issue_session
+from ..services.auth_binding import binding_actor, verify_retained_password
+from ..serializers import iso
 from ..services.transient import digest
 from .public import config_get
 
@@ -131,13 +134,20 @@ def _finish_login(db, request, user, provider, response):
 def authorize(
     provider: str, request: Request, response: Response, accepted_terms: bool = False
 ):
+    return _start_authorization(provider, request, response, accepted_terms)
+
+
+def _start_authorization(provider, request, response, accepted_terms=False, *, binding=None):
     _require_channel(request, provider)
     settings = request.app.state.settings
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
+    context = {"provider": provider, "accepted_terms": accepted_terms, "pkce_verifier": verifier}
+    if binding is not None:
+        context['binding'] = binding
     request.app.state.transient.set(
         "oauth-state:" + digest(state),
-        json.dumps({"provider": provider, "accepted_terms": accepted_terms, "pkce_verifier": verifier}),
+        json.dumps(context),
         600,
     )
     redirect_uri = _callback_url(request, provider)
@@ -177,6 +187,99 @@ def authorize(
     return ok({"url": url, "state": state})
 
 
+@router.get('/bindings')
+def list_bindings(request: Request, user=Depends(get_current_user), db=Depends(get_db)):
+    rows = db.scalars(select(UserAuth).where(UserAuth.user_id == user.id).order_by(UserAuth.id)).all()
+    enabled = request.app.state.settings.enabled_auth_channels
+    return ok({'items': [{'id': row.id, 'provider': row.provider,
+                         'label': PROVIDERS.get(row.provider, '已绑定登录方式'),
+                         'nickname': row.nickname or '', 'linked_at': iso(row.created_at),
+                         'available': row.provider in enabled} for row in rows],
+               'can_bind_github': user.role != 'admin' and 'github' in enabled,
+               'requires_password_verification': True})
+
+
+@router.post('/bindings/github/authorize')
+def authorize_github_binding(body: OAuthBindingInput, request: Request, response: Response,
+                             user=Depends(get_current_user), db=Depends(get_db)):
+    _require_channel(request, 'github')
+    request.app.state.transient.limit(f'oauth-binding:{user.id}', 5, 300)
+    begin_development_transaction(db)
+    actor, claims = binding_actor(request, db, require_access=True)
+    verify_retained_password(actor, body.password)
+    context = {'user_id': actor.id, 'sid': claims['sid'], 'ver': claims['ver'],
+               'client_id': request.app.state.settings.github_client_id,
+               'redirect_uri': _callback_url(request, 'github')}
+    # Do not hold the account lock while the independent transient-state store writes.
+    db.rollback()
+    result = _start_authorization('github', request, response, binding=context)
+    audit(db, request, 'auth.oauth_bind_started', user_id=context['user_id'], detail='github')
+    db.commit()
+    return result
+
+
+def _check_binding_context(request, db, provider, context):
+    if (provider != 'github' or not isinstance(context, dict)
+            or context.get('client_id') != request.app.state.settings.github_client_id
+            or context.get('redirect_uri') != _callback_url(request, provider)):
+        raise ApiError(400, 40001, '绑定配置已变化，请重新发起')
+    return binding_actor(request, db, context)[0]
+
+
+def _complete_binding(request, response, db, provider, uid, nickname, avatar, context):
+    begin_development_transaction(db)
+    user = _check_binding_context(request, db, provider, context)
+    if not isinstance(uid, str) or not uid or len(uid) > 128:
+        raise ApiError(502, 50201, '第三方身份校验失败')
+    row = db.scalar(select(UserAuth).where(UserAuth.provider == provider, UserAuth.provider_uid == uid).with_for_update())
+    already_bound = row is not None
+    if row is not None and row.user_id != user.id:
+        raise ApiError(409, 40901, '此登录方式无法绑定，请使用原有方式登录')
+    try:
+        if row is None:
+            row = UserAuth(user_id=user.id, provider=provider, provider_uid=uid,
+                           nickname=(nickname or '')[:40], avatar_url=(avatar or '')[:500])
+            db.add(row)
+            db.flush()
+        result = {'bound': True, 'provider': provider, 'binding_id': row.id, 'already_bound': already_bound}
+        audit(db, request, 'auth.oauth_bind', user_id=user.id,
+              detail=json.dumps({'provider': provider, 'binding_id': row.id, 'already_bound': already_bound}))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 40901, '登录方式已变化，请重新验证后绑定') from None
+    if request.query_params.get('format') == 'json':
+        response.delete_cookie('yanshi_oauth_state', path='/api/v1/auth/oauth')
+        return ok(result)
+    redirect = RedirectResponse(request.app.state.settings.public_origin.rstrip('/')+'/me/account?binding=github', status_code=303)
+    redirect.delete_cookie('yanshi_oauth_state', path='/api/v1/auth/oauth')
+    return redirect
+
+
+@router.post('/bindings/{binding_id}/revoke')
+def revoke_binding(body: OAuthBindingInput, request: Request, response: Response,
+                   binding_id: int = Path(ge=1, le=2**63-1),
+                   user=Depends(get_current_user), db=Depends(get_db)):
+    request.app.state.transient.limit(f'oauth-binding:{user.id}', 5, 300)
+    begin_development_transaction(db)
+    actor, _ = binding_actor(request, db, require_access=True)
+    verify_retained_password(actor, body.password)
+    if 'email' not in request.app.state.settings.enabled_auth_channels:
+        raise ApiError(409, 40901, '请先保留并验证其他可用登录方式')
+    row = db.scalar(select(UserAuth).where(UserAuth.id == binding_id, UserAuth.user_id == actor.id).with_for_update())
+    if row is None:
+        raise ApiError(404, 40401, '绑定记录不存在')
+    if row.provider != 'github':
+        raise ApiError(400, 40001, '请使用对应登录方式的安全解绑流程')
+    db.delete(row)
+    actor.token_version += 1
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == actor.id).values(revoked_at=clock(request)))
+    audit(db, request, 'auth.oauth_unbind', user_id=actor.id, detail=json.dumps({'provider': 'github', 'binding_id': binding_id}))
+    db.commit()
+    clear_refresh_cookie(response)
+    return ok({'unbound': True, 'reauthenticate': True})
+
+
 @router.get("/oauth/{provider}/callback")
 async def callback(
     request: Request,
@@ -206,6 +309,10 @@ async def callback(
         raise ApiError(400, 40001, "授权状态校验失败，请重新发起登录")
 
     settings = request.app.state.settings
+    binding = expected.get('binding')
+    if binding is not None:
+        _check_binding_context(request, db, provider, binding)
+        db.rollback()  # Release the account snapshot before awaiting the provider.
     verified_email = None
     if provider == "github":
         uid, nickname, avatar, verified_email = await _github_profile(settings, code, _callback_url(request,provider), expected.get("pkce_verifier", ""))
@@ -216,6 +323,8 @@ async def callback(
             settings, code, _callback_url(request, provider)
         )
 
+    if binding is not None:
+        return _complete_binding(request, response, db, provider, uid, nickname, avatar, binding)
     user, _ = _get_or_create_user(
         db,
         request,

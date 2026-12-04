@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { authApi } from '../api'
 import { afterLogin, afterLogout } from '../sync/account'
+import { localAccountScope } from '../db'
 
 // 只缓存非敏感的展示资料；access token 常驻内存，refresh token 在 httpOnly Cookie
 const SESSION_KEY = 'yanshi:session'
@@ -137,6 +138,21 @@ export const useAuthStore = defineStore('auth', {
       const data = await authApi.me()
       if (this.user?.id===owner) this.mergeServerUser(data,revision)
       return this.user
+    },
+    async finishSessionRevocation() {
+      const owner = this.user?.id, token = this.accessToken, scope = localAccountScope()
+      const sync = await import('../sync/engine')
+      await sync.pauseSyncForAccountSwitch()
+      try {
+        // The server already revoked these credentials. Do not send a second
+        // logout using a Cookie that may now belong to a different session.
+        if (!owner || this.user?.id !== owner || this.accessToken !== token || !scope.isCurrent()) return false
+        this.clear()
+        await afterLogout()
+        return true
+      } finally {
+        sync.resumeSyncAfterAccountSwitch()
+      }
     },
     async logout() {
       const sync = await import('../sync/engine')
