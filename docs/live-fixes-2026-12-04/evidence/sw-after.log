@@ -1,0 +1,12 @@
+
+> yanshi-web@0.0.0 test
+> vitest run tests/offline-pages.test.js
+
+
+ RUN  v4.1.12 /workspace/yanshi-live-fixes/web
+
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  09:24:46
+   Duration  1.19s (transform 102ms, setup 661ms, import 80ms, tests 38ms, environment 1ms)

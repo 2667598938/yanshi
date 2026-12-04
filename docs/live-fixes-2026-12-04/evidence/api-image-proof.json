@@ -1,0 +1,10 @@
+{
+  "Id": "sha256:a3311104a574b86f3fa35a9d541a764173cc4c30bb778b6f7eec5128e6d65a2f",
+  "Created": "2026-12-04T09:18:55.806676522Z",
+  "Architecture": "amd64",
+  "Os": "linux",
+  "Size": 252148360,
+  "RepoTags": [
+    "yanshi-live-api:d7db26f"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "restored",
+  "source": "d7db26f5a51d8bf7bbbeec422af3545a8cfd1a41",
+  "syntheticOnly": true,
+  "results": [
+    {
+      "step": "api-login-records-isolation-alpha",
+      "passed": true
+    },
+    {
+      "step": "api-login-records-isolation-beta",
+      "passed": true
+    },
+    {
+      "step": "ui-restored-records-390",
+      "passed": true,
+      "horizontalOverflow": false
+    },
+    {
+      "step": "ui-restored-records-1280",
+      "passed": true,
+      "horizontalOverflow": false
+    }
+  ]
+}

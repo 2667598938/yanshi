@@ -1,0 +1,22 @@
+{
+  "syntheticOnly": true,
+  "oldSource": "4aaa00e713c0c5e5201ff937afec19adad0bd534",
+  "candidateSourceFiles": [
+    "web/build/offline.js",
+    "web/src/views/StatsView.vue"
+  ],
+  "workerUpdatedWithoutPageReload": true,
+  "oldPageLazyNavigationPassed": true,
+  "removedAssetReturnedFromPreviousCache": true,
+  "removedAsset": "/assets/FocusView-DdTEUv30.js",
+  "assetSha256": "986eed880f3f725a5f47f7135e74f0e5a00f19370d02d6b2c97c5f8d8766d2d0",
+  "health503Preserved": true,
+  "cacheKeysBefore": [
+    "yanshi-static-985764e122634b1f"
+  ],
+  "cacheKeysAfter": [
+    "yanshi-static-985764e122634b1f",
+    "yanshi-static-8a4be94b786cce9c"
+  ],
+  "pageErrors": []
+}

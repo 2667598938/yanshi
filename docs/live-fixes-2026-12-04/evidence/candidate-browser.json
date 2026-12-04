@@ -1,0 +1,33 @@
+{
+  "phase": "candidate-final",
+  "source": "b86642c02008a3c4321b6be74df66a5b42257c8f",
+  "syntheticOnly": true,
+  "results": [
+    {
+      "step": "api-login-records-isolation-alpha",
+      "passed": true
+    },
+    {
+      "step": "api-login-records-isolation-beta",
+      "passed": true
+    },
+    {
+      "step": "ui-restored-records-390",
+      "passed": true,
+      "horizontalOverflow": false,
+      "legendNameWidths": [
+        198.328125,
+        198.328125
+      ]
+    },
+    {
+      "step": "ui-restored-records-1280",
+      "passed": true,
+      "horizontalOverflow": false,
+      "legendNameWidths": [
+        164.328125,
+        164.328125
+      ]
+    }
+  ]
+}

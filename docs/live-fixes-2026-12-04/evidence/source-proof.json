@@ -1,0 +1,19 @@
+{
+  "candidateSourceCommit": "b86642c02008a3c4321b6be74df66a5b42257c8f",
+  "sourceTrees": {
+    "server": "f975af29da4908e9f7ecc6a501edbce1182dee85",
+    "web": "59e403c1c5b75741bc0cd7a9d020875d97c3f340"
+  },
+  "backendEvidenceBase": "d7db26f5a51d8bf7bbbeec422af3545a8cfd1a41",
+  "backendTreeIdenticalToEvidenceBase": true,
+  "webDist": {
+    "index.html": "ee23eea9955e16b332e0dfa77a82c8a9b525cab5d845d604323d25c5152a1536",
+    "sw.js": "cae0fa79617625f5b356e4eff3bb2510b32dfd6b9fe5d235119cb1a0ab724c7a"
+  },
+  "files": {
+    "web/build/offline.js": "76b73356e0b5733d825e9fb2e13f643db949385cb3b2038327c13917875f7e52",
+    "web/src/views/StatsView.vue": "0974609c1c1ea68624b7fcf0097589cdaec099c4b0f0ec9af98ea65d99872cb2",
+    "web/src/stores/auth.js": "04ac7d5aec227840604acb84338ec269647fcdcee99512f08c6b6e52de61c396",
+    "web/src/main.js": "1b82d2c9a1cbac99ac82b754f7eec73c54e44476e5b5391e6e48edc86d9bcf0b"
+  }
+}

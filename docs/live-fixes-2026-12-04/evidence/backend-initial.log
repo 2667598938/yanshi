@@ -1,0 +1,276 @@
+........................................................................ [ 19%]
+........................FFFF..FF.......................................F [ 39%]
+F....................................................................... [ 59%]
+..................................F..................................... [ 79%]
+..............FF.F........F............................................. [ 99%]
+.                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_personal_school_images_stay_private_and_reject_wrong_biz _________
+
+client = <starlette.testclient.TestClient object at 0x7f5f626a26c0>
+friend = {'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyIiwidmVyIjowLCJraW5kIjoiYWNjZXNzIiwianRpIjo...lkIjoiZjc2NWRhOGNkNWY5M2QzODNiYjlkNDlmMDI0NTA2NzBkOTBkOTc2NjNhYzgyNDhlIn0.x5GKB1jRni8zXyNMkliN48s-mHjNHerOo_2tllk1yUY'}
+
+    def test_personal_school_images_stay_private_and_reject_wrong_biz(client, friend):
+        ah = h(login(client, **ADMIN)['access_token'])
+>       key = upload(client, '/api/v1/attachments/image', ah, 'school').json()['data']['key']
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+app/tests/test_ai_vision_tools.py:111: TypeError
+_________ test_orphan_reclaim_keeps_referenced_images_and_frees_quota __________
+
+client = <starlette.testclient.TestClient object at 0x7f5f629c19d0>
+
+    def test_orphan_reclaim_keeps_referenced_images_and_frees_quota(client):
+        admin = login(client, **ADMIN)
+        a = ah(admin['access_token'])
+        f = register_friend(client, a, 'img-reclaim@test.com', '空间同学')
+>       used = upload(client, '/api/v1/attachments/image', f, biz='mistake').json()['data']['key']
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+app/tests/test_attachment.py:49: TypeError
+----------------------------- Captured stdout call -----------------------------
+
+================ 邮件（开发模式）================
+收件人: img-reclaim@test.com
+你的验证码是 761736，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。
+================================================
+____________________ test_avatar_upload_and_view_permission ____________________
+
+client = <starlette.testclient.TestClient object at 0x7f5f6175d850>
+
+    def test_avatar_upload_and_view_permission(client):
+        admin = login(client, **ADMIN)
+        a = ah(admin['access_token'])
+        f = register_friend(client, a, 'img1@test.com', '图片同学')
+
+        r = upload(client, '/api/v1/attachments/avatar', f)
+>       assert r.status_code == 200, r.text
+E       AssertionError: {"code":50701,"message":"图片存储空间不足，请稍后重试或联系管理员","detail":"","data":null}
+E       assert 507 == 200
+E        +  where 507 = <Response [507 Insufficient Storage]>.status_code
+
+app/tests/test_attachment.py:78: AssertionError
+----------------------------- Captured stdout call -----------------------------
+
+================ 邮件（开发模式）================
+收件人: img1@test.com
+你的验证码是 681342，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。
+================================================
+________________________ test_mistake_image_only_owner _________________________
+
+client = <starlette.testclient.TestClient object at 0x7f5f61265f10>
+
+    def test_mistake_image_only_owner(client):
+        admin = login(client, **ADMIN)
+        a = ah(admin['access_token'])
+        f = register_friend(client, a, 'img2@test.com', '错题同学')
+
+        r = upload(client, '/api/v1/attachments/image', f, biz='mistake')
+>       assert r.status_code == 200, r.text
+E       AssertionError: {"code":50701,"message":"图片存储空间不足，请稍后重试或联系管理员","detail":"","data":null}
+E       assert 507 == 200
+E        +  where 507 = <Response [507 Insufficient Storage]>.status_code
+
+app/tests/test_attachment.py:99: AssertionError
+----------------------------- Captured stdout call -----------------------------
+
+================ 邮件（开发模式）================
+收件人: img2@test.com
+你的验证码是 621952，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。
+================================================
+___________________ test_school_image_not_visible_to_others ____________________
+
+client = <starlette.testclient.TestClient object at 0x7f5f45b34ef0>
+
+    def test_school_image_not_visible_to_others(client):
+        """院校相册图片与错题图一样：仅上传者本人可见，其他成员 view 返回 404。"""
+        admin = login(client, **ADMIN)
+        a = ah(admin['access_token'])
+        f = register_friend(client, a, 'sc1@test.com', '校图同学')
+
+        r = upload(client, '/api/v1/attachments/image', f, biz='school')
+>       assert r.status_code == 200, r.text
+E       AssertionError: {"code":50701,"message":"图片存储空间不足，请稍后重试或联系管理员","detail":"","data":null}
+E       assert 507 == 200
+E        +  where 507 = <Response [507 Insufficient Storage]>.status_code
+
+app/tests/test_attachment.py:150: AssertionError
+----------------------------- Captured stdout call -----------------------------
+
+================ 邮件（开发模式）================
+收件人: sc1@test.com
+你的验证码是 179491，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。
+================================================
+_______________________ test_cannot_delete_others_image ________________________
+
+client = <starlette.testclient.TestClient object at 0x7f5f45dc65d0>
+
+    def test_cannot_delete_others_image(client):
+        """成员 A 上传的图片，成员 B 删除 -> 404（不暴露归属），管理员可删。"""
+        admin = login(client, **ADMIN)
+        a = ah(admin['access_token'])
+        f = register_friend(client, a, 'del1@test.com', '传图同学')
+        g = register_friend(client, a, 'del2@test.com', '删图同学')
+
+        r = upload(client, '/api/v1/attachments/image', f, biz='mistake')
+>       assert r.status_code == 200, r.text
+E       AssertionError: {"code":50701,"message":"图片存储空间不足，请稍后重试或联系管理员","detail":"","data":null}
+E       assert 507 == 200
+E        +  where 507 = <Response [507 Insufficient Storage]>.status_code
+
+app/tests/test_attachment.py:167: AssertionError
+----------------------------- Captured stdout call -----------------------------
+
+================ 邮件（开发模式）================
+收件人: del1@test.com
+你的验证码是 779408，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。
+================================================
+
+================ 邮件（开发模式）================
+收件人: del2@test.com
+你的验证码是 977547，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。
+================================================
+_ test_legacy_local_image_survives_qiniu_switch_and_reclaim_uses_actual_backend _
+
+client = <starlette.testclient.TestClient object at 0x7f5f602a07d0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5f2f9f0e30>
+
+    def test_legacy_local_image_survives_qiniu_switch_and_reclaim_uses_actual_backend(client, monkeypatch):
+        token = login(client, **ADMIN)
+        headers = ah(token['access_token'])
+>       key = upload(client, '/api/v1/attachments/image', headers, biz='mistake').json()['data']['key']
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+app/tests/test_deployment_compatibility.py:31: TypeError
+________ test_qiniu_attachment_remains_cloud_backed_if_default_changes _________
+
+client = <starlette.testclient.TestClient object at 0x7f5f2f81ce90>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5f2f7728a0>
+tmp_path = PosixPath('/tmp/yanshi-live-backend-run-20261204/test_qiniu_attachment_remains_0')
+
+    def test_qiniu_attachment_remains_cloud_backed_if_default_changes(client, monkeypatch, tmp_path):
+        token = login(client, **ADMIN)
+        headers = ah(token['access_token'])
+>       key = upload(client, '/api/v1/attachments/image', headers, biz='mistake').json()['data']['key']
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+app/tests/test_deployment_compatibility.py:54: TypeError
+________ test_production_local_images_remain_authenticated_and_readable ________
+
+client = <starlette.testclient.TestClient object at 0x7f5f2cba0290>
+tmp_path = PosixPath('/tmp/yanshi-live-backend-run-20261204/test_production_local_images_r0')
+
+    def test_production_local_images_remain_authenticated_and_readable(client,tmp_path):
+        headers=h(login(client,**ADMIN)['access_token'])
+        settings=client.app.state.settings
+        settings.environment='production';settings.image_storage='local';settings.image_directory=tmp_path/'persistent-images'
+        photo=io.BytesIO();Image.new('RGB',(40,40),'green').save(photo,format='JPEG')
+        result=client.post('/api/v1/attachments/image',headers=headers,files={'file':('photo.jpg',photo.getvalue(),'image/jpeg')})
+>       assert result.status_code==200,result.text
+E       AssertionError: {"code":50701,"message":"图片存储空间不足，请稍后重试或联系管理员","detail":"","data":null}
+E       assert 507 == 200
+E        +  where 507 = <Response [507 Insufficient Storage]>.status_code
+
+app/tests/test_requested_upgrade.py:24: AssertionError
+__________ test_album_appends_are_atomic_and_retries_do_not_duplicate __________
+
+client = <starlette.testclient.TestClient object at 0x7f5f1d9965d0>
+
+    def test_album_appends_are_atomic_and_retries_do_not_duplicate(client):
+        owner = headers(client)
+        path = '/api/v1/schools/album-test'
+>       images = [upload(client, '/api/v1/attachments/image', owner, 'school').json()['data']['key']
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  for _ in range(3)]
+E       TypeError: 'NoneType' object is not subscriptable
+
+app/tests/test_schools.py:69: TypeError
+_________ test_album_append_only_accepts_accessible_school_attachments _________
+
+client = <starlette.testclient.TestClient object at 0x7f5f1f0c9c10>
+
+    def test_album_append_only_accepts_accessible_school_attachments(client):
+        owner = headers(client)
+        peer = register_friend(client, owner, 'album-peer@test.com', '相册同学')
+        school = client.post('/api/v1/schools', headers=owner, json={'key': 'album-test', 'name': '本人院校'})
+        assert school.status_code == 200, school.text
+        path = '/api/v1/schools/album-test/album'
+>       peer_image = upload(client, '/api/v1/attachments/image', peer, 'school').json()['data']['key']
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+app/tests/test_schools.py:114: TypeError
+----------------------------- Captured stdout call -----------------------------
+
+================ 邮件（开发模式）================
+收件人: album-peer@test.com
+你的验证码是 022110，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。
+================================================
+________ test_repeated_upload_delete_cannot_bypass_physical_disk_quota _________
+
+client = <starlette.testclient.TestClient object at 0x7f5f1d217aa0>
+
+    def test_repeated_upload_delete_cannot_bypass_physical_disk_quota(client):
+        auth=headers(login(client,**ADMIN)['access_token'])
+        picture=io.BytesIO();Image.new('RGB',(40,40),'green').save(picture,format='JPEG')
+        def upload():return client.post('/api/v1/attachments/image',headers=auth,files={'file':('test.jpg',picture.getvalue(),'image/jpeg')})
+>       response=upload();assert response.status_code==200
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 507 == 200
+E        +  where 507 = <Response [507 Insufficient Storage]>.status_code
+
+app/tests/test_security_review_20261030.py:29: AssertionError
+____ test_old_avatar_purge_releases_physical_space_and_keeps_current_avatar ____
+
+client = <starlette.testclient.TestClient object at 0x7f5f1c85bdd0>
+
+    def test_old_avatar_purge_releases_physical_space_and_keeps_current_avatar(client):
+        from app.services.attachments import purge_deleted_attachments
+        from app.services.image_storage import ImageStorage
+        auth=headers(login(client,**ADMIN)['access_token'])
+        picture=io.BytesIO();Image.new('RGB',(40,40),'green').save(picture,format='JPEG')
+        def upload():return client.post('/api/v1/attachments/avatar',headers=auth,files={'file':('test.jpg',picture.getvalue(),'image/jpeg')}).json()['data']['key']
+>       old=upload();current=upload();storage=ImageStorage(client.app.state.settings)
+            ^^^^^^^^
+
+app/tests/test_security_review_20261030.py:117:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+>   def upload():return client.post('/api/v1/attachments/avatar',headers=auth,files={'file':('test.jpg',picture.getvalue(),'image/jpeg')}).json()['data']['key']
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: 'NoneType' object is not subscriptable
+
+app/tests/test_security_review_20261030.py:116: TypeError
+=============================== warnings summary ===============================
+../../yanshi-live-venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /workspace/yanshi-live-venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+app/tests/test_migration_consistency.py: 11 warnings
+  /workspace/yanshi-live-venv/lib/python3.12/site-packages/alembic/config.py:604: DeprecationWarning: No path_separator found in configuration; falling back to legacy splitting on spaces, commas, and colons for prepend_sys_path.  Consider adding path_separator=os to Alembic config.
+    util.warn_deprecated(
+
+app/tests/test_migration_consistency.py::test_upgrade_legacy_null_mask_preserves_ciphertext_and_schema_matches
+  /workspace/yanshi-live-venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py:964: DeprecationWarning: The default datetime adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+    cursor.execute(statement, parameters)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED app/tests/test_ai_vision_tools.py::test_personal_school_images_stay_private_and_reject_wrong_biz
+FAILED app/tests/test_attachment.py::test_orphan_reclaim_keeps_referenced_images_and_frees_quota
+FAILED app/tests/test_attachment.py::test_avatar_upload_and_view_permission
+FAILED app/tests/test_attachment.py::test_mistake_image_only_owner - Assertio...
+FAILED app/tests/test_attachment.py::test_school_image_not_visible_to_others
+FAILED app/tests/test_attachment.py::test_cannot_delete_others_image - Assert...
+FAILED app/tests/test_deployment_compatibility.py::test_legacy_local_image_survives_qiniu_switch_and_reclaim_uses_actual_backend
+FAILED app/tests/test_deployment_compatibility.py::test_qiniu_attachment_remains_cloud_backed_if_default_changes
+FAILED app/tests/test_requested_upgrade.py::test_production_local_images_remain_authenticated_and_readable
+FAILED app/tests/test_schools.py::test_album_appends_are_atomic_and_retries_do_not_duplicate
+FAILED app/tests/test_schools.py::test_album_append_only_accepts_accessible_school_attachments
+FAILED app/tests/test_security_review_20261030.py::test_repeated_upload_delete_cannot_bypass_physical_disk_quota
+FAILED app/tests/test_security_review_20261030.py::test_old_avatar_purge_releases_physical_space_and_keeps_current_avatar
+13 failed, 348 passed, 13 warnings in 473.79s (0:07:53)

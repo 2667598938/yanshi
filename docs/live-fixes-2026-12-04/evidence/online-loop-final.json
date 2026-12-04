@@ -1,0 +1,37 @@
+{
+  "source": "b86642c02008a3c4321b6be74df66a5b42257c8f",
+  "observedAt": "2026-12-04T09:31:27.497Z",
+  "syntheticOnly": true,
+  "results": [
+    {
+      "step": "login-create-task",
+      "passed": true
+    },
+    {
+      "step": "focus-save",
+      "passed": true,
+      "seconds": 2
+    },
+    {
+      "step": "view-record-refresh",
+      "passed": true
+    },
+    {
+      "step": "logout-relogin",
+      "passed": true
+    },
+    {
+      "step": "account-isolation",
+      "passed": true
+    },
+    {
+      "step": "fresh-browser-server-persistence",
+      "passed": true
+    },
+    {
+      "step": "no-uncaught-page-errors",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

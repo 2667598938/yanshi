@@ -1,0 +1,31 @@
+{
+  "observedAt": "2026-12-04T09:22:10.275509+00:00",
+  "legacySource": "4aaa00e713c0c5e5201ff937afec19adad0bd534",
+  "scope": "public frontend assets only; backend deployed commit remains unknown",
+  "files": [
+    {
+      "path": "/index.html",
+      "status": 200,
+      "sha256": "076c1e9a252e028190e768337e5742c3c3a529df705040b19512621402cde4e1",
+      "matchesLegacyBuild": true
+    },
+    {
+      "path": "/sw.js",
+      "status": 200,
+      "sha256": "b366d4a4d0aff9caeb9985c373a7fa0fb5870931f06e34687f3f62e26735eb71",
+      "matchesLegacyBuild": true
+    },
+    {
+      "path": "/assets/index-BhE3Orfp.js",
+      "status": 200,
+      "sha256": "2b9198211cb796ba4ccd65762fa41516be3a312abad9d081e8fa090523a73742",
+      "matchesLegacyBuild": true
+    },
+    {
+      "path": "/assets/auth-D-MKTdbT.js",
+      "status": 200,
+      "sha256": "d09fe5ea4b7e6828e063de27ba2dc37e0d71d4e08963d11be45608ebc90951b8",
+      "matchesLegacyBuild": true
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+
+> yanshi-web@0.0.0 test
+> vitest run
+
+
+ RUN  v4.1.12 /workspace/yanshi-live-fixes/web
+
+
+ Test Files  92 passed (92)
+      Tests  510 passed (510)
+   Start at  09:26:55
+   Duration  63.32s (transform 3.76s, setup 6.67s, import 12.83s, tests 13.17s, environment 17.37s)

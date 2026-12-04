@@ -1,0 +1,106 @@
+
+> yanshi-web@0.0.0 test
+> vitest run tests/offline-pages.test.js
+
+
+ RUN  v4.1.12 /workspace/yanshi-live-fixes/web
+
+ ❯ tests/offline-pages.test.js (8 tests | 6 failed) 47ms
+   × API、上传请求和外部附件从不进入离线静态缓存 16ms
+   × 发布后旧页面仍可读取上一版静态资源（offline），不读取其他应用缓存 3ms
+   × 发布后旧页面仍可读取上一版静态资源（removed），不读取其他应用缓存 3ms
+   × 静态资源 HTTP 故障可使用本版缓存；不存在的资源仍返回原始 404 9ms
+   × 缓存 open 失败不阻断成功的网络响应 3ms
+   × 缓存 put 失败不阻断成功的网络响应 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/offline-pages.test.js > API、上传请求和外部附件从不进入离线静态缓存
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      Promise {},
+    ]
+
+
+Number of calls: 1
+
+ ❯ tests/offline-pages.test.js:27:29
+     25|     const respondWith = vi.fn()
+     26|     events.fetch({ request, respondWith })
+     27|     expect(respondWith).not.toHaveBeenCalled()
+       |                             ^
+     28|   }
+     29|   expect(caches.open).not.toHaveBeenCalled()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/offline-pages.test.js > 发布后旧页面仍可读取上一版静态资源（offline），不读取其他应用缓存
+ FAIL  tests/offline-pages.test.js > 发布后旧页面仍可读取上一版静态资源（removed），不读取其他应用缓存
+AssertionError: expected undefined to be defined
+ ❯ tests/offline-pages.test.js:42:18
+     40|   let result
+     41|   events.fetch({ request, respondWith: promise => { result = promise }…
+     42|   expect(result).toBeDefined()
+       |                  ^
+     43|   expect(await result).toEqual({ status: 200, body: 'old chunk' })
+     44|   expect(previous.match).toHaveBeenCalledWith(request)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/offline-pages.test.js > 静态资源 HTTP 故障可使用本版缓存；不存在的资源仍返回原始 404
+AssertionError: expected { ok: false, status: 503 } to be { status: 200, body: 'current chunk' } // Object.is equality
+
+- Expected
++ Received
+
+  {
+-   "body": "current chunk",
+-   "status": 200,
++   "ok": false,
++   "status": 503,
+  }
+
+ ❯ tests/offline-pages.test.js:57:24
+     55|   events.fetch({ request: { method: 'GET', url: 'https://test.example/…
+     56|     respondWith: promise => { result = promise } })
+     57|   expect(await result).toBe(cached)
+       |                        ^
+     58|   const missing = { ok: false, status: 404 }
+     59|   fetch.mockResolvedValueOnce(missing)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/offline-pages.test.js > 缓存 open 失败不阻断成功的网络响应
+Error: storage unavailable
+ ❯ tests/offline-pages.test.js:69:59
+     67|   const response = { ok: true, clone: () => ({ body: 'network chunk' }…
+     68|   fetch.mockResolvedValue(response)
+     69|   if (operation === 'open') caches.open.mockRejectedValue(new Error('s…
+       |                                                           ^
+     70|   else cache.put.mockRejectedValue(new Error('quota exceeded'))
+     71|   let result
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/offline-pages.test.js > 缓存 put 失败不阻断成功的网络响应
+Error: quota exceeded
+ ❯ tests/offline-pages.test.js:70:36
+     68|   fetch.mockResolvedValue(response)
+     69|   if (operation === 'open') caches.open.mockRejectedValue(new Error('s…
+     70|   else cache.put.mockRejectedValue(new Error('quota exceeded'))
+       |                                    ^
+     71|   let result
+     72|   events.fetch({ request: { method: 'GET', url: 'https://test.example/…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 2 passed (8)
+   Start at  09:24:25
+   Duration  1.09s (transform 204ms, setup 373ms, import 66ms, tests 47ms, environment 1ms)

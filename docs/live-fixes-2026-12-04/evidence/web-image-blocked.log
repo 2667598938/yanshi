@@ -1,0 +1,78 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from yanshi-live-Dockerfile.web
+#1 transferring dockerfile: 587B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/nginx:stable-alpine
+#2 DONE 0.7s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 0.9s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 242B done
+#4 DONE 0.0s
+
+#5 [build 1/6] FROM docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+#5 DONE 0.0s
+
+#6 [stage-1 1/4] FROM docker.io/library/nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 4.36MB 0.4s done
+#7 DONE 0.4s
+
+#8 [stage-1 2/4] COPY deploy/azure/nginx-container.conf /etc/nginx/nginx.conf
+#8 CACHED
+
+#9 [stage-1 3/4] COPY deploy/azure/security-headers.conf /etc/nginx/security-headers.conf
+#9 CACHED
+
+#10 [build 2/6] WORKDIR /build
+#10 CACHED
+
+#11 [build 3/6] COPY web/package.json web/package-lock.json ./
+#11 CACHED
+
+#12 [build 4/6] RUN --mount=type=secret,id=environment_ca,target=/tmp/environment-ca.pem NODE_EXTRA_CA_CERTS=/tmp/environment-ca.pem npm ci
+#12 10.68
+#12 10.68 added 110 packages, and audited 111 packages in 9s
+#12 10.68
+#12 10.68 27 packages are looking for funding
+#12 10.68   run `npm fund` for details
+#12 10.69 npm notice
+#12 10.69 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#12 10.69 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#12 10.69 npm notice To update run: npm install -g npm@12.2.3
+#12 10.69 npm notice
+#12 10.69
+#12 10.69 6 vulnerabilities (5 moderate, 1 high)
+#12 10.69
+#12 10.69 To address issues that do not require attention, run:
+#12 10.69   npm audit fix
+#12 10.69
+#12 10.69 To address all issues (including breaking changes), run:
+#12 10.69   npm audit fix --force
+#12 10.69
+#12 10.69 Run `npm audit` for details.
+#12 DONE 10.7s
+
+#13 [build 5/6] COPY web/ ./
+#13 DONE 2.4s
+
+#14 [build 6/6] RUN npm run build
+#14 ERROR: failed to prepare 6utun2fhy0pe5xb3rc2xv4i0q as vu2by957y0iieqj40vzg3y0fj: mkdir /home/dockerd/.local/share/docker/vfs/dir/vu2by957y0iieqj40vzg3y0fj/usr/local/include: no space left on device
+------
+ > [build 6/6] RUN npm run build:
+------
+yanshi-live-Dockerfile.web:6
+--------------------
+   4 |     RUN --mount=type=secret,id=environment_ca,target=/tmp/environment-ca.pem NODE_EXTRA_CA_CERTS=/tmp/environment-ca.pem npm ci
+   5 |     COPY web/ ./
+   6 | >>> RUN npm run build
+   7 |
+   8 |     FROM nginx:stable-alpine
+--------------------
+ERROR: failed to build: failed to solve: ResourceExhausted: failed to prepare 6utun2fhy0pe5xb3rc2xv4i0q as vu2by957y0iieqj40vzg3y0fj: mkdir /home/dockerd/.local/share/docker/vfs/dir/vu2by957y0iieqj40vzg3y0fj/usr/local/include: no space left on device

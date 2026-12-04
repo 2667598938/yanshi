@@ -1,0 +1,28 @@
+{
+  "phase": "rollback",
+  "syntheticOnly": true,
+  "results": [
+    {
+      "step": "api-login-records-isolation-alpha",
+      "passed": true
+    },
+    {
+      "step": "api-login-records-isolation-beta",
+      "passed": true
+    },
+    {
+      "step": "ui-restored-records-390",
+      "passed": true,
+      "horizontalOverflow": false
+    },
+    {
+      "step": "ui-restored-records-1280",
+      "passed": true,
+      "horizontalOverflow": false
+    }
+  ],
+  "backendWorkspaceBase": "d7db26f5a51d8bf7bbbeec422af3545a8cfd1a41",
+  "frontendSource": "4aaa00e713c0c5e5201ff937afec19adad0bd534",
+  "backendSourceTree": "f975af29da4908e9f7ecc6a501edbce1182dee85",
+  "provenanceNote": "Captured checker source field denoted the backend workspace base; rollback frontend was separately built from the stated legacy source. No production state was used."
+}
