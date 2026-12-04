@@ -127,6 +127,32 @@ def test_fetch_models_claude_key_error_is_explicit(monkeypatch):
     assert result.error["code"] == "AI_KEY_INVALID"
 
 
+def test_fetch_models_claude_follows_pagination(monkeypatch):
+    seen = []
+
+    def handle(request):
+        after = request.url.params.get("after_id")
+        seen.append(after)
+        if after is None:
+            return httpx.Response(200, json={
+                "data": [{"id": "claude-a"}],
+                "has_more": True,
+                "last_id": "page-2",
+            })
+        return httpx.Response(200, json={
+            "data": [{"id": "claude-b"}],
+            "has_more": False,
+            "last_id": "page-2",
+        })
+
+    mock_async(monkeypatch, handle)
+    result = asyncio.run(
+        ai.fetch_models("https://api.anthropic.com", "sk-ant-mock-key", "claude")
+    )
+    assert result == ["claude-a", "claude-b"]
+    assert seen == [None, "page-2"]
+
+
 # ---------------------------------------------------------------- Claude：对话
 
 def test_call_anthropic_converts_openai_messages(monkeypatch):

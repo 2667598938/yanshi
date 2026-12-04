@@ -675,12 +675,44 @@ def _catalog_rows(data) -> list:
     return []
 
 
+def _append_catalog_rows(models: ModelCatalog, rows: list, is_anthropic: bool) -> None:
+    for row in rows:
+        if len(models) >= 5000:
+            return
+        mid = row.get("id") if isinstance(row, dict) else None
+        if not isinstance(mid, str) or not 0 < len(mid) <= 120 or mid in models:
+            continue
+        models.append(mid)
+        capabilities = (
+            row.get("capabilities") if isinstance(row.get("capabilities"), dict) else {}
+        )
+        context = (
+            row.get("context_length")
+            or row.get("context_window")
+            or row.get("max_model_len")
+        )
+        vision = capabilities.get("vision", row.get("supports_vision"))
+        if vision is None and is_anthropic:
+            vision = True  # Claude 模型均支持图片输入
+        models.details.append(
+            {
+                "id": mid,
+                "context_length": context
+                if isinstance(context, int)
+                and not isinstance(context, bool)
+                and 0 < context <= 10000000
+                else None,
+                "supports_images": vision if isinstance(vision, bool) else None,
+            }
+        )
+
+
 async def fetch_models(base_url: str, api_key: str, provider: str | None = None) -> list:
     """用用户 Key 实时拉取模型列表；失败由调用方降级为手填。
 
     Claude 走 Anthropic 原生 GET /v1/models（x-api-key + anthropic-version），
-    其余服务商走 OpenAI 兼容 GET /models。目录不截断前 200 条，最多保留 5000 个
-    去重后的模型，兼容 data/models/顶层数组三种返回结构。
+    并按 has_more/last_id 翻页；其余服务商走 OpenAI 兼容 GET /models。
+    目录不截断前 200 条，最多保留 5000 个去重后的模型，兼容 data/models/顶层数组。
     """
     is_anthropic = PROVIDERS.get(provider or "", {}).get("protocol") == "anthropic"
     url = base_url.rstrip("/") + ("/v1/models" if is_anthropic else "/models")
@@ -688,57 +720,45 @@ async def fetch_models(base_url: str, api_key: str, provider: str | None = None)
         _anthropic_headers(api_key) if is_anthropic
         else {"Authorization": "Bearer " + api_key}
     )
+    models = ModelCatalog()
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(8, connect=5), trust_env=False
         ) as client:
-            resp = await client.get(url, headers=headers)
-        if resp.status_code != 200:
-            status = resp.status_code
-            code = {
-                401: "AI_KEY_INVALID",
-                403: "AI_KEY_INVALID",
-                402: "AI_NO_QUOTA",
-                404: "AI_NO_MODELS_API",
-                405: "AI_NO_MODELS_API",
-                429: "AI_RATE_LIMITED",
-            }.get(status, "AI_UPSTREAM_ERROR")
-            return failed_catalog(code, resp.headers.get("Retry-After"))
-        data = resp.json()
-        rows = _catalog_rows(data)
-        if not rows:
-            return failed_catalog("AI_MODELS_EMPTY")
-        models = ModelCatalog()
-        for row in rows:
-            if len(models) >= 5000:
-                break
-            mid = row.get("id") if isinstance(row, dict) else None
-            if isinstance(mid, str) and 0 < len(mid) <= 120 and mid not in models:
-                models.append(mid)
-                capabilities = (
-                    row.get("capabilities")
-                    if isinstance(row.get("capabilities"), dict)
-                    else {}
-                )
-                context = (
-                    row.get("context_length")
-                    or row.get("context_window")
-                    or row.get("max_model_len")
-                )
-                vision = capabilities.get("vision", row.get("supports_vision"))
-                if vision is None and is_anthropic:
-                    vision = True  # Claude 模型均支持图片输入
-                models.details.append(
-                    {
-                        "id": mid,
-                        "context_length": context
-                        if isinstance(context, int)
-                        and not isinstance(context, bool)
-                        and 0 < context <= 10000000
-                        else None,
-                        "supports_images": vision if isinstance(vision, bool) else None,
-                    }
-                )
+            after = None
+            while True:
+                params = None
+                if is_anthropic:
+                    params = {"limit": 100}
+                    if after:
+                        params["after_id"] = after
+                resp = await client.get(url, headers=headers, params=params)
+                if resp.status_code != 200:
+                    if models:
+                        break
+                    status = resp.status_code
+                    code = {
+                        401: "AI_KEY_INVALID",
+                        403: "AI_KEY_INVALID",
+                        402: "AI_NO_QUOTA",
+                        404: "AI_NO_MODELS_API",
+                        405: "AI_NO_MODELS_API",
+                        429: "AI_RATE_LIMITED",
+                    }.get(status, "AI_UPSTREAM_ERROR")
+                    return failed_catalog(code, resp.headers.get("Retry-After"))
+                data = resp.json()
+                rows = _catalog_rows(data)
+                if not rows:
+                    break
+                _append_catalog_rows(models, rows, is_anthropic)
+                if not is_anthropic or not isinstance(data, dict) or not data.get("has_more"):
+                    break
+                next_id = data.get("last_id") or data.get("next_id")
+                if not isinstance(next_id, str) or not next_id or next_id == after:
+                    break
+                after = next_id
+                if len(models) >= 5000:
+                    break
         return models if models else failed_catalog("AI_MODELS_EMPTY")
     except httpx.TimeoutException:
         return failed_catalog("AI_UPSTREAM_TIMEOUT")
