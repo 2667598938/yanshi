@@ -19,12 +19,14 @@ def test_multimodal_model_catalog_metadata_and_unknowns(monkeypatch):
     def handle(request):
         assert request.url.path == '/v1/models'
         return httpx.Response(200, json={'data': [
-            {'id': 'vision-model', 'context_length': 32000, 'capabilities': {'vision': True}},
+            {'id': 'vision-model', 'context_length': 32000,
+             'capabilities': {'vision': True, 'tools': True}},
             {'id': 'unknown-model'}, {'id': 123}, {'id': 'vision-model'}]})
     mock_async(monkeypatch, handle)
     result = asyncio.run(ai.fetch_models('https://provider.example/v1', 'mock-key'))
     assert result == ['vision-model', 'unknown-model']
     assert result.details[0]['context_length'] == 32000 and result.details[0]['supports_images']
+    assert result.details[0]['supports_tools'] is True
     assert result.details[1]['context_length'] is None and result.details[1]['supports_images'] is None
 
 

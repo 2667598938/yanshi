@@ -179,14 +179,16 @@ PROVIDERS = {
         "base_url": "",
         "default_model": "",
         "protocol": "openai",
-        "supports_tools": False,
-        "supports_images": False,
+        # 自定义端点不预判模型能力，默认放开；实际是否支持由上游模型决定，
+        # 用户可在设置页手动关闭不支持的图片/工具能力。
+        "supports_tools": True,
+        "supports_images": True,
     },
 }
 
 
 def provider_capabilities(provider: str) -> dict:
-    """服务商默认能力（自动探测的缺省值；图片能力可再被模型目录明细覆盖）。"""
+    """服务商默认能力（自动探测的缺省值；图片/工具能力可再被模型目录明细覆盖）。"""
     entry = PROVIDERS.get(provider, {})
     return {
         "supports_tools": bool(entry.get("supports_tools", False)),
@@ -694,6 +696,11 @@ def _append_catalog_rows(models: ModelCatalog, rows: list, is_anthropic: bool) -
         vision = capabilities.get("vision", row.get("supports_vision"))
         if vision is None and is_anthropic:
             vision = True  # Claude 模型均支持图片输入
+        tools = capabilities.get("tools", row.get("supports_tools"))
+        if tools is None:
+            tools = capabilities.get("function_calling", row.get("supports_function_calling"))
+        if tools is None and is_anthropic:
+            tools = False  # Claude 原生工具格式与本站不兼容
         models.details.append(
             {
                 "id": mid,
@@ -703,6 +710,7 @@ def _append_catalog_rows(models: ModelCatalog, rows: list, is_anthropic: bool) -
                 and 0 < context <= 10000000
                 else None,
                 "supports_images": vision if isinstance(vision, bool) else None,
+                "supports_tools": tools if isinstance(tools, bool) else None,
             }
         )
 

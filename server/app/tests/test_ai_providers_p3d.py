@@ -366,6 +366,19 @@ def test_save_key_manual_image_override_still_allowed(client, friend):  # noqa: 
     assert r.json()["data"]["supports_images"] is True
 
 
+def test_save_custom_key_defaults_to_all_capabilities(client, friend):  # noqa: F811
+    r = client.put(
+        "/api/v1/ai/key",
+        headers=friend,
+        json={"provider": "custom", "base_url": "https://api.deepseek.com/v1",
+              "model": "vendor-model-a", "api_key": "sk-custom-test-key-12345678"},
+    )
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    assert data["supports_tools"] is True
+    assert data["supports_images"] is True
+
+
 # ---------------------------------------------------------------- HTTP：Claude 对话与工具口径
 
 def test_claude_chat_works_without_tools(client, friend, monkeypatch):  # noqa: F811
