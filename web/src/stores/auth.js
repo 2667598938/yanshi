@@ -89,8 +89,8 @@ export const useAuthStore = defineStore('auth', {
         return true
       } catch (error) {
         this.accessToken = ''
-        // 明确失效不能把缓存昵称当登录凭证；断网才保留已有账号的离线入口。
-        if (error.status && error.status < 500) this.clear()
+        // 只有认证失效才清除身份；限流与临时故障保留本人缓存，允许稍后重试。
+        if ([401, 403].includes(error.status)) this.clear()
         return false
       }
     },

@@ -61,8 +61,8 @@ async function boot() {
       await auth.fetchMe()
       if (!auth.isSuperAdmin) await useProfileStore().load(true)
     } catch (e) {
-      // access 确实失效：清理登录态；纯离线/网络错误则保留缓存用户
-      if (e.status && e.status < 500) {
+      // 只有认证失效才退出；限流、断网和临时服务错误保留本人缓存。
+      if ([401, 403].includes(e.status)) {
         auth.clear()
         await afterLogout()
       }
