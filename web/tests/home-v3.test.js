@@ -113,6 +113,23 @@ async function renderHome() {
 }
 
 describe('W2 今日首页 v3 卡片', () => {
+  it('首页任务可直接进入关联专注，保留科目和内容，不把任务标记完成', async () => {
+    const tasks = useTasksStore()
+    tasks.list = [
+      { id: 'focus-home', title: '高数复习', subjectId: 'math', dueDate: useClockStore().today, done: 0 },
+      { id: 'done-home', title: '已完成复习', dueDate: useClockStore().today, done: 1 },
+    ]
+    const toggle = vi.spyOn(tasks, 'toggle').mockResolvedValue()
+    await renderHome()
+    expect(wrapper.findAll('.today-tasks .task-focus')).toHaveLength(1)
+    await wrapper.get('[aria-label="为高数复习专注"]').trigger('click')
+    expect(state.push).toHaveBeenCalledExactlyOnceWith({ path: '/focus', query: {
+      taskId: 'focus-home', subjectId: 'math', content: '高数复习',
+    } })
+    expect(toggle).not.toHaveBeenCalled()
+    expect(tasks.list[0].done).toBe(0)
+    toggle.mockRestore()
+  })
   it('首页快捷添加按所选时段保存任务，旧任务归入未分时段', async () => {
     useTasksStore().list = [{ id: 'old', title: '旧任务', dueDate: useClockStore().today, done: 0 }]
     const add = vi.spyOn(useTasksStore(), 'add').mockResolvedValue({ id: 'new' })

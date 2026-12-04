@@ -181,6 +181,10 @@ async function toggle(task) {
     celebratedTask.value = task.done ? '' : task.id
   } catch (error) { toast(error.message || '更新失败') }
 }
+function focusTask(task) {
+  router.push({ path: '/focus', query: { taskId: task.id, subjectId: task.subjectId,
+    content: task.title.slice(0, 100) } })
+}
 function pause(){try{timer.isPaused?timer.resume():timer.pause()}catch(e){toast(e.message)}}
 async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||'保存失败，请重试')}}
 </script>
@@ -223,11 +227,14 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
    <p v-if="!taskGroups.length" class="empty">写下今天要攻克的小目标。</p>
    <div v-for="group in taskGroups" :key="group.id" class="task-period-group">
     <h3>{{ group.label }}</h3>
-    <label v-for="task in group.rows" :key="task.id" class="task-row">
-     <input type="checkbox" :checked="!!task.done" @change="toggle(task)" />
-     <span :class="{ done: task.done }">{{ task.title }}</span>
+    <div v-for="task in group.rows" :key="task.id" class="task-row">
+     <label class="task-check">
+      <input type="checkbox" :checked="!!task.done" @change="toggle(task)" />
+      <span :class="{ done: task.done }">{{ task.title }}</span>
+     </label>
      <span v-if="celebratedTask === task.id" class="task-celebration" aria-hidden="true">✦</span>
-    </label>
+     <button v-if="!task.done" type="button" class="task-focus" :aria-label="`为${task.title}专注`" @click="focusTask(task)"><Play :size="14" aria-hidden="true" />专注</button>
+    </div>
    </div>
    <form @submit.prevent="add">
     <select v-model="taskPeriod" aria-label="任务时段" class="task-period-select">
@@ -313,6 +320,10 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
  </div>
 </template>
 <style scoped>
+.today-tasks .task-check{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:44px;cursor:pointer}
+.task-check input{flex-shrink:0}
+.task-focus{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--primary);font:inherit;cursor:pointer}
+.task-focus:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .home-layout { display: grid; gap: 12px; width: 100%; max-width: 1160px; margin: 0 auto; }
 .home-dream-school { border-radius: 22px; overflow: hidden; }
 .home-dream-school :deep(.hero) { border-radius: inherit; }
