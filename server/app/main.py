@@ -12,6 +12,7 @@ from .database import make_database
 from .errors import install_errors, ok
 from .services.persistent_transient import PersistentTransientStore
 from .routers import (
+    account_sessions,
     auth,
     room_media,
     admin,
@@ -144,6 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(room_media.router)
     app.include_router(oauth.router)
+    app.include_router(account_sessions.router)
     app.include_router(phone.router)
     app.include_router(group.router)
     app.include_router(time_nodes.router)

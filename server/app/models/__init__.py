@@ -2,7 +2,7 @@ from .admission import GroupInvite, GroupApply
 from .session import SessionFact, TimerLease
 from .workflow import DevicePresence, AITaskImport
 from .group import StudyGroup, StudyGroupMember, TimeNode
-from .account import User, RefreshToken, Invite, LoginLog, UserErrorType, UserAuth
+from .account import User, RefreshToken, Invite, LoginLog, UserErrorType, UserAuth, LoginSession
 from .system import (
     Config,
     Announcement,
@@ -37,6 +37,7 @@ from .v3 import (
 )
 
 __all__ = [
+    "LoginSession",
     "GroupInvite",
     "GroupApply",
     "SessionFact",

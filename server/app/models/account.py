@@ -73,6 +73,21 @@ class RefreshToken(Base):
     revoked_at = Column(DateTime)
 
 
+class LoginSession(Base):
+    """One logical login across refresh rotation; IDs are not credentials."""
+
+    __tablename__ = 'user_sessions'
+    id = Column(String(32), primary_key=True)
+    user_id = Column(ForeignKey('users.id'), nullable=False, index=True)
+    session_key = Column(String(48), nullable=False, unique=True)
+    token_version = Column(Integer, nullable=False)
+    device_label = Column(String(80), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+    refreshed_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    revoked_at = Column(DateTime)
+
+
 class Invite(Base):
     __tablename__ = "invite_codes"
     kind = Column(

@@ -12,7 +12,7 @@ from .transient import digest
 def binding_actor(request, db, context=None, *, require_access=False):
     token = request.cookies.get(REFRESH_COOKIE, '')
     if not token:
-        raise ApiError(401, 40101, '请重新登录后管理登录方式')
+        raise ApiError(401, 40101, '请重新登录后管理账号安全')
     claims = decode(request, token, 'refresh')
     require_active_session(request, db, claims)
     try:

@@ -26,6 +26,7 @@ import { useSchoolsStore } from '../stores/schools'
 import BlobImage from '../components/BlobImage.vue'
 import ProfileCard from '../components/ProfileCard.vue'
 import LoginBindings from '../components/LoginBindings.vue'
+import LoginSessions from '../components/LoginSessions.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
@@ -491,6 +492,7 @@ onMounted(() => {
           </button>
 </div></section>
       <LoginBindings v-if="category === 'account'" />
+      <LoginSessions v-if="category === 'account' && !auth.isAdmin" />
       <section v-if="category === 'account'" class="group"><div class="card menu">
 <button class="row" @click="open('profile')"><span class="row-label">编辑个人资料</span><ChevronRight :size="17"/></button>
 <button type="button" class="row" @click="router.push('/ai')">

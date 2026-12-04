@@ -50,6 +50,8 @@ def issue_tokens(request, db, user, now=None, *, session_id=None):
     result = {}
     family = _secrets.token_hex(24)
     session_id = session_id or _secrets.token_hex(24)
+    from .session_security import record_login_session
+    record_login_session(request, db, user, now, session_id)
     for kind, duration in (('access', settings.access_seconds), ('refresh', settings.refresh_seconds)):
         token_id = family if kind == 'refresh' else _secrets.token_hex(24)
         payload = {

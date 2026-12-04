@@ -16,6 +16,8 @@ export const publicApi = {
 
 // ------------------------------------------------------------ 认证 / 账号
 export const authApi = {
+  sessions: (page = 1) => http.get('/auth/sessions', { query: { page } }),
+  revokeSession: (id, password) => http.post(`/auth/sessions/${id}/revoke`, { password }),
   bindings: () => http.get('/auth/bindings'),
   bindGitHub: (password) => http.post('/auth/bindings/github/authorize', { password }),
   revokeBinding: (id, password) => http.post(`/auth/bindings/${id}/revoke`, { password }),
