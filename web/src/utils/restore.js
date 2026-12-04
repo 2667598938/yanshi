@@ -1,4 +1,4 @@
-import { db, activeAccountId } from '../db'
+import { activeAccountId, localAccountScope } from '../db'
 import { writeRecord } from '../sync/engine'
 import { validateLearningSettings } from '../stores/learningSettings'
 
@@ -42,7 +42,9 @@ function restoreImage(value) {
   return new Blob([bytes], { type: match[1] })
 }
 
-export async function restoreBackup(backup, { overwrite = false } = {}) {
+export async function restoreBackup(backup, { overwrite = false, scope = localAccountScope() } = {}) {
+  scope.assertCurrent()
+  const source = scope.db
   inspectBackup(backup)
   // 在进入事务前完成所有图片解码；任何损坏图片都会阻止整次恢复。
   const prepared = {}
@@ -59,12 +61,14 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
     })
   }
   const result = { imported: 0, skipped: 0 }
-  await db.transaction('rw', ...TABLES.map((table) => db[table]), db.kv, db.outbox, db.syncMeta, async () => {
+  await source.transaction('rw', ...TABLES.map((table) => source[table]), source.kv, source.outbox, source.syncMeta, async () => {
+    scope.assertCurrent()
     for (const table of TABLES) {
       for (const row of prepared[table]) {
-        const current = await db[table].get(row.id)
+        const current = await source[table].get(row.id)
+        scope.assertCurrent()
         if (current && !overwrite) { result.skipped += 1; continue }
-        await writeRecord(table, { ...row, _rev: current?._rev || 0 })
+        await writeRecord(table, { ...row, _rev: current?._rev || 0 }, { scope })
         result.imported += 1
       }
     }
@@ -74,11 +78,14 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
     ]) {
       if (!value) continue
       if (type==='profile') { value = Object.fromEntries(Object.entries(value).filter(([key])=>key!=='privacy_mode')) }
-      const current = await db.kv.get(key)
+      const current = await source.kv.get(key)
+      scope.assertCurrent()
       if (current && !overwrite) continue
       await writeRecord('kv', { key, id: key, syncType: type, value,
-        _rev: current?._rev || 0, updatedAt: Date.now() })
+        _rev: current?._rev || 0, updatedAt: Date.now() }, { scope })
     }
+    scope.assertCurrent()
   })
+  scope.assertCurrent()
   return result
 }

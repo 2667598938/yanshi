@@ -5,7 +5,7 @@
 import { reactive } from 'vue'
 import Dexie from 'dexie'
 import { calibrateClock } from '../utils/clock'
-import { db, uid } from '../db'
+import { db, uid, localAccountScope } from '../db'
 import { syncApi } from '../api'
 import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
@@ -63,22 +63,26 @@ function stripLocal(row, type) {
   return clean
 }
 
-async function upsertOutbox(recordId, type, expectedRevision, record) {
+async function upsertOutbox(recordId, type, expectedRevision, record, scope = localAccountScope()) {
+  scope.assertCurrent()
+  const source = scope.db
   const clean = record ? plain(record) : null
   const held = syncState.pendingConflicts.find((item) => item.id === recordId)
   if (held) {
-    await db.syncMeta.put({ key: `conflict:${recordId}`, value: { ...plain(held), localRecord: clean } })
-    const update = () => { held.localRecord = clean }
+    await source.syncMeta.put({ key: `conflict:${recordId}`, value: { ...plain(held), localRecord: clean } })
+    scope.assertCurrent()
+    const update = () => { if (scope.isCurrent()) held.localRecord = clean }
     if (Dexie.currentTransaction) Dexie.currentTransaction.on('complete', update)
     else update()
     return
   }
-  const existing = await db.outbox.where('recordId').equals(recordId).first()
+  const existing = await source.outbox.where('recordId').equals(recordId).first()
+  scope.assertCurrent()
   const version = uid('change-')
   if (existing) {
-    await db.outbox.update(existing.id, { record: clean, expectedRevision, version })
+    await source.outbox.update(existing.id, { record: clean, expectedRevision, version })
   } else {
-    await db.outbox.add({
+    await source.outbox.add({
       recordId,
       type,
       expectedRevision,
@@ -88,13 +92,15 @@ async function upsertOutbox(recordId, type, expectedRevision, record) {
       createdAt: Date.now(),
     })
   }
+  scope.assertCurrent()
 }
 
 // 记录新增/修改后调用
-export async function enqueueRecord(table, row) {
+export async function enqueueRecord(table, row, scope = localAccountScope()) {
   const type = table === 'kv' ? row?.syncType : TYPE_BY_TABLE[table]
   if (!type || !row || !row.id) return
-  await upsertOutbox(row.id, type, row._rev || 0, stripLocal(row, type))
+  await upsertOutbox(row.id, type, row._rev || 0, stripLocal(row, type), scope)
+  scope.assertCurrent()
   scheduleSync()
 }
 
@@ -102,40 +108,57 @@ export async function enqueueRecord(table, row) {
 export async function enqueueDelete(table, id) {
   const type = TYPE_BY_TABLE[table]
   if (!type || !id) return
-  await db.transaction('rw', db[table], db.outbox, db.syncMeta, async () => {
-    const live = await db[table].get(id)
-    const existing = await db.outbox.where('recordId').equals(id).first()
+  const scope = localAccountScope(), source = scope.db
+  scope.assertCurrent()
+  await source.transaction('rw', source[table], source.outbox, source.syncMeta, async () => {
+    scope.assertCurrent()
+    const live = await source[table].get(id)
+    const existing = await source.outbox.where('recordId').equals(id).first()
     const expectedRevision = live?._rev || existing?.expectedRevision || 0
-    const batch = await db.syncMeta.get('pendingLearningCommand')
+    const batch = await source.syncMeta.get('pendingLearningCommand')
     const inFlight = batch?.value?.items.some((item) => item.recordId === id)
-    await db[table].delete(id)
+    scope.assertCurrent()
+    await source[table].delete(id)
     if (expectedRevision === 0 && !inFlight && !heldIds.has(id)) {
-      if (existing) await db.outbox.delete(existing.id)
+      if (existing) await source.outbox.delete(existing.id)
     } else {
-      await upsertOutbox(id, type, expectedRevision, null)
+      await upsertOutbox(id, type, expectedRevision, null, scope)
     }
+    scope.assertCurrent()
   })
+  scope.assertCurrent()
   scheduleSync()
 }
 
-export async function writeRecord(table, row, { create = false } = {}) {
+export async function writeRecord(table, row, { create = false, scope = localAccountScope() } = {}) {
+  scope.assertCurrent()
+  const source = scope.db
   const value = plain(row)
-  await db.transaction('rw', db[table], db.outbox, db.syncMeta, async () => {
-    await db[table][create ? 'add' : 'put'](value)
-    await enqueueRecord(table, value)
+  await source.transaction('rw', source[table], source.outbox, source.syncMeta, async () => {
+    scope.assertCurrent()
+    await source[table][create ? 'add' : 'put'](value)
+    await enqueueRecord(table, value, scope)
+    scope.assertCurrent()
   })
+  scope.assertCurrent()
   return value
 }
 
 export async function patchRecord(table, id, patch) {
+  const scope = localAccountScope(), source = scope.db
+  scope.assertCurrent()
   let value = null
-  await db.transaction('rw', db[table], db.outbox, db.syncMeta, async () => {
-    const current = await db[table].get(id)
+  await source.transaction('rw', source[table], source.outbox, source.syncMeta, async () => {
+    scope.assertCurrent()
+    const current = await source[table].get(id)
+    scope.assertCurrent()
     if (!current) return
     value = { ...current, ...plain(patch) }
-    await db[table].put(value)
-    await enqueueRecord(table, value)
+    await source[table].put(value)
+    await enqueueRecord(table, value, scope)
+    scope.assertCurrent()
   })
+  scope.assertCurrent()
   return value
 }
 
