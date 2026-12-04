@@ -637,9 +637,9 @@ function exportCsv() {
 .content-pie-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .content-pie-center strong { font-size: 16px; font-weight: 800; color: var(--ink); letter-spacing: -0.3px; }
 .content-pie-center small { margin-top: 2px; font-size: 12px; color: var(--faint); }
-.content-legend { flex: 1; min-width: 160px; display: grid; gap: 10px; font-size: 14px; }
-.legend-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 10px; background: #f8faff; }
-.legend-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
+.content-legend { flex: 1 1 240px; min-width: 0; display: grid; gap: 10px; font-size: 14px; }
+.legend-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 7px 10px; border-radius: 10px; background: #f8faff; }
+.legend-name { display: inline-flex; flex: 1 1 160px; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
 .legend-name i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .legend-row small { flex-shrink: 0; color: var(--sub); font-variant-numeric: tabular-nums; }
 .content-empty { margin: 0; color: var(--faint); font-size: 14px; }
