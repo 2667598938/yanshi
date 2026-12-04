@@ -13,7 +13,7 @@ RUN --mount=type=secret,id=build_ca \
 FROM nginx:stable-alpine
 COPY --link --chmod=0644 deploy/azure/nginx-container.conf /etc/nginx/nginx.conf
 COPY --link --chmod=0644 deploy/azure/security-headers.conf /etc/nginx/security-headers.conf
-COPY --link --from=build /build/dist/ /usr/share/nginx/html/
+COPY --link --chmod=u=rwX,go=rX --from=build /build/dist/ /usr/share/nginx/html/
 USER 101:101
 EXPOSE 8080
 ENTRYPOINT ["nginx"]
