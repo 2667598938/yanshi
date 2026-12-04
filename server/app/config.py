@@ -99,6 +99,7 @@ class Settings(BaseSettings):
     vip_price_monthly: int = Field(default=19, ge=0)
     vip_price_quarterly: int = Field(default=49, ge=0)
     vip_price_yearly: int = Field(default=149, ge=0)
+    # 兼容旧部署；生产出口已改为允许任意公网 HTTPS，本字段不再参与域名限制。
     ai_custom_hosts: str = ""
     ai_allow_private_hosts: bool = False
     ai_vision_enabled: bool = True

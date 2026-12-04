@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import socket
 
 import httpx
 import pytest
@@ -124,6 +125,32 @@ def test_fetch_models_claude_key_error_is_explicit(monkeypatch):
     )
     assert not result
     assert result.error["code"] == "AI_KEY_INVALID"
+
+
+def test_fetch_models_claude_follows_pagination(monkeypatch):
+    seen = []
+
+    def handle(request):
+        after = request.url.params.get("after_id")
+        seen.append(after)
+        if after is None:
+            return httpx.Response(200, json={
+                "data": [{"id": "claude-a"}],
+                "has_more": True,
+                "last_id": "page-2",
+            })
+        return httpx.Response(200, json={
+            "data": [{"id": "claude-b"}],
+            "has_more": False,
+            "last_id": "page-2",
+        })
+
+    mock_async(monkeypatch, handle)
+    result = asyncio.run(
+        ai.fetch_models("https://api.anthropic.com", "sk-ant-mock-key", "claude")
+    )
+    assert result == ["claude-a", "claude-b"]
+    assert seen == [None, "page-2"]
 
 
 # ---------------------------------------------------------------- Claude：对话
@@ -339,6 +366,19 @@ def test_save_key_manual_image_override_still_allowed(client, friend):  # noqa: 
     assert r.json()["data"]["supports_images"] is True
 
 
+def test_save_custom_key_defaults_to_all_capabilities(client, friend):  # noqa: F811
+    r = client.put(
+        "/api/v1/ai/key",
+        headers=friend,
+        json={"provider": "custom", "base_url": "https://api.deepseek.com/v1",
+              "model": "vendor-model-a", "api_key": "sk-custom-test-key-12345678"},
+    )
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    assert data["supports_tools"] is True
+    assert data["supports_images"] is True
+
+
 # ---------------------------------------------------------------- HTTP：Claude 对话与工具口径
 
 def test_claude_chat_works_without_tools(client, friend, monkeypatch):  # noqa: F811
@@ -428,16 +468,21 @@ def test_models_endpoint_gemini_key_error_surfaces_as_fallback(client, friend, m
     assert data["error"]["code"] == "AI_KEY_INVALID"
 
 
-# ---------------------------------------------------------------- 出口白名单
+# ---------------------------------------------------------------- 出口校验
 
-def test_production_allowlist_includes_new_providers():
+def test_production_accepts_new_providers(monkeypatch):
     from app.services.outbound import validate_ai_base
 
+    def public_dns(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ("93.184.216.34", port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", public_dns)
     settings = Settings(_env_file=None, environment="production")
     for url in (
         "https://api.anthropic.com",
         "https://generativelanguage.googleapis.com/v1beta/openai",
         "https://dashscope.aliyuncs.com/compatible-mode/v1",
         "https://ark.cn-beijing.volces.com/api/v3",
+        "https://www.678api.com/v1",
     ):
         assert validate_ai_base(settings, url)
