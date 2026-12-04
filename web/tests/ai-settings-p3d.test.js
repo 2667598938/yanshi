@@ -135,6 +135,11 @@ it('服务地址与默认模型自动配置好：默认收起只读展示，展�
   expect(customBase.element.value).toBe('')
   expect(customBase.element.disabled).toBe(false)
   expect(wrapper.text()).toContain('OpenAI 兼容')
+  // 自定义端点不再写死能力：图片与工具默认开启，用户仍可手动关闭。
+  const capabilityBoxes = wrapper.findAll('input[type="checkbox"]')
+  expect(capabilityBoxes).toHaveLength(2)
+  expect(capabilityBoxes[0].element.checked).toBe(true)
+  expect(capabilityBoxes[1].element.checked).toBe(true)
   wrapper.unmount()
 })
 

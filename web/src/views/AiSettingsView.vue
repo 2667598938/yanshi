@@ -33,7 +33,7 @@ const PROVIDERS = [
   { id: 'stepfun', label: '阶跃星辰', base: 'https://api.stepfun.com/v1', model: 'step-5-preview', tools: true, images: true },
   { id: 'hunyuan', label: '腾讯混元', base: 'https://api.hunyuan.cloud.tencent.com/v1', model: 'hunyuan-turbos-latest', tools: true, images: false, note: '用 TokenHub API Key，不是 CAM SecretId/SK' },
   { id: 'yi', label: '零一万物 Yi', base: 'https://api.lingyiwanwu.com/v1', model: 'yi-lightning', tools: true, images: false, note: '官方文档页未直接拉取到，模型名如遇 404 请先核对' },
-  { id: 'custom', label: '自定义', base: '', model: '', tools: false, images: false, note: '请填写 OpenAI 兼容的服务地址与模型，如 OneAPI、Ollama、vLLM' },
+  { id: 'custom', label: '自定义', base: '', model: '', tools: true, images: true, note: '默认放开工具与图片能力；请填写 OpenAI 兼容的服务地址与模型，如 OneAPI、Ollama、vLLM' },
 ]
 
 const provider = ref('deepseek')
