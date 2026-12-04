@@ -353,11 +353,11 @@ watch(
         </div>
         <template v-else-if="phase !== 'idle'">
           <div class="active-controls">
-            <button class="ctl-main" :disabled="timer.leaseLost" @click="toggle">
+            <button class="ctl-main" :disabled="timer.leaseLost || !!timer.failedFinish" @click="toggle">
               <component :is="timer.isPaused ? Play : Pause" :size="22" :stroke-width="2.4" />
-              <span>{{ timer.leaseLost ? '主计时权限已失效' : timer.isPaused ? '继续' : '暂停' }}</span>
+              <span>{{ timer.failedFinish ? '记录待保存' : timer.leaseLost ? '主计时权限已失效' : timer.isPaused ? '继续' : '暂停' }}</span>
             </button>
-            <button class="ctl-end" @click="openConfirm">结束</button>
+            <button class="ctl-end" :disabled="!!timer.failedFinish" @click="openConfirm">结束</button>
           </div>
         </template>
       </div>

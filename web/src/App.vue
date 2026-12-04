@@ -15,6 +15,7 @@ import { useSubjectsStore } from './stores/subjects'
 import { useAuthStore } from './stores/auth'
 import { useTimerOwnership } from './composables/useTimerOwnership'
 import SessionIssues from './components/SessionIssues.vue'
+import TimerSaveIssue from './components/TimerSaveIssue.vue'
 import { useGroupPresence } from './composables/useGroupPresence'
 import { useNotificationsStore } from './stores/notifications'
 import { useClockStore } from './stores/clock'
@@ -53,7 +54,7 @@ onMounted(() => {
   window.addEventListener('resize', measureNotices)
 })
 watch(
-  () => [auth.user?.is_private_mode, timer.remoteLease, timer.leaseLost],
+  () => [auth.user?.is_private_mode, timer.remoteLease, timer.leaseLost, timer.failedFinish],
   () => nextTick(measureNotices),
 )
 clock.start()
@@ -119,7 +120,8 @@ watch(
     <div ref="noticeStack" class="notice-stack">
       <div v-if="isLearner && auth.user?.is_private_mode" class="privacy-banner">隐私模式已开启，小组内其他人看不到你的学习数据</div>
       <div v-if="isLearner && timer.remoteLease && !timer.current" class="privacy-banner">另一设备正在主计时：{{timer.remoteLease.label||'专注中'}}，本机仅查看。</div>
-      <div v-if="isLearner && timer.leaseLost" class="privacy-banner">本机已失去主计时权限并暂停。<button @click="timer.abort()">结束本机记录并同步检查冲突</button></div>
+      <div v-if="isLearner && timer.leaseLost" class="privacy-banner">本机已失去主计时权限并暂停。<button :disabled="timer.persisting" @click="timer.tryFinish(false, 'abandoned')">结束本机记录并同步检查冲突</button></div>
+      <TimerSaveIssue v-if="isLearner" />
       <OfflineBanner />
       <StudyStatusBar v-if="isLearner" />
     </div>

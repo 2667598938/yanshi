@@ -42,6 +42,7 @@ export const useTimerStore = defineStore('timer', {
     remoteLease: null, claiming: false, claimGeneration:0, startError: '', leaseLost: !!loadCurrent()?.leaseLost,
     now: clockNow(),
     lastFinished: null, // { session, at, auto }
+    failedFinish: null,
     ...loadCycle(),
     persisting: false,
   }),
@@ -57,8 +58,11 @@ export const useTimerStore = defineStore('timer', {
     elapsedSec(s) {
       if (!s.current) return 0
       const c = s.current
-      const end = c.paused ? c.pausedAt : s.now
-      return Math.max(0, Math.floor((end - c.startedAt - c.pauseAccum) / 1000))
+      const failed = s.failedFinish?.sessionId === c.id ? s.failedFinish : null
+      if (failed?.auto && c.mode === 'timer') return c.plannedMin * 60
+      const end = c.paused ? c.pausedAt : (failed?.at ?? s.now)
+      const seconds = Math.max(0, Math.floor((end - c.startedAt - c.pauseAccum) / 1000))
+      return failed ? Math.min(seconds, MAX_FOCUS_SEC) : seconds
     },
     plannedSec(s) {
       return s.current && s.current.mode === 'timer' ? s.current.plannedMin * 60 : 0
@@ -150,20 +154,38 @@ export const useTimerStore = defineStore('timer', {
         return
       }
       const c = this.current
-      if (!c) return
+      if (!c || this.failedFinish) return
       if (c.paused) {
-        if (this.now - c.pausedAt >= MAX_PAUSE_MS) this.finish(false, '', 'pause_timeout')
+        if (this.now - c.pausedAt >= MAX_PAUSE_MS) return this.tryFinish(false, 'pause_timeout')
         return
       }
       // 结束优先级：倒计时到计划时长先判完成（含 180 分钟边界）；正向计时才按 180 分钟上限退出。
       if (c.mode === 'timer' && this.remainingSec <= 0) {
-        this.finish(true)
-        return
+        return this.tryFinish(true)
       }
       if (c.mode !== 'timer' && this.elapsedSec >= MAX_FOCUS_SEC) {
-        this.finish(false, '', 'timeout')
-        return
+        return this.tryFinish(false, 'timeout')
       }
+    },
+    // 失败后等待显式重试，不让 ticker 每 500ms 重复写入。
+    async tryFinish(auto, reason = 'completed') {
+      const sessionId = this.current?.id
+      if (!sessionId || this.persisting) return
+      const owner = useAuthStore().user?.id, claim = this.claimGeneration
+      const at = this.failedFinish?.at ?? clockNow()
+      try {
+        return await this.finish(auto, '', reason)
+      } catch (error) {
+        if (owner === useAuthStore().user?.id && claim === this.claimGeneration && this.current?.id === sessionId) {
+          const message = error?.name === 'QuotaExceededError' ? '本机存储空间不足，请释放空间后重试' : error?.message || '本机暂时无法保存记录'
+          this.failedFinish = { sessionId, auto, reason, at, message }
+        }
+      }
+    },
+    retryFinish() {
+      const failed = this.failedFinish
+      if (!failed || failed.sessionId !== this.current?.id) return
+      return this.tryFinish(failed.auto, failed.reason)
     },
     stopTicker() {
       if (ticker && !this.current && (!this.rest || this.rest.finished)) {
@@ -221,6 +243,7 @@ export const useTimerStore = defineStore('timer', {
       this.sessions = []
       this.loaded = false
       this.lastFinished = null
+      this.failedFinish = null
       this.current = loadCurrent()
       this.leaseLost = !!this.current?.leaseLost
       Object.assign(this, loadCycle())
@@ -267,6 +290,7 @@ export const useTimerStore = defineStore('timer', {
       } finally { if(claim===this.claimGeneration)this.claiming = false }
     },
     pause() {
+      if (this.failedFinish) return false
       if (this.current && !this.current.paused) {
         this.current.paused = true
         this.current.pausedAt = clockNow()
@@ -274,13 +298,14 @@ export const useTimerStore = defineStore('timer', {
       }
     },
     resume() {
+      if (this.failedFinish) return false
       if (this.leaseLost || this.current?.leaseLost) {
         this.startError = '本机已失去主计时权限，请结束本机记录后重新开始'
         return false
       }
       if (this.current && this.current.paused) {
         const pauseMs = Math.max(0, clockNow() - this.current.pausedAt)
-        if (pauseMs >= MAX_PAUSE_MS) return this.finish(false, '', 'pause_timeout')
+        if (pauseMs >= MAX_PAUSE_MS) return this.tryFinish(false, 'pause_timeout')
         this.current.pauseAccum += pauseMs
         this.current.maxPauseMs = Math.max(this.current.maxPauseMs || 0, pauseMs)
         this.current.paused = false
@@ -296,6 +321,10 @@ export const useTimerStore = defineStore('timer', {
       if (!c || this.persisting) return
       const owner=useAuthStore().user?.id,claim=this.claimGeneration
       const recoveryKey = currentKey()
+      const failed = this.failedFinish?.sessionId === c.id ? this.failedFinish : null
+      if (failed) { auto = failed.auto; reason = failed.reason }
+      // 重试沿用首次结算时刻，等待保存不增加有效时长。
+      const finishedAt = failed?.at ?? clockNow()
       this.persisting = true
       // 到点后 500ms ticker 可能在本函数 await 期间再次触发；先同步摘除当前计时并停表，
       // 保证一次专注只落库一次（避免重复进入导致同 id 再写 sessions 触发 Dexie 主键冲突）
@@ -305,7 +334,7 @@ export const useTimerStore = defineStore('timer', {
       const rawSec = Math.max(
         0,
         Math.floor(
-          ((c.paused ? c.pausedAt : clockNow()) - c.startedAt - c.pauseAccum) / 1000
+          ((c.paused ? c.pausedAt : finishedAt) - c.startedAt - c.pauseAccum) / 1000
         )
       )
       let actualSec = rawSec
@@ -316,7 +345,7 @@ export const useTimerStore = defineStore('timer', {
       // 倒计时在挂起后恢复时仍以原定完成时刻结算，避免回拉重算为挂起时长。
       const endedAt = auto && c.mode === 'timer'
         ? c.startedAt + (c.pauseAccum || 0) + actualSec * 1000
-        : c.paused ? c.pausedAt : clockNow()
+        : c.paused ? c.pausedAt : finishedAt
       const session = {
         id: c.id,
         deviceId: c.deviceId || 'legacy',
@@ -333,7 +362,7 @@ export const useTimerStore = defineStore('timer', {
         endedAt,
         pauseAccum: c.pauseAccum || 0, // 毫秒，累计已恢复的暂停，用于时长扣减
         maxPauseMs: Math.max(c.maxPauseMs || 0,
-          c.paused ? Math.max(0, clockNow() - c.pausedAt) : 0),
+          c.paused ? Math.max(0, finishedAt - c.pausedAt) : 0),
         date: dayKey(new Date(c.startedAt)), // 跨零点按开始时刻归日
         note: (note || '').trim(),
         createdAt: endedAt,
@@ -356,6 +385,7 @@ export const useTimerStore = defineStore('timer', {
       })
       localStorage.removeItem(recoveryKey)
       if(owner!==useAuthStore().user?.id||claim!==this.claimGeneration)return session
+      this.failedFinish = null
       if (!duplicated) {
         this.sessions.push(session)
         if (status === 'done' && actualSec > 0) {
@@ -401,6 +431,7 @@ export const useTimerStore = defineStore('timer', {
       this.saveCycle()
       this.lastFinished = null
       this.saveCurrent()
+      this.failedFinish = null
       this.stopTicker()
     },
   },

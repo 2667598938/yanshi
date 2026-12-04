@@ -54,6 +54,75 @@ it('结束记录事务失败仍保留原计时，重试只写入一次', async (
 })
 const atMinute = (n) => vi.setSystemTime(base + n * 60000)
 
+it('自动结束保存失败会提示一次并停止重复写入，重试保留原完成时刻', async () => {
+  await timer.start({ subjectId: 'math', plannedMin: 25 })
+  atMinute(25); timer.now = Date.now()
+  const rejected = Promise.reject(new Error('synthetic auto-save failure'))
+  rejected.catch(() => {})
+  const finish = vi.spyOn(timer, 'finish').mockReturnValueOnce(rejected)
+  await timer.checkLimits()
+  expect(timer.failedFinish).toMatchObject({ sessionId: timer.current.id, auto: true, message: 'synthetic auto-save failure' })
+  for (let i = 0; i < 5; i++) await timer.checkLimits()
+  expect(finish).toHaveBeenCalledTimes(1)
+  atMinute(40)
+  await timer.retryFinish()
+  expect(timer.failedFinish).toBeNull()
+  expect(await db.sessions.count()).toBe(1)
+  expect(timer.lastFinished.session).toMatchObject({ actualSec: 1500, endedAt: base + 25 * 60000 })
+})
+
+it('真实自动结束事务失败不会丢计时，重试保存后才开始休息', async () => {
+  await timer.start({ subjectId: 'math', plannedMin: 25 })
+  const id = timer.current.id
+  atMinute(25); timer.now = Date.now()
+  vi.spyOn(localAccountScope().db, 'transaction').mockRejectedValueOnce(new Error('synthetic disk full'))
+  const original = timer.finish.bind(timer)
+  vi.spyOn(timer, 'finish').mockImplementation((...args) => {
+    const pending = original(...args)
+    pending.catch(() => {}) // 旧实现不处理 ticker 的拒绝；避免测试自身产生未处理拒绝。
+    return pending
+  })
+  await timer.checkLimits()
+  await vi.waitFor(() => expect(timer.persisting).toBe(false))
+  expect(timer.failedFinish?.sessionId).toBe(id)
+  expect(timer.rest).toBeNull()
+  expect(JSON.parse(localStorage.getItem(currentKey())).id).toBe(id)
+  expect(await db.sessions.count()).toBe(0)
+  await timer.retryFinish()
+  expect(await db.sessions.count()).toBe(1)
+  expect(timer.rest).not.toBeNull()
+  expect(timer.cycleCount).toBe(1)
+})
+
+it.each([
+  { pause: false, minute: 181, seconds: 10800, reason: 'timeout', endedAt: base + 181 * 60000 },
+  { pause: true, minute: 36, seconds: 300, reason: 'pause_timeout', endedAt: base + 5 * 60000 },
+])('自动 $reason 失败后的等待不增加学习时长或暂停时长', async ({ pause, minute, seconds, reason, endedAt }) => {
+  await timer.start({ subjectId: 'math', mode: 'stopwatch' })
+  if (pause) { atMinute(5); timer.pause() }
+  atMinute(minute); timer.now = Date.now()
+  const rejected = Promise.reject(new Error('synthetic storage failure')); rejected.catch(() => {})
+  vi.spyOn(timer, 'finish').mockReturnValueOnce(rejected)
+  await timer.checkLimits()
+  atMinute(minute + 15); timer.now = Date.now()
+  expect(timer.elapsedSec).toBe(seconds)
+  expect(timer.pause()).toBe(false); expect(timer.resume()).toBe(false)
+  await timer.retryFinish()
+  expect(timer.lastFinished.session).toMatchObject({ actualSec: seconds, end_reason: reason, endedAt })
+  if (pause) expect(timer.lastFinished.session.maxPauseMs).toBe(31 * 60000)
+})
+
+it('等待旧计时保存失败时切换账号，不把旧错误带到新账号', async () => {
+  await timer.start({ subjectId: 'math', plannedMin: 25 })
+  let reject
+  vi.spyOn(timer, 'finish').mockImplementationOnce(() => new Promise((_, fail) => { reject = fail }))
+  const pending = timer.tryFinish(true)
+  timer.resetForAccount()
+  reject(new Error('old account storage error'))
+  await pending
+  expect(timer.failedFinish).toBeNull()
+})
+
 it('25 分钟有效专注和 10 分钟暂停序列化一致', async () => {
   timer.start({ subjectId: 'math', mode: 'stopwatch' })
   atMinute(10); timer.pause()
