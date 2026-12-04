@@ -206,6 +206,7 @@ export const inspirationApi = {
 
 // ------------------------------------------------------------ 后台
 export const adminApi = {
+  workQueue: () => http.get('/admin/work-queue'),
   resourceQueue: (status='pending',after_id=0) => http.get('/admin/resources',{query:{status,after_id}}),
   reviewResource: (id,body) => http.post(`/admin/resources/${id}/review`,body),
   config: () => http.get('/admin/config'),

@@ -1,5 +1,5 @@
 <script setup>
-import {ref,computed,onMounted} from 'vue'
+import {ref,computed,onMounted,onBeforeUnmount} from 'vue'
 import {useRouter} from 'vue-router'
 import {adminApi} from '../api'
 import {useToast} from '../composables/useToast'
@@ -7,11 +7,26 @@ import {mdWeekLabel} from '../utils/date'
 const router=useRouter(),{toast}=useToast(),config=ref(null),logs=ref([]),diagnostics=ref(null),busy=ref(false),revision=ref(0)
 const logAction=ref(''),logActor=ref(''),moreLogs=ref(true)
 const passwordOnly=ref(true)
+const requestedAudit = Number(router.currentRoute?.value?.query?.audit_id)
+const auditId = ref(Number.isSafeInteger(requestedAudit) && requestedAudit > 0 ? requestedAudit : null)
+const logsLoading = ref(false), logsError = ref('')
+let logGeneration = 0, alive = true
+function auditQuery(){return auditId.value ? {audit_id:auditId.value} : {}}
+function clearAudit(){auditId.value=null;router.replace('/admin/operations');loadLogs()}
 function clampStep(target,key,delta,min,max){target[key]=Math.max(min,Math.min(max,(Number(target[key])||0)+delta))}
 const examDateLabel=computed(()=>{if(!config.value?.exam_date)return '';try{return mdWeekLabel(config.value.exam_date)}catch{return ''}})
-async function loadLogs(append=false){try{const rows=await adminApi.auditLogs(100,{action:logAction.value,...(logActor.value?{actor_id:Number(logActor.value)}:{}),...(append&&logs.value.length?{before_id:logs.value.at(-1).id}:{})});logs.value=append?[...logs.value,...rows]:rows;moreLogs.value=rows.length===100}catch(e){toast(e.message)}}
+async function loadLogs(append=false){
+ const generation=++logGeneration
+ logsLoading.value=true;logsError.value=''
+ try{
+  const rows=await adminApi.auditLogs(100,{...auditQuery(),action:logAction.value,...(logActor.value?{actor_id:Number(logActor.value)}:{}),...(append&&logs.value.length?{before_id:logs.value.at(-1).id}:{})})
+  if(!alive||generation!==logGeneration)return
+  logs.value=append?[...logs.value,...rows]:rows;moreLogs.value=!auditId.value&&rows.length===100
+ }catch(e){if(alive&&generation===logGeneration)logsError.value=e.message||'操作记录暂时不可用'}
+ finally{if(alive&&generation===logGeneration)logsLoading.value=false}
+}
 const batch=ref({count:5,remark:'',expires_days:7,vip_days:30}),codes=ref([])
-async function load(){try{const [c,l,d]=await Promise.all([adminApi.config(),adminApi.auditLogs(100),adminApi.diagnostics()]);config.value=c.values;passwordOnly.value=c.auth_password_only!==false;revision.value=c.revision;logs.value=l;diagnostics.value=d}catch(e){toast(e.message)}}
+async function load(){const records=loadLogs();try{const [c,d]=await Promise.all([adminApi.config(),adminApi.diagnostics()]);if(alive){config.value=c.values;passwordOnly.value=c.auth_password_only!==false;revision.value=c.revision;diagnostics.value=d}}catch(e){if(alive)toast(e.message)}await records}
 async function save(){busy.value=true;try{const body={...config.value,expected_revision:revision.value};if(passwordOnly.value)delete body.registration_open;const result=await adminApi.updateConfig(body);revision.value=result.revision;toast('配置已保存')}catch(e){toast(e.message);if(e.status===409)toast('你的输入仍保留，请复制后重新载入比较')}finally{busy.value=false}}
 async function generate(){busy.value=true;try{codes.value=await adminApi.batchInvites(batch.value);toast(`已生成${codes.value.length}个，可导出CSV`)}catch(e){toast(e.message)}finally{busy.value=false}}
 function exportCodes(){
@@ -20,8 +35,10 @@ function exportCodes(){
  const url=URL.createObjectURL(new Blob(['\uFEFF'+text],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='yanshi-invites.csv';a.click();URL.revokeObjectURL(url)
 }
 onMounted(load)
+onBeforeUnmount(()=>{alive=false;logGeneration++})
 </script>
 <template><div class="page"><button class="btn btn-outline" @click="router.back()">返回后台</button><h2>设置、日志与运行状态</h2>
+<p v-if="auditId" class="card">正在查看处理记录 #{{auditId}}。<button type="button" class="btn btn-outline btn-sm" @click="clearAudit">查看全部记录</button></p>
 <div v-if="config" class="card"><h3>站点配置 · 版本{{revision}}</h3><p class="card-desc">改完点保存配置，新注册的账号会按这里来。</p>
 <label class="field"><span class="f-label">站名</span><input v-model="config.site_name" class="input" maxlength="60" /></label>
 <div class="switch-row"><span class="switch-copy"><strong>开放注册</strong><small>{{passwordOnly?'内测仅账号密码，账号由管理员创建':'仍受部署账号上限约束'}}</small></span><button type="button" class="switch" role="switch" :aria-checked="!passwordOnly && config.registration_open" :class="{ on: !passwordOnly && config.registration_open }" :disabled="passwordOnly" @click="config.registration_open=!config.registration_open"><i></i></button></div>
@@ -43,7 +60,9 @@ onMounted(load)
 <div class="diag-row"><span>账号上限</span><span>{{diagnostics.account_max_users}}</span></div>
 <div class="diag-row"><span>登录渠道</span><span>{{diagnostics.auth_channels?.join('、')}}</span></div>
 <p>配置就绪不等于真实联调通过。</p></div>
-<div class="card mt16"><h3>操作日志</h3><div class="log-tools"><input v-model="logAction" class="input" placeholder="操作名称筛选" /><input v-model="logActor" class="input" type="number" placeholder="操作人ID（可选）" /><button class="btn btn-outline" @click="loadLogs(false)">查询</button></div><div v-if="!logs.length" class="empty">还没有操作日志，管理员的操作会记在这里</div><div v-for="row in logs" :key="row.id" class="log-row"><div class="log-head">{{row.created_at}} · 操作人{{row.actor_id??'历史未记录'}} · 目标{{row.user_id??'平台'}} · {{row.action}}</div><div v-if="row.detail" class="detail">{{row.detail}}</div></div><button v-if="moreLogs && logs.length" class="btn btn-outline" @click="loadLogs(true)">加载更早日志</button></div></div></template>
+<div class="card mt16"><h3>操作日志</h3><div class="log-tools"><input v-model="logAction" class="input" placeholder="操作名称筛选" /><input v-model="logActor" class="input" type="number" placeholder="操作人ID（可选）" /><button class="btn btn-outline" @click="loadLogs(false)">查询</button></div>
+<p v-if="logsLoading" role="status">正在读取操作记录…</p><p v-else-if="logsError" role="alert">{{logsError}}，请重新查询。</p>
+<template v-else><div v-if="!logs.length" class="empty">{{auditId?'未找到该处理记录，请核对编号':'还没有操作日志，管理员的操作会记在这里'}}</div><div v-for="row in logs" :key="row.id" class="log-row"><div class="log-head">{{row.created_at}} · 操作人{{row.actor_id??'历史未记录'}} · 目标{{row.user_id??'平台'}} · {{row.action}}</div><div v-if="row.detail" class="detail">{{row.detail}}</div></div><button v-if="moreLogs && logs.length" class="btn btn-outline" @click="loadLogs(true)">加载更早日志</button></template></div></div></template>
 <style scoped>
 .card h3{margin:0 0 4px}.card-desc{font-size:13px;color:var(--sub);margin:0 0 12px}
 .field{display:block;margin:12px 0}.f-label{display:block;font-size:14px;font-weight:700;margin-bottom:6px}

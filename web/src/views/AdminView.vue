@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft, Copy, Plus, UserPlus, Megaphone, Users, Trash2, Ban, KeyRound,
@@ -14,6 +14,7 @@ import { useToast } from '../composables/useToast'
 import { askInput, askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
+import AdminWorkQueue from '../components/AdminWorkQueue.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -21,6 +22,7 @@ const { toast } = useToast()
 const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
 
 const overview = ref(null)
+const workQueue = ref(null)
 const members = ref([])
 const invites = ref([])
 const announcements = ref([])
@@ -104,6 +106,7 @@ async function approveInspiration(row) {
   try {
     const next = await inspirationApi.adminReview(row.id, { action: 'approve', note: '' })
     Object.assign(row, next)
+    await workQueue.value?.refresh()
     toast('已通过')
   } catch (e) {
     toast(e.message)
@@ -126,6 +129,7 @@ async function rejectInspiration() {
     toast('已驳回')
     sheet.value = null
     inspTarget.value = null
+    await workQueue.value?.refresh()
   } catch (e) {
     toast(e.message)
   }
@@ -146,6 +150,7 @@ async function takedownInspiration() {
     sheet.value = null
     takedownTarget.value = null
     await loadInspirations(inspFilter.value)
+    await workQueue.value?.refresh()
   } catch (e) {
     toast(e.message)
   }
@@ -155,6 +160,15 @@ function switchTab(next) {
   tab.value = next
   if (next === 'request') loadRequests('pending')
   if (next === 'content') loadInspirations('pending')
+}
+async function openQueue(key) {
+  listSearch.value = ''
+  listPage.value = 1
+  switchTab(key === 'requests' ? 'request' : 'content')
+  await nextTick()
+  const target = document.getElementById('admin-current-list')
+  target?.scrollIntoView?.({ block: 'start' })
+  target?.querySelector('input')?.focus({ preventScroll: true })
 }
 
 function openVip(m) {
@@ -191,6 +205,7 @@ async function approveRequest(r) {
       requests.value = requests.value.filter((x) => x.id !== row.id)
     }
     toast('已通过')
+    await workQueue.value?.refresh()
   } catch (e) {
     toast(e.message)
   }
@@ -204,6 +219,7 @@ async function revokeRequest(r) {
       requests.value = requests.value.filter((x) => x.id !== row.id)
     }
     toast('已撤销授权')
+    await workQueue.value?.refresh()
   } catch (e) {
     toast(e.message)
   }
@@ -227,6 +243,7 @@ async function submitReject() {
     }
     sheet.value = null
     toast('已驳回')
+    await workQueue.value?.refresh()
   } catch (e) {
     toast(e.message)
   }
@@ -351,6 +368,7 @@ async function toggleAnnouncement(row){
     <p class="admin-intro">成员、审批与内容都在本页按分类管理；资料审核、通知邮件与运行设置在上方快捷入口。</p>
 
     <div class="page">
+      <AdminWorkQueue v-if="auth.isAdmin" ref="workQueue" @open="openQueue" />
       <!-- 概览 -->
       <div v-if="overview" class="ov-grid">
         <div class="ov"><div class="ov-n tnum">{{ overview.member_count }}</div><div class="ov-l">成员</div></div>
@@ -373,7 +391,7 @@ async function toggleAnnouncement(row){
         <button :class="{ on: tab === 'announce' }" @click="switchTab('announce')">公告</button>
       </div>
 
-      <div class="admin-list-tools"><input v-model="listSearch" class="input" type="search" aria-label="搜索当前管理列表" placeholder="搜索当前列表的昵称、邮箱、内容或备注" /><span class="sub">当前已加载列表匹配 {{ matchingRows.length }} 条 · 每页 {{ pageSize }} 条</span></div>
+      <div id="admin-current-list" class="admin-list-tools"><input v-model="listSearch" class="input" type="search" aria-label="搜索当前管理列表" placeholder="搜索当前列表的昵称、邮箱、内容或备注" /><span class="sub">当前已加载列表匹配 {{ matchingRows.length }} 条 · 每页 {{ pageSize }} 条</span></div>
       <p v-if="listSearch && !matchingRows.length" class="empty">没有匹配结果，请调整关键词。</p>
 
       <!-- 邀请码 -->

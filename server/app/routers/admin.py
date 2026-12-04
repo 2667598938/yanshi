@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 import json
 from datetime import timedelta, timezone
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import and_, func, or_, select, update as sa_update
 
@@ -26,6 +26,8 @@ from ..models import (
     RoomPresence,
     User,
     EmailJob,
+    Inspiration,
+    Resource,
 )
 from ..schemas.account import (
     AdminCreateMember,
@@ -52,6 +54,37 @@ from .vip import FEATURE_LABELS
 router = APIRouter(
     prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(get_admin)]
 )
+
+
+@router.get("/work-queue")
+def work_queue(db=Depends(get_db)):
+    """Existing admin workflows, backed by current facts; no personal learning content."""
+    definitions = [
+        ("requests", "功能申请待审批", FeatureRequest, [FeatureRequest.status == "pending"]),
+        ("inspirations", "励志投稿待审核", Inspiration, [Inspiration.status == "pending"]),
+        ("resources", "资料待审核", Resource, [Resource.review_status == "pending", Resource.deleted_at.is_(None)]),
+        ("failed_emails", "通知邮件发送失败", EmailJob, [EmailJob.status == "failed"]),
+    ]
+    queues = []
+    for key, label, model, conditions in definitions:
+        count, oldest = db.execute(
+            select(func.count(), func.min(model.created_at)).select_from(model).where(*conditions)
+        ).one()
+        queues.append({"key": key, "label": label, "count": count, "oldest_at": iso(oldest)})
+    labels = {
+        "admin.review_request": "功能审批处理",
+        "admin.revoke_request": "功能授权撤销",
+        "admin.review_inspiration": "励志投稿审核处理",
+        "admin.takedown_inspiration": "励志投稿下架",
+        "admin.resource_review": "资料审核处理",
+        "email.retry": "通知邮件重新入队",
+    }
+    records = db.scalars(select(Audit).where(Audit.action.in_(labels)).order_by(Audit.id.desc()).limit(8)).all()
+    return ok({
+        "observed_at": iso(utcnow()),
+        "queues": queues,
+        "recent_actions": [{"id": row.id, "label": labels[row.action], "action": row.action, "created_at": iso(row.created_at)} for row in records],
+    })
 
 
 @router.get("/diagnostics")
@@ -762,10 +795,13 @@ def audit_logs(
     before_id: int = 0,
     action: str = "",
     actor_id: int | None = None,
+    audit_id: int | None = Query(default=None, ge=1, le=9223372036854775807),
     db=Depends(get_db),
 ):
     limit = min(max(limit, 1), 200)
     query = select(Audit)
+    if audit_id is not None:
+        query = query.where(Audit.id == audit_id)
     if before_id:
         query = query.where(Audit.id < before_id)
     if action:

@@ -7,7 +7,8 @@ import { useToast } from '../composables/useToast'
 const router = useRouter()
 const { toast } = useToast()
 const rows = ref([])
-const status = ref('all')
+const initialStatus = router.currentRoute?.value?.query?.status
+const status = ref(['pending', 'sending', 'sent', 'retry', 'failed', 'cancelled'].includes(initialStatus) ? initialStatus : 'all')
 const busy = ref(null)
 const labels = { pending: '等待发送', sending: '发送中', sent: '已发送', retry: '等待重试', failed: '发送失败', cancelled: '已取消' }
 function pick(next) { status.value = next; load() }
