@@ -4,7 +4,7 @@ import httpx
 import pytest
 from PIL import Image
 from sqlalchemy import func,select
-from app.models import User,UserAuth,Room
+from app.models import User,UserAuth,Room,Config,LearningRecord,LoginLog
 from app.routers import oauth
 from app.tests.conftest import login
 from app.tests.test_rooms import make_member,h,ADMIN
@@ -44,21 +44,55 @@ def test_room_capacity_types_and_private_listing(client):
     assert av.status_code==200,av.text
     assert av.json()['data']['capacity']==6 and av.json()['data']['media_mode']=='mesh'
 
-def test_github_verified_email_links_existing_account_and_rejects_replay(client,monkeypatch):
+@pytest.mark.parametrize('registration_open',[True,False])
+def test_github_verified_email_never_links_existing_account_without_binding(client,monkeypatch,registration_open):
     settings=client.app.state.settings
     settings.github_client_id='test-client';settings.github_client_secret='test-secret';settings.auth_channels='email,github'
-    async def profile(*args):return '12345','GitHub研友','','admin@test.com'
+    async def profile(*args):return '12345','GitHub研友','','ADMIN@Test.COM'
     monkeypatch.setattr(oauth,'_github_profile',profile)
+    with client.app.state.session_factory() as db:
+        db.get(Config,'registration_open').config_value='true' if registration_open else 'false'
+        db.add(LearningRecord(user_id=1,id='private-task',body='{"id":"private-task","type":"task","title":"原账号私有任务"}'))
+        original_password=db.get(User,1).password_hash
+        db.commit()
     authorize=client.get('/api/v1/auth/oauth/github/authorize',params={'accepted_terms':True})
     assert authorize.status_code==200
     data=authorize.json()['data'];assert 'code_challenge_method=S256' in data['url']
     response=client.get('/api/v1/auth/oauth/github/callback',params={'state':data['state'],'code':'test-code','format':'json'})
-    assert response.status_code==200,response.text
-    assert response.json()['data']['user']['email']=='admin@test.com'
+    assert response.status_code==409,response.text
+    assert '绑定' in response.json()['message']
+    assert 'access_token' not in response.text and 'admin@test.com' not in response.text
+    assert 'yanshi_refresh' not in response.headers.get('set-cookie','')
     with client.app.state.session_factory() as db:
         assert db.scalar(select(func.count()).select_from(User))==1
-        assert db.scalar(select(UserAuth).where(UserAuth.provider=='github')).provider_uid=='12345'
+        assert db.scalar(select(func.count()).select_from(UserAuth))==0
+        assert db.get(User,1).password_hash==original_password
+        assert db.get(LearningRecord,(1,'private-task')).body=='{"id":"private-task","type":"task","title":"原账号私有任务"}'
+        assert db.scalar(select(func.count()).select_from(LoginLog).where(LoginLog.result=='success'))==0
     assert client.get('/api/v1/auth/oauth/github/callback',params={'state':data['state'],'code':'test-code','format':'json'}).status_code==400
+
+@pytest.mark.parametrize('status,expected',[('active',200),('banned',403),('deleted',403)])
+def test_github_existing_binding_uses_provider_id_despite_email_change(client,monkeypatch,status,expected):
+    settings=client.app.state.settings
+    settings.github_client_id='test-client';settings.github_client_secret='test-secret';settings.auth_channels='email,github'
+    async def profile(*args):return '12345','GitHub研友','','other@test.com'
+    monkeypatch.setattr(oauth,'_github_profile',profile)
+    with client.app.state.session_factory() as db:
+        db.get(Config,'registration_open').config_value='false'
+        db.get(User,1).status=status
+        db.add(User(email='other@test.com',nickname='其他账号',password_hash='unusable-test-credential'))
+        db.add(UserAuth(user_id=1,provider='github',provider_uid='12345'))
+        db.commit()
+    data=client.get('/api/v1/auth/oauth/github/authorize',params={'accepted_terms':True}).json()['data']
+    response=client.get('/api/v1/auth/oauth/github/callback',params={'state':data['state'],'code':'test-code','format':'json'})
+    assert response.status_code==expected,response.text
+    if status=='active':
+        assert response.json()['data']['user']['id']==1
+        assert response.json()['data']['user']['email']=='admin@test.com'
+    else:assert 'access_token' not in response.text
+    with client.app.state.session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(User))==2
+        assert db.scalar(select(UserAuth).where(UserAuth.provider=='github')).user_id==1
 
 def test_github_unconfigured_not_advertised(client):
     client.app.state.settings.auth_channels='email,github'

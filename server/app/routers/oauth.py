@@ -59,22 +59,11 @@ def _get_or_create_user(
         if not user or user.status in ("banned", "deleted"):
             raise ApiError(403, 40302, "账号不可用", "请联系管理员")
         return user, False
-    # GitHub identities are keyed by immutable provider ID. Only a verified email may link an existing account.
+    # 邮箱是供应商提供的联系方式，不是原平台账号对新增登录方式的绑定授权。
     if provider == "github" and verified_email:
         existing = db.scalar(select(User).where(func.lower(User.email) == verified_email.casefold()))
         if existing:
-            if existing.status in ("banned", "deleted"):
-                raise ApiError(403, 40302, "账号不可用")
-            other = db.scalar(select(UserAuth).where(UserAuth.user_id == existing.id, UserAuth.provider == provider))
-            if other:
-                raise ApiError(409, 40901, "此邮箱已绑定其他 GitHub 账号")
-            db.add(UserAuth(user_id=existing.id,provider=provider,provider_uid=uid,nickname=nickname or "",avatar_url=avatar or ""))
-            try:
-                db.flush()
-            except IntegrityError:
-                db.rollback()
-                raise ApiError(409,40901,"GitHub账号绑定已变化，请重新登录") from None
-            return existing, False
+            raise ApiError(409, 40901, "请先登录原账号，再绑定此登录方式")
     if not config_get(db, "registration_open", False):
         raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
 
