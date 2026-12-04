@@ -25,6 +25,7 @@ const saving = ref(false)
 const pendingTasks = ref(new Set())
 const sheet = ref(false)
 const editingId = ref(null)
+const editorBusy = computed(() => saving.value || (!!editingId.value && pendingTasks.value.has(editingId.value)))
 const fTitle = ref('')
 const fSubject = ref('')
 const fPhase = ref('custom')
@@ -68,6 +69,7 @@ function dateLabel(key) {
 }
 
 function openAdd() {
+  if (editorBusy.value) return
   editingId.value = null
   fTitle.value = ''
   fSubject.value = subjects.active[0]?.id || 'other'
@@ -78,7 +80,7 @@ function openAdd() {
   sheet.value = true
 }
 function openEdit(t) {
-  if (pendingTasks.value.has(t.id)) return
+  if (editorBusy.value || taskBusy(t.id)) return
   editingId.value = t.id
   fTitle.value = t.title
   fSubject.value = t.subjectId
@@ -93,7 +95,7 @@ function focusTask(task) {
     content: task.title.slice(0, 100) } })
 }
 async function save() {
-  if (saving.value) return
+  if (editorBusy.value) return
   if (!fTitle.value.trim()) {
     toast('请填写任务标题')
     return
@@ -120,19 +122,26 @@ async function save() {
   finally { saving.value = false }
 }
 async function mutateTask(id, action) {
-  if (pendingTasks.value.has(id)) return
+  if (taskBusy(id)) return false
   pendingTasks.value.add(id)
   try {
     await tasks[action](id)
     if (action === 'remove') toast('已删除任务')
+    return true
   } catch (error) {
     toast(error.message || (action === 'remove' ? '删除失败，请重试' : '更新失败，请重试'))
+    return false
   } finally {
     pendingTasks.value.delete(id)
   }
 }
 function toggle(id) { return mutateTask(id, 'toggle') }
-function remove(id) { return mutateTask(id, 'remove') }
+function taskBusy(id) { return pendingTasks.value.has(id) || (saving.value && editingId.value === id) }
+function closeEditor() { if (!editorBusy.value) sheet.value = false }
+async function remove(id) {
+  const removed = await mutateTask(id, 'remove')
+  if (removed && editingId.value === id) sheet.value = false
+}
 </script>
 
 <template>
@@ -170,7 +179,7 @@ function remove(id) { return mutateTask(id, 'remove') }
       <div class="section-title">已逾期</div>
       <div class="card">
         <div v-for="t in overdue" :key="t.id" class="task-row">
-          <button class="check" :disabled="pendingTasks.has(t.id)" :aria-label="`${t.done ? '重新打开' : '完成'}任务：${t.title}`" @click="toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
+          <button class="check" :disabled="taskBusy(t.id)" :aria-label="`${t.done ? '重新打开' : '完成'}任务：${t.title}`" @click="toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
           <div class="task-body" @click="openEdit(t)">
             <div class="task-title danger">{{ t.title }}</div>
             <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
@@ -186,7 +195,7 @@ function remove(id) { return mutateTask(id, 'remove') }
               <span class="due overdue-text">{{ dateLabel(t.dueDate) }}</span>
             </div>
           </div>
-          <button class="del" :disabled="pendingTasks.has(t.id)" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)"><Trash2 :size="15" /></button>
+          <button class="del" :disabled="taskBusy(t.id)" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)"><Trash2 :size="15" /></button>
           <button class="edit" title="为此任务专注" @click="focusTask(t)"><Play :size="15" /></button>
         </div>
       </div>
@@ -197,7 +206,7 @@ function remove(id) { return mutateTask(id, 'remove') }
     <div class="card">
       <div v-if="!todayTasks.length" class="empty">今天没有任务，新建一个吧</div>
       <div v-for="t in todayTasks" :key="t.id" class="task-row">
-        <button class="check" :disabled="pendingTasks.has(t.id)" :aria-label="`${t.done ? '重新打开' : '完成'}任务：${t.title}`" @click="toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
+        <button class="check" :disabled="taskBusy(t.id)" :aria-label="`${t.done ? '重新打开' : '完成'}任务：${t.title}`" @click="toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
         <div class="task-body" @click="openEdit(t)">
           <div class="task-title">{{ t.title }}</div>
           <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
@@ -222,7 +231,7 @@ function remove(id) { return mutateTask(id, 'remove') }
       <div class="section-title">其他待办</div>
       <div class="card">
         <div v-for="t in future" :key="t.id" class="task-row">
-          <button class="check" :disabled="pendingTasks.has(t.id)" :aria-label="`${t.done ? '重新打开' : '完成'}任务：${t.title}`" @click="toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
+          <button class="check" :disabled="taskBusy(t.id)" :aria-label="`${t.done ? '重新打开' : '完成'}任务：${t.title}`" @click="toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
           <div class="task-body" @click="openEdit(t)">
             <div class="task-title">{{ t.title }}</div>
             <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
@@ -249,21 +258,22 @@ function remove(id) { return mutateTask(id, 'remove') }
       <div class="section-title">已完成</div>
       <div class="card">
         <div v-for="t in doneList" :key="t.id" class="task-row done">
-          <button class="check on" :disabled="pendingTasks.has(t.id)" :aria-label="`${t.done ? '重新打开' : '完成'}任务：${t.title}`" @click="toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
+          <button class="check on" :disabled="taskBusy(t.id)" :aria-label="`${t.done ? '重新打开' : '完成'}任务：${t.title}`" @click="toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
           <div class="task-body">
             <div class="task-title">{{ t.title }}</div>
             <div class="task-crit">累计投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟</div>
           </div>
-          <button class="del" :disabled="pendingTasks.has(t.id)" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)"><Trash2 :size="15" /></button>
+          <button class="del" :disabled="taskBusy(t.id)" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)"><Trash2 :size="15" /></button>
         </div>
       </div>
     </template>
   </div>
 
   <!-- 新建/编辑 -->
-  <div v-if="sheet" class="mask task-editor-mask" @click.self="sheet = false">
-    <div class="sheet">
+  <div v-if="sheet" class="mask task-editor-mask" @click.self="closeEditor">
+    <div class="sheet" :aria-busy="editorBusy">
       <div class="sheet-title">{{ editingId ? '编辑任务' : '新建任务' }}</div>
+      <fieldset class="task-editor-fields" :disabled="editorBusy">
 
       <div class="f-label">任务标题</div>
       <input v-model="fTitle" class="input" placeholder="如：高数极限章节习题做完" maxlength="200" />
@@ -317,7 +327,12 @@ function remove(id) { return mutateTask(id, 'remove') }
       <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
         <Check :size="18" />保存
       </button>
-      <button class="btn btn-ghost btn-block mt8" @click="sheet = false">取消</button>
+      <button class="btn btn-ghost btn-block mt8" @click="closeEditor">取消</button>
+      <template v-if="editingId">
+        <button type="button" class="btn btn-ghost btn-block mt8 task-editor-delete" aria-label="删除当前任务" @click="remove(editingId)">删除任务</button>
+        <p class="field-hint">删除任务不会删除已保存的专注记录。</p>
+      </template>
+      </fieldset>
     </div>
   </div>
   <aside v-if="!sheet" class="workspace-placeholder"><ListChecks :size="32" /><h3>把目标拆成今天能完成的事</h3><p>从左侧列表选一个任务开始编辑，或点上方「新建任务」写清验收标准。右侧不会再重复一个入口。</p><div class="ws-kpis"><div><b>{{ todayTasks.length }}</b><span>今日任务</span></div><div><b>{{ todayTasks.filter((t) => t.done).length }}</b><span>今日完成</span></div><div><b>{{ overdue.length }}</b><span>逾期</span></div></div></aside>
@@ -325,6 +340,8 @@ function remove(id) { return mutateTask(id, 'remove') }
 </template>
 
 <style scoped>
+.task-editor-fields{border:0;padding:0;margin:0;min-width:0}
+.task-editor-delete{color:var(--danger,#b91c1c)}
 .task-row button:disabled{opacity:.45;cursor:wait}
 .form-grid {
   display: grid;
