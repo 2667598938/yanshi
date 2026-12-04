@@ -107,6 +107,8 @@ async function addFocusSubject() {
 const sheet = ref(false) // false | 'confirm' | 'done'
 const note = ref('')
 const finished = ref(null)
+const ending = ref(false)
+const finishError = ref('')
 
 const phase = computed(() =>
   timer.rest ? (timer.rest.finished ? 'restReady' : 'resting') : !timer.current ? 'idle' : timer.isPaused ? 'paused' : 'focusing'
@@ -236,23 +238,37 @@ function toggle() {
 }
 function openConfirm() {
   note.value = ''
+  finishError.value = ''
   sheet.value = 'confirm'
 }
-async function record() {
-  const s = await timer.finish(false, note.value)
-  finished.value = s
-  sheet.value = 'done'
-  toast('已记录这次专注')
+function closeEndSheet() {
+  if (!ending.value && !timer.persisting) sheet.value = false
 }
-async function giveup() {
-  const s = await timer.abort()
-  sheet.value = false
-  if (s && s.actualSec > 0) {
-    toast(`已放弃，保留实际专注 ${Math.max(1, Math.round(s.actualSec / 60))} 分钟`)
-  } else {
-    toast('已放弃')
+async function endFocus(abandoned) {
+  if (ending.value || timer.persisting) return
+  ending.value = true
+  finishError.value = ''
+  try {
+    const session = abandoned ? await timer.abort() : await timer.finish(false, note.value)
+    if (!session) { sheet.value = false; return }
+    if (abandoned) {
+      sheet.value = false
+      toast(session.actualSec > 0
+        ? `已放弃，保留实际专注 ${Math.max(1, Math.round(session.actualSec / 60))} 分钟`
+        : '已放弃')
+    } else {
+      finished.value = session
+      sheet.value = 'done'
+      toast('已记录这次专注')
+    }
+  } catch (error) {
+    finishError.value = `记录未保存：${error.message || '请重试'}`
+  } finally {
+    ending.value = false
   }
 }
+function record() { return endFocus(false) }
+function giveup() { return endFocus(true) }
 function goMistake() {
   const s = finished.value
   sheet.value = false
@@ -576,7 +592,7 @@ watch(
     </div>
 
     <!-- 结束确认 -->
-    <div v-if="sheet" class="mask" @click.self="sheet = false">
+    <div v-if="sheet" class="mask" @click.self="closeEndSheet">
       <div class="sheet">
         <!-- 记录前 -->
         <template v-if="sheet === 'confirm'">
@@ -588,15 +604,17 @@ watch(
             v-model="note"
             class="note-input"
             rows="2"
+            :disabled="ending || timer.persisting"
             placeholder="备注：做了哪套真题 / 哪一章（可选）"
           ></textarea>
-          <button class="btn btn-tomato btn-block mt12" @click="record">
-            <Check :size="18" />记录并结束（按实际时长）
+          <p v-if="finishError" class="finish-error" role="alert">{{ finishError }}</p>
+          <button class="btn btn-tomato btn-block mt12" :disabled="ending || timer.persisting" @click="record">
+            <Check :size="18" />{{ ending || timer.persisting ? '正在保存…' : '记录并结束（按实际时长）' }}
           </button>
-          <button class="btn btn-danger btn-block mt8" @click="giveup">
+          <button class="btn btn-danger btn-block mt8" :disabled="ending || timer.persisting" @click="giveup">
               <X :size="18" />放弃（保留已专注时长）
           </button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = false">继续专注</button>
+          <button class="btn btn-ghost btn-block mt8" :disabled="ending || timer.persisting" @click="closeEndSheet">继续专注</button>
         </template>
 
         <!-- 记录后 -->
@@ -945,6 +963,12 @@ watch(
 }
 .note-input:focus {
   border-color: var(--primary);
+}
+.finish-error {
+  margin-top: 12px;
+  color: var(--danger, #dc2626);
+  font-size: 14px;
+  line-height: 1.5;
 }
 .done-ic {
   width: 58px;
