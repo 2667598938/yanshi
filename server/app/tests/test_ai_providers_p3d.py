@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import socket
 
 import httpx
 import pytest
@@ -428,16 +429,21 @@ def test_models_endpoint_gemini_key_error_surfaces_as_fallback(client, friend, m
     assert data["error"]["code"] == "AI_KEY_INVALID"
 
 
-# ---------------------------------------------------------------- 出口白名单
+# ---------------------------------------------------------------- 出口校验
 
-def test_production_allowlist_includes_new_providers():
+def test_production_accepts_new_providers(monkeypatch):
     from app.services.outbound import validate_ai_base
 
+    def public_dns(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ("93.184.216.34", port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", public_dns)
     settings = Settings(_env_file=None, environment="production")
     for url in (
         "https://api.anthropic.com",
         "https://generativelanguage.googleapis.com/v1beta/openai",
         "https://dashscope.aliyuncs.com/compatible-mode/v1",
         "https://ark.cn-beijing.volces.com/api/v3",
+        "https://www.678api.com/v1",
     ):
         assert validate_ai_base(settings, url)
