@@ -168,6 +168,30 @@ describe('P2 统计口径：规则写死、可查', () => {
     })
   }
 
+  it('热力图科目筛选同步约束当天汇总和逐条记录，排除异常计时', async () => {
+    const today = useClockStore().today
+    useSubjectsStore().list = [
+      { id: 'math', name: '数学', archived: 0, order: 0 },
+      { id: 'english', name: '英语', archived: 0, order: 1 },
+    ]
+    useTimerStore().sessions = [
+      { id: 'math', date: today, subjectId: 'math', status: 'done', actualSec: 600, learningContent: '数学内容' },
+      { id: 'english', date: today, subjectId: 'english', status: 'quit', actualSec: 1200, learningContent: '英语内容' },
+      { id: 'invalid', date: today, subjectId: 'math', status: 'done', actualSec: 3600, conflict_flag: 1, learningContent: '异常内容' },
+    ]
+    wrapper = mount(StatsView, { global: { plugins: [getActivePinia()], stubs: { Heatmap: true, SubjectIcon: true } } })
+    expect(wrapper.get('.dd-sum').text()).toBe('30 分钟 · 2 次专注')
+    const math = wrapper.findAll('.filter-row .fpill').find(button => button.text() === '数学')
+    await math.trigger('click')
+    expect(wrapper.get('.dd-sum').text()).toBe('10 分钟 · 1 次专注')
+    expect(wrapper.get('.day-detail').text()).toContain('数学内容')
+    expect(wrapper.get('.day-detail').text()).not.toContain('英语内容')
+    expect(wrapper.get('.day-detail').text()).not.toContain('异常内容')
+    await wrapper.get('.filter-row .fpill').trigger('click')
+    expect(wrapper.get('.dd-sum').text()).toBe('30 分钟 · 2 次专注')
+    expect(wrapper.get('.day-detail').text()).toContain('英语内容')
+  })
+
   it('默认今日内容统计跨北京时间零点自动更新日期与时长', async () => {
     renderContentStats()
     expect(wrapper.get('.content-pie').attributes('aria-label')).toBe('今日专注10分钟')

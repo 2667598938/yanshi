@@ -95,7 +95,7 @@ onMounted(() => timer.load?.().catch(() => {}))
      <div class="rhythm-head">
       <div>
        <p class="card-kicker">WEEKLY RHYTHM</p>
-       <h2>本周专注</h2>
+       <h2>近 7 天专注</h2>
       </div>
       <div class="rhythm-total"><strong>{{ weekHours }}</strong><span>小时</span></div>
      </div>
