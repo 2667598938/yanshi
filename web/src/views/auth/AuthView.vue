@@ -220,8 +220,13 @@ async function submit() {
         code: form.code,
         password: form.password,
       })
+      form.password = ''
+      form.confirm = ''
+      form.code = ''
+      passwordVisible.value = false
+      loginMode.value = 'password'
       mode.value = 'login'
-      info.value = '密码已重置，请用新密码登录'
+      info.value = '密码已重置，旧会话已失效。请用新密码登录'
       loading.value = false
       return
     }

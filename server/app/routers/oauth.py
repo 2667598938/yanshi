@@ -13,16 +13,17 @@ from urllib.parse import quote
 import httpx
 from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select, func, update
+from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, clock, get_current_user, get_db
 from ..database import begin_development_transaction
 from ..errors import ApiError, ok
-from ..models import LoginLog, RefreshToken, User, UserAuth
+from ..models import LoginLog, User, UserAuth
 from ..schemas.account import OAuthBindingInput, OAuthTicketInput, PhoneCodeInput, PhoneVerifyInput
 from ..services.security import clear_refresh_cookie, hash_password, issue_session
 from ..services.auth_binding import binding_actor, verify_retained_password
+from ..services.session_security import revoke_all_user_sessions
 from ..serializers import iso
 from ..services.transient import digest
 from .public import config_get
@@ -272,8 +273,7 @@ def revoke_binding(body: OAuthBindingInput, request: Request, response: Response
     if row.provider != 'github':
         raise ApiError(400, 40001, '请使用对应登录方式的安全解绑流程')
     db.delete(row)
-    actor.token_version += 1
-    db.execute(update(RefreshToken).where(RefreshToken.user_id == actor.id).values(revoked_at=clock(request)))
+    revoke_all_user_sessions(db, actor, clock(request))
     audit(db, request, 'auth.oauth_unbind', user_id=actor.id, detail=json.dumps({'provider': 'github', 'binding_id': binding_id}))
     db.commit()
     clear_refresh_cookie(response)

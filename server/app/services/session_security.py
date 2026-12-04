@@ -5,7 +5,7 @@ import secrets
 from datetime import timedelta
 from sqlalchemy import update, select
 from ..errors import ApiError
-from ..models import TransientState, LoginSession, User
+from ..models import TransientState, LoginSession, RefreshToken, User
 from ..time import utcnow
 from . import ai_key
 
@@ -68,3 +68,13 @@ def revoke_session(request, db, claims):
     expires=max(float(claims['exp'])+60,time.time()+settings.refresh_seconds+settings.access_seconds+60)
     changed=db.execute(update(TransientState).where(TransientState.state_key==key).values(value_cipher=value,expires_at=expires)).rowcount
     if not changed:db.add(TransientState(state_key=key,value_cipher=value,expires_at=expires));db.flush()
+
+
+def revoke_all_user_sessions(db, user, now):
+    """Monotonic credential epoch even when a legacy writer read stale data."""
+    db.flush()
+    db.execute(update(User).where(User.id == user.id).values(token_version=User.token_version + 1))
+    db.refresh(user, attribute_names=['token_version'])
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id).values(revoked_at=now))
+    db.execute(update(LoginSession).where(LoginSession.user_id == user.id,
+                                        LoginSession.revoked_at.is_(None)).values(revoked_at=now))

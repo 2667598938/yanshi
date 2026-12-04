@@ -48,6 +48,7 @@ from ..services.messages import create_message
 from ..services.security import hash_password, new_invite_code
 from ..services.transient import digest
 from ..services.profile import profile_write
+from ..services.session_security import revoke_all_user_sessions
 from ..time import utcnow
 from .vip import FEATURE_LABELS
 
@@ -361,7 +362,7 @@ def update_member(
         if user.status != body.status:
             user.status = body.status
             if body.status == "banned":
-                user.token_version += 1  # 强制下线
+                revoke_all_user_sessions(db, user, utcnow())
     if body.vip_action:
         note = (body.note or "").strip()
         if len(note) < 5:
@@ -456,7 +457,7 @@ def reset_member_password(
 ):
     user = _get_member(db, uid)
     user.password_hash = hash_password(body.new_password)
-    user.token_version += 1  # 旧 token 全部失效
+    revoke_all_user_sessions(db, user, utcnow())
     audit(db, request, "admin.reset_password", user_id=uid)
     db.commit()
     return ok()

@@ -8,6 +8,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, clock, decode, get_current_user, get_db
+from ..database import begin_development_transaction
 from ..errors import ApiError, ok
 from ..models import Invite, LoginLog, RefreshToken, User
 from ..schemas.account import (
@@ -30,6 +31,7 @@ from ..services.security import (
 )
 from ..services.transient import deliver, digest
 from ..services.profile import profile_write
+from ..services.session_security import revoke_all_user_sessions
 from .public import config_get
 
 router = APIRouter(prefix="/api/v1", tags=["auth"])
@@ -76,9 +78,10 @@ def email_code(body: EmailCodeInput, request: Request):
         store.limit("email-day:" + digest(email), 10, 86400)
         store.limit("email-ip:" + request.client.host, 20, 3600)
 
-        exists = db.scalar(
-            select(User.id).where(User.email == email, User.status != "deleted")
+        existing = db.scalar(
+            select(User).where(User.email == email, User.status != "deleted")
         )
+        exists = existing is not None
         if body.scene == "register" and exists:
             raise ApiError(409, 40901, "该邮箱已注册，请直接登录")
         if body.scene == "reset" and not exists:
@@ -86,7 +89,13 @@ def email_code(body: EmailCodeInput, request: Request):
             return ok({"sent": True})
 
         value = f"{secrets.randbelow(1000000):06}"
-        store.set(f"{body.scene}-code:" + digest(email), digest(value), CODE_TTL)
+        if body.scene == 'reset':
+            context = {'purpose': 'password-reset', 'version': 1, 'user_id': existing.id,
+                       'token_version': existing.token_version}
+            db.rollback()  # No account read snapshot is held while delivering mail.
+            store.set_challenge('reset-code:' + digest(email), digest(value), context, CODE_TTL)
+        else:
+            store.set(f"{body.scene}-code:" + digest(email), digest(value), CODE_TTL)
         title = {
             "register": "注册验证码",
             "reset": "重置密码验证码",
@@ -492,15 +501,16 @@ def change_password(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
+    owner = user.id
+    request.app.state.transient.limit(f'password-change:{owner}', 5, 300)
+    db.rollback()
+    begin_development_transaction(db)
+    db.scalar(select(User).where(User.id == owner).with_for_update().execution_options(populate_existing=True))
+    user = get_current_user(request, db)
     if not verify_password(body.old_password, user.password_hash):
         raise ApiError(400, 40001, "原密码错误")
     user.password_hash = hash_password(body.new_password)
-    user.token_version += 1
-    db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user.id)
-        .values(revoked_at=clock(request))
-    )
+    revoke_all_user_sessions(db, user, clock(request))
     audit(db, request, "auth.change_password", user_id=user.id)
     db.commit()
     tokens = issue_session(request, db, user, response)
@@ -516,21 +526,20 @@ def reset_password(
     body: ResetVerifyInput, request: Request, response: Response, db=Depends(get_db)
 ):
     store = request.app.state.transient
-    if not verify_code(store, "reset-code:" + digest(body.email), body.code):
-        raise ApiError(400, 40001, "验证码错误或过期")
+    begin_development_transaction(db)
     user = db.scalar(
-        select(User).where(User.email == body.email, User.status != "deleted")
+        select(User).where(User.email == body.email, User.status != "deleted").with_for_update()
     )
-    if not user:
-        raise ApiError(400, 40001, "账号不存在")
+    context = {'purpose': 'password-reset', 'version': 1, 'user_id': user.id,
+               'token_version': user.token_version} if user else None
+    if not user or not store.verify_in_transaction(db, 'reset-code:' + digest(body.email),
+                                                   digest(body.code), CODE_MAX_ATTEMPTS, context=context):
+        db.commit()  # Persist incorrect-attempt limits and invalidated stale challenges.
+        raise ApiError(400, 40001, "验证码错误、过期或已失效，请重新申请")
     user.password_hash = hash_password(body.password)
-    user.token_version += 1
-    db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user.id)
-        .values(revoked_at=clock(request))
-    )
+    revoke_all_user_sessions(db, user, clock(request))
     audit(db, request, "auth.reset_password", user_id=user.id)
     db.commit()
-    clear_refresh_cookie(response)
+    # Public recovery must not erase a different account's shared Cookie.
+    # This account's old grants are already invalidated by version and revocation.
     return ok()

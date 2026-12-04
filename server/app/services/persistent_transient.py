@@ -2,6 +2,7 @@
 import threading
 import time
 import secrets
+import json
 from contextlib import contextmanager
 from sqlalchemy import select
 from ..database import begin_development_transaction
@@ -77,14 +78,37 @@ class PersistentTransientStore:
 
     def verify(self, key, value_digest, max_attempts=5):
         with self.transaction() as db:
-            stored = self._get(db, key)
-            if not stored: return False
-            attempts_key = key + ':attempts'
-            valid = secrets.compare_digest(stored, value_digest)
-            attempts = int(self._get(db, attempts_key) or 0) + 1
-            if valid or attempts >= max_attempts:
+            return self.verify_in_transaction(db, key, value_digest, max_attempts)
+
+    def set_challenge(self, key, value_digest, context, ttl):
+        with self.transaction() as db:
+            self._set(db, key, json.dumps({'digest': value_digest, 'context': context}), ttl)
+            previous_attempts = self._row(db, key + ':attempts')
+            if previous_attempts: db.delete(previous_attempts)
+
+    def verify_in_transaction(self, db, key, value_digest, max_attempts=5, *, context=None):
+        """Caller owns the write transaction, including failed-attempt commits.
+
+        Do not acquire the independent store lock here: its other connection
+        may be waiting for the caller's database write lock.
+        """
+        stored = self._get(db, key)
+        if not stored: return False
+        attempts_key = key + ':attempts'
+        if context is not None:
+            try: payload = json.loads(stored)
+            except ValueError: payload = None
+            if not isinstance(payload, dict) or payload.get('context') != context or not isinstance(payload.get('digest'), str):
                 for entry in (key, attempts_key):
                     row = self._row(db, entry)
                     if row: db.delete(row)
-            else: self._set(db, attempts_key, attempts, 300)
-            return valid
+                return False
+            stored = payload['digest']
+        valid = secrets.compare_digest(stored, value_digest)
+        attempts = int(self._get(db, attempts_key) or 0) + 1
+        if valid or attempts >= max_attempts:
+            for entry in (key, attempts_key):
+                row = self._row(db, entry)
+                if row: db.delete(row)
+        else: self._set(db, attempts_key, attempts, 300)
+        return valid
