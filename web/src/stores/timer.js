@@ -3,7 +3,7 @@ import { useAuthStore } from './auth'
 import { presenceDeviceId } from '../utils/presence'
 import { defineStore } from 'pinia'
 import { dayKey, calcStreak, lastNDays } from '../utils/date'
-import { db, currentKey, uid } from '../db'
+import { db, currentKey, uid, localAccountScope } from '../db'
 import { enqueueRecord, enqueueDelete } from '../sync/engine'
 import { useLearningSettingsStore } from './learningSettings'
 import { useClockStore } from './clock'
@@ -131,10 +131,19 @@ export const useTimerStore = defineStore('timer', {
   },
 
   actions: {
-    async load() {
-      if (this.loaded) return
-      this.sessions = await db.sessions.toArray()
+    async load(force = false) {
+      if (this.loaded && !force) return
+      const scope = localAccountScope()
+      const sessions = await scope.db.sessions.toArray()
+      if (!scope.isCurrent()) return
+      this.sessions = sessions
       this.loaded = true
+      await this.reconcileCurrent()
+    },
+    reconcileCurrent() {
+      if (!this.current || this.persisting || !this.sessions.some(row => row.id === this.current.id)) return
+      // 已提交的记录优先于残留恢复快照，不重新计时或重复播放完成提示。
+      return this.tryFinish(false)
     },
     ensureTicker() {
       if (ticker) return
@@ -227,6 +236,7 @@ export const useTimerStore = defineStore('timer', {
       this.leaseLost = !!this.current?.leaseLost
       Object.assign(this, loadCycle())
       this.now = clockNow()
+      this.reconcileCurrent()
       if (this.current) {
         this.ensureTicker()
         this.checkLimits() // 息屏/挂起恢复后立即校正
@@ -346,7 +356,7 @@ export const useTimerStore = defineStore('timer', {
       const endedAt = auto && c.mode === 'timer'
         ? c.startedAt + (c.pauseAccum || 0) + actualSec * 1000
         : c.paused ? c.pausedAt : finishedAt
-      const session = {
+      let session = {
         id: c.id,
         deviceId: c.deviceId || 'legacy',
         subjectId: c.subjectId,
@@ -369,25 +379,27 @@ export const useTimerStore = defineStore('timer', {
       }
       let duplicated = false
       pendingSave = db.transaction('rw', db.sessions, db.outbox, db.syncMeta, async () => {
+        const existing = await db.sessions.get(session.id)
+        if (existing) {
+          duplicated = true
+          session = existing
+          return
+        }
         await db.sessions.add(session)
         await enqueueRecord('sessions', session)
       })
       await pendingSave.catch((e) => {
-        // 极端情况下同 id 已存在（不应发生，摘除已防重入），则不重复入队
-        if (e?.name === 'ConstraintError') duplicated = true
-        else {
-          this.current = c
-          this.saveCurrent()
-          this.ensureTicker()
-          this.persisting = false
-          throw e
-        }
+        this.current = c
+        this.saveCurrent()
+        this.ensureTicker()
+        this.persisting = false
+        throw e
       })
       localStorage.removeItem(recoveryKey)
       if(owner!==useAuthStore().user?.id||claim!==this.claimGeneration)return session
       this.failedFinish = null
       if (!duplicated) {
-        this.sessions.push(session)
+        if (!this.sessions.some(row => row.id === session.id)) this.sessions.push(session)
         if (status === 'done' && actualSec > 0) {
           this.cycleCount += 1
           this.startRest(c)
@@ -401,7 +413,7 @@ export const useTimerStore = defineStore('timer', {
       }
       if(owner!==useAuthStore().user?.id||claim!==this.claimGeneration)return session
       this.remoteLease = null; this.leaseLost = false
-      this.lastFinished = { session, at: clockNow(), auto: !!auto }
+      if (!duplicated) this.lastFinished = { session, at: clockNow(), auto: !!auto }
       this.persisting = false
       return session
     },

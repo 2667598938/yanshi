@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { db, currentKey, localAccountScope } from '../src/db'
 import { useTimerStore } from '../src/stores/timer'
+import { enqueueRecord } from '../src/sync/engine'
 
 vi.mock('../src/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
 const base = 1767268800000
@@ -53,6 +54,61 @@ it('结束记录事务失败仍保留原计时，重试只写入一次', async (
   expect(localStorage.getItem(key)).toBeNull()
 })
 const atMinute = (n) => vi.setSystemTime(base + n * 60000)
+
+it('恢复已保存的计时返回原记录，不改写时长、备注或重复通知', async () => {
+  await timer.start({ subjectId: 'math', mode: 'stopwatch' })
+  const original = { ...timer.current, actualSec: 300, endedAt: base + 5 * 60000, status: 'done', note: '原备注', _rev: 4 }
+  await db.sessions.add(original)
+  timer.sessions = [original]
+  atMinute(10)
+  const result = await timer.finish(false, '恢复后误填的备注')
+  expect(result).toMatchObject({ actualSec: 300, endedAt: original.endedAt, note: '原备注', _rev: 4 })
+  expect(await db.sessions.count()).toBe(1)
+  expect(enqueueRecord).not.toHaveBeenCalled()
+  expect(timer.lastFinished).toBeNull()
+  expect(timer.cycleCount).toBe(0)
+})
+
+it('同步队列约束失败不能误当成记录已存在，事务回滚后仍可重试', async () => {
+  await timer.start({ subjectId: 'math', mode: 'stopwatch' })
+  const id = timer.current.id
+  atMinute(5)
+  enqueueRecord.mockRejectedValueOnce(Object.assign(new Error('synthetic outbox constraint'), { name: 'ConstraintError' }))
+  await expect(timer.finish(false)).rejects.toThrow('synthetic outbox constraint')
+  expect(await db.sessions.count()).toBe(0)
+  expect(timer.current.id).toBe(id)
+  expect(JSON.parse(localStorage.getItem(currentKey())).id).toBe(id)
+  expect(timer.persisting).toBe(false)
+  await timer.finish(false)
+  expect(await db.sessions.count()).toBe(1)
+})
+
+it('同步刷新先载入同一记录时，保存完成不会重复增加内存统计', async () => {
+  await timer.start({ subjectId: 'math', mode: 'stopwatch' })
+  atMinute(5)
+  enqueueRecord.mockImplementationOnce(async (_table, session) => {
+    timer.sessions = [{ ...session, _rev: 1 }]
+  })
+  await timer.finish(false)
+  expect(await db.sessions.count()).toBe(1)
+  expect(timer.sessions).toHaveLength(1)
+  expect(timer.sessions[0]._rev).toBe(1)
+  expect(timer.totalMin).toBe(5)
+})
+
+it('启动恢复时清除已完成记录的残留快照，不让已结束计时复活', async () => {
+  await timer.start({ subjectId: 'math', mode: 'stopwatch' })
+  const original = { ...timer.current, actualSec: 300, endedAt: base + 5 * 60000, status: 'done', note: '' }
+  await db.sessions.add(original)
+  timer.sessions = [original]
+  atMinute(6)
+  timer.resumeOnLoad()
+  await vi.waitFor(() => expect(timer.current).toBeNull())
+  await vi.waitFor(() => expect(timer.persisting).toBe(false))
+  expect(localStorage.getItem(currentKey())).toBeNull()
+  expect(timer.lastFinished).toBeNull()
+  expect(enqueueRecord).not.toHaveBeenCalled()
+})
 
 it('自动结束保存失败会提示一次并停止重复写入，重试保留原完成时刻', async () => {
   await timer.start({ subjectId: 'math', plannedMin: 25 })

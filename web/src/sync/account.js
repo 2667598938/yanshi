@@ -44,8 +44,7 @@ async function reloadLocal() {
 
   const tm = t.useTimerStore()
   tm.resetForAccount()
-  tm.sessions = await db.sessions.toArray()
-  tm.loaded = true
+  await tm.load()
 
   const tk = k.useTasksStore()
   tk.list = await db.tasks.toArray()

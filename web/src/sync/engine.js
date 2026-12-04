@@ -360,8 +360,7 @@ async function reloadStores() {
   ss.list = await db.subjects.toArray()
   ss.loaded = true
   const tm = t.useTimerStore()
-  tm.sessions = await db.sessions.toArray()
-  tm.loaded = true
+  await tm.load(true)
   const tk = k.useTasksStore()
   tk.list = await db.tasks.toArray()
   tk.loaded = true
