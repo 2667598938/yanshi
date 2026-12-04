@@ -4,11 +4,12 @@ COPY --link web/ ./
 # Keep temporary dependencies and the npm cache out of committed build layers.
 # An optional build-only CA supports trusted package proxies without disabling TLS.
 RUN --mount=type=secret,id=build_ca \
+    --mount=type=tmpfs,target=/tmp/yanshi-npm-cache,size=268435456 \
+    --mount=type=tmpfs,target=/build/node_modules,size=536870912 \
     set -eu; \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
     npm ci --cache /tmp/yanshi-npm-cache \
-    && npm run build \
-    && rm -rf node_modules /tmp/yanshi-npm-cache
+    && npm run build
 
 FROM nginx:stable-alpine
 COPY --link --chmod=0644 deploy/azure/nginx-container.conf /etc/nginx/nginx.conf
