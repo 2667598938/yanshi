@@ -1,5 +1,5 @@
 // 学习数据聚合（仪表盘 / 热力图 / 趋势共用）
-import { dayKey, todayKey, addDaysKey } from './date'
+import { todayKey, addDaysKey } from './date'
 import { ACTIVITY_MAP } from '../data/subjects'
 
 // ===== 统计口径说明书（P2）：页面上每个数字的定义都在这里，改规则先改这里 =====
@@ -33,13 +33,18 @@ export function filterSessions(sessions, { start, end, subjectId, activityType }
   )
 }
 
+// 已归日的学习日期是日历日期，不再按设备时区转换为北京时间。
+function calendarKey(year, month, day) {
+  return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10)
+}
+
 export function periodBounds(period, key = todayKey()) {
-  const date = new Date(key + 'T00:00:00')
+  const date = new Date(key + 'T00:00:00Z')
   if (!Number.isFinite(date.getTime())) throw new Error('日期无效')
-  const year = date.getFullYear(), month = date.getMonth()
+  const year = date.getUTCFullYear(), month = date.getUTCMonth()
   if (period === 'day') return { start: key, end: key }
   if (period === 'week') { const start = weekStartKey(key); return { start, end: addDaysKey(start, 6) } }
-  if (period === 'month') return { start: dayKey(new Date(year, month, 1)), end: dayKey(new Date(year, month + 1, 0)) }
+  if (period === 'month') return { start: calendarKey(year, month, 1), end: calendarKey(year, month + 1, 0) }
   if (period === 'year') return { start: `${year}-01-01`, end: `${year}-12-31` }
   throw new Error('统计周期无效')
 }
@@ -150,9 +155,9 @@ export function firstDate(sessions) {
 // ===== 热力图网格 =====
 // 年视图：周一对齐，返回若干列（每列 7 天，周一→周日）
 export function buildYearWeeks(year, minMap) {
-  const jan1 = dayKey(new Date(year, 0, 1))
+  const jan1 = calendarKey(year, 0, 1)
   const ws = weekStartKey(jan1)
-  const dec31 = dayKey(new Date(year, 11, 31))
+  const dec31 = calendarKey(year, 11, 31)
   const today = todayKey()
   const weeks = []
   let cur = ws
@@ -191,9 +196,9 @@ export function monthLabels(weeks) {
 
 // 月视图：返回若干列（同结构，组件展平后按 7 列日历排）
 export function buildMonthWeeks(year, month, minMap) {
-  const first = dayKey(new Date(year, month, 1))
+  const first = calendarKey(year, month, 1)
   const ws = weekStartKey(first)
-  const lastDay = dayKey(new Date(year, month + 1, 0))
+  const lastDay = calendarKey(year, month + 1, 0)
   const today = todayKey()
   const weeks = []
   let cur = ws
