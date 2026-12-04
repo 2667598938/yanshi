@@ -295,11 +295,12 @@ export const useTimerStore = defineStore('timer', {
       const c = this.current
       if (!c || this.persisting) return
       const owner=useAuthStore().user?.id,claim=this.claimGeneration
+      const recoveryKey = currentKey()
       this.persisting = true
       // 到点后 500ms ticker 可能在本函数 await 期间再次触发；先同步摘除当前计时并停表，
       // 保证一次专注只落库一次（避免重复进入导致同 id 再写 sessions 触发 Dexie 主键冲突）
       this.current = null
-      this.saveCurrent()
+      // 提交前仍保留恢复快照；刷新或关闭页面导致事务中断时不能丢掉整次计时。
       this.stopTicker()
       const rawSec = Math.max(
         0,
@@ -353,6 +354,7 @@ export const useTimerStore = defineStore('timer', {
           throw e
         }
       })
+      localStorage.removeItem(recoveryKey)
       if(owner!==useAuthStore().user?.id||claim!==this.claimGeneration)return session
       if (!duplicated) {
         this.sessions.push(session)

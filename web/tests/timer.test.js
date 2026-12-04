@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db, currentKey } from '../src/db'
+import { db, currentKey, localAccountScope } from '../src/db'
 import { useTimerStore } from '../src/stores/timer'
 
 vi.mock('../src/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
@@ -13,8 +13,44 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   timer.current = null
+  timer.rest = null
   timer.stopTicker()
   await db.delete()
+})
+
+it('结束记录事务提交前保留可恢复的当前计时，提交后才清除', async () => {
+  await timer.start({ subjectId: 'math', mode: 'stopwatch' })
+  const current = { ...timer.current }, key = currentKey()
+  atMinute(5)
+  const source = localAccountScope().db
+  const transaction = source.transaction.bind(source)
+  let commit
+  vi.spyOn(source, 'transaction').mockImplementationOnce((...args) => new Promise((resolve, reject) => {
+    commit = () => transaction(...args).then(resolve, reject)
+  }))
+  const pending = timer.finish(false)
+  try {
+    expect(timer.current).toBeNull()
+    expect(JSON.parse(localStorage.getItem(key))).toMatchObject({ id: current.id, startedAt: current.startedAt })
+    expect(timer.persisting).toBe(true)
+  } finally { commit(); await pending }
+  expect(localStorage.getItem(key)).toBeNull()
+  expect(await db.sessions.get(current.id)).toMatchObject({ actualSec: 300 })
+})
+
+it('结束记录事务失败仍保留原计时，重试只写入一次', async () => {
+  await timer.start({ subjectId: 'math', mode: 'stopwatch' })
+  const current = { ...timer.current }, key = currentKey()
+  atMinute(5)
+  const source = localAccountScope().db
+  vi.spyOn(source, 'transaction').mockRejectedValueOnce(new Error('synthetic storage failure'))
+  await expect(timer.finish(false)).rejects.toThrow('synthetic storage failure')
+  expect(timer.current.id).toBe(current.id)
+  expect(JSON.parse(localStorage.getItem(key)).id).toBe(current.id)
+  expect(timer.persisting).toBe(false)
+  await timer.finish(false)
+  expect(await db.sessions.count()).toBe(1)
+  expect(localStorage.getItem(key)).toBeNull()
 })
 const atMinute = (n) => vi.setSystemTime(base + n * 60000)
 
