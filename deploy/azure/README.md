@@ -6,6 +6,7 @@
 
 ## 发布前门槛
 
+- 构建器需支持 BuildKit 与 Dockerfile 1.14+（`COPY --link`、符号权限 `--chmod`、构建 secret）。Web 临时依赖在同一构建步骤中安装、构建并清理，避免持久保存依赖层；API 源码和 Nginx 配置显式设置非 root 用户所需的读取权限。使用可信包代理时，可给两个构建命令增加 `--secret id=build_ca,src=/path/to/trusted-ca.pem`；CA 仅在安装依赖时挂载，不进入镜像，不关闭 TLS 验证。未提供时使用默认信任链。
 - 代码经PR进入dev，再发布到main；等待main的完整CI，不部署移动分支或失败提交。CI包括依赖审计、单元测试、迁移、镜像构建、Nginx配置、代理、安全头、生产密码登录、重启、卷与备份恢复。
 - Python直接版本在`server/requirements.txt`，完整解析与文件哈希在`server/requirements.lock`。安装用`pip install --require-hashes -r requirements.lock`；更新直接版本后，在干净Python3.12环境重新生成hash lock并验证Linux/Windows。cryptography已固定50.0.2，旧46.0.3密文有兼容测试。不要单独在服务器临时升级依赖。
 - Action固定完整commit，API与web制品记录digest。`release-azure.yml`只跟随main成功CI，默认仅构建；`DEPLOY_ENABLED=true`才会部署。构建/部署前均拒绝过期main SHA。
