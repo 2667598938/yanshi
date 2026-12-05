@@ -26,7 +26,8 @@ for i in range(1,21):
                  "subtest_names":[row["name"] for row in rows]}
 base=os.environ["AUDIT_BASE_SHA"]
 head=os.environ["AUDIT_SOURCE_SHA"]
-files=subprocess.check_output(["git","diff","--name-only",base,"HEAD"],text=True).splitlines()
+files=subprocess.check_output(["git","diff","--name-only","-z",base,"HEAD"]).decode("utf-8").split("\0")
+files=[name for name in files if name]
 repo=root.parent
 source_hashes={name:hashlib.sha256((repo/name).read_bytes()).hexdigest() for name in files if (repo/name).is_file()}
 result={"baseline_sha":base,"reviewed_head_sha":head,"actual_checkout_sha":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
