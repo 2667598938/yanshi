@@ -1,0 +1,19 @@
+path	blob_sha	status	lines_or_bytes	flags	structural_signals
+docs/screenshots/fix-preview-20261027/13-ai-desktop-width.png	a9ad218e0046dc33a28e676a9f42864f7e10a9d3	binary_header_checked	149296		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/14-ai-notices.png	d525fda32ad499a0970fa0ccb2f13030f3a8b8fb	binary_header_checked	152958		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/15-ai-model-search.png	816caa0806b35a38982322a42bd205627b3e5108	binary_header_checked	51126		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/15b-ai-model-list.png	0058e904300eaee922e7b3907342d29a3cf795b0	binary_header_checked	57423		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/16-admin-nav.png	175f878c1ad5900fef78abe6f1b986d7be21fd53	binary_header_checked	54366		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/17-admin-content-approved.png	95a4697c970120b1d99df75b447a7a88c6c1512b	binary_header_checked	48844		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/18-admin-takedown.png	909d379eafd1f2b23197e9ce8218b371580952cc	binary_header_checked	41273		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/index.html	58f5f5fbef4fa04f28e9a4d18740e587b2fa50dd	content_read_static_rule_scan	24		
+docs/screenshots/fix-preview-20261027/研时学习记录_预览.csv	0d45b1f4fe2a5250213f2809331759c2d7ec9ef2	content_read_static_rule_scan	4		
+docs/screenshots/focus-mobile.png	729ad9fcf2f9792d46d3e89bfc574f8a6a5cd85c	binary_header_checked	348139		inner/visual semantics not assessed
+docs/screenshots/home-desktop.png	6c3b628116e66154f272c34564380c91c5010038	binary_header_checked	208983		inner/visual semantics not assessed
+docs/screenshots/home-hover.png	421fd5fd3e4cf99f35a6d663009c431d4063acf0	binary_header_checked	253927		inner/visual semantics not assessed
+docs/screenshots/home-mobile-bottom.png	7eb6931a838500913295a26a0363675ef82b543d	binary_header_checked	257589		inner/visual semantics not assessed
+docs/screenshots/home-mobile-top.png	fb52e1f064b1cb9c184db6d01f93a566229f3067	binary_header_checked	323982		inner/visual semantics not assessed
+docs/screenshots/me-mobile.png	02bb9fd6b2171607ff0e6ff69855c8fb312b1abe	binary_header_checked	112858		inner/visual semantics not assessed
+docs/screenshots/me-page.png	58b8635d72d3c1553f478e8ffdc53e55d780b9e9	binary_header_checked	331600		inner/visual semantics not assessed
+docs/screenshots/neural-ai-20261027/01-empty-dark.png	ef282b6ff9cb40bd5fb42b29c11944febbd6b20b	binary_header_checked	178910		inner/visual semantics not assessed
+docs/screenshots/neural-ai-20261027/02-listening.png	2252b56d7cb4468db576c41b41df1cb645aa297f	binary_header_checked	185933		inner/visual semantics not assessed
