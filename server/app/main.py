@@ -125,7 +125,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         if request.url.path.startswith('/api/v1/owner/'):
-            response.headers['Cache-Control'] = 'no-store'
+            if response.headers.get('Cache-Control') != 'private, no-store':
+                response.headers['Cache-Control'] = 'no-store'
             response.headers['Referrer-Policy'] = 'no-referrer'
         if response.headers.get('Referrer-Policy') != 'no-referrer':
             response.headers["Referrer-Policy"] = "same-origin"

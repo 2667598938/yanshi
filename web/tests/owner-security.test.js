@@ -8,6 +8,7 @@ vi.mock('../src/components/OwnerCredentials.vue', () => ({ default: { props: ['t
 vi.mock('../src/components/OwnerReauthentication.vue', () => ({ default: { props: ['token'], template: '<div />' } }))
 vi.mock('../src/components/OwnerWorkQueue.vue', () => ({ default: { props: ['token', 'drafts'], template: '<div />' } }))
 vi.mock('../src/components/OwnerEmailQueue.vue', () => ({ default: { props: ['token'], template: '<div />' } }))
+vi.mock('../src/components/OwnerInspirationQueue.vue', () => ({ default: { props: ['token', 'drafts'], template: '<div />' } }))
 vi.mock('../src/api/owner', () => ({ ownerRequest: vi.fn() }))
 let wrapper
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear() })

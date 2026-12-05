@@ -130,6 +130,10 @@ def withdraw_inspiration(
         raise ApiError(404, 40401, "投稿不存在")
     if row.status not in {"pending", "approved"}:
         raise ApiError(400, 40001, "该投稿当前不能撤回")
+    changed=db.execute(update(Inspiration).where(Inspiration.id==iid,Inspiration.user_id==user.id,
+        Inspiration.status==row.status).values(status='withdrawn',review_note=body.note.strip() or '作者撤回',
+        reviewed_by=user.id,reviewed_at=utcnow())).rowcount
+    if changed!=1:raise ApiError(409,40902,'投稿状态已变化，请刷新后重试')
     row.status = "withdrawn"
     row.review_note = body.note.strip() or "作者撤回"
     row.reviewed_by = user.id
@@ -152,6 +156,9 @@ def takedown_inspiration(
         raise ApiError(404, 40401, "投稿不存在")
     if row.status != "approved":
         raise ApiError(400, 40001, "仅已通过的投稿可以下架")
+    changed=db.execute(update(Inspiration).where(Inspiration.id==iid,Inspiration.status=='approved')
+        .values(status='taken_down',review_note=body.note.strip(),reviewed_by=admin.id,reviewed_at=utcnow())).rowcount
+    if changed!=1:raise ApiError(409,40902,'投稿状态已变化，请刷新后重试')
     row.status = "taken_down"
     row.review_note = body.note.strip()
     row.reviewed_by = admin.id
@@ -203,6 +210,9 @@ def review_inspiration(
         raise ApiError(404, 40401, "投稿不存在")
     if row.status != "pending":
         raise ApiError(400, 40001, "该投稿已处理")
+    author=db.get(User,row.user_id)
+    if not author:raise ApiError(400,40001,'投稿账号不存在，不能审核')
+    if body.action=='approve' and author.status!='active':raise ApiError(400,40001,'投稿账号当前不可发布')
     if body.action == "reject" and len(body.note.strip()) < 5:
         raise ApiError(400, 40001, "驳回原因至少5字")
     claimed = db.execute(

@@ -144,3 +144,75 @@ def retry_email(job_id:int,body:EmailRetryInput,request:Request,actor=Depends(em
     result=email_jobs.requeue(db,request,job_id,body.expected_revision)
     db.commit()
     return with_receipt(request,ok(result))
+
+
+from ..deps import require_enabled_feature
+from ..models import Inspiration
+from ..services import inspiration_review
+from ..schemas.community import InspirationReview,InspirationTakedown
+from . import inspirations
+
+
+class OwnerInspirationReview(InspirationReview):
+    expected_revision:str=Field(pattern=r'^[a-f0-9]{64}$')
+
+
+class OwnerInspirationTakedown(InspirationTakedown):
+    expected_revision:str=Field(pattern=r'^[a-f0-9]{64}$')
+
+
+def inspiration_owner(owner=Depends(operations_owner),feature=Depends(require_enabled_feature('inspiration'))):
+    return owner
+
+
+def inspiration_writer(request:Request,owner=Depends(inspiration_owner),db=Depends(get_db)):
+    return current_writer(request,owner,db)
+
+
+@router.get('/inspirations')
+def inspiration_queue(request:Request,status:Literal['all','pending','approved','rejected','withdrawn','taken_down']='pending',
+                      before_id:int|None=Query(default=None,ge=1),owner=Depends(inspiration_owner),db=Depends(get_db)):
+    query=select(Inspiration,User).outerjoin(User,User.id==Inspiration.user_id)
+    if status!='all':query=query.where(Inspiration.status==status)
+    if before_id is not None:query=query.where(Inspiration.id<before_id)
+    rows=db.execute(query.order_by(Inspiration.id.desc()).limit(51)).all()
+    return ok({'items':[{'id':row.id,'user_id':row.user_id,'nickname':user.nickname if user else '账号不存在',
+        'content':row.content,'has_image':bool(row.image_key),'status':row.status,
+        'status_label':inspirations.STATUS_LABEL.get(row.status,'未知状态'),'review_note':row.review_note or '',
+        'can_review':row.status=='pending' and bool(user),'can_publish':bool(user and user.status=='active'),'can_takedown':row.status=='approved' and bool(user),
+        'revision':inspiration_review.revision(row,request.app.state.settings.owner_jwt_secret)} for row,user in rows[:50]],
+        'next_before_id':rows[49][0].id if len(rows)>50 else None})
+
+
+@router.post('/inspirations/{iid}/review')
+def review_inspiration(iid:int,body:OwnerInspirationReview,request:Request,
+                       actor=Depends(inspiration_writer),db=Depends(get_db)):
+    row=inspiration_review.locked_item(db,request,iid,body.expected_revision)
+    if not db.get(User,row.user_id):raise ApiError(400,40001,'投稿账号不存在，不能审核')
+    if body.action=='approve' and row.image_key:inspiration_review.image_attachment(db,row)
+    return with_receipt(request,inspirations.review_inspiration(iid,body,request,db=db,admin=actor))
+
+
+@router.post('/inspirations/{iid}/takedown')
+def take_down_inspiration(iid:int,body:OwnerInspirationTakedown,request:Request,
+                         actor=Depends(inspiration_writer),db=Depends(get_db)):
+    row=inspiration_review.locked_item(db,request,iid,body.expected_revision)
+    if not db.get(User,row.user_id):raise ApiError(400,40001,'投稿账号不存在，不能处理')
+    return with_receipt(request,inspirations.takedown_inspiration(iid,body,request,db=db,admin=actor))
+
+
+@router.get('/inspirations/{iid}/image')
+def inspiration_image(iid:int,request:Request,owner=Depends(inspiration_owner),db=Depends(get_db)):
+    from fastapi.responses import FileResponse,Response
+    from ..services.image_storage import ImageStorage
+    row=db.get(Inspiration,iid)
+    if not row:raise ApiError(404,40401,'投稿不存在')
+    attachment=inspiration_review.image_attachment(db,row)
+    storage=ImageStorage.for_attachment(request.app.state.settings,attachment)
+    headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}
+    if attachment.storage_backend=='local':
+        path=storage.path(attachment.object_key)
+        if not path.is_file():raise ApiError(404,40401,'投稿配图文件不存在')
+        if path.stat().st_size>request.app.state.settings.image_max_bytes:raise ApiError(413,41301,'投稿配图超过读取限制')
+        return FileResponse(path,media_type='image/jpeg',headers=headers)
+    return Response(storage.read_private(attachment.object_key),media_type='image/jpeg',headers=headers)
