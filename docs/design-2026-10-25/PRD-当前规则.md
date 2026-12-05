@@ -121,3 +121,10 @@
 ## 本轮补全状态
 
 根据最新“继续完成剩余所有开发”，原[Issue #4](https://github.com/2667598938/yanshi/issues/4)四项恢复并实现：梦校弹幕、我的页入口分区、小组学习记录增量刷新、减少动态效果适配。小组首次取快照，后续用服务端LearningChange游标拉取新增、修改和删除；每页重验共享权限，隐私/失权/换号清空内存，不混入本人数据库。详细合同见[补全说明](../group-incremental-and-atmosphere.md)。生产配置和真实设备验收仍单独记录。
+
+
+## 2026-12-05 Personal审计补充与历史冲突处置
+
+历史“严格BYOK/本人Key为唯一路径”保留为旧版行为记录，不覆盖已批准AI-D02的平台模型首发主路径。可选BYOK的Owner控制、默认关闭、成本和历史兼容见[补充合同](../specification-baseline/spec/AI-PROVIDER-GOVERNANCE-SUPPLEMENT.md)，AI-D13及未定收费仍Proposed。不得由VIP资格推导无限使用或删除旧用户Key/会话。
+
+本增量不表示业务功能已完成或批准发布；main与生产保持不变，测试结果另按实际提交和证据登记。

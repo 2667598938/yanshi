@@ -551,3 +551,10 @@
 | dismissed_at | TIMESTAMPTZ | YES | 按字段名及本表规则；JSON须注册schema |
 
 业务唯一键：无额外普通UNIQUE；条件唯一按守卫。候选索引：account_id,created_at。约束：事实、假设、建议分离；不造录取概率。
+
+
+## 2026-12-05 Personal 独立审计增量（历史原文保留）
+
+F2候选结构不直接整体落地。平台/个人连接、原UserAIKey兼容映射、AAD/key-version、模型复合身份、Run/Attempt/usage来源需逐项实际差异核验；保留旧密文和会话，并做迁移/恢复/并发对账。补充字段均非已冻结DDL。
+
+详细合同及状态：[AI Provider Governance v0.1](AI-PROVIDER-GOVERNANCE-SUPPLEMENT.md)。当前基线 main `09e48c99d36a0751942c2e17d1e9bcd209fa4572`；不代表业务实现、迁移或真实验收通过。

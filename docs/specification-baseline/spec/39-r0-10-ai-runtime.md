@@ -21,3 +21,9 @@ provider_connection(id, protocol_family, allowed_origin, region, auth_scheme, cr
 先资格、权限、能力、数据边界、健康、预算硬过滤，再按Owner优先级/延迟/成本/质量候选排序；质量指标用有标签测试集而非宣传参数。自动回退仅在授权内、未交付不可拼接内容、可确定上游失败时，记录每个attempt；未知上游结果不盲重发，可能重复费用提示并进入核对。已有部分输出后切换模型必须新分支/明确续写，保留实际来源，不伪装同一模型。每run轮次、工具次数、输出、上下文、费用、总时限、并发硬上限；初始候选4轮/8工具/120秒，需实测。重复相同工具及参数检测、无进展终止、熔断、限速、排队与取消。禁止无限循环、自主递归多代理、擅自调度长期收费工作。Owner模型下架通常仅影响新run；紧急凭据泄漏/权限撤销/安全熔断立即阻断新工具/外发，已有run取消或安全收尾并按实际用量结算。
 ## 39.6 参考来源
 OpenAI Function calling https://developers.openai.com/api/docs/guides/function-calling 与 Structured outputs https://developers.openai.com/api/docs/guides/structured-outputs （schema能力依接口及模型）；Anthropic Streaming messages https://platform.claude.com/docs/en/build-with-claude/streaming （事件和累计用量差异）。仅作为设计依据，不证明本项目已连接这些供应商。
+
+## 2026-12-05 Personal 独立审计增量（历史原文保留）
+
+统一Runtime增加显式source=platform/user_byok，按已授权连接/模型/费用/数据范围执行，不静默跨来源。BYOK策略默认关闭属于AI-D13补充提案，原通道历史读取/掩码/删除仍保留。补充合同不是建立第二套Runtime的许可。
+
+详细合同及状态：[AI Provider Governance v0.1](AI-PROVIDER-GOVERNANCE-SUPPLEMENT.md)。当前基线 main `09e48c99d36a0751942c2e17d1e9bcd209fa4572`；不代表业务实现、迁移或真实验收通过。

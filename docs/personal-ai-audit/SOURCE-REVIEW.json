@@ -1,0 +1,168 @@
+{
+  "baseline": "09e48c99d36a0751942c2e17d1e9bcd209fa4572",
+  "retrieval": "GitHub pinned SHA; no old Cloud checkout",
+  "files": [
+    {
+      "path": "docs/specification-baseline/ENGINEERING-INDEX.md",
+      "git_blob_sha": "6e25f2e458890c392765aad3ebbe5c695d4a5018",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/README.md",
+      "git_blob_sha": "ef556cec884c8200079c20372ce76da02f517eb9",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/04-ai.md",
+      "git_blob_sha": "725ecf2a16c68be7b8218d622c41bfb5acc65814",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/05-billing.md",
+      "git_blob_sha": "560fc73a7b9a6cac2ed5d5e34a11c5f2441880e1",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/06-owner.md",
+      "git_blob_sha": "1c3dddf59a0afeea70c6b1e58e3bbfecb867277f",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/10-security-ops.md",
+      "git_blob_sha": "e48d31f9c10bf4a99978a2eee8f355e647ab7a2d",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/16-decision-log.md",
+      "git_blob_sha": "4d3021521f084e50f34957f51a8e9457a406b647",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/39-r0-10-ai-runtime.md",
+      "git_blob_sha": "715b1600ff946a7708da41a0c40210a1447f5793",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/41-r0-10-ai-protocol.md",
+      "git_blob_sha": "e1613eba0d93b7ebe14026dd5ed581f90709242b",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/42-r0-10-ai-governance.md",
+      "git_blob_sha": "b8430fc9a9c0c92257627fe82b7a7edaf78d0ca7",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/72-f2-ai-analytics.md",
+      "git_blob_sha": "3d343fc05f8baec2c22678c6fdd9ace518020827",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "docs/specification-baseline/spec/81-f3-permission-matrix.md",
+      "git_blob_sha": "29df6b36e416ef4191bffe7ce94296078829df6a",
+      "scope": "contract review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/services/ai.py",
+      "git_blob_sha": "f93a1037b9bc06c7b35f8409952615ca72f21019",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/routers/ai.py",
+      "git_blob_sha": "ad84691e82eeb37dff0c2e1f5a05e32d9dd44cc6",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/models/ai.py",
+      "git_blob_sha": "89cc184a8baf03b9d9bbc83e0e6839e6cb156526",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/schemas/ai.py",
+      "git_blob_sha": "b396363db13c2b313b29fad6f2ce8c6fbd19a0b2",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/services/ai_key.py",
+      "git_blob_sha": "e1762d49b4712495256f6ee390c39c58e07fc32c",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/services/outbound.py",
+      "git_blob_sha": "53a4456c4135fb7ea91414953ffaf840f2456e07",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/services/ai_usage.py",
+      "git_blob_sha": "4eddb6ae6a39d3ec180e85ecfda522cac9d51d80",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/services/ai_agent.py",
+      "git_blob_sha": "ebdda65d6a0c6760bd05df7ca6318585e5174e55",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/services/billing.py",
+      "git_blob_sha": "3efbbeed30bcf3ba06eebeacdffab216b28a6550",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/config.py",
+      "git_blob_sha": "aa1455e096113a448964ae40a237eb7183b620a7",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/main.py",
+      "git_blob_sha": "0b31271201b7fd5ff2a3cce59cc0c77604fdc957",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "server/app/errors.py",
+      "git_blob_sha": "f6706be5d25b70868dcf1ebd5e4a9bf69510664d",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "web/src/views/AiSettingsView.vue",
+      "git_blob_sha": "62508fa4833fd072481431649175c555013b7291",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "web/src/views/AdminView.vue",
+      "git_blob_sha": "49df214eba920b9951c1bf85acd9c04f12c2abc9",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    },
+    {
+      "path": "web/src/api/index.js",
+      "git_blob_sha": "90b213eb0e6c2c6d42ee5ac9694c9596702a167d",
+      "scope": "targeted code review",
+      "runtime_verification": "see independent CI artifacts, not inferred from retrieval"
+    }
+  ]
+}

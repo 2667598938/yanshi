@@ -215,3 +215,9 @@ RBAC+ABAC默认拒绝；独立Owner audience/MFA；主体来自认证、account�
 | operations.restore.drill | O | o:operations.restore.drill | 隔离演练 | 禁止直接正式写；低风险草稿另注册 |
 | commerce.callback.receive | channel | verified-provider | 真实验签、商户及查单 | 禁止 |
 严格考试全入口保护本场答疑与参考答案；普通非AI操作免费，主动AI本地低档/外部高档，Owner仅记量。AI不允许支付、退款、调账及高危认证直接执行。404隐藏私有存在，已知可见资源禁止动作403；viewer过滤在线状态/榜单，禁止先广播原始状态再客户端隐藏。
+
+## 2026-12-05 Personal 独立审计增量（历史原文保留）
+
+补充Owner平台凭据写、个人BYOK凭据自管、策略发布及模型权限等对象边界；候选permission名不等于实现。Owner可管平台Key但不能读取用户BYOK明文；普通用户不能修改平台模型权限。所有旧调用端点同门禁，不靠前端隐藏。
+
+详细合同及状态：[AI Provider Governance v0.1](AI-PROVIDER-GOVERNANCE-SUPPLEMENT.md)。当前基线 main `09e48c99d36a0751942c2e17d1e9bcd209fa4572`；不代表业务实现、迁移或真实验收通过。
