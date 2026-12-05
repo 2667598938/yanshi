@@ -1,0 +1,19 @@
+path	blob_sha	status	lines_or_bytes	flags	structural_signals
+docs/specification-baseline/prototype/owner-campaign.png	1003ff547dd6fdc5fb19bab6616e1d6065024c8c	binary_header_checked	150074		inner/visual semantics not assessed
+docs/specification-baseline/prototype/owner-mobile.png	334bfa2d3d21d9c2003e1137b1cf9a050a748ca4	binary_header_checked	176583		inner/visual semantics not assessed
+docs/specification-baseline/prototype/owner-overview.png	294254208960a891c79bdbdb52e0c2966b912818	binary_header_checked	213138		inner/visual semantics not assessed
+docs/specification-baseline/prototype/owner-release.png	2fd4dd02a4fe6778809c6deeb20ad748efa97fa2	binary_header_checked	177108		inner/visual semantics not assessed
+docs/specification-baseline/prototype/owner-studio.png	9680d935a2b383a77f529ee163cd9724862f63ae	binary_header_checked	177709		inner/visual semantics not assessed
+docs/specification-baseline/prototype/studio-live-preview.png	f1bdd9447bc9bc7ff5eb7404f387925496395204	binary_header_checked	259979		inner/visual semantics not assessed
+docs/specification-baseline/prototype/today-desktop.png	72bf9a585b038b643f9062c7544d93648877ca34	binary_header_checked	158029		inner/visual semantics not assessed
+docs/specification-baseline/prototype/today-mobile.png	d1d884bf9cfea64ae4f94f2850ba7fe13d7fa969	binary_header_checked	132473		inner/visual semantics not assessed
+docs/specification-baseline/prototype/user-mobile-dark.png	c485708786f6c4254f30ef2bbcea5d929dec77f7	binary_header_checked	118824		inner/visual semantics not assessed
+docs/specification-baseline/prototype/user-preview-source.html	5bc8ff36295a25002f4654a8c2fc4157ad3fcddd	content_read_static_rule_scan	15		
+docs/specification-baseline/review-archives/F4-01/README.md	a359b5ae411d02c0ddea8729a4a145d72b128067	content_read_static_rule_scan	12		# Yanshi F4-01 本地评审包
+docs/specification-baseline/review-archives/F4-01/manifest.json	7450367c3d7b25295a47ca7b64e9763852402d8f	content_read_static_rule_scan	62		json:version,base,files | version=F4-01 | files[11]
+docs/specification-baseline/review-archives/F4-02/README.md	cc5ff2769ff72fb49611976c9efae664a20e0900	content_read_static_rule_scan	18		# Yanshi F4-02 用户端设计评审包 | ## 使用 | ## 验收边界 | ## 下一步
+docs/specification-baseline/review-archives/F4-02/contracts/browser-validation.results.json	99721c3e608177a958b4d766283e4b8d970e1425	content_read_static_rule_scan	40		json:viewport_route_checks,issues,page_errors,flows,scope | issues[0] | page_errors[0] | flows[8]
+docs/specification-baseline/review-archives/F4-02/manifest.json	8311871aa85542d681a9fef595fc5400bf3426dc	content_read_static_rule_scan	61		json:version,base,files | version=F4-02 | files[11]
+docs/specification-baseline/review-archives/F4-03/README.md	e5d821d1c0688de2bdf3855e2be78b0f1431d3d8	content_read_static_rule_scan	17		# Yanshi F4-03 Owner 后台设计评审包 | ## 已知边界
+docs/specification-baseline/review-archives/F4-03/manifest.json	32d3c111faf43638d337f036cb0713ac571a5733	content_read_static_rule_scan	96		json:version,source_commit,files | version=F4-03 | files[18]
+docs/specification-baseline/review-archives/F4-04/README.md	e9b71e6115acf78048428f4bf5041f7d3c6373a8	content_read_static_rule_scan	12		# Yanshi F4-04 全站跨端联动评审包
