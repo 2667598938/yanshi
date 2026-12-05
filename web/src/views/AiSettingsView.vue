@@ -13,31 +13,11 @@ const router = useRouter()
 const auth = useAuthStore()
 const { toast } = useToast()
 
-// 单一数据源：新增服务商只加一行。base / model 与后端 server/app/services/ai.py
-// 的 PROVIDERS 表逐项对齐（17 家，含 2026-12-01 W1 按官方文档核实的 7 家新增），
-// 不要凭印象加新服务商。
-const PROVIDERS = [
-  { id: 'deepseek', label: 'DeepSeek', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat', tools: true, images: false },
-  { id: 'moonshot', label: 'Kimi', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', tools: true, images: false },
-  { id: 'zhipu', label: '智谱 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash', tools: true, images: true },
-  { id: 'siliconflow', label: '硅基流动', base: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct', tools: true, images: false },
-  { id: 'openai', label: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', tools: true, images: true },
-  { id: 'claude', label: 'Claude', base: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', tools: false, images: true, note: '仅对话可用，暂不支持工具调用' },
-  { id: 'gemini', label: 'Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', tools: true, images: true },
-  { id: 'qwen', label: '通义千问 Qwen', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', tools: true, images: true },
-  { id: 'doubao', label: '豆包', base: 'https://ark.cn-beijing.volces.com/api/v3', model: '', tools: true, images: true, note: '模型为火山方舟 Endpoint ID，请展开下方修改模型' },
-  { id: 'qianfan', label: '文心一言（千帆）', base: 'https://qianfan.baidubce.com/v2', model: 'ernie-5.1', tools: true, images: false, note: '用新版 API Key（bce-v3/ALTAK-…），旧版 v1 OAuth 已废弃' },
-  { id: 'spark', label: '讯飞星火', base: 'https://maas-api.cn-huabei-1.xf-yun.com/v2', model: 'spark-x2.6', tools: true, images: false, note: '用星辰 MaaS API Key' },
-  { id: 'baichuan', label: '百川智能', base: 'https://api.baichuan-ai.com/v1', model: 'Baichuan4-Turbo', tools: true, images: false },
-  { id: 'minimax', label: 'MiniMax', base: 'https://api.minimaxi.com/v1', model: 'MiniMax-M3.1-Flash', tools: true, images: true, note: '大陆账号默认地址；国际账号用 api.minimax.io/v1，可展开修改' },
-  { id: 'stepfun', label: '阶跃星辰', base: 'https://api.stepfun.com/v1', model: 'step-5-preview', tools: true, images: true },
-  { id: 'hunyuan', label: '腾讯混元', base: 'https://api.hunyuan.cloud.tencent.com/v1', model: 'hunyuan-turbos-latest', tools: true, images: false, note: '用 TokenHub API Key，不是 CAM SecretId/SK' },
-  { id: 'yi', label: '零一万物 Yi', base: 'https://api.lingyiwanwu.com/v1', model: 'yi-lightning', tools: true, images: false, note: '官方文档页未直接拉取到，模型名如遇 404 请先核对' },
-  { id: 'custom', label: '自定义', base: '', model: '', tools: true, images: true, note: '默认放开工具与图片能力；请填写 OpenAI 兼容的服务地址与模型，如 OneAPI、Ollama、vLLM' },
-]
-
-const provider = ref('deepseek')
-const baseUrl = ref('https://api.deepseek.com/v1')
+const providers = ref([])
+const providersLoading = ref(false)
+const providersError = ref('')
+const provider = ref('')
+const baseUrl = ref('')
 const apiKey = ref('')
 const model = ref('')
 const supportsImages = ref(false)
@@ -64,19 +44,19 @@ const showAdvanced = ref(false)
 const detectedImages = computed(() => {
   const detail = models.value.find((m) => m.id === model.value)
   if (detail && detail.supports_images != null) return detail.supports_images
-  return !!currentProvider.value?.images
+  return currentProvider.value?.supports_images ?? supportsImages.value
 })
 const detectedTools = computed(() => {
   const detail = models.value.find((m) => m.id === model.value)
   if (detail && detail.supports_tools != null) return detail.supports_tools
-  return !!currentProvider.value?.tools
+  return currentProvider.value?.supports_tools ?? supportsTools.value
 })
-const showCapabilityOverride = computed(() => fetchFailed.value || provider.value === 'custom')
+const showCapabilityOverride = computed(() => fetchFailed.value || provider.value === 'custom' || !currentProvider.value)
 const modelEditable = computed(() => fetchFailed.value || models.value.length === 0)
 const keyReady = computed(() => !!apiKey.value.trim() || canReuseKey.value)
 const step = computed(() => !keyReady.value ? 2 : 3)
 let catalogGeneration=0
-watch([provider,baseUrl,apiKey],()=>{if(loading.value||saving.value)return;catalogGeneration++;models.value=[];if(!currentProvider.value?.model)model.value='';fetchFailed.value=false;fetching.value=false},{flush:'sync'})
+watch([provider,baseUrl,apiKey],()=>{if(loading.value||saving.value)return;catalogGeneration++;models.value=[];if(!currentProvider.value?.default_model)model.value='';fetchFailed.value=false;fetching.value=false},{flush:'sync'})
 // 第 2 步填好 Key 后自动拉取模型列表，不用再点“拉取列表”。
 watch(apiKey,(key)=>{if(loading.value||saving.value||deleting.value)return;if(key.trim().length>=8)fetchModels()})
 
@@ -97,18 +77,18 @@ const canUse = ref(false)
 const configured = computed(() => !!status.value?.configured)
 const canReuseKey = computed(() => configured.value && provider.value === status.value.provider
   && baseUrl.value.trim().replace(/\/+$/, '') === status.value.base_url?.replace(/\/+$/, ''))
-const currentProvider = computed(() => PROVIDERS.find((p) => p.id === provider.value))
+const currentProvider = computed(() => providers.value.find((p) => p.id === provider.value))
 
 function pickProvider(p) {
   if (saving.value || deleting.value) return
   provider.value = p.id
-  baseUrl.value = p.base || ''
+  baseUrl.value = p.base_url || ''
   fetchFailed.value = false
-  model.value = p.model || ''
+  model.value = p.default_model || ''
   models.value = []
   apiKey.value = ''
-  supportsImages.value = !!p.images
-  supportsTools.value = !!p.tools
+  supportsImages.value = !!p.supports_images
+  supportsTools.value = !!p.supports_tools
   // 自定义没有自动配置，展开高级设置让用户填地址与模型。
   showAdvanced.value = p.id === 'custom'
 }
@@ -116,6 +96,23 @@ function pickProvider(p) {
 function selectModel(m) {
   model.value = m.id
   applyModelCapabilities()
+}
+
+async function loadProviders() {
+  providersLoading.value = true
+  providersError.value = ''
+  try {
+    const catalog = await aiApi.providers()
+    const defaultProvider = catalog.providers?.find((item) => item.id === catalog.default_provider)
+    if (!defaultProvider) throw new Error('服务商目录缺少默认服务商')
+    providers.value = catalog.providers
+    if (!configured.value) pickProvider(defaultProvider)
+    else if (!provider.value) provider.value = defaultProvider.id
+  } catch (e) {
+    providersError.value = e.message || '服务商目录暂时无法读取'
+  } finally {
+    providersLoading.value = false
+  }
 }
 
 async function load() {
@@ -128,22 +125,20 @@ async function load() {
     status.value = await aiApi.key()
     if (!canUse.value) return
     if (status.value.configured) {
-      provider.value = status.value.provider || 'deepseek'
+      provider.value = status.value.provider || ''
       baseUrl.value = status.value.base_url || ''
       model.value = status.value.model || ''
       supportsImages.value = !!status.value.supports_images
       supportsTools.value = !!status.value.supports_tools
-    } else {
-      // 未配置时按默认服务商自动填好地址与模型，只等填 Key。
-      const p = currentProvider.value
-      baseUrl.value = p?.base || ''
-      model.value = p?.model || ''
     }
     // 用量故障不应阻止本人已保存配置回填。
-    try {
-      usage.value = await aiApi.usage()
-      contextTurns.value = usage.value.context_turns
-    } catch (e) { toast(e.message || '用量暂时无法读取') }
+    await Promise.all([
+      loadProviders(),
+      aiApi.usage().then((data) => {
+        usage.value = data
+        contextTurns.value = data.context_turns
+      }).catch((e) => toast(e.message || '用量暂时无法读取')),
+    ])
   } catch (e) {
     loadError.value = e.message || '配置读取失败，请重试'
   } finally {
@@ -221,7 +216,7 @@ async function removeKey() {
   try {
     status.value = await aiApi.deleteKey()
     models.value = []
-    model.value = currentProvider.value?.model || ''
+    model.value = currentProvider.value?.default_model || ''
     modelSearch.value = ''
     apiKey.value = ''
     toast('已删除')
@@ -280,16 +275,22 @@ onMounted(load)
           </div>
         </div>
 
-        <div class="steps" aria-label="配置步骤">
+        <div v-if="providersError || providersLoading" class="card">
+          <p v-if="providersError" role="alert">服务商目录未能读取：{{ providersError }}</p>
+          <p v-else role="status">正在读取服务商目录…</p>
+          <button v-if="providersError" class="btn btn-outline" @click="loadProviders">重试读取服务商</button>
+        </div>
+
+        <div v-if="providers.length" class="steps" aria-label="配置步骤">
           <span :class="{ done: step > 1, on: step === 1 }">1 选服务商</span>
           <span :class="{ done: step > 2, on: step === 2 }">2 只填 Key</span>
           <span :class="{ on: step === 3 }">3 保存即用</span>
         </div>
 
-        <div class="section-title">服务商</div>
-        <div class="provider-grid">
+        <div v-if="providers.length" class="section-title">服务商</div>
+        <div v-if="providers.length" class="provider-grid">
           <button
-            v-for="p in PROVIDERS"
+            v-for="p in providers"
             :key="p.id"
             class="provider-card"
             :class="{ on: provider === p.id }"
@@ -297,15 +298,15 @@ onMounted(load)
             @click="pickProvider(p)"
           >
             <span class="provider-name">{{ p.label }}</span>
-            <span class="provider-auto">{{ p.model ? `默认模型 ${p.model}` : '模型按需填写' }}</span>
+            <span class="provider-auto">{{ p.default_model ? `默认模型 ${p.default_model}` : '模型按需填写' }}</span>
             <span v-if="configured && status.provider === p.id" class="provider-current">当前使用</span>
           </button>
         </div>
 
         <div v-if="currentProvider?.note" class="field-hint provider-note">{{ currentProvider.note }}</div>
 
-        <div class="card form-card">
-          <label class="field-label">API Key<span class="field-req">（{{ currentProvider?.label }}）</span></label>
+        <div v-if="configured || providers.length" class="card form-card">
+          <label class="field-label">API Key<span class="field-req">（{{ currentProvider?.label || provider }}）</span></label>
           <input
             v-model="apiKey"
             :disabled="saving || deleting"
@@ -320,7 +321,7 @@ onMounted(load)
             <div class="auto-config-title">已自动配置，无需填写</div>
             <div class="auto-config-row"><span>服务地址</span><strong>{{ baseUrl || '未自动配置，请展开下方填写' }}</strong></div>
             <div class="auto-config-row"><span>默认模型</span><strong>{{ model || '未自动配置，请展开下方填写' }}</strong></div>
-            <div class="field-hint">能力自动探测：{{ detectedImages ? '支持图片' : '不支持图片' }} · {{ detectedTools ? '支持工具' : '不支持工具' }}{{ currentProvider?.id === 'claude' ? '（Claude 仅对话，暂不支持工具调用）' : '' }}</div>
+            <div class="field-hint">能力配置参考（未实测）：{{ detectedImages ? '支持图片' : '不支持图片' }} · {{ detectedTools ? '支持工具' : '不支持工具' }}</div>
           </div>
 
           <button type="button" class="advanced-toggle" :aria-expanded="showAdvanced" :disabled="saving || deleting" @click="showAdvanced = !showAdvanced">
@@ -328,10 +329,7 @@ onMounted(load)
           </button>
           <div v-if="showAdvanced" class="advanced">
             <label class="field-label">服务地址</label>
-            <input v-model="baseUrl" :disabled="saving || deleting" class="input" placeholder="https://api.deepseek.com/v1" />
-            <div v-if="currentProvider?.id === 'custom'" class="field-hint">
-              请填写 OpenAI 兼容的服务地址，如 OneAPI、Ollama、vLLM
-            </div>
+            <input v-model="baseUrl" :disabled="saving || deleting" class="input" placeholder="https://example.com/v1" />
 
             <label class="field-label">模型</label>
             <div class="model-row">
@@ -355,7 +353,7 @@ onMounted(load)
                 :disabled="saving || deleting"
                 @click="selectModel(m)"
               >
-                {{ m.id }}{{ m.id === currentProvider?.model ? ' · 推荐' : '' }} · {{ m.supports_images == null ? '图片能力未知' : m.supports_images ? '支持图片' : '不支持图片' }} · {{ m.supports_tools == null ? '工具能力未知' : m.supports_tools ? '支持工具' : '不支持工具' }} · 上下文{{ m.context_length || '未知' }}
+                {{ m.id }}{{ m.id === currentProvider?.default_model ? ' · 推荐' : '' }} · {{ m.supports_images == null ? '图片能力未知' : m.supports_images ? '支持图片' : '不支持图片' }} · {{ m.supports_tools == null ? '工具能力未知' : m.supports_tools ? '支持工具' : '不支持工具' }} · 上下文{{ m.context_length || '未知' }}
               </button>
               <p v-if="!filteredModels.length" class="field-hint">没有匹配的模型，可直接在上方输入完整模型 ID。</p>
             </div>

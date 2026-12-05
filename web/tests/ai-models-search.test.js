@@ -2,7 +2,7 @@
 // v3 重做：模型目录收在“修改服务地址与模型”高级设置里；只填 Key 即可保存，
 // 服务地址与默认模型自动配置。
 import { flushPromises, mount } from '@vue/test-utils'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import AiSettingsView from '../src/views/AiSettingsView.vue'
 import { aiApi } from '../src/api'
 
@@ -14,6 +14,7 @@ vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn(
 vi.mock('../src/api', () => ({
   aiApi: {
     enabled: vi.fn(),
+    providers: vi.fn(),
     key: vi.fn(),
     usage: vi.fn(),
     models: vi.fn(),
@@ -21,6 +22,19 @@ vi.mock('../src/api', () => ({
     saveKey: vi.fn(),
   },
 }))
+
+beforeEach(() => {
+  aiApi.providers.mockResolvedValue({
+    default_provider: 'deepseek',
+    providers: [{
+      id: 'deepseek', label: 'DeepSeek', base_url: 'https://api.deepseek.com/v1',
+      default_model: 'deepseek-chat', supports_tools: true, supports_images: false,
+    }, {
+      id: 'custom', label: '自定义', base_url: '', default_model: '',
+      supports_tools: true, supports_images: true,
+    }],
+  })
+})
 
 async function expandAdvanced(wrapper) {
   const toggle = wrapper.findAll('button').find((b) => b.text().includes('修改服务地址与模型'))

@@ -1,10 +1,21 @@
 """AI 入参。"""
-from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated, Literal, Optional
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, WithJsonSchema
+
+from ..services.ai_providers import DEFAULT_PROVIDER_ID, PROVIDERS
 
 Scene = Literal['general', 'kaoyan', 'essay', 'plan', 'review', 'interview']
-Provider = Literal['deepseek', 'moonshot', 'zhipu', 'siliconflow', 'openai', 'custom',
-                  'claude', 'gemini', 'qwen', 'doubao']
+def _known_provider(value: str) -> str:
+    if value not in PROVIDERS:
+        raise ValueError("未知 AI 服务商")
+    return value
+
+
+Provider = Annotated[
+    str,
+    AfterValidator(_known_provider),
+    WithJsonSchema({"type": "string", "enum": list(PROVIDERS)}),
+]
 
 
 class ChatInput(BaseModel):
@@ -54,7 +65,7 @@ class AIKeyInput(BaseModel):
     supports_tools: Optional[bool] = None
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
 
-    provider: Provider = 'deepseek'
+    provider: Provider = DEFAULT_PROVIDER_ID
     base_url: str = Field(default='', max_length=200)
     model: str = Field(default='', max_length=120)
     api_key: Optional[str] = Field(default=None, min_length=8, max_length=400)
@@ -63,7 +74,7 @@ class AIKeyInput(BaseModel):
 class AIModelsInput(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
 
-    provider: Provider = 'deepseek'
+    provider: Provider = DEFAULT_PROVIDER_ID
     base_url: str = Field(default='', max_length=200)
     api_key: str = Field(default='', max_length=400)   # 留空则用已保存的 Key
     force_refresh: bool = False

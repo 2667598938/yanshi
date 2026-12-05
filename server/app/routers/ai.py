@@ -42,6 +42,7 @@ from ..serializers import iso
 from ..services import ai as ai_service
 from ..services import ai_agent
 from ..services import ai_key as crypto
+from ..services.ai_providers import DEFAULT_PROVIDER_ID, public_catalog
 from ..services import billing
 from ..services import features as feature_service
 from ..time import utcnow
@@ -137,7 +138,7 @@ def require_ai_setup(db, user):
 def key_dict(row):
     return {
         "configured": row is not None,
-        "provider": row.provider if row else "deepseek",
+        "provider": row.provider if row else DEFAULT_PROVIDER_ID,
         "base_url": row.base_url if row else "",
         "model": row.model if row else "",
         "key_mask": row.key_mask if row else "",
@@ -161,6 +162,11 @@ def get_owned_conversation(db, cid, user):
 @router.get("/scenes")
 def scenes(user=Depends(get_current_user)):
     return ok([{"key": k, "label": v} for k, v in SCENE_LABELS.items()])
+
+
+@router.get("/providers")
+def providers(user=Depends(get_current_user)):
+    return ok(public_catalog())
 
 
 @router.get("/enabled")

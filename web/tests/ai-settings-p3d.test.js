@@ -14,6 +14,7 @@ vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn(
 vi.mock('../src/api', () => ({
   aiApi: {
     enabled: vi.fn(),
+    providers: vi.fn(),
     key: vi.fn(),
     usage: vi.fn(),
     models: vi.fn(),
@@ -23,7 +24,18 @@ vi.mock('../src/api', () => ({
   },
 }))
 
+const providerCatalog = {
+  default_provider: 'deepseek',
+  providers: [
+    { id: 'deepseek', label: 'DeepSeek', base_url: 'https://api.deepseek.com/v1', default_model: 'deepseek-chat', supports_tools: true },
+    { id: 'gemini', label: 'Gemini', base_url: 'https://generativelanguage.googleapis.com/v1beta/openai', default_model: 'gemini-2.5-flash', supports_tools: true, supports_images: true },
+    { id: 'claude', label: 'Claude', base_url: 'https://api.anthropic.com', default_model: 'claude-sonnet-4-5', supports_tools: false, supports_images: true, note: '仅对话可用，暂不支持工具调用' },
+    { id: 'custom', label: '自定义', base_url: '', default_model: '', supports_tools: true, supports_images: true, note: '请填写 OpenAI 兼容的服务地址与模型' },
+  ],
+}
+
 function setupBase() {
+  aiApi.providers.mockResolvedValue(providerCatalog)
   aiApi.enabled.mockResolvedValue({ access: true })
   aiApi.key.mockResolvedValue({ configured: false })
   aiApi.usage.mockResolvedValue({ context_turns: 10 })
@@ -143,16 +155,49 @@ it('服务地址与默认模型自动配置好：默认收起只读展示，展�
   wrapper.unmount()
 })
 
-it('17 个服务商都在卡片列表里：Gemini、Qwen、豆包、千帆、混元', async () => {
+it('按服务端目录渲染卡片并选中服务端指定的默认服务商', async () => {
   setupBase()
+  const catalog = {
+    default_provider: 'test-gateway',
+    providers: [
+      { id: 'test-gateway', label: '测试网关', base_url: 'https://gateway.example/v1', default_model: 'gateway-chat', supports_tools: true, supports_images: false, note: '网关说明' },
+      ...providerCatalog.providers,
+    ],
+  }
+  aiApi.providers.mockResolvedValueOnce(catalog)
   const wrapper = mount(AiSettingsView)
   await flushPromises()
-  const labels = wrapper.findAll('.provider-card').map((b) => b.text())
-  expect(labels).toHaveLength(17)
-  expect(labels.some((t) => t.includes('Gemini'))).toBe(true)
-  expect(labels.some((t) => t.includes('豆包'))).toBe(true)
-  expect(labels.some((t) => t.includes('Qwen'))).toBe(true)
-  expect(labels.some((t) => t.includes('千帆'))).toBe(true)
-  expect(labels.some((t) => t.includes('混元'))).toBe(true)
+
+  expect(wrapper.findAll('.provider-name').map((label) => label.text()))
+    .toEqual(catalog.providers.map((provider) => provider.label))
+  expect(wrapper.get('.provider-card.on').text()).toContain('测试网关')
+  expect(wrapper.text()).toContain('https://gateway.example/v1')
+  expect(wrapper.text()).toContain('gateway-chat')
+  expect(wrapper.text()).toContain('网关说明')
+  wrapper.unmount()
+})
+
+it('目录失败可以重试，并保留历史配置的地址、模型和能力', async () => {
+  setupBase()
+  aiApi.key.mockResolvedValue({
+    configured: true, provider: 'legacy', base_url: 'https://legacy.example/v1',
+    model: 'legacy-model', key_mask: 'sk-***1234', supports_images: true, supports_tools: false,
+  })
+  aiApi.providers.mockRejectedValueOnce(new Error('网络暂时不可用'))
+  const wrapper = mount(AiSettingsView)
+  await flushPromises()
+
+  expect(wrapper.get('[role="alert"]').text()).toContain('网络暂时不可用')
+  expect(wrapper.text()).toContain('sk-***1234')
+  await expandAdvanced(wrapper)
+  expect(wrapper.get('.model-row input').element.value).toBe('legacy-model')
+  expect(wrapper.findAll('.advanced input')[0].element.value).toBe('https://legacy.example/v1')
+  expect(wrapper.findAll('input[type="checkbox"]').map((input) => input.element.checked)).toEqual([true, false])
+
+  await wrapper.findAll('button').find((button) => button.text() === '重试读取服务商').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.findAll('.provider-card')).toHaveLength(providerCatalog.providers.length)
+  expect(wrapper.get('.model-row input').element.value).toBe('legacy-model')
   wrapper.unmount()
 })

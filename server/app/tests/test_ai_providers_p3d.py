@@ -9,8 +9,10 @@ import pytest
 
 from app.config import Settings
 from app.errors import ApiError
+from app.schemas.ai import AIKeyInput, AIModelsInput
 from app.services import ai
-from app.tests.test_ai import friend  # noqa: F401  (HTTP 级用例共用该 fixture)
+from app.tests.conftest import login
+from app.tests.test_ai import ADMIN, friend, h  # noqa: F401
 
 
 def mock_async(monkeypatch, handler):
@@ -51,12 +53,7 @@ def openai_ok(text="你好，同学"):
 
 # ---------------------------------------------------------------- 服务商表
 
-def test_providers_cover_ten_and_claude_has_no_tools():
-    assert set(ai.PROVIDERS) == {
-        "deepseek", "moonshot", "zhipu", "siliconflow", "openai", "custom",
-        "claude", "gemini", "qwen", "doubao",
-        "qianfan", "spark", "baichuan", "minimax", "stepfun", "hunyuan", "yi",
-    }
+def test_provider_endpoints_and_capability_defaults():
     assert ai.PROVIDERS["claude"]["base_url"] == "https://api.anthropic.com"
     assert ai.PROVIDERS["gemini"]["base_url"] == (
         "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -91,6 +88,50 @@ def test_providers_cover_ten_and_claude_has_no_tools():
     assert ai.provider_capabilities("gemini")["supports_tools"] is True
     assert ai.provider_capabilities("qwen")["supports_tools"] is True
     assert ai.provider_capabilities("doubao")["supports_tools"] is True
+
+
+def test_provider_catalog_matches_request_validation(client):
+    headers = h(login(client, **ADMIN)["access_token"])
+    assert client.get("/api/v1/ai/providers").status_code == 401
+    response = client.get("/api/v1/ai/providers", headers=headers)
+    assert response.status_code == 200
+    catalog = response.json()["data"]
+    ids = [entry["id"] for entry in catalog["providers"]]
+    assert ids == list(ai.PROVIDERS)
+    assert catalog["default_provider"] == AIKeyInput().provider == AIModelsInput().provider
+    for entry in catalog["providers"]:
+        assert set(entry) == {
+            "id", "label", "base_url", "default_model",
+            "supports_images", "supports_tools", "note",
+        }
+    for schema in (AIKeyInput, AIModelsInput):
+        assert schema.model_json_schema()["properties"]["provider"]["enum"] == ids
+        for provider in ids:
+            assert schema(provider=provider).provider == provider
+
+
+def test_registered_provider_works_for_key_and_model_catalog(client, monkeypatch):
+    headers = h(login(client, **ADMIN)["access_token"])
+    monkeypatch.setattr("app.routers.ai.validate_ai_base", lambda settings, base: base)
+
+    def handle(request):
+        assert str(request.url) == "https://maas-api.cn-huabei-1.xf-yun.com/v2/models"
+        assert request.headers["Authorization"] == "Bearer synthetic-provider-test-key"
+        return httpx.Response(200, json={"data": [{"id": "test-model"}]})
+
+    mock_async(monkeypatch, handle)
+    payload = {"provider": "spark", "api_key": "synthetic-provider-test-key"}
+    response = client.put("/api/v1/ai/key", headers=headers, json=payload)
+    assert response.status_code == 200, response.text
+    assert "synthetic-provider-test-key" not in response.text
+
+    response = client.post("/api/v1/ai/models", headers=headers, json={"provider": "spark"})
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["models"] == ["test-model"]
+
+    for method, path in ((client.put, "key"), (client.post, "models")):
+        response = method(f"/api/v1/ai/{path}", headers=headers, json={"provider": "unknown"})
+        assert response.status_code == 400, response.text
 
 
 # ---------------------------------------------------------------- Claude：模型列表

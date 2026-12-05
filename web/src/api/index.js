@@ -124,6 +124,7 @@ export const aiApi = {
   preferences: (body) => http.put('/ai/preferences', body),
   enabled: () => http.get('/ai/enabled'),
   scenes: () => http.get('/ai/scenes'),
+  providers: () => http.get('/ai/providers'),
   chat: (body) => http.post('/ai/chat', body),
   extractMistake: (imageKey) => http.post('/ai/mistake-extract', { image_key: imageKey }),
   chatStream: (body, onEvent, opts) => streamPost('/ai/chat/stream', body, onEvent, opts),
