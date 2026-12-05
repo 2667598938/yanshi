@@ -46,6 +46,8 @@ def get_current_user(request: Request, db=Depends(get_db)):
     user = db.get(User, int(data['sub']))
     if not user or user.token_version != data.get('ver') or user.status in ('banned', 'deleted'):
         raise ApiError(401, 40101, '请重新登录')
+    if request.app.state.settings.owner_auth_enabled and user.role == 'admin':
+        raise ApiError(403, 40301, '旧管理员入口已停用，请使用独立 Owner 身份')
     from .services.session_security import require_active_session
     require_active_session(request, db, data)
     request.state.actor_id=user.id
@@ -66,11 +68,22 @@ def require_enabled_feature(feature):
 
 
 def audit(db, request: Request, action: str, user_id=None, detail=''):
-    db.add(Audit(
+    row = Audit(
         actor_id=getattr(request.state,'actor_id',None),
         user_id=user_id,
         action=action,
         ip=request.client.host if request.client else '',
         user_agent=request.headers.get('user-agent', '')[:300],
         detail=detail,
-    ))
+    )
+    db.add(row)
+    owner_id = getattr(request.state,'owner_principal_id',None)
+    if owner_id:
+        import secrets
+        from .models import AdminSecurityEvent
+        db.flush()
+        receipt = AdminSecurityEvent(id=secrets.token_hex(16),principal_id=owner_id,
+            action=action,session_id=request.state.owner_session_id,audit_log_id=row.id)
+        db.add(receipt)
+        request.state.owner_receipt_id = receipt.id
+    return row

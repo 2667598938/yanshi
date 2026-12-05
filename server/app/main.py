@@ -14,6 +14,7 @@ from .services.persistent_transient import PersistentTransientStore
 from .routers import (
     account_sessions,
     owner_auth,
+    owner_operations,
     auth,
     room_media,
     admin,
@@ -123,7 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        if request.url.path.startswith('/api/v1/owner/auth'):
+        if request.url.path.startswith('/api/v1/owner/'):
             response.headers['Cache-Control'] = 'no-store'
             response.headers['Referrer-Policy'] = 'no-referrer'
         if response.headers.get('Referrer-Policy') != 'no-referrer':
@@ -161,6 +162,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(oauth.router)
     app.include_router(account_sessions.router)
     app.include_router(owner_auth.router)
+    app.include_router(owner_operations.router)
     app.include_router(phone.router)
     app.include_router(group.router)
     app.include_router(time_nodes.router)

@@ -34,5 +34,6 @@ class AdminSecurityEvent(Base):
     id = Column(String(32), primary_key=True)
     principal_id = Column(ForeignKey('admin_principals.id'), nullable=False, index=True)
     action = Column(String(80), nullable=False)
+    audit_log_id = Column(ForeignKey('audit_logs.id'), nullable=True)
     session_id = Column(String(32))
     created_at = Column(DateTime, nullable=False, default=utcnow)

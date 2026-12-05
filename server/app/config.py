@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 
     # Independent Owner entry; no automatic promotion of legacy user-role admins.
     owner_auth_enabled: bool = False
+    owner_operations_enabled: bool = False
     owner_jwt_secret: str = ''
     owner_mfa_secret: str = ''
     owner_session_seconds: int = Field(default=1800, ge=300, le=7200)

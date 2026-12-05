@@ -1,6 +1,6 @@
 // Owner credentials stay in this page's memory; never use learner auth/refresh.
-export async function ownerRequest(path, { token = '', body, signal } = {}) {
-  const response = await fetch('/api/v1/owner/auth' + path, {
+async function request(prefix, path, { token = '', body, signal } = {}) {
+  const response = await fetch(prefix + path, {
     method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store', signal,
     headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -13,3 +13,6 @@ export async function ownerRequest(path, { token = '', body, signal } = {}) {
   }
   return result.data
 }
+
+export const ownerRequest = (path, options) => request('/api/v1/owner/auth', path, options)
+export const ownerOperations = (path, options) => request('/api/v1/owner/operations', path, options)

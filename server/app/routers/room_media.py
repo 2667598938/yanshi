@@ -22,7 +22,8 @@ def authorize(socket, room_id, token):
         db.info['settings'] = socket.app.state.settings
         user=db.get(User,int(claims['sub']))
         room=db.get(Room,room_id)
-        if not user or user.status != 'active' or user.token_version != claims['ver']:
+        if (not user or user.status != 'active' or user.token_version != claims['ver']
+                or socket.app.state.settings.owner_auth_enabled and user.role == 'admin'):
             raise ApiError(401,40101,'请重新登录')
         from ..services.session_security import require_active_session
         require_active_session(socket,db,claims)

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onBeforeUnmount } from 'vue'
 import { ownerRequest } from '../../api/owner'
+import OwnerWorkQueue from '../../components/OwnerWorkQueue.vue'
 
 const username = ref(''), password = ref(''), code = ref('')
 const step = ref('password'), principal = ref(null), sessions = ref(null)
@@ -66,7 +67,7 @@ onBeforeUnmount(() => { clear(); controller.abort() })
   <section class="page owner-security">
     <h1>Owner 账号安全</h1>
     <p>使用独立的 Owner 账号和验证器登录。普通学习账号不能用于此入口。</p>
-    <p role="note">此入口当前用于身份与会话管理，运营后台仍待接入。离开页面或刷新后需重新验证；学习账号的登录不受影响。</p>
+    <p role="note">此入口支持账号安全、功能审批与资料审核，其他运营功能仍待迁移。离开页面或刷新后需重新验证；学习账号的登录不受影响。</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="receipt" role="status">{{ receipt }}</p>
     <form v-if="step !== 'sessions'" @submit.prevent="submit">
@@ -84,6 +85,7 @@ onBeforeUnmount(() => { clear(); controller.abort() })
       <button class="btn btn-primary" type="submit" :disabled="busy">{{ busy ? '正在验证…' : step === 'password' ? '验证密码' : '完成二次验证' }}</button>
     </form>
     <template v-else>
+      <OwnerWorkQueue :token="token" />
       <h2>{{ principal.username }} 的登录会话</h2>
       <button class="btn btn-outline" type="button" :disabled="busy" @click="refresh()">刷新会话</button>
       <p v-if="!sessions">会话列表尚未读取成功，请重试。</p>

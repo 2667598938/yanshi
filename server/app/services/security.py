@@ -47,6 +47,9 @@ def issue_tokens(request, db, user, now=None, *, session_id=None):
     """签发 access + refresh（同属一个 family，refresh 落库以便旋转/吊销）。"""
     now = now or utcnow()
     settings = request.app.state.settings
+    if settings.owner_auth_enabled and user.role == 'admin':
+        from ..errors import ApiError
+        raise ApiError(403,40301,'旧管理员入口已停用，请使用独立 Owner 身份')
     result = {}
     family = _secrets.token_hex(24)
     session_id = session_id or _secrets.token_hex(24)

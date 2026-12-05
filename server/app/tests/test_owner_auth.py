@@ -53,6 +53,13 @@ def signed_in(client):
     return response.json()['data']
 
 
+
+def member_login(client):
+    with client.app.state.session_factory() as db:
+        user=User(email='member@test.com',nickname='普通学习账号',role='member',password_hash=hash_password('MemberOwner2028'))
+        db.add(user);db.commit()
+    return login(client,'member@test.com','MemberOwner2028')
+
 def header(result):return {'Authorization':'Bearer '+result['access_token']}
 
 
@@ -81,7 +88,7 @@ def test_password_alone_never_grants_owner_or_user_session(client,owner):
 
 
 def test_independent_owner_mfa_login_audience_and_receipts(client,owner):
-    original=login(client,'admin@test.com','Admin2028')
+    original=member_login(client)
     user_cookie=client.cookies.get('yanshi_refresh')
     result=signed_in(client)
     assert result['principal']=={'id':owner,'username':'operator'}
@@ -97,7 +104,7 @@ def test_independent_owner_mfa_login_audience_and_receipts(client,owner):
         row=db.scalar(select(AdminSession));assert row.principal_id==owner
         assert row.token_digest!=claims['jti']
         event=db.get(AdminSecurityEvent,result['receipt_id']);assert event.action=='owner.login'
-        assert db.scalar(select(func.count()).select_from(User))==1
+        assert db.scalar(select(func.count()).select_from(User))==2
 
 
 def test_replay_of_totp_across_password_challenges_is_rejected(client,owner):
@@ -150,7 +157,7 @@ def test_database_authority_checked_on_each_owner_request(client,owner,change):
 
 
 def test_owner_self_revocation_has_receipt_and_leaves_user_cookie(client,owner):
-    user=login(client,'admin@test.com','Admin2028');cookie=client.cookies.get('yanshi_refresh')
+    user=member_login(client);cookie=client.cookies.get('yanshi_refresh')
     result=signed_in(client)
     listing=client.get(PATH+'/sessions',headers=header(result));assert listing.status_code==200
     items=listing.json()['data']['items'];assert len(items)==1 and items[0]['current']
@@ -214,7 +221,7 @@ def test_same_named_legacy_admin_does_not_supply_owner_credentials(client,owner)
     assert result.status_code==200
     response=client.get(PATH+'/me',headers=header(result.json()['data']))
     assert response.headers['cache-control']=='no-store' and response.headers['referrer-policy']=='no-referrer'
-    assert login(client,'admin@test.com','Admin2028')['user']['email']=='admin@test.com'
+    assert client.post('/api/v1/auth/login',json={'email':'admin@test.com','password':'Admin2028'}).status_code==403
 
 
 def test_foreign_owner_session_cannot_be_revoked_or_listed(client,owner):

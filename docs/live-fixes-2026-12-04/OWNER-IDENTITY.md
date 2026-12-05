@@ -42,3 +42,7 @@
 Owner MFA 变更、密码变更、会话全撤销、恢复凭据/受控恢复、Owner 协助用户恢复工单、渠道治理与其余 13 种登录仍需继续。不存在通过重置普通用户密码来恢复 Owner 的退路，不提供弱验证人工例外。独立审计、公开 HTTPS、真实验证器/手机、当前完整容器发布与生产切换仍未验收。
 
 参考：[RFC 6238](https://www.rfc-editor.org/rfc/rfc6238)；仓库 [认证规范](../specification-baseline/spec/14-r0-01-auth.md)、[受控恢复规范](../specification-baseline/spec/18-owner-account-recovery.md)。
+
+## 后续增量说明
+
+上述文字固定描述本页最初的身份切片。后续 [Owner 实际运营迁移](OWNER-OPERATIONS.md) 已新增独立运营入口及回执关联，并在启用 Owner 模式时拒绝旧管理员普通身份。当前回退必须遵循后续说明：停运营仅关闭 `OWNER_OPERATIONS_ENABLED`，保持 Owner 鉴权模式开启，不能以关闭鉴权恢复旧授权作为安全回退。
