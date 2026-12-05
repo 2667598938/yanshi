@@ -131,6 +131,7 @@ def diagnostics(request: Request):
             ),
             "qq_configured": bool(settings.qq_app_id and settings.qq_app_secret),
             "github_configured": bool(settings.github_client_id and settings.github_client_secret),
+            "microsoft_configured": bool(settings.microsoft_client_id and settings.microsoft_client_secret),
             "google_configured": bool(settings.google_client_id and settings.google_client_secret),
             "server_ai_configured": False,
             "ai_key_policy": "byok_required",

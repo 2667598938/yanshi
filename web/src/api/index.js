@@ -20,6 +20,7 @@ export const authApi = {
   revokeSession: (id, password) => http.post(`/auth/sessions/${id}/revoke`, { password }),
   bindings: () => http.get('/auth/bindings'),
   bindGitHub: (password) => http.post('/auth/bindings/github/authorize', { password }),
+  bindMicrosoft: (password) => http.post('/auth/bindings/microsoft/authorize', { password }),
   bindGoogle: (password) => http.post('/auth/bindings/google/authorize', { password }),
   revokeBinding: (id, password) => http.post(`/auth/bindings/${id}/revoke`, { password }),
   bindPhoneCode: (phone) => http.post('/users/me/phone/send-code', { phone }),

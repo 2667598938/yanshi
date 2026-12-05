@@ -231,3 +231,13 @@ it('非敏感完成标志只触发 Cookie 校验，不把 URL 参数当成登录
   await render()
   expect(state.auth.exchangeOAuth).toHaveBeenCalledExactlyOnceWith('')
 })
+
+it('Microsoft 配置开放后要求确认协议并调用对应授权入口', async () => {
+  publicApi.config.mockResolvedValue({ auth_password_only: false, enabled_auth_channels: ['email','microsoft'], registration_open: false })
+  await render(); await click('Microsoft'); expect(authApi.oauthAuthorize).not.toHaveBeenCalled()
+  await wrapper.get('#auth-agree').setValue(true)
+  authApi.oauthAuthorize.mockRejectedValueOnce(new Error('合成 Microsoft 网络失败'))
+  await click('Microsoft'); await flushPromises()
+  expect(authApi.oauthAuthorize).toHaveBeenCalledWith('microsoft', true)
+  expect(wrapper.get('[role=alert]').text()).toContain('合成 Microsoft 网络失败')
+})

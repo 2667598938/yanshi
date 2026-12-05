@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import Literal
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     # 内测统一账号密码；关闭此部署开关后才允许配置其他登录方式。
     auth_password_only: bool = True
     # email 表示邮箱账号，验证码登录另受 auth_password_only 控制。
-    auth_channels: str = "email"  # 逗号分隔：email,github,google,wechat,qq,phone
+    auth_channels: str = "email"  # 逗号分隔：email,github,google,microsoft,wechat,qq,phone
     # 邮箱验证码/注册仅允许的邮箱域名（逗号分隔；留空=不限制，公开注册用空值）
     auth_email_domains: str = ""
     auth_qq_numeric_only: bool = False
@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     github_client_secret: str = ""
     google_client_id: str = ""
     google_client_secret: str = ""
+    microsoft_client_id: str = Field(default='', pattern=r'^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+    microsoft_client_secret: str = ''
+    microsoft_tenant: str = Field(default='common', pattern=r'^(common|organizations|consumers|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$')
+
+    @field_validator('microsoft_client_id', 'microsoft_tenant', mode='before')
+    @classmethod
+    def normalize_microsoft_identifier(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
     wechat_app_id: str = ""
     wechat_app_secret: str = ""
     qq_app_id: str = ""
@@ -141,6 +150,7 @@ class Settings(BaseSettings):
         if self.auth_password_only:
             return ["email"]
         gates = {
+            'microsoft': bool(self.microsoft_client_id and self.microsoft_client_secret),
             'google': bool(self.google_client_id and self.google_client_secret),
             'github': bool(self.github_client_id and self.github_client_secret),
             'wechat': bool(self.wechat_app_id and self.wechat_app_secret),

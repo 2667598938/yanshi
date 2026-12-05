@@ -26,13 +26,14 @@ from ..services.auth_binding import binding_actor, verify_retained_password
 from ..services.session_security import require_active_session, revoke_all_user_sessions
 from ..serializers import iso
 from ..services.transient import digest
-from ..services import google_oidc
+from ..services import google_oidc, microsoft_oidc
 from .public import config_get
 
 router = APIRouter(prefix="/api/v1/auth", tags=["oauth"])
 
-PROVIDERS = {"wechat": "微信", "qq": "QQ", "phone": "手机号", "github": "GitHub", "google": "Google"}
-BINDABLE = {'github', 'google'}
+PROVIDERS = {"wechat": "微信", "qq": "QQ", "phone": "手机号", "github": "GitHub", "google": "Google", "microsoft": "Microsoft"}
+OIDC_PROVIDERS = {'google', 'microsoft'}
+BINDABLE = {'github'} | OIDC_PROVIDERS
 COMPLETION_COOKIE = 'yanshi_oauth_completion'
 COMPLETION_PATH = '/api/v1/auth/oauth/complete'
 
@@ -41,9 +42,14 @@ def _provider_client_id(settings, provider):
     return getattr(settings, provider + '_client_id')
 
 
+def _provider_authority(settings, provider):
+    return settings.microsoft_tenant if provider == 'microsoft' else None
+
+
 async def _provider_profile(request, provider, code, expected):
-    if provider == 'google':
-        return await google_oidc.profile(request, code, _callback_url(request, provider),
+    if provider in OIDC_PROVIDERS:
+        adapter = google_oidc if provider == 'google' else microsoft_oidc
+        return await adapter.profile(request, code, _callback_url(request, provider),
                                          expected.get('pkce_verifier', ''), expected.get('nonce', ''))
     return await _github_profile(request.app.state.settings, code, _callback_url(request, provider), expected.get('pkce_verifier', ''))
 
@@ -77,11 +83,11 @@ def _get_or_create_user(
         user = db.get(User, row.user_id)
         if not user or user.status in ("banned", "deleted"):
             raise ApiError(403, 40302, "账号不可用", "请联系管理员")
-        if provider == 'google' and user.role == 'admin':
+        if provider in OIDC_PROVIDERS and user.role == 'admin':
             raise ApiError(403, 40301, '后台身份请使用独立的安全管理流程')
         return user, False
-    if provider == 'google':
-        raise ApiError(409, 40901, '请先使用原账号登录，再在账号设置中绑定 Google')
+    if provider in OIDC_PROVIDERS:
+        raise ApiError(409, 40901, '请先使用原账号登录，再在账号设置中绑定 '+PROVIDERS[provider])
     # 邮箱是供应商提供的联系方式，不是原平台账号对新增登录方式的绑定授权。
     if provider == "github" and verified_email:
         existing = db.scalar(select(User).where(func.lower(User.email) == verified_email.casefold()))
@@ -182,11 +188,12 @@ def _start_authorization(provider, request, response, accepted_terms=False, *, b
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     context = {"provider": provider, "accepted_terms": accepted_terms, "pkce_verifier": verifier}
-    if provider == 'google':
-        request.app.state.transient.limit('google-authorize:' + request.client.host, 20, 300)
+    if provider in OIDC_PROVIDERS:
+        request.app.state.transient.limit(provider+'-authorize:' + request.client.host, 20, 300)
         context['nonce'] = secrets.token_urlsafe(32)
-        context['client_id'] = settings.google_client_id
+        context['client_id'] = _provider_client_id(settings, provider)
         context['redirect_uri'] = _callback_url(request, provider)
+        context['authority'] = _provider_authority(settings, provider)
     if binding is not None:
         context['binding'] = binding
     request.app.state.transient.set(
@@ -196,10 +203,11 @@ def _start_authorization(provider, request, response, accepted_terms=False, *, b
     )
     redirect_uri = _callback_url(request, provider)
 
-    if provider == 'google':
+    if provider in OIDC_PROVIDERS:
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
-        url = google_oidc.AUTHORIZATION_URL + '?' + urlencode({
-            'client_id': settings.google_client_id, 'redirect_uri': redirect_uri,
+        endpoint = google_oidc.AUTHORIZATION_URL if provider == 'google' else microsoft_oidc.authorization_url(settings.microsoft_tenant)
+        url = endpoint + '?' + urlencode({
+            'client_id': _provider_client_id(settings, provider), 'redirect_uri': redirect_uri,
             'response_type': 'code', 'scope': 'openid email profile', 'state': state,
             'nonce': context['nonce'], 'code_challenge': challenge, 'code_challenge_method': 'S256',
             'prompt': 'select_account'})
@@ -248,6 +256,7 @@ def list_bindings(request: Request, user=Depends(get_current_user), db=Depends(g
                          'available': row.provider in enabled} for row in rows],
                'can_bind_github': user.role != 'admin' and 'github' in enabled,
                'can_bind_google': user.role != 'admin' and 'google' in enabled,
+               'can_bind_microsoft': user.role != 'admin' and 'microsoft' in enabled,
                'requires_password_verification': True})
 
 
@@ -264,7 +273,8 @@ def authorize_provider_binding(provider: str, body: OAuthBindingInput, request: 
     verify_retained_password(actor, body.password)
     context = {'user_id': actor.id, 'sid': claims['sid'], 'ver': claims['ver'],
                'client_id': _provider_client_id(request.app.state.settings, provider),
-               'redirect_uri': _callback_url(request, provider)}
+               'redirect_uri': _callback_url(request, provider),
+               'authority': _provider_authority(request.app.state.settings, provider)}
     # Do not hold the account lock while the independent transient-state store writes.
     db.rollback()
     result = _start_authorization(provider, request, response, binding=context)
@@ -276,6 +286,7 @@ def authorize_provider_binding(provider: str, body: OAuthBindingInput, request: 
 def _check_binding_context(request, db, provider, context):
     if (provider not in BINDABLE or not isinstance(context, dict)
             or context.get('client_id') != _provider_client_id(request.app.state.settings, provider)
+            or context.get('authority') != _provider_authority(request.app.state.settings, provider)
             or context.get('redirect_uri') != _callback_url(request, provider)):
         raise ApiError(400, 40001, '绑定配置已变化，请重新发起')
     return binding_actor(request, db, context)[0]
@@ -401,18 +412,23 @@ async def callback(
     binding = expected.get('binding')
     if binding is not None:
         return await _binding_callback(request, response, db, provider, expected, code)
-    if provider == 'google':
+    if provider in OIDC_PROVIDERS:
         try:
             _require_channel(request, provider)
             if not code:
                 raise ApiError(400,40001,'授权未完成，请重新发起')
-            if expected.get('client_id') != settings.google_client_id or expected.get('redirect_uri') != _callback_url(request, provider):
+            if (expected.get('client_id') != _provider_client_id(settings, provider)
+                    or expected.get('authority') != _provider_authority(settings, provider)
+                    or expected.get('redirect_uri') != _callback_url(request, provider)):
                 raise ApiError(400,40001,'授权配置已变化，请重新发起')
             uid, nickname, avatar, _ = await _provider_profile(request, provider, code, expected)
+            if (expected.get('client_id') != _provider_client_id(settings, provider)
+                    or expected.get('authority') != _provider_authority(settings, provider)):
+                raise ApiError(400,40001,'授权配置已变化，请重新发起')
             user, _ = _get_or_create_user(db, request, provider, uid, nickname, avatar)
         except ApiError as error:
             if request.query_params.get('format') == 'json': raise
-            reason = 'google_bind_required' if error.status == 409 else 'google_unavailable'
+            reason = provider + ('_bind_required' if error.status == 409 else '_unavailable')
             redirect = RedirectResponse(settings.public_origin.rstrip('/')+'/login?oauth_error='+reason, status_code=303)
             redirect.delete_cookie('yanshi_oauth_state', path='/api/v1/auth/oauth')
             return redirect

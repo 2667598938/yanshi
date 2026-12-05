@@ -46,15 +46,22 @@ const form = reactive({
 const channels = ref(['email'])
 const thirdProviders = [
   { id: 'google', label: 'Google', color: '#4285F4' },
+  { id: 'microsoft', label: 'Microsoft', color: '#0078D4' },
   { id: 'github', label: 'GitHub', color: '#181717' },
   { id: 'wechat', label: '微信', color: '#07C160' },
   { id: 'qq', label: 'QQ', color: '#12B7F5' },
   { id: 'phone', label: '手机号', color: '#4f46e5' },
 ]
 const availableProviders = computed(() => passwordOnly.value ? [] : thirdProviders.filter(provider => hasChannel(provider.id)))
-const oauthNotice = computed(() => route.query.oauth_error === 'google_bind_required'
-  ? '请先用原账号登录，再在账号设置中绑定 Google。'
-  : route.query.oauth_error === 'google_unavailable' ? 'Google 授权未完成，可使用原登录方式或稍后重试。' : '')
+const oauthNotice = computed(() => {
+  const notices = {
+    google_bind_required: '请先用原账号登录，再在账号设置中绑定 Google。',
+    google_unavailable: 'Google 授权未完成，可使用原登录方式或稍后重试。',
+    microsoft_bind_required: '请先用原账号登录，再在账号设置中绑定 Microsoft。',
+    microsoft_unavailable: 'Microsoft 授权未完成，可使用原登录方式或稍后重试。',
+  }
+  return Object.hasOwn(notices, route.query.oauth_error) ? notices[route.query.oauth_error] : ''
+})
 const features = [
   { icon: Timer, title: '任务与专注' },
   { icon: NotebookPen, title: '错题与复习' },
@@ -403,7 +410,7 @@ onMounted(async () => {
             <div class="tp-divider"><span>快捷登录通道</span></div>
             <div class="tp-buttons">
               <button v-for="provider in availableProviders" :key="provider.id" type="button" class="tp-btn" :disabled="loading" @click="thirdParty(provider.id)">
-                <span v-if="provider.id !== 'google'" class="tp-ic" :style="{ color: provider.color }"><Github v-if="provider.id === 'github'" :size="17"/><svg v-else-if="provider.id === 'wechat'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="WECHAT_PATH" /></svg><svg v-else-if="provider.id === 'qq'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="QQ_PATH" /></svg><Smartphone v-else :size="17" /></span><span>{{ provider.label }}</span>
+                <span v-if="!['google','microsoft'].includes(provider.id)" class="tp-ic" :style="{ color: provider.color }"><Github v-if="provider.id === 'github'" :size="17"/><svg v-else-if="provider.id === 'wechat'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="WECHAT_PATH" /></svg><svg v-else-if="provider.id === 'qq'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="QQ_PATH" /></svg><Smartphone v-else :size="17" /></span><span>{{ provider.label }}</span>
               </button>
             </div>
           </div>

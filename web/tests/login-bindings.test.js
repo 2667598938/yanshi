@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import LoginBindings from '../src/components/LoginBindings.vue'
 import { authApi } from '../src/api'
 const state = vi.hoisted(() => ({ auth: null, replace: vi.fn(), epoch: 0, query: {} }))
-vi.mock('../src/api', () => ({ authApi: { bindings: vi.fn(), bindGitHub: vi.fn(), bindGoogle: vi.fn(), revokeBinding: vi.fn() } }))
+vi.mock('../src/api', () => ({ authApi: { bindings: vi.fn(), bindGitHub: vi.fn(), bindGoogle: vi.fn(), bindMicrosoft: vi.fn(), revokeBinding: vi.fn() } }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => state.auth }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: state.replace }), useRoute: () => ({ query: state.query }) }))
 vi.mock('../src/db', () => ({ localAccountScope: () => { const epoch = state.epoch; return { assertCurrent() { if (epoch !== state.epoch) throw new Error('账号已切换') } } } }))
@@ -119,4 +119,14 @@ it('未配置 Google 不显示可用入口，历史 Google 绑定仍可见并有
   await click('解绑 Google')
   expect(wrapper.get('form').text()).toContain('确认解绑 Google')
   expect(wrapper.get('form').text()).toContain('本机未同步数据会保留')
+})
+
+it('Microsoft 绑定使用本人密码并拒绝非微软授权地址', async () => {
+  authApi.bindings.mockResolvedValue({ items: [], can_bind_microsoft: true })
+  wrapper = mount(LoginBindings); await flushPromises(); await click('绑定 Microsoft')
+  expect(wrapper.get('form').text()).toContain('验证原账号并绑定 Microsoft')
+  authApi.bindMicrosoft.mockResolvedValue({ url: 'https://untrusted.example.invalid/common/oauth2/v2.0/authorize' })
+  await proof()
+  expect(authApi.bindMicrosoft).toHaveBeenCalledWith('Synthetic2028')
+  expect(wrapper.get('[role=alert]').text()).toContain('授权地址无效')
 })

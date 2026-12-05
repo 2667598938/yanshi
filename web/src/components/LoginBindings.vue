@@ -23,7 +23,7 @@ const busy = ref(false)
 const error = ref('')
 const action = ref(null)
 const password = ref('')
-const bindingLabel = computed(() => action.value === 'google' ? 'Google' : 'GitHub')
+const bindingLabel = computed(() => ({ github: 'GitHub', google: 'Google', microsoft: 'Microsoft' })[action.value] || '')
 let generation = 0
 let alive = true
 function guard(checkLocal = true) {
@@ -56,12 +56,13 @@ async function submit() {
   error.value = ''
   try {
     check()
-    if (selected === 'github' || selected === 'google') {
-      const result = await (selected === 'google' ? authApi.bindGoogle(proof) : authApi.bindGitHub(proof))
+    if (['github', 'google', 'microsoft'].includes(selected)) {
+      const result = await (selected === 'microsoft' ? authApi.bindMicrosoft(proof) : selected === 'google' ? authApi.bindGoogle(proof) : authApi.bindGitHub(proof))
       check()
       const target = new URL(result.url)
       const allowed = selected === 'google' ? ['https://accounts.google.com', '/o/oauth2/v2/auth'] : ['https://github.com', '/login/oauth/authorize']
-      if (target.origin !== allowed[0] || target.pathname !== allowed[1]) throw new Error('授权地址无效，请重新发起')
+      const microsoft = target.origin === 'https://login.microsoftonline.com' && /^\/(common|organizations|consumers|[0-9a-f-]{36})\/oauth2\/v2\.0\/authorize$/.test(target.pathname)
+      if (selected === 'microsoft' ? !microsoft : target.origin !== allowed[0] || target.pathname !== allowed[1]) throw new Error('授权地址无效，请重新发起')
       window.location.assign(target.href)
     } else {
       const result = await authApi.revokeBinding(selected.id, proof)
@@ -91,10 +92,11 @@ onBeforeUnmount(() => { alive = false; generation += 1; password.value = '' })
     <p v-if="loading" role="status">正在读取登录方式…</p>
     <template v-if="data">
       <p v-if="!data.items.length">尚未绑定第三方登录方式。</p>
-      <ul v-else><li v-for="item in data.items" :key="item.id"><span>{{ item.label }}{{ item.nickname ? ` · ${item.nickname}` : '' }}<small>{{ item.available ? '渠道可用' : '渠道暂未开放，绑定仍保留' }}</small></span><button v-if="['github','google'].includes(item.provider) && !auth.isAdmin" type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="choose(item)">解绑 {{ item.label }}</button></li></ul>
+      <ul v-else><li v-for="item in data.items" :key="item.id"><span>{{ item.label }}{{ item.nickname ? ` · ${item.nickname}` : '' }}<small>{{ item.available ? '渠道可用' : '渠道暂未开放，绑定仍保留' }}</small></span><button v-if="['github','google','microsoft'].includes(item.provider) && !auth.isAdmin" type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="choose(item)">解绑 {{ item.label }}</button></li></ul>
       <button v-if="data.can_bind_github" type="button" class="btn btn-outline" :disabled="busy" @click="choose('github')">绑定 GitHub</button>
-      <p v-else-if="!data.can_bind_google">GitHub 绑定暂未开放。</p>
+      <p v-else-if="!data.can_bind_google && !data.can_bind_microsoft">GitHub 绑定暂未开放。</p>
       <button v-if="data.can_bind_google" type="button" class="btn btn-outline" :disabled="busy" @click="choose('google')">绑定 Google</button>
+      <button v-if="data.can_bind_microsoft" type="button" class="btn btn-outline" :disabled="busy" @click="choose('microsoft')">绑定 Microsoft</button>
     </template>
     <form v-if="action" @submit.prevent="submit">
       <h3>{{ typeof action === 'string' ? `验证原账号并绑定 ${bindingLabel}` : `确认解绑 ${action.label}` }}</h3>
