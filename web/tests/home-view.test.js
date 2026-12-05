@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+vi.mock('../src/components/SiteAnnouncements.vue', () => ({ default: { template: '<div />' } }))
 // P1：首页倒计时更醒目（exam-strip 放大），且日期可在首页改、服务端落库。
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'

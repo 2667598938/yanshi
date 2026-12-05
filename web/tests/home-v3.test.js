@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+vi.mock('../src/components/SiteAnnouncements.vue', () => ({ default: { template: '<div />' } }))
 // W2 今日首页：生物钟 / 请假条 / 高光打卡 / 快捷任务槽 / 结转 / 星光 + 总览板。
 // http 层整体 mock，数字取 fixture（非原型演示数）。
 import { mount, flushPromises } from '@vue/test-utils'

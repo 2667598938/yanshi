@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+vi.mock('../src/components/SiteAnnouncements.vue', () => ({ default: { template: '<div />' } }))
 import {mount,flushPromises} from '@vue/test-utils'
 import {it,expect,vi} from 'vitest'
 import TimeNodesHome from '../src/components/TimeNodesHome.vue'

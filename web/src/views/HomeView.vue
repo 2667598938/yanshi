@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import SiteAnnouncements from '../components/SiteAnnouncements.vue'
 import SchoolHero from '../components/SchoolHero.vue'
 import TimeNodesHome from '../components/TimeNodesHome.vue'
 import { useRouter } from 'vue-router'
@@ -196,6 +197,7 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
     @click="app.setHeroCollapsed(!app.heroCollapsed)">{{ app.heroCollapsed ? '展开梦校' : '收起梦校' }}</button>
   </header>
   <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school"><SchoolHero compact :admission="admission" /></div>
+  <SiteAnnouncements />
   <section class="card today-card" aria-label="今日进度与专注">
   <section class="today-overview" aria-label="今日概览">
    <div><strong class="tnum">{{Math.round(timer.todayMin)}}</strong><span>今日分钟</span></div>

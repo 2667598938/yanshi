@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+vi.mock('../src/components/SiteAnnouncements.vue', () => ({ default: { template: '<div />' } }))
 // P2 回归：错题纯文字、统计口径写死、首页到期提醒、梦校不默认复旦。
 // 先写测试再改代码：本文件在改动前应为红（除口径纯函数部分）。
 import { Blob as NativeBlob } from 'node:buffer'

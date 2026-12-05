@@ -67,7 +67,9 @@ def require_enabled_feature(feature):
     return check
 
 
-def audit(db, request: Request, action: str, user_id=None, detail=''):
+def audit(db, request: Request, action: str, user_id=None, detail='', owner_receipt_id=None):
+    if owner_receipt_id and not getattr(request.state,'owner_principal_id',None):
+        raise RuntimeError('Explicit receipt requires authenticated Owner')
     row = Audit(
         actor_id=getattr(request.state,'actor_id',None),
         user_id=user_id,
@@ -82,7 +84,7 @@ def audit(db, request: Request, action: str, user_id=None, detail=''):
         import secrets
         from .models import AdminSecurityEvent
         db.flush()
-        receipt = AdminSecurityEvent(id=secrets.token_hex(16),principal_id=owner_id,
+        receipt = AdminSecurityEvent(id=owner_receipt_id or secrets.token_hex(16),principal_id=owner_id,
             action=action,session_id=request.state.owner_session_id,audit_log_id=row.id)
         db.add(receipt)
         request.state.owner_receipt_id = receipt.id

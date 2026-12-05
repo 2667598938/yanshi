@@ -6,6 +6,7 @@ import OwnerReauthentication from '../../components/OwnerReauthentication.vue'
 import OwnerCredentials from '../../components/OwnerCredentials.vue'
 import OwnerEmailQueue from '../../components/OwnerEmailQueue.vue'
 import OwnerInspirationQueue from '../../components/OwnerInspirationQueue.vue'
+import OwnerAnnouncements from '../../components/OwnerAnnouncements.vue'
 import OwnerMembers from '../../components/OwnerMembers.vue'
 
 const workQueue = ref(null)
@@ -102,6 +103,7 @@ onBeforeUnmount(() => { clear(false); controller.abort() })
       <OwnerWorkQueue ref="workQueue" :token="token" :drafts="ownerDrafts" />
       <OwnerInspirationQueue :token="token" :drafts="ownerDrafts" @processed="workQueue?.refresh?.()" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
       <OwnerEmailQueue :token="token" @queued="workQueue?.refresh?.()" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
+      <OwnerAnnouncements :token="token" :drafts="ownerDrafts" @processed="workQueue?.refresh?.()" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
       <OwnerMembers :token="token" :drafts="ownerDrafts" @processed="workQueue?.refresh?.()" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
       <OwnerCredentials :token="token" @sessions-ended="securityEnded" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
       <h2>{{ principal.username }} 的登录会话</h2>

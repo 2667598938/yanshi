@@ -10,7 +10,7 @@ let alive = true
 const paths = ['/work-queue', '/requests', '/resources', '/receipts']
 const states = [queue, requests, resources, receipts]
 const labels = ['待办概况', '功能申请', '资料审核', '操作回执']
-const actionLabels = { 'admin.review_request': '功能审批', 'admin.resource_review': '资料审核', 'email.retry': '通知邮件重新排队', 'admin.review_inspiration': '励志投稿审核', 'admin.takedown_inspiration': '励志投稿下架', 'owner.member.ban': '学习账号封禁', 'owner.member.unban': '学习账号解封', 'owner.member.revoke_sessions': '学习会话撤销' }
+const actionLabels = { 'owner.announcement.create': '公告发布', 'owner.announcement.edit': '公告修改', 'owner.announcement.enable': '公告上架', 'owner.announcement.disable': '公告下架', 'admin.review_request': '功能审批', 'admin.resource_review': '资料审核', 'email.retry': '通知邮件重新排队', 'admin.review_inspiration': '励志投稿审核', 'admin.takedown_inspiration': '励志投稿下架', 'owner.member.ban': '学习账号封禁', 'owner.member.unban': '学习账号解封', 'owner.member.revoke_sessions': '学习会话撤销' }
 async function load() {
   if (loading.value) return
   loading.value = true; errors.value = []

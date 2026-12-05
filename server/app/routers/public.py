@@ -1,5 +1,5 @@
 import json
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from ..deps import get_db
 from ..errors import ok
@@ -43,7 +43,8 @@ def legal():
 
 
 @router.get('/announcements')
-def active_announcements(db=Depends(get_db)):
+def active_announcements(response: Response, db=Depends(get_db)):
+    response.headers['Cache-Control']='no-store'
     rows = db.scalars(select(Announcement).where(
         Announcement.is_active.is_(True)).order_by(
         Announcement.id.desc()).limit(10)).all()

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+vi.mock('../src/components/OwnerAnnouncements.vue', () => ({ default: { props: ['token', 'drafts'], template: '<div />' } }))
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import View from '../src/components/OwnerReauthentication.vue'

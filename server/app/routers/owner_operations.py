@@ -256,3 +256,28 @@ def member_operation(uid:Annotated[int,Path(ge=1,le=2**63-1)],body:MemberOperati
     result=member_operations.apply(db,request,uid,body)
     db.commit()
     return with_receipt(request,ok(result))
+
+
+# Announcements retain the existing table and public plain-text projection.
+from ..services import announcement_operations
+
+
+@router.get('/announcements')
+def owner_announcements(before_id:int|None=Query(default=None,ge=1),owner=Depends(operations_owner),db=Depends(get_db)):
+    return ok(announcement_operations.listing(db,before_id))
+
+
+@router.post('/announcements')
+def owner_create_announcement(body:announcement_operations.CreateAnnouncement,request:Request,
+                              actor=Depends(current_writer),db=Depends(get_db)):
+    result=announcement_operations.create(db,request,body)
+    db.commit()
+    return with_receipt(request,ok(result))
+
+
+@router.post('/announcements/{announcement_id}/actions')
+def owner_change_announcement(announcement_id:int,body:announcement_operations.ChangeAnnouncement,request:Request,
+                              actor=Depends(current_writer),db=Depends(get_db)):
+    result=announcement_operations.change(db,request,announcement_id,body)
+    db.commit()
+    return with_receipt(request,ok(result))
