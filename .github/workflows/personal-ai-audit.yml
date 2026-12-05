@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
@@ -31,9 +31,11 @@ jobs:
           cache-dependency-path: server/requirements.lock
       - name: Verify audit-only scope
         run: |
+          git fetch --no-tags --depth=1 origin "$AUDIT_BASE_SHA"
           python - <<'PY'
           import os,subprocess
-          files=subprocess.check_output(['git','diff','--name-only',os.environ['AUDIT_BASE_SHA'],'HEAD'],text=True).splitlines()
+          files=subprocess.check_output(['git','diff','--name-only','-z',os.environ['AUDIT_BASE_SHA'],'HEAD']).decode('utf-8').split('\0')
+          files=[p for p in files if p]
           allowed=lambda p:p.startswith('docs/') or p.startswith('server/app/tests/personal_ai/') or p=='.github/workflows/personal-ai-audit.yml'
           assert all(allowed(p) for p in files),files
           print('AUDIT_SCOPE_OK',len(files),'files; Business core source untouched')
