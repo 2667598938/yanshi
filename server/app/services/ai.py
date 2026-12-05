@@ -110,6 +110,16 @@ def _anthropic_headers(api_key: str) -> dict:
     }
 
 
+def chat_endpoint(provider, base_url, api_key):
+    base_url = base_url.rstrip("/")
+    if PROVIDERS.get(provider, {}).get("protocol") == "anthropic":
+        return base_url + "/v1/messages", _anthropic_headers(api_key)
+    return base_url + "/chat/completions", {
+        "Authorization": "Bearer " + api_key,
+        "Content-Type": "application/json",
+    }
+
+
 def _anthropic_error_hint(status_code: int) -> str:
     return {
         401: "API Key 无效或已失效",
@@ -215,13 +225,14 @@ async def call_anthropic(
     payload = {"model": model, "max_tokens": max_tokens, "messages": converted}
     if system:
         payload["system"] = system
+    url, headers = chat_endpoint("claude", base_url, api_key)
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(90, connect=15), trust_env=False
         ) as client:
             resp = await client.post(
-                base_url.rstrip("/") + "/v1/messages",
-                headers=_anthropic_headers(api_key),
+                url,
+                headers=headers,
                 json=payload,
             )
     except httpx.HTTPError:
@@ -254,6 +265,7 @@ async def stream_anthropic(
     payload = {"model": model, "max_tokens": max_tokens, "messages": converted, "stream": True}
     if system:
         payload["system"] = system
+    url, headers = chat_endpoint("claude", base_url, api_key)
     usage = {}
     finished = False
     stop_reason = None
@@ -264,8 +276,8 @@ async def stream_anthropic(
         ) as client:
             async with client.stream(
                 "POST",
-                base_url.rstrip("/") + "/v1/messages",
-                headers={**_anthropic_headers(api_key), "Accept": "text/event-stream"},
+                url,
+                headers={**headers, "Accept": "text/event-stream"},
                 json=payload,
             ) as resp:
                 if resp.status_code != 200:
@@ -353,7 +365,7 @@ async def call_openai(
 ) -> dict:
     """OpenAI 兼容 /chat/completions，返回内容与用量。"""
     started = time.monotonic()
-    url = base_url + "/chat/completions"
+    url, headers = chat_endpoint("openai", base_url, api_key)
     payload = {
         "model": model,
         "messages": messages,
@@ -361,7 +373,6 @@ async def call_openai(
         "max_tokens": max_tokens,
         "stream": False,
     }
-    headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(90, connect=15), trust_env=False

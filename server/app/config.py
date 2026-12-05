@@ -1,9 +1,19 @@
 from pathlib import Path
 from typing import Literal
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[1]
+
+
+class AIOwnerProbeQuote(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    connection_id: str = Field(min_length=1, max_length=36)
+    model: str = Field(min_length=1, max_length=200)
+    version: str = Field(max_length=128)
+    capability: str = Field(min_length=1, max_length=32)
+    max_cost_micros: int = Field(strict=True, ge=1, le=100_000_000)
 
 
 class Settings(BaseSettings):
@@ -117,6 +127,10 @@ class Settings(BaseSettings):
     ai_platform_key_enc_version: str = "1"
     ai_platform_key_enc_previous: dict[str, str] = Field(default_factory=dict, repr=False, exclude=True)
     ai_owner_totp_secret: str = Field(default="", repr=False, exclude=True)
+    ai_owner_probe_daily_budget_micros: int = Field(default=0, ge=0, le=1_000_000_000)
+    ai_owner_probe_daily_attempts: int = Field(default=0, ge=0, le=100)
+    ai_owner_probe_currency: Literal["CNY", "USD"] = "CNY"
+    ai_owner_probe_quotes: list[AIOwnerProbeQuote] = Field(default_factory=list, max_length=1000)
 
     @property
     def enabled_features(self):

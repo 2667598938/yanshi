@@ -118,3 +118,13 @@ class AIPlatformModel(Base):
     context_limit = Column(Integer)
     last_seen_us = Column(BigInteger, nullable=False)
     last_seen_at = Column(DateTime, nullable=False)
+    revision = Column(Integer, nullable=False, default=1, server_default='1')
+    access_policy = Column(JSON, nullable=True)
+
+
+class AIOwnerProbeDaily(Base):
+    __tablename__ = 'ai_owner_probe_daily'
+
+    day = Column(String(10), primary_key=True)
+    reserved_micros = Column(BigInteger, nullable=False, default=0, server_default='0')
+    attempts = Column(Integer, nullable=False, default=0, server_default='0')
