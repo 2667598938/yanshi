@@ -126,8 +126,8 @@
     },
     {
       "path": "docs/implementation-status.md",
-      "sha256": "9afb2aa29b97c3b30dc63795d902d1b775eb14d93bf15f2454d2c83e3577f3ac",
-      "bytes": 10763,
+      "sha256": "0899b8b337829bcf3ab33d7527054478a74d8a66eac67129912941a263929d3b",
+      "bytes": 11101,
       "review_status": "indexed_not_semantically_complete"
     },
     {
@@ -144,8 +144,8 @@
     },
     {
       "path": "docs/specification-baseline/ENGINEERING-INDEX.md",
-      "sha256": "7b88231c024ed1ca789ebfce9dbde70f546103bfdbbe0d5d13e74c001e7d8511",
-      "bytes": 5286,
+      "sha256": "25f8906eeb7e017fa23c51050f9ea1384fb3b5686a38ad7a98c2b1c3127c03b2",
+      "bytes": 5590,
       "review_status": "indexed_not_semantically_complete"
     },
     {
@@ -1110,8 +1110,8 @@
     },
     {
       "path": "docs/specification-baseline/management/MASTER-ROADMAP.md",
-      "sha256": "88103c7c4d03675f1624217b355d327cce0138cbbaef8bf527073ad36de4e6e1",
-      "bytes": 859,
+      "sha256": "cc0f6cd59856635eaefadecaacda010f4fd04af3d6c551ece3b21eb09691c189",
+      "bytes": 1148,
       "review_status": "indexed_not_semantically_complete"
     },
     {
@@ -2406,8 +2406,8 @@
     },
     {
       "path": "docs/specification-baseline/spec/13-handoff.md",
-      "sha256": "05a74d6a7541c91b50b6a903235ed62cb1466a2b989a4e2aec52cccab9403142",
-      "bytes": 4780,
+      "sha256": "bb1d72040d0565305eeb2f701af3fa44860f29fd737d4c73f9d2503e326b8dbd",
+      "bytes": 5157,
       "review_status": "indexed_not_semantically_complete"
     },
     {
@@ -4284,8 +4284,8 @@
     },
     {
       "path": "server/app/tests/test_ai.py",
-      "sha256": "5d2dae0074ce9851cad7229e0fdabc11f7670c5c19bb3ecdcf99bfbabe107fb1",
-      "bytes": 7165,
+      "sha256": "818806623af1fd5e1a88027da501863583c8f1586f0dcb4fda50e244bdb052cf",
+      "bytes": 7511,
       "review_status": "indexed_not_semantically_complete"
     },
     {
@@ -5184,8 +5184,8 @@
     },
     {
       "path": "web/src/components/OwnerInspirationQueue.vue",
-      "sha256": "92ad7d42ceec0abcdecdd7640712575e5d526d95b5e2ecbec0881e288dd6d37e",
-      "bytes": 6763,
+      "sha256": "5fefae7bda35649b1a60ed3c24d20e6f5804a245c1dadd8ec78b50be3c6738b4",
+      "bytes": 6792,
       "review_status": "indexed_not_semantically_complete"
     },
     {
@@ -6562,5 +6562,7 @@
       "bytes": 260,
       "review_status": "indexed_not_semantically_complete"
     }
-  ]
+  ],
+  "source_capture_commit": "68b04c466db3ae7c452aae11800d73d89f05aa3d",
+  "semantic_review_complete": false
 }
