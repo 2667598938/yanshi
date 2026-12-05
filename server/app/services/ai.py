@@ -16,6 +16,7 @@
 OpenAI 兼容实现（服务端火山方舟 Key），不再另写一套 HTTP 逻辑。
 """
 
+import asyncio
 import json
 import time
 
@@ -658,6 +659,10 @@ async def stream_openai(
         yield chunk
 
 
+CATALOG_MAX_PAGES = 50
+CATALOG_TOTAL_TIMEOUT = 30
+
+
 class ModelCatalog(list):
     def __init__(self):
         super().__init__()
@@ -730,11 +735,16 @@ async def fetch_models(base_url: str, api_key: str, provider: str | None = None)
     )
     models = ModelCatalog()
     try:
-        async with httpx.AsyncClient(
+        async with asyncio.timeout(CATALOG_TOTAL_TIMEOUT), httpx.AsyncClient(
             timeout=httpx.Timeout(8, connect=5), trust_env=False
         ) as client:
             after = None
+            seen_cursors = set()
+            page_count = 0
             while True:
+                if page_count >= CATALOG_MAX_PAGES:
+                    return failed_catalog("AI_CATALOG_PAGINATION")
+                page_count += 1
                 params = None
                 if is_anthropic:
                     params = {"limit": 100}
@@ -762,19 +772,21 @@ async def fetch_models(base_url: str, api_key: str, provider: str | None = None)
                 if not is_anthropic or not isinstance(data, dict) or not data.get("has_more"):
                     break
                 next_id = data.get("last_id") or data.get("next_id")
-                if not isinstance(next_id, str) or not next_id or next_id == after:
-                    break
+                if not isinstance(next_id, str) or not next_id or next_id in seen_cursors:
+                    return failed_catalog("AI_CATALOG_PAGINATION")
+                seen_cursors.add(next_id)
                 after = next_id
                 if len(models) >= 5000:
                     break
         return models if models else failed_catalog("AI_MODELS_EMPTY")
-    except httpx.TimeoutException:
+    except (httpx.TimeoutException, TimeoutError):
         return failed_catalog("AI_UPSTREAM_TIMEOUT")
     except (httpx.HTTPError, ValueError):
         return failed_catalog("AI_UPSTREAM_ERROR")
 
 
 CATALOG_ERRORS = {
+    "AI_CATALOG_PAGINATION": "服务商模型目录分页异常或超过安全读取范围，请手动填写模型ID",
     "AI_KEY_INVALID": "API密钥无效，或该账号无权读取模型列表，可手动填写模型ID",
     "AI_NO_QUOTA": "供应商报告额度不足，请检查账单，也可手动填写模型ID",
     "AI_NO_MODELS_API": "该服务商不支持模型目录接口，请手动填写模型ID",

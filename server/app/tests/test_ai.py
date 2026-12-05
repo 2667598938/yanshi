@@ -15,6 +15,11 @@ def h(token):
 
 @pytest.fixture
 def friend(client, monkeypatch):
+    # AI responses are mocked; keep the newly required DNS preflight synthetic too.
+    # Dedicated outbound-security tests override this fixture with their own DNS cases.
+    import socket
+    monkeypatch.setattr(socket, 'getaddrinfo', lambda host, port, **kwargs:
+        [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', port))])
     admin = login(client, **ADMIN)
     ah = h(admin["access_token"])
     client.post(

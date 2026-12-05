@@ -486,3 +486,33 @@ def test_production_accepts_new_providers(monkeypatch):
         "https://www.678api.com/v1",
     ):
         assert validate_ai_base(settings, url)
+
+
+def test_catalog_rejects_alternating_cursor_cycle_instead_of_looping(monkeypatch):
+    seen=[]
+    def handle(request):
+        cursor=request.url.params.get('after_id');seen.append(cursor)
+        return httpx.Response(200,json={'data':[{'id':'claude-existing'}],'has_more':True,'last_id':'a' if cursor!='a' else 'b'})
+    mock_async(monkeypatch,handle)
+    result=asyncio.run(ai.fetch_models('https://api.anthropic.com','synthetic-key','claude'))
+    assert result==[] and result.error['code']=='AI_CATALOG_PAGINATION'
+    assert seen==[None,'a','b']
+
+
+def test_catalog_bounds_unique_cursors_even_if_all_models_are_duplicates(monkeypatch):
+    seen=[]
+    def handle(request):
+        seen.append(request.url.params.get('after_id'))
+        return httpx.Response(200,json={'data':[{'id':'claude-existing'}],'has_more':True,'last_id':str(len(seen))})
+    mock_async(monkeypatch,handle);monkeypatch.setattr(ai,'CATALOG_MAX_PAGES',3)
+    result=asyncio.run(ai.fetch_models('https://api.anthropic.com','synthetic-key','claude'))
+    assert result==[] and result.error['code']=='AI_CATALOG_PAGINATION' and len(seen)==3
+
+
+def test_catalog_whole_operation_has_timeout_not_only_per_request(monkeypatch):
+    async def handle(request):
+        await asyncio.sleep(.05)
+        return httpx.Response(200,json={'data':[{'id':'claude-test'}]})
+    mock_async(monkeypatch,handle);monkeypatch.setattr(ai,'CATALOG_TOTAL_TIMEOUT',.005)
+    result=asyncio.run(ai.fetch_models('https://api.anthropic.com','synthetic-key','claude'))
+    assert result==[] and result.error['code']=='AI_UPSTREAM_TIMEOUT'
