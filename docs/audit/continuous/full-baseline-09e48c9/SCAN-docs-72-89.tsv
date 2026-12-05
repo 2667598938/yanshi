@@ -1,0 +1,19 @@
+path	blob_sha	status	lines_or_bytes	flags	structural_signals
+docs/screenshots/neural-ai-20261027/03-thinking.png	b039c421147a95ee999b51c68225f5ab8fe6ae3f	binary_header_checked	182565		inner/visual semantics not assessed
+docs/screenshots/neural-ai-20261027/04-delivering-start.png	fa1f22ac03e321207518f2748dc0c81df45194d9	binary_header_checked	168966		inner/visual semantics not assessed
+docs/screenshots/neural-ai-20261027/05-delivering.png	02c8e3778df3834d87bc2cf10588bb5d7f3a3065	binary_header_checked	165625		inner/visual semantics not assessed
+docs/screenshots/neural-ai-20261027/06-answer-final.png	8b85b75e9d284c04684057760675e950cb533056	binary_header_checked	157300		inner/visual semantics not assessed
+docs/screenshots/neural-ai-20261027/07-history-dark.png	c542c908a6a2f74a56ca9dda2f96f7d833d9f0cb	binary_header_checked	71505		inner/visual semantics not assessed
+docs/screenshots/neural-ai-20261027/08-light.png	a6cb96c81b0e0e6557ceb489026648184af0ffd8	binary_header_checked	165878		inner/visual semantics not assessed
+docs/screenshots/neural-ai-20261027/09-desktop.png	45c6784fd15a4ec5409ea6c0566227b588fb9ab4	binary_header_checked	379022		inner/visual semantics not assessed
+docs/screenshots/neural-ai-20261027/index.html	e0fae82dd5282aa001983c35021056d62a10c249	content_read_static_rule_scan	44		
+docs/screenshots/rooms-mobile.png	f75b70a4d51d8fa7b03bc915770666dcc382e24c	binary_header_checked	213903		inner/visual semantics not assessed
+docs/screenshots/stats-mobile.png	0b18c942d0b7c3d777633c820e40e74ab309a8c9	binary_header_checked	145152		inner/visual semantics not assessed
+docs/screenshots/ui-fix-20261027/01-ai-history.png	6d081e39c49139607e918c0558da398fedf2fed7	binary_header_checked	63444		inner/visual semantics not assessed
+docs/screenshots/ui-fix-20261027/02-ai-scenes.png	0f4b951edb78187cc44a12e6fc5c381508466db1	binary_header_checked	79589		inner/visual semantics not assessed
+docs/screenshots/ui-fix-20261027/03-stats-donut.png	60b7c305f8648b6ab6076f7108ecf7008a5bd0e3	binary_header_checked	73433		inner/visual semantics not assessed
+docs/screenshots/ui-fix-20261027/04-calendar-month.png	bf634f094bfd14156dbfeee9f32bf87900bfbc6f	binary_header_checked	59515		inner/visual semantics not assessed
+docs/screenshots/ui-fix-20261027/05-school-upload.png	e1c5d4d5d9a93eeb12032672e4c95a688f2df011	binary_header_checked	69871		inner/visual semantics not assessed
+docs/screenshots/ui-fix-20261027/06-home-album.png	f2d59ce9b33028fe60aa4c071a656fbaeb39c71e	binary_header_checked	356389		inner/visual semantics not assessed
+docs/screenshots/ui-fix-20261027/07-bullet-editor.png	400f4590b03752b2de781e44acc6fa4c56527028	binary_header_checked	260259		inner/visual semantics not assessed
+docs/screenshots/ui-fix-20261027/08-bullet-saved.png	994067b1ef9b9b5d210df37473a2b536ec43587d	binary_header_checked	219125		inner/visual semantics not assessed
