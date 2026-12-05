@@ -1,0 +1,18 @@
+path	blob_sha	status	lines	flags	structural_signals
+server/app/tests/test_v3_stars_streak.py	9b4c737bd7edb9b634a8cabf1b97b386c1e8c1b4	content_read_static_rule_scan	76		11:def push_rev(client, h, pairs): | 28:def _balance(client, h): | 32:def _task(task_id, done): | 40:def test_focus_session_awards_once(client): | 55:def test_task_done_transition_awards_once(client): | 71:def test_no_mint_endpoint(client):
+server/app/tests/test_vip.py	ebe062196bfa862d981cf66f5caf8408697cef8d	content_read_static_rule_scan	152		5:def h(t): | 9:def test_vip_redeem_and_admin_adjust(client): | 56:def test_approved_feature_grants_and_revoke(client): | 112:def test_feature_request_flow(client):
+server/app/time.py	821dce092633f92913d1affee2019e79fcefd432	content_read_static_rule_scan	12		4:def utcnow():
+server/deploy/yanshi-security-headers.conf	531aa6f419682c5655d620202b8873641c5a43c8	content_read_static_rule_scan	5		
+server/deploy/yanshi.nginx.conf	c806dcbe5726882ef7fce492ee4e5f951c81a320	content_read_static_rule_scan	43		1:# 将example.com替换为实际域名，证书准备好后启用。
+server/deploy/yanshi.service	f4a0a3871783c36c7afdc24c2f15eda1bd1075de	content_read_static_rule_scan	26		9:WorkingDirectory=/opt/yanshi/server | 11:# SQLite保持单worker；多worker部署须使用MySQL并先进行并发验收。 | 12:ExecStart=/opt/yanshi/server/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+server/deploy/部署步骤.md	632a8371bcacb6713424d35857a35228accac7d3	content_read_static_rule_scan	93		1:# 研时部署与恢复
+server/docs/ARCHITECTURE-v3-4person-HISTORICAL.md	3d88af30e8db070d9ef27154d83c48276b325112	content_read_static_rule_scan	6		1:# 历史架构入口
+server/docs/ARCHITECTURE.md	f52afca2180c74ef8cab2b3d828522db8ab4c4ce	content_read_static_rule_scan	12		1:# 后端架构入口
+server/init-db.bat	6b3f82e4c42013eafed7c2647f93253afe2dfac2	content_read_static_rule_scan	9		
+server/requirements.lock	a9b75abfb15f5c2a22f7647017dec0657dbac08d	content_read_static_rule_scan	1051		1:# Python 3.12 clean-environment resolution from requirements.txt. | 2:# All release file hashes from PyPI; Linux and Windows installation checked in CI/local. | 3:# Recompile with pip-compile --generate-hashes when updating requirements.txt.
+server/requirements.txt	855b05633d52da59b112dc5b85daba2304a802e4	content_read_static_rule_scan	16		
+server/scripts/backup.py	962a031c7d970c0616db45395010939f504c4f04	content_read_static_rule_scan	26		10:def main():
+server/scripts/cleanup_dev.py	2a9afd418efca0b52a965c4bc2a88afdd33ddadf	content_read_static_rule_scan	71		26:def cascade(uid): | 42:# 1) 已注销成员的业务数据残留（users 行按产品逻辑保留为软删，审计/登录日志仍引用，故不物理删除） | 48:# 2) 兜底：id 形如 e2e-* 的同步记录/操作 | 54:# 3) e2e 留言 | 58:# 4) e2e 冒烟邀请码（含已使用）
+server/scripts/e2e_smoke.py	93978278f4b70b929064470f0075d4af186a932c	content_read_static_rule_scan	211		29:def check(name, ok, detail=""): | 34:def must(r, label): | 44:def read_latest_code(before): | 53:def main():
+server/scripts/http_check.py	5c680778ded5a2ccf7d010c20edddfdcbc26b18e	content_read_static_rule_scan	32		29:# 未授权访问后台应 401
+server/scripts/restore.py	c976661db9bbd6b3bf30c49718a25427fd94a5f7	content_read_static_rule_scan	26		10:def main():
