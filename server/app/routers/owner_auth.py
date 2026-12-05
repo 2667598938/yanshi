@@ -125,7 +125,7 @@ def revoke(session_id: str, request: Request, response: Response,
     enabled(request)
     principal,current = owner
     if (utcnow()-current.mfa_at).total_seconds()>300:
-        raise ApiError(403,40301,'请重新登录 Owner 并完成近期二次验证')
+        raise ApiError(403,40301,'请在当前页面重新验证 Owner 身份')
     # Restart under a write transaction and revalidate the actor after acquiring its lock.
     principal_id, actor_id, version = principal.id, current.id, current.credential_version
     db.rollback()
@@ -143,3 +143,48 @@ def revoke(session_id: str, request: Request, response: Response,
     db.commit()
     response.headers['Cache-Control']='no-store'
     return ok({'receipt_id':receipt,'current':target.id==actor.id,'revoked':True})
+
+
+class ReauthenticationInput(BaseModel):
+    password: SecretStr = Field(min_length=1,max_length=72)
+    code: SecretStr = Field(min_length=6,max_length=6)
+
+
+@router.post('/reauthenticate')
+def reauthenticate(body: ReauthenticationInput,request: Request,response: Response,
+                   owner=Depends(security.require_owner),db=Depends(get_db)):
+    enabled(request)
+    principal,current=owner
+    principal_id,session_id,version=principal.id,current.id,current.credential_version
+    token_digest=current.token_digest
+    db.rollback()
+    store=request.app.state.transient
+    store.limit('owner-reauth-ip:'+request.client.host,20,300)
+    store.limit('owner-reauth-principal:'+principal_id,5,300)
+    begin_development_transaction(db)
+    principal=db.scalar(select(AdminPrincipal).where(AdminPrincipal.id==principal_id).with_for_update())
+    current=db.get(AdminSession,session_id,populate_existing=True)
+    now=utcnow()
+    if (not principal or principal.status!='active' or principal.credential_version!=version
+            or not current or current.principal_id!=principal_id or current.revoked_at
+            or current.expires_at<=now or current.credential_version!=version
+            or current.token_digest!=token_digest):
+        raise ApiError(401,40101,'Owner 会话已失效，请重新登录')
+    valid_password=verify_password(body.password.get_secret_value(),principal.password_hash)
+    try:
+        secret=ai_key.decrypt(request.app.state.settings.owner_mfa_secret,
+                              principal.totp_cipher,'owner-mfa:'+principal_id)
+        counter=security.matching_counter(secret,body.code.get_secret_value())
+    except (InvalidTag,ValueError,TypeError):
+        counter=None
+    if not valid_password or counter is None or counter<=principal.last_totp_counter:
+        receipt=security.event(db,principal_id,'owner.reauth_failed',session_id)
+        db.commit()
+        raise ApiError(403,40312,'验证未通过，请核对密码并使用未用过的新验证码',data={'receipt_id':receipt})
+    principal.last_totp_counter=counter
+    current.mfa_at=now
+    receipt=security.event(db,principal_id,'owner.reauthenticated',session_id)
+    db.commit()
+    response.headers['Cache-Control']='no-store'
+    return ok({'receipt_id':receipt,'session_id':session_id,'mfa_at':iso(now),
+               'expires_at':iso(current.expires_at)})

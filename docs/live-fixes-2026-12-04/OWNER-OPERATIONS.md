@@ -38,3 +38,7 @@
 已有 Owner 身份时，本迁移主动拒绝删除运营回执关联。代码回退须保留新 schema/迁移、安全模型及旧身份拒绝逻辑，准备兼容构建后独立演练 readiness、业务状态、回执及撤权；当前未完成该完整镜像回退。不可恢复旧库以复活会话或丢弃审批事实。
 
 规范来源：[认证与 Owner 独立 MFA](../specification-baseline/spec/14-r0-01-auth.md)、[Owner 控制中心](../specification-baseline/spec/06-owner.md)、[受控恢复](../specification-baseline/spec/18-owner-account-recovery.md)。
+
+## 后续原地验证
+
+[Owner 原地二次验证](OWNER-REAUTHENTICATION.md) 补齐近期验证过期后的页面内密码/TOTP 流程；说明草稿保留，成功后仍由用户手动重试操作。原先“需刷新重新登录”的限制由后续增量替代，跨离页/刷新草稿恢复仍待补。

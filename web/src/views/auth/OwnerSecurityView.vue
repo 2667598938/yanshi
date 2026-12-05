@@ -2,6 +2,7 @@
 import { ref, onBeforeUnmount } from 'vue'
 import { ownerRequest } from '../../api/owner'
 import OwnerWorkQueue from '../../components/OwnerWorkQueue.vue'
+import OwnerReauthentication from '../../components/OwnerReauthentication.vue'
 
 const username = ref(''), password = ref(''), code = ref('')
 const step = ref('password'), principal = ref(null), sessions = ref(null)
@@ -85,6 +86,7 @@ onBeforeUnmount(() => { clear(); controller.abort() })
       <button class="btn btn-primary" type="submit" :disabled="busy">{{ busy ? '正在验证…' : step === 'password' ? '验证密码' : '完成二次验证' }}</button>
     </form>
     <template v-else>
+      <OwnerReauthentication :token="token" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
       <OwnerWorkQueue :token="token" />
       <h2>{{ principal.username }} 的登录会话</h2>
       <button class="btn btn-outline" type="button" :disabled="busy" @click="refresh()">刷新会话</button>
@@ -101,7 +103,7 @@ onBeforeUnmount(() => { clear(); controller.abort() })
         <button v-if="sessions.page > 1" class="btn btn-outline" :disabled="busy" @click="refresh(sessions.page - 1)">上一页</button>
         <button v-if="sessions.has_more" class="btn btn-outline" :disabled="busy" @click="refresh(sessions.page + 1)">下一页</button>
       </div>
-      <p>退出其他会话需要最近五分钟内完成二次验证；超过时间请重新登录。</p>
+      <p>退出其他会话需要最近五分钟内完成二次验证；超过时间可在本页重新验证。</p>
     </template>
     <a href="/login">返回学习账号登录</a>
   </section>

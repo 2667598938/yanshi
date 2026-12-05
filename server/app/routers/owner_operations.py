@@ -45,7 +45,7 @@ def current_writer(request: Request, owner=Depends(operations_owner),db=Depends(
             or session.expires_at<=now or session.credential_version!=version):
         raise ApiError(401,40101,'Owner 会话已失效，请重新登录')
     if now-session.mfa_at>timedelta(seconds=300):
-        raise ApiError(403,40301,'处理待办需要近期二次验证，请重新登录 Owner')
+        raise ApiError(403,40301,'处理待办需要近期二次验证，请在当前页面重新验证')
     return IndependentActor()
 
 

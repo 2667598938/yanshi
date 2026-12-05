@@ -4,6 +4,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import View from '../src/views/auth/OwnerSecurityView.vue'
 import { ownerRequest } from '../src/api/owner'
 import { authorizeRoute } from '../src/router/access'
+vi.mock('../src/components/OwnerReauthentication.vue', () => ({ default: { props: ['token'], template: '<div />' } }))
 vi.mock('../src/components/OwnerWorkQueue.vue', () => ({ default: { props: ['token'], template: '<div />' } }))
 vi.mock('../src/api/owner', () => ({ ownerRequest: vi.fn() }))
 let wrapper
