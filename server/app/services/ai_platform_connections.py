@@ -1,4 +1,5 @@
 """Owner-managed platform AI connections. The caller authorizes, audits and commits."""
+from dataclasses import dataclass, field
 from uuid import uuid4
 
 from sqlalchemy import select, update
@@ -126,14 +127,42 @@ def rotate_credential(db, settings, app_secret, connection_id, *, expected_revis
     return _apply(db, connection_id, expected_revision, fields)
 
 
-def decrypt_for_execution(db, settings, app_secret, connection_id):
+@dataclass(frozen=True)
+class ExecutionConnection:
+    connection_id: str
+    provider_id: str
+    endpoint: str
+    revision: int
+    credential_version: int
+    api_key: str = field(repr=False)
+
+
+def connection_for_execution(db, settings, app_secret, connection_id):
     statement = select(Connection.provider_id, Connection.endpoint, Connection.enabled,
-                       Connection.key_cipher, Connection.credential_version).where(Connection.connection_id == connection_id)
+                       Connection.key_cipher, Connection.credential_version,
+                       Connection.revision).where(Connection.connection_id == connection_id)
     row = db.execute(statement).one_or_none()
     if row is None:
         raise _not_found()
     if not row.enabled:
         raise ApiError(403, 40301, '平台连接已停用')
-    ai_providers.platform_endpoint(row.provider_id, row.endpoint)
-    return ai_key.decrypt_credential(settings, app_secret, row.key_cipher, scope='platform',
-                                     connection_id=connection_id, generation=row.credential_version)
+    endpoint = ai_providers.platform_endpoint(row.provider_id, row.endpoint)
+    api_key = ai_key.decrypt_credential(settings, app_secret, row.key_cipher, scope='platform',
+                                       connection_id=connection_id, generation=row.credential_version)
+    return ExecutionConnection(connection_id, row.provider_id, endpoint, row.revision,
+                               row.credential_version, api_key)
+
+
+def require_current_execution(db, connection):
+    statement = select(Connection.connection_id).where(
+        Connection.connection_id == connection.connection_id,
+        Connection.enabled.is_(True),
+        Connection.revision == connection.revision,
+        Connection.credential_version == connection.credential_version,
+    )
+    if db.scalar(statement) is None:
+        raise _stale()
+
+
+def decrypt_for_execution(db, settings, app_secret, connection_id):
+    return connection_for_execution(db, settings, app_secret, connection_id).api_key

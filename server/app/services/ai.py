@@ -16,7 +16,9 @@
 OpenAI 兼容实现（服务端火山方舟 Key），不再另写一套 HTTP 逻辑。
 """
 
+import asyncio
 import json
+import re
 import time
 
 import httpx
@@ -498,33 +500,103 @@ async def stream_openai(
         yield chunk
 
 
+CATALOG_MAX_PAGES = 20
+CATALOG_MAX_MODELS = 5000
+CATALOG_MAX_PAGE_BYTES = 2 * 1024 * 1024
+CATALOG_MAX_TOTAL_BYTES = 8 * 1024 * 1024
+CATALOG_TIMEOUT_SECONDS = 30
+CATALOG_CURSOR = re.compile(r"[A-Za-z0-9_~+=.-][A-Za-z0-9_~+=.:/-]{0,255}")
+CATALOG_CAPABILITIES = (
+    "text", "vision", "file", "image", "audio", "video", "tools",
+    "structured_output", "streaming", "usage", "cache", "reasoning",
+)
+CATALOG_STATUS_ERRORS = {
+    401: "AI_KEY_INVALID",
+    402: "AI_NO_QUOTA",
+    403: "AI_PERMISSION_DENIED",
+    404: "AI_NO_MODELS_API",
+    405: "AI_NO_MODELS_API",
+    429: "AI_RATE_LIMITED",
+    501: "AI_NO_MODELS_API",
+}
+
+
 class ModelCatalog(list):
     def __init__(self):
         super().__init__()
         self.details = []
+        self.entries = []
+        self.error = None
 
 
-def _catalog_rows(data) -> list:
+class _CatalogError(Exception):
+    pass
+
+
+def _catalog_rows(data) -> list | None:
     """兼容 OpenAI、New API 和部分中转站的模型目录响应结构。"""
     if isinstance(data, list):
         return data
     if not isinstance(data, dict):
-        return []
+        return None
     for key in ("data", "models", "items"):
         rows = data.get(key)
         if isinstance(rows, list):
             return rows
-    return []
+    return None
 
 
-def _append_catalog_rows(models: ModelCatalog, rows: list, is_anthropic: bool) -> None:
+def _catalog_row_version(row: dict) -> str:
+    for key in ("revision", "version"):
+        value = row.get(key)
+        if type(value) is int:
+            value = str(value)
+        if isinstance(value, str) and 0 < len(value.strip()) <= 120:
+            return value.strip()
+    return ""
+
+
+def _declared_capabilities(row: dict, capabilities: dict) -> dict:
+    declared = {}
+    for name in CATALOG_CAPABILITIES:
+        for key in (name, f"supports_{name}"):
+            value = capabilities.get(key, row.get(key))
+            if isinstance(value, bool):
+                declared[name] = value
+                break
+    if "tools" not in declared:
+        value = capabilities.get("function_calling", row.get("supports_function_calling"))
+        if isinstance(value, bool):
+            declared["tools"] = value
+    return declared
+
+
+def _reject_catalog_credential_echo(value, api_key):
+    if isinstance(value, str) and api_key and (value == api_key or (len(api_key) >= 8 and api_key in value)):
+        raise _CatalogError("AI_UPSTREAM_PROTOCOL")
+
+
+def _append_catalog_rows(
+    models: ModelCatalog,
+    rows: list,
+    is_anthropic: bool,
+    seen_ids: set[str],
+    seen_versions: set[tuple[str, str]],
+    api_key: str,
+) -> None:
     for row in rows:
-        if len(models) >= 5000:
-            return
         mid = row.get("id") if isinstance(row, dict) else None
-        if not isinstance(mid, str) or not 0 < len(mid) <= 120 or mid in models:
+        if not isinstance(mid, str) or not 0 < len(mid) <= 120:
             continue
-        models.append(mid)
+        version = _catalog_row_version(row)
+        _reject_catalog_credential_echo(mid, api_key)
+        _reject_catalog_credential_echo(version, api_key)
+        identity = (mid, version)
+        if identity in seen_versions:
+            continue
+        if len(seen_versions) >= CATALOG_MAX_MODELS:
+            raise _CatalogError("AI_CATALOG_INCOMPLETE")
+        seen_versions.add(identity)
         capabilities = (
             row.get("capabilities") if isinstance(row.get("capabilities"), dict) else {}
         )
@@ -533,6 +605,19 @@ def _append_catalog_rows(models: ModelCatalog, rows: list, is_anthropic: bool) -
             or row.get("context_window")
             or row.get("max_model_len")
         )
+        if type(context) is not int or not 0 < context <= 10_000_000:
+            context = None
+        declared = _declared_capabilities(row, capabilities)
+        models.entries.append({
+            "upstream_model_id": mid,
+            "upstream_version": version,
+            "declared_capabilities": declared,
+            "context_limit": context,
+        })
+        if mid in seen_ids:
+            continue
+        seen_ids.add(mid)
+        models.append(mid)
         vision = capabilities.get("vision", row.get("supports_vision"))
         if vision is None and is_anthropic:
             vision = True  # Claude 模型均支持图片输入
@@ -544,83 +629,122 @@ def _append_catalog_rows(models: ModelCatalog, rows: list, is_anthropic: bool) -
         models.details.append(
             {
                 "id": mid,
-                "context_length": context
-                if isinstance(context, int)
-                and not isinstance(context, bool)
-                and 0 < context <= 10000000
-                else None,
+                "context_length": context,
                 "supports_images": vision if isinstance(vision, bool) else None,
                 "supports_tools": tools if isinstance(tools, bool) else None,
             }
         )
 
 
-async def fetch_models(base_url: str, api_key: str, provider: str | None = None) -> list:
-    """用用户 Key 实时拉取模型列表；失败由调用方降级为手填。
+async def _read_catalog_page(response: httpx.Response, remaining: int) -> bytearray:
+    # Request identity so decompression cannot allocate bytes before the limit is checked.
+    if response.headers.get("Content-Encoding", "identity").strip().lower() != "identity":
+        raise _CatalogError("AI_UPSTREAM_PROTOCOL")
+    budget = min(CATALOG_MAX_PAGE_BYTES, remaining)
+    body = bytearray()
+    async for chunk in response.aiter_bytes(chunk_size=min(budget + 1, 64 * 1024)):
+        if len(body) + len(chunk) > budget:
+            raise _CatalogError("AI_CATALOG_INCOMPLETE")
+        body.extend(chunk)
+    return body
 
-    Claude 走 Anthropic 原生 GET /v1/models（x-api-key + anthropic-version），
-    并按 has_more/last_id 翻页；其余服务商走 OpenAI 兼容 GET /models。
-    目录不截断前 200 条，最多保留 5000 个去重后的模型，兼容 data/models/顶层数组。
-    """
+
+def _catalog_cursor(data, is_anthropic: bool) -> tuple[str, str] | None:
+    if not isinstance(data, dict) or "has_more" not in data:
+        return None
+    if data["has_more"] is False:
+        return None
+    if data["has_more"] is not True:
+        raise _CatalogError("AI_UPSTREAM_PROTOCOL")
+    if is_anthropic:
+        param, cursor = "after_id", data.get("last_id") or data.get("next_id")
+    elif data.get("last_id"):
+        param, cursor = "after", data["last_id"]
+    else:
+        param, cursor = "cursor", data.get("next_cursor")
+    if not isinstance(cursor, str) or "://" in cursor or not CATALOG_CURSOR.fullmatch(cursor):
+        raise _CatalogError("AI_CATALOG_INCOMPLETE")
+    return param, cursor
+
+
+async def _fetch_catalog(
+    client: httpx.AsyncClient, url: str, headers: dict, is_anthropic: bool, api_key: str,
+) -> ModelCatalog:
+    models = ModelCatalog()
+    seen_ids: set[str] = set()
+    seen_versions: set[tuple[str, str]] = set()
+    seen_cursors: set[str] = set()
+    params = {"limit": 100} if is_anthropic else {}
+    remaining = CATALOG_MAX_TOTAL_BYTES
+    for _ in range(CATALOG_MAX_PAGES):
+        async with client.stream(
+            "GET", url, headers=headers, params=params, follow_redirects=False,
+        ) as response:
+            if response.status_code != 200:
+                code = CATALOG_STATUS_ERRORS.get(response.status_code, "AI_UPSTREAM_ERROR")
+                return failed_catalog(code, response.headers.get("Retry-After"))
+            body = await _read_catalog_page(response, remaining)
+        remaining -= len(body)
+        data = json.loads(body)
+        rows = _catalog_rows(data)
+        if rows is None:
+            raise _CatalogError("AI_UPSTREAM_PROTOCOL")
+        _append_catalog_rows(models, rows, is_anthropic, seen_ids, seen_versions, api_key)
+        next_page = _catalog_cursor(data, is_anthropic)
+        if next_page is None:
+            return models if models else failed_catalog("AI_MODELS_EMPTY")
+        param, cursor = next_page
+        _reject_catalog_credential_echo(cursor, api_key)
+        if not rows or remaining <= 0 or cursor in seen_cursors:
+            raise _CatalogError("AI_CATALOG_INCOMPLETE")
+        seen_cursors.add(cursor)
+        params = {"limit": 100, param: cursor} if is_anthropic else {param: cursor}
+    return failed_catalog("AI_CATALOG_INCOMPLETE")
+
+
+async def fetch_models(
+    base_url: str,
+    api_key: str,
+    provider: str | None = None,
+    *,
+    client: httpx.AsyncClient | None = None,
+) -> ModelCatalog:
+    """Fetch a complete model catalog with the legacy and versioned projections."""
     is_anthropic = PROVIDERS.get(provider or "", {}).get("protocol") == "anthropic"
     url = base_url.rstrip("/") + ("/v1/models" if is_anthropic else "/models")
     headers = (
         _anthropic_headers(api_key) if is_anthropic
         else {"Authorization": "Bearer " + api_key}
     )
-    models = ModelCatalog()
+    headers["Accept-Encoding"] = "identity"
     try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(8, connect=5), trust_env=False
-        ) as client:
-            after = None
-            while True:
-                params = None
-                if is_anthropic:
-                    params = {"limit": 100}
-                    if after:
-                        params["after_id"] = after
-                resp = await client.get(url, headers=headers, params=params)
-                if resp.status_code != 200:
-                    if models:
-                        break
-                    status = resp.status_code
-                    code = {
-                        401: "AI_KEY_INVALID",
-                        403: "AI_KEY_INVALID",
-                        402: "AI_NO_QUOTA",
-                        404: "AI_NO_MODELS_API",
-                        405: "AI_NO_MODELS_API",
-                        429: "AI_RATE_LIMITED",
-                    }.get(status, "AI_UPSTREAM_ERROR")
-                    return failed_catalog(code, resp.headers.get("Retry-After"))
-                data = resp.json()
-                rows = _catalog_rows(data)
-                if not rows:
-                    break
-                _append_catalog_rows(models, rows, is_anthropic)
-                if not is_anthropic or not isinstance(data, dict) or not data.get("has_more"):
-                    break
-                next_id = data.get("last_id") or data.get("next_id")
-                if not isinstance(next_id, str) or not next_id or next_id == after:
-                    break
-                after = next_id
-                if len(models) >= 5000:
-                    break
-        return models if models else failed_catalog("AI_MODELS_EMPTY")
-    except httpx.TimeoutException:
+        async with asyncio.timeout(CATALOG_TIMEOUT_SECONDS):
+            if client is not None:
+                return await _fetch_catalog(client, url, headers, is_anthropic, api_key)
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(8, connect=5), trust_env=False,
+            ) as owned_client:
+                return await _fetch_catalog(owned_client, url, headers, is_anthropic, api_key)
+    except _CatalogError as exc:
+        return failed_catalog(exc.args[0])
+    except (httpx.TimeoutException, TimeoutError):
         return failed_catalog("AI_UPSTREAM_TIMEOUT")
-    except (httpx.HTTPError, ValueError):
+    except (httpx.ProtocolError, httpx.DecodingError, httpx.InvalidURL, ValueError, RecursionError):
+        return failed_catalog("AI_UPSTREAM_PROTOCOL")
+    except httpx.HTTPError:
         return failed_catalog("AI_UPSTREAM_ERROR")
 
 
 CATALOG_ERRORS = {
-    "AI_KEY_INVALID": "API密钥无效，或该账号无权读取模型列表，可手动填写模型ID",
+    "AI_KEY_INVALID": "API密钥无效，可手动填写模型ID",
+    "AI_PERMISSION_DENIED": "该账号无权读取模型列表，可手动填写模型ID",
     "AI_NO_QUOTA": "供应商报告额度不足，请检查账单，也可手动填写模型ID",
     "AI_NO_MODELS_API": "该服务商不支持模型目录接口，请手动填写模型ID",
     "AI_MODELS_EMPTY": "供应商返回空目录，请手动填写模型ID",
     "AI_UPSTREAM_TIMEOUT": "供应商响应超时，可重试或手动填写模型ID",
     "AI_RATE_LIMITED": "供应商请求限流，请稍后重试或手动填写模型ID",
+    "AI_UPSTREAM_PROTOCOL": "供应商返回的模型目录格式不受支持，可手动填写模型ID",
+    "AI_CATALOG_INCOMPLETE": "供应商模型目录读取不完整，可重试或手动填写模型ID",
     "AI_UPSTREAM_ERROR": "供应商暂不可用，可重试或手动填写模型ID",
 }
 
@@ -628,6 +752,7 @@ CATALOG_ERRORS = {
 def failed_catalog(code, retry=None):
     result = ModelCatalog()
     result.error = {"code": code, "message": CATALOG_ERRORS[code]}
-    if retry and str(retry).isdigit():
-        result.error["retry_after"] = min(int(retry), 3600)
+    if retry and str(retry).isascii() and str(retry).isdigit():
+        digits = str(retry).lstrip("0")
+        result.error["retry_after"] = min(int(digits or "0"), 3600) if len(digits) <= 4 else 3600
     return result

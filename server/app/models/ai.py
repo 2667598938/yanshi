@@ -1,5 +1,6 @@
 """AI 会话与消息（v0.3-e）：Key 只在服务端，前端不接触。"""
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, JSON, String, Text
+from sqlalchemy.dialects.mysql import VARCHAR
 from ..database import Base
 from ..time import utcnow
 
@@ -90,5 +91,30 @@ class AIPlatformConnection(Base):
     key_mask = Column(String(40), nullable=False)
     key_fingerprint = Column(String(24), nullable=False)
     health_status = Column(String(24), nullable=False, default='untested', server_default='untested')
+    catalog_attempt_us = Column(BigInteger)
+    catalog_success_us = Column(BigInteger)
+    catalog_credential_version = Column(Integer)
+    catalog_success_at = Column(DateTime)
+    catalog_failure_at = Column(DateTime)
+    catalog_error_code = Column(String(32))
     created_at = Column(DateTime, nullable=False, default=now)
     updated_at = Column(DateTime, nullable=False, default=now)
+
+
+class AIPlatformModel(Base):
+    __tablename__ = 'ai_platform_models'
+    __table_args__ = (
+        CheckConstraint("state in ('discovered', 'verified', 'published', 'degraded', 'disabled', 'retired')",
+                        name='ck_ai_platform_models_state'),
+        CheckConstraint('context_limit is null or context_limit > 0', name='ck_ai_platform_models_context_limit'),
+    )
+
+    connection_id = Column(ForeignKey('ai_platform_connections.connection_id'), primary_key=True)
+    upstream_model_id = Column(String(200).with_variant(VARCHAR(200, collation='utf8mb4_bin'), 'mysql'), primary_key=True)
+    upstream_version = Column(String(128).with_variant(VARCHAR(128, collation='utf8mb4_bin'), 'mysql'), primary_key=True)
+    state = Column(String(16), nullable=False, default='discovered', server_default='discovered')
+    declared_capabilities = Column(JSON, nullable=False, default=dict)
+    verified_capabilities = Column(JSON, nullable=False, default=dict)
+    context_limit = Column(Integer)
+    last_seen_us = Column(BigInteger, nullable=False)
+    last_seen_at = Column(DateTime, nullable=False)

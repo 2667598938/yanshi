@@ -1,12 +1,17 @@
 """Owner AI 管理接口，凭据仅在创建和轮换请求中接收。"""
 
-from fastapi import APIRouter, Depends, Request
+import asyncio
+
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from ..deps import audit, get_db
 from ..errors import ok
+from ..services import ai, ai_model_registry
 from ..services import ai_platform_connections as connections
 from ..services.ai_owner import get_ai_owner, require_ai_owner_step_up
+from ..services.outbound import platform_catalog_client
+from ..time import utcnow
 
 router = APIRouter(prefix="/api/v1/admin/ai", tags=["admin-ai"])
 
@@ -109,3 +114,59 @@ def rotate_credential(
         api_key=body.api_key.get_secret_value(),
     )
     return _save(db, request, "ai.platform.rotate", item)
+
+
+@router.get("/connections/{connection_id}/models")
+def list_models(
+    connection_id: str,
+    offset: int = Query(default=0, ge=0, le=1_000_000),
+    limit: int = Query(default=200, ge=1, le=200),
+    owner=Depends(get_ai_owner),
+    db=Depends(get_db),
+):
+    return ok(ai_model_registry.list_models(db, connection_id, offset=offset, limit=limit))
+
+
+@router.post("/connections/{connection_id}/models/sync")
+async def sync_models(
+    connection_id: str, request: Request, owner=Depends(require_ai_owner_step_up), db=Depends(get_db)
+):
+    state = request.app.state
+    started_at = utcnow()
+    connection = connections.connection_for_execution(db, state.settings, state.secret, connection_id)
+    db.rollback()
+    state.transient.limit(f"ai-catalog-sync:{connection.connection_id}", 3, 60)
+
+    def verify_connection():
+        with state.session_factory() as current:
+            connections.require_current_execution(current, connection)
+
+    async def authorize_page(_request):
+        # Each page is a separate dispatch. Its result still has to pass the write CAS.
+        await asyncio.to_thread(verify_connection)
+
+    try:
+        async with asyncio.timeout(20), platform_catalog_client(connection.endpoint) as client:
+            client.event_hooks["request"].append(authorize_page)
+            catalog = await ai.fetch_models(
+                connection.endpoint, connection.api_key, connection.provider_id, client=client
+            )
+        error_code = catalog.error["code"] if catalog.error else None
+        models = None if error_code else catalog.entries
+    except TimeoutError:
+        error_code, models = "AI_UPSTREAM_TIMEOUT", None
+
+    result = ai_model_registry.save_refresh(
+        db,
+        connection.connection_id,
+        expected_revision=connection.revision,
+        credential_version=connection.credential_version,
+        started_at=started_at,
+        models=models,
+        error_code=error_code,
+    )
+    outcome = result["last_error_code"] if result["health_status"] == "catalog_error" else "ok"
+    audit(db, request, "ai.platform.catalog_sync",
+          detail=f"connection_id={connection.connection_id} result={outcome}")
+    db.commit()
+    return ok(result)

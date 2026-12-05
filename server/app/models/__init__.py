@@ -17,7 +17,7 @@ from .system import (
 from .learning import LearningRecord, LearningOperation, LearningChange
 from .room import Room, RoomMember, RoomPresence, RoomJoinApply, RoomMessage, RoomGoal
 from .attachment import Attachment, School, DeletedBuiltinSchool
-from .ai import AIConversation, AIMessage, UserAIKey, AIUsageDaily, AIModelCache, AIPlatformConnection
+from .ai import AIConversation, AIMessage, UserAIKey, AIUsageDaily, AIModelCache, AIPlatformConnection, AIPlatformModel
 from .content import Resource, ResourceLike, ResourceFavorite
 from .community import Post, Comment, Inspiration
 from .v3 import (
@@ -105,6 +105,7 @@ __all__ = [
     "AIUsageDaily",
     "AIModelCache",
     "AIPlatformConnection",
+    "AIPlatformModel",
     "Resource",
     "ResourceLike",
     "ResourceFavorite",

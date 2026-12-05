@@ -370,7 +370,10 @@ async def models(
         elif cached and (
             error is None
             or error["code"]
-            in {"AI_UPSTREAM_ERROR", "AI_UPSTREAM_TIMEOUT", "AI_RATE_LIMITED"}
+            in {
+                "AI_UPSTREAM_ERROR", "AI_UPSTREAM_TIMEOUT", "AI_RATE_LIMITED",
+                "AI_UPSTREAM_PROTOCOL", "AI_CATALOG_INCOMPLETE",
+            }
         ):
             return ok(
                 {
@@ -383,7 +386,7 @@ async def models(
                     "provider": body.provider,
                 }
             )
-        if cached and error and error["code"] == "AI_KEY_INVALID":
+        if cached and error and error["code"] in {"AI_KEY_INVALID", "AI_PERMISSION_DENIED"}:
             db.delete(cached)
             db.commit()
         return ok(
