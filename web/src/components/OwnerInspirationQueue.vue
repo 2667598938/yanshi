@@ -1,10 +1,10 @@
 <script setup>
-import { ref, toRef, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { ownerOperations } from '../api/owner'
 import OwnerContentImage from './OwnerContentImage.vue'
 const props = defineProps({ token: { type: String, required: true }, drafts: { type: Object, default: () => ({}) } })
 const emit = defineEmits(['processed', 'session-invalid'])
-const drafts = toRef(props, 'drafts')
+const drafts = computed(() => reactive(props.drafts))
 const data = ref(null), status = ref('pending'), loading = ref(false), busy = ref(false), error = ref(''), message = ref('')
 const images = ref({}), confirmations = ref({})
 const labels = { pending: '待审核', approved: '已通过', rejected: '已驳回', withdrawn: '作者已撤回', taken_down: '已下架', all: '全部状态' }
