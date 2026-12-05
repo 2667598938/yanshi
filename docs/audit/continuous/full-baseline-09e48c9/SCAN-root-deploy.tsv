@@ -1,0 +1,24 @@
+path	blob_sha	status	review_note
+.dockerignore	c0f96532eab5188052d3819222c9a8576aff6b1f	content_fetched	source/configuration read; static operational review only
+.gitattributes	ccf18792638b309f7c3518e299e903d953196eb6	content_fetched	source/configuration read; static operational review only
+.github/workflows/ci.yml	427eaa2e65480dedf8150175bcf444d10d17e92c	content_fetched	source/configuration read; static operational review only
+.github/workflows/release-azure.yml	9a5a64cf2bc27732c6f6764563838448b61b7d54	content_fetched	source/configuration read; static operational review only
+.gitignore	ed61e4b79e7ccb8f2fea91e2ee6eaa4e7e921768	content_fetched	source/configuration read; static operational review only
+README.md	d3453b51c23b83e5fc45c5bf0cfabd32fedacaaa	content_fetched	document headings and operational clauses reviewed; full semantics pending
+deploy/aliyun/README.md	2089bb3ca50bea035d8e8290216f153e1e62831b	content_fetched	document headings and operational clauses reviewed; full semantics pending
+deploy/aliyun/compose.yaml	ab4cfd61edfc7e2eae6faab71f08eb0df14d426f	content_fetched	source/configuration read; static operational review only
+deploy/aliyun/deploy.sh	68c6c984270ffdf6dbeedf09493b174db8c889d7	content_fetched	source/configuration read; static operational review only
+deploy/aliyun/server.env.example	bf21c80478a542ad4710ff3e1cb56dcb4433d6e8	content_fetched	variable inventory reviewed; values withheld
+deploy/azure/Dockerfile.api	bd761b533004adcce5941195e88723785fff9150	content_fetched	source/configuration read; static operational review only
+deploy/azure/Dockerfile.web	6ce62f85ea59841555021c012024f427f814c8eb	content_fetched	source/configuration read; static operational review only
+deploy/azure/README.md	b59e5c6ade29febc65fca8dc936a8f9a6d6ca1b9	content_fetched	document headings and operational clauses reviewed; full semantics pending
+deploy/azure/backup.sh	80f13c83a2552f1957f01533fac165d5cb3f061f	content_fetched	source/configuration read; static operational review only
+deploy/azure/ci-smoke.sh	5773d8fa2130e353586ceb34fd2211a1d2a92a38	content_fetched	source/configuration read; static operational review only
+deploy/azure/compose.yaml	efc7c1cde0f1a30c04e31db2ea675ae282a05dd2	content_fetched	source/configuration read; static operational review only
+deploy/azure/deploy.sh	d9c6afff32cb6036f90f79041a0a67f96777202e	content_fetched	source/configuration read; static operational review only
+deploy/azure/nginx-container.conf	2b42638e5ea1e739e9e01155398af0b162525391	content_fetched	source/configuration read; static operational review only
+deploy/azure/nginx-host-location.conf	862e8ee9fb411cc444f9523c854e8b912ed40181	content_fetched	source/configuration read; static operational review only
+deploy/azure/security-headers.conf	c306644848c23bc7e52f3789ec76441d1331e684	content_fetched	source/configuration read; static operational review only
+deploy/azure/server.env.example	b677794f81a8a174adf88d8899b35c1677ebe5f3	content_fetched	variable inventory reviewed; values withheld
+deploy/azure/yanshi-backup.service	5334017bdf41057db7a98bbcc4e65e98ad2b0077	content_fetched	source/configuration read; static operational review only
+deploy/azure/yanshi-backup.timer	71715038ee61020ddc9a3bb7ba2ca56a77ad3f1d	content_fetched	source/configuration read; static operational review only
