@@ -4,6 +4,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import View from '../src/components/OwnerReauthentication.vue'
 import Parent from '../src/views/auth/OwnerSecurityView.vue'
 import { ownerRequest, ownerOperations } from '../src/api/owner'
+vi.mock('../src/components/OwnerEmailQueue.vue', () => ({ default: { props: ['token'], template: '<div />' } }))
 vi.mock('../src/api/owner', () => ({ ownerRequest: vi.fn(), ownerOperations: vi.fn() }))
 let wrapper
 beforeEach(() => { vi.clearAllMocks(); ownerRequest.mockResolvedValue({ receipt_id: 'reauth-receipt' }) })

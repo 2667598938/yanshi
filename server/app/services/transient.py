@@ -29,8 +29,19 @@ def deliver(settings, email, subject, text):
                 if settings.smtp_user:
                     smtp.login(settings.smtp_user, settings.smtp_password)
                 smtp.send_message(msg)
-        except Exception:
-            raise ApiError(502, 50201, '邮件暂时无法发送，请稍后重试') from None
+        except Exception as exc:
+            # Internal enum for queue diagnostics; HTTP errors still expose only
+            # the existing generic message, never SMTP replies or credentials.
+            failure = ('authentication' if isinstance(exc,smtplib.SMTPAuthenticationError)
+                       else 'recipient' if isinstance(exc,smtplib.SMTPRecipientsRefused)
+                       else 'sender' if isinstance(exc,smtplib.SMTPSenderRefused)
+                       else 'timeout' if isinstance(exc,TimeoutError)
+                       else 'connection' if (isinstance(exc,(ConnectionError,smtplib.SMTPConnectError,smtplib.SMTPServerDisconnected))
+                                             or isinstance(exc,OSError) and not isinstance(exc,smtplib.SMTPException))
+                       else 'transport')
+            error = ApiError(502, 50201, '邮件暂时无法发送，请稍后重试')
+            error.delivery_failure = 'mail:' + failure
+            raise error from None
     elif settings.environment in ('development', 'test'):
         settings.mail_directory.mkdir(parents=True, exist_ok=True)
         (settings.mail_directory / (secrets.token_hex(16) + '.txt')).write_text(

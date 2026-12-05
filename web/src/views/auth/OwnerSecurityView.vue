@@ -4,7 +4,9 @@ import { ownerRequest } from '../../api/owner'
 import OwnerWorkQueue from '../../components/OwnerWorkQueue.vue'
 import OwnerReauthentication from '../../components/OwnerReauthentication.vue'
 import OwnerCredentials from '../../components/OwnerCredentials.vue'
+import OwnerEmailQueue from '../../components/OwnerEmailQueue.vue'
 
+const workQueue = ref(null)
 const username = ref(''), password = ref(''), code = ref('')
 const step = ref('password'), principal = ref(null), sessions = ref(null)
 const ownerDrafts = ref({})
@@ -76,7 +78,7 @@ onBeforeUnmount(() => { clear(false); controller.abort() })
   <section class="page owner-security">
     <h1>Owner 账号安全</h1>
     <p>使用独立的 Owner 账号和验证器登录。普通学习账号不能用于此入口。</p>
-    <p role="note">此入口支持账号安全、功能审批与资料审核，其他运营功能仍待迁移。离开页面或刷新后需重新验证；学习账号的登录不受影响。</p>
+    <p role="note">此入口支持账号安全、功能审批、资料审核与邮件异常处理，其他运营功能仍待迁移。离开页面或刷新后需重新验证；学习账号的登录不受影响。</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="receipt" role="status">{{ receipt }}</p>
     <form v-if="step !== 'sessions'" @submit.prevent="submit">
@@ -95,7 +97,8 @@ onBeforeUnmount(() => { clear(false); controller.abort() })
     </form>
     <template v-else>
       <OwnerReauthentication :token="token" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
-      <OwnerWorkQueue :token="token" :drafts="ownerDrafts" />
+      <OwnerWorkQueue ref="workQueue" :token="token" :drafts="ownerDrafts" />
+      <OwnerEmailQueue :token="token" @queued="workQueue?.refresh?.()" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
       <OwnerCredentials :token="token" @sessions-ended="securityEnded" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
       <h2>{{ principal.username }} 的登录会话</h2>
       <button class="btn btn-outline" type="button" :disabled="busy" @click="refresh()">刷新会话</button>

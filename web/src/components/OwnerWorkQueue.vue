@@ -10,7 +10,7 @@ let alive = true
 const paths = ['/work-queue', '/requests', '/resources', '/receipts']
 const states = [queue, requests, resources, receipts]
 const labels = ['待办概况', '功能申请', '资料审核', '操作回执']
-const actionLabels = { 'admin.review_request': '功能审批', 'admin.resource_review': '资料审核' }
+const actionLabels = { 'admin.review_request': '功能审批', 'admin.resource_review': '资料审核', 'email.retry': '通知邮件重新排队' }
 async function load() {
   if (loading.value) return
   loading.value = true; errors.value = []
@@ -42,6 +42,7 @@ async function review(kind, item) {
   } catch (e) { if (alive) errors.value = [e.message] }
   finally { if (alive) busy.value = false }
 }
+defineExpose({ refresh: load })
 onMounted(load)
 onBeforeUnmount(() => { alive = false; controller.abort() })
 </script>
@@ -54,7 +55,7 @@ onBeforeUnmount(() => { alive = false; controller.abort() })
     <p v-for="error in errors" :key="error" role="alert">{{ error }}</p>
     <p v-if="message" role="status">{{ message }}</p>
     <ul v-if="queue" class="queue-counts"><li v-for="item in queue.queues" :key="item.key">{{ item.label }}：{{ item.count }}</li></ul>
-    <p>本页可处理功能申请和资料审核；励志投稿、邮件等入口继续迁移，原待办仍保留。</p>
+    <p>本页可处理功能申请、资料审核和通知邮件异常；励志投稿等入口继续迁移，原待办仍保留。</p>
     <h3>待审批功能申请</h3>
     <p v-if="requests === null">功能申请尚未读取成功。</p>
     <p v-else-if="!requests.length">暂无待审批功能申请。</p>

@@ -635,17 +635,8 @@ def email_jobs(status: str = "all", db=Depends(get_db)):
 def retry_email_job(
     job_id: int, request: Request, db=Depends(get_db), admin=Depends(get_admin)
 ):
-    row = db.get(EmailJob, job_id)
-    if not row:
-        raise ApiError(404, 40401, "邮件任务不存在")
-    if row.status not in {"failed", "retry"}:
-        raise ApiError(409, 40901, "该任务不处于可重试状态")
-    user = db.get(User, row.user_id)
-    if not user or user.status == "deleted":
-        raise ApiError(400, 40001, "账号已注销，不能重发")
-    row.status, row.attempts, row.lease_token = "pending", 0, None
-    row.next_attempt_at, row.last_error = utcnow(), ""
-    audit(db, request, "email.retry", user_id=row.user_id, detail=str(job_id))
+    from ..services.email_jobs import requeue
+    requeue(db,request,job_id)
     db.commit()
     return ok({"queued": True})
 

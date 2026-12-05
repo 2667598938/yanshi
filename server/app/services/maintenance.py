@@ -51,7 +51,9 @@ def deliver_email_jobs(session_factory, settings, limit=20):
             recipient, subject, content = job.recipient, job.subject, job.content
         error = None
         try: deliver(settings, recipient, subject, content)
-        except Exception as exc: error = (getattr(exc, 'message', '') or type(exc).__name__)[:300]
+        except Exception as exc:
+            category=getattr(exc,'delivery_failure',None)
+            error=category if category in {'mail:authentication','mail:recipient','mail:sender','mail:timeout','mail:connection','mail:transport'} else (getattr(exc, 'message', '') or type(exc).__name__)[:300]
         with session_factory() as db:
             job = db.scalar(select(EmailJob).where(EmailJob.id == job_id, EmailJob.lease_token == lease,
                 EmailJob.status == 'sending').with_for_update())
