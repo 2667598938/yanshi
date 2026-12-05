@@ -1,0 +1,19 @@
+path	blob_sha	status	lines_or_bytes	flags	structural_signals
+docs/specification-baseline/prototype/X10-evidence.png	33a976f9f29196e5a64b778a5b2f6baba283ba90	binary_header_checked	183330		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X11-evidence.png	e70bbf932855c00fc07935300a9872c71d223b03	binary_header_checked	163017		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X12-evidence.png	c90034518cb946c2383c4fffc11c1f8987067bd5	binary_header_checked	161666		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X13-evidence.png	baf4f513867a6e1b8a2a16d99efe6aa4a099d8bd	binary_header_checked	168319		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X14-evidence.png	15d9a0e92d45f06490a91327a04b9ec6b3ce1102	binary_header_checked	148393		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X15-evidence.png	1482ae9cf7d9328105c78cfb7097cc12b2226a9f	binary_header_checked	170686		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X16-evidence.png	c62c5e6ca9c96f25b755784ba7d0c886b2fb1c98	binary_header_checked	177549		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X17-evidence.png	9e81301893a775c922e3a2536cfd3be1c2d0a295	binary_header_checked	143695		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X18-evidence.png	ee8942864be81062bebb699a864a07bd2867d2d8	binary_header_checked	169579		inner/visual semantics not assessed
+docs/specification-baseline/prototype/ai-desktop.png	1a0b3511af901e28ef363178ef8cc4e782b6d777	binary_header_checked	166412		inner/visual semantics not assessed
+docs/specification-baseline/prototype/dark-preview.png	066bed7db3d691e040bfc534a80b8e47e40ac9d2	binary_header_checked	147614		inner/visual semantics not assessed
+docs/specification-baseline/prototype/f4-01-shell-preview.html	ab346ce37ac4b77a73230fe774eab2d7af229e87	content_read_static_rule_scan	3		
+docs/specification-baseline/prototype/f4-02-user-preview.html	5bc8ff36295a25002f4654a8c2fc4157ad3fcddd	content_read_static_rule_scan	15		
+docs/specification-baseline/prototype/f4-03-owner-preview.html	0260071aca1ec2351cf59202afaf7a97b962fc35	content_read_static_rule_scan	33		
+docs/specification-baseline/prototype/f4-04-linked-preview.html	45ff4dcf37a2ed2c0b398331c474e8fb0e9fd5cf	content_read_static_rule_scan	59		
+docs/specification-baseline/prototype/linked-studio.png	818682986eb0f117250014d3ba33154ec57161a3	binary_header_checked	158236		inner/visual semantics not assessed
+docs/specification-baseline/prototype/mobile-integrated.png	0f7a56c9067ccbd1b49c54404f763311971c3bbd	binary_header_checked	60747		inner/visual semantics not assessed
+docs/specification-baseline/prototype/owner-ai.png	6e4815f8a6117d87430868b1e0eafbdc439073ee	binary_header_checked	190616		inner/visual semantics not assessed
