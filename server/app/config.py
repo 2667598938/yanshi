@@ -28,12 +28,14 @@ class Settings(BaseSettings):
     # 内测统一账号密码；关闭此部署开关后才允许配置其他登录方式。
     auth_password_only: bool = True
     # email 表示邮箱账号，验证码登录另受 auth_password_only 控制。
-    auth_channels: str = "email"  # 逗号分隔：email,wechat,qq,phone
+    auth_channels: str = "email"  # 逗号分隔：email,github,google,wechat,qq,phone
     # 邮箱验证码/注册仅允许的邮箱域名（逗号分隔；留空=不限制，公开注册用空值）
     auth_email_domains: str = ""
     auth_qq_numeric_only: bool = False
     github_client_id: str = ""
     github_client_secret: str = ""
+    google_client_id: str = ""
+    google_client_secret: str = ""
     wechat_app_id: str = ""
     wechat_app_secret: str = ""
     qq_app_id: str = ""
@@ -139,6 +141,7 @@ class Settings(BaseSettings):
         if self.auth_password_only:
             return ["email"]
         gates = {
+            'google': bool(self.google_client_id and self.google_client_secret),
             'github': bool(self.github_client_id and self.github_client_secret),
             'wechat': bool(self.wechat_app_id and self.wechat_app_secret),
             'qq': bool(self.qq_app_id and self.qq_app_secret),

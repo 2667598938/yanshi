@@ -45,12 +45,16 @@ const form = reactive({
 
 const channels = ref(['email'])
 const thirdProviders = [
+  { id: 'google', label: 'Google', color: '#4285F4' },
   { id: 'github', label: 'GitHub', color: '#181717' },
   { id: 'wechat', label: '微信', color: '#07C160' },
   { id: 'qq', label: 'QQ', color: '#12B7F5' },
   { id: 'phone', label: '手机号', color: '#4f46e5' },
 ]
 const availableProviders = computed(() => passwordOnly.value ? [] : thirdProviders.filter(provider => hasChannel(provider.id)))
+const oauthNotice = computed(() => route.query.oauth_error === 'google_bind_required'
+  ? '请先用原账号登录，再在账号设置中绑定 Google。'
+  : route.query.oauth_error === 'google_unavailable' ? 'Google 授权未完成，可使用原登录方式或稍后重试。' : '')
 const features = [
   { icon: Timer, title: '任务与专注' },
   { icon: NotebookPen, title: '错题与复习' },
@@ -303,7 +307,9 @@ async function loadPublicConfig() {
 }
 onMounted(async () => {
   await loadPublicConfig()
-  if (route.query.oauth_ticket) {
+  if (route.query.oauth_complete === '1') {
+    await finishOAuth('')
+  } else if (route.query.oauth_ticket) {
     await finishOAuth(String(route.query.oauth_ticket))
   }
 })
@@ -343,6 +349,7 @@ onMounted(async () => {
             <p>{{ description }}</p>
           </header>
           <p v-if="configLoading" class="admission-note" role="status">正在确认登录方式…</p>
+          <p v-if="oauthNotice" class="admission-note" role="status">{{ oauthNotice }}</p>
           <div v-if="registrationOpen === true" class="tabs" aria-label="账号入口">
             <button type="button" :disabled="loading" :aria-pressed="mode === 'login' || mode === 'forgot' || mode === 'phone'" :class="{ active: mode !== 'register' }" @click="switchMode('login')">登录</button>
             <button type="button" :disabled="loading" :aria-pressed="mode === 'register'" :class="{ active: mode === 'register' }" @click="switchMode('register')">注册</button>
@@ -396,7 +403,7 @@ onMounted(async () => {
             <div class="tp-divider"><span>快捷登录通道</span></div>
             <div class="tp-buttons">
               <button v-for="provider in availableProviders" :key="provider.id" type="button" class="tp-btn" :disabled="loading" @click="thirdParty(provider.id)">
-                <span class="tp-ic" :style="{ color: provider.color }"><Github v-if="provider.id === 'github'" :size="17"/><svg v-else-if="provider.id === 'wechat'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="WECHAT_PATH" /></svg><svg v-else-if="provider.id === 'qq'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="QQ_PATH" /></svg><Smartphone v-else :size="17" /></span><span>{{ provider.label }}</span>
+                <span v-if="provider.id !== 'google'" class="tp-ic" :style="{ color: provider.color }"><Github v-if="provider.id === 'github'" :size="17"/><svg v-else-if="provider.id === 'wechat'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="WECHAT_PATH" /></svg><svg v-else-if="provider.id === 'qq'" class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path :d="QQ_PATH" /></svg><Smartphone v-else :size="17" /></span><span>{{ provider.label }}</span>
               </button>
             </div>
           </div>

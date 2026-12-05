@@ -208,3 +208,26 @@ it('忘记密码入口在登录页醒目展示，点击后走通一次完整找�
   expect(wrapper.find('#auth-email-code').exists()).toBe(false)
   expect(state.auth.login).not.toHaveBeenCalled()
 })
+
+it('Google 入口只随真实配置开放，协议确认后走 Google 授权接口', async () => {
+  publicApi.config.mockResolvedValue({ auth_password_only: false, enabled_auth_channels: ['email','google'], registration_open: false })
+  await render()
+  await click('Google'); expect(authApi.oauthAuthorize).not.toHaveBeenCalled()
+  expect(wrapper.get('[role="alert"]').text()).toContain('同意')
+  await wrapper.get('#auth-agree').setValue(true)
+  authApi.oauthAuthorize.mockRejectedValueOnce(new Error('合成授权网络失败'))
+  await click('Google'); await flushPromises()
+  expect(authApi.oauthAuthorize).toHaveBeenCalledWith('google', true)
+  expect(wrapper.get('[role="alert"]').text()).toContain('合成授权网络失败')
+})
+it('未知 Google 身份回到原账号登录提示，不根据回调参数伪造成功', async () => {
+  state.route.query = { oauth_error: 'google_bind_required' }
+  await render()
+  expect(wrapper.text()).toContain('请先用原账号登录')
+  expect(state.auth.login).not.toHaveBeenCalled()
+})
+it('非敏感完成标志只触发 Cookie 校验，不把 URL 参数当成登录凭据', async () => {
+  state.route.query = { oauth_complete: '1' }
+  await render()
+  expect(state.auth.exchangeOAuth).toHaveBeenCalledExactlyOnceWith('')
+})

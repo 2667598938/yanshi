@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import LoginBindings from '../src/components/LoginBindings.vue'
 import { authApi } from '../src/api'
 const state = vi.hoisted(() => ({ auth: null, replace: vi.fn(), epoch: 0, query: {} }))
-vi.mock('../src/api', () => ({ authApi: { bindings: vi.fn(), bindGitHub: vi.fn(), revokeBinding: vi.fn() } }))
+vi.mock('../src/api', () => ({ authApi: { bindings: vi.fn(), bindGitHub: vi.fn(), bindGoogle: vi.fn(), revokeBinding: vi.fn() } }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => state.auth }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: state.replace }), useRoute: () => ({ query: state.query }) }))
 vi.mock('../src/db', () => ({ localAccountScope: () => { const epoch = state.epoch; return { assertCurrent() { if (epoch !== state.epoch) throw new Error('账号已切换') } } } }))
@@ -100,4 +100,23 @@ it('未知回调提示不能将查询字符串注入页面', async () => {
   await show()
   expect(wrapper.text()).not.toContain('private-provider-detail')
   expect(wrapper.find('script').exists()).toBe(false)
+})
+
+it('Google 配置开放后显示真实绑定入口，重新验证密码并禁止混用 GitHub 授权地址', async () => {
+  authApi.bindings.mockResolvedValue({ items: [], can_bind_github: false, can_bind_google: true })
+  wrapper = mount(LoginBindings); await flushPromises(); await click('绑定 Google')
+  expect(wrapper.get('form').text()).toContain('验证原账号并绑定 Google')
+  authApi.bindGoogle.mockResolvedValue({ url: 'https://github.com/login/oauth/authorize' })
+  await proof()
+  expect(authApi.bindGoogle).toHaveBeenCalledWith('Synthetic2028')
+  expect(authApi.bindGitHub).not.toHaveBeenCalled()
+  expect(wrapper.get('[role=alert]').text()).toContain('授权地址无效')
+})
+it('未配置 Google 不显示可用入口，历史 Google 绑定仍可见并有解绑入口', async () => {
+  authApi.bindings.mockResolvedValue({ items: [{ id: 8, provider: 'google', label: 'Google', available: false }], can_bind_github: false, can_bind_google: false })
+  wrapper = mount(LoginBindings); await flushPromises()
+  expect(wrapper.findAll('button').some(b => b.text() === '绑定 Google')).toBe(false)
+  await click('解绑 Google')
+  expect(wrapper.get('form').text()).toContain('确认解绑 Google')
+  expect(wrapper.get('form').text()).toContain('本机未同步数据会保留')
 })

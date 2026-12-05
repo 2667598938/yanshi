@@ -81,6 +81,8 @@ async def lifespan(app: FastAPI):
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    from .services.access_logs import install_access_filter
+    install_access_filter()
     settings = settings or Settings()
     engine, sessions = make_database(settings.database_url)
     app = FastAPI(
@@ -113,7 +115,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "same-origin"
+        if response.headers.get('Referrer-Policy') != 'no-referrer':
+            response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Permissions-Policy"] = (
             "camera=(self), microphone=(self), geolocation=()"
         )

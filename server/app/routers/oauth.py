@@ -8,7 +8,7 @@ import json
 import secrets
 import base64
 import hashlib
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import httpx
 from fastapi import APIRouter, Depends, Path, Request, Response
@@ -16,21 +16,36 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 
-from ..deps import audit, clock, get_current_user, get_db
+from ..deps import audit, clock, decode, get_current_user, get_db
 from ..database import begin_development_transaction
 from ..errors import ApiError, ok
-from ..models import LoginLog, User, UserAuth
+from ..models import LoginLog, RefreshToken, User, UserAuth
 from ..schemas.account import OAuthBindingInput, OAuthTicketInput, PhoneCodeInput, PhoneVerifyInput
-from ..services.security import clear_refresh_cookie, hash_password, issue_session
+from ..services.security import REFRESH_COOKIE, clear_refresh_cookie, hash_password, issue_session
 from ..services.auth_binding import binding_actor, verify_retained_password
-from ..services.session_security import revoke_all_user_sessions
+from ..services.session_security import require_active_session, revoke_all_user_sessions
 from ..serializers import iso
 from ..services.transient import digest
+from ..services import google_oidc
 from .public import config_get
 
 router = APIRouter(prefix="/api/v1/auth", tags=["oauth"])
 
-PROVIDERS = {"wechat": "微信", "qq": "QQ", "phone": "手机号", "github": "GitHub"}
+PROVIDERS = {"wechat": "微信", "qq": "QQ", "phone": "手机号", "github": "GitHub", "google": "Google"}
+BINDABLE = {'github', 'google'}
+COMPLETION_COOKIE = 'yanshi_oauth_completion'
+COMPLETION_PATH = '/api/v1/auth/oauth/complete'
+
+
+def _provider_client_id(settings, provider):
+    return getattr(settings, provider + '_client_id')
+
+
+async def _provider_profile(request, provider, code, expected):
+    if provider == 'google':
+        return await google_oidc.profile(request, code, _callback_url(request, provider),
+                                         expected.get('pkce_verifier', ''), expected.get('nonce', ''))
+    return await _github_profile(request.app.state.settings, code, _callback_url(request, provider), expected.get('pkce_verifier', ''))
 
 
 def _require_channel(request: Request, provider: str):
@@ -62,7 +77,11 @@ def _get_or_create_user(
         user = db.get(User, row.user_id)
         if not user or user.status in ("banned", "deleted"):
             raise ApiError(403, 40302, "账号不可用", "请联系管理员")
+        if provider == 'google' and user.role == 'admin':
+            raise ApiError(403, 40301, '后台身份请使用独立的安全管理流程')
         return user, False
+    if provider == 'google':
+        raise ApiError(409, 40901, '请先使用原账号登录，再在账号设置中绑定 Google')
     # 邮箱是供应商提供的联系方式，不是原平台账号对新增登录方式的绑定授权。
     if provider == "github" and verified_email:
         existing = db.scalar(select(User).where(func.lower(User.email) == verified_email.casefold()))
@@ -130,6 +149,25 @@ def _finish_login(db, request, user, provider, response):
     return result
 
 
+def _oauth_login_response(db, request, response, user, provider):
+    if request.query_params.get('format') == 'json':
+        return ok(_finish_login(db, request, user, provider, response))
+    ticket = secrets.token_urlsafe(24)
+    origin = request.app.state.settings.public_origin.rstrip('/')
+    redirect = RedirectResponse(f'{origin}/login?oauth_complete=1')
+    redirect.delete_cookie('yanshi_oauth_state', path='/api/v1/auth/oauth')
+    result = _finish_login(db, request, user, provider, redirect)
+    claims = decode(request, result['access_token'], 'access')
+    context = {field: claims[field] for field in ('sub', 'sid', 'ver')}
+    request.app.state.transient.set('oauth-completion:' + digest(ticket),
+                                     json.dumps({'result': result, 'session': context}), 120)
+    redirect.set_cookie(COMPLETION_COOKIE, ticket, max_age=120, httponly=True,
+                        secure=request.app.state.settings.environment == 'production',
+                        samesite='lax', path=COMPLETION_PATH)
+    redirect.headers['Referrer-Policy'] = 'no-referrer'
+    return redirect
+
+
 # ---------------------------------------------------------------- 授权入口
 @router.get("/oauth/{provider}/authorize")
 def authorize(
@@ -144,6 +182,11 @@ def _start_authorization(provider, request, response, accepted_terms=False, *, b
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     context = {"provider": provider, "accepted_terms": accepted_terms, "pkce_verifier": verifier}
+    if provider == 'google':
+        request.app.state.transient.limit('google-authorize:' + request.client.host, 20, 300)
+        context['nonce'] = secrets.token_urlsafe(32)
+        context['client_id'] = settings.google_client_id
+        context['redirect_uri'] = _callback_url(request, provider)
     if binding is not None:
         context['binding'] = binding
     request.app.state.transient.set(
@@ -153,7 +196,14 @@ def _start_authorization(provider, request, response, accepted_terms=False, *, b
     )
     redirect_uri = _callback_url(request, provider)
 
-    if provider == "github":
+    if provider == 'google':
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
+        url = google_oidc.AUTHORIZATION_URL + '?' + urlencode({
+            'client_id': settings.google_client_id, 'redirect_uri': redirect_uri,
+            'response_type': 'code', 'scope': 'openid email profile', 'state': state,
+            'nonce': context['nonce'], 'code_challenge': challenge, 'code_challenge_method': 'S256',
+            'prompt': 'select_account'})
+    elif provider == "github":
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         url = ("https://github.com/login/oauth/authorize"
                f"?client_id={quote(settings.github_client_id,safe='')}&redirect_uri={quote(redirect_uri,safe='')}"
@@ -197,31 +247,35 @@ def list_bindings(request: Request, user=Depends(get_current_user), db=Depends(g
                          'nickname': row.nickname or '', 'linked_at': iso(row.created_at),
                          'available': row.provider in enabled} for row in rows],
                'can_bind_github': user.role != 'admin' and 'github' in enabled,
+               'can_bind_google': user.role != 'admin' and 'google' in enabled,
                'requires_password_verification': True})
 
 
-@router.post('/bindings/github/authorize')
-def authorize_github_binding(body: OAuthBindingInput, request: Request, response: Response,
+@router.post('/bindings/{provider}/authorize')
+def authorize_provider_binding(provider: str, body: OAuthBindingInput, request: Request, response: Response,
                              user=Depends(get_current_user), db=Depends(get_db)):
-    _require_channel(request, 'github')
+    if provider not in BINDABLE:
+        raise ApiError(404, 40401, '此登录方式暂不支持绑定')
+    _require_channel(request, provider)
     request.app.state.transient.limit(f'oauth-binding:{user.id}', 5, 300)
+    db.rollback()
     begin_development_transaction(db)
     actor, claims = binding_actor(request, db, require_access=True)
     verify_retained_password(actor, body.password)
     context = {'user_id': actor.id, 'sid': claims['sid'], 'ver': claims['ver'],
-               'client_id': request.app.state.settings.github_client_id,
-               'redirect_uri': _callback_url(request, 'github')}
+               'client_id': _provider_client_id(request.app.state.settings, provider),
+               'redirect_uri': _callback_url(request, provider)}
     # Do not hold the account lock while the independent transient-state store writes.
     db.rollback()
-    result = _start_authorization('github', request, response, binding=context)
-    audit(db, request, 'auth.oauth_bind_started', user_id=context['user_id'], detail='github')
+    result = _start_authorization(provider, request, response, binding=context)
+    audit(db, request, 'auth.oauth_bind_started', user_id=context['user_id'], detail=provider)
     db.commit()
     return result
 
 
 def _check_binding_context(request, db, provider, context):
-    if (provider != 'github' or not isinstance(context, dict)
-            or context.get('client_id') != request.app.state.settings.github_client_id
+    if (provider not in BINDABLE or not isinstance(context, dict)
+            or context.get('client_id') != _provider_client_id(request.app.state.settings, provider)
             or context.get('redirect_uri') != _callback_url(request, provider)):
         raise ApiError(400, 40001, '绑定配置已变化，请重新发起')
     return binding_actor(request, db, context)[0]
@@ -252,7 +306,7 @@ def _complete_binding(request, response, db, provider, uid, nickname, avatar, co
     if request.query_params.get('format') == 'json':
         response.delete_cookie('yanshi_oauth_state', path='/api/v1/auth/oauth')
         return ok(result)
-    redirect = RedirectResponse(request.app.state.settings.public_origin.rstrip('/')+'/me/account?binding=github', status_code=303)
+    redirect = RedirectResponse(request.app.state.settings.public_origin.rstrip('/')+'/me/account?binding='+provider, status_code=303)
     redirect.delete_cookie('yanshi_oauth_state', path='/api/v1/auth/oauth')
     return redirect
 
@@ -270,11 +324,11 @@ def revoke_binding(body: OAuthBindingInput, request: Request, response: Response
     row = db.scalar(select(UserAuth).where(UserAuth.id == binding_id, UserAuth.user_id == actor.id).with_for_update())
     if row is None:
         raise ApiError(404, 40401, '绑定记录不存在')
-    if row.provider != 'github':
+    if row.provider not in BINDABLE:
         raise ApiError(400, 40001, '请使用对应登录方式的安全解绑流程')
     db.delete(row)
     revoke_all_user_sessions(db, actor, clock(request))
-    audit(db, request, 'auth.oauth_unbind', user_id=actor.id, detail=json.dumps({'provider': 'github', 'binding_id': binding_id}))
+    audit(db, request, 'auth.oauth_unbind', user_id=actor.id, detail=json.dumps({'provider': row.provider, 'binding_id': binding_id}))
     db.commit()
     clear_refresh_cookie(response)
     return ok({'unbound': True, 'reauthenticate': True})
@@ -292,9 +346,7 @@ async def _binding_callback(request, response, db, provider, expected, code):
             raise ApiError(400, 40001, '已取消绑定')
         if not code:
             raise ApiError(400, 40001, '缺少授权码')
-        uid, nickname, avatar, _ = await _github_profile(
-            request.app.state.settings, code, _callback_url(request, provider),
-            expected.get('pkce_verifier', ''))
+        uid, nickname, avatar, _ = await _provider_profile(request, provider, code, expected)
         return _complete_binding(request, response, db, provider, uid, nickname, avatar, expected['binding'])
     except ApiError as error:
         db.rollback()
@@ -349,6 +401,23 @@ async def callback(
     binding = expected.get('binding')
     if binding is not None:
         return await _binding_callback(request, response, db, provider, expected, code)
+    if provider == 'google':
+        try:
+            _require_channel(request, provider)
+            if not code:
+                raise ApiError(400,40001,'授权未完成，请重新发起')
+            if expected.get('client_id') != settings.google_client_id or expected.get('redirect_uri') != _callback_url(request, provider):
+                raise ApiError(400,40001,'授权配置已变化，请重新发起')
+            uid, nickname, avatar, _ = await _provider_profile(request, provider, code, expected)
+            user, _ = _get_or_create_user(db, request, provider, uid, nickname, avatar)
+        except ApiError as error:
+            if request.query_params.get('format') == 'json': raise
+            reason = 'google_bind_required' if error.status == 409 else 'google_unavailable'
+            redirect = RedirectResponse(settings.public_origin.rstrip('/')+'/login?oauth_error='+reason, status_code=303)
+            redirect.delete_cookie('yanshi_oauth_state', path='/api/v1/auth/oauth')
+            return redirect
+        # A verified, explicitly bound identity continues through normal session issuance.
+        return _oauth_login_response(db, request, response, user, provider)
     _require_channel(request, provider)
     if not code:
         raise ApiError(400, 40001, "缺少授权码")
@@ -372,22 +441,42 @@ async def callback(
         accepted_terms=bool(expected.get("accepted_terms")),
         verified_email=verified_email,
     )
-    if request.query_params.get("format") == "json":
-        return ok(_finish_login(db, request, user, provider, response))
-    # 浏览器流程：用一次性 ticket 换 access token，refresh 已写入 httpOnly Cookie
-    ticket = secrets.token_urlsafe(24)
-    origin = request.app.state.settings.public_origin.rstrip("/")
-    redirect = RedirectResponse(f"{origin}/login?oauth_ticket={ticket}")
-    redirect.delete_cookie("yanshi_oauth_state", path="/api/v1/auth/oauth")
-    result = _finish_login(db, request, user, provider, redirect)
-    request.app.state.transient.set(
-        "oauth-ticket:" + digest(ticket), json.dumps(result), 120
-    )
-    return redirect
+    return _oauth_login_response(db, request, response, user, provider)
+
+
+@router.post('/oauth/complete')
+def complete_oauth(request: Request, response: Response, db=Depends(get_db)):
+    if request.app.state.settings.auth_password_only:
+        raise ApiError(403,40301,'内测期间仅支持账号密码登录')
+    ticket = request.cookies.get(COMPLETION_COOKIE, '')
+    if not ticket or len(ticket) > 128:
+        raise ApiError(400,40001,'登录凭据已失效，请重新发起')
+    raw = request.app.state.transient.consume('oauth-completion:' + digest(ticket))
+    try: payload = json.loads(raw or '{}')
+    except ValueError: payload = {}
+    if not isinstance(payload, dict) or not isinstance(payload.get('session'), dict) or not isinstance(payload.get('result'), dict):
+        raise ApiError(400,40001,'登录凭据已失效，请重新发起')
+    _validate_login_completion(request, db, payload['result'], payload['session'])
+    response.delete_cookie(COMPLETION_COOKIE, path=COMPLETION_PATH)
+    return ok(payload['result'])
+
+
+def _validate_login_completion(request, db, result, context=None):
+    if context is None:
+        context = decode(request, result.get('access_token', ''), 'access')
+    claims = decode(request, request.cookies.get(REFRESH_COOKIE, ''), 'refresh')
+    require_active_session(request, db, claims)
+    if any(claims.get(field) != context.get(field) for field in ('sub', 'sid', 'ver')):
+        raise ApiError(401,40101,'登录会话已变化，请重新发起')
+    user = db.get(User, int(claims['sub']))
+    row = db.get(RefreshToken, digest(claims['jti']))
+    if (not user or user.status != 'active' or user.token_version != claims['ver']
+            or not row or row.user_id != user.id or row.revoked_at is not None or row.expires_at <= clock(request)):
+        raise ApiError(401,40101,'登录会话已失效，请重新发起')
 
 
 @router.post("/oauth/exchange")
-def exchange_ticket(body: OAuthTicketInput, request: Request):
+def exchange_ticket(body: OAuthTicketInput, request: Request, db=Depends(get_db)):
     if request.app.state.settings.auth_password_only:
         raise ApiError(403, 40301, "内测期间仅支持账号密码登录")
     key = "oauth-ticket:" + digest(body.ticket)
@@ -396,9 +485,13 @@ def exchange_ticket(body: OAuthTicketInput, request: Request):
     if not raw:
         raise ApiError(400, 40001, "登录票据无效或已过期")
     try:
-        return ok(json.loads(raw))
+        result = json.loads(raw)
     except ValueError:
         raise ApiError(400, 40001, "登录票据无效") from None
+    if not isinstance(result, dict):
+        raise ApiError(400,40001,'登录票据无效')
+    _validate_login_completion(request, db, result)
+    return ok(result)
 
 
 # ---------------------------------------------------------------- 手机号
