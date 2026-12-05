@@ -1,5 +1,7 @@
 import asyncio
 import json
+import socket
+
 import httpx
 import pytest
 from app.errors import ApiError
@@ -17,12 +19,14 @@ def test_multimodal_model_catalog_metadata_and_unknowns(monkeypatch):
     def handle(request):
         assert request.url.path == '/v1/models'
         return httpx.Response(200, json={'data': [
-            {'id': 'vision-model', 'context_length': 32000, 'capabilities': {'vision': True}},
+            {'id': 'vision-model', 'context_length': 32000,
+             'capabilities': {'vision': True, 'tools': True}},
             {'id': 'unknown-model'}, {'id': 123}, {'id': 'vision-model'}]})
     mock_async(monkeypatch, handle)
     result = asyncio.run(ai.fetch_models('https://provider.example/v1', 'mock-key'))
     assert result == ['vision-model', 'unknown-model']
     assert result.details[0]['context_length'] == 32000 and result.details[0]['supports_images']
+    assert result.details[0]['supports_tools'] is True
     assert result.details[1]['context_length'] is None and result.details[1]['supports_images'] is None
 
 
@@ -57,11 +61,28 @@ def test_search_protocol_filters_unsafe_sources_and_uses_server_key(monkeypatch)
     assert len(result['results']) == 1 and result['results'][0]['snippet'] == 'time'
 
 
-def test_production_ai_egress_allowlist():
+def test_production_ai_egress_allows_public_providers_but_blocks_private(monkeypatch):
     settings = Settings(_env_file=None, environment='production')
+
+    def public_dns(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', port))]
+
+    monkeypatch.setattr(socket, 'getaddrinfo', public_dns)
     for url in ('http://api.deepseek.com/v1', 'https://127.0.0.1/v1',
-                'https://attacker.example/v1', 'https://user:pass@api.deepseek.com/v1'):
+                'https://localhost/v1', 'https://user:pass@api.deepseek.com/v1',
+                'https://api.deepseek.com:8443/v1'):
         with pytest.raises(ApiError): validate_ai_base(settings, url)
     assert validate_ai_base(settings, 'https://api.deepseek.com/v1')
-    settings.ai_custom_hosts = 'gateway.example.com'
+    assert validate_ai_base(settings, 'https://www.678api.com/v1')
     assert validate_ai_base(settings, 'https://gateway.example.com/v1')
+
+
+def test_production_ai_egress_blocks_domains_resolving_to_private(monkeypatch):
+    settings = Settings(_env_file=None, environment='production')
+
+    def private_dns(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('127.0.0.1', port))]
+
+    monkeypatch.setattr(socket, 'getaddrinfo', private_dns)
+    with pytest.raises(ApiError, match='本机或内网'):
+        validate_ai_base(settings, 'https://gateway.example.com/v1')

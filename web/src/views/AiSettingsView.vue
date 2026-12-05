@@ -33,7 +33,7 @@ const PROVIDERS = [
   { id: 'stepfun', label: '阶跃星辰', base: 'https://api.stepfun.com/v1', model: 'step-5-preview', tools: true, images: true },
   { id: 'hunyuan', label: '腾讯混元', base: 'https://api.hunyuan.cloud.tencent.com/v1', model: 'hunyuan-turbos-latest', tools: true, images: false, note: '用 TokenHub API Key，不是 CAM SecretId/SK' },
   { id: 'yi', label: '零一万物 Yi', base: 'https://api.lingyiwanwu.com/v1', model: 'yi-lightning', tools: true, images: false, note: '官方文档页未直接拉取到，模型名如遇 404 请先核对' },
-  { id: 'custom', label: '自定义', base: '', model: '', tools: false, images: false, note: '请填写 OpenAI 兼容的服务地址与模型，如 OneAPI、Ollama、vLLM' },
+  { id: 'custom', label: '自定义', base: '', model: '', tools: true, images: true, note: '默认放开工具与图片能力；请填写 OpenAI 兼容的服务地址与模型，如 OneAPI、Ollama、vLLM' },
 ]
 
 const provider = ref('deepseek')
@@ -60,13 +60,17 @@ const fetchFailed = ref(false)
 // 高级设置（服务地址与模型）默认收起：已按服务商自动配置好，不用改；
 // 自定义服务商没有默认值，选中时自动展开。
 const showAdvanced = ref(false)
-// 能力默认自动探测（服务商缺省值 + 模型目录明细），探测失败时才允许手动改。
+// 能力默认按模型目录明细探测，目录没有声明时才回退到服务商缺省值。
 const detectedImages = computed(() => {
   const detail = models.value.find((m) => m.id === model.value)
   if (detail && detail.supports_images != null) return detail.supports_images
   return !!currentProvider.value?.images
 })
-const detectedTools = computed(() => !!currentProvider.value?.tools)
+const detectedTools = computed(() => {
+  const detail = models.value.find((m) => m.id === model.value)
+  if (detail && detail.supports_tools != null) return detail.supports_tools
+  return !!currentProvider.value?.tools
+})
 const showCapabilityOverride = computed(() => fetchFailed.value || provider.value === 'custom')
 const modelEditable = computed(() => fetchFailed.value || models.value.length === 0)
 const keyReady = computed(() => !!apiKey.value.trim() || canReuseKey.value)
@@ -351,7 +355,7 @@ onMounted(load)
                 :disabled="saving || deleting"
                 @click="selectModel(m)"
               >
-                {{ m.id }}{{ m.id === currentProvider?.model ? ' · 推荐' : '' }} · {{ m.supports_images == null ? '图片能力未知' : m.supports_images ? '支持图片' : '不支持图片' }} · 上下文{{ m.context_length || '未知' }}
+                {{ m.id }}{{ m.id === currentProvider?.model ? ' · 推荐' : '' }} · {{ m.supports_images == null ? '图片能力未知' : m.supports_images ? '支持图片' : '不支持图片' }} · {{ m.supports_tools == null ? '工具能力未知' : m.supports_tools ? '支持工具' : '不支持工具' }} · 上下文{{ m.context_length || '未知' }}
               </button>
               <p v-if="!filteredModels.length" class="field-hint">没有匹配的模型，可直接在上方输入完整模型 ID。</p>
             </div>

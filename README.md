@@ -116,7 +116,7 @@ npm run dev
 | `IMAGE_STORAGE` / `QINIU_*` | `local` 或 `qiniu`（七牛 Kodo） |
 | `VOLC_*`（旧配置） | 已停用，不参与AI调用；每个用户必须配置本人Key |
 | `AI_KEY_ENC_SECRET` | VIP 自填 Key 的 AES-256-GCM 主密钥；留空回退 JWT_SECRET 派生 |
-| `AI_DAILY_LIMIT` / `AI_CUSTOM_HOSTS` | 每日请求预算与生产自定义AI网关精确域名白名单 |
+| `AI_DAILY_LIMIT` | 每日请求预算；生产支持任意公网 HTTPS AI 服务商，自动拒绝本机/内网地址 |
 | `AI_VISION_ENABLED` | 图片站点开关；固定拒绝通用工具和搜索调用 |
 
 ## 数据库与迁移
