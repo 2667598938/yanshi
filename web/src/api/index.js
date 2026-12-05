@@ -18,6 +18,9 @@ export const publicApi = {
 export const authApi = {
   sessions: (page = 1) => http.get('/auth/sessions', { query: { page } }),
   revokeSession: (id, password) => http.post(`/auth/sessions/${id}/revoke`, { password }),
+  emailVerification: () => http.get('/auth/email-verification'),
+  sendEmailVerification: (password) => http.post('/auth/email-verification/send-code', { password }),
+  verifyEmail: (code) => http.post('/auth/email-verification/confirm', { code }),
   bindings: () => http.get('/auth/bindings'),
   bindGitHub: (password) => http.post('/auth/bindings/github/authorize', { password }),
   bindMicrosoft: (password) => http.post('/auth/bindings/microsoft/authorize', { password }),

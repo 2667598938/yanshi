@@ -151,3 +151,12 @@ class UserAuth(Base):
     nickname = Column(String(40), default="", server_default="")
     avatar_url = Column(String(500), default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False)
+
+
+class UserVerifiedEmail(Base):
+    """Explicit proof of the account's current email; no historical backfill."""
+    __tablename__='user_verified_emails'
+    user_id=Column(ForeignKey('users.id'),primary_key=True)
+    email=Column(String(254),nullable=False)
+    verified_at=Column(DateTime,nullable=False)
+    token_version=Column(Integer,nullable=False)

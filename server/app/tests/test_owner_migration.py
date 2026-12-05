@@ -42,7 +42,7 @@ def test_owner_additive_migration_restore_and_rollback_guard(tmp_path,monkeypatc
     baseline=fingerprints(path)
     command.upgrade(config,'head');command.check(config)
     upgraded=fingerprints(path)
-    assert set(upgraded)-set(baseline)=={'admin_principals','admin_sessions','admin_security_events'}
+    assert set(upgraded)-set(baseline)=={'admin_principals','admin_sessions','admin_security_events','user_verified_emails'}
     assert all(upgraded[name]==value for name,value in baseline.items() if name!='alembic_version')
     # Empty-table downgrade/re-upgrade is isolated DDL testing, not a production rollback.
     command.downgrade(config,'a6c8e0f2b4d6')

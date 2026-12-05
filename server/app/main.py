@@ -13,6 +13,7 @@ from .errors import install_errors, ok
 from .services.persistent_transient import PersistentTransientStore
 from .routers import (
     account_sessions,
+    email_verification,
     owner_auth,
     owner_operations,
     auth,
@@ -165,6 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(owner_auth.router)
     app.include_router(owner_operations.router)
     app.include_router(phone.router)
+    app.include_router(email_verification.router)
     app.include_router(group.router)
     app.include_router(time_nodes.router)
     app.include_router(sync.router)

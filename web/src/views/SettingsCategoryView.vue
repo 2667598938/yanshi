@@ -25,6 +25,7 @@ import { authApi, publicApi, attachmentApi, messageApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import BlobImage from '../components/BlobImage.vue'
 import ProfileCard from '../components/ProfileCard.vue'
+import EmailVerification from '../components/EmailVerification.vue'
 import LoginBindings from '../components/LoginBindings.vue'
 import LoginSessions from '../components/LoginSessions.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
@@ -491,6 +492,7 @@ onMounted(() => {
             <ChevronRight :size="17" class="row-arrow" />
           </button>
 </div></section>
+      <EmailVerification v-if="category === 'account' && !auth.isAdmin" />
       <LoginBindings v-if="category === 'account'" />
       <LoginSessions v-if="category === 'account' && !auth.isAdmin" />
       <section v-if="category === 'account'" class="group"><div class="card menu">

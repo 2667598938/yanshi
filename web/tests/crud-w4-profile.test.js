@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+vi.mock('../src/components/EmailVerification.vue', () => ({ default: { template: '<div />' } }))
 // W4 编辑资料核对：/me/account → SettingsCategoryView 的 profile 弹层。
 // 结论：无需改动——昵称/签名是文本输入（任务明确定不用动），
 // 虚拟形象 8 选已是胶囊形态，保存/取消按钮已有保存中禁用态。

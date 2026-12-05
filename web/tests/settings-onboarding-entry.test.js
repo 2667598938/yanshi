@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+vi.mock('../src/components/EmailVerification.vue', () => ({ default: { template: '<div />' } }))
 // P1 新手引导入口：没学完保留在“我的/设置 → 账号与会员”里，学完后彻底消失。
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'

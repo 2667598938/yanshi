@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+vi.mock('../src/components/EmailVerification.vue', () => ({ default: { template: '<div />' } }))
 import { mount, flushPromises } from '@vue/test-utils'
 import { getActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
