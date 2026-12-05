@@ -3,13 +3,17 @@ import { ref, onBeforeUnmount } from 'vue'
 import { ownerRequest } from '../../api/owner'
 import OwnerWorkQueue from '../../components/OwnerWorkQueue.vue'
 import OwnerReauthentication from '../../components/OwnerReauthentication.vue'
+import OwnerCredentials from '../../components/OwnerCredentials.vue'
 
 const username = ref(''), password = ref(''), code = ref('')
 const step = ref('password'), principal = ref(null), sessions = ref(null)
+const ownerDrafts = ref({})
+let draftsOwnerId = null
 const busy = ref(false), error = ref(''), receipt = ref('')
 let token = '', generation = 0
 const controller = new AbortController()
-function clear() {
+function clear(preserveDrafts = true) {
+  if (!preserveDrafts) { ownerDrafts.value = {}; draftsOwnerId = null }
   generation += 1; token = ''; principal.value = null; sessions.value = null
   password.value = ''; code.value = ''; step.value = 'password'; busy.value = false
 }
@@ -29,6 +33,9 @@ async function submit() {
     if (current === 'password') {
       step.value = 'mfa'
     } else {
+      if (typeof result.principal?.id !== 'string' || !result.principal.id) throw new Error('Owner 身份信息不完整，请重新登录')
+      if (draftsOwnerId !== result.principal.id) ownerDrafts.value = {}
+      draftsOwnerId = result.principal.id
       token = result.access_token; principal.value = result.principal; step.value = 'sessions'
       receipt.value = result.receipt_id
       await load(check)
@@ -61,7 +68,8 @@ async function revoke(item) {
   } catch (e) { if (check === generation) { if (e.status === 401) clear(); error.value = e.message } }
   finally { busy.value = false }
 }
-onBeforeUnmount(() => { clear(); controller.abort() })
+function securityEnded(result) { clear(); receipt.value = result.message + '，回执：' + result.receipt_id }
+onBeforeUnmount(() => { clear(false); controller.abort() })
 </script>
 
 <template>
@@ -87,7 +95,8 @@ onBeforeUnmount(() => { clear(); controller.abort() })
     </form>
     <template v-else>
       <OwnerReauthentication :token="token" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
-      <OwnerWorkQueue :token="token" />
+      <OwnerWorkQueue :token="token" :drafts="ownerDrafts" />
+      <OwnerCredentials :token="token" @sessions-ended="securityEnded" @session-invalid="clear(); error = 'Owner 会话已失效，请重新登录'" />
       <h2>{{ principal.username }} 的登录会话</h2>
       <button class="btn btn-outline" type="button" :disabled="busy" @click="refresh()">刷新会话</button>
       <p v-if="!sessions">会话列表尚未读取成功，请重试。</p>

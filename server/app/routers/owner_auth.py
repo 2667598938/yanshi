@@ -2,7 +2,7 @@
 import json
 import secrets
 from fastapi import APIRouter, Depends, Request, Response, Query
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, StrictBool
 from sqlalchemy import select
 from cryptography.exceptions import InvalidTag
 
@@ -188,3 +188,82 @@ def reauthenticate(body: ReauthenticationInput,request: Request,response: Respon
     response.headers['Cache-Control']='no-store'
     return ok({'receipt_id':receipt,'session_id':session_id,'mfa_at':iso(now),
                'expires_at':iso(current.expires_at)})
+
+
+class OwnerPasswordChangeInput(BaseModel):
+    current_password: SecretStr = Field(min_length=1,max_length=72)
+    new_password: SecretStr = Field(min_length=1,max_length=72)
+
+
+class RevokeAllInput(BaseModel):
+    password: SecretStr = Field(min_length=1,max_length=72)
+    confirm_all: StrictBool
+
+
+def sensitive_owner(request,db,owner,purpose):
+    enabled(request)
+    principal,current=owner
+    principal_id,session_id,version,token_digest=principal.id,current.id,current.credential_version,current.token_digest
+    db.rollback()
+    store=request.app.state.transient
+    store.limit('owner-'+purpose+'-ip:'+request.client.host,20,300)
+    store.limit('owner-'+purpose+'-principal:'+principal_id,5,300)
+    begin_development_transaction(db)
+    principal=db.scalar(select(AdminPrincipal).where(AdminPrincipal.id==principal_id).with_for_update())
+    current=db.get(AdminSession,session_id,populate_existing=True)
+    now=utcnow()
+    if (not principal or principal.status!='active' or principal.credential_version!=version
+            or not current or current.principal_id!=principal_id or current.revoked_at
+            or current.expires_at<=now or current.credential_version!=version
+            or current.token_digest!=token_digest):
+        raise ApiError(401,40101,'Owner 会话已失效，请重新登录')
+    if (now-current.mfa_at).total_seconds()>300:
+        raise ApiError(403,40301,'请先在当前页面重新验证 Owner 身份')
+    return principal,current,now
+
+
+def revoke_principal_sessions(db,principal,now):
+    from sqlalchemy import update
+    principal.credential_version+=1
+    return db.execute(update(AdminSession).where(AdminSession.principal_id==principal.id,
+        AdminSession.revoked_at.is_(None)).values(revoked_at=now)).rowcount
+
+
+def password_proof(db,principal,current,password,action):
+    if not verify_password(password,principal.password_hash):
+        receipt=security.event(db,principal.id,action+'.failed',current.id)
+        db.commit()
+        raise ApiError(403,40312,'当前 Owner 密码验证失败',data={'receipt_id':receipt})
+
+
+@router.post('/password')
+def change_owner_password(body: OwnerPasswordChangeInput,request: Request,response: Response,
+                          owner=Depends(security.require_owner),db=Depends(get_db)):
+    new_password=body.new_password.get_secret_value()
+    if not 12<=len(new_password.encode())<=72:
+        raise ApiError(400,40001,'Owner 新密码须为 12–72 字节')
+    principal,current,now=sensitive_owner(request,db,owner,'password-change')
+    password_proof(db,principal,current,body.current_password.get_secret_value(),'owner.password_change')
+    if secrets.compare_digest(new_password.encode(),body.current_password.get_secret_value().encode()):
+        raise ApiError(400,40001,'新密码不能与当前密码相同')
+    from ..services.security import hash_password
+    principal.password_hash=hash_password(new_password)
+    count=revoke_principal_sessions(db,principal,now)
+    receipt=security.event(db,principal.id,'owner.password_changed',current.id)
+    db.commit()
+    response.headers['Cache-Control']='no-store'
+    return ok({'receipt_id':receipt,'revoked_sessions':count,'reauthentication_required':True})
+
+
+@router.post('/sessions/revoke-all')
+def revoke_all_owner_sessions(body: RevokeAllInput,request: Request,response: Response,
+                              owner=Depends(security.require_owner),db=Depends(get_db)):
+    if body.confirm_all is not True:
+        raise ApiError(400,40001,'请明确确认退出全部 Owner 会话（包含当前会话）')
+    principal,current,now=sensitive_owner(request,db,owner,'revoke-all')
+    password_proof(db,principal,current,body.password.get_secret_value(),'owner.revoke_all')
+    count=revoke_principal_sessions(db,principal,now)
+    receipt=security.event(db,principal.id,'owner.sessions_revoked',current.id)
+    db.commit()
+    response.headers['Cache-Control']='no-store'
+    return ok({'receipt_id':receipt,'revoked_sessions':count,'reauthentication_required':True})

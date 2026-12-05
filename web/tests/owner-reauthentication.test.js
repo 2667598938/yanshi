@@ -55,7 +55,7 @@ it('父页重新验证不卸载待办、不丢处理说明，也不自动重放�
   let attempts = 0, pending = true
   ownerRequest.mockImplementation(async path => {
     if (path === '/login') return { mfa_required: true }
-    if (path === '/mfa') return { access_token: 'owner-private', principal: { username: 'operator' }, receipt_id: 'login-r' }
+    if (path === '/mfa') return { access_token: 'owner-private', principal: { id: 'o1', username: 'operator' }, receipt_id: 'login-r' }
     if (path.startsWith('/sessions')) return { page: 1, items: [] }
     if (path === '/reauthenticate') return { receipt_id: 'reauth-r' }
     throw new Error('Unexpected path')

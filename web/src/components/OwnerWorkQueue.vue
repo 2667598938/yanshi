@@ -1,10 +1,10 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, toRef, onMounted, onBeforeUnmount } from 'vue'
 import { ownerOperations } from '../api/owner'
-const props = defineProps({ token: { type: String, required: true } })
+const props = defineProps({ token: { type: String, required: true }, drafts: { type: Object, default: () => ({}) } })
 const queue = ref(null), requests = ref(null), resources = ref(null), receipts = ref(null)
 const errors = ref([]), busy = ref(false), loading = ref(false), message = ref('')
-const drafts = ref({})
+const drafts = toRef(props, 'drafts')
 const controller = new AbortController()
 let alive = true
 const paths = ['/work-queue', '/requests', '/resources', '/receipts']

@@ -4,8 +4,9 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import View from '../src/views/auth/OwnerSecurityView.vue'
 import { ownerRequest } from '../src/api/owner'
 import { authorizeRoute } from '../src/router/access'
+vi.mock('../src/components/OwnerCredentials.vue', () => ({ default: { props: ['token'], template: '<div />' } }))
 vi.mock('../src/components/OwnerReauthentication.vue', () => ({ default: { props: ['token'], template: '<div />' } }))
-vi.mock('../src/components/OwnerWorkQueue.vue', () => ({ default: { props: ['token'], template: '<div />' } }))
+vi.mock('../src/components/OwnerWorkQueue.vue', () => ({ default: { props: ['token', 'drafts'], template: '<div />' } }))
 vi.mock('../src/api/owner', () => ({ ownerRequest: vi.fn() }))
 let wrapper
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear() })
@@ -51,7 +52,7 @@ it('MFA 失败后清空凭据并要求重新验证密码', async () => {
   expect(wrapper.find('#owner-code').exists()).toBe(false)
 })
 it('列表网络失败保留身份并提供重试，不能显示为零会话', async () => {
-  ownerRequest.mockResolvedValueOnce({ mfa_required: true }).mockResolvedValueOnce({ access_token: 'o', principal: { username: 'operator' } }).mockRejectedValueOnce(new Error('网络失败'))
+  ownerRequest.mockResolvedValueOnce({ mfa_required: true }).mockResolvedValueOnce({ access_token: 'o', principal: { id: 'o1', username: 'operator' } }).mockRejectedValueOnce(new Error('网络失败'))
   wrapper = mount(View); await password(); await otp()
   expect(wrapper.text()).toContain('会话列表尚未读取成功')
   ownerRequest.mockResolvedValueOnce(list); await click('刷新会话')
