@@ -108,8 +108,11 @@ class Settings(BaseSettings):
     ai_server_vision: bool = False
     ai_server_tools: bool = False
     brave_search_api_key: str = ""
-    # 用户自填 AI Key 的加密主密钥（AES-256-GCM）；留空时退回 JWT secret 派生
-    ai_key_enc_secret: str = ""
+    # 凭据加密密钥独立于 JWT；历史版本仅用于解密，环境变量接受 JSON 对象。
+    ai_key_enc_secret: str = Field(default="", repr=False, exclude=True)
+    ai_key_enc_version: str = "1"
+    ai_key_enc_previous: dict[str, str] = Field(default_factory=dict, repr=False, exclude=True)
+    ai_owner_totp_secret: str = Field(default="", repr=False, exclude=True)
 
     @property
     def enabled_features(self):

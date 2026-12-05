@@ -1,5 +1,7 @@
 """服务端 AI 供应商注册表及旧版设置的能力默认值。"""
 
+from ..errors import ApiError
+
 DEFAULT_PROVIDER_ID = "deepseek"
 
 PROVIDERS = {
@@ -119,6 +121,7 @@ PROVIDERS = {
         "note": "大陆账号默认地址；国际账号用 api.minimax.io/v1，可展开修改",
         "label": "MiniMax",
         "base_url": "https://api.minimaxi.com/v1",
+        "platform_alternatives": ("https://api.minimax.io/v1",),
         "default_model": "MiniMax-M3.1-Flash",
         "protocol": "openai",
         "supports_tools": True,
@@ -170,6 +173,18 @@ PROVIDERS = {
         "supports_images": True,
     },
 }
+
+
+def platform_endpoint(provider_id: str, endpoint: str = "") -> str:
+    """Select an exact reviewed HTTPS API base for a platform credential."""
+    provider = PROVIDERS.get(provider_id)
+    if not provider or not provider["base_url"]:
+        raise ApiError(400, 40001, "平台连接仅支持已登记的服务商")
+    default = provider["base_url"]
+    candidate = endpoint.strip().rstrip("/") or default
+    if candidate not in (default, *provider.get("platform_alternatives", ())):
+        raise ApiError(400, 40001, "平台连接地址未登记")
+    return candidate
 
 
 def public_catalog() -> dict:

@@ -1,5 +1,5 @@
 """AI 会话与消息（v0.3-e）：Key 只在服务端，前端不接触。"""
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text
 from ..database import Base
 from ..time import utcnow
 
@@ -70,3 +70,25 @@ class AIModelCache(Base):
     models_json = Column(Text, nullable=False, default='[]')
     details_json = Column(Text, nullable=False, default='[]', server_default='[]')
     fetched_at = Column(DateTime, nullable=False, default=now)
+
+
+class AIPlatformConnection(Base):
+    __tablename__ = 'ai_platform_connections'
+    __table_args__ = (
+        CheckConstraint('revision >= 1', name='ck_ai_platform_connections_revision'),
+        CheckConstraint('credential_version >= 1', name='ck_ai_platform_connections_credential_version'),
+    )
+
+    connection_id = Column(String(36), primary_key=True)
+    provider_id = Column(String(32), nullable=False)
+    endpoint = Column(String(512), nullable=False)
+    display_name = Column(String(80), nullable=False)
+    enabled = Column(Boolean, nullable=False, default=False, server_default='0')
+    revision = Column(Integer, nullable=False, default=1, server_default='1')
+    credential_version = Column(Integer, nullable=False, default=1, server_default='1')
+    key_cipher = Column(Text, nullable=False)
+    key_mask = Column(String(40), nullable=False)
+    key_fingerprint = Column(String(24), nullable=False)
+    health_status = Column(String(24), nullable=False, default='untested', server_default='untested')
+    created_at = Column(DateTime, nullable=False, default=now)
+    updated_at = Column(DateTime, nullable=False, default=now)

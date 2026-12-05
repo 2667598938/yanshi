@@ -15,6 +15,7 @@ from .routers import (
     auth,
     room_media,
     admin,
+    ai_admin,
     public,
     sync,
     room,
@@ -161,6 +162,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(posts.router)
     app.include_router(inspirations.router)
     app.include_router(admin.router)
+    app.include_router(ai_admin.router)
     return app
 
 
