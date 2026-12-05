@@ -308,7 +308,7 @@ async def models(
         )
         if body.provider != key_row.provider or requested_base != key_row.base_url:
             raise ApiError(400, 40001, "切换服务商或地址时请重新填写API Key")
-        api_key = crypto.decrypt_legacy_user_key(
+        api_key = ai_gateway.unlock_byok_credential(
             request.app.state.settings, request.app.state.secret, key_row.key_cipher, user_id=user.id
         )
     if not api_key:
@@ -412,14 +412,15 @@ async def models(
 def prepare_chat(body, request, user, db, *, extract_mistake=False, streaming=False):
     request.app.state.transient.limit(f"ai-chat:{user.id}", 20, 60)
     settings = request.app.state.settings
+    app_secret = request.app.state.secret
     platform_selection = body.source == "platform" or body.platform_model is not None
     if platform_selection:
-        plan = ai_gateway.resolve_chat(db, settings, user, body, streaming=streaming)
+        plan = ai_gateway.resolve_chat(db, settings, user, body, app_secret=app_secret, streaming=streaming)
     else:
         require_ai(db, user, settings)
     convo = get_owned_conversation(db, body.conversation_id, user) if body.conversation_id else None
     if not platform_selection:
-        plan = ai_gateway.resolve_chat(db, settings, user, body, streaming=streaming)
+        plan = ai_gateway.resolve_chat(db, settings, user, body, app_secret=app_secret, streaming=streaming)
     vision = plan.supports_images
     current = user_content(db, settings, user.id, body.content, body.image_keys)
     history, lease = [], None

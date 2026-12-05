@@ -53,7 +53,7 @@ def _check_platform(db, settings, user, body, selection, streaming):
     raise ApiError(409, 40920, "平台模型计量与结算尚未启用")
 
 
-def resolve_chat(db, settings, user, body, *, streaming=False):
+def resolve_chat(db, settings, user, body, *, app_secret, streaming=False):
     source = body.source
     selected = body.platform_model
     if source == "platform" and selected is not None:
@@ -63,6 +63,7 @@ def resolve_chat(db, settings, user, body, *, streaming=False):
     row = db.get(UserAIKey, user.id)
     if row is None:
         raise ApiError(400, 40011, "请先配置本人AI服务商密钥")
+    _require_byok_master(settings, app_secret)
     endpoint = validate_ai_base(settings, row.base_url)
     _check_features(settings, body, row.provider,
                     supports_images=row.supports_images, supports_tools=row.supports_tools)
@@ -72,10 +73,20 @@ def resolve_chat(db, settings, user, body, *, streaming=False):
                     owner_id=user.id, source="user_byok", ciphertext=row.key_cipher)
 
 
+def _require_byok_master(settings, app_secret):
+    if settings.environment == "production":
+        ai_key.require_credential_keyring(settings, app_secret, scope="user")
+
+
+def unlock_byok_credential(settings, app_secret, ciphertext, *, user_id):
+    _require_byok_master(settings, app_secret)
+    return ai_key.decrypt_legacy_user_key(settings, app_secret, ciphertext, user_id=user_id)
+
+
 def _credential(plan, settings, app_secret):
     if plan.source != "user_byok":
         raise ApiError(409, 40901, "模型来源无法执行")
-    return ai_key.decrypt_legacy_user_key(settings, app_secret, plan.ciphertext, user_id=plan.owner_id)
+    return unlock_byok_credential(settings, app_secret, plan.ciphertext, user_id=plan.owner_id)
 
 
 async def complete_chat(plan, body, messages, db, settings, app_secret):

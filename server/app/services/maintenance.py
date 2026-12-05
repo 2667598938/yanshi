@@ -73,7 +73,7 @@ def refresh_model_catalogs(session_factory, settings, secret):
     import json
     from sqlalchemy.exc import IntegrityError
     from ..models import AIModelCache, UserAIKey, Config
-    from . import ai, ai_gateway, ai_key
+    from . import ai, ai_gateway
     from .features import has_feature
     now = utcnow()
     with session_factory() as db:
@@ -94,7 +94,7 @@ def refresh_model_catalogs(session_factory, settings, secret):
             user, key = db.get(User, user_id), db.get(UserAIKey, user_id)
             if not user or user.status != 'active' or not key or not has_feature(db, user, 'ai'): continue
             try:
-                plaintext = ai_key.decrypt_legacy_user_key(settings, secret, key.key_cipher, user_id=user_id)
+                plaintext = ai_gateway.unlock_byok_credential(settings, secret, key.key_cipher, user_id=user_id)
                 base = key.base_url or ai.resolve_base_url(key.provider)
                 from .outbound import validate_ai_base
                 validate_ai_base(settings, base)

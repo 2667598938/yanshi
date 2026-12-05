@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from app.config import Settings
-from app.models import UserAIKey
+from app.models import AIUsageDaily, UserAIKey
 from app.services import ai_key
 from app.services.outbound import model_egress, model_http_client
 from app.tests.conftest import login
@@ -73,16 +73,34 @@ def test_production_new_byok_uses_independent_master_with_legacy_decode(client, 
     headers = h(login(client, **ADMIN)["access_token"])
     state = client.app.state
     settings = state.settings
-    settings.environment = "production"
     settings.ai_key_enc_secret = ""
     monkeypatch.setattr("app.routers.ai.validate_ai_base", lambda _settings, base: base)
+    monkeypatch.setattr("app.services.ai_gateway.validate_ai_base", lambda _settings, base: base)
     key = "synthetic-byok-provider-test-only"
     request = {"provider": "deepseek", "api_key": key}
+    historical = client.put("/api/v1/ai/key", headers=headers, json=request)
+    assert historical.status_code == 200, historical.text
+    settings.environment = "production"
+    assert client.get("/api/v1/ai/key", headers=headers).json()["data"]["configured"] is True
+    assert client.post("/api/v1/ai/chat", headers=headers, json={"content": "测试"}).status_code == 503
+    assert client.post("/api/v1/ai/models", headers=headers, json={"provider": "deepseek"}).status_code == 503
+    with state.session_factory() as db:
+        assert db.query(AIUsageDaily).count() == 0
+
     denied = client.put("/api/v1/ai/key", headers=headers, json=request)
     assert denied.status_code == 503, denied.text
     assert key not in denied.text
 
     settings.ai_key_enc_secret = "synthetic-ai-encryption-key-for-testing-only"
+
+    async def adapter(base_url, api_key, model, messages, max_tokens):
+        assert api_key == key
+        return {"content": "已读取历史密钥"}
+
+    monkeypatch.setattr("app.services.ai.call_openai", adapter)
+    compatible = client.post("/api/v1/ai/chat", headers=headers, json={"content": "测试"})
+    assert compatible.status_code == 200, compatible.text
+    assert compatible.json()["data"]["reply"] == "已读取历史密钥"
     saved = client.put("/api/v1/ai/key", headers=headers, json=request)
     assert saved.status_code == 200, saved.text
     assert key not in saved.text
