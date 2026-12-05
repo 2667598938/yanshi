@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/auth'
 import { authorizeRoute } from './access'
 
 export const routes = [
+  { path: '/owner/security', name: 'owner-security', component: () => import('../views/auth/OwnerSecurityView.vue'), meta: { title: 'Owner 账号安全', hideTabbar: true } },
   {path:'/group/admission',redirect:'/rooms'},
   {path:'/admin/group',redirect:'/admin'},
   { path: '/group', redirect: '/rooms' },

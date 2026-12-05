@@ -10,7 +10,7 @@ function routerFor(auth) {
   return router
 }
 const privateRoutes = routes.flatMap(route => route.children || [route])
-  .filter(route => !['/login', '/disclaimer'].includes(route.path) && !route.redirect)
+  .filter(route => !['/login', '/disclaimer', '/owner/security'].includes(route.path) && !route.redirect)
 it.each(privateRoutes.map(route => [route.path]))('未登录直接输入 %s 也必须回登录页', async path => {
   const router = routerFor({ isLoggedIn: false, isAdmin: false })
   const target = path.replace(':id', '1').replace(':category(learning|content|account|group|data)', 'learning')
@@ -18,7 +18,7 @@ it.each(privateRoutes.map(route => [route.path]))('未登录直接输入 %s 也�
   expect(router.currentRoute.value.path).toBe('/login')
   expect(router.currentRoute.value.query.redirect).toBe(target)
 })
-it.each(['/login', '/disclaimer'])('公共页面 %s 可在未登录时访问', async path => {
+it.each(['/login', '/disclaimer', '/owner/security'])('公共页面 %s 可在未登录时访问', async path => {
   const router = routerFor({ isLoggedIn: false })
   await router.push(path)
   expect(router.currentRoute.value.path).toBe(path)

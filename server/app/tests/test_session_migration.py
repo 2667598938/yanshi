@@ -71,7 +71,8 @@ def test_session_migration_restore_and_downgrade_preserve_legacy_facts_and_revoc
         command.downgrade(config,'68fa3d9f4664')
         rolled_back=fingerprints(path)
         assert 'user_sessions' not in rolled_back
-        assert all(rolled_back[name]==value for name,value in before_rollback.items() if name not in ('user_sessions','alembic_version'))
+        assert set(before_rollback)-set(rolled_back)=={'user_sessions','admin_principals','admin_sessions','admin_security_events'}
+        assert all(rolled_back[name]==before_rollback[name] for name in rolled_back if name!='alembic_version')
         command.upgrade(config,'head');command.check(config)
         assert first.get('/api/v1/auth/me',headers=h(a)).status_code==200
         assert second.get('/api/v1/auth/me',headers=h(b)).status_code==401

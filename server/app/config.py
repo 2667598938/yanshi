@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     access_seconds: int = Field(default=7200, ge=60, le=86400)  # 2 小时
     refresh_seconds: int = Field(default=1209600, ge=3600, le=2592000)  # 14 天
 
+    # Independent Owner entry; no automatic promotion of legacy user-role admins.
+    owner_auth_enabled: bool = False
+    owner_jwt_secret: str = ''
+    owner_mfa_secret: str = ''
+    owner_session_seconds: int = Field(default=1800, ge=300, le=7200)
+
     # 跨域
     public_origin: str = "http://localhost:27341"
     cors_origins: str = "http://localhost:27341,http://127.0.0.1:27341,http://localhost:5173,http://127.0.0.1:5173"

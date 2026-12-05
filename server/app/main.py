@@ -13,6 +13,7 @@ from .errors import install_errors, ok
 from .services.persistent_transient import PersistentTransientStore
 from .routers import (
     account_sessions,
+    owner_auth,
     auth,
     room_media,
     admin,
@@ -84,6 +85,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from .services.access_logs import install_access_filter
     install_access_filter()
     settings = settings or Settings()
+    if settings.owner_auth_enabled and (len(settings.owner_jwt_secret) < 48
+            or len(settings.owner_mfa_secret) < 48
+            or len({settings.owner_jwt_secret, settings.owner_mfa_secret, settings.jwt_secret}) != 3):
+        raise RuntimeError('Owner 入口需要不同的 OWNER_JWT_SECRET / OWNER_MFA_SECRET（至少 48 字符）')
+    secret = resolve_secret(settings)
+    if settings.owner_auth_enabled and secret in (settings.owner_jwt_secret, settings.owner_mfa_secret):
+        raise RuntimeError('Owner 密钥不能复用用户会话签名密钥')
     engine, sessions = make_database(settings.database_url)
     app = FastAPI(
         title="研时 API",
@@ -96,7 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = sessions
-    app.state.secret = resolve_secret(settings)
+    app.state.secret = secret
     app.state.transient = PersistentTransientStore(
         sessions, settings.ai_key_enc_secret or app.state.secret
     )
@@ -115,6 +123,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
+        if request.url.path.startswith('/api/v1/owner/auth'):
+            response.headers['Cache-Control'] = 'no-store'
+            response.headers['Referrer-Policy'] = 'no-referrer'
         if response.headers.get('Referrer-Policy') != 'no-referrer':
             response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Permissions-Policy"] = (
@@ -149,6 +160,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(room_media.router)
     app.include_router(oauth.router)
     app.include_router(account_sessions.router)
+    app.include_router(owner_auth.router)
     app.include_router(phone.router)
     app.include_router(group.router)
     app.include_router(time_nodes.router)
