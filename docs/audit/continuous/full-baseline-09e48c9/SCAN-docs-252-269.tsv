@@ -1,0 +1,19 @@
+path	blob_sha	status	lines_or_bytes	flags	structural_signals
+docs/specification-baseline/management/DEPENDENCY-GRAPH.json	789ec890d239846c84aa6258289279ddd5b79fac	content_read_static_rule_scan	73		json:schema_version,date,repository,baseline_spec_ref,foundation_evidence_ref,note,edges,rules | schema_version=C2.1 | date=2026-12-02 | edges[14] | rules[4]
+docs/specification-baseline/management/DEVELOPMENT-BACKLOG.json	9ea65d8b3f4ca64207e165f136a122d99dc26b2d	content_read_static_rule_scan	233		json:schema_version,date,repository,baseline_spec_ref,foundation_evidence_ref,note,tasks,implementation_progress,reason | schema_version=C2.1 | date=2026-12-02 | tasks[5]
+docs/specification-baseline/management/HANDOFF-REGISTER.json	6965eca7c4381d88aea3b91502dccc0425f46b65	content_read_static_rule_scan	48		json:schema_version,date,repository,baseline_spec_ref,foundation_evidence_ref,note,handoffs,required_fields | schema_version=C2.1 | date=2026-12-02 | handoffs[2] | required_fields[12]
+docs/specification-baseline/management/ISSUE-REGISTER.json	c187a45d2e3ee1f9ed935435908212790dfb5298	content_read_static_rule_scan	62		json:schema_version,date,repository,baseline_spec_ref,foundation_evidence_ref,note,issues,rule | schema_version=C2.1 | date=2026-12-02 | issues[10]
+docs/specification-baseline/management/MASTER-ROADMAP.md	9f52ea3faa52aff24a39c17d502bb4d4464aa1d4	content_read_static_rule_scan	8		# C2 双轨路线图
+docs/specification-baseline/management/NEXT-TASK.md	bf876ef67347a6240e61c07f67d2950bff49e239	content_read_static_rule_scan	17		# 豆包下一任务领取合同（C2） | ## 已批准第二轮审计补充
+docs/specification-baseline/management/PROJECT-STATUS.md	7ca38eaacca2554e3982044ae72157dd561dbff7	content_read_static_rule_scan	12		# 项目状态 C2 | ## 最新补充：R-HIST 第二轮
+docs/specification-baseline/management/READY-BACKLOG.json	8976979726543225987ee4eaee604638e46faf9f	content_read_static_rule_scan	87		json:schema_version,date,repository,baseline_spec_ref,foundation_evidence_ref,note,tasks,rule,claim_policy | schema_version=C2.1 | date=2026-12-02 | tasks[5]
+docs/specification-baseline/management/RESEARCH-BACKLOG.json	e65e0fb3721984e14952c06970ef180fee20bbcf	content_read_static_rule_scan	80		json:schema_version,date,repository,baseline_spec_ref,foundation_evidence_ref,note,tasks | schema_version=C2.1 | date=2026-12-02 | tasks[4]
+docs/specification-baseline/prototype/X01-evidence.png	2d51cb2639e8340acafcf0fc3931451ede321d0a	binary_header_checked	189806		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X02-evidence.png	a9169f7fb1f98a3b3391433a9949dc55919980c6	binary_header_checked	182974		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X03-evidence.png	05a7e96822ecaa08e256ce986af10d66ef48dc2a	binary_header_checked	168339		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X04-evidence.png	6586b53b4fc2e01342a6b8fa215b0cac3950a4fa	binary_header_checked	162960		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X05-evidence.png	ecb01f188fc8e8dce7938c575b6ede31e22ae407	binary_header_checked	160250		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X06-evidence.png	a0a5ee5d535697ca80930289ce688e1efbce1697	binary_header_checked	172485		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X07-evidence.png	8c96b608ae7e7fb6d0387399ae0f58cd5de365a8	binary_header_checked	175825		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X08-evidence.png	0cebd34f554231c17325bab773cd5bf18de95629	binary_header_checked	165630		inner/visual semantics not assessed
+docs/specification-baseline/prototype/X09-evidence.png	c821a39a49a467e8a70addd94f3ffbd77aecef4f	binary_header_checked	151008		inner/visual semantics not assessed
