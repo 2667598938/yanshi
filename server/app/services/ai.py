@@ -20,11 +20,13 @@ import asyncio
 import json
 import re
 import time
+from contextlib import aclosing
 
 import httpx
 
 from ..errors import ApiError
 from .ai_providers import PROVIDERS
+from .outbound import model_http_client
 
 ANTHROPIC_VERSION = "2023-06-01"
 
@@ -227,9 +229,7 @@ async def call_anthropic(
         payload["system"] = system
     url, headers = chat_endpoint("claude", base_url, api_key)
     try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(90, connect=15), trust_env=False
-        ) as client:
+        async with model_http_client(httpx.Timeout(90, connect=15)) as client:
             resp = await client.post(
                 url,
                 headers=headers,
@@ -271,9 +271,7 @@ async def stream_anthropic(
     stop_reason = None
     saw_content = False
     try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(90, connect=15), trust_env=False
-        ) as client:
+        async with model_http_client(httpx.Timeout(90, connect=15)) as client:
             async with client.stream(
                 "POST",
                 url,
@@ -337,11 +335,9 @@ async def stream_model(
     max_tokens: int = 1200,
 ):
     """按服务商协议分发流式对话（与 stream_openai 同形）。"""
-    if PROVIDERS.get(provider, {}).get("protocol") == "anthropic":
-        async for chunk in stream_anthropic(base_url, api_key, model, messages, max_tokens):
-            yield chunk
-    else:
-        async for chunk in stream_openai(base_url, api_key, model, messages, max_tokens):
+    adapter = stream_anthropic if PROVIDERS.get(provider, {}).get("protocol") == "anthropic" else stream_openai
+    async with aclosing(adapter(base_url, api_key, model, messages, max_tokens)) as stream:
+        async for chunk in stream:
             yield chunk
 
 
@@ -374,9 +370,7 @@ async def call_openai(
         "stream": False,
     }
     try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(90, connect=15), trust_env=False
-        ) as client:
+        async with model_http_client(httpx.Timeout(90, connect=15)) as client:
             resp = await client.post(url, headers=headers, json=payload)
     except httpx.HTTPError:
         raise ApiError(502, 50201, "AI 服务连接失败，请检查网络或服务商地址") from None
@@ -423,9 +417,7 @@ async def stream_openai_compat(
         if attempt == 0:
             body["stream_options"] = {"include_usage": True}
         try:
-            async with httpx.AsyncClient(
-                timeout=httpx.Timeout(90, connect=15), trust_env=False
-            ) as client:
+            async with model_http_client(httpx.Timeout(90, connect=15)) as client:
                 async with client.stream(
                     "POST", url, headers=headers, json=body
                 ) as resp:
@@ -487,12 +479,14 @@ async def stream_ark(settings, messages):
         "temperature": 0.3,
         "max_tokens": settings.ai_max_tokens,
     }
-    async for chunk in stream_openai_compat(
+    adapter = stream_openai_compat(
         settings.volc_base_url.rstrip("/") + "/chat/completions",
         settings.volc_api_key,
         payload,
-    ):
-        yield chunk
+    )
+    async with aclosing(adapter):
+        async for chunk in adapter:
+            yield chunk
 
 
 async def stream_openai(
@@ -505,10 +499,10 @@ async def stream_openai(
         "temperature": 0.3,
         "max_tokens": max_tokens,
     }
-    async for chunk in stream_openai_compat(
-        base_url + "/chat/completions", api_key, payload
-    ):
-        yield chunk
+    adapter = stream_openai_compat(base_url + "/chat/completions", api_key, payload)
+    async with aclosing(adapter):
+        async for chunk in adapter:
+            yield chunk
 
 
 CATALOG_MAX_PAGES = 20
@@ -732,9 +726,7 @@ async def fetch_models(
         async with asyncio.timeout(CATALOG_TIMEOUT_SECONDS):
             if client is not None:
                 return await _fetch_catalog(client, url, headers, is_anthropic, api_key)
-            async with httpx.AsyncClient(
-                timeout=httpx.Timeout(8, connect=5), trust_env=False,
-            ) as owned_client:
+            async with model_http_client(httpx.Timeout(8, connect=5)) as owned_client:
                 return await _fetch_catalog(owned_client, url, headers, is_anthropic, api_key)
     except _CatalogError as exc:
         return failed_catalog(exc.args[0])

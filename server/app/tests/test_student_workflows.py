@@ -40,7 +40,7 @@ def test_upstream_noncompletion_is_saved_as_interrupted_not_importable(client,fr
         data+='data: '+json.dumps({'choices':[{'delta':{},'finish_reason':reason}]})+'\n\n'
         return httpx.Response(200,text=data+'data: [DONE]\n\n')
     original=httpx.AsyncClient
-    monkeypatch.setattr(httpx,'AsyncClient',lambda **kw:original(transport=httpx.MockTransport(handler),**kw))
+    monkeypatch.setattr(httpx,'AsyncClient',lambda **kw:original(**dict(kw, transport=httpx.MockTransport(handler))))
     monkeypatch.setattr(ai,'stream_openai',REAL_STREAM)
     cid=client.post('/api/v1/ai/conversations',headers=friend,json={}).json()['data']['id']
     response=client.post('/api/v1/ai/chat/stream',headers=friend,json={'conversation_id':cid,'content':'生成计划'})

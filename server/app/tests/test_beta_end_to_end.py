@@ -96,7 +96,7 @@ def test_byok_models_stream_private_context_import_undo_and_history(
     monkeypatch.setattr(
         httpx,
         "AsyncClient",
-        lambda **kw: original_client(transport=httpx.MockTransport(provider), **kw),
+        lambda **kw: original_client(**dict(kw, transport=httpx.MockTransport(provider))),
     )
     catalog = client.post(
         "/api/v1/ai/models", headers=owner, json={"provider": "deepseek"}

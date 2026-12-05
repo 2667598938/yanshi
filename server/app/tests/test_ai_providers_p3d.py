@@ -20,7 +20,7 @@ def mock_async(monkeypatch, handler):
     monkeypatch.setattr(
         httpx,
         "AsyncClient",
-        lambda **kwargs: client(transport=httpx.MockTransport(handler), **kwargs),
+        lambda **kwargs: client(**dict(kwargs, transport=httpx.MockTransport(handler))),
     )
 
 

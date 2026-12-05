@@ -12,7 +12,7 @@ from app.config import Settings
 
 def mock_async(monkeypatch, handler):
     client = httpx.AsyncClient
-    monkeypatch.setattr(httpx, 'AsyncClient', lambda **kwargs: client(transport=httpx.MockTransport(handler), **kwargs))
+    monkeypatch.setattr(httpx, 'AsyncClient', lambda **kwargs: client(**dict(kwargs, transport=httpx.MockTransport(handler))))
 
 
 def test_multimodal_model_catalog_metadata_and_unknowns(monkeypatch):

@@ -2,6 +2,8 @@
 import asyncio
 import ipaddress
 import socket
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 import httpcore
@@ -10,6 +12,7 @@ import httpx
 from ..errors import ApiError
 
 _LOCAL_SUFFIXES = ('.localhost', '.local', '.internal')
+_MODEL_ORIGIN = ContextVar('ai_model_origin', default=None)
 _IPV6_TRANSITION_NETWORKS = (
     ipaddress.ip_network('64:ff9b::/96'),    # NAT64
     ipaddress.ip_network('64:ff9b:1::/48'),  # Local-use NAT64
@@ -31,13 +34,16 @@ def _public_ip(value):
     return str(address)
 
 
-async def _resolve_public(host, port):
+async def _resolve_target(host, port, allow_private=False):
     hostname = host.rstrip('.').lower()
-    if hostname == 'localhost' or hostname.endswith(_LOCAL_SUFFIXES):
+    if not allow_private and (hostname == 'localhost' or hostname.endswith(_LOCAL_SUFFIXES)):
         raise httpcore.ConnectError('AI 服务地址不是公网地址')
     try:
         infos = await asyncio.to_thread(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM)
-        addresses = [_public_ip(info[4][0]) for info in infos]
+        addresses = [
+            str(ipaddress.ip_address(info[4][0])) if allow_private else _public_ip(info[4][0])
+            for info in infos
+        ]
     except (OSError, ValueError):
         raise httpcore.ConnectError('AI 服务地址无法解析') from None
     if not addresses or any(address is None for address in addresses):
@@ -45,11 +51,14 @@ async def _resolve_public(host, port):
     return tuple(dict.fromkeys(addresses))
 
 
-class _PublicNetwork(httpcore.AnyIOBackend):
+class _PinnedNetwork(httpcore.AnyIOBackend):
+    def __init__(self, allow_private):
+        self.allow_private = allow_private
+
     async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
         try:
             async with asyncio.timeout(timeout):
-                addresses = await _resolve_public(host, port)
+                addresses = await _resolve_target(host, port, self.allow_private)
                 for address in addresses:
                     try:
                         return await super().connect_tcp(
@@ -62,21 +71,25 @@ class _PublicNetwork(httpcore.AnyIOBackend):
         raise httpcore.ConnectError('AI 服务连接失败')
 
 
-class _PlatformTransport(httpx.AsyncHTTPTransport):
-    def __init__(self, origin):
+class _OriginTransport(httpx.AsyncHTTPTransport):
+    def __init__(self, origin, *, allow_private=False):
         super().__init__(trust_env=False, limits=httpx.Limits(
             max_connections=1, max_keepalive_connections=1
         ))
         self.origin = origin
         # The locked HTTPX transport delegates socket creation to HTTP Core.
         # Keep the original URL for TLS/SNI and send only DNS-checked IPs to the network backend.
-        self._pool._network_backend = _PublicNetwork()
+        self._pool._network_backend = _PinnedNetwork(allow_private)
 
     async def handle_async_request(self, request):
         url = request.url
-        if (url.scheme, url.host, url.port or 443) != self.origin:
+        if _origin(url) != self.origin:
             raise httpx.ConnectError('AI 请求目标与已登记的连接不一致', request=request)
         return await super().handle_async_request(request)
+
+
+def _origin(url):
+    return url.scheme, url.host, url.port or (443 if url.scheme == 'https' else 80)
 
 
 def platform_catalog_client(base_url):
@@ -85,11 +98,38 @@ def platform_catalog_client(base_url):
     if endpoint.scheme != 'https' or not endpoint.host or endpoint.port not in (None, 443):
         raise ApiError(400, 40001, '平台连接仅支持已登记的 HTTPS 服务地址')
     return httpx.AsyncClient(
-        transport=_PlatformTransport(('https', endpoint.host, 443)),
+        transport=_OriginTransport(_origin(endpoint)),
         follow_redirects=False,
         trust_env=False,
         timeout=httpx.Timeout(8, connect=5),
     )
+
+
+@contextmanager
+def model_egress(settings, base_url):
+    """Bind provider calls in this execution context to the selected origin."""
+    endpoint = httpx.URL(base_url)
+    production = settings.environment == 'production'
+    if not endpoint.host or endpoint.scheme not in ('http', 'https') or (
+        production and (endpoint.scheme != 'https' or endpoint.port not in (None, 443))
+    ):
+        raise ApiError(400, 40001, 'AI 服务地址不允许出站访问')
+    token = _MODEL_ORIGIN.set((_origin(endpoint), not production and settings.ai_allow_private_hosts))
+    try:
+        yield
+    finally:
+        _MODEL_ORIGIN.reset(token)
+
+
+@asynccontextmanager
+async def model_http_client(timeout):
+    binding = _MODEL_ORIGIN.get()
+    options = {}
+    if binding is not None:
+        origin, allow_private = binding
+        options['transport'] = _OriginTransport(origin, allow_private=allow_private)
+    async with httpx.AsyncClient(timeout=timeout, trust_env=False, follow_redirects=False, **options) as client:
+        yield client
 
 
 def _address_is_private(hostname: str) -> bool:
@@ -112,7 +152,7 @@ def _address_is_private(hostname: str) -> bool:
                 return True
         if not addresses:
             raise ApiError(400, 40001, 'AI服务地址无法解析')
-    return any(not address.is_global for address in addresses)
+    return any(_public_ip(str(address)) is None for address in addresses)
 
 
 def validate_ai_base(settings, base):

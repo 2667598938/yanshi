@@ -21,6 +21,7 @@ from ..errors import ApiError
 from ..time import utcnow
 from .ai_tasks import CreateTasksArgs
 from .ai_usage import day_key
+from .outbound import model_http_client
 from .session_records import display_records
 
 CN = timezone(timedelta(hours=8))
@@ -376,7 +377,7 @@ async def execute_tool(name, arguments, db, settings, user_id, search_enabled):
 
 async def model_step(base, key, payload):
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10), trust_env=False) as client:
+        async with model_http_client(httpx.Timeout(60, connect=10)) as client:
             response = await client.post(base.rstrip('/') + '/chat/completions',
                 headers={'Authorization': 'Bearer ' + key}, json=payload)
         if response.status_code != 200:

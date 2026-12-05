@@ -13,9 +13,11 @@ import hashlib
 import asyncio
 import secrets
 import threading
+from contextlib import aclosing
 from datetime import timedelta
 from sqlalchemy.exc import IntegrityError
 
+from anyio import CancelScope
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select, update, or_
@@ -40,7 +42,7 @@ from ..schemas.ai import (
 )
 from ..serializers import iso
 from ..services import ai as ai_service
-from ..services import ai_agent
+from ..services import ai_gateway
 from ..services import ai_key as crypto
 from ..services.ai_providers import DEFAULT_PROVIDER_ID, public_catalog
 from ..services import billing
@@ -232,6 +234,9 @@ def save_key(
         if not row or row.provider != body.provider or row.base_url != base_url:
             raise ApiError(400, 40001, "首次配置或切换服务商/地址时请填写API Key")
     else:
+        settings = request.app.state.settings
+        if settings.environment == "production":
+            crypto.require_credential_keyring(settings, request.app.state.secret, scope="user")
         cipher_text = crypto.encrypt(enc_secret(request), body.api_key.strip(), str(user.id))
     if row is None:
         row = UserAIKey(user_id=user.id)
@@ -303,7 +308,9 @@ async def models(
         )
         if body.provider != key_row.provider or requested_base != key_row.base_url:
             raise ApiError(400, 40001, "切换服务商或地址时请重新填写API Key")
-        api_key = crypto.decrypt(enc_secret(request), key_row.key_cipher, str(user.id))
+        api_key = crypto.decrypt_legacy_user_key(
+            request.app.state.settings, request.app.state.secret, key_row.key_cipher, user_id=user.id
+        )
     if not api_key:
         raise ApiError(400, 40001, "请先填写 API Key")
     base_url = ai_service.resolve_base_url(
@@ -345,7 +352,7 @@ async def models(
                     "cached": True,
                 }
             )
-        items = await ai_service.fetch_models(base_url, api_key, body.provider)
+        items = await ai_gateway.discover_models(request.app.state.settings, body.provider, base_url, api_key)
         details = getattr(items, "details", [])
         error = getattr(items, "error", None)
         if items:
@@ -402,40 +409,21 @@ async def models(
         lock.release()
 
 
-def prepare_chat(body, request, user, db, *, extract_mistake=False):
+def prepare_chat(body, request, user, db, *, extract_mistake=False, streaming=False):
     request.app.state.transient.limit(f"ai-chat:{user.id}", 20, 60)
     settings = request.app.state.settings
-    require_ai(db, user, settings)
-    key_row = db.get(UserAIKey, user.id)
-    if not key_row:
-        raise ApiError(400, 40011, "请先配置本人AI服务商密钥")
-    validate_ai_base(settings, key_row.base_url)
-    vision = key_row.supports_images
-    if body.use_tools or body.use_search:
-        # P3-a：只开只读工具。服务端总开关、模型工具能力、搜索 Key 三道门，
-        # 任一道没过都明确拒绝，不静默降级为普通对话。
-        if not settings.ai_tools_enabled:
-            raise ApiError(400, 40001, "只读工具未启用，请稍后再试")
-        if not key_row.supports_tools:
-            if key_row.provider == "claude":
-                raise ApiError(
-                    400, 40001, "Claude 暂不支持工具调用，仅对话可用；请关闭工具后重试，或切换其他服务商"
-                )
-            raise ApiError(
-                400, 40001, "当前模型未启用工具能力，请在 AI 设置中确认模型支持工具，或仅发送文字"
-            )
-        if body.use_search and not settings.brave_search_api_key:
-            raise ApiError(
-                400, 40001, "联网搜索尚未配置，当前不可用；可仅使用只读学习工具"
-            )
-    if body.image_keys and (not settings.ai_vision_enabled or not vision):
-        raise ApiError(
-            400, 40001, "当前模型未启用图片能力，请切换支持图片的模型或仅发送文字"
-        )
+    platform_selection = body.source == "platform" or body.platform_model is not None
+    if platform_selection:
+        plan = ai_gateway.resolve_chat(db, settings, user, body, streaming=streaming)
+    else:
+        require_ai(db, user, settings)
+    convo = get_owned_conversation(db, body.conversation_id, user) if body.conversation_id else None
+    if not platform_selection:
+        plan = ai_gateway.resolve_chat(db, settings, user, body, streaming=streaming)
+    vision = plan.supports_images
     current = user_content(db, settings, user.id, body.content, body.image_keys)
-    convo, history, lease = None, [], None
-    if body.conversation_id:
-        convo = get_owned_conversation(db, body.conversation_id, user)
+    history, lease = [], None
+    if convo:
         rows = list(
             db.scalars(
                 select(AIMessage)
@@ -548,7 +536,7 @@ def prepare_chat(body, request, user, db, *, extract_mistake=False):
         db.rollback()
         release_conversation(db, convo, lease)
         raise
-    return settings, key_row, convo, messages, day, lease
+    return settings, plan, convo, messages, day, lease
 
 
 def release_conversation(db, convo, lease):
@@ -606,32 +594,11 @@ def answer_payload(result, body, convo):
 
 
 async def complete_chat(body, request, user, db, *, extract_mistake=False):
-    settings, key_row, convo, messages, day, lease = prepare_chat(
+    settings, plan, convo, messages, day, lease = prepare_chat(
         body, request, user, db, extract_mistake=extract_mistake
     )
     try:
-        if key_row:
-            api_key = crypto.decrypt(enc_secret(request), key_row.key_cipher, str(user.id))
-            model = key_row.model or ai_service.default_model(key_row.provider)
-            if body.use_tools or body.use_search:
-                # P3-a：只读工具经 run_agent（最多 3 轮/6 次/120 秒，见 ai_agent）。
-                # search 仅在用户勾选且服务端配了 Brave Key 时开（prepare_chat 已校验）。
-                result = await ai_agent.run_agent(
-                    key_row.base_url, api_key, model, messages,
-                    db, settings, user.id, search=bool(body.use_search),
-                    scene=body.scene, provider=key_row.provider,
-                )
-            else:
-                result = await ai_service.call_model(
-                    key_row.provider,
-                    key_row.base_url,
-                    api_key,
-                    model,
-                    messages,
-                    settings.ai_max_tokens,
-                )
-        else:
-            raise ApiError(400, 40011, "请先配置本人AI服务商密钥")
+        result = await ai_gateway.complete_chat(plan, body, messages, db, settings, request.app.state.secret)
     except (Exception, asyncio.CancelledError):
         ai_usage.finish(db, user.id, day)
         raise
@@ -650,7 +617,10 @@ async def chat(body: ChatInput, request: Request, user=Depends(get_current_user)
 
 @router.post("/mistake-extract")
 async def mistake_extract(body: MistakeExtractInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)):
-    request_body = ChatInput(content="请提取这张截图的题干和可能错因。", image_keys=[body.image_key])
+    request_body = ChatInput(
+        content="请提取这张截图的题干和可能错因。", image_keys=[body.image_key],
+        source=body.source, platform_model=body.platform_model,
+    )
     answer = await complete_chat(request_body, request, user, db, extract_mistake=True)
     raw = answer["data"]["reply"].strip()
     if raw.startswith('```') and raw.endswith('```'):
@@ -661,6 +631,23 @@ async def mistake_extract(body: MistakeExtractInput, request: Request, user=Depe
         raise ApiError(502, 50201, "模型未返回可识别的题干，请重试或手动填写") from None
 
 
+class _ChatStreamResponse(StreamingResponse):
+    def __init__(self, stream, cleanup, **options):
+        super().__init__(stream, **options)
+        self.cleanup = cleanup
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # ASGI can disconnect during send, while the generator is unstarted or suspended.
+            with CancelScope(shield=True):
+                try:
+                    await self.body_iterator.aclose()
+                finally:
+                    self.cleanup()
+
+
 @router.post("/chat/stream")
 async def chat_stream(
     body: ChatInput,
@@ -668,82 +655,62 @@ async def chat_stream(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    settings, key_row, convo, messages, day, lease = prepare_chat(
-        body, request, user, db
+    settings, plan, convo, messages, day, lease = prepare_chat(
+        body, request, user, db, streaming=True
     )
 
     def sse(payload):
         return "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
 
+    finished, released = False, False
+
+    def finish_once(result=None):
+        nonlocal finished
+        if not finished:
+            ai_usage.finish(db, user.id, day, result)
+            finished = True
+
+    def release_once():
+        nonlocal released
+        if not released:
+            release_conversation(db, convo, lease)
+            released = True
+
+    def cleanup():
+        try:
+            finish_once()
+        finally:
+            release_once()
+
     async def gen():
         reply, usage, latency = "", {}, None
         try:
             try:
-                if key_row:
-                    api_key = crypto.decrypt(
-                        enc_secret(request), key_row.key_cipher, str(user.id)
-                    )
-                    model = key_row.model or ai_service.default_model(key_row.provider)
-                    if body.use_tools or body.use_search:
-                        # P3-a：流式入口同样走 run_agent；工具需等完整结果，
-                        # 故以单条 delta 发出完整回答，再发 done（携带 tools/sources）。
-                        agent_result = await ai_agent.run_agent(
-                            key_row.base_url, api_key, model, messages,
-                            db, settings, user.id, search=bool(body.use_search),
-                            scene=body.scene, provider=key_row.provider,
-                        )
-                        reply = agent_result["content"]
-                        usage, latency = (
-                            {
-                                "prompt_tokens": agent_result.get("prompt_tokens"),
-                                "completion_tokens": agent_result.get("completion_tokens"),
-                            },
-                            agent_result.get("latency_ms"),
-                        )
-                        yield sse({"type": "delta", "text": reply})
-                        result = {
-                            "content": reply,
-                            "prompt_tokens": usage.get("prompt_tokens"),
-                            "completion_tokens": usage.get("completion_tokens"),
-                            "latency_ms": latency,
-                            "tools": agent_result.get("tools", []),
-                            "sources": agent_result.get("sources", []),
-                            "draft_tasks": agent_result.get("draft_tasks", []),
-                            "draft_focus": agent_result.get("draft_focus"),
-                        }
-                    else:
-                        stream = ai_service.stream_model(
-                            key_row.provider,
-                            key_row.base_url,
-                            api_key,
-                            model,
-                            messages,
-                            settings.ai_max_tokens,
-                        )
-                        async for chunk in stream:
-                            if chunk.get("delta"):
-                                reply += chunk["delta"]
-                                yield sse({"type": "delta", "text": chunk["delta"]})
-                            if "usage" in chunk:
-                                usage, latency = (
-                                    chunk.get("usage") or {},
-                                    chunk.get("latency_ms"),
-                                )
-                        result = {
-                            "content": reply,
-                            "prompt_tokens": usage.get("prompt_tokens"),
-                            "completion_tokens": usage.get("completion_tokens"),
-                            "latency_ms": latency,
-                        }
-                else:
-                    raise ApiError(400, 40011, "请先配置本人AI服务商密钥")
-            except asyncio.CancelledError:
-                ai_usage.finish(db, user.id, day)
+                result = None
+                dispatch = ai_gateway.stream_chat(plan, body, messages, db, settings, request.app.state.secret)
+                async with aclosing(dispatch):
+                    async for chunk in dispatch:
+                        if delta := chunk.get("delta"):
+                            reply += delta
+                            yield sse({"type": "delta", "text": delta})
+                        if "usage" in chunk:
+                            usage, latency = chunk["usage"] or {}, chunk.get("latency_ms")
+                        if "result" in chunk:
+                            result = chunk["result"]
+                if result is None:
+                    result = {
+                        "content": reply,
+                        "prompt_tokens": usage.get("prompt_tokens"),
+                        "completion_tokens": usage.get("completion_tokens"),
+                        "latency_ms": latency,
+                    }
+            except (asyncio.CancelledError, GeneratorExit):
+                finish_once()
                 if reply:
                     save_answer(db, convo, {"content": reply, "interrupted": True, "aborted": True})
                 raise
             except Exception as error:
-                ai_usage.finish(db, user.id, day)
+                finish_once()
                 partial = {"content": reply, "interrupted": True}
                 if reply:
                     save_answer(db, convo, partial)
@@ -757,14 +724,14 @@ async def chat_stream(
                     }
                 )
                 return
-            ai_usage.finish(db, user.id, day, result)
+            finish_once(result)
             save_answer(db, convo, result)
             yield sse({"type": "done", **answer_payload(result, body, convo)})
         finally:
-            release_conversation(db, convo, lease)
+            release_once()
 
-    return StreamingResponse(
-        gen(),
+    return _ChatStreamResponse(
+        gen(), cleanup,
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

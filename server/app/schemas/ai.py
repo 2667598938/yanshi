@@ -18,7 +18,22 @@ Provider = Annotated[
 ]
 
 
-class ChatInput(BaseModel):
+class PlatformModelTarget(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    connection_id: str = Field(min_length=1, max_length=36)
+    upstream_model_id: str = Field(min_length=1, max_length=200)
+    upstream_version: str = Field(max_length=128)
+
+
+class AIModelSelection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    source: Literal['user_byok', 'platform'] | None = None
+    platform_model: PlatformModelTarget | None = None
+
+
+class ChatInput(AIModelSelection):
     model_config = ConfigDict(extra='forbid')
 
     scene: Scene = 'general'
@@ -30,7 +45,7 @@ class ChatInput(BaseModel):
     context: Optional[dict] = None      # 复盘等场景附带的本地统计数据
 
 
-class MistakeExtractInput(BaseModel):
+class MistakeExtractInput(AIModelSelection):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     image_key: str = Field(min_length=1, max_length=200)
 

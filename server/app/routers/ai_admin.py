@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictInt
 
 from ..deps import audit, get_db
 from ..errors import ApiError, ok
-from ..services import ai, ai_capability_probe, ai_model_governance as governance, ai_model_registry, ai_probe_budget
+from ..services import ai_capability_probe, ai_gateway, ai_model_governance as governance, ai_model_registry, ai_probe_budget
 from ..services import ai_platform_connections as connections
 from ..services.ai_owner import get_ai_owner, require_ai_owner_step_up
 from ..services.outbound import platform_catalog_client
@@ -174,8 +174,8 @@ async def sync_models(
     try:
         async with asyncio.timeout(20), platform_catalog_client(connection.endpoint) as client:
             client.event_hooks["request"].append(authorize_page)
-            catalog = await ai.fetch_models(
-                connection.endpoint, connection.api_key, connection.provider_id, client=client
+            catalog = await ai_gateway.discover_models(
+                state.settings, connection.provider_id, connection.endpoint, connection.api_key, client=client
             )
         error_code = catalog.error["code"] if catalog.error else None
         models = None if error_code else catalog.entries

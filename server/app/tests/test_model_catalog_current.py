@@ -10,7 +10,7 @@ def test_model_catalog_classifies_without_exposing_provider_secrets(monkeypatch,
   lambda request:httpx.Response(status,json={'error':'secret-provider-key'},headers={'Retry-After':'99'})
  )
  real_client=httpx.AsyncClient
- monkeypatch.setattr(httpx,'AsyncClient',lambda **kwargs:real_client(transport=transport,**kwargs))
+ monkeypatch.setattr(httpx,'AsyncClient',lambda **kwargs:real_client(**dict(kwargs, transport=transport)))
  result=asyncio.run(fetch_models('https://api.deepseek.com/v1','private-key'))
  assert not result and result.error['code']==code
  assert 'secret-provider-key' not in str(result.error) and 'private-key' not in str(result.error)
@@ -21,7 +21,7 @@ def _mock_catalog_response(monkeypatch, payload):
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
     real_client = httpx.AsyncClient
     monkeypatch.setattr(
-        httpx, 'AsyncClient', lambda **kwargs: real_client(transport=transport, **kwargs)
+        httpx, 'AsyncClient', lambda **kwargs: real_client(**dict(kwargs, transport=transport))
     )
 
 

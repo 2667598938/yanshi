@@ -73,7 +73,7 @@ def refresh_model_catalogs(session_factory, settings, secret):
     import json
     from sqlalchemy.exc import IntegrityError
     from ..models import AIModelCache, UserAIKey, Config
-    from . import ai, ai_key
+    from . import ai, ai_gateway, ai_key
     from .features import has_feature
     now = utcnow()
     with session_factory() as db:
@@ -94,14 +94,14 @@ def refresh_model_catalogs(session_factory, settings, secret):
             user, key = db.get(User, user_id), db.get(UserAIKey, user_id)
             if not user or user.status != 'active' or not key or not has_feature(db, user, 'ai'): continue
             try:
-                plaintext = ai_key.decrypt(settings.ai_key_enc_secret or secret, key.key_cipher, str(user_id))
+                plaintext = ai_key.decrypt_legacy_user_key(settings, secret, key.key_cipher, user_id=user_id)
                 base = key.base_url or ai.resolve_base_url(key.provider)
                 from .outbound import validate_ai_base
                 validate_ai_base(settings, base)
                 cache_key = hashlib.sha256(f'{user_id}|{key.provider}|{base}|{plaintext}'.encode()).hexdigest()
                 cached = db.get(AIModelCache, cache_key)
                 if cached and cached.fetched_at > now - timedelta(days=7): continue
-                items = asyncio.run(ai.fetch_models(base, plaintext, key.provider))
+                items = asyncio.run(ai_gateway.discover_models(settings, key.provider, base, plaintext))
                 if not items: continue
                 if cached:
                     cached.models_json, cached.fetched_at = json.dumps(items), now
