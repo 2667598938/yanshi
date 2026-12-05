@@ -244,7 +244,8 @@ async function submit() {
     await initSyncForUser()
     router.replace(redirectTarget.value)
   } catch (e) {
-    error.value = e.message
+    error.value = e.status === 403 && e.code === 40302 && e.message === '账号不可用' && typeof e.detail === 'string' && e.detail
+      ? e.message + '：' + e.detail : e.message
   } finally {
     loading.value = false
   }

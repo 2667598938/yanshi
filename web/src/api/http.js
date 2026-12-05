@@ -85,6 +85,7 @@ async function request(method, path, { body, query, auth = true, raw = false } =
     err.code = data?.code
     err.status = res.status
     err.data = data?.data
+    err.detail = data?.detail
     throw err
   }
   return data.data

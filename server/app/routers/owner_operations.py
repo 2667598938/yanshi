@@ -216,3 +216,43 @@ def inspiration_image(iid:int,request:Request,owner=Depends(inspiration_owner),d
         if path.stat().st_size>request.app.state.settings.image_max_bytes:raise ApiError(413,41301,'投稿配图超过读取限制')
         return FileResponse(path,media_type='image/jpeg',headers=headers)
     return Response(storage.read_private(attachment.object_key),media_type='image/jpeg',headers=headers)
+
+
+from typing import Annotated
+from fastapi import Path
+from ..services import member_operations
+
+
+class MemberOperationInput(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    expected_revision:str=Field(pattern=r'^[a-f0-9]{64}$')
+    action:Literal['ban','unban','revoke_sessions']
+    reason:str=Field(min_length=5,max_length=300)
+    confirm_sessions:StrictBool
+
+
+@router.get('/members')
+def member_directory(request:Request,q:str=Query(default='',max_length=254),
+                     status:Literal['all','active','banned','deleted']='all',
+                     after_id:int=Query(default=0,ge=0,le=2**63-1),
+                     owner=Depends(operations_owner),db=Depends(get_db)):
+    from sqlalchemy import or_
+    query=select(User).where(User.id>after_id)
+    if status!='all':query=query.where(User.status==status)
+    text=q.strip()
+    if text:
+        match=or_(User.nickname.icontains(text,autoescape=True),User.email.icontains(text,autoescape=True))
+        if text.isascii() and text.isdigit() and len(text)<=19 and int(text)<=2**63-1:match=or_(match,User.id==int(text))
+        query=query.where(match)
+    rows=db.scalars(query.order_by(User.id).limit(51)).all()
+    return ok({'items':[member_operations.payload(row,request.app.state.settings) for row in rows[:50]],
+               'next_after_id':rows[49].id if len(rows)>50 else None})
+
+
+@router.post('/members/{uid}/actions')
+def member_operation(uid:Annotated[int,Path(ge=1,le=2**63-1)],body:MemberOperationInput,request:Request,
+                     actor=Depends(current_writer),db=Depends(get_db)):
+    if body.confirm_sessions is not True:raise ApiError(400,40001,'请明确确认此操作会撤销目标学习账号的全部登录会话')
+    result=member_operations.apply(db,request,uid,body)
+    db.commit()
+    return with_receipt(request,ok(result))

@@ -241,3 +241,12 @@ it('Microsoft 配置开放后要求确认协议并调用对应授权入口', asy
   expect(authApi.oauthAuthorize).toHaveBeenCalledWith('microsoft', true)
   expect(wrapper.get('[role=alert]').text()).toContain('合成 Microsoft 网络失败')
 })
+
+it('已完成密码验证的封禁错误显示服务端说明，不跳转或清除表单身份', async () => {
+  state.auth.login.mockRejectedValueOnce(Object.assign(new Error('账号不可用'), { status: 403, code: 40302, detail: '合成封禁说明，联系管理员复核' }))
+  await render(); await click('账号密码')
+  await wrapper.get('#auth-email').setValue('blocked@example.invalid'); await wrapper.get('#auth-password').setValue('Password2026')
+  await submit()
+  expect(wrapper.get('[role=alert]').text()).toContain('账号不可用：合成封禁说明，联系管理员复核')
+  expect(state.replace).not.toHaveBeenCalled()
+})
