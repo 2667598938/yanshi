@@ -49,16 +49,25 @@ def _unreadable():
     return ApiError(503, 50301, 'AI 凭据不可用，请检查凭据配置')
 
 
-def _keyring(settings, app_secret):
-    version = settings.ai_key_enc_version
-    previous = settings.ai_key_enc_previous
-    active = settings.ai_key_enc_secret
+def _keyring(settings, app_secret, scope):
+    dedicated_platform = scope == 'platform' and (
+        settings.ai_platform_key_enc_secret or settings.ai_platform_key_enc_previous
+        or settings.ai_platform_key_enc_version != '1'
+    )
+    if dedicated_platform:
+        version = settings.ai_platform_key_enc_version
+        previous = settings.ai_platform_key_enc_previous
+        active = settings.ai_platform_key_enc_secret
+    else:
+        version = settings.ai_key_enc_version
+        previous = settings.ai_key_enc_previous
+        active = settings.ai_key_enc_secret
     production = settings.environment == 'production'
     if not isinstance(version, str) or not _VERSION.fullmatch(version):
         raise _invalid_keyring()
     if not isinstance(previous, dict) or len(previous) > 32 or version in previous:
         raise _invalid_keyring()
-    if not active and not production:
+    if not active and not production and not dedicated_platform:
         active = app_secret
     keys = {version: active, **previous}
     seen = set()
@@ -73,9 +82,9 @@ def _keyring(settings, app_secret):
     return version, keys
 
 
-def require_credential_keyring(settings, app_secret):
+def require_credential_keyring(settings, app_secret, *, scope='user'):
     """Validate deployment configuration before dispatching a credential-backed request."""
-    _keyring(settings, app_secret)
+    _keyring(settings, app_secret, scope)
 
 
 def _credential_aad(version, scope, connection_id, generation, user_id):
@@ -101,14 +110,14 @@ def _credential_subkey(secret, scope, purpose):
 
 
 def credential_fingerprint(settings, app_secret, plaintext, *, scope, connection_id, generation, user_id=None):
-    version, keys = _keyring(settings, app_secret)
+    version, keys = _keyring(settings, app_secret, scope)
     aad = _credential_aad(version, scope, connection_id, generation, user_id)
     subkey = _credential_subkey(keys[version], scope, 'fingerprint')
     return hmac.new(subkey, aad + b'\0' + plaintext.encode('utf-8'), hashlib.sha256).hexdigest()[:24]
 
 
 def encrypt_credential(settings, app_secret, plaintext, *, scope, connection_id, generation, user_id=None):
-    version, keys = _keyring(settings, app_secret)
+    version, keys = _keyring(settings, app_secret, scope)
     aad = _credential_aad(version, scope, connection_id, generation, user_id)
     nonce = os.urandom(12)
     cipher = AESGCM(_credential_subkey(keys[version], scope, 'aes-256-gcm'))
@@ -117,7 +126,7 @@ def encrypt_credential(settings, app_secret, plaintext, *, scope, connection_id,
 
 
 def decrypt_credential(settings, app_secret, ciphertext, *, scope, connection_id, generation, user_id=None):
-    _, keys = _keyring(settings, app_secret)
+    _, keys = _keyring(settings, app_secret, scope)
     try:
         scheme, version, encoded = ciphertext.split('.')
         if scheme != 'v2' or version not in keys:

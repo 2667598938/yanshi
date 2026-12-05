@@ -69,8 +69,29 @@ def test_legacy_decode_is_explicit_and_owner_bound():
         ai_key.decrypt_legacy_user_key(cfg, JWT, fresh, user_id=4)
 
 
+def test_platform_master_can_be_configured_without_changing_legacy_user_setting():
+    legacy = ai_key.encrypt(JWT, 'legacy-fixture', '4')
+    cfg = settings(ai_key_enc_secret='', ai_platform_key_enc_secret=FIRST)
+    fresh = ai_key.encrypt_credential(cfg, JWT, 'platform-fixture', **PLATFORM)
+    assert ai_key.decrypt_credential(cfg, JWT, fresh, **PLATFORM) == 'platform-fixture'
+    assert ai_key.decrypt_legacy_user_key(cfg, JWT, legacy, user_id=4) == 'legacy-fixture'
+    with pytest.raises(ApiError):
+        ai_key.require_credential_keyring(cfg, JWT, scope='user')
+
+
+def test_switching_to_platform_master_can_preserve_preexisting_platform_rows():
+    old = ai_key.encrypt_credential(settings(), JWT, 'platform-fixture', **PLATFORM)
+    cfg = settings(ai_platform_key_enc_secret=SECOND, ai_platform_key_enc_version='platform-2',
+                   ai_platform_key_enc_previous={'k1': FIRST})
+    assert ai_key.decrypt_credential(cfg, JWT, old, **PLATFORM) == 'platform-fixture'
+    assert ai_key.encrypt_credential(cfg, JWT, 'platform-fixture', **PLATFORM).startswith('v2.platform-2.')
+    assert ai_key.encrypt_credential(cfg, JWT, 'user-fixture', **USER).startswith('v2.k1.')
+
+
 def test_secrets_excluded_from_normal_setting_output():
-    cfg = settings(ai_key_enc_previous={'old': SECOND})
+    cfg = settings(ai_key_enc_previous={'old': SECOND}, ai_platform_key_enc_secret=SECOND)
     assert FIRST not in repr(cfg) and SECOND not in repr(cfg)
     assert 'ai_key_enc_secret' not in cfg.model_dump()
     assert 'ai_key_enc_previous' not in cfg.model_dump()
+    assert 'ai_platform_key_enc_secret' not in cfg.model_dump()
+    assert 'ai_platform_key_enc_previous' not in cfg.model_dump()

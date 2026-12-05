@@ -112,6 +112,10 @@ class Settings(BaseSettings):
     ai_key_enc_secret: str = Field(default="", repr=False, exclude=True)
     ai_key_enc_version: str = "1"
     ai_key_enc_previous: dict[str, str] = Field(default_factory=dict, repr=False, exclude=True)
+    # 可为平台配置独立主密钥，避免新开平台连接时改动旧 BYOK 与临时状态的密钥配置。
+    ai_platform_key_enc_secret: str = Field(default="", repr=False, exclude=True)
+    ai_platform_key_enc_version: str = "1"
+    ai_platform_key_enc_previous: dict[str, str] = Field(default_factory=dict, repr=False, exclude=True)
     ai_owner_totp_secret: str = Field(default="", repr=False, exclude=True)
 
     @property

@@ -37,6 +37,8 @@ def test_non_owner_admin_cannot_access_platform_keys(client):
 def test_owner_platform_credential_create_rotate_and_disable(client, monkeypatch):
     header = h(login(client, **ADMIN)["access_token"])
     settings = client.app.state.settings
+    settings.ai_platform_key_enc_secret = "synthetic-platform-master-key-only-for-tests"
+    settings.ai_platform_key_enc_version = "platform-1"
     settings.ai_owner_totp_secret = ""
     assert client.post(PREFIX, headers=header, json=PAYLOAD).status_code == 403
     settings.ai_owner_totp_secret = TOTP_SEED
@@ -81,7 +83,7 @@ def test_owner_platform_credential_create_rotate_and_disable(client, monkeypatch
 
     with client.app.state.session_factory() as db:
         row = db.get(AIPlatformConnection, item["connection_id"])
-        assert row.key_cipher.startswith("v2.")
+        assert row.key_cipher.startswith("v2.platform-1.")
         assert ai_key.decrypt_credential(
             settings, client.app.state.secret, row.key_cipher,
             scope="platform", connection_id=row.connection_id, generation=2,
