@@ -13,3 +13,9 @@ WHATWG SSE https://html.spec.whatwg.org/dev/server-sent-events.html 明确UTF-8�
 合成算例：余额1000，预约上限300，实际低档10+外部120=130，释放170，余额870；同一结算重放余额仍870。若Owner同样操作，记录计量130及实际成本，扣0；非正式价格。并发预约需锁钱包及有效桶、不可为负；账本由commerce唯一拥有，AI不能直接调余额。
 ## 41.5 安全、监控与保留
 权限、引用和事件缓存键含actor/tenant/role、conversation/run、scope/version；敏感日志脱敏，凭据只适配器可访问，用户不得选择任意外部base URL。监控成功/失败/部分交付、首事件延迟、首字延迟、工具正确率、路由占比、重复上游风险、流中断、重连恢复率、协议错误、结算积压与用量差异、成本及活动预算；分母和水位明确。事件/聊天/附件/审计保留期限及删除策略待R0-14，禁止无限保留私密内容；删除后不允许恢复旧快照绕过权限。
+
+## 2026-12-05 Personal 独立审计增量（历史原文保留）
+
+Run/Attempt/用量观察记录来源与连接/凭据/策略版本；BYOK直接上游费不能算平台采购成本。未知usage不当0，累计usage不逐delta相加，重连不dispatch新请求。同一权威钱包预约/结算，无第二钱包；BYOK服务费细则未批准。
+
+详细合同及状态：[AI Provider Governance v0.1](AI-PROVIDER-GOVERNANCE-SUPPLEMENT.md)。当前基线 main `09e48c99d36a0751942c2e17d1e9bcd209fa4572`；不代表业务实现、迁移或真实验收通过。
