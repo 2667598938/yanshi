@@ -91,3 +91,18 @@ it('离开页面取消请求，迟到响应不能留住 Owner 登录态', async 
   resolve({ mfa_required: true }); await flushPromises()
   expect(ownerRequest).toHaveBeenCalledTimes(1)
 })
+it('分类只展示当前工作区，切换不卸载子组件，账号安全与退出入口始终可达',async()=>{
+ loginMocks();wrapper=mount(View,{attachTo:document.body});await password();await otp()
+ expect(wrapper.get('#owner-panel-work').isVisible()).toBe(true);expect(wrapper.get('#owner-panel-security').isVisible()).toBe(false)
+ await wrapper.get('#owner-tab-announcements').trigger('click');expect(wrapper.get('#owner-panel-announcements').isVisible()).toBe(true);expect(wrapper.get('#owner-panel-work').isVisible()).toBe(false)
+ await click('管理与退出会话');expect(wrapper.get('#owner-panel-security').isVisible()).toBe(true);expect(wrapper.get('button').exists()).toBe(true)
+ expect(wrapper.findAll('[role=tab][aria-selected=true]')).toHaveLength(1);expect(wrapper.findAll('[role=tab][tabindex="0"]')).toHaveLength(1)
+})
+it('导航支持左右方向、Home与End键，401清理后回到默认工作区',async()=>{
+ loginMocks();wrapper=mount(View,{attachTo:document.body});await password();await otp()
+ await wrapper.get('#owner-tab-work').trigger('keydown',{key:'ArrowLeft'});expect(wrapper.get('#owner-tab-security').attributes('aria-selected')).toBe('true');expect(document.activeElement.id).toBe('owner-tab-security')
+ await wrapper.get('#owner-tab-security').trigger('keydown',{key:'Home'});expect(wrapper.get('#owner-tab-work').attributes('aria-selected')).toBe('true')
+ await wrapper.get('#owner-tab-work').trigger('keydown',{key:'End'});expect(wrapper.get('#owner-panel-security').isVisible()).toBe(true)
+ ownerRequest.mockRejectedValueOnce(Object.assign(new Error('会话失效'),{status:401}));await click('刷新会话');expect(wrapper.find('[role=tablist]').exists()).toBe(false)
+ loginMocks();await password();await otp();expect(wrapper.get('#owner-panel-work').isVisible()).toBe(true)
+})
