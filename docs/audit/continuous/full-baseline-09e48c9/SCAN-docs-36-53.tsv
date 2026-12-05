@@ -1,0 +1,19 @@
+path	blob_sha	status	lines_or_bytes	flags	structural_signals
+docs/screenshots/ai-reading-20261028/02-mobile-390x560.png	f7842abe774d46fe9d360352b574ed599909263f	binary_header_checked	75391		inner/visual semantics not assessed
+docs/screenshots/ai-reading-20261028/03-desktop-1440.png	21afacd1f6e73044115ab02232d9fe19d9f98978	binary_header_checked	204330		inner/visual semantics not assessed
+docs/screenshots/ai-reading-20261028/04-desktop-960.png	897c2e9ecfd70951793e1b6233ff46cc85dd5784	binary_header_checked	173399		inner/visual semantics not assessed
+docs/screenshots/ai-reading-20261028/index.html	405aaefc691b7a8582baff7ae7894bf620ea8198	content_read_static_rule_scan	35		
+docs/screenshots/fix-preview-20261027/01-conflict-multiselect.png	26e875bdeb33bd1925e2d2e44a75ec8ab98c9d52	binary_header_checked	173984		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/02-home-expanded.png	b351c967d34d103fab48f424c5abeee6642b2d50	binary_header_checked	337037		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/03-home-collapsed.png	b79bab8c638593966335597c5e39188ba354f157	binary_header_checked	79920		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/04-stats-csv.png	1354e655c153dda14f06edd7270cbb37f485db02	binary_header_checked	71950		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/05-room-goal-select.png	f467d8aa3856fb2eebf94d0f5336b8789e338273	binary_header_checked	41041		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/06-room-goal-saved.png	1bacb1e9eeb0de98c892e3ff616e28566e6c2cd7	binary_header_checked	55274		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/06b-room-goal-reopen.png	1412b57e914964233f7679da0134e20a3b35ec53	binary_header_checked	41244		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/07-messages-pagination.png	00665ed22fd4669df43ebb6ef47b73dd5cff6cc2	binary_header_checked	62378		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/07b-messages-load-earlier.png	ae614b685922b07cd123c72e2e1d8d76a08c4d8f	binary_header_checked	56691		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/08-me-vip-permanent.png	9a55db8287b13a2e65a536ac5e3d2960381e4696	binary_header_checked	59557		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/09-backup-scope.png	37e592885ecce5f58e1048ed9b8342d5969cf2be	binary_header_checked	58145		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/10-image-storage.png	4a3ce4b0c23f0d3ce3ec7d11a0be2356e3b128b0	binary_header_checked	45204		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/11-inspiration-withdraw.png	e0db34736c90a57d206303d5ffc3b89e19cbc018	binary_header_checked	74313		inner/visual semantics not assessed
+docs/screenshots/fix-preview-20261027/12-long-sheet.png	58a4e03c17d97bea5ebc8926d19347c70d712811	binary_header_checked	30972		inner/visual semantics not assessed
