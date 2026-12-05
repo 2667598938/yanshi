@@ -1,0 +1,19 @@
+path	blob_sha	status	lines_or_bytes	flags	structural_signals
+docs/acceptance-checklist.md	57c47769ea66fcb17e6612363839d96bf335274f	content_read_static_rule_scan	332		# 研时完整功能统一验收清单 | ## 验收口径 | ## 准备一次即可 | ## 最短核心路线 | ## 如何记结果 | ## 账号、资料与权限入口 | ## 专注、任务与统计 | ## 错题与复习
+docs/ai-capabilities.md	407d7760b20875b047414548cd0e244985e6f257	content_read_static_rule_scan	40		# AI能力、合同与当前差距 | ## 已有基础 | ## 模型目录目标 | ## 本人摘要目标 | ## 任务建议、确认与安全撤销目标 | ## 图片、服务与排除能力
+docs/brand-opening-and-admission-2026-10-28.md	014d5f013ac68d159755cbc0a336b20993aca460	content_read_static_rule_scan	39		# 登录准入与品牌开场 | ## 入口规则 | ## 开场效果 | ## 配置及播放策略 | ## 验证与边界
+docs/deep-review-2026-10-29.md	34ce07c1c28e8970915a406e7950951c64624d5a	content_read_static_rule_scan	34		# 连续操作与异常场景复查 · 2026-10-29 | ## 确认并修复的6类问题 | ## 没有误判为Bug的疑点 | ## 验证范围与边界
+docs/design-2026-10-25/00-开工检查.md	414c3e0498329bbb88f3576a9cea201fca643dee	content_read_static_rule_scan	15		# 开发前核对
+docs/design-2026-10-25/00-文档包说明.md	4149b13d4e584879ab3540bd1d9657f19b612a2a	content_read_static_rule_scan	6		# 文档包说明
+docs/design-2026-10-25/01-PRD-产品需求文档.md	b1e38ba089f82274dbd8e51513d01c58bc27edca	content_read_static_rule_scan	437		# 01 · 产品需求文档 PRD | ## 1. 用户画像与角色 | ### 1.1 三类角色 | ### 1.2 典型用户画像 | ## 2. 用户故事地图 | ## 3. 当前功能清单 | ### 3.1 账号与权限 | ### 3.2 番茄钟
+docs/design-2026-10-25/02-ARCH-系统架构设计.md	19590a36d940938e7373aca0e2db5392807226cb	content_read_static_rule_scan	68		# 系统架构与权限边界 | ## 1. 数据流 | ## 2. 前端与离线 | ## 3. 后端和数据库 | ## 4. 计时与统计 | ## 5. 小组与房间 | ## 6. 附件 | ## 7. AI
+docs/design-2026-10-25/03-DB-数据库设计.md	1cf02e46fd0705359a7451438efc26a90824e296	content_read_static_rule_scan	636		# 数据库：当前结构与目标变更 | ## 1. 逻辑实体映射 | ## 2. 本次落地的流程字段 | ## 3. 通用记录与schema | ## 4. 实际元数据快照 | ### ai_conversations | ### ai_messages | ### ai_model_cache
+docs/design-2026-10-25/04-SYNC-离线同步引擎设计.md	72d75b46c11b7b6866c97dff49774cfcf7a538ff	content_read_static_rule_scan	48		# 离线同步协议 | ## 1. 同步边界 | ## 2. 本地事务与身份 | ## 3. 服务端命令 | ## 4. 拉取 | ## 5. 隐私和只读共享 | ## 6. AI任务及撤销 | ## 7. 必须验收
+docs/design-2026-10-25/05-FLOW-核心流程时序图.md	76fbf3c1c0f45d4f243eedb0f3237f60e6f842ff	content_read_static_rule_scan	84		# 核心业务流程 | ## 1. 登录和权限 | ## 2. 学习计时 | ## 3. 在线、状态与房间 | ## 4. 审批与通知 | ## 5. 内容审核 | ## 6. 同步与附件 | ## 7. AI模型和会话
+docs/design-2026-10-25/99-实现对照-2026-10-25.md	e7f4eae3ba8fee22b539ddf000a1183b2f6b02f4	content_read_static_rule_scan	22		# 当前要求与实现对照
+docs/design-2026-10-25/PRD-一期规则锁定.md	b38e54009cbad3065ef512647e08bc23ce7f3264	content_read_static_rule_scan	4		# 规则入口已迁移
+docs/design-2026-10-25/PRD-当前规则.md	9c735c6e7193e0722cf35304c5f43227b35b9416	content_read_static_rule_scan	124		# 研时当前有效规则 | ## 1. 范围与规则优先级 | ## 2. 账号、权限与管理 | ## 3. 学习、计时与统计 | ## 4. 好友房间共享和隐私 | ## 5. 自习室状态与位置 | ## 6. 内容发布和审核 | ## 7. 个人梦校和时间节点
+docs/design-2026-10-25/README.md	e51a536912754b6183cdde3d0de4d169332a1680	content_read_static_rule_scan	23		# 研时开发文档
+docs/design-2026-10-25/checklist.md	fac5c035718522c5b3d46c9fb3739ca2d12651ab	content_read_static_rule_scan	59		# 当前需求与验收核对清单 | ## 账号、资格与管理 | ## 学习、错题与离线 | ## 小组、自习室与隐私 | ## 内容、梦校和时间节点 | ## AI | ## 工程和交付
+docs/design-2026-10-25/prototype/prototype-v9.html	3de14c1a8b6121d8120af4f016631cbec21aac2a	content_read_static_rule_scan	2215		
+docs/design-2026-10-25/交接说明-一期开发与二期边界.md	dcfce23f0a95cac1cc757b6c978fd94f58c3a545	content_read_static_rule_scan	4		# 交接入口已迁移
