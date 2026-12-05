@@ -1,0 +1,18 @@
+path	blob_sha	status	lines_or_bytes	flags	structural_signals
+web/src/assets/schools/logo-nju.jpg	0422dfae7fdbd980986e48288c2c99b029d81a57	binary_header_checked	304547		visual content not assessed
+web/src/assets/schools/logo-pku.jpg	ad535849566398b0923bf23c4eeeb7f9b57f219b	binary_header_checked	37316		visual content not assessed
+web/src/assets/schools/logo-sjtu.jpg	db9e8f3809cbe99c7bd9fec604b4288d76d09cbb	binary_header_checked	99167		visual content not assessed
+web/src/assets/schools/logo-tsinghua.jpg	85f69af7cbf84c25152b76c0909b9a947a287ff2	binary_header_checked	187700		visual content not assessed
+web/src/assets/schools/logo-ustc.jpg	0b494c9f92a5d62311823cd189bc1595cb9f8f73	binary_header_checked	226195		visual content not assessed
+web/src/assets/schools/logo-zju.jpg	ce62dffcbf3928d4cadb8a85ba34770e0c756786	binary_header_checked	78232		visual content not assessed
+web/src/assets/schools/view-fudan.jpg	8d8958c9fc0c35da37547e4a539a9e99e02ac65d	binary_header_checked	123262		visual content not assessed
+web/src/assets/schools/view-nju.jpg	1e420ccdd5c499b8e50be66036f831234b9d1c1f	binary_header_checked	160922		visual content not assessed
+web/src/assets/schools/view-pku.jpg	e74eb061999019dd9004d0784f085259f21169ae	binary_header_checked	187674		visual content not assessed
+web/src/assets/schools/view-sjtu.jpg	043d08f1142224d2a5868f6f6eb13ed82253bcff	binary_header_checked	449552		visual content not assessed
+web/src/assets/schools/view-tsinghua.jpg	2aac6c6c9b7b06fe968ff50ed203de6e8dd14df2	binary_header_checked	196935		visual content not assessed
+web/src/assets/schools/view-ustc.jpg	5b737ce25a51501c6d5a8e6e3f1420e76a83fccb	binary_header_checked	88560		visual content not assessed
+web/src/assets/schools/view-zju.jpg	61117714848676ce34815e9c04f9f67a0f4e2bd1	binary_header_checked	162719		visual content not assessed
+web/src/assets/styles/ai-neural.css	5dde8ae6bb158c70b3afc32e394b980349bdd25f	content_read_static_rule_scan	252		
+web/src/assets/styles/main.css	249a762d2aae97662cf08591ddbaf1305f6a1551	content_read_static_rule_scan	1096		
+web/src/assets/styles/motion.css	0ac8f5514524786491d4f84cfb61a73b8cd7c8cb	content_read_static_rule_scan	284		
+web/src/assets/styles/pixel-auth.css	8cfdef48a792e58725fe5e7f32bdd77154c9059b	content_read_static_rule_scan	201		
