@@ -93,6 +93,15 @@ async function verifyChallenge() {
   let verification
   try {
     verification = await client.verifyChallenge(challengeId, proof.value)
+  } catch (failure) {
+    // This request can spend the code even when the browser never receives a ticket.
+    if (!(failure instanceof IdentityError) || failure.status >= 500 ||
+        failure.code === 'STATE_CONFLICT' || failure.code === 'IDENTITY_REQUEST_FAILED') {
+      restart()
+      error.value = '无法确认验证码状态，请重新获取验证码。'
+      return
+    }
+    throw failure
   } finally {
     proof.value = ''
   }

@@ -803,3 +803,57 @@ def test_registration_page_retries_legal_pagination_after_second_page_interrupti
         }
         expect(page.get_by_role('button', name='获取验证码')).to_be_enabled()
         print(f'Chromium {browser.version}: registration page recovered both legal pages after second-page interruption')
+
+
+def test_registration_page_requests_new_code_after_verification_response_is_lost(
+    service, tmp_path, registration_dist,
+):
+    from datetime import timedelta
+
+    challenges, now, inbox = service
+    email = 'registration-page-verify-recovery@example.invalid'
+    policy()
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+    ) as (browser, origin):
+        context, page = open_registration_page(browser, origin)
+        page.get_by_label('邮箱', exact=True).fill(email)
+        with page.expect_response(f'{origin}/api/v1/auth/challenges') as issued:
+            page.get_by_role('button', name='获取验证码').click()
+        first_challenge = issued.value.json()['challenge_id']
+        endpoint = f'{origin}/api/v1/auth/challenges/{first_challenge}/verify'
+        upstream_statuses = []
+
+        def withhold_verification_response(route):
+            response = route.fetch()
+            try:
+                upstream_statuses.append(response.status)
+            finally:
+                response.dispose()
+                route.abort()
+
+        page.route(endpoint, withhold_verification_response, times=1)
+        page.get_by_label('邮箱验证码').fill(inbox[first_challenge])
+        page.get_by_role('button', name='验证邮箱').click()
+        expect(page.get_by_role('alert')).to_have_text('无法确认验证码状态，请重新获取验证码。', timeout=5000)
+        expect(page.get_by_label('邮箱验证码')).to_have_count(0)
+        expect(page.get_by_label('邮箱', exact=True)).to_have_value(email)
+        assert upstream_statuses == [200]
+        with transaction() as conn:
+            assert conn.execute(
+                'SELECT status FROM verification_challenges WHERE id = %s', (first_challenge,),
+            ).fetchone()['status'] == 'verified'
+            assert conn.execute('SELECT count(*) AS n FROM registration_intents').fetchone()['n'] == 0
+
+        now[0] += timedelta(seconds=61)
+        new_intent = verify_email_on_page(page, origin, inbox, email)
+        expect(page.get_by_label('设置密码')).to_be_visible()
+        with transaction() as conn:
+            assert conn.execute("""
+                SELECT challenge_id FROM registration_intents WHERE id = %s
+            """, (new_intent,)).fetchone()['challenge_id'] != first_challenge
+            assert conn.execute('SELECT count(*) AS n FROM registration_intents').fetchone()['n'] == 1
+            assert conn.execute('SELECT count(*) AS n FROM accounts').fetchone()['n'] == 0
+            assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
+        assert context.cookies(origin) == []
+        print(f'Chromium {browser.version}: lost verification response recovered using a fresh challenge')
