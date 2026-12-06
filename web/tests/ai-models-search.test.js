@@ -10,7 +10,8 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() 
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isVip: true }) }))
 const askConfirm=vi.hoisted(()=>vi.fn())
 vi.mock('../src/composables/useConfirm',()=>({askConfirm}))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+const toast = vi.hoisted(() => vi.fn())
+vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
 vi.mock('../src/api', () => ({
   aiApi: {
     enabled: vi.fn(),
@@ -118,4 +119,73 @@ it('删除Key会清空模型目录，迟到的拉取结果不能重新填回', a
   // 删除后模型回到该服务商的自动默认模型，不留旧值。
   expect(wrapper.get('.model-row input').element.value).toBe('deepseek-chat')
   wrapper.unmount()
+})
+
+async function mountSavedCatalogSettings() {
+  aiApi.enabled.mockResolvedValue({ access: true })
+  aiApi.key.mockResolvedValue({
+    configured: true,
+    provider: 'deepseek',
+    base_url: 'https://api.deepseek.com/v1',
+    model: 'saved-model',
+  })
+  aiApi.usage.mockResolvedValue({ context_turns: 10 })
+  const wrapper = mount(AiSettingsView)
+  await flushPromises()
+  await expandAdvanced(wrapper)
+  return wrapper
+}
+
+it.each(['服务商', '服务地址', 'Key'])('修改%s后，旧目录请求失败不能覆盖新目录或显示旧错误', async (setting) => {
+  let rejectOldRequest
+  aiApi.models.mockImplementationOnce(() => new Promise((resolve, reject) => { rejectOldRequest = reject }))
+  aiApi.models.mockResolvedValueOnce({ models: ['current-model'], fallback: false })
+  const wrapper = await mountSavedCatalogSettings()
+  try {
+    await wrapper.findAll('button').find(b => b.text().includes('拉取列表')).trigger('click')
+    expect(aiApi.models).toHaveBeenCalledTimes(1)
+
+    if (setting === '服务商') {
+      await wrapper.findAll('.provider-card').find(b => b.text().includes('通义千问')).trigger('click')
+      await expandAdvanced(wrapper)
+    } else if (setting === '服务地址') {
+      await wrapper.get('.advanced > input').setValue('https://catalog.example.invalid/v1')
+    }
+    // 合成Key只传给mock API，不发送任何外部请求。
+    await wrapper.get('input[type="password"]').setValue('synthetic-new-key')
+    await flushPromises()
+    expect(aiApi.models).toHaveBeenCalledTimes(2)
+    await wrapper.get('.model-chip').trigger('click')
+    expect(wrapper.get('.model-row input').element.value).toBe('current-model')
+    toast.mockClear()
+
+    rejectOldRequest(new Error('旧目录请求失败'))
+    await flushPromises()
+
+    expect(wrapper.findAll('.model-chip')).toHaveLength(1)
+    expect(wrapper.get('.model-chip').text()).toContain('current-model')
+    expect(wrapper.get('.model-row input').element.value).toBe('current-model')
+    expect(wrapper.get('.model-row input').element.disabled).toBe(true)
+    expect(wrapper.text()).not.toContain('模型列表拉取失败')
+    expect(toast).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('当前目录请求失败保留真实提示，并允许手填模型', async () => {
+  aiApi.models.mockRejectedValueOnce(new Error('当前目录暂时不可用'))
+  const wrapper = await mountSavedCatalogSettings()
+  try {
+    await wrapper.findAll('button').find(b => b.text().includes('拉取列表')).trigger('click')
+    await flushPromises()
+
+    expect(toast).toHaveBeenCalledWith('当前目录暂时不可用')
+    expect(wrapper.text()).toContain('模型列表拉取失败，可手动填写模型名')
+    expect(wrapper.get('.model-row input').element.disabled).toBe(false)
+    await wrapper.get('.model-row input').setValue('manually-entered-model')
+    expect(wrapper.get('.model-row input').element.value).toBe('manually-entered-model')
+  } finally {
+    wrapper.unmount()
+  }
 })
