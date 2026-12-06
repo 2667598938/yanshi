@@ -50,7 +50,7 @@ def room_devices(db, uid, devices):
     return [d for d in devices if d.room_id in valid]
 
 
-def project_rooms(db, uid):
+def project_rooms(db, uid, departed_room_id):
     p = primary(room_devices(db, uid, active_devices(db, uid)))
     rid = p.room_id if p else None
     rows = db.scalars(select(RoomPresence).where(RoomPresence.user_id == uid)).all()
@@ -59,10 +59,13 @@ def project_rooms(db, uid):
         row = RoomPresence(room_id=rid, user_id=uid)
         db.add(row)
         rows.append(row)
+    cutoff = utcnow() - timedelta(seconds=WINDOW)
     for row in rows:
-        if not p or row.room_id != rid:
-            row.status = "offline"
-            row.focus_started_at = None
+        if row.room_id != rid:
+            # An expired room heartbeat remains stale unless its device reports departure.
+            if row.room_id == departed_room_id or (p and row.last_heartbeat_at >= cutoff):
+                row.status = "offline"
+                row.focus_started_at = None
         else:
             values = json.loads(p.detail)
             for key in [
@@ -115,6 +118,7 @@ def update_presence(db, user, body):
             rid = None
     if body.status == "offline":
         rid = None
+    departed_room_id = device.room_id if device.room_id != rid else None
     if device.room_id != rid:
         device.entered_at = now
     device.room_id = rid
@@ -132,7 +136,7 @@ def update_presence(db, user, body):
         )
     device.detail = json.dumps(detail, ensure_ascii=False)
     db.flush()
-    project_rooms(db, user.id)
+    project_rooms(db, user.id, departed_room_id)
     db.commit()
     return {"status": body.status, "roomId": rid}
 

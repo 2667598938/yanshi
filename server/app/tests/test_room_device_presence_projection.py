@@ -1,0 +1,94 @@
+"""Room presence remains tied to the device that reported its location."""
+
+from datetime import timedelta
+
+from app.services import presence as presence_service
+from app.services import room as room_service
+from app.tests.test_room_sharing import account, admin, join, room
+
+
+def post_presence(client, headers, device_id, status, room_id=None):
+    response = client.post(
+        "/api/v1/group/presence",
+        headers=headers,
+        json={"device_id": device_id, "status": status, "room_id": room_id},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["roomId"] == room_id
+
+
+def read_room(client, viewer, room_id):
+    response = client.get(f"/api/v1/rooms/{room_id}", headers=viewer)
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+def assert_member_state(client, viewer, room_id, uid, status, online_count):
+    state = read_room(client, viewer, room_id)
+    member = next(row for row in state["members"] if row["user_id"] == uid)
+    assert member["presence"]["status"] == status
+    assert member["online"] is (status == "online")
+    assert state["room"]["online_count"] == online_count
+
+
+def test_room_device_timeout_survives_other_device_refresh(client, monkeypatch):
+    owner = admin(client)
+    uid, member = account(client, owner, 1)
+    first_room_info = room(client, owner, "第一间")
+    first_room = first_room_info["id"]
+    second_room = room(client, owner, "第二间")
+    join(client, member, first_room_info)
+    join(client, member, second_room)
+
+    now = room_service.utcnow()
+    monkeypatch.setattr(room_service, "utcnow", lambda: now)
+    monkeypatch.setattr(presence_service, "utcnow", lambda: now)
+
+    post_presence(client, member, "device-a", "online", first_room)
+    assert_member_state(client, owner, first_room, uid, "online", 1)
+
+    now += timedelta(seconds=presence_service.WINDOW + 1)
+    assert_member_state(client, owner, first_room, uid, "stale", 0)
+    post_presence(client, member, "device-b", "online")
+    assert_member_state(client, owner, first_room, uid, "stale", 0)
+
+    post_presence(client, member, "device-b", "online", second_room["id"])
+    assert_member_state(client, owner, first_room, uid, "stale", 0)
+    assert_member_state(client, owner, second_room["id"], uid, "online", 1)
+
+    post_presence(client, member, "device-a", "offline")
+    assert_member_state(client, owner, first_room, uid, "offline", 0)
+    assert_member_state(client, owner, second_room["id"], uid, "online", 1)
+
+    post_presence(client, member, "device-b", "online")
+    assert_member_state(client, owner, second_room["id"], uid, "offline", 0)
+    post_presence(client, member, "device-a", "online", first_room)
+    assert_member_state(client, owner, first_room, uid, "online", 1)
+
+
+def test_room_presence_keeps_private_view_and_explicit_membership_leave(client):
+    owner = admin(client)
+    uid, member = account(client, owner, 1)
+    _, outsider = account(client, owner, 2)
+    private_room = room(client, owner)
+    room_id = private_room["id"]
+    join(client, member, private_room)
+
+    post_presence(client, member, "device-a", "online", room_id)
+    response = client.get(f"/api/v1/rooms/{room_id}", headers=outsider)
+    assert response.status_code == 403, response.text
+    assert response.json()["data"] is None
+    response = client.put(
+        "/api/v1/users/me", headers=member, json={"is_private_mode": True}
+    )
+    assert response.status_code == 200, response.text
+    post_presence(client, member, "device-b", "online")
+    assert_member_state(client, owner, room_id, uid, "private", 0)
+    assert_member_state(client, member, room_id, uid, "online", 1)
+
+    response = client.post(f"/api/v1/rooms/{room_id}/leave", headers=member)
+    assert response.status_code == 200, response.text
+    post_presence(client, member, "device-b", "online")
+    state = read_room(client, owner, room_id)
+    assert uid not in {row["user_id"] for row in state["members"]}
+    assert state["room"]["online_count"] == 0
