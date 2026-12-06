@@ -5,12 +5,12 @@ from time import perf_counter
 
 import pytest
 
+from test_challenges import service
+from test_registration import confirmation_fixture
 from backend.challenges import Rejected
 from backend.database import transaction
 from backend.security import KDFBusy, PasswordKDF
 from backend.sessions import LOGIN_KDF_LOCK_NAMESPACE, Sessions
-from test_challenges import service
-from test_registration import confirmation_fixture
 
 
 def test_login_kdf_budget_is_shared_across_service_instances(service, monkeypatch, record_property):
@@ -78,6 +78,24 @@ def test_t32_known_and_unknown_receive_same_failure_budget(service, record_prope
         assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
     clock[0] += timedelta(minutes=15)
     assert sessions.login('Student@example.invalid',data['new_password'])[0]['session_id']
+
+
+def test_t32_disabled_principal_receives_generic_denial(service):
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'confirm', kdf)
+    challenges, _, _ = service
+    sessions = Sessions(challenges.secrets, kdf, challenges.clock)
+    with transaction() as conn:
+        conn.execute("UPDATE principals SET status='disabled'")
+
+    for email in ('Student@example.invalid', 'unknown@example.invalid'):
+        with pytest.raises(Rejected) as denied:
+            sessions.login(email, data['new_password'])
+        assert (denied.value.status, denied.value.code) == (401, 'AUTH_REQUIRED')
+
+    with transaction() as conn:
+        for table in ('devices', 'auth_sessions', 'access_credentials', 'refresh_credentials'):
+            assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
 
 
 def test_t34_credential_change_while_kdf_is_outside_lock(service, monkeypatch):
