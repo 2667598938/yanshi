@@ -189,3 +189,37 @@ it('当前目录请求失败保留真实提示，并允许手填模型', async (
     wrapper.unmount()
   }
 })
+
+it.each(['服务商', '服务地址', 'Key'])('修改%s后，旧请求失败不能结束新目录加载', async setting => {
+  let rejectOldRequest, finishCurrentRequest
+  aiApi.models.mockImplementationOnce(() => new Promise((resolve, reject) => { rejectOldRequest = reject }))
+  aiApi.models.mockImplementationOnce(() => new Promise(resolve => { finishCurrentRequest = resolve }))
+  const wrapper = await mountSavedCatalogSettings()
+  try {
+    await wrapper.get('.model-row button').trigger('click')
+    if (setting === '服务商') {
+      await wrapper.findAll('.provider-card').find(b => b.text().includes('通义千问')).trigger('click')
+      await expandAdvanced(wrapper)
+    } else if (setting === '服务地址') {
+      await wrapper.get('.advanced > input').setValue('https://catalog.example.invalid/v1')
+    }
+    await wrapper.get('input[type="password"]').setValue('synthetic-new-key')
+    await flushPromises()
+    expect(aiApi.models).toHaveBeenCalledTimes(2)
+    toast.mockClear()
+    rejectOldRequest(new Error('旧目录请求失败'))
+    await flushPromises()
+    expect(toast).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('模型列表拉取失败')
+    expect(wrapper.get('.model-row button').text()).toContain('拉取中')
+    expect(wrapper.get('.model-row button').element.disabled).toBe(true)
+
+    finishCurrentRequest({ models: ['current-model'], fallback: false })
+    await flushPromises()
+    expect(wrapper.get('.model-row button').element.disabled).toBe(false)
+    expect(wrapper.get('.model-chip').text()).toContain('current-model')
+    expect(wrapper.get('.model-row input').element.disabled).toBe(true)
+  } finally {
+    wrapper.unmount()
+  }
+})
