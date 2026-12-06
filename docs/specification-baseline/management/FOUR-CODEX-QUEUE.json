@@ -1,0 +1,503 @@
+{
+  "schema_version": "four-codex-queue/1.0",
+  "date": "2026-12-06",
+  "repository": "2667598938/yanshi",
+  "queue_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+  "authorization_record": "AUTH-OWNER-FULL-20261206",
+  "purpose": "四个Codex各自可领取的具体首轮任务。先核对已有成果；新阶段缺合同/技术准入时只做准备，不重复从零开发。",
+  "branch_evidence": {
+    "observed_heads": {
+      "main": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "audit/continuous": "29fedee2c8761b44c93184df6bf086194955d9c2",
+      "business/a1-identity-schema": "8a15ed8310c99f72d30c64e59da6f06bfc542182",
+      "business/r1-identity-integration": "d49cd14b1967dbec88142595a17e434d618cc98e",
+      "chore/repository-organization-20261206": "56187276f23ce89402e6c6de2816172ddd590f8a",
+      "codex/yanshi-ai-gateway": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "audit/personal-ai-governance-20261205": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+      "feat/learning-experience-53-61": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "fix/deployed-online-loop": "09fa13742db762226745e3e728edad98cfb5c9fb"
+    },
+    "observation_type": "local_remote_tracking_snapshot",
+    "limitations": [
+      "每个source_evidence路径及内容已从固定Git对象读取并计算SHA-256；本队列作者未重新联网核实所有远端HEAD、PR、CI产物。",
+      "未运行应用、PostgreSQL、浏览器、CI或生产验证；引用报告的通过/失败只表示原报告记载。",
+      "R016未执行独立测试；旧池awaiting_evidence不能证明没有候选代码。",
+      "整理分支BRANCHES.md基于09e48c99历史快照；旧ahead/behind及数量不代表现在。"
+    ]
+  },
+  "coordination": {
+    "single_dispatcher": "codex-1",
+    "claim": "codex-1串行登记任务owner、spec_ref、code_base_ref、工作目录、分支和领取时间；其他人提交事件，不同时写共享池。assigned表示规划派单，不表示已启动或已验证。",
+    "workspace_policy": "同机使用各卡 workspace 指定的独立 worktree。跨环境使用独立 clone。开工前核对 HEAD、目标分支及已有工作树。",
+    "branch_policy": "每任务独立target_branch；首次领取核实分支是否已有成果。规范SHA与代码父SHA分别固定；不盲目合并历史分支。",
+    "shared_files": "codex-1唯一协调管理池、全局合同及集成；其余卡仅写write_paths。路径交叉需求先交接再调度。",
+    "review_policy": "codex-1独立审计codex-2/3/4的交付；codex-4仅交叉审查codex-1所写变更，作者不得自审本卡。audit_status绑定reviewed_sha及candidate_sha；新SHA按影响复审，未运行不得写通过。",
+    "events": [
+      "claimed",
+      "ready_for_review",
+      "review_changes_requested",
+      "blocked",
+      "new_commit_for_review",
+      "review_passed"
+    ],
+    "dependency_policy": "depends_on仅板内ID；external_gates保留旧D/V/R硬依赖。四卡首轮可独立领取准备，后续实施按真实依赖解锁。blocker只冻结受影响依赖链。",
+    "delivery": "task_id/spec_ref/code_base_ref/candidate_sha/变更路径/命令环境退出码原始输出/测试ID/证据路径SHA-256/失败未运行/下一动作。",
+    "activation_limit": "四个独立聊天不自动通信或因GitHub事件唤醒；此文件不是后台调度器。"
+  },
+  "tasks": [
+    {
+      "id": "4C-GOV-001",
+      "owner": "codex-1",
+      "reviewer": "codex-4",
+      "title": "核对既有PR及D/V/R实际状态，为整改排队",
+      "scope": "在本次四人协作配置交付后，核对既有PR #29/#31/#32、固定分支候选、审计原始证据及历史D/V/R台账。只交独立状态核对和具体整改排队文档，不重建四人治理，不混同当前建制分支与后续总控任务工作目录。",
+      "depends_on": [],
+      "target_branch": "docs/four-codex-pr-state-review-001",
+      "pr": null,
+      "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "reviewed_sha": null,
+      "runtime_status": "not_run",
+      "workspace": "/workspace/yanshi-codex-1",
+      "write_paths": [
+        "docs/four-codex/codex-1/"
+      ],
+      "legacy_mapping": {
+        "R-HIST": "核对已归档与待处置原件，保留未闭合技术闸门。",
+        "D-A1..D-A5": "区分候选存在、运行证据、独立验收，不据旧池重做。",
+        "V-A1..V-A5": "独立证据可访问后才登记。",
+        "R-B1/R-B2/R-02": "旧权限限制已更新，产品/技术依赖仍须核验。"
+      },
+      "external_gates": [
+        "本次协作配置已交付后领取；联网重新核对PR实际head/base/draft/CI/评审和证据。当前快照不代表最新远端状态。",
+        "完整授权不替代正式产品合同、技术依赖、验收和独立审计；缺失证据如实记录。"
+      ],
+      "source_evidence": [
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/management/AUTHORIZATION-LEDGER.json",
+          "git_blob_sha": "a6878d2d8fd52641880f30a3b83468edd06d788a",
+          "sha256": "6588dd733dbd30559d473267300163e06e2b6d3a656f6c4cc57df5168f0b3a73",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/management/NEXT-TASK.md",
+          "git_blob_sha": "bf876ef67347a6240e61c07f67d2950bff49e239",
+          "sha256": "e4af0bfef572944b825bcb534120734f2e6904dfd7e2ae048be63c7ff77b11c9",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "chore/repository-organization-20261206",
+          "commit": "56187276f23ce89402e6c6de2816172ddd590f8a",
+          "path": "docs/repository-governance/BRANCHES.md",
+          "git_blob_sha": "112ea22453158a287a9eb79eadc4124f15747190",
+          "sha256": "0ab2ccc191e6ecefaee64a75ff9b283dfddfae57385c3eecd4cecbd40c69dd58",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "audit/continuous",
+          "commit": "29fedee2c8761b44c93184df6bf086194955d9c2",
+          "path": "docs/audit/continuous/2026-12-06T062425Z-R016-cf30893.md",
+          "git_blob_sha": "8d136ac7623a2ac4379e9e705c56c9c7d24a8bdc",
+          "sha256": "61b1f87fe3c760fec2afa9e74e774e81bfba221a743cda85d6411a4dc43ec9b0",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        }
+      ],
+      "acceptance": [
+        "分别记录PR #29/#31/#32的真实head/base SHA、状态、审计绑定SHA、CI产物可访问性及证据来源，未取到则unknown/blocked。",
+        "#31仅作A1字段/迁移参考不合并；#32身份增量修复以business/r1-identity-integration为PR目标；#29 AI独立审计与其他业务候选分清基线。",
+        "将旧D-A1..D-A5、V-A1..V-A5、R-HIST/R-B1/R-B2/R-02逐项对照实际成果，分开候选存在、运行证据、审计状态及未闭合依赖。",
+        "按发现给出具体后续整改任务、负责人、审查者、固定基线、可写路径、PR目标、验收及依赖，不能因旧池awaiting_evidence重复开发。",
+        "仅提交本卡独占文档；codex-4交叉审查总控所写文档，codex-1不得自行审定本卡通过。"
+      ],
+      "next_action": "协作配置交付后，在/workspace/yanshi-codex-1独立clone/worktree从固定main基线建立本卡文档分支；重新核对#29/#31/#32及D/V/R证据，交状态对照与整改队列文档供codex-4审查。",
+      "candidate_sha": null,
+      "base_branch": "main"
+    },
+    {
+      "id": "4C-ID-001",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "身份候选R012/R016核对、整改及复验交付",
+      "scope": "继承已有A1-A4隔离服务和A5客户端，按现有审计复验整改。不改旧server生产身份路径、生产数据或独立审计结论；缺合同/浏览器决策时仅列阻断与准备证据。",
+      "depends_on": [],
+      "target_branch": "fix/four-codex-identity-review-001",
+      "pr": null,
+      "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "code_base_ref": "d49cd14b1967dbec88142595a17e434d618cc98e",
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "reviewed_sha": null,
+      "runtime_status": "not_run",
+      "workspace": "/workspace/yanshi-codex-2",
+      "write_paths": [
+        "rebuild/r1-01a/",
+        ".github/workflows/r1-identity.yml",
+        "web/src/api/identity.js",
+        "web/src/api/identity.test.js",
+        "docs/four-codex/codex-2/"
+      ],
+      "legacy_mapping": {
+        "D-A1/V-A1": "核对8a15ed8字段/迁移成果与集成候选保留情况。",
+        "D-A2/D-A3/D-A4": "只整改现有身份候选受影响路径，不宣称原完整验收通过。",
+        "D-A5/V-A5": "API层已有候选，页面/真实浏览器/全48项仍需证据。",
+        "R-B1/R-B2/R-02": "本卡不实施后续恢复、Owner身份或档案域。"
+      },
+      "external_gates": [
+        "固定原A合同与worklist的适用批准版本；错误码差异须核对有效合同后整改。",
+        "不跳过真实PostgreSQL迁移/回滚、并发及独立审计。",
+        "无锁支持策略如需改变产品范围交codex-1处理；不得无锁刷新。"
+      ],
+      "source_evidence": [
+        {
+          "branch": "audit/continuous",
+          "commit": "29fedee2c8761b44c93184df6bf086194955d9c2",
+          "path": "docs/audit/continuous/2026-12-06T062425Z-R016-cf30893.md",
+          "git_blob_sha": "8d136ac7623a2ac4379e9e705c56c9c7d24a8bdc",
+          "sha256": "61b1f87fe3c760fec2afa9e74e774e81bfba221a743cda85d6411a4dc43ec9b0",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "business/a1-identity-schema",
+          "commit": "8a15ed8310c99f72d30c64e59da6f06bfc542182",
+          "path": "server/identity_schema/FIELD-DIFF.md",
+          "git_blob_sha": "c4714e1fe6c5f55e9f127ea0eecc481627274391",
+          "sha256": "4aa87e40b4967b295ec03a481570e0e15e2dee6c4823233a3635ca19374739c9",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "business/a1-identity-schema",
+          "commit": "8a15ed8310c99f72d30c64e59da6f06bfc542182",
+          "path": "server/identity_schema/001-up.sql",
+          "git_blob_sha": "725f988e6c56e8f8a00245abd2e59d5dc61c5a8e",
+          "sha256": "cf1a665b4d638f01c4f070cb50332c7c29ee90e9a560dfb6154d0fd2e3fa9971",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "business/r1-identity-integration",
+          "commit": "d49cd14b1967dbec88142595a17e434d618cc98e",
+          "path": "rebuild/r1-01a/INTEGRATION.md",
+          "git_blob_sha": "95434d429bba272c1414fa2b8ab1f5b6816a0e06",
+          "sha256": "765ac67fb86c8d019d47045fd5b8fde5c85e27543a5ea147689aaaa80f4855cf",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "business/r1-identity-integration",
+          "commit": "d49cd14b1967dbec88142595a17e434d618cc98e",
+          "path": "rebuild/r1-01a/BLOCKERS.md",
+          "git_blob_sha": "a5f3bdc2ca0abef1442210c96176fb06143d1d18",
+          "sha256": "f02e46ae6bba55d9b052df2c766fb7aa9e0d523b6e566ce9e5e496b3b1535252",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "business/r1-identity-integration",
+          "commit": "d49cd14b1967dbec88142595a17e434d618cc98e",
+          "path": "rebuild/r1-01a/backend/sessions.py",
+          "git_blob_sha": "7d6f186d59028e7fcf03ad7546bd2b19df024040",
+          "sha256": "eb88d28fcccbd3c139267e481368a22545c78e9d7cb24c3b0f81dbfc6196284c",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "business/r1-identity-integration",
+          "commit": "d49cd14b1967dbec88142595a17e434d618cc98e",
+          "path": "web/src/api/identity.js",
+          "git_blob_sha": "98fe0e3944d4f6dde249455407a707aebd3c89d8",
+          "sha256": "9076bbce6337756869a434b4b147f5ad555cbe2261774b685d43d425b5878b50",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "business/r1-identity-integration",
+          "commit": "d49cd14b1967dbec88142595a17e434d618cc98e",
+          "path": ".github/workflows/r1-identity.yml",
+          "git_blob_sha": "094916bf5d83d6c25b878296a0125237c0dcaa65",
+          "sha256": "497d3755b7ac8e03636eec1bfc55b715cc4bc5592fd4e452f417e45e0fe5a15c",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+          "git_blob_sha": "2bb6701f2157de0ac674217e33a84a9c5079792a",
+          "sha256": "0bb9d877be5633651e39b04612ee7cf69c9f5713a942e1c9f4efbe976ab1ddd4",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/ten-operation-contracts.candidate.json",
+          "git_blob_sha": "7e35ef2d7ffd3c0ef72d22c1a494748d8294354f",
+          "sha256": "8c111f30e7733a5111807d1912c680ec447a92fb2884bba518c14ffd225f2293",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        }
+      ],
+      "acceptance": [
+        "四个发现逐项产出来源→有效合同→实际实现→复验结果；R011历史事项未独立复验不关闭。",
+        "专用合成PostgreSQL受影响迁移/回滚及并发证据真实可读，保存命令、日志、退出码和后端PID。",
+        "Web Locks缺失及真实多标签有运行结果；不能以注入模拟锁证明浏览器支持，不能运行标blocked/not_run。",
+        "提交完整候选SHA及证据SHA-256给codex-1独立复验；不自行关闭V-A1..V-A5或宣称48/48。"
+      ],
+      "next_action": "从d49cd14建独立修复分支；对照R016核对合同和四项发现，先复验再在限定路径整改；产物交codex-1审计。",
+      "audit_findings": [
+        {
+          "id": "R012-01",
+          "reported_state": "临时JUnit缺上传步骤，仍存在",
+          "action": "保留失败也可上传的真实JUnit/日志，核对审计可访问产物。"
+        },
+        {
+          "id": "R012-02",
+          "reported_state": "KDF前后预算检查；全局并发控制未验证",
+          "action": "按正式预算/并发合同真实并发复验，发现差距在本卡内修复。"
+        },
+        {
+          "id": "R016-01",
+          "reported_state": "P2潜在兼容性风险，未运行复现",
+          "action": "验无Web Locks、真实多标签和撤销隔离；依批准策略检测能力、提示错误或安全替代，禁止无锁刷新。"
+        },
+        {
+          "id": "R016-02",
+          "reported_state": "P2静态候选合同差异，非现网漏洞结论",
+          "action": "核对撤销过期revision的STATE_CONFLICT/REVISION_CONFLICT有效合同；验无撤销副作用再修复。"
+        }
+      ],
+      "candidate_sha": null,
+      "base_branch": "business/r1-identity-integration",
+      "integration_policy": "修复PR以business/r1-identity-integration为base，仅将本任务增量回交现有PR #32的候选分支；#32之后仍须codex-1按固定SHA独立审计和集成验收。#31仅作字段/迁移参考，不合并。"
+    },
+    {
+      "id": "4C-LEARN-001",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "学习领域现状、历史候选及合同差距映射",
+      "scope": "只读业务，写独立学习现状/差距/依赖/验收映射；不提前实施新学习域、重建数据模型或合并历史分支。",
+      "depends_on": [],
+      "target_branch": "docs/four-codex-learning-map-001",
+      "pr": null,
+      "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "reviewed_sha": null,
+      "runtime_status": "not_run",
+      "workspace": "/workspace/yanshi-codex-3",
+      "write_paths": [
+        "docs/four-codex/codex-3/"
+      ],
+      "legacy_mapping": {
+        "R-02": "消费档案/目标准备材料，候选不当实施合同。",
+        "R-HIST/R-B1/R-B2": "标记现有研究链未闭合依赖。",
+        "D-A1..D-A5": "不改身份，仅标记学习消费的身份前置。",
+        "V-A1..V-A5": "不替代身份验收；输出下一轮学习验收候选清单。"
+      },
+      "external_gates": [
+        "正式原则、候选工程细则和历史实现逐项区分。",
+        "新学习实现等codex-1固定正式合同及切片准入后另派卡。"
+      ],
+      "source_evidence": [
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/spec/02-learning.md",
+          "git_blob_sha": "00818a4ca35cf446f02c2d73a8743e72d571bdd2",
+          "sha256": "0e7e26364ea6038770ce224ac89c4a06eac73c7f58f5c897f4ab10389f697415",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/spec/85-f3-offline-sync.md",
+          "git_blob_sha": "2f5fc454a6b36a75fd9793a0fcbc4827657358c1",
+          "sha256": "23d24cd20d9908717e290325b304a2c3e9dd453fe4ef9abef3a3c35f53fdcfce",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/contracts/learning-domain-contracts-v2.7.14.candidate.json",
+          "git_blob_sha": "461b59535c030ff3d6368827e4142bcac40a9133",
+          "sha256": "92eaf4e0a7e300fa78dff02d1ba11a4192d2b192feba5cd3ba82397c46a9fde8",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/contracts/openapi-learning.json",
+          "git_blob_sha": "459483c630fd74ddadc59261db6224c28ff8db9e",
+          "sha256": "439ae956c03820b2a7a8c5addd4841a5c01bf4219a56b487f616d7a20b6e52f4",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "server/app/services/sync.py",
+          "git_blob_sha": "bb397928e3d12d81175130cbe78510a868e692cd",
+          "sha256": "c752ca10d46a1719b24b974d50f928b81727c37aaba9cb44dff2d0e2116a631f",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "web/src/views/TasksView.vue",
+          "git_blob_sha": "e0d59c039d91c1cc3f453a12659fb6d5309c041f",
+          "sha256": "77c05342600b94753875a9ca02623017770bba5100ef3557795fc9291c257a23",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "feat/learning-experience-53-61",
+          "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+          "path": "docs/upgrade-53-61.md",
+          "git_blob_sha": "7839db7b6dd499699a6de8fc9a57f28f12c052b8",
+          "sha256": "f29479432104997ac5d94a6c924408932e0a6690b38fdfae9afb65129552d6aa",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "fix/deployed-online-loop",
+          "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+          "path": "server/app/services/sync.py",
+          "git_blob_sha": "bb397928e3d12d81175130cbe78510a868e692cd",
+          "sha256": "c752ca10d46a1719b24b974d50f928b81727c37aaba9cb44dff2d0e2116a631f",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        }
+      ],
+      "acceptance": [
+        "按专注/任务/错题复习/同步列决策ID、合同状态、main代码路径、历史候选差异和原始测试路径。",
+        "对比main、c73e642和09fa137固定快照，区分已在main、独有可复用、冲突及未核实；不以文件数/存在计完成。",
+        "列身份、R-02、历史闸门依赖及最小下一切片可写路径、验收与准入缺口。",
+        "每个引用绑定SHA/路径；未运行标not_run，报告交codex-1审查映射准确性。"
+      ],
+      "next_action": "从main固定SHA建独立文档分支，核对学习同步与TasksView，再对比两个历史候选及学习合同，只提交本卡独占文档。",
+      "candidate_sha": null,
+      "base_branch": "main"
+    },
+    {
+      "id": "4C-COLLAB-AI-001",
+      "owner": "codex-4",
+      "reviewer": "codex-1",
+      "title": "房间协作与AI候选/审计映射及独立复验准备",
+      "scope": "只读核对协作/AI现有实现和审计，写独立证据矩阵；不修复被审业务代码或改Personal原报告。仅交叉审查codex-1所写总控变更；其他三卡统一由codex-1独立审计。",
+      "depends_on": [],
+      "target_branch": "audit/four-codex-collab-ai-map-001",
+      "pr": null,
+      "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "reviewed_sha": null,
+      "runtime_status": "not_run",
+      "workspace": "/workspace/yanshi-codex-4",
+      "write_paths": [
+        "docs/four-codex/codex-4/"
+      ],
+      "legacy_mapping": {
+        "R-B1/R-B2": "标记独立身份、Owner权限等前置，不实施后续身份域。",
+        "R-HIST": "保留历史缺口，不以旧包代正式合同。",
+        "V-A1..V-A5": "只核对既有审计记录与证据缺口，不执行身份候选独立审定；身份整改由codex-1审计。",
+        "D-A1..D-A5": "不写身份实现，R016仅作待复验输入。"
+      },
+      "external_gates": [
+        "AI候选合同不自动Approved；spec/161记载62项仍全禁用，存在Gateway代码不等于可启新工具。",
+        "Personal审计09e48c99与Gateway候选c9070f7需逐项对齐，不能照搬旧结论。",
+        "真实设备/供应商、计量及完整密钥轮换未运行项维持blocked/not_run。"
+      ],
+      "source_evidence": [
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/spec/43-r0-11-social-rooms.md",
+          "git_blob_sha": "ca699e62771303c108a35943df79a3a022567749",
+          "sha256": "1f5d28810ae51b7f77ef4e29e1d6e526ff6d02f7c5ae6024992aeb980a4a6bdc",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "server/app/services/room.py",
+          "git_blob_sha": "2dff26b75a4f72a75dbc9e7f1c238d2eb6308bbb",
+          "sha256": "350a485150ca5c18827bdc0f0120ddf1d0bc0a582c01d79e661dd9d61d971bef",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "main",
+          "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+          "path": "docs/specification-baseline/spec/161-f3-learning-ai-tool-contracts.md",
+          "git_blob_sha": "49a43277eca02d9206016826f514585134152acc",
+          "sha256": "105deb3d95aa6f539c15253eaca517e3ce464970070c8084492bf4c14d2745ea",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "codex/yanshi-ai-gateway",
+          "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+          "path": "server/app/services/ai_gateway.py",
+          "git_blob_sha": "f065a5d77774c6b156eefd1ae8c93bd75ae381c0",
+          "sha256": "725eda1f47fa249a9b4961c0afe5606acb221c8315ca16640e5b8949ce745bed",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "codex/yanshi-ai-gateway",
+          "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+          "path": "server/app/tests/test_ai_gateway_egress.py",
+          "git_blob_sha": "455eed551f66f543b7c55b4dd40a24ccc96c5b35",
+          "sha256": "c49bdc8637abfed97a1fe80aa63681078fde41ed4ca97753fb2b6a96f2698ce1",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "audit/personal-ai-governance-20261205",
+          "commit": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+          "path": "docs/personal-ai-audit/INDEPENDENT-AUDIT-R1.md",
+          "git_blob_sha": "bad6d9cd5ef275c85a4e1e765414daa1f94b3f58",
+          "sha256": "cb4029cc33e6026e00fd52eb3695147ace9a20cbf44a78919cfa19dd035c8d1a",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "audit/personal-ai-governance-20261205",
+          "commit": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+          "path": "docs/personal-ai-audit/SOURCE-REVIEW.json",
+          "git_blob_sha": "65033d0bcb17c935c6d95502e373c87053587ae6",
+          "sha256": "afd560fb5e75ee7b07af3a310962d0497d319e8d3e8ebf62568ab6587266c053",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "audit/personal-ai-governance-20261205",
+          "commit": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+          "path": "server/app/tests/personal_ai/test_production_secret.py",
+          "git_blob_sha": "d402ac40eb8e1998afabd013709c97baf271ddd2",
+          "sha256": "58d0fcbb5b061992c0d26cea9f1876e3dd0c57eee25805648ce40397b3599c17",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        },
+        {
+          "branch": "audit/continuous",
+          "commit": "29fedee2c8761b44c93184df6bf086194955d9c2",
+          "path": "docs/audit/continuous/2026-12-06T062425Z-R016-cf30893.md",
+          "git_blob_sha": "8d136ac7623a2ac4379e9e705c56c9c7d24a8bdc",
+          "sha256": "61b1f87fe3c760fec2afa9e74e774e81bfba221a743cda85d6411a4dc43ec9b0",
+          "verification": "local_git_object_read; runtime_not_run; live_remote_head_not_rechecked"
+        }
+      ],
+      "acceptance": [
+        "按房间权限/共享隔离/协作状态、AI连接/目录/出口/密钥/预算列正式依据、实现SHA、审计及证据缺口。",
+        "PER-F01..F04及PER-G01区分旧main发现、Gateway候选差异、待实测项；未运行不关闭。",
+        "R016记载Personal PR29两次CI失败只记report_observed_failed，取得确切产物后归因，不冒称已修复。",
+        "交可执行复验清单与准入缺口，由codex-1审查本卡；不得自审，身份整改由codex-1绑定后续候选SHA独立审计。"
+      ],
+      "next_action": "从main固定SHA建独立映射分支，读Personal报告和SOURCE-REVIEW，逐项核对Gateway候选及main房间权限代码，交独占文档与证据缺口。",
+      "candidate_sha": null,
+      "base_branch": "main"
+    }
+  ],
+  "required_workflows_by_pr": {
+    "32": [
+      ".github/workflows/r1-identity.yml"
+    ],
+    "29": [
+      ".github/workflows/personal-ai-audit.yml"
+    ]
+  }
+}

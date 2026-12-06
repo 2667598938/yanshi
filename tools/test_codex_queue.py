@@ -1,0 +1,139 @@
+"""Queue invariants that prevent concurrent ownership and dependency mistakes."""
+
+from contextlib import redirect_stderr, redirect_stdout
+from copy import deepcopy
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import codex_queue
+
+
+def task(task_id="A", owner="codex-2", **updates):
+    result = {
+        "id": task_id,
+        "title": "任务",
+        "owner": owner,
+        "reviewer": "codex-1",
+        "status": "assigned",
+        "spec_ref": "a" * 40,
+        "code_base_ref": "b" * 40,
+        "depends_on": [],
+        "write_paths": [f"evidence/{task_id}/"],
+        "next_action": "执行任务合同",
+    }
+    result.update(updates)
+    return result
+
+
+def done_task(task_id="A", owner="codex-2", **updates):
+    result = task(task_id, owner, status="done", audit_status="passed", candidate_sha="c" * 40, reviewed_sha="c" * 40)
+    result.update(updates)
+    return result
+
+
+class QueueTests(unittest.TestCase):
+    def errors(self, *tasks):
+        return "\n".join(codex_queue.validate_queue({"tasks": list(tasks)}))
+
+    def test_parallel_independent_tasks_are_valid(self):
+        self.assertEqual(self.errors(task(), task("B", "codex-3")), "")
+
+    def test_duplicate_id_and_self_review_rejected(self):
+        self.assertIn("重复任务", self.errors(task(), task()))
+        self.assertIn("不能相同", self.errors(task(reviewer="codex-2")))
+
+    def test_assigned_is_active_and_blocked_releases_slot(self):
+        self.assertIn("同时有活动任务", self.errors(task(), task("B")))
+        self.assertEqual(self.errors(task(status="blocked"), task("B")), "")
+
+    def test_prefix_overlap_but_not_neighbor_directory(self):
+        self.assertIn("写入冲突", self.errors(task(write_paths=["web/src/"]), task("B", "codex-3", write_paths=["web/src/main.js"])))
+        self.assertIn("写入冲突", self.errors(task(write_paths=["web/src/main.js"]), task("B", "codex-3", write_paths=["web/src/main.js"])))
+        self.assertEqual(self.errors(task(write_paths=["web/src/"]), task("B", "codex-3", write_paths=["web/src-extra/main.js"])), "")
+
+    def test_noncanonical_and_glob_paths_rejected(self):
+        for value in ("/root/file", "../file", "./file", "web//src", "web/../src", "web\\src", "web/*.js", "web/[a].js", "web/{a,b}", "web/?", "C:/file", " web/src", "web/src\n", "", "/"):
+            with self.subTest(value=value):
+                self.assertFalse(codex_queue.normalized_write_path(value))
+        for value in ("web/src/", ".github/workflows/ci.yml", "docs/中文.md"):
+            self.assertTrue(codex_queue.normalized_write_path(value))
+
+    def test_missing_and_cyclic_dependency_rejected(self):
+        self.assertIn("缺失依赖", self.errors(task(depends_on=["missing"])))
+        self.assertIn("循环依赖", self.errors(task(depends_on=["B"]), task("B", "codex-3", depends_on=["A"])))
+        self.assertIn("循环依赖", self.errors(task(depends_on=["A"])))
+
+    def test_done_requires_done_dependencies(self):
+        self.assertIn("要求依赖 A 已 done", self.errors(task(status="blocked"), done_task("B", "codex-3", depends_on=["A"])))
+        self.assertEqual(self.errors(done_task(), task("B", "codex-3", status="working", depends_on=["A"])), "")
+
+    def test_done_requires_independent_audit_bound_to_candidate(self):
+        self.assertIn("未审计卡不能释放", self.errors(task(status="done")))
+        for updates in ({"audit_status": "outstanding"}, {"reviewed_sha": None}, {"candidate_sha": None}, {"reviewed_sha": "d" * 40}):
+            with self.subTest(updates=updates):
+                self.assertTrue(self.errors(done_task(**updates)))
+        self.assertEqual(self.errors(done_task()), "")
+
+    def test_new_candidate_cannot_reuse_pass_even_before_done(self):
+        self.assertIn("新候选 SHA 不得沿用旧 pass", self.errors(done_task(status="review", candidate_sha="d" * 40)))
+        self.assertEqual(self.errors(done_task(status="review")), "")
+
+    def test_unaudited_done_cannot_release_downstream(self):
+        self.assertIn("要求依赖 A 已 done 且审计通过", self.errors(task(status="done"), task("B", "codex-3", status="working", depends_on=["A"])))
+
+    def test_assigned_can_wait_but_working_cannot_skip_dependency(self):
+        first = task(status="blocked")
+        second = task("B", "codex-3", depends_on=["A"])
+        self.assertEqual(self.errors(first, second), "")
+        second["status"] = "working"
+        self.assertIn("要求依赖 A 已 done", self.errors(first, second))
+
+    def test_schema_errors_are_reported_not_raised(self):
+        for value in (None, [], {"tasks": None}, {"tasks": [None]}):
+            self.assertTrue(codex_queue.validate_queue(value))
+        for field, value in (("owner", []), ("reviewer", "nobody"), ("status", []), ("status", "passed"), ("spec_ref", "main"), ("code_base_ref", "1234"), ("depends_on", [1]), ("write_paths", "web/")):
+            with self.subTest(field=field, value=value):
+                self.assertTrue(codex_queue.validate_queue({"tasks": [task(**{field: value})]}))
+        for malformed_status in ([], {}, True, None):
+            with self.subTest(status=malformed_status):
+                self.assertTrue(self.errors(task(status=malformed_status, depends_on=["B"]), task("B", "codex-3")))
+
+    def test_display_shows_blocked_dependencies_and_independent_work(self):
+        queue = {"tasks": [task(status="blocked"), task("B", "codex-3", depends_on=["A"]), task("C", "codex-4")]}
+        output = codex_queue.display_queue(queue)
+        self.assertIn("等待依赖: A (blocked)", output)
+        self.assertIn("无关且已满足条件的任务可继续", output)
+        self.assertIn("C [assigned]", output)
+        self.assertIn("静态验证不核实真实 PR", output)
+
+    def test_owner_filter_does_not_hide_other_tasks_validation_failure(self):
+        queue = {"tasks": [task(), task("B", "codex-3", reviewer="codex-3")]}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "queue.json"
+            path.write_text(json.dumps(queue), encoding="utf-8")
+            with redirect_stderr(io.StringIO()) as stderr, redirect_stdout(io.StringIO()) as stdout:
+                result = codex_queue.main(["--queue", str(path), "--owner", "codex-2"])
+            self.assertEqual(result, 1)
+            self.assertIn("不能相同", stderr.getvalue())
+            self.assertEqual(stdout.getvalue(), "")
+
+    def test_cli_success_filters_owner_and_disclaims_pr_verification(self):
+        queue = {"tasks": [task(pr="https://github.com/2667598938/yanshi/pull/1"), task("B", "codex-3")]}
+        original = deepcopy(queue)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "queue.json"
+            path.write_text(json.dumps(queue), encoding="utf-8")
+            with redirect_stdout(io.StringIO()) as stdout:
+                result = codex_queue.main(["--queue", str(path), "--owner", "codex-2"])
+            self.assertEqual(result, 0)
+            self.assertIn("A [assigned]", stdout.getvalue())
+            self.assertNotIn("B [assigned]", stdout.getvalue())
+            self.assertIn("产出 PR（未远端核验）", stdout.getvalue())
+            self.assertEqual(json.loads(path.read_text()), original)
+
+
+if __name__ == "__main__":
+    unittest.main()
