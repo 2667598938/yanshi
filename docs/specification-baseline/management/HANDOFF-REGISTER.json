@@ -46,7 +46,7 @@
   ],
   "current_checkpoint": {
     "date": "2026-12-06",
-    "main_sha": "7aad1c5b166a6880a70a94bf777a423e06d60182",
+    "main_sha": "314b8327235d312f0831e810f40a16501b56bdcd",
     "authorization": "AUTH-OWNER-FULL-20261206",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
@@ -55,10 +55,10 @@
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,
-        "head_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+        "head_sha": "44d883b53a9452f945f62aad028d292083530999",
         "state": "draft_acceptance_open",
-        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461307800",
-        "next_action": "Codex 2 对账 A5；保留 T41 Owner 与 T48 账本和部署缺口。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461552916",
+        "next_action": "检查当前身份专项运行，继续正式分项验收。"
       },
       {
         "task_id": "4C-COLLAB-AI-001",
@@ -144,9 +144,11 @@
       {
         "task_id": "4C-COLLAB-AI-006",
         "role": "codex-1",
-        "state": "working",
-        "evidence": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243",
-        "next_action": "Codex 1 从固定基线接续实现；Codex 2 独立复核，身份关键验收冲突时由 Codex 3 接手复核。"
+        "state": "review",
+        "evidence": "https://github.com/2667598938/yanshi/pull/86",
+        "next_action": "Codex 2 独立复核，Codex 3 备援。候选需独立复核和同 SHA CI。",
+        "pr": 86,
+        "head_sha": "abbe30a91d13cf65c97ccd468fb4d31219bd2d29"
       },
       {
         "task_id": "4C-ID-013",
@@ -169,15 +171,37 @@
       {
         "task_id": "4C-ID-014",
         "role": "codex-2",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461349622",
-        "next_action": "A5 逐项验收证据与缺口对账"
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130",
+        "next_action": "Codex 2 接续 4C-ID-015。正式 A5 继续分项验收。",
+        "pr": 87,
+        "head_sha": "e928b29f03ae86c9b79aee0606e469cee1852dcd"
+      },
+      {
+        "task_id": "4C-ID-015",
+        "role": "codex-2",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461552916",
+        "next_action": "Codex 2 优先复核 #86，并提交 A5 下一张可执行切片。",
+        "pr": 89,
+        "head_sha": "e9d9ff9a2dedb829bab28d36a85831d584b922bc"
+      },
+      {
+        "task_id": "4C-LEARN-023",
+        "role": "codex-3",
+        "state": "review",
+        "pr": 88,
+        "head_sha": "b66efcabde42520d2adb075bb307baad12889c38",
+        "evidence": "https://github.com/2667598938/yanshi/pull/88#issuecomment-7461474884",
+        "next_action": "同 SHA 独立 5 项通过，等待后端 CI。下个累计番茄切片依赖计时 store 集成。"
       }
     ],
     "queue_review": {
       "pr": 81,
       "reviewer": "codex-3",
-      "state": "requested"
+      "state": "integrated",
+      "reviewed_sha": "22b3621889d0cfe767041fc1ffe6e08378794e87",
+      "readback": "https://github.com/2667598938/yanshi/pull/81#issuecomment-7461490055"
     },
     "execution_roles": {
       "primary": [
