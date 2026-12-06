@@ -1,0 +1,73 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, expect, it, vi } from 'vitest'
+import { roomApi } from '../src/api'
+import RoomMedia from '../src/components/RoomMedia.vue'
+import RoomView from '../src/views/RoomView.vue'
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { id: '4' }, name: 'room-detail' }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
+}))
+vi.mock('../src/api', () => ({
+  roomApi: { get: vi.fn(), postMessage: vi.fn() },
+}))
+vi.mock('../src/stores/auth', () => ({
+  useAuthStore: () => ({
+    user: { id: 1, nickname: '研友' },
+    isAdmin: false,
+    accessToken: 'synthetic-room-session',
+  }),
+}))
+vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
+vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+
+let wrapper
+
+afterEach(() => {
+  wrapper?.unmount()
+  vi.unstubAllGlobals()
+})
+
+it('摄像头权限被拒后仍能通过房间留言板发送并看到已保存的留言', async () => {
+  const capture = vi.fn().mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError'))
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: capture } })
+
+  const room = {
+    id: 4, capacity: 6, my_role: 'member', room_type: 'av_room', media_mode: 'mesh',
+  }
+  const content = '今天一起复习'
+  const saved = {
+    id: 41, user_id: 1, mine: true, nickname: '研友', content,
+    created_at: '2026-12-06T08:00:00Z',
+  }
+  let messages = []
+  roomApi.get.mockImplementation(async () => ({
+    room, joined: true, members: [], ranking: { today: [], week: [], all: [] }, messages,
+  }))
+  roomApi.postMessage.mockImplementation(async () => {
+    messages = [saved]
+  })
+
+  wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  await flushPromises()
+  const media = wrapper.getComponent(RoomMedia)
+  await media.get('button.btn-primary').trigger('click')
+  await flushPromises()
+  expect(capture).toHaveBeenCalledOnce()
+  expect(capture).toHaveBeenCalledWith(expect.objectContaining({ video: expect.any(Object) }))
+  expect(media.get('[role="alert"]').text()).toContain('未获得设备权限')
+
+  const input = wrapper.get('.msg-input input')
+  await input.setValue(content)
+  const send = wrapper.get('button[title="发送留言"]')
+  expect(send.element.disabled).toBe(false)
+  await send.trigger('click')
+  await flushPromises()
+
+  expect(roomApi.postMessage).toHaveBeenCalledExactlyOnceWith(content, 4)
+  expect(wrapper.findAll('.msg')).toHaveLength(1)
+  expect(wrapper.get('.msg').text()).toContain(content)
+  expect(wrapper.get('.msg').text()).not.toContain('发送中')
+  expect(input.element.value).toBe('')
+})
