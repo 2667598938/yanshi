@@ -869,7 +869,12 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
         if online and (u.id == current_user.id or (not private and shared)):
             online_count += 1
         hide = u.id != current_user.id and (private or not shared)
-        display_status = p.status if online else "offline"
+        if p is None:
+            display_status = "unknown"
+        elif online or p.status == "offline":
+            display_status = p.status
+        else:
+            display_status = "stale"
         focus_sec = None
         if online and p and p.status == "focusing" and p.focus_started_at:
             focus_sec = min(max(now_ms - p.focus_started_at, 0) // 1000, MAX_FOCUS_SEC)

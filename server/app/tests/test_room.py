@@ -287,20 +287,29 @@ def _admin_create_member(client, ah, email, name):
     return uid, guest
 
 
-def test_offline_after_heartbeat_window(client):
-    """心跳后超过 90 秒未续约即判离线：把 last_heartbeat_at 回拨 120 秒验证。"""
-    from datetime import timedelta
-    from sqlalchemy import select
-    from app.models import RoomPresence
-    from app.time import utcnow
+def test_room_detail_distinguishes_unknown_stale_and_offline(client, monkeypatch):
+    from app.services import room as room_service
 
     admin = login(client, **ADMIN)
     ah = auth_header(admin["access_token"])
-    uid, fh = _admin_create_member(client, ah, "hb@test.com", "心跳同学")
+    _, fh = _admin_create_member(client, ah, "hb@test.com", "心跳同学")
+    room_id = client.get("/api/v1/room", headers=ah).json()["data"]["room"]["id"]
+    detail_url = f"/api/v1/rooms/{room_id}"
+    now = room_service.utcnow()
+    monkeypatch.setattr(room_service, "utcnow", lambda: now)
+
+    def read_member():
+        response = client.get(detail_url, headers=ah)
+        assert response.status_code == 200, response.text
+        state = response.json()["data"]
+        return find_member(state, "心跳同学"), state["room"]["online_count"]
+
+    member, count = read_member()
+    assert (member["presence"]["status"], member["online"], count) == ("unknown", False, 0)
 
     started = int(time.time() * 1000) - 120_000
     r = client.post(
-        "/api/v1/room/heartbeat",
+        f"{detail_url}/heartbeat",
         headers=fh,
         json={
             "status": "focusing",
@@ -312,21 +321,26 @@ def test_offline_after_heartbeat_window(client):
         },
     )
     assert r.status_code == 200, r.text
-    # 刚心跳：在线
-    state = client.get("/api/v1/room", headers=ah).json()["data"]
-    me = find_member(state, "心跳同学")
-    assert me["online"] is True
+    now += timedelta(seconds=room_service.ONLINE_WINDOW_SEC)
+    member, count = read_member()
+    assert (member["presence"]["status"], member["online"], count) == ("focusing", True, 1)
+    assert member["presence"]["subject_name"] == "数学"
+    assert member["presence"]["focus_started_at"] == started
 
-    # 把心跳时间回拨 120 秒（>90 秒窗口），模拟离线
-    with client.app.state.session_factory() as db:
-        p = db.scalar(select(RoomPresence).where(RoomPresence.user_id == uid))
-        p.last_heartbeat_at = utcnow() - timedelta(seconds=120)
-        db.commit()
-    state = client.get("/api/v1/room", headers=ah).json()["data"]
-    me = find_member(state, "心跳同学")
-    assert me["online"] is False
-    assert me["presence"]["status"] == "offline"
-    assert state["room"]["online_count"] == 0
+    now += timedelta(seconds=1)
+    member, count = read_member()
+    assert (member["presence"]["status"], member["online"], count) == ("stale", False, 0)
+    assert member["presence"]["subject_name"] == ""
+    assert member["presence"]["focus_started_at"] is None
+
+    r = client.post(f"{detail_url}/heartbeat", headers=fh, json={"status": "offline"})
+    assert r.status_code == 200, r.text
+    member, count = read_member()
+    assert (member["presence"]["status"], member["online"], count) == ("offline", False, 0)
+
+    now += timedelta(seconds=room_service.ONLINE_WINDOW_SEC + 1)
+    member, count = read_member()
+    assert (member["presence"]["status"], member["online"], count) == ("offline", False, 0)
 
 
 def test_ranking_today_week_all_aggregation(client):
