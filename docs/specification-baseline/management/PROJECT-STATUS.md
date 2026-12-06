@@ -2,11 +2,11 @@
 
 ## 当前交付状态 · 2026-12-06
 
-取样 main 为 `5357ea310edd17f67323f8e5a122bcea14a0fbe2`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `43c2e7f06077bbb33ccddd44a447470d4a834b90`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** 正式跟踪 [#32](https://github.com/2667598938/yanshi/pull/32)，当前草稿提交 `1c92b12f775a1ffaab91ee05d1548e6f2cae0566` 的常规和身份专项 CI 都已通过，专项归档回读为 68 项、0 失败。2 CPU、2 GiB 的 T32/T35 合成复验也已归档。68 是专项测试记录数，T41/T45/T48、A5 及正式准入仍待相应验收。结构对照见 [#31](https://github.com/2667598938/yanshi/pull/31)。[同 SHA 审核](https://github.com/2667598938/yanshi/pull/32#issuecomment-7458351175) · [容量证据](https://github.com/2667598938/yanshi/pull/50#issuecomment-7458255719)
-- **学习。** 错题复习本地回归、跨设备结算预检、候选工程合同、PostgreSQL 唯一结算夹具和合成影子迁移已分批合入。正式接口、旧端行为、数据映射及生产迁移仍有各自前置。下一项是现行源记录回归。[合同 #59](https://github.com/2667598938/yanshi/pull/59) · [合成迁移 #62](https://github.com/2667598938/yanshi/pull/62) · [后续派工](https://github.com/2667598938/yanshi/pull/62#issuecomment-7458712603)
-- **协作与 AI。** Codex 5 接续原 Codex 4 席位。房间文字回归已派发。#29 的发布阻断仍待原 Business 的固定整改候选和对应验收证据，按受影响范围跟踪。[接任](https://github.com/2667598938/yanshi/pull/47#issuecomment-7458408441) · [房间任务](https://github.com/2667598938/yanshi/pull/40#issuecomment-7458616494) · [AI 整改交接](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
+- **身份。** 正式跟踪 [#32](https://github.com/2667598938/yanshi/pull/32)，容量归档已进入草稿提交 `17ce24281da676020c69154c92f432f4f5c6ac8f`，按该 SHA 重新核对 CI。前一集成提交 `1c92b12f775a1ffaab91ee05d1548e6f2cae0566` 的常规和身份专项 CI 已通过，专项归档回读为 68 项、0 失败。2 CPU、2 GiB 的 T32/T35 合成复验也已归档。68 是专项测试记录数，T41/T45/T48、A5 及正式准入仍待相应验收。结构对照见 [#31](https://github.com/2667598938/yanshi/pull/31)。[同 SHA 审核](https://github.com/2667598938/yanshi/pull/32#issuecomment-7458351175) · [容量证据](https://github.com/2667598938/yanshi/pull/50#issuecomment-7458255719)
+- **学习。** 错题复习本地回归、跨设备结算预检、候选工程合同、PostgreSQL 唯一结算夹具和合成影子迁移已分批合入。正式接口、旧端行为、数据映射及生产迁移仍有各自前置。现行同步来源、旧批次重连及任务关联专注验证已合入。[合同 #59](https://github.com/2667598938/yanshi/pull/59) · [合成迁移 #62](https://github.com/2667598938/yanshi/pull/62) · [后续派工](https://github.com/2667598938/yanshi/pull/62#issuecomment-7458712603)
+- **协作与 AI。** Codex 5 接续原 Codex 4 席位。拒绝摄像头后仍能发送文字的回归已合入，成员未知状态的修正已派发。#29 的发布阻断仍待原 Business 的固定整改候选和对应验收证据，按受影响范围跟踪。[接任](https://github.com/2667598938/yanshi/pull/47#issuecomment-7458408441) · [房间任务](https://github.com/2667598938/yanshi/pull/40#issuecomment-7458616494) · [AI 整改交接](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 
 ## 历史检查点 · C2 管理归档
