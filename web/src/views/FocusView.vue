@@ -107,6 +107,8 @@ async function addFocusSubject() {
 const sheet = ref(false) // false | 'confirm' | 'done'
 const note = ref('')
 const finished = ref(null)
+const finishing = ref(false)
+const finishError = ref('')
 
 const phase = computed(() =>
   timer.rest ? (timer.rest.finished ? 'restReady' : 'resting') : !timer.current ? 'idle' : timer.isPaused ? 'paused' : 'focusing'
@@ -235,22 +237,37 @@ function toggle() {
   else timer.pause()
 }
 function openConfirm() {
+  if (finishing.value) return
   note.value = ''
+  finishError.value = ''
   sheet.value = 'confirm'
 }
-async function record() {
-  const s = await timer.finish(false, note.value)
-  finished.value = s
-  sheet.value = 'done'
-  toast('已记录这次专注')
+function closeSheet() {
+  if (!finishing.value) sheet.value = false
 }
-async function giveup() {
-  const s = await timer.abort()
-  sheet.value = false
-  if (s && s.actualSec > 0) {
-    toast(`已放弃，保留实际专注 ${Math.max(1, Math.round(s.actualSec / 60))} 分钟`)
-  } else {
-    toast('已放弃')
+async function finishManually(abandon = false) {
+  if (finishing.value) return
+  finishing.value = true
+  finishError.value = ''
+  try {
+    const session = abandon ? await timer.abort() : await timer.finish(false, note.value)
+    if (!session) return
+    if (abandon) {
+      sheet.value = false
+      toast(session.actualSec > 0
+        ? `已放弃，保留实际专注 ${Math.max(1, Math.round(session.actualSec / 60))} 分钟`
+        : '已放弃')
+      return
+    }
+    finished.value = session
+    sheet.value = 'done'
+    toast('已记录这次专注')
+  } catch (error) {
+    finishError.value = error?.name === 'QuotaExceededError'
+      ? '本机存储空间不足。请清理空间后重试，本次专注仍保留。'
+      : '保存失败，本次专注仍保留。请重试。'
+  } finally {
+    finishing.value = false
   }
 }
 function goMistake() {
@@ -576,8 +593,8 @@ watch(
     </div>
 
     <!-- 结束确认 -->
-    <div v-if="sheet" class="mask" @click.self="sheet = false">
-      <div class="sheet">
+    <div v-if="sheet" class="mask" @click.self="closeSheet">
+      <div class="sheet" :aria-busy="finishing">
         <!-- 记录前 -->
         <template v-if="sheet === 'confirm'">
           <div class="sheet-title">结束这次专注？</div>
@@ -588,15 +605,17 @@ watch(
             v-model="note"
             class="note-input"
             rows="2"
+            :disabled="finishing"
             placeholder="备注：做了哪套真题 / 哪一章（可选）"
           ></textarea>
-          <button class="btn btn-tomato btn-block mt12" @click="record">
+          <p v-if="finishError" class="finish-error" role="alert">{{ finishError }}</p>
+          <button class="btn btn-tomato btn-block mt12" :disabled="finishing" @click="finishManually()">
             <Check :size="18" />记录并结束（按实际时长）
           </button>
-          <button class="btn btn-danger btn-block mt8" @click="giveup">
+          <button class="btn btn-danger btn-block mt8" :disabled="finishing" @click="finishManually(true)">
               <X :size="18" />放弃（保留已专注时长）
           </button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = false">继续专注</button>
+          <button class="btn btn-ghost btn-block mt8" :disabled="finishing" @click="closeSheet">继续专注</button>
         </template>
 
         <!-- 记录后 -->
@@ -995,5 +1014,10 @@ watch(
   color: var(--sub);
   font-size: 14px;
   margin: 8px 0 14px;
+}
+.finish-error {
+  margin: 8px 0 0;
+  color: var(--red);
+  font-size: 14px;
 }
 </style>
