@@ -4,9 +4,12 @@ from datetime import timedelta
 from queue import Queue
 from threading import Event
 from time import monotonic, sleep
+from uuid import uuid4
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
+from psycopg import sql
 
 from test_challenges import service
 from test_registration import confirmation_fixture
@@ -194,6 +197,120 @@ def test_t45_waiting_session_operation_observes_committed_revocation(
     with transaction() as conn:
         assert conn.execute("SELECT count(*) AS n FROM domain_outbox WHERE event_type='SessionRevoked'").fetchone()['n'] == 1
     assert sessions.list(other['access_token'])['items']
+
+
+@pytest.fixture
+def t45_synthetic_object():
+    table = sql.Identifier('yanshi_a1', f't45_object_{uuid4().hex}')
+    with transaction() as conn:
+        conn.execute(sql.SQL('CREATE TABLE {} (principal_id uuid PRIMARY KEY, version integer NOT NULL)').format(table))
+    try:
+        yield table
+    finally:
+        with transaction() as conn:
+            conn.execute(sql.SQL('DROP TABLE {}').format(table))
+
+
+def test_t45_synthetic_object_rechecks_authorization_before_output(
+    service, registered, t45_synthetic_object, monkeypatch, record_property,
+):
+    registration, sessions, _, credentials = registered
+    stale, _, _ = sessions.login(**credentials)
+    survivor, _, _ = sessions.login(**credentials)
+    stale_headers = {'Authorization': 'Bearer ' + stale['access_token'], 'Origin': ORIGIN}
+    survivor_headers = {'Authorization': 'Bearer ' + survivor['access_token'], 'Origin': ORIGIN}
+    table = t45_synthetic_object
+    with transaction() as conn:
+        principal_id = conn.execute(
+            'SELECT principal_id FROM auth_sessions WHERE id = %s', (stale['session_id'],),
+        ).fetchone()['principal_id']
+        conn.execute(sql.SQL('INSERT INTO {} VALUES (%s, 0)').format(table), (principal_id,))
+
+    app = create_app(service[0], registration, ORIGIN)
+    path = '/__test__/t45-protected-object'
+    read_prepared = Queue()
+    allow_output_check = Event()
+    output_pids, revoke_pids, write_pids = [], [], []
+
+    def probe_token(request):
+        scheme, _, token = request.headers.get('Authorization', '').partition(' ')
+        assert scheme == 'Bearer' and token, 'T45 fixture must supply a bearer credential'
+        return token
+
+    @app.get(path)
+    def read_object(request: Request):
+        token = probe_token(request)
+        with transaction() as conn:
+            principal, session, _ = sessions._access(conn, token)
+            prepared = conn.execute(
+                sql.SQL('SELECT version FROM {} WHERE principal_id = %s').format(table), (principal['id'],),
+            ).fetchone()
+            read_pid = conn.info.backend_pid
+        if str(session['id']) == stale['session_id']:
+            read_prepared.put((read_pid, prepared['version']))
+            assert allow_output_check.wait(timeout=10)
+        with transaction() as conn:
+            output_pids.append(conn.info.backend_pid)
+            sessions._access(conn, token)
+            return prepared
+
+    @app.post(path)
+    def update_object(request: Request):
+        with transaction() as conn:
+            write_pids.append(conn.info.backend_pid)
+            principal, _, _ = sessions._access(conn, probe_token(request))
+            return conn.execute(
+                sql.SQL('UPDATE {} SET version = version + 1 WHERE principal_id = %s RETURNING version')
+                .format(table),
+                (principal['id'],),
+            ).fetchone()
+
+    @contextmanager
+    def observe_revoke():
+        with transaction() as conn:
+            pid = conn.info.backend_pid
+            yield conn
+        revoke_pids.append(pid)
+
+    with TestClient(app, base_url=ORIGIN) as client, ThreadPoolExecutor(max_workers=1) as pool:
+        assert client.get(path, headers=survivor_headers).json() == {'version': 0}
+        assert client.post(path, headers=survivor_headers, json={}).json() == {'version': 1}
+        output_pids.clear()
+        write_pids.clear()
+        pending = pool.submit(client.get, path, headers=stale_headers)
+        try:
+            read_pid, prepared_version = read_prepared.get(timeout=8)
+            assert prepared_version == 1
+            with monkeypatch.context() as patch:
+                patch.setattr(session_module, 'transaction', observe_revoke)
+                revoked = client.post(
+                    f"{SESSION_PATH}/{stale['session_id']}/revoke",
+                    headers={**survivor_headers, 'Idempotency-Key': 't45-probe-revoke'},
+                    json={'expected_revision': '0'},
+                )
+            assert revoked.status_code == 200 and revoked.json()['data']['revoked'] is True
+            with transaction() as conn:
+                assert conn.execute(
+                    'SELECT status FROM auth_sessions WHERE id = %s', (stale['session_id'],),
+                ).fetchone()['status'] == 'revoked'
+        finally:
+            allow_output_check.set()
+        denied_read = pending.result(timeout=10)
+        denied_write = client.post(path, headers=stale_headers, json={})
+        for denied in (denied_read, denied_write):
+            assert (denied.status_code, denied.json()['code']) == (401, 'AUTH_REQUIRED')
+            assert 'version' not in denied.json()
+        assert client.get(path, headers=survivor_headers).json() == {'version': 1}
+
+    with transaction() as conn:
+        assert conn.execute(sql.SQL('SELECT version FROM {}').format(table)).fetchall() == [{'version': 1}]
+    revoke_pid, = revoke_pids
+    write_pid, = write_pids
+    output_pid, _ = output_pids
+    assert len({read_pid, revoke_pid, output_pid, write_pid}) == 4
+    record_property('postgres_backend_pids', f'{read_pid},{revoke_pid},{output_pid},{write_pid}')
+    print(f'T45 PostgreSQL PIDs: read={read_pid}, revoke={revoke_pid}, output={output_pid}, write={write_pid}')
+    print('T45 sequence: read prepared, revoke committed, output recheck denied, write denied; version stayed 1')
 
 
 def test_t47_private_sessions_require_auth_and_owner_surface_is_closed(service, registered):
