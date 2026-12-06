@@ -1,5 +1,7 @@
 # 豆包下一任务领取合同（C2）
 
+> **四个 Codex 领取任务时**，从[四人队列](FOUR-CODEX-QUEUE.json)读取总控已分配给自己的卡片，并按[协作手册](FOUR-CODEX.md)交接。以下 C2 规则用于核对既有任务及依赖，实施权限参照[最新授权](AUTHORIZATION-LEDGER.json)。
+
 本文件落实已批准 C2 Q1–Q6，不授予新开发或远端写入权限。
 
 每次开工、恢复、切片完成后，读取 main 最新 [开发入口](../DOUBAO-START-HERE.md)、[待开发任务池](READY-BACKLOG.json)、[实施池](DEVELOPMENT-BACKLOG.json)、[依赖](DEPENDENCY-GRAPH.json)、[授权](AUTHORIZATION-LEDGER.json)、[交接](HANDOFF-REGISTER.json)、[阻断](BLOCKER-REGISTER.json) 与 [审计池](AUDIT-BACKLOG.json)，固定实际 spec_ref，并单独报告本地代码父基线。
