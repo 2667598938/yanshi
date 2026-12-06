@@ -30,7 +30,7 @@ window.identity = createIdentityClient();
 
 
 @contextmanager
-def identity_browser(challenges, registration, tmp_path, *, registration_dist=None):
+def identity_browser(challenges, registration, tmp_path, *, registration_dist=None, session_dist=None):
     key, cert = tmp_path / 'key.pem', tmp_path / 'cert.pem'
     subprocess.run([
         'openssl', 'req', '-x509', '-nodes', '-newkey', 'rsa:2048',
@@ -44,6 +44,8 @@ def identity_browser(challenges, registration, tmp_path, *, registration_dist=No
         app = create_app(challenges, registration, origin)
         app.get('/')(lambda: HTMLResponse(PAGE))
         app.get('/identity.js')(lambda: FileResponse(CLIENT_MODULE, media_type='text/javascript'))
+        if session_dist is not None:
+            app.mount('/identity-a5/session', StaticFiles(directory=session_dist, html=True))
         if registration_dist is not None:
             app.mount('/identity-a5/registration', StaticFiles(directory=registration_dist, html=True))
 
@@ -558,18 +560,27 @@ def test_t22_browser_reloads_legal_documents_after_version_switch(service, tmp_p
         print(f'Chromium {browser.version}: T22 active legal set 1 -> 2, old confirmation 409, client read v2')
 
 
-@pytest.fixture(scope='module')
-def registration_dist(tmp_path_factory):
+def build_identity_page(tmp_path_factory, entry):
     web = CLIENT_MODULE.parents[2]
-    output = tmp_path_factory.mktemp('identity-registration-dist')
+    output = tmp_path_factory.mktemp(entry)
     build = subprocess.run([
         str(web / 'node_modules/.bin/vite'), 'build',
-        '--config', 'identity-a5/vite.config.js', '--outDir', str(output),
+        '--config', f'{entry}/vite.config.js', '--outDir', str(output),
     ], cwd=web, capture_output=True, text=True)
     assert build.returncode == 0, build.stderr
     assert (output / 'index.html').is_file()
     assert not (output / 'sw.js').exists()
     return output
+
+
+@pytest.fixture(scope='module')
+def registration_dist(tmp_path_factory):
+    return build_identity_page(tmp_path_factory, 'identity-a5')
+
+
+@pytest.fixture(scope='module')
+def session_dist(tmp_path_factory):
+    return build_identity_page(tmp_path_factory, 'identity-session-a5')
 
 
 def open_registration_page(browser, origin):
@@ -908,3 +919,117 @@ def test_registration_page_checks_uncertain_delivery_without_resending(
             assert conn.execute('SELECT count(*) AS n FROM registration_intents').fetchone()['n'] == 0
         assert context.cookies(origin) == []
         print(f'Chromium {browser.version}: unknown delivery checked twice with a single provider invocation')
+
+
+def test_session_page_logs_in_and_displays_only_its_account_sessions(service, tmp_path, session_dist):
+    from collections import Counter
+    from datetime import timedelta
+    from backend.security import PasswordKDF
+
+    challenges, now, inbox = service
+    registration = Registration(challenges)
+    document_id = str(policy())
+    account_a = 'session-page-a@example.invalid'
+    account_b = 'session-page-b@example.invalid'
+    password = 'a strong synthetic password'
+    kdf = PasswordKDF()
+    for email in (account_a, account_b):
+        challenge = challenges.issue({'purpose': 'registration', 'channel': 'email', 'target': email}, 'page-issue')
+        challenge_id = challenge['challenge_id']
+        verified = challenges.verify(challenge_id, inbox[challenge_id])
+        intent = registration.intent(verified['verification_ticket'])
+        registration.confirm(intent['intent_id'], {
+            'intent_ticket': intent['intent_ticket'],
+            'accepted_document_ids': [document_id],
+            'new_password': password,
+        }, 'page-confirm', kdf)
+
+    with identity_browser(challenges, registration, tmp_path, session_dist=session_dist) as (browser, origin):
+        contexts = [browser.new_context(ignore_https_errors=True) for _ in range(3)]
+        pages = [context.new_page() for context in contexts]
+        sessions_url = f'{origin}/api/v1/me/sessions'
+        login_url = f'{origin}/api/v1/auth/login'
+        auditable_requests = []
+        for page, context in zip(pages, contexts):
+            page.on('request', lambda request: auditable_requests.append(request.url))
+            page.goto(f'{origin}/identity-a5/session/')
+            expect(page.get_by_role('heading', name='邮箱登录')).to_be_visible()
+            expect(page.get_by_role('list', name='设备会话列表')).to_have_count(0)
+            assert context.cookies(origin) == []
+        assert login_url not in auditable_requests and sessions_url not in auditable_requests
+
+        first_page = pages[0]
+        first_page.get_by_label('邮箱', exact=True).fill(account_a)
+        first_page.get_by_label('密码').fill('incorrect synthetic password')
+        with first_page.expect_response(login_url) as denied:
+            first_page.get_by_role('button', name='登录').click()
+        assert denied.value.status == 401
+        expect(first_page.get_by_role('alert')).to_have_text('邮箱或密码不正确。')
+        expect(first_page.get_by_label('密码')).to_have_value('')
+        assert sessions_url not in auditable_requests
+        assert contexts[0].cookies(origin) == []
+
+        session_ids = []
+        snapshots = []
+        for page, email in zip(pages, (account_a, account_a, account_b)):
+            now[0] += timedelta(minutes=1)
+            page.get_by_label('邮箱', exact=True).fill(email)
+            page.get_by_label('密码').fill(password)
+            with page.expect_response(login_url) as logged, page.expect_response(sessions_url) as listed:
+                page.get_by_role('button', name='登录').click()
+            assert logged.value.status == listed.value.status == 200
+            assert logged.value.request.all_headers()['origin'] == origin
+            assert set(logged.value.json()) == {'session_id', 'access_token', 'expires_at'}
+            session_ids.append(logged.value.json()['session_id'])
+            snapshots.append(listed.value.json()['items'])
+            expect(page.get_by_label('密码')).to_have_count(0)
+            expect(page.get_by_role('heading', name='设备会话')).to_be_visible()
+            assert page.evaluate('() => localStorage.length === 0 && sessionStorage.length === 0')
+            assert page.evaluate("() => !document.cookie.includes('__Host-yanshi-refresh=')")
+
+        first_a, second_a, only_b = session_ids
+        assert len(set(session_ids)) == 3
+        with first_page.expect_response(sessions_url) as reloaded:
+            first_page.get_by_role('button', name='刷新列表').click()
+        assert reloaded.value.status == 200
+        assert reloaded.value.headers['cache-control'] == 'no-store'
+        snapshots[0] = reloaded.value.json()['items']
+
+        expected = ({first_a, second_a}, {first_a, second_a}, {only_b})
+        fields = {'id', 'authenticated_at', 'expires_at', 'revision', 'status'}
+        for page, context, items, own, current in zip(pages, contexts, snapshots, expected, session_ids):
+            assert {item['id'] for item in items} == own
+            assert all(set(item) == fields and item['revision'] == '0' for item in items)
+            rows = page.get_by_role('list', name='设备会话列表').get_by_role('listitem')
+            expect(rows).to_have_count(len(own))
+            current_row = rows.filter(has_text='当前会话')
+            expect(current_row).to_have_count(1)
+            expect(rows.filter(has_text='其他会话')).to_have_count(len(own) - 1)
+            current_item = next(item for item in items if item['id'] == current)
+            expect(current_row.locator('time').nth(0)).to_have_attribute('datetime', current_item['authenticated_at'])
+            expect(current_row.locator('time').nth(1)).to_have_attribute('datetime', current_item['expires_at'])
+            assert not any(session_id in page.locator('body').inner_text() for session_id in session_ids)
+            cookie_flags = {
+                cookie['name']: (cookie['httpOnly'], cookie['secure'], cookie['sameSite'], cookie['path'])
+                for cookie in context.cookies(origin)
+            }
+            assert cookie_flags == {
+                '__Host-yanshi-refresh': (True, True, 'Strict', '/'),
+                '__Host-yanshi-csrf': (False, True, 'Strict', '/'),
+            }
+
+        with transaction() as conn:
+            roots = conn.execute('SELECT id, principal_id FROM auth_sessions').fetchall()
+            assert {str(row['id']) for row in roots} == set(session_ids)
+            sessions_per_account = Counter(row['principal_id'] for row in roots)
+            assert sorted(sessions_per_account.values()) == [1, 2]
+            families = conn.execute("""
+                SELECT session_id, family_id FROM refresh_credentials WHERE parent_id IS NULL
+            """).fetchall()
+            assert {str(row['session_id']) for row in families} == set(session_ids)
+            assert len({row['family_id'] for row in families}) == 3
+            assert conn.execute("""
+                SELECT count(*) AS n FROM access_credentials
+                WHERE expires_at > issued_at AND expires_at <= issued_at + interval '600 seconds'
+            """).fetchone()['n'] == 3
+        print(f'Chromium {browser.version}: session page showed A two sessions and B one, marked current session, exposed no credentials')
