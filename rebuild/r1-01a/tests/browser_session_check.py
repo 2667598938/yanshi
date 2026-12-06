@@ -717,8 +717,9 @@ def test_registration_page_blocks_when_published_documents_are_missing(service, 
         print(f'Chromium {browser.version}: registration page blocked while required legal content was unavailable')
 
 
-def test_registration_page_retries_the_same_confirmation_after_lost_response(
-    service, tmp_path, registration_dist,
+@pytest.mark.parametrize('fault', ['lost', 'malformed'])
+def test_registration_page_retries_the_same_confirmation_after_response_failure(
+    service, tmp_path, registration_dist, fault,
 ):
     from hashlib import sha256
 
@@ -732,17 +733,20 @@ def test_registration_page_retries_the_same_confirmation_after_lost_response(
         confirm_url = f'{origin}/api/v1/auth/registration-intents/{intent_id}/confirm'
         first_request = []
 
-        def discard_committed_response(route):
+        def interrupt_committed_response(route):
             body = sha256(route.request.post_data_buffer).hexdigest()
             key = route.request.all_headers()['idempotency-key']
             response = route.fetch()
             try:
-                first_request.append((response.status, body, key))
+                first_request.append((response.status, body, key, response.json()))
+                if fault == 'malformed':
+                    route.fulfill(response=response, body='{', content_type='application/json')
+                else:
+                    route.abort()
             finally:
                 response.dispose()
-                route.abort()
 
-        page.route(confirm_url, discard_committed_response, times=1)
+        page.route(confirm_url, interrupt_committed_response, times=1)
         page.get_by_role('checkbox', name='我同意用户协议').check()
         page.get_by_label('设置密码').fill('a strong synthetic password')
         page.get_by_role('button', name='创建账号').click()
@@ -750,19 +754,22 @@ def test_registration_page_retries_the_same_confirmation_after_lost_response(
         assert len(first_request) == 1 and first_request[0][0] == 200
         expect(page.get_by_label('设置密码')).to_have_count(0)
         assert context.cookies(origin) == []
+        with transaction() as conn:
+            assert conn.execute('SELECT count(*) AS n FROM command_receipts').fetchone()['n'] == 1
 
         with page.expect_response(confirm_url) as retried:
             page.get_by_role('button', name='重试确认').click()
         assert retried.value.status == 200
         assert sha256(retried.value.request.post_data_buffer).hexdigest() == first_request[0][1]
         assert retried.value.request.all_headers()['idempotency-key'] == first_request[0][2]
+        assert retried.value.json() == first_request[0][3]
         expect(page.get_by_role('status')).to_have_text('注册成功。请单独登录以使用账号。')
         with transaction() as conn:
             for table in ('accounts', 'legal_acceptances', 'command_receipts', 'domain_outbox'):
                 assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 1
             assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
         assert context.cookies(origin) == []
-        print(f'Chromium {browser.version}: registration page recovered one receipt after a lost response')
+        print(f'Chromium {browser.version}: registration page recovered one receipt after a {fault} response')
 
 
 def test_registration_page_retries_legal_pagination_after_second_page_interruption(

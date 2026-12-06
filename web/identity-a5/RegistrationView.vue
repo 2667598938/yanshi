@@ -141,7 +141,9 @@ async function confirmRegistration() {
     const result = await client.confirmRegistration(intent.intent_id, confirmation)
     if (result.login_required !== true) throw new Error('Unexpected registration result')
   } catch (failure) {
-    if (!(failure instanceof IdentityError) || failure.status >= 500) {
+    // A successful status with an unreadable body can follow a committed registration.
+    if (!(failure instanceof IdentityError) || failure.status >= 500 ||
+        (failure.status >= 200 && failure.status < 300)) {
       retryingConfirmation.value = true
       error.value = '暂未收到注册确认。重试将提交同一确认请求。'
       return
