@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from jsonschema import Draft202012Validator,FormatChecker
 from .challenges import Rejected
 from .database import transaction
+from .sessions import Sessions
 from .security import PasswordKDF, KDFBusy
 from starlette.concurrency import run_in_threadpool
 
@@ -17,6 +18,7 @@ def create_app(challenges,registration,origin,environment='synthetic'):
     spec=Path(__file__).resolve().parents[3] / 'docs/specification-baseline/review-archives/R1-01A-admission/contracts/ten-operation-contracts.candidate.json'
     contracts={r['operation_id']:r for r in json.loads(spec.read_text())['operations']}
     kdf = PasswordKDF()
+    sessions = Sessions(challenges.secrets, kdf, challenges.clock)
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
     @app.middleware('http')
     async def boundary(request,call_next):
@@ -97,4 +99,56 @@ def create_app(challenges,registration,origin,environment='synthetic'):
         if not limit.isascii() or not limit.isdecimal() or len(limit) > 3 or not 1 <= int(limit) <= 100:
             raise Rejected('VALIDATION_FAILED', 422)
         return response('identity.legal.list', registration.legal(int(limit), params.get('cursor')))
+
+    refresh_cookie = '__Host-yanshi-refresh'
+    csrf_cookie = '__Host-yanshi-csrf'
+
+    def bearer(request):
+        scheme, _, value = request.headers.get('authorization', '').partition(' ')
+        if scheme.lower() != 'bearer' or not 43 <= len(value) <= 128 or not value.isascii():
+            raise Rejected('AUTH_REQUIRED', 401)
+        return value
+
+    def token_response(operation, result):
+        data, refresh, csrf = result
+        outgoing = JSONResponse(response(operation, data))
+        outgoing.set_cookie(refresh_cookie, refresh, httponly=True, secure=True, samesite='strict', path='/')
+        outgoing.set_cookie(csrf_cookie, csrf, httponly=False, secure=True, samesite='strict', path='/')
+        return outgoing
+
+    @app.post('/api/v1/auth/login')
+    async def login(request: Request):
+        operation = 'identity.login'
+        data = await payload(request, operation)
+        if 'verification_ticket' in data:
+            raise Rejected('FEATURE_NOT_READY', 503)
+        return token_response(operation, await run_in_threadpool(sessions.login, data['identifier'], data['password']))
+
+    @app.post('/api/v1/auth/refresh')
+    async def refresh(request: Request):
+        operation = 'identity.session.refresh'
+        await payload(request, operation)
+        token = request.cookies.get(refresh_cookie)
+        csrf = request.cookies.get(csrf_cookie)
+        header = request.headers.get('X-CSRF-Token')
+        if not all(isinstance(v,str) and v.isascii() and 43 <= len(v) <= 128 for v in (token, csrf, header)):
+            raise Rejected('AUTH_REQUIRED', 401)
+        return token_response(operation, await run_in_threadpool(sessions.refresh, token, header, csrf))
+
+    @app.get('/api/v1/me/sessions')
+    def list_sessions(request: Request):
+        return response('identity.sessions.list', sessions.list(bearer(request)))
+
+    @app.post('/api/v1/me/sessions/{session_id}/revoke')
+    async def revoke(session_id: UUID, request: Request):
+        operation = 'identity.session.revoke'
+        data = await payload(request, operation)
+        result, is_current = await run_in_threadpool(sessions.revoke_for_client, bearer(request),
+            session_id, data['expected_revision'], request.headers.get('Idempotency-Key'))
+        outgoing = JSONResponse(response(operation, result))
+        if is_current:
+            for name, http_only in ((refresh_cookie, True), (csrf_cookie, False)):
+                outgoing.delete_cookie(name, path='/', secure=True, httponly=http_only, samesite='strict')
+        return outgoing
+
     return app

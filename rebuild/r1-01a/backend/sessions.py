@@ -21,17 +21,17 @@ class Sessions:
         return {'session_id':str(s['id']),'access_token':access,'expires_at':expires.isoformat()},refresh,csrf
     def login(self,identifier,password):
         try:normalized=normalize_email(identifier)
-        except ValueError:normalized='invalid@example.invalid'
+        except ValueError:normalized=None
         target=self.secrets.digest('target',[NORMALIZATION_VERSION,normalized])
         with transaction() as c:
             credential=c.execute("SELECT cr.* FROM auth_credentials cr JOIN auth_identities i ON i.id=cr.identity_id WHERE i.issuer='email' AND i.app_namespace='synthetic' AND i.subject_digest=%s AND i.status='active' AND cr.status='active' AND cr.kind='password'",(target,)).fetchone()
         verified=self.kdf.verify(credential['secret_digest'] if credential else self.dummy,password)
-        if not verified or not credential:raise Rejected('AUTH_REQUIRED',401)
+        if not verified or not credential or normalized is None:raise Rejected('AUTH_REQUIRED',401)
         with transaction() as c:
             p=c.execute('SELECT * FROM principals WHERE id=%s FOR UPDATE',(credential['principal_id'],)).fetchone()
             current=c.execute('SELECT * FROM auth_credentials WHERE id=%s FOR UPDATE',(credential['id'],)).fetchone()
             identity=c.execute('SELECT * FROM auth_identities WHERE id=%s FOR UPDATE',(credential['identity_id'],)).fetchone()
-            if p['kind']!='user' or p['status']!='active' or identity['status']!='active' or current['status']!='active' or current['revision']!=credential['revision'] or bytes(current['secret_digest'])!=bytes(credential['secret_digest']):raise Rejected('AUTH_REQUIRED',401)
+            if not current or not p or not identity or p['kind']!='user' or p['status']!='active' or identity['status']!='active' or current['status']!='active' or current['revision']!=credential['revision'] or bytes(current['secret_digest'])!=bytes(credential['secret_digest']):raise Rejected('AUTH_REQUIRED',401)
             now=self.clock()
             device=c.execute("INSERT INTO devices(principal_id,device_key,label,platform,last_seen_at) VALUES(%s,%s,'此设备','web',%s) RETURNING id",(p['id'],secret(),now)).fetchone()['id']
             session=c.execute("INSERT INTO auth_sessions(principal_id,device_id,audience,identity_id,auth_epoch,permission_epoch,authenticated_at,expires_at,status,last_activity_at) VALUES(%s,%s,'user',%s,%s,%s,%s,%s,'active',%s) RETURNING *",(p['id'],device,identity['id'],p['auth_epoch'],p['permission_epoch'],now,now+timedelta(days=30),now)).fetchone()
@@ -80,16 +80,34 @@ class Sessions:
         c.execute("UPDATE auth_sessions SET status='revoked',revoked_at=%s,csrf_digest=NULL,revision=revision+1 WHERE id=%s",(now,s['id']))
         c.execute('UPDATE refresh_credentials SET revoked_at=%s WHERE session_id=%s AND revoked_at IS NULL',(now,s['id']))
         c.execute('UPDATE access_credentials SET revoked_at=%s WHERE session_id=%s AND revoked_at IS NULL',(now,s['id']))
-        receipt=c.execute("INSERT INTO command_receipts(actor_id,command_key,idempotency_key,request_hash,result_state,aggregate_ref,new_revision,completed_at) VALUES(%s,'identity.session.revoke',%s,%s,'completed',%s,%s,%s) RETURNING id",(p['id'],key,self.secrets.digest('command',[str(s['id']),s['revision']]),s['id'],s['revision']+1,now)).fetchone()['id']
+        receipt=c.execute("INSERT INTO command_receipts(actor_id,command_key,idempotency_key,request_hash,result_state,aggregate_ref,new_revision,completed_at) VALUES(%s,'identity.session.revoke',%s,%s,'completed',%s,%s,%s) RETURNING id",(p['id'],key,self.secrets.digest('command',[str(s['id']),str(s['revision'])]),s['id'],s['revision']+1,now)).fetchone()['id']
         event=uuid4()
         c.execute("INSERT INTO domain_outbox(event_id,producer_domain,event_type,schema_version,aggregate_kind,aggregate_id,aggregate_revision,owner_scope_ref,receipt_id,payload,occurred_at,publish_state) VALUES(%s,'identity','SessionRevoked',1,'session',%s,%s,%s,%s,%s,%s,'pending')",(event,s['id'],s['revision']+1,p['id'],receipt,Jsonb({'session_id':str(s['id']),'auth_epoch':str(p['auth_epoch'])}),now))
         return {'receipt':{'receipt_id':str(receipt),'result_state':'completed','new_revision':str(s['revision']+1),'event_ids':[str(event)]},'data':{'revoked':True}}
     def revoke(self,token,target,revision,key):
+        result, _ = self.revoke_for_client(token, target, revision, key)
+        return result
+
+    def revoke_for_client(self,token,target,revision,key):
+        if not isinstance(key, str) or not 1 <= len(key) <= 128:
+            raise Rejected('VALIDATION_FAILED', 422)
         with transaction() as c:
             # Principal guard serializes all this subject's security operations.
             p,caller,now=self._access(c,token)
             s=c.execute('SELECT * FROM auth_sessions WHERE id=%s AND principal_id=%s FOR UPDATE',(target,p['id'])).fetchone()
-            if not s:raise Rejected('NOT_FOUND',404)
+            if not s:raise Rejected('RESOURCE_NOT_FOUND',404)
+            receipt = c.execute("SELECT id,request_hash,new_revision FROM command_receipts WHERE actor_id=%s AND command_key='identity.session.revoke' AND idempotency_key=%s",
+                                (p['id'], key)).fetchone()
+            if receipt:
+                request_hash = self.secrets.digest('command', [str(s['id']), str(revision)])
+                if not self.secrets.equal(receipt['request_hash'], request_hash):
+                    raise Rejected('IDEMPOTENCY_MISMATCH', 409)
+                events = c.execute('SELECT event_id FROM domain_outbox WHERE receipt_id=%s ORDER BY id',
+                                   (receipt['id'],)).fetchall()
+                return {'receipt': {'receipt_id': str(receipt['id']), 'result_state': 'completed',
+                                    'new_revision': str(receipt['new_revision']),
+                                    'event_ids': [str(row['event_id']) for row in events]},
+                        'data': {'revoked': True}}, s['id'] == caller['id']
             if str(s['revision'])!=str(revision):raise Rejected('STATE_CONFLICT',409)
             if s['status']=='revoked':raise Rejected('STATE_CONFLICT',409)
-            return self._revoke(c,p,s,now,key)
+            return self._revoke(c,p,s,now,key), s['id'] == caller['id']
