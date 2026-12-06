@@ -29,7 +29,7 @@
 
 总控先核对远端分支、已有 PR、各工作目录的 `git status/log/diff` 和可访问运行证据，避免重复开发或覆盖已有成果。每张任务卡固定 `spec_ref`（规范完整 SHA）、`code_base_ref`（实际代码父提交完整 SHA）、目标分支、可写路径、验收 ID 和依赖。两种基线可以不同；不能把 main 的规范提交直接当作隔离底座的代码父基线。
 
-每个 Codex 使用独立 clone 或 worktree、独立分支，各执行者不共用可写 checkout。用包含队列的工作目录读取卡片。以下示例为 codex-2 建立实现工作目录，角色编号可替换。已有目录先用 `git worktree list` 核对并复用。
+每个 Codex 使用独立 clone 或 worktree、独立分支，各执行者不共用可写 checkout。用包含队列的工作目录读取卡片。Codex 4、5 先用 `python3 tools/codex_queue.py` 读取全量队列，再按关联 PR 的书面派工领取。以下示例为主线角色 codex-2 建立实现工作目录。已有目录先用 `git worktree list` 核对并复用。
 
 ```bash
 git fetch origin
@@ -49,7 +49,7 @@ git worktree add -b "$(jq -r .target_branch <<< "$card")" "$(jq -r .workspace <<
 4. 每位实施者只更新其任务卡允许的代码及该任务专属证据目录；中央队列、依赖、阻断、索引和交接台账由总控单写。通过 PR 描述提交状态更新请求，避免多个执行者同时编辑同一 JSON。
 5. 总控审核、记录问题并送回原负责人修复；通过后按依赖顺序集成。每次下一任务领取前重新核对最新规范、代码和依赖。同类失败自动修复最多三次，仍失败则记录阻断和已尝试方案。
 
-GitHub PR 作为代码审查入口，仓库内 `docs/specification-baseline/management/` 作为持久交接入口。每张任务卡和交接记录都应能定位 PR URL、分支、完整提交 SHA、证据相对路径及其 SHA-256。聊天说明不替代实际推送及远端核验。独立会话通过 GitHub 交接，恢复时从仓库记录重建状态。
+GitHub PR 作为代码审查入口，仓库内 `docs/specification-baseline/management/` 作为持久交接入口。每张任务卡和交接记录都应能定位 PR URL、分支、完整提交 SHA、证据相对路径及其 SHA-256。聊天说明不替代实际推送及远端核验。独立会话恢复时从 GitHub 和仓库记录重建状态。
 
 实施者返回格式：
 

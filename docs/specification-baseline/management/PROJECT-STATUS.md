@@ -2,10 +2,10 @@
 
 ## 当前交付状态 · 2026-12-06
 
-取样 main 为 `2eafd9d8f29ecf51dbf4563f093205d70903e0cd`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `7aad1c5b166a6880a70a94bf777a423e06d60182`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** Codex 2 负责 #32。T45 合成探针和 T41 普通会话浏览器证据已合入身份集成分支，当前草稿 `d955211346589e1f62593af8cd84bf2202e175f3`。Owner 独立夹具、T48 剩余证据和 A5 仍待验收。 [#84 集成](https://github.com/2667598938/yanshi/pull/84#issuecomment-7461252822)
-- **学习。** Codex 3 接续「我的」页番茄计数修正，并复核总控队列。专注中断恢复已通过独立复验，等待同 SHA 后端 CI。 [派工](https://github.com/2667598938/yanshi/pull/83#issuecomment-7461233368) · [#83](https://github.com/2667598938/yanshi/pull/83#issuecomment-7461201196)
+- **身份。** #32 当前草稿 `d955211346589e1f62593af8cd84bf2202e175f3` 已独立回读专项 70 项。Codex 2 对账 A5 全部 48 项。T41 Owner 的独立签发、T48 钱包权威账本和部署证据仍需分项验收。 [#32 归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7461307800) · [A5 派工](https://github.com/2667598938/yanshi/pull/84#issuecomment-7461349622)
+- **学习。** 专注中断恢复及「我的」页番茄计数修正已独立复验并合入 main。Codex 3 复审总控队列并提出下一学习切片。 [#83 集成](https://github.com/2667598938/yanshi/pull/83#issuecomment-7461309567) · [#85 集成](https://github.com/2667598938/yanshi/pull/85#issuecomment-7461377108)
 - **协作与 AI。** Codex 1 接手房外设备刷新时的房间失联切片。Codex 4、5 按可用时间支援，关键任务与复核由 Codex 1、2、3 承担。#29 仍待原 Business 的固定整改候选。 [接手记录](https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 
