@@ -43,5 +43,53 @@
     "exit_codes",
     "runtime_results",
     "audit_status"
-  ]
+  ],
+  "current_checkpoint": {
+    "date": "2026-12-06",
+    "main_sha": "5357ea310edd17f67323f8e5a122bcea14a0fbe2",
+    "authorization": "AUTH-OWNER-FULL-20261206",
+    "authorization_ledger": "AUTHORIZATION-LEDGER.json",
+    "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
+    "references": [
+      {
+        "task_id": "4C-ID-001",
+        "role": "codex-2",
+        "pr": 32,
+        "head_sha": "1c92b12f775a1ffaab91ee05d1548e6f2cae0566",
+        "state": "draft_acceptance_open",
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7458351175",
+        "next_action": "继续 T41/T45/T48 及 A5 正式验收。"
+      },
+      {
+        "task_id": "4C-ID-005",
+        "role": "codex-2",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7458264233",
+        "next_action": "补容量长期归档及合成 Owner 夹具、A5 合同前置。"
+      },
+      {
+        "task_id": "4C-LEARN-015",
+        "role": "codex-3",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/62#issuecomment-7458712603",
+        "next_action": "核对旧同步来源和墓碑，正式迁移继续核对合同。"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-003",
+        "role": "codex-5",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/40#issuecomment-7458616494",
+        "next_action": "复验摄像头拒绝后的文字留言。"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-001",
+        "role": "codex-5",
+        "pr": 29,
+        "head_sha": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+        "state": "awaiting_business_candidate",
+        "evidence": "https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940",
+        "next_action": "原 Business 提供整改候选与对应证据，Codex 1 复核。"
+      }
+    ]
+  }
 }
