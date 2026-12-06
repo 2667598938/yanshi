@@ -886,11 +886,13 @@ def test_registration_page_checks_uncertain_delivery_without_resending(
         expect(page.get_by_role('alert')).to_have_text('暂无法确认验证码是否送达。请检查邮箱后查询投递状态。')
         expect(page.get_by_label('邮箱验证码')).to_have_count(0)
 
-        email.fill('registration-other-address@example.invalid')
+        email.fill('Registration-delivery-status@example.invalid')
         expect(page.get_by_role('button', name='获取验证码')).to_be_enabled()
-        email.fill('registration-delivery-status@example.invalid')
+        email.fill('registration-delivery-status@EXAMPLE.INVALID')
+        check_delivery = page.get_by_role('button', name='查询投递状态')
+        expect(check_delivery).to_be_enabled()
         with page.expect_response(endpoint) as checked:
-            page.get_by_role('button', name='查询投递状态').click()
+            check_delivery.click()
         assert checked.value.status == 200
         assert checked.value.json() == first
         assert provider_calls == [first['challenge_id']]

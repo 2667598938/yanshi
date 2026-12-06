@@ -22,6 +22,11 @@ let issueAttempt
 let intent
 let confirmation
 const retryingConfirmation = ref(false)
+const issueTarget = computed(() => {
+  const address = email.value.trim()
+  const domainStart = address.lastIndexOf('@') + 1
+  return address.slice(0, domainStart) + address.slice(domainStart).toLowerCase()
+})
 const allAccepted = computed(() =>
   documents.value.length > 0 && documents.value.every(({ id }) => accepted.value.includes(id)),
 )
@@ -77,7 +82,7 @@ function restart() {
 }
 
 async function issueChallenge() {
-  const target = email.value.trim()
+  const target = issueTarget.value
   if (issueAttempt?.target !== target) {
     issueAttempt = { target, key: crypto.randomUUID() }
     deliveryStatusTarget.value = null
@@ -209,7 +214,7 @@ onMounted(readLegalDocuments)
             <label for="email">邮箱</label>
             <input id="email" v-model="email" type="email" autocomplete="email" required>
             <button class="primary" type="submit">
-              {{ deliveryStatusTarget === email.trim() ? '查询投递状态' : '获取验证码' }}
+              {{ deliveryStatusTarget === issueTarget ? '查询投递状态' : '获取验证码' }}
             </button>
           </fieldset>
           <fieldset v-else-if="step === 'code'" :disabled="busy">
