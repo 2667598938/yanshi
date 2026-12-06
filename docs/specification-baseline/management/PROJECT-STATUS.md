@@ -2,11 +2,11 @@
 
 ## 当前交付状态 · 2026-12-06
 
-取样 main 为 `314b8327235d312f0831e810f40a16501b56bdcd`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `e81ff5eec9cfa153c8c06ced6b1a79937b18a32a`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** #32 草稿 `44d883b53a9452f945f62aad028d292083530999` 已纳入 T22 真实 Chromium 协议切换及 A5 证据对账。上一集成提交的专项 70 项已独立回读，当前提交的专项另跟踪。T41 Owner、T23/T48 权威钱包和正式部署仍待对应前置。 [T22 集成](https://github.com/2667598938/yanshi/pull/89#issuecomment-7461552916) · [已回读归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7461543210) · [当前专项](https://github.com/2667598938/yanshi/actions/runs/47678773415)
-- **学习。** 专注中断恢复和「我的」页番茄修正已集成。首页与「我的」共用计数已通过独立复验，等待候选 CI 后释放累计番茄切片。 [#88 独立复验](https://github.com/2667598938/yanshi/pull/88#issuecomment-7461474884)
-- **协作与 AI。** Codex 1 的房间失联切片已送审，Codex 2 独立复核。Codex 4、5 按可用时间支援。#29 的发布仍待原 Business 固定整改候选。 [#86](https://github.com/2667598938/yanshi/pull/86) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
+- **身份。** T12 验收已合入 #32 草稿 `f479280ab3f074a8b9e26a565205acca55ef6a04`，当前专项运行另跟踪。上一个提交的 70 项专项归档已独立回读。A5 页面、T41 Owner、T23/T48 权威账本和正式部署仍需分项验收。 [T12 集成](https://github.com/2667598938/yanshi/pull/93#issuecomment-7461764181) · [此前归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7461587486)
+- **学习。** 个人名片累计番茄计数已合入。错题预填科目确认已通过独立 48 项复验，等待当前 CI。 [#91 集成](https://github.com/2667598938/yanshi/pull/91#issuecomment-7461735961) · [#92 复验](https://github.com/2667598938/yanshi/pull/92#issuecomment-7461748055)
+- **协作与 AI。** 房间失联状态修正已通过同 SHA 独立复审和 CI 并合入。Codex 4、5 按可用时间支援。#29 发布仍待原 Business 的固定整改候选。 [房间集成](https://github.com/2667598938/yanshi/pull/86#issuecomment-7461749731) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 
 ## 历史检查点 · C2 管理归档
