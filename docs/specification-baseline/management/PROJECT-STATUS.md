@@ -2,10 +2,10 @@
 
 ## 当前交付状态 · 2026-12-06
 
-取样 main 为 `e81ff5eec9cfa153c8c06ced6b1a79937b18a32a`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `21c80de5b5585b28fe070553f81e7a4534a0b016`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** T12 验收已合入 #32 草稿 `f479280ab3f074a8b9e26a565205acca55ef6a04`，当前专项运行另跟踪。上一个提交的 70 项专项归档已独立回读。A5 页面、T41 Owner、T23/T48 权威账本和正式部署仍需分项验收。 [T12 集成](https://github.com/2667598938/yanshi/pull/93#issuecomment-7461764181) · [此前归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7461587486)
-- **学习。** 个人名片累计番茄计数已合入。错题预填科目确认已通过独立 48 项复验，等待当前 CI。 [#91 集成](https://github.com/2667598938/yanshi/pull/91#issuecomment-7461735961) · [#92 复验](https://github.com/2667598938/yanshi/pull/92#issuecomment-7461748055)
+- **身份。** #32 当前草稿 `f479280ab3f074a8b9e26a565205acca55ef6a04` 的专项归档已独立回读 70 项。隔离注册页进入 T25 回执恢复整改，Codex 2 负责。Owner、钱包及正式部署继续分项。 [归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7461789177) · [整改](https://github.com/2667598938/yanshi/pull/96#issuecomment-7467052508)
+- **学习。** 错题预填、统计未分类和复习周期状态已合入。Codex 3 接续本周目标实际完成比例。 [统计集成](https://github.com/2667598938/yanshi/pull/95#issuecomment-7467010265) · [复习集成](https://github.com/2667598938/yanshi/pull/97#issuecomment-7467030209) · [派工](https://github.com/2667598938/yanshi/pull/97#issuecomment-7467147947)
 - **协作与 AI。** 房间失联状态修正已通过同 SHA 独立复审和 CI 并合入。Codex 4、5 按可用时间支援。#29 发布仍待原 Business 的固定整改候选。 [房间集成](https://github.com/2667598938/yanshi/pull/86#issuecomment-7461749731) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 

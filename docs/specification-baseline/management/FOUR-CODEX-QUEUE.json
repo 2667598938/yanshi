@@ -2392,8 +2392,8 @@
       "title": "错题预填缺失科目时要求显式选择",
       "scope": "按 REV-D03 与 REV-T16，AI 预填科目缺失、归档或未知时保留草稿且不选第一科，用户显式选择后才写入。",
       "depends_on": [],
-      "status": "review",
-      "dev_status": "submitted",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "runtime_status": "passed",
       "candidate_sha": "753a718452e280d234e01ae2915bc8d55217a98e",
@@ -2414,10 +2414,17 @@
       "acceptance": [
         "按 REV-D03 与 REV-T16，AI 预填科目缺失、归档或未知时保留草稿且不选第一科，用户显式选择后才写入。"
       ],
-      "next_action": "独立复验 48 项通过，等待同 SHA CI。",
+      "next_action": "已接续 4C-LEARN-026。",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "review": "https://github.com/2667598938/yanshi/pull/92#issuecomment-7461748055"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/92",
+        "merge_sha": "0dee940a1b504a848643f72c3764aedf5718a6d6",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47679982110",
+        "readback": "https://github.com/2667598938/yanshi/pull/92#issuecomment-7467161851"
       }
     },
     {
@@ -2460,6 +2467,157 @@
         "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47680048636",
         "readback": "https://github.com/2667598938/yanshi/pull/93#issuecomment-7461764181"
       }
+    },
+    {
+      "id": "4C-LEARN-026",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "统计页保留未分类时长",
+      "scope": "按 STAT-D03/T13 汇总缺失及失配科目，保留归档科目和现有时长。",
+      "depends_on": [],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "b6830641914558cdc7ce5f6d5cfc9f80730f9765",
+      "reviewed_sha": "b6830641914558cdc7ce5f6d5cfc9f80730f9765",
+      "spec_ref": "e81ff5eec9cfa153c8c06ced6b1a79937b18a32a",
+      "code_base_ref": "e81ff5eec9cfa153c8c06ced6b1a79937b18a32a",
+      "target_branch": "fix/four-codex-stats-uncategorized-subject-026",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-uncategorized-subject-026",
+      "write_paths": [
+        "web/src/views/StatsView.vue",
+        "web/tests/stats-subject-share.test.js"
+      ],
+      "pr": 95,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/92#issuecomment-7461804345",
+      "acceptance": [
+        "按 STAT-D03/T13 汇总缺失及失配科目，保留归档科目和现有时长。"
+      ],
+      "next_action": "已接续 4C-LEARN-028。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/95#issuecomment-7461932731"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/95",
+        "merge_sha": "9ca1d233c2f0c7931f0c8f0aca8562352b281028",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47680892001",
+        "readback": "https://github.com/2667598938/yanshi/pull/95#issuecomment-7467010265"
+      }
+    },
+    {
+      "id": "4C-LEARN-027",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "错题复习周期完成状态",
+      "scope": "按 REV-D05/T29 核对首轮、末轮、已完成筛选和只持久化一次。",
+      "depends_on": [],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "8172f0ced31800d887832a362d85da3ab388f6d4",
+      "reviewed_sha": "8172f0ced31800d887832a362d85da3ab388f6d4",
+      "spec_ref": "02faae465cfe45817787bcb207214babd390fc50",
+      "code_base_ref": "02faae465cfe45817787bcb207214babd390fc50",
+      "target_branch": "fix/four-codex-mistake-review-cycle-027",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-mistake-review-cycle-027",
+      "write_paths": [
+        "web/src/views/MistakesView.vue",
+        "web/tests/mistake-review-due-transition.test.js",
+        "web/tests/mistake-review-subject-filter.test.js"
+      ],
+      "pr": 97,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/95#issuecomment-7461935375",
+      "acceptance": [
+        "按 REV-D05/T29 核对首轮、末轮、已完成筛选和只持久化一次。"
+      ],
+      "next_action": "已接续 4C-LEARN-028。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/97#issuecomment-7467016055"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/97",
+        "merge_sha": "21c80de5b5585b28fe070553f81e7a4534a0b016",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47681848298",
+        "readback": "https://github.com/2667598938/yanshi/pull/97#issuecomment-7467030209"
+      }
+    },
+    {
+      "id": "4C-ID-017",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "A5 同源隔离协议读取及注册页面",
+      "scope": "使用真实 Vue、Chromium 与隔离 PostgreSQL 核对协议、验证码、意图、注册确认及重试。",
+      "depends_on": [
+        "4C-ID-015",
+        "4C-ID-016"
+      ],
+      "status": "fixing",
+      "dev_status": "submitted",
+      "audit_status": "changes_requested",
+      "runtime_status": "failed",
+      "candidate_sha": "88943f1a43320e298b99b1e0d39482b783026c54",
+      "reviewed_sha": "88943f1a43320e298b99b1e0d39482b783026c54",
+      "spec_ref": "f479280ab3f074a8b9e26a565205acca55ef6a04",
+      "code_base_ref": "f479280ab3f074a8b9e26a565205acca55ef6a04",
+      "target_branch": "feat/four-codex-identity-registration-page-017",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-registration-page-017",
+      "write_paths": [
+        "web/identity-a5/index.html",
+        "web/identity-a5/main.js",
+        "web/identity-a5/RegistrationView.vue",
+        "web/identity-a5/vite.config.js",
+        "rebuild/r1-01a/tests/browser_session_check.py"
+      ],
+      "pr": 96,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461890053",
+      "acceptance": [
+        "使用真实 Vue、Chromium 与隔离 PostgreSQL 核对协议、验证码、意图、注册确认及重试。"
+      ],
+      "next_action": "Codex 2 修复 T25 成功响应无法解析时的原确认恢复，交新 SHA 复审。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467052508"
+      }
+    },
+    {
+      "id": "4C-LEARN-028",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "统计页显示实际目标完成比例",
+      "scope": "按 STAT-D04/T24 显示实际比例，视觉填充达标后封顶；复核 0%、未达标、达标和 120%。",
+      "depends_on": [
+        "4C-LEARN-026"
+      ],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "21c80de5b5585b28fe070553f81e7a4534a0b016",
+      "code_base_ref": "21c80de5b5585b28fe070553f81e7a4534a0b016",
+      "target_branch": "fix/four-codex-stats-week-goal-028",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-week-goal-028",
+      "write_paths": [
+        "web/src/views/StatsView.vue",
+        "web/tests/stats-week-goal.test.js"
+      ],
+      "pr": null,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/97#issuecomment-7467147947",
+      "acceptance": [
+        "按 STAT-D04/T24 显示实际比例，视觉填充达标后封顶；复核 0%、未达标、达标和 120%。"
+      ],
+      "next_action": "交独立复验和实际证据。"
     }
   ],
   "required_workflows_by_pr": {
@@ -2504,20 +2662,20 @@
       "source": "main"
     },
     "latest_integration": {
-      "main_sha": "e81ff5eec9cfa153c8c06ced6b1a79937b18a32a",
+      "main_sha": "21c80de5b5585b28fe070553f81e7a4534a0b016",
       "identity_sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
-      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461587486",
+      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461789177",
       "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/93#issuecomment-7461764181",
-      "identity_artifact_sha": "44d883b53a9452f945f62aad028d292083530999",
-      "a5_crosswalk_readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130",
-      "identity_pending_artifact_run": "https://github.com/2667598938/yanshi/actions/runs/47680233217"
+      "identity_artifact_sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
+      "a5_crosswalk_readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130"
     },
     "queue_review": {
-      "pr": 90,
+      "pr": 94,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "2442387b886c107a9e57d1d48f7986e6d572fc0d",
-      "readback": "https://github.com/2667598938/yanshi/pull/90#issuecomment-7461696110"
+      "reviewed_sha": "3e06c838822b0828d718048d59297ac3c5db8e49",
+      "review": "https://github.com/2667598938/yanshi/pull/94#issuecomment-7461834466",
+      "merge_sha": "02faae465cfe45817787bcb207214babd390fc50"
     }
   }
 }
