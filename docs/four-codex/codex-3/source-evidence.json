@@ -1,0 +1,455 @@
+{
+  "task_id": "4C-LEARN-001",
+  "owner": "codex-3",
+  "reviewer": "codex-1",
+  "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+  "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+  "observed_at": "2026-12-06T07:44:07.924460+00:00",
+  "local_status": "mapping_complete",
+  "audit_status": "not_requested",
+  "runtime_status": "not_run",
+  "live_remote_main": "cf308935f6f6606de06da60bd314bb6ee48d4ce8\trefs/heads/main",
+  "source_evidence": [
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/spec/02-learning.md",
+      "git_blob_sha": "00818a4ca35cf446f02c2d73a8743e72d571bdd2",
+      "sha256": "0e7e26364ea6038770ce224ac89c4a06eac73c7f58f5c897f4ab10389f697415",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/spec/16-decision-log.md",
+      "git_blob_sha": "4d3021521f084e50f34957f51a8e9457a406b647",
+      "sha256": "c5bfee915b9d63c3387192a95a672ee95380df5e594aab8ce4f7b4120eee9e07",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/spec/23-r0-05-planning.md",
+      "git_blob_sha": "7344c6e909972ebbda622eb391890dbf09762737",
+      "sha256": "2d7b2bd86063fdee5d9d6234ab56c6b19d7acac9a26f1a30f63d561115662653",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/spec/85-f3-offline-sync.md",
+      "git_blob_sha": "2f5fc454a6b36a75fd9793a0fcbc4827657358c1",
+      "sha256": "23d24cd20d9908717e290325b304a2c3e9dd453fe4ef9abef3a3c35f53fdcfce",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/contracts/learning-domain-contracts-v2.7.14.candidate.json",
+      "git_blob_sha": "461b59535c030ff3d6368827e4142bcac40a9133",
+      "sha256": "92eaf4e0a7e300fa78dff02d1ba11a4192d2b192feba5cd3ba82397c46a9fde8",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/contracts/openapi-learning.json",
+      "git_blob_sha": "459483c630fd74ddadc59261db6224c28ff8db9e",
+      "sha256": "439ae956c03820b2a7a8c5addd4841a5c01bf4219a56b487f616d7a20b6e52f4",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/management/BLOCKER-REGISTER.json",
+      "git_blob_sha": "76a03723c4bf9cf4693179d26ae691d3a8f8d8e2",
+      "sha256": "d371afe6a705171020b7a6af8a57d4c35d80e53af6eecca2a22796115c0f3398",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/management/AUTHORIZATION-LEDGER.json",
+      "git_blob_sha": "a6878d2d8fd52641880f30a3b83468edd06d788a",
+      "sha256": "6588dd733dbd30559d473267300163e06e2b6d3a656f6c4cc57df5168f0b3a73",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/src/views/TasksView.vue",
+      "git_blob_sha": "e0d59c039d91c1cc3f453a12659fb6d5309c041f",
+      "sha256": "77c05342600b94753875a9ca02623017770bba5100ef3557795fc9291c257a23",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/src/stores/tasks.js",
+      "git_blob_sha": "cb26881f45d24da12f6fd73247db45a17af72cbf",
+      "sha256": "009e35a10ce0ecf719b3f374a2cee3a5377259e525f198b54ae51b3cfc38b03c",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/src/stores/timer.js",
+      "git_blob_sha": "0f7bf6e00ffcd9a190374b6619a439e2f377852d",
+      "sha256": "9120fdb444ae2d2990171da28bec8ffedb169069880338d82fcdc5ff41140d39",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/src/stores/mistakes.js",
+      "git_blob_sha": "16f5f910690c4a57750d83244da9d7facb2c7da9",
+      "sha256": "cbb5d6018a0c1aa9f7d1cca33b8c4bd8c6156621d1fd29213d81bcb5e00c1c4d",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/src/db/index.js",
+      "git_blob_sha": "d31dda42c6a233b2dfe3fc989c621759e8455b6c",
+      "sha256": "d9b2ff8b54ed4a3c4bb50ca99cad7d8a18704f96305ef7a5093194b4ccef4080",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/src/sync/engine.js",
+      "git_blob_sha": "75be2b9a78932d4d8291cf02b4ab8562459a9371",
+      "sha256": "e20e6c9d45da998194570a2ede21611c83248714cbc514c8d8ce8a1d69065bb3",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/src/sync/account.js",
+      "git_blob_sha": "ad90621cafbeb3258f761b1a878103e86b359af9",
+      "sha256": "b2f23bda8547160ff5fa52e5dc170a60c418c9df84677a6271de502c3273c632",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/src/api/index.js",
+      "git_blob_sha": "90b213eb0e6c2c6d42ee5ac9694c9596702a167d",
+      "sha256": "649ba0edbceb4d5322235103c10003dba5236d5a30530ec9196cac3c8c4679f3",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/routers/sync.py",
+      "git_blob_sha": "180563c40abab32c45a872e1cea21d06c8292f77",
+      "sha256": "c192e64d7e426c5cfc6793e94d9dfc89f20abe0dfb35282a1230e8b82e97254c",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/schemas/task.py",
+      "git_blob_sha": "e8e64f5bed3aa8a21cb2cc7cd338291ffca40314",
+      "sha256": "0e3a6642ea9536fef22a83846121934f3736f635e5a5c3dedfa2a3b7a445f8f9",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/schemas/sync.py",
+      "git_blob_sha": "8012b22da3636dfd1fcc092e5802d3dc5f2ca866",
+      "sha256": "35c9fb836e2037a09e1f619d7a5d238e629312344347c3d8dcc1e139e81a61af",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/services/sync.py",
+      "git_blob_sha": "bb397928e3d12d81175130cbe78510a868e692cd",
+      "sha256": "c752ca10d46a1719b24b974d50f928b81727c37aaba9cb44dff2d0e2116a631f",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/crud-w1.test.js",
+      "git_blob_sha": "de7711eae9d2516de76ee8f41d3e936bf207fec4",
+      "sha256": "195bb3b8a4aefde8b10c7d895a8937b9cdd117762df7177a10805a3cbcdf83e0",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/learning-cycle.test.js",
+      "git_blob_sha": "4c0d1e86e0515c223f36859e5490201b1fe01911",
+      "sha256": "eda8f9ab25411da64e680d4d06be667e284e72951641fa5fcb3d604ad325045a",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/sync.test.js",
+      "git_blob_sha": "9af3cb05f8305227a18fc4a194ef203ac34a7c7a",
+      "sha256": "0f4bc29b4b9a670b97b3dbdb423a8fd9881fba6f691059f82f098274ad3f822a",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/sync-boundaries.test.js",
+      "git_blob_sha": "8fcb1b43c6cc27d057d8f2ae1bd44fffa87654f6",
+      "sha256": "2b218ace9966063807650f932627eb55df8b37e6ec6ff22e2ba6ea3e7fd873f9",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/accounts.test.js",
+      "git_blob_sha": "085622cbe1d8b4051e64193294565d631b279ca1",
+      "sha256": "727068476b1c805d8494fb2099a18617821f707ad11760990aa3139def2f284a",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/reactive-clock.test.js",
+      "git_blob_sha": "db059e540396a6d65dfc1e8c30626e2392bcc865",
+      "sha256": "35bff02d362acb0270dc823580b950083963172a22ed4c87b454be80491fd97f",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/mistakes.test.js",
+      "git_blob_sha": "117667578fe319ade1f51aa574ece7be52fca1c2",
+      "sha256": "24224c80d88da4ee6b3eead0d9550fd42f062db87846d4ec8af62dcbb807cfae",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/review-v3.test.js",
+      "git_blob_sha": "801fdc7a9c4bb0a1fe385ab160299cb8cf522ded",
+      "sha256": "2f30216992619a0cf9afae41985065f5d69de8738f4381e1bf1be49acb1ad759",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/tests/test_sync.py",
+      "git_blob_sha": "e5174ee20e8ba40be3d5d26e7a1ee4cd46137f8c",
+      "sha256": "2103e66f5a543a3cba9a856554188cbe8bb977f1848cfecfd8683fe30b72da77",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/tests/test_sync_conflict.py",
+      "git_blob_sha": "b94a688cc0b28849221cbe00180470a4864cd3b2",
+      "sha256": "625202525ef0ad344d139ecd48238df63d18a66d4981d0d42d16fbc56cc4f760",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "web/src/views/TasksView.vue",
+      "git_blob_sha": "989ea78e8894effa3ae16a9eb1680658d523c6e1",
+      "sha256": "fecde5261a320be2e132d30219e14146182375c0775c9135e7d90364a0bfa2f6",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "web/src/stores/tasks.js",
+      "git_blob_sha": "8f90058ca986c6fe229d4e7d67f0f2f21be4384c",
+      "sha256": "345c4d8b6c1cb5fdd69d47edd1416effb038705e9e0bc430506448f272286d4a",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "web/src/sync/engine.js",
+      "git_blob_sha": "75be2b9a78932d4d8291cf02b4ab8562459a9371",
+      "sha256": "e20e6c9d45da998194570a2ede21611c83248714cbc514c8d8ce8a1d69065bb3",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "web/src/stores/timer.js",
+      "git_blob_sha": "81fb5aa572062146172d6766e70efd0c386af91d",
+      "sha256": "9b950ec92d91be4b8f051da89a8b64f72476e5047394825a47f78c33192c69d9",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "web/src/stores/mistakes.js",
+      "git_blob_sha": "16f5f910690c4a57750d83244da9d7facb2c7da9",
+      "sha256": "cbb5d6018a0c1aa9f7d1cca33b8c4bd8c6156621d1fd29213d81bcb5e00c1c4d",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "server/app/services/sync.py",
+      "git_blob_sha": "33e0fecfc688115afaffc507c7e699e0d0a48f2b",
+      "sha256": "c8ba9121aab9c03d5a2681b32fedfd4f04dc93edc99ed58791fc573cc9dd0bdc",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "server/app/schemas/task.py",
+      "git_blob_sha": "83485e5055aa552b2363d7f8bfb9a9e0ab86de18",
+      "sha256": "4b872d2534d0cf2bb365e08d9dc11a376b0b30bc72e7c471b4203188dff12ddb",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "web/tests/sync.test.js",
+      "git_blob_sha": "9af3cb05f8305227a18fc4a194ef203ac34a7c7a",
+      "sha256": "0f4bc29b4b9a670b97b3dbdb423a8fd9881fba6f691059f82f098274ad3f822a",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "web/tests/sync-boundaries.test.js",
+      "git_blob_sha": "8fcb1b43c6cc27d057d8f2ae1bd44fffa87654f6",
+      "sha256": "2b218ace9966063807650f932627eb55df8b37e6ec6ff22e2ba6ea3e7fd873f9",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "path": "docs/upgrade-53-61.md",
+      "git_blob_sha": "7839db7b6dd499699a6de8fc9a57f28f12c052b8",
+      "sha256": "f29479432104997ac5d94a6c924408932e0a6690b38fdfae9afb65129552d6aa",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "path": "web/src/views/TasksView.vue",
+      "git_blob_sha": "c4ddf76a4c46674fca209fc9c50b12e90f2c866b",
+      "sha256": "db094d2447877fe06d8d66051dfad3e6299897d2da06a1694531236a9c918809",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "path": "web/src/stores/tasks.js",
+      "git_blob_sha": "cb26881f45d24da12f6fd73247db45a17af72cbf",
+      "sha256": "009e35a10ce0ecf719b3f374a2cee3a5377259e525f198b54ae51b3cfc38b03c",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "path": "web/src/sync/engine.js",
+      "git_blob_sha": "408b7154cf681517dea9cb0aa25f68738dd18e28",
+      "sha256": "f878bf04e877d79fb1dca693d532da05e98da5350ed2211528807c15c5b8df8d",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "path": "web/src/stores/timer.js",
+      "git_blob_sha": "75ced6eca66ead96e0c9fea436761d12dbb0b750",
+      "sha256": "1240c7ec89c227a1944c021cf3e5c47ed650b6402479e9b3c0585426f9dc01de",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "path": "web/src/stores/mistakes.js",
+      "git_blob_sha": "16f5f910690c4a57750d83244da9d7facb2c7da9",
+      "sha256": "cbb5d6018a0c1aa9f7d1cca33b8c4bd8c6156621d1fd29213d81bcb5e00c1c4d",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "path": "server/app/services/sync.py",
+      "git_blob_sha": "bb397928e3d12d81175130cbe78510a868e692cd",
+      "sha256": "c752ca10d46a1719b24b974d50f928b81727c37aaba9cb44dff2d0e2116a631f",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "path": "server/app/schemas/task.py",
+      "git_blob_sha": "e8e64f5bed3aa8a21cb2cc7cd338291ffca40314",
+      "sha256": "0e3a6642ea9536fef22a83846121934f3736f635e5a5c3dedfa2a3b7a445f8f9",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "path": "web/tests/sync.test.js",
+      "git_blob_sha": "9af3cb05f8305227a18fc4a194ef203ac34a7c7a",
+      "sha256": "0f4bc29b4b9a670b97b3dbdb423a8fd9881fba6f691059f82f098274ad3f822a",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    },
+    {
+      "commit": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "path": "web/tests/sync-boundaries.test.js",
+      "git_blob_sha": "8fcb1b43c6cc27d057d8f2ae1bd44fffa87654f6",
+      "sha256": "2b218ace9966063807650f932627eb55df8b37e6ec6ff22e2ba6ea3e7fd873f9",
+      "verification": "local_git_object_read; application_runtime_not_run"
+    }
+  ],
+  "candidate_comparisons": [
+    {
+      "candidate_sha": "c73e642e82cc5e2762de2bb59b285b9342ad69a1",
+      "is_ancestor_of_main": true,
+      "files": [
+        {
+          "path": "web/src/views/TasksView.vue",
+          "same_blob_as_main": false
+        },
+        {
+          "path": "web/src/stores/tasks.js",
+          "same_blob_as_main": false
+        },
+        {
+          "path": "web/src/sync/engine.js",
+          "same_blob_as_main": true
+        },
+        {
+          "path": "web/src/stores/timer.js",
+          "same_blob_as_main": false
+        },
+        {
+          "path": "web/src/stores/mistakes.js",
+          "same_blob_as_main": true
+        },
+        {
+          "path": "server/app/services/sync.py",
+          "same_blob_as_main": false
+        },
+        {
+          "path": "server/app/schemas/task.py",
+          "same_blob_as_main": false
+        },
+        {
+          "path": "web/tests/sync.test.js",
+          "same_blob_as_main": true
+        },
+        {
+          "path": "web/tests/sync-boundaries.test.js",
+          "same_blob_as_main": true
+        }
+      ]
+    },
+    {
+      "candidate_sha": "09fa13742db762226745e3e728edad98cfb5c9fb",
+      "is_ancestor_of_main": false,
+      "files": [
+        {
+          "path": "web/src/views/TasksView.vue",
+          "same_blob_as_main": false
+        },
+        {
+          "path": "web/src/stores/tasks.js",
+          "same_blob_as_main": true
+        },
+        {
+          "path": "web/src/sync/engine.js",
+          "same_blob_as_main": false
+        },
+        {
+          "path": "web/src/stores/timer.js",
+          "same_blob_as_main": false
+        },
+        {
+          "path": "web/src/stores/mistakes.js",
+          "same_blob_as_main": true
+        },
+        {
+          "path": "server/app/services/sync.py",
+          "same_blob_as_main": true
+        },
+        {
+          "path": "server/app/schemas/task.py",
+          "same_blob_as_main": true
+        },
+        {
+          "path": "web/tests/sync.test.js",
+          "same_blob_as_main": true
+        },
+        {
+          "path": "web/tests/sync-boundaries.test.js",
+          "same_blob_as_main": true
+        }
+      ]
+    }
+  ],
+  "static_checks": {
+    "todayTasks_reads_open": true,
+    "open_excludes_done": true,
+    "sidebar_completed_filters_done_on_open": true,
+    "top_uses_todayAll": true,
+    "unscheduled_rows_in_other_todos": true
+  },
+  "limitations": [
+    "No npm/pytest/browser/PostgreSQL tests run; source reading is not runtime acceptance.",
+    "Historical branch comparisons cover only listed files; no claim that entire branches are safe to merge.",
+    "Initial task PR lookup returned no existing PR for docs/four-codex-learning-map-001."
+  ]
+}
