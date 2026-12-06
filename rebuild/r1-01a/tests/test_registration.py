@@ -67,12 +67,26 @@ def confirmation_fixture(service):
     payload={'intent_ticket':intent['intent_ticket'],'accepted_document_ids':[str(doc)],'new_password':'a strong synthetic password'}
     return reg,intent,payload,PasswordKDF()
 
-def test_confirmation_changed_payload_rejected(service):
-    reg,intent,payload,kdf=confirmation_fixture(service)
-    reg.confirm(intent['intent_id'],payload,'same-key',kdf)
-    payload['new_password']='a different strong synthetic password'
-    with pytest.raises(Rejected) as error:reg.confirm(intent['intent_id'],payload,'same-key',kdf)
-    assert error.value.status==409
+@pytest.mark.parametrize('change', [
+    {'new_password': 'a different strong synthetic password'},
+    {'accepted_document_ids': ['00000000-0000-4000-8000-000000000007']},
+])
+def test_t26_confirmation_changed_payload_preserves_original_records(service, change):
+    reg, intent, payload, kdf = confirmation_fixture(service)
+    original = reg.confirm(intent['intent_id'], payload, 'same-key', kdf)
+
+    def snapshot():
+        with transaction() as conn:
+            password_row = conn.execute("SELECT id, revision, secret_digest FROM auth_credentials WHERE kind='password'").fetchone()
+            acceptances = conn.execute('SELECT id, document_id, accepted_at FROM legal_acceptances ORDER BY id').fetchall()
+            return password_row, acceptances
+
+    before = snapshot()
+    with pytest.raises(Rejected) as denied:
+        reg.confirm(intent['intent_id'], {**payload, **change}, 'same-key', kdf)
+    assert (denied.value.status, denied.value.code) == (409, 'IDEMPOTENCY_MISMATCH')
+    assert snapshot() == before
+    assert reg.confirm(intent['intent_id'], payload, 'same-key', kdf) == original
 
 def test_confirmation_policy_changed_rejected(service):
     reg,intent,payload,kdf=confirmation_fixture(service)
