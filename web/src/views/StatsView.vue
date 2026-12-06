@@ -73,11 +73,13 @@ const lastSevenDays = computed(() => dailySeries(rows.value, addDaysKey(today.va
 const dailyMax = computed(() => Math.max(1, ...lastSevenDays.value.map(day => day.min)))
 
 // ===== 科目占比 =====
-const breakdown = computed(() =>
-  subjectBreakdown(rows.value, subjects)
-    .map((b) => ({ ...b, subject: subjects.byId[b.subjectId] }))
-    .filter((b) => b.subject)
-)
+const breakdown = computed(() => {
+  const byId = subjects.byId
+  const categorizedRows = rows.value.map((row) => (
+    row.subjectId && Object.hasOwn(byId, row.subjectId) ? row : { ...row, subjectId: '' }
+  ))
+  return subjectBreakdown(categorizedRows, subjects)
+})
 
 // ===== 学习类型占比 =====
 const actStats = computed(() => {
@@ -474,16 +476,16 @@ function exportCsv() {
         <!-- 科目占比 -->
         <div v-if="breakdown.length" class="card">
           <div class="card-title">各科投入占比</div>
-          <div v-for="b in breakdown" :key="b.subject.id" class="subj-row">
+          <div v-for="b in breakdown" :key="b.subjectId" class="subj-row">
             <div class="subj-head">
-              <span class="subj-name" :style="{ color: b.subject.color }">
-                <SubjectIcon :name="b.subject.icon" :size="14" />
-                {{ b.subject.name }}
+              <span class="subj-name" :style="{ color: b.color }">
+                <SubjectIcon :name="subjects.byId[b.subjectId]?.icon" :size="14" />
+                {{ b.name }}
               </span>
               <span class="subj-val tnum">{{ fmtMinutes(b.min) }} · {{ b.pct }}%</span>
             </div>
             <div class="subj-track">
-              <div class="subj-fill" :style="{ width: b.pct + '%', background: b.subject.color }"></div>
+              <div class="subj-fill" :style="{ width: b.pct + '%', background: b.color }"></div>
             </div>
           </div>
         </div>
