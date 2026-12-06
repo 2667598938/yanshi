@@ -1,19 +1,23 @@
 """Explicit Chromium integration check, using the dedicated synthetic PostgreSQL fixture."""
 
+from contextlib import contextmanager
 from pathlib import Path
 import socket
 import subprocess
 from threading import Thread
 from time import monotonic, sleep
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi.responses import FileResponse, HTMLResponse
 from playwright.sync_api import sync_playwright
+from psycopg.types.json import Jsonb
 import uvicorn
 
 from test_challenges import service
 from test_registration import confirmation_fixture
 from backend.api import create_app
 from backend.database import transaction
+from backend.registration import Registration
 
 
 CLIENT_MODULE = Path(__file__).resolve().parents[3] / 'web/src/api/identity.js'
@@ -23,18 +27,8 @@ window.identity = createIdentityClient();
 </script>"""
 
 
-def test_native_browser_session_coordination(service, tmp_path):
-    registration, intent, data, kdf = confirmation_fixture(service)
-    registration.confirm(intent['intent_id'], data, 'browser-confirm', kdf)
-    published_id, = data['accepted_document_ids']
-    with transaction() as connection:
-        published_at = connection.execute(
-            'SELECT published_at FROM legal_documents WHERE id = %s', (published_id,),
-        ).fetchone()['published_at']
-        connection.execute("""
-            INSERT INTO legal_documents (document_key, version, content_ref, content_hash, status)
-            VALUES ('draft', 1, '/legal/synthetic-draft', decode('02', 'hex'), 'draft')
-        """)
+@contextmanager
+def identity_browser(challenges, registration, tmp_path):
     key, cert = tmp_path / 'key.pem', tmp_path / 'cert.pem'
     subprocess.run([
         'openssl', 'req', '-x509', '-nodes', '-newkey', 'rsa:2048',
@@ -45,7 +39,7 @@ def test_native_browser_session_coordination(service, tmp_path):
     with socket.socket() as listener:
         listener.bind(('127.0.0.1', 0))
         origin = f'https://127.0.0.1:{listener.getsockname()[1]}'
-        app = create_app(service[0], registration, origin)
+        app = create_app(challenges, registration, origin)
         app.get('/')(lambda: HTMLResponse(PAGE))
         app.get('/identity.js')(lambda: FileResponse(CLIENT_MODULE, media_type='text/javascript'))
         server = uvicorn.Server(uvicorn.Config(
@@ -60,131 +54,203 @@ def test_native_browser_session_coordination(service, tmp_path):
             assert server.started, 'The synthetic TLS test server did not start'
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path='/usr/bin/chromium')
-                context = browser.new_context(ignore_https_errors=True)
-                first, second = context.new_page(), context.new_page()
-                for tab in (first, second):
-                    tab.goto(origin)
-                    tab.wait_for_function('window.identity && isSecureContext && navigator.locks')
-
-                assert context.cookies(origin) == []
-                with first.expect_response(f'{origin}/api/v1/auth/legal-documents') as legal_response:
-                    legal = first.evaluate('() => identity.legalDocuments()')
-                response = legal_response.value
-                assert response.status == 200
-                assert response.request.method == 'GET'
-                assert 'authorization' not in response.request.headers
-                assert legal == {
-                    'items': [{
-                        'id': published_id,
-                        'document_key': 'terms',
-                        'version': '1',
-                        'content_ref': '/legal/synthetic-terms-v1',
-                        'published_at': published_at.isoformat(),
-                    }],
-                    'next_cursor': None,
-                }
-                print('HTTPS pre-login legal list: only published version and reference, no next cursor')
-
-                password = data['new_password']
-                login = "password => identity.login('Student@example.invalid', password)"
-                old = first.evaluate(login, password)
-                second.evaluate('() => identity.refresh()')
-
-                # Hold the native lock until both tabs are queued, then let them rotate.
-                first.evaluate("""() => {
-                    window.lockHeld = new Promise(ready => {
-                        navigator.locks.request('yanshi-r1-identity-session', () => {
-                            return new Promise(release => { window.releaseLock = release; ready(); });
-                        });
-                    });
-                }""")
-                first.evaluate('window.lockHeld')
-                for tab in (first, second):
-                    tab.evaluate('() => { window.rotation = identity.refresh() }')
-                first.wait_for_function("""async () => (await navigator.locks.query()).pending
-                    .filter(lock => lock.name === 'yanshi-r1-identity-session').length === 2""")
-                first.evaluate('window.releaseLock()')
-                assert [tab.evaluate('window.rotation') for tab in (first, second)] == [old, old]
-                assert first.evaluate("!document.cookie.includes('__Host-yanshi-refresh=')")
-                assert {c['name']: c['httpOnly'] for c in context.cookies()} == {
-                    '__Host-yanshi-refresh': True, '__Host-yanshi-csrf': False,
-                }
-
-                new = second.evaluate(login, password)
-                assert new['id'] != old['id']
-                first.evaluate("""async ({id}) => {
-                    const {items} = await identity.listSessions();
-                    const target = items.find(item => item.id === id);
-                    await identity.revokeSession(id, target.revision, 'browser-logout');
-                }""", old)
-                assert second.evaluate('() => identity.refresh()') == new
-                print(f'Chromium {browser.version}: HTTPS native locks, two-tab refresh, and old-tab revoke passed')
-
-                # Use a separate browser context for the device that should survive logout.
-                other_context = browser.new_context(ignore_https_errors=True)
-                other_device = other_context.new_page()
-                other_device.goto(origin)
-                other_device.wait_for_function('window.identity && isSecureContext && navigator.locks')
-                survivor = other_device.evaluate(login, password)
-                assert survivor['id'] != new['id']
-                assert {cookie['name'] for cookie in context.cookies(origin)} == {
-                    '__Host-yanshi-refresh', '__Host-yanshi-csrf',
-                }
-
-                revoked = second.evaluate("""async (id) => {
-                    const {items} = await identity.listSessions();
-                    const current = items.find(item => item.id === id);
-                    const result = await identity.revokeSession(id, current.revision, 'current-browser-logout');
-                    return result.data.revoked;
-                }""", new['id'])
-                assert revoked is True
-                assert context.cookies(origin) == []
-
-                requests_after_logout = []
-                second.on('request', lambda request: requests_after_logout.append(request.url))
-                assert second.evaluate("""async () => {
-                    try { await identity.listSessions(); return null; }
-                    catch (error) { return {code: error.code, status: error.status}; }
-                }""") == {'code': 'AUTH_REQUIRED', 'status': 401}
-                assert requests_after_logout == []
-
-                assert other_device.evaluate('() => identity.refresh()') == survivor
-                states = other_device.evaluate("""async () => Object.fromEntries(
-                    (await identity.listSessions()).items.map(({id, status}) => [id, status])
-                )""")
-                assert states[new['id']] == 'revoked'
-                assert states[survivor['id']] == 'active'
-                other_context.close()
-                print('HTTPS current-session logout: cookies cleared, local access denied, other device still active')
-
-                page = context.new_page()
-                insecure = 'http://identity-test.invalid'
-                requests = []
-                page.on('request', lambda request: requests.append(request.url))
-                page.route(insecure + '/', lambda route: route.fulfill(content_type='text/html', body=PAGE))
-                page.route(insecure + '/identity.js', lambda route: route.fulfill(
-                    content_type='text/javascript', path=CLIENT_MODULE,
-                ))
-                page.goto(insecure)
-                page.wait_for_function('window.identity')
-                assert page.evaluate('!isSecureContext && navigator.locks === undefined')
-                errors = page.evaluate("""async () => {
-                    const operations = [
-                        () => identity.login('student@example.invalid', 'synthetic placeholder'),
-                        () => identity.refresh(),
-                        () => identity.revokeSession('unused', '0', 'unused'),
-                    ];
-                    const codes = [];
-                    for (const run of operations) {
-                        try { await run(); codes.push(null); }
-                        catch (error) { codes.push(error.code); }
-                    }
-                    return codes;
-                }""")
-                assert errors == ['SESSION_LOCK_UNAVAILABLE'] * 3
-                assert requests == [insecure + '/', insecure + '/identity.js']
-                print('Native insecure context: no Web Locks; login, refresh and revoke rejected, zero API requests')
-                browser.close()
+                try:
+                    yield browser, origin
+                finally:
+                    browser.close()
         finally:
             server.should_exit = True
             thread.join(timeout=5)
+
+
+def test_native_browser_session_coordination(service, tmp_path):
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'browser-confirm', kdf)
+    published_id, = data['accepted_document_ids']
+    with transaction() as connection:
+        published_at = connection.execute(
+            'SELECT published_at FROM legal_documents WHERE id = %s', (published_id,),
+        ).fetchone()['published_at']
+        connection.execute("""
+            INSERT INTO legal_documents (document_key, version, content_ref, content_hash, status)
+            VALUES ('draft', 1, '/legal/synthetic-draft', decode('02', 'hex'), 'draft')
+        """)
+    with identity_browser(service[0], registration, tmp_path) as (browser, origin):
+        context = browser.new_context(ignore_https_errors=True)
+        first, second = context.new_page(), context.new_page()
+        for tab in (first, second):
+            tab.goto(origin)
+            tab.wait_for_function('window.identity && isSecureContext && navigator.locks')
+
+        assert context.cookies(origin) == []
+        with first.expect_response(f'{origin}/api/v1/auth/legal-documents') as legal_response:
+            legal = first.evaluate('() => identity.legalDocuments()')
+        response = legal_response.value
+        assert response.status == 200
+        assert response.request.method == 'GET'
+        assert 'authorization' not in response.request.headers
+        assert legal == {
+            'items': [{
+                'id': published_id,
+                'document_key': 'terms',
+                'version': '1',
+                'content_ref': '/legal/synthetic-terms-v1',
+                'published_at': published_at.isoformat(),
+            }],
+            'next_cursor': None,
+        }
+        print('HTTPS pre-login legal list: only published version and reference, no next cursor')
+
+        password = data['new_password']
+        login = "password => identity.login('Student@example.invalid', password)"
+        old = first.evaluate(login, password)
+        second.evaluate('() => identity.refresh()')
+
+        # Hold the native lock until both tabs are queued, then let them rotate.
+        first.evaluate("""() => {
+            window.lockHeld = new Promise(ready => {
+                navigator.locks.request('yanshi-r1-identity-session', () => {
+                    return new Promise(release => { window.releaseLock = release; ready(); });
+                });
+            });
+        }""")
+        first.evaluate('window.lockHeld')
+        for tab in (first, second):
+            tab.evaluate('() => { window.rotation = identity.refresh() }')
+        first.wait_for_function("""async () => (await navigator.locks.query()).pending
+            .filter(lock => lock.name === 'yanshi-r1-identity-session').length === 2""")
+        first.evaluate('window.releaseLock()')
+        assert [tab.evaluate('window.rotation') for tab in (first, second)] == [old, old]
+        assert first.evaluate("!document.cookie.includes('__Host-yanshi-refresh=')")
+        assert {c['name']: c['httpOnly'] for c in context.cookies()} == {
+            '__Host-yanshi-refresh': True, '__Host-yanshi-csrf': False,
+        }
+
+        new = second.evaluate(login, password)
+        assert new['id'] != old['id']
+        first.evaluate("""async ({id}) => {
+            const {items} = await identity.listSessions();
+            const target = items.find(item => item.id === id);
+            await identity.revokeSession(id, target.revision, 'browser-logout');
+        }""", old)
+        assert second.evaluate('() => identity.refresh()') == new
+        print(f'Chromium {browser.version}: HTTPS native locks, two-tab refresh, and old-tab revoke passed')
+
+        # Use a separate browser context for the device that should survive logout.
+        other_context = browser.new_context(ignore_https_errors=True)
+        other_device = other_context.new_page()
+        other_device.goto(origin)
+        other_device.wait_for_function('window.identity && isSecureContext && navigator.locks')
+        survivor = other_device.evaluate(login, password)
+        assert survivor['id'] != new['id']
+        assert {cookie['name'] for cookie in context.cookies(origin)} == {
+            '__Host-yanshi-refresh', '__Host-yanshi-csrf',
+        }
+
+        revoked = second.evaluate("""async (id) => {
+            const {items} = await identity.listSessions();
+            const current = items.find(item => item.id === id);
+            const result = await identity.revokeSession(id, current.revision, 'current-browser-logout');
+            return result.data.revoked;
+        }""", new['id'])
+        assert revoked is True
+        assert context.cookies(origin) == []
+
+        requests_after_logout = []
+        second.on('request', lambda request: requests_after_logout.append(request.url))
+        assert second.evaluate("""async () => {
+            try { await identity.listSessions(); return null; }
+            catch (error) { return {code: error.code, status: error.status}; }
+        }""") == {'code': 'AUTH_REQUIRED', 'status': 401}
+        assert requests_after_logout == []
+
+        assert other_device.evaluate('() => identity.refresh()') == survivor
+        states = other_device.evaluate("""async () => Object.fromEntries(
+            (await identity.listSessions()).items.map(({id, status}) => [id, status])
+        )""")
+        assert states[new['id']] == 'revoked'
+        assert states[survivor['id']] == 'active'
+        other_context.close()
+        print('HTTPS current-session logout: cookies cleared, local access denied, other device still active')
+
+        page = context.new_page()
+        insecure = 'http://identity-test.invalid'
+        requests = []
+        page.on('request', lambda request: requests.append(request.url))
+        page.route(insecure + '/', lambda route: route.fulfill(content_type='text/html', body=PAGE))
+        page.route(insecure + '/identity.js', lambda route: route.fulfill(
+            content_type='text/javascript', path=CLIENT_MODULE,
+        ))
+        page.goto(insecure)
+        page.wait_for_function('window.identity')
+        assert page.evaluate('!isSecureContext && navigator.locks === undefined')
+        errors = page.evaluate("""async () => {
+            const operations = [
+                () => identity.login('student@example.invalid', 'synthetic placeholder'),
+                () => identity.refresh(),
+                () => identity.revokeSession('unused', '0', 'unused'),
+            ];
+            const codes = [];
+            for (const run of operations) {
+                try { await run(); codes.push(null); }
+                catch (error) { codes.push(error.code); }
+            }
+            return codes;
+        }""")
+        assert errors == ['SESSION_LOCK_UNAVAILABLE'] * 3
+        assert requests == [insecure + '/', insecure + '/identity.js']
+        print('Native insecure context: no Web Locks; login, refresh and revoke rejected, zero API requests')
+
+
+def test_prelogin_legal_pagination(service, tmp_path):
+    with transaction() as connection:
+        documents = connection.execute("""
+            INSERT INTO legal_documents (document_key, version, content_ref, content_hash, published_at, status)
+            SELECT 'terms-' || n, n, '/legal/synthetic-terms-' || n, decode('01', 'hex'), now(), 'published'
+            FROM generate_series(1, 51) AS n
+            RETURNING id, document_key, version, content_ref, published_at
+        """).fetchall()
+        connection.execute("""
+            INSERT INTO legal_documents (document_key, version, content_ref, content_hash, status)
+            VALUES ('draft', 1, '/legal/synthetic-draft', decode('02', 'hex'), 'draft')
+        """)
+        connection.execute(
+            'UPDATE auth_registration_policy_guard SET active_legal_ids = %s',
+            (Jsonb([str(doc['id']) for doc in documents]),),
+        )
+    expected = {
+        str(doc['id']): {
+            'id': str(doc['id']),
+            'document_key': doc['document_key'],
+            'version': str(doc['version']),
+            'content_ref': doc['content_ref'],
+            'published_at': doc['published_at'].isoformat(),
+        }
+        for doc in documents
+    }
+
+    challenges = service[0]
+    with identity_browser(challenges, Registration(challenges), tmp_path) as (browser, origin):
+        context = browser.new_context(ignore_https_errors=True)
+        page = context.new_page()
+        page.goto(origin)
+        page.wait_for_function('window.identity && isSecureContext')
+        endpoint = f'{origin}/api/v1/auth/legal-documents'
+        with page.expect_response(endpoint) as first_response:
+            first = page.evaluate('() => identity.legalDocuments()')
+        cursor = first['next_cursor']
+        assert len(first['items']) == 50
+        assert isinstance(cursor, str) and cursor
+        with page.expect_response(lambda response: response.url.startswith(endpoint + '?')) as last_response:
+            last = page.evaluate('cursor => identity.legalDocuments(cursor)', cursor)
+        assert parse_qs(urlsplit(last_response.value.url).query) == {'cursor': [cursor]}
+
+        assert len(last['items']) == 1
+        assert last['next_cursor'] is None
+        assert {doc['id']: doc for doc in first['items'] + last['items']} == expected
+        for response in (first_response.value, last_response.value):
+            assert response.status == 200
+            assert response.request.method == 'GET'
+            assert 'authorization' not in response.request.headers
+        assert context.cookies(origin) == []
+        print(f'Chromium {browser.version}: pre-login legal pagination returned 50 + 1 published items')
