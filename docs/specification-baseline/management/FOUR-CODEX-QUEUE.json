@@ -2115,14 +2115,14 @@
       "approval_basis": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461102814",
       "scope": "按 SOC-D13 用双设备、受控时钟与真实房间接口复验房内失联、房外刷新、主动离线、退出、重新进入、房间独立与查看授权。",
       "reviewer": "codex-2",
-      "status": "working",
-      "dev_status": "working",
+      "status": "review",
+      "dev_status": "submitted",
       "audit_status": "not_requested",
       "runtime_status": "not_run",
-      "candidate_sha": null,
+      "candidate_sha": "abbe30a91d13cf65c97ccd468fb4d31219bd2d29",
       "reviewed_sha": null,
-      "pr": null,
-      "next_action": "Codex 1 从固定基线接续实现；Codex 2 独立复核，身份关键验收冲突时由 Codex 3 接手复核。",
+      "pr": 86,
+      "next_action": "Codex 2 独立复核，Codex 3 备援。候选需独立复核和同 SHA CI。",
       "handoff": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243"
     },
     {
@@ -2215,12 +2215,12 @@
       "depends_on": [
         "4C-ID-013"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
       "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "candidate_sha": "e928b29f03ae86c9b79aee0606e469cee1852dcd",
+      "reviewed_sha": "e928b29f03ae86c9b79aee0606e469cee1852dcd",
       "spec_ref": "d955211346589e1f62593af8cd84bf2202e175f3",
       "code_base_ref": "d955211346589e1f62593af8cd84bf2202e175f3",
       "target_branch": "docs/four-codex-identity-a5-evidence-014",
@@ -2229,12 +2229,101 @@
       "write_paths": [
         "docs/specification-baseline/review-archives/R1-01A-admission/evidence/a5-runtime-crosswalk.json"
       ],
-      "pr": null,
+      "pr": 87,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461349622",
       "acceptance": [
         "对账 48 个唯一验收 ID，绑定已运行证据和审查，缺项记录解除条件。"
       ],
-      "next_action": "交固定候选、JSON 检查及下一张可执行的身份验收卡。"
+      "next_action": "Codex 2 接续 4C-ID-015。正式 A5 继续分项验收。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461499517"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/87",
+        "merge_sha": "9cc70020a8d26b65ecd3fddc877cbd7df9f6b34c",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": null,
+        "ci_note": "文档范围未触发适用工作流；独立验证针对完整候选。",
+        "readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130"
+      }
+    },
+    {
+      "id": "4C-ID-015",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "真实 Chromium 验证协议版本切换",
+      "scope": "按 T22 在合成环境激活 v2，验证旧协议集合确认拒绝且没有持久副作用。",
+      "depends_on": [
+        "4C-ID-014"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "e9d9ff9a2dedb829bab28d36a85831d584b922bc",
+      "reviewed_sha": "e9d9ff9a2dedb829bab28d36a85831d584b922bc",
+      "spec_ref": "d955211346589e1f62593af8cd84bf2202e175f3",
+      "code_base_ref": "d955211346589e1f62593af8cd84bf2202e175f3",
+      "target_branch": "test/four-codex-identity-legal-switch-browser-015",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-legal-switch-browser-015",
+      "write_paths": [
+        "rebuild/r1-01a/tests/browser_session_check.py"
+      ],
+      "pr": 89,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461461187",
+      "acceptance": [
+        "真实浏览器先读 v1，v2 激活后旧协议集合确认拒绝，无账户、协议接受、会话和副作用事件，重新读取 v2。"
+      ],
+      "next_action": "Codex 2 优先复核 #86，并提交 A5 下一张可执行切片。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461547766"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/89",
+        "merge_sha": "44d883b53a9452f945f62aad028d292083530999",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47678537708",
+        "readback": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461552916"
+      }
+    },
+    {
+      "id": "4C-LEARN-023",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "统一首页与我的页面番茄计数",
+      "scope": "按 FOCUS-D06、T06/T07 复用已审核计数规则，保持有效分钟、会话与待发。",
+      "depends_on": [
+        "4C-LEARN-022"
+      ],
+      "status": "review",
+      "dev_status": "submitted",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "b66efcabde42520d2adb075bb307baad12889c38",
+      "reviewed_sha": "b66efcabde42520d2adb075bb307baad12889c38",
+      "spec_ref": "7aad1c5b166a6880a70a94bf777a423e06d60182",
+      "code_base_ref": "7aad1c5b166a6880a70a94bf777a423e06d60182",
+      "target_branch": "fix/four-codex-home-pomodoro-count-023",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-home-pomodoro-count-023",
+      "write_paths": [
+        "web/src/stores/timer.js",
+        "web/src/views/MeView.vue",
+        "web/tests/home-focus-pomodoro-count.test.js"
+      ],
+      "pr": 88,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/85#issuecomment-7461414489",
+      "acceptance": [
+        "真实首页与我的页面在同一夹具下均为 57 分钟、2 颗，重开一致且 Dexie 会话和待发不变。"
+      ],
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/88#issuecomment-7461474884"
+      },
+      "next_action": "同 SHA 独立 5 项通过，等待后端 CI。下个累计番茄切片依赖计时 store 集成。"
     }
   ],
   "required_workflows_by_pr": {
@@ -2259,10 +2348,10 @@
       },
       {
         "source_pr": 32,
-        "head_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+        "head_sha": "44d883b53a9452f945f62aad028d292083530999",
         "affected": "V-A1–V-A5 及身份正式集成",
         "owner": "codex-2",
-        "next_action": "Codex 2 执行 A5 对账。T41 Owner 待独立签发，T48 钱包待商业候选、同主体合成环境和权威只读账本，部署证据继续分项。"
+        "next_action": "T22 Chromium 切片已集成。T41 Owner、T23/T48 权威钱包、正式部署和 A5 其他缺口继续分项。"
       },
       {
         "source": "HIST",
@@ -2279,15 +2368,20 @@
       "source": "main"
     },
     "latest_integration": {
-      "main_sha": "7aad1c5b166a6880a70a94bf777a423e06d60182",
-      "identity_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
-      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461307800",
-      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461252822"
+      "main_sha": "314b8327235d312f0831e810f40a16501b56bdcd",
+      "identity_sha": "44d883b53a9452f945f62aad028d292083530999",
+      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461543210",
+      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461552916",
+      "identity_artifact_sha": "9cc70020a8d26b65ecd3fddc877cbd7df9f6b34c",
+      "identity_pending_artifact_run": "https://github.com/2667598938/yanshi/actions/runs/47678773415",
+      "a5_crosswalk_readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130"
     },
     "queue_review": {
       "pr": 81,
       "reviewer": "codex-3",
-      "state": "requested"
+      "state": "integrated",
+      "reviewed_sha": "22b3621889d0cfe767041fc1ffe6e08378794e87",
+      "readback": "https://github.com/2667598938/yanshi/pull/81#issuecomment-7461490055"
     }
   }
 }

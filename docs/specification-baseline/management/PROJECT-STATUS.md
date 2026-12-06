@@ -2,11 +2,11 @@
 
 ## 当前交付状态 · 2026-12-06
 
-取样 main 为 `7aad1c5b166a6880a70a94bf777a423e06d60182`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `314b8327235d312f0831e810f40a16501b56bdcd`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** #32 当前草稿 `d955211346589e1f62593af8cd84bf2202e175f3` 已独立回读专项 70 项。Codex 2 对账 A5 全部 48 项。T41 Owner 的独立签发、T48 钱包权威账本和部署证据仍需分项验收。 [#32 归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7461307800) · [A5 派工](https://github.com/2667598938/yanshi/pull/84#issuecomment-7461349622)
-- **学习。** 专注中断恢复及「我的」页番茄计数修正已独立复验并合入 main。Codex 3 复审总控队列并提出下一学习切片。 [#83 集成](https://github.com/2667598938/yanshi/pull/83#issuecomment-7461309567) · [#85 集成](https://github.com/2667598938/yanshi/pull/85#issuecomment-7461377108)
-- **协作与 AI。** Codex 1 接手房外设备刷新时的房间失联切片。Codex 4、5 按可用时间支援，关键任务与复核由 Codex 1、2、3 承担。#29 仍待原 Business 的固定整改候选。 [接手记录](https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
+- **身份。** #32 草稿 `44d883b53a9452f945f62aad028d292083530999` 已纳入 T22 真实 Chromium 协议切换及 A5 证据对账。上一集成提交的专项 70 项已独立回读，当前提交的专项另跟踪。T41 Owner、T23/T48 权威钱包和正式部署仍待对应前置。 [T22 集成](https://github.com/2667598938/yanshi/pull/89#issuecomment-7461552916) · [已回读归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7461543210) · [当前专项](https://github.com/2667598938/yanshi/actions/runs/47678773415)
+- **学习。** 专注中断恢复和「我的」页番茄修正已集成。首页与「我的」共用计数已通过独立复验，等待候选 CI 后释放累计番茄切片。 [#88 独立复验](https://github.com/2667598938/yanshi/pull/88#issuecomment-7461474884)
+- **协作与 AI。** Codex 1 的房间失联切片已送审，Codex 2 独立复核。Codex 4、5 按可用时间支援。#29 的发布仍待原 Business 固定整改候选。 [#86](https://github.com/2667598938/yanshi/pull/86) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 
 ## 历史检查点 · C2 管理归档
