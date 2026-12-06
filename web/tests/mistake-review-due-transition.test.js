@@ -8,6 +8,8 @@ import { activateAccount, db } from '../src/db'
 import { useClockStore } from '../src/stores/clock'
 import { useMistakesStore } from '../src/stores/mistakes'
 import { resetSyncRuntime } from '../src/sync/engine'
+import { REVIEW_INTERVALS } from '../src/data/subjects'
+import { toastState } from '../src/composables/useToast'
 import MistakesView from '../src/views/MistakesView.vue'
 
 const userId = 707
@@ -15,6 +17,7 @@ let wrapper
 
 afterEach(async () => {
   wrapper?.unmount()
+  toastState.list.length = 0
   resetSyncRuntime()
   await db.delete()
   await activateAccount(null)
@@ -46,6 +49,7 @@ it('未到期可以查看解析，到期后从错题页确认一次只推进一�
   const actions = wrapper.get('.review-actions')
   const remember = actions.get('button.btn-primary')
   const forget = actions.get('button.btn-ghost')
+  expect(remember.text()).toContain('后复习')
   function expectReviewState(dueCount, disabled) {
     expect(wrapper.get('.due-num').text()).toBe(`${dueCount} 道待复习`)
     expect(remember.element.disabled).toBe(disabled)
@@ -75,4 +79,39 @@ it('未到期可以查看解析，到期后从错题页确认一次只推进一�
   expect(saved.history).toHaveLength(1)
   expect(saved.history[0]).toMatchObject({ at: dueAt, fromStage: 0, remembered: true })
   expect(wrapper.get('.stage-text').text()).toMatch(/^第 2 \/ \d+ 轮复习$/)
+})
+
+
+it('末轮自评只写一次历史，列表与详情说明复习周期已完成', async () => {
+  const dueAt = Date.parse('2026-10-29T12:00:00+08:00')
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(dueAt)
+  await activateAccount(userId)
+
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const store = useMistakesStore(pinia)
+  const mistake = await store.add({ content: '最后一轮待复习' })
+  const finalStage = REVIEW_INTERVALS.length - 1
+  await store.update(mistake.id, { stage: finalStage, nextReviewAt: dueAt })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/mistakes', component: MistakesView }],
+  })
+  await router.push('/mistakes')
+  wrapper = mount(MistakesView, { global: { plugins: [pinia, router] } })
+  await wrapper.get('.mk-card').trigger('click')
+  const confirm = wrapper.get('.review-actions .btn-primary')
+  expect(confirm.text()).toContain('完成本轮复习')
+  await Promise.all([confirm.trigger('click'), confirm.trigger('click')])
+
+  await vi.waitFor(() => expect(wrapper.get('.master-badge').text()).toBe('复习周期已完成'))
+  expect(wrapper.get('.mk-ok').text()).toBe('复习周期已完成')
+  expect(toastState.list.map((item) => item.msg)).toContain('复习周期已完成')
+  expect(wrapper.get('.due-num').text()).toBe('0 道待复习')
+  expect(wrapper.find('.review-actions').exists()).toBe(false)
+  const saved = await db.mistakes.get(mistake.id)
+  expect(saved).toMatchObject({ mastered: 1, stage: REVIEW_INTERVALS.length, nextReviewAt: null })
+  expect(saved.history).toHaveLength(1)
+  expect(saved.history[0]).toMatchObject({ at: dueAt, fromStage: finalStage, remembered: true })
 })
