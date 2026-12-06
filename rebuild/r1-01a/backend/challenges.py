@@ -46,6 +46,7 @@ class Challenges:
             now=self.clock()
             provider=c.execute("SELECT v.id FROM auth_providers p JOIN auth_provider_versions v ON v.provider_id=p.id AND v.version=p.active_version WHERE p.provider_key='email_otp' AND p.status='active' AND v.readiness='test_ready'").fetchone()
             if not provider or self.adapter.healthy is not True:raise Rejected('FEATURE_NOT_READY',503)
+            policy = self._policy(c)
             receipt=c.execute('SELECT * FROM preauth_issue_receipts WHERE target_digest=%s AND purpose=%s AND idempotency_key=%s',(target,purpose,key)).fetchone()
             if receipt:
                 if not self.secrets.equal(receipt['request_hash'],request_hash):raise Rejected('IDEMPOTENCY_MISMATCH',409)
@@ -63,8 +64,8 @@ class Challenges:
             if attempts and now-attempts[0]['occurred_at']<timedelta(seconds=60):raise Rejected('RATE_LIMITED',429,60)
             if len(attempts)>=10 or sum(a['occurred_at']>now-timedelta(hours=1) for a in attempts)>=5:raise Rejected('RATE_LIMITED',429,3600)
             challenge_id=uuid4();code=otp();expires=now+timedelta(seconds=300)
-            digest=self.secrets.digest('otp',[str(challenge_id),target.hex(),purpose,1,code])
-            c.execute("INSERT INTO verification_challenges(id,purpose,channel_key,target_digest,challenge_digest,status,attempts,policy_version,issued_at,expires_at,normalization_version) VALUES(%s,%s,'email',%s,%s,'issued',0,1,%s,%s,%s)",(challenge_id,purpose,target,digest,now,expires,NORMALIZATION_VERSION))
+            digest=self.secrets.digest('otp',[str(challenge_id),target.hex(),purpose,policy,code])
+            c.execute("INSERT INTO verification_challenges(id,purpose,channel_key,target_digest,challenge_digest,status,attempts,policy_version,issued_at,expires_at,normalization_version) VALUES(%s,%s,'email',%s,%s,'issued',0,%s,%s,%s,%s)",(challenge_id,purpose,target,digest,policy,now,expires,NORMALIZATION_VERSION))
             c.execute("INSERT INTO verification_deliveries(challenge_id,provider_version_id,attempt_no,status,requested_at) VALUES(%s,%s,1,'delivery_pending',%s)",(challenge_id,provider['id'],now))
             c.execute("INSERT INTO auth_rate_attempts(target_digest,purpose,challenge_id,kind,occurred_at) VALUES(%s,%s,%s,'issue',%s)",(target,purpose,challenge_id,now))
             c.execute("INSERT INTO auth_rate_attempts(target_digest,purpose,challenge_id,kind,occurred_at) VALUES(%s,%s,%s,'network_issue',%s)",(bucket,purpose,challenge_id,now))
@@ -82,6 +83,15 @@ class Challenges:
             c.execute('UPDATE verification_deliveries SET status=%s,delivered_at=%s WHERE challenge_id=%s',(state,self.clock() if state=='delivered' else None,challenge_id))
             return self._projection(c,challenge_id)
 
+    @staticmethod
+    def _policy(connection):
+        row = connection.execute(
+            'SELECT current_policy_version,registration_open FROM auth_registration_policy_guard FOR SHARE'
+        ).fetchone()
+        if not row or not row['registration_open']:
+            raise Rejected('FEATURE_NOT_READY', 503)
+        return row['current_policy_version']
+
     def _projection(self,c,challenge_id):
         r=c.execute('SELECT c.id,c.expires_at,d.status FROM verification_challenges c JOIN verification_deliveries d ON d.challenge_id=c.id WHERE c.id=%s ORDER BY d.attempt_no DESC LIMIT 1',(challenge_id,)).fetchone()
         return {'challenge_id':str(r['id']),'expires_at':r['expires_at'].isoformat(),'state':r['status']}
@@ -98,7 +108,7 @@ class Challenges:
             active=c.execute('SELECT active_challenge_id FROM auth_target_guards WHERE target_digest=%s AND purpose=%s',(row['target_digest'],row['purpose'])).fetchone()
             if row['expires_at']<=now:raise Rejected('PROOF_EXPIRED',410)
             if active['active_challenge_id']!=row['id'] or row['status']!='issued':raise Rejected('STATE_CONFLICT',409)
-            if row['purpose']!='registration' or row['policy_version']!=1:raise Rejected('STATE_CONFLICT',409)
+            if row['purpose']!='registration' or row['policy_version']!=self._policy(c):raise Rejected('STATE_CONFLICT',409)
             count=c.execute("SELECT count(*) AS n FROM auth_rate_attempts WHERE target_digest=%s AND purpose=%s AND kind='wrong' AND occurred_at>%s AND occurred_at<=%s",(row['target_digest'],row['purpose'],now-timedelta(minutes=15),now)).fetchone()['n']
             if count>=5:raise Rejected('RATE_LIMITED',429,900)
             digest=self.secrets.digest('otp',[str(row['id']),bytes(row['target_digest']).hex(),row['purpose'],row['policy_version'],proof])

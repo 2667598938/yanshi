@@ -39,7 +39,9 @@ def test_atomic_confirmation_and_retry(service):
 
 def test_intent_expiry_and_wrong_purpose(service):
     app,now,inbox=service;policy();r=issue(app);v=app.verify(r['challenge_id'],inbox[r['challenge_id']]);reg=Registration(app)
-    with transaction() as c:c.execute("UPDATE purpose_tickets SET purpose='registration_confirm',intent_id=gen_random_uuid() WHERE false")
+    converted=reg.intent(v['verification_ticket'])
+    with pytest.raises(Rejected) as wrong:reg.intent(converted['intent_ticket'])
+    assert wrong.value.status == 409
     now[0]+=timedelta(seconds=300)
     with pytest.raises(Rejected) as error:reg.intent(v['verification_ticket'])
     assert error.value.status==410
@@ -103,3 +105,20 @@ def test_confirmation_transaction_failure_rolls_back(service):
         with transaction() as c:
             c.execute('DROP TRIGGER fail_outbox_fixture ON domain_outbox');c.execute('DROP FUNCTION fail_outbox_fixture()')
     assert reg.confirm(intent['intent_id'],payload,'fault-key',kdf)['login_required']
+
+def test_current_policy_and_ticket_binding(service):
+    app, clock, inbox = service
+    policy()
+    with transaction() as conn:
+        conn.execute('UPDATE auth_registration_policy_guard SET current_policy_version=3')
+    r = issue(app)
+    verified = app.verify(r['challenge_id'], inbox[r['challenge_id']])
+    with transaction() as conn:
+        version = conn.execute('SELECT policy_version FROM purpose_tickets').fetchone()
+        assert version['policy_version'] == 3
+        conn.execute("UPDATE purpose_tickets SET binding_hash=decode('ff','hex')")
+    with pytest.raises(Rejected) as denied:
+        Registration(app).intent(verified['verification_ticket'])
+    assert denied.value.status == 401
+    with transaction() as conn:
+        assert conn.execute('SELECT count(*) AS n FROM registration_intents').fetchone()['n'] == 0

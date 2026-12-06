@@ -12,6 +12,7 @@ def service():
     # Dedicated synthetic database only. Each test rolls fixture data back via truncation.
     with transaction() as c:
         c.execute('TRUNCATE principals,legal_documents,auth_registration_policy_guard,preauth_issue_receipts,auth_rate_attempts,auth_target_guards,purpose_tickets,registration_intents,verification_deliveries,verification_challenges,auth_providers,auth_provider_versions,legal_acceptances,domain_outbox,command_receipts CASCADE')
+        c.execute("INSERT INTO auth_registration_policy_guard(id,current_policy_version,active_legal_set_version,active_legal_ids,registration_open) VALUES('00000000-0000-0000-0000-000000000001',1,1,'[]',true)")
         p=c.execute("INSERT INTO auth_providers(provider_key,protocol,namespace,status) VALUES('email_otp','synthetic','synthetic','active') RETURNING id").fetchone()['id']
         c.execute("INSERT INTO auth_provider_versions(provider_id,version,config,readiness) VALUES(%s,1,'{}','test_ready')",(p,))
         c.execute('UPDATE auth_providers SET active_version=1 WHERE id=%s',(p,))

@@ -21,6 +21,12 @@ class Registration:
         if now>=row['expires_at'] or now>=challenge['expires_at']:raise Rejected('PROOF_EXPIRED',410)
         if row['purpose']!=expected or row['revoked_at'] or row['audience']!='user' or active['active_challenge_id']!=challenge['id'] or challenge['status']!='verified':raise Rejected('STATE_CONFLICT',409)
         if bytes(row['verified_identity_digest'])!=bytes(challenge['target_digest']) or row['policy_version']!=challenge['policy_version']:raise Rejected('STATE_CONFLICT',409)
+        binding = [str(challenge['id'])]
+        if row['intent_id']:
+            binding.append(str(row['intent_id']))
+        binding.extend([bytes(challenge['target_digest']).hex(), row['policy_version'], 'user'])
+        if not self.secrets.equal(row['binding_hash'], self.secrets.digest('ticket', binding)):
+            raise Rejected('AUTH_REQUIRED', 401)
         policy=c.execute('SELECT * FROM auth_registration_policy_guard FOR UPDATE').fetchone()
         if not policy or not policy['registration_open'] or policy['current_policy_version']!=row['policy_version']:raise Rejected('FEATURE_NOT_READY',503)
         return row,challenge,policy,now
@@ -85,11 +91,11 @@ class Registration:
             normalized=password(payload['new_password'])
             documents=payload['accepted_document_ids']
             if not documents or len(set(documents))!=len(documents):raise ValueError()
-            request_hash=self.secrets.digest('command',{'intent':str(intent_id),'password':normalized,'documents':sorted(documents),'policy':1})
             encoded=kdf.hash(normalized)
         except (ValueError,KeyError,TypeError):raise Rejected('VALIDATION_FAILED',422) from None
         with transaction() as c:
             proof,challenge,policy,now=self._lineage(c,payload['intent_ticket'],'registration_confirm')
+            request_hash=self.secrets.digest('command',{'intent':str(intent_id),'password':normalized,'documents':sorted(documents),'policy':policy['current_policy_version']})
             if str(proof['intent_id'])!=str(intent_id):raise Rejected('AUTH_REQUIRED',401)
             intent=c.execute('SELECT * FROM registration_intents WHERE id=%s',(intent_id,)).fetchone()
             if intent['expires_at']<=now:raise Rejected('PROOF_EXPIRED',410)
