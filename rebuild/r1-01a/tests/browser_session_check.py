@@ -256,6 +256,22 @@ def test_prelogin_legal_pagination(service, tmp_path):
         print(f'Chromium {browser.version}: pre-login legal pagination returned 50 + 1 published items')
 
 
+def prepare_browser_registration(page, email, inbox):
+    challenge = page.evaluate("email => identity.issueChallenge(email, 'browser-registration-issue')", email)
+    assert challenge['state'] == 'delivered'
+    challenge_id = challenge['challenge_id']
+    verified = page.evaluate(
+        '({id, proof}) => identity.verifyChallenge(id, proof)',
+        {'id': challenge_id, 'proof': inbox[challenge_id]},
+    )
+    intent = page.evaluate(
+        'ticket => identity.createRegistrationIntent(ticket)', verified['verification_ticket'],
+    )
+    assert intent['state'] == 'challenge_verified'
+    legal = page.evaluate('() => identity.legalDocuments()')
+    return intent, [document['id'] for document in legal['items']]
+
+
 def test_browser_registration_requires_explicit_login(service, tmp_path):
     challenges, _, inbox = service
     document_id = str(policy())
@@ -267,19 +283,7 @@ def test_browser_registration_requires_explicit_login(service, tmp_path):
         page.goto(origin)
         page.wait_for_function('window.identity && isSecureContext && navigator.locks')
 
-        challenge = page.evaluate("email => identity.issueChallenge(email, 'browser-registration-issue')", email)
-        assert challenge['state'] == 'delivered'
-        challenge_id = challenge['challenge_id']
-        verified = page.evaluate(
-            '({id, proof}) => identity.verifyChallenge(id, proof)',
-            {'id': challenge_id, 'proof': inbox[challenge_id]},
-        )
-        intent = page.evaluate(
-            'ticket => identity.createRegistrationIntent(ticket)', verified['verification_ticket'],
-        )
-        assert intent['state'] == 'challenge_verified'
-        legal = page.evaluate('() => identity.legalDocuments()')
-        document_ids = [document['id'] for document in legal['items']]
+        intent, document_ids = prepare_browser_registration(page, email, inbox)
         assert document_ids == [document_id]
 
         confirmed = page.evaluate(
@@ -321,3 +325,83 @@ def test_browser_registration_requires_explicit_login(service, tmp_path):
         assert str(sessions[0]['id']) == logged_in['id']
         assert sessions[0]['principal_id'] == accounts[0]['principal_id']
         print(f'Chromium {browser.version}: registration created one account and acceptance; only login created a session')
+
+
+def test_browser_registration_retries_after_lost_confirmation(service, tmp_path):
+    challenges, _, inbox = service
+    document_id = str(policy())
+
+    def committed_registration():
+        with transaction() as connection:
+            return {
+                'accounts': connection.execute('SELECT id, principal_id FROM accounts').fetchall(),
+                'acceptances': connection.execute("""
+                    SELECT id, principal_id, document_id, intent_id FROM legal_acceptances
+                """).fetchall(),
+                'receipts': connection.execute("""
+                    SELECT id, aggregate_ref, receipt_payload FROM command_receipts
+                    WHERE command_key = 'identity.registration.confirm'
+                """).fetchall(),
+                'events': connection.execute("""
+                    SELECT event_id, aggregate_id, receipt_id FROM domain_outbox
+                    WHERE event_type = 'AccountCreated'
+                """).fetchall(),
+            }
+
+    with identity_browser(challenges, Registration(challenges), tmp_path) as (browser, origin):
+        context = browser.new_context(ignore_https_errors=True)
+        page = context.new_page()
+        page.goto(origin)
+        page.wait_for_function('window.identity && isSecureContext && navigator.locks')
+        intent, document_ids = prepare_browser_registration(page, 'browser-recovery@example.invalid', inbox)
+        assert document_ids == [document_id]
+        confirmation = {
+            'id': intent['intent_id'],
+            'options': {
+                'intentTicket': intent['intent_ticket'],
+                'documentIds': document_ids,
+                'password': 'a strong synthetic password',
+                'idempotencyKey': 'browser-registration-recovery',
+            },
+        }
+        endpoint = f"{origin}/api/v1/auth/registration-intents/{intent['intent_id']}/confirm"
+        upstream_results = []
+
+        def discard_committed_response(route):
+            # The upstream TLS request commits before Chromium's response is interrupted.
+            response = route.fetch()
+            try:
+                upstream_results.append((response.status, response.json()))
+            finally:
+                response.dispose()
+                route.abort()
+
+        page.route(endpoint, discard_committed_response, times=1)
+        assert page.evaluate("""async ({id, options}) => {
+            try { await identity.confirmRegistration(id, options); return false; }
+            catch (error) { return error instanceof TypeError; }
+        }""", confirmation)
+        assert len(upstream_results) == 1
+        status, safe_result = upstream_results[0]
+        assert status == 200
+        assert set(safe_result) == {'account_id', 'login_required'}
+        assert safe_result['login_required'] is True
+        before_retry = committed_registration()
+        account, = before_retry['accounts']
+        acceptance, = before_retry['acceptances']
+        receipt, = before_retry['receipts']
+        event, = before_retry['events']
+        assert str(account['id']) == safe_result['account_id']
+        assert acceptance['principal_id'] == account['principal_id']
+        assert str(acceptance['document_id']) == document_id
+        assert str(acceptance['intent_id']) == intent['intent_id']
+        assert receipt['aggregate_ref'] == event['aggregate_id'] == account['id']
+        assert receipt['receipt_payload'] == safe_result
+        assert event['receipt_id'] == receipt['id']
+
+        assert page.evaluate(
+            '({id, options}) => identity.confirmRegistration(id, options)', confirmation,
+        ) == safe_result
+        assert committed_registration() == before_retry
+        assert context.cookies(origin) == []
+        print(f'Chromium {browser.version}: lost registration response recovered the original receipt once')
