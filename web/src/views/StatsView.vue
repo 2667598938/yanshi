@@ -64,8 +64,8 @@ const weekAvg = computed(() => Math.round(weekMin.value / weekDaysPassed.value))
 // 每日目标以账号设置为准（服务端 daily_goal_min），未设置才用本地默认值 300 分钟。
 const dailyGoalMin = computed(() => Math.max(1, Number(auth.user?.daily_goal_min || app.dailyGoalMin || 300)))
 const weekGoal = computed(() => dailyGoalMin.value * 7)
-const weekRate = computed(() =>
-  Math.min(100, Math.round((weekMin.value / weekGoal.value) * 100)))
+const weekRate = computed(() => Math.round((weekMin.value / weekGoal.value) * 100))
+const weekGoalFill = computed(() => Math.min(100, weekRate.value))
 const weekTaskRate = computed(() => tasks.rangeRate(thisMonday.value, today.value))
 const weekMistakes = computed(() => mistakes.countByDateRange(thisMonday.value, today.value))
 const masteredMistakes = computed(() => mistakes.list.filter(mistake => mistake.mastered).length)
@@ -377,12 +377,12 @@ function exportCsv() {
               <div class="goal-label">本周目标（{{ fmtMinutes(weekGoal) }}）</div>
               <div class="goal-num tnum">{{ fmtMinutes(weekMin) }} <span class="goal-unit">/ {{ fmtMinutes(weekGoal) }}</span></div>
             </div>
-            <div class="goal-ring" :style="{ background: `conic-gradient(var(--primary) ${weekRate * 3.6}deg, #e3edf7 0deg)` }">
+            <div class="goal-ring" :style="{ background: `conic-gradient(var(--primary) ${weekGoalFill * 3.6}deg, #e3edf7 0deg)` }">
               <div class="ring-inner tnum">{{ weekRate }}%</div>
             </div>
           </div>
           <div class="goal-bar">
-            <div class="goal-fill" :style="{ width: weekRate + '%' }"></div>
+            <div class="goal-fill" :style="{ width: weekGoalFill + '%' }"></div>
           </div>
           <p class="goal-note">每周目标 = 每日目标 × 7；默认每日 300 分钟，即每周 35 小时。</p>
         </div>
