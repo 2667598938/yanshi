@@ -16,7 +16,8 @@ const fileInput=ref(null),uploading=ref(false)
 const school=computed(()=>{const key=auth.user?.target_school||app.dreamSchool;const saved=catalog.rows.find(row=>row.key===key);return {...(SCHOOL_MAP[key]||{}),...saved?.info,...saved,logo:saved?.logo_key||SCHOOL_MAP[key]?.logo||''}})
 const goalMinutes=computed(()=>Number(auth.user?.daily_goal_min)||480)
 const todayMinutes=computed(()=>Math.max(0,Math.round(timer.todayMin||0)))
-const goalPercent=computed(()=>Math.min(100,Math.round(todayMinutes.value/goalMinutes.value*100)))
+const goalPercent = computed(() => Math.round(todayMinutes.value / goalMinutes.value * 100))
+const goalFill = computed(() => Math.min(100, Math.max(0, goalPercent.value)))
 const goalText=computed(()=>{const h=goalMinutes.value/60;return `${(todayMinutes.value/60).toFixed(todayMinutes.value%60?1:0)}h / ${Number.isInteger(h)?h:h.toFixed(1)}h`})
 function duration(min){const total=Math.max(0,Math.round(min||0)),h=Math.floor(total/60),m=total%60;return h?`${h}h${m?` ${m}m`:''}`:`${m}m`}
 const totalText=computed(()=>duration(timer.totalMin))
@@ -61,7 +62,17 @@ onMounted(()=>{catalog.load().catch(()=>{});timer.load?.().catch(()=>{})})
 
   <div class="today-goal">
    <div class="goal-head"><span><GraduationCap :size="13"/>今日专注</span><strong>{{goalText}}</strong></div>
-   <div class="goal-track" role="progressbar" :aria-valuenow="goalPercent" aria-valuemin="0" aria-valuemax="100"><span :style="{width:goalPercent+'%'}"></span></div>
+   <div
+    class="goal-track"
+    role="progressbar"
+    aria-label="今日专注目标完成进度"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    :aria-valuenow="goalFill"
+    :aria-valuetext="goalPercent > 100 ? `${goalPercent}%` : undefined"
+   >
+    <span :style="{ width: `${goalFill}%` }"></span>
+   </div>
    <small>{{goalPercent}}% · 目标 {{goalMinutes/60}} 小时</small>
   </div>
 
