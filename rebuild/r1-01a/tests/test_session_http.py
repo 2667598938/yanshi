@@ -37,3 +37,40 @@ def test_t31_t36_t37_t46_same_origin_cookie_session(service):
     assert client.cookies.get(refresh) is None and client.cookies.get(csrf) is None
     assert client.get('/api/v1/me/sessions',headers=access).status_code == 401
     assert client.post(path,headers={**headers,**access,'Idempotency-Key':'logout'},json={'expected_revision':'0'}).status_code == 401
+
+
+
+def test_logout_in_old_tab_preserves_new_session_cookie(service):
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'confirm', kdf)
+    origin = 'https://yanshi.invalid'
+    client = TestClient(create_app(service[0], registration, origin), base_url=origin)
+    headers = {'Origin': origin}
+    credentials = {'identifier': 'Student@example.invalid', 'password': data['new_password']}
+
+    old = client.post('/api/v1/auth/login', headers=headers, json=credentials).json()
+    new = client.post('/api/v1/auth/login', headers=headers, json=credentials).json()
+    assert new['session_id'] != old['session_id']
+    refresh_cookie = '__Host-yanshi-refresh'
+    csrf_cookie = '__Host-yanshi-csrf'
+    refresh = client.cookies.get(refresh_cookie)
+    csrf = client.cookies.get(csrf_cookie)
+    assert refresh and csrf
+
+    old_access = {'Authorization': 'Bearer ' + old['access_token']}
+    sessions = client.get('/api/v1/me/sessions', headers=old_access).json()['items']
+    old_session = next(item for item in sessions if item['id'] == old['session_id'])
+    revoke = client.post(
+        '/api/v1/me/sessions/' + old['session_id'] + '/revoke',
+        headers={**headers, **old_access, 'Idempotency-Key': 'logout-old-tab'},
+        json={'expected_revision': old_session['revision']},
+    )
+    assert revoke.status_code == 200
+    assert not revoke.headers.get_list('set-cookie')
+    assert client.cookies.get(refresh_cookie) == refresh
+    assert client.cookies.get(csrf_cookie) == csrf
+    assert client.get('/api/v1/me/sessions', headers=old_access).status_code == 401
+
+    rotated = client.post('/api/v1/auth/refresh', json={}, headers={**headers, 'X-CSRF-Token': csrf})
+    assert rotated.status_code == 200
+    assert rotated.json()['session_id'] == new['session_id']

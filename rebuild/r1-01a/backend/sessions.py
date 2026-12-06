@@ -122,7 +122,7 @@ class Sessions:
         result, _ = self.revoke_for_client(token, target, revision, key)
         return result
 
-    def revoke_for_client(self,token,target,revision,key):
+    def revoke_for_client(self,token,target,revision,key,*,refresh_cookie=None):
         if not isinstance(key, str) or not 1 <= len(key) <= 128:
             raise Rejected('VALIDATION_FAILED', 422)
         with transaction() as c:
@@ -130,6 +130,14 @@ class Sessions:
             p,caller,now=self._access(c,token)
             s=c.execute('SELECT * FROM auth_sessions WHERE id=%s AND principal_id=%s FOR UPDATE',(target,p['id'])).fetchone()
             if not s:raise Rejected('RESOURCE_NOT_FOUND',404)
+            # A different tab can log into another session after this tab obtained its access token.
+            clear_cookies = False
+            if s['id'] == caller['id'] and refresh_cookie:
+                digest = self.secrets.digest('refresh', refresh_cookie)
+                clear_cookies = c.execute(
+                    'SELECT 1 FROM refresh_credentials WHERE session_id=%s AND token_digest=%s',
+                    (s['id'], digest),
+                ).fetchone() is not None
             receipt = c.execute("SELECT id,request_hash,new_revision FROM command_receipts WHERE actor_id=%s AND command_key='identity.session.revoke' AND idempotency_key=%s",
                                 (p['id'], key)).fetchone()
             if receipt:
@@ -141,7 +149,7 @@ class Sessions:
                 return {'receipt': {'receipt_id': str(receipt['id']), 'result_state': 'completed',
                                     'new_revision': str(receipt['new_revision']),
                                     'event_ids': [str(row['event_id']) for row in events]},
-                        'data': {'revoked': True}}, s['id'] == caller['id']
+                        'data': {'revoked': True}}, clear_cookies
             if str(s['revision'])!=str(revision):raise Rejected('STATE_CONFLICT',409)
             if s['status']=='revoked':raise Rejected('STATE_CONFLICT',409)
-            return self._revoke(c,p,s,now,key), s['id'] == caller['id']
+            return self._revoke(c,p,s,now,key), clear_cookies

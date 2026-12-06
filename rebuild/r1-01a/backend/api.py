@@ -143,10 +143,14 @@ def create_app(challenges,registration,origin,environment='synthetic'):
     async def revoke(session_id: UUID, request: Request):
         operation = 'identity.session.revoke'
         data = await payload(request, operation)
-        result, is_current = await run_in_threadpool(sessions.revoke_for_client, bearer(request),
-            session_id, data['expected_revision'], request.headers.get('Idempotency-Key'))
+        cookie = request.cookies.get(refresh_cookie)
+        if not (cookie and cookie.isascii() and 43 <= len(cookie) <= 128):
+            cookie = None
+        result, clear_cookies = await run_in_threadpool(sessions.revoke_for_client, bearer(request),
+            session_id, data['expected_revision'], request.headers.get('Idempotency-Key'),
+            refresh_cookie=cookie)
         outgoing = JSONResponse(response(operation, result))
-        if is_current:
+        if clear_cookies:
             for name, http_only in ((refresh_cookie, True), (csrf_cookie, False)):
                 outgoing.delete_cookie(name, path='/', secure=True, httponly=http_only, samesite='strict')
         return outgoing
