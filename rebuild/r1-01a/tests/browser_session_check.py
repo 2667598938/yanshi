@@ -91,6 +91,43 @@ def test_native_browser_session_coordination(service, tmp_path):
                 assert second.evaluate('() => identity.refresh()') == new
                 print(f'Chromium {browser.version}: HTTPS native locks, two-tab refresh, and old-tab revoke passed')
 
+                # Use a separate browser context for the device that should survive logout.
+                other_context = browser.new_context(ignore_https_errors=True)
+                other_device = other_context.new_page()
+                other_device.goto(origin)
+                other_device.wait_for_function('window.identity && isSecureContext && navigator.locks')
+                survivor = other_device.evaluate(login, password)
+                assert survivor['id'] != new['id']
+                assert {cookie['name'] for cookie in context.cookies(origin)} == {
+                    '__Host-yanshi-refresh', '__Host-yanshi-csrf',
+                }
+
+                revoked = second.evaluate("""async (id) => {
+                    const {items} = await identity.listSessions();
+                    const current = items.find(item => item.id === id);
+                    const result = await identity.revokeSession(id, current.revision, 'current-browser-logout');
+                    return result.data.revoked;
+                }""", new['id'])
+                assert revoked is True
+                assert context.cookies(origin) == []
+
+                requests_after_logout = []
+                second.on('request', lambda request: requests_after_logout.append(request.url))
+                assert second.evaluate("""async () => {
+                    try { await identity.listSessions(); return null; }
+                    catch (error) { return {code: error.code, status: error.status}; }
+                }""") == {'code': 'AUTH_REQUIRED', 'status': 401}
+                assert requests_after_logout == []
+
+                assert other_device.evaluate('() => identity.refresh()') == survivor
+                states = other_device.evaluate("""async () => Object.fromEntries(
+                    (await identity.listSessions()).items.map(({id, status}) => [id, status])
+                )""")
+                assert states[new['id']] == 'revoked'
+                assert states[survivor['id']] == 'active'
+                other_context.close()
+                print('HTTPS current-session logout: cookies cleared, local access denied, other device still active')
+
                 page = context.new_page()
                 insecure = 'http://identity-test.invalid'
                 requests = []
