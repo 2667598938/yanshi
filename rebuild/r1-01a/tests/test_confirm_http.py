@@ -1,14 +1,17 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import timedelta
+from queue import Queue
 from threading import Barrier
 
 from fastapi.testclient import TestClient
 
+from test_challenges import issue, service
+from test_registration import confirmation_fixture
+from backend import registration as registration_module
 from backend.api import create_app
 from backend.database import transaction
 from backend.sessions import Sessions
-from backend.security import PasswordKDF
-from test_challenges import service
-from test_registration import confirmation_fixture
 
 
 def test_t23_t24_simultaneous_confirm_and_replay(service):
@@ -42,17 +45,74 @@ def test_t23_t24_simultaneous_confirm_and_replay(service):
     assert sessions.login('Student@example.invalid', payload['new_password'])[0]['session_id']
 
 
+def test_t24_two_same_target_intents_only_active_lineage_can_confirm(service, monkeypatch, record_property):
+    registration, earlier, payload, _ = confirmation_fixture(service)
+    challenges, clock, inbox = service
+    clock[0] += timedelta(seconds=60)
+    challenge = issue(challenges, 'replacement')
+    proof = challenges.verify(challenge['challenge_id'], inbox[challenge['challenge_id']])
+    active = registration.intent(proof['verification_ticket'])
+    assert active['intent_id'] != earlier['intent_id']
+
+    entered = Barrier(2)
+    pids = Queue()
+
+    @contextmanager
+    def simultaneous_confirmation():
+        with transaction() as conn:
+            pids.put(conn.info.backend_pid)
+            entered.wait(timeout=8)
+            yield conn
+
+    monkeypatch.setattr(registration_module, 'transaction', simultaneous_confirmation)
+    origin = 'https://yanshi.invalid'
+    app = create_app(challenges, registration, origin)
+
+    def confirm(intent, key):
+        with TestClient(app, base_url=origin) as client:
+            return client.post(
+                f"/api/v1/auth/registration-intents/{intent['intent_id']}/confirm",
+                json={**payload, 'intent_ticket': intent['intent_ticket']},
+                headers={'Origin': origin, 'Idempotency-Key': key},
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        older = pool.submit(confirm, earlier, 'confirm-superseded')
+        newer = pool.submit(confirm, active, 'confirm-active')
+        old_response, active_response = older.result(timeout=12), newer.result(timeout=12)
+    backend_pids = {pids.get(timeout=1), pids.get(timeout=1)}
+    assert len(backend_pids) == 2
+    record_property('postgres_backend_pids', ','.join(map(str, sorted(backend_pids))))
+    assert old_response.status_code == 409 and old_response.json()['code'] == 'STATE_CONFLICT'
+    assert active_response.status_code == 200 and active_response.json()['login_required'] is True
+    with transaction() as conn:
+        for table in ('principals', 'accounts', 'auth_identities', 'auth_credentials',
+                      'legal_acceptances', 'command_receipts', 'domain_outbox'):
+            assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 1
+        events = conn.execute('SELECT event_type FROM domain_outbox').fetchall()
+        assert events == [{'event_type': 'AccountCreated'}]
+
+
 def test_t22_t28_t30_confirmation_rejections_preserve_intent(service):
     registration, intent, payload, _ = confirmation_fixture(service)
     origin = 'https://yanshi.invalid'
     client = TestClient(create_app(service[0], registration, origin))
     path = '/api/v1/auth/registration-intents/' + intent['intent_id'] + '/confirm'
     headers = {'Origin': origin, 'Idempotency-Key': 'confirm-rejected'}
-    for additional, status in [({'accepted_document_ids':['00000000-0000-4000-8000-000000000007']},409),
-                               ({'accepted_document_ids':payload['accepted_document_ids']*2},422),
-                               ({'new_password':'short'},422),({'invite_code':'unused'},503)]:
-        r = client.post(path, json={**payload, **additional}, headers=headers)
+    without_password = {key: value for key, value in payload.items() if key != 'new_password'}
+    cases = [
+        ({**payload, 'accepted_document_ids': ['00000000-0000-4000-8000-000000000007']}, 409),
+        ({**payload, 'accepted_document_ids': payload['accepted_document_ids'] * 2}, 422),
+        ({**payload, 'accepted_document_ids': []}, 422),
+        ({**payload, 'new_password': 'short'}, 422),
+        ({**payload, 'new_password': 'synthetic weak password'}, 422),
+        (without_password, 422),
+        ({**payload, 'invite_code': 'unused'}, 503),
+    ]
+    for body, status in cases:
+        r = client.post(path, json=body, headers=headers)
         assert r.status_code == status and r.headers['content-type'].startswith('application/problem+json')
     with transaction() as conn:
         assert conn.execute('SELECT count(*) AS n FROM accounts').fetchone()['n'] == 0
         assert conn.execute('SELECT status FROM registration_intents').fetchone()['status'] == 'challenge_verified'
+        assert conn.execute("SELECT consumed_at FROM purpose_tickets WHERE purpose='registration_confirm'").fetchone()['consumed_at'] is None

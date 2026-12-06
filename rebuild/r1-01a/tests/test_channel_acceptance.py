@@ -3,11 +3,13 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
+from test_challenges import service, issue
+from backend import challenges as challenge_module
 from backend.api import create_app
+from backend.challenges import Rejected
 from backend.database import transaction
 from backend.registration import Registration
 from backend.security import NORMALIZATION_VERSION
-from test_challenges import service, issue
 
 
 def test_t01_t02_health_and_environment(service):
@@ -29,6 +31,48 @@ def test_t01_t02_health_and_environment(service):
     assert rejected.status_code == 503 and inbox == {}
 
 
+def test_t02_ready_provider_disabled_by_configuration(service):
+    challenges, _, inbox = service
+    origin = 'https://yanshi.invalid'
+    with transaction() as conn:
+        conn.execute("UPDATE auth_providers SET status='disabled' WHERE provider_key='email_otp'")
+        readiness = conn.execute("""
+            SELECT v.readiness FROM auth_providers p JOIN auth_provider_versions v
+            ON v.provider_id=p.id AND v.version=p.active_version WHERE p.provider_key='email_otp'
+        """).fetchone()
+        assert readiness['readiness'] == 'test_ready'
+    with TestClient(create_app(challenges, Registration(challenges), origin)) as client:
+        rows = client.get('/api/v1/auth/providers').json()['items']
+        assert next(row['readiness'] for row in rows if row['provider_key'] == 'email_otp') == 'disabled'
+        response = client.post('/api/v1/auth/challenges', headers={
+            'Origin': origin, 'Idempotency-Key': 'disabled-provider',
+        }, json={'target': 'learner@example.invalid', 'channel': 'email', 'purpose': 'registration'})
+    assert response.status_code == 503
+    assert response.json()['code'] == 'FEATURE_NOT_READY'
+    assert inbox == {}
+    with transaction() as conn:
+        for table in ('verification_challenges', 'verification_deliveries', 'auth_rate_attempts'):
+            assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
+
+
+def test_t17_verification_proof_is_bound_to_its_target(service, monkeypatch):
+    challenges, _, inbox = service
+    codes = iter(('032145', '603231'))
+    monkeypatch.setattr(challenge_module, 'otp', lambda: next(codes))
+    first = issue(challenges)
+    second = challenges.issue({
+        'target': 'another@example.invalid', 'channel': 'email', 'purpose': 'registration',
+    }, 'other-target')
+    with pytest.raises(Rejected) as mismatch:
+        challenges.verify(second['challenge_id'], inbox[first['challenge_id']])
+    assert (mismatch.value.status, mismatch.value.code) == (401, 'AUTH_REQUIRED')
+    with transaction() as conn:
+        assert conn.execute('SELECT count(*) AS n FROM purpose_tickets').fetchone()['n'] == 0
+        assert conn.execute('SELECT count(*) AS n FROM accounts').fetchone()['n'] == 0
+    assert challenges.verify(first['challenge_id'], inbox[first['challenge_id']])['verification_ticket']
+    assert challenges.verify(second['challenge_id'], inbox[second['challenge_id']])['verification_ticket']
+
+
 def test_t06_budget_applies_across_purposes(service):
     app, clock, inbox = service
     digest = app.secrets.digest('target', [NORMALIZATION_VERSION, 'Student@example.invalid'])
@@ -38,7 +82,6 @@ def test_t06_budget_applies_across_purposes(service):
         for i in range(5):
             conn.execute("INSERT INTO auth_rate_attempts(target_digest,purpose,kind,occurred_at) VALUES (%s,'other-purpose','issue',%s)",
                          (digest, clock[0] - timedelta(seconds=3599-i)))
-    from backend.challenges import Rejected
     with pytest.raises(Rejected) as denied:
         issue(app)
     assert denied.value.status == 429 and not inbox

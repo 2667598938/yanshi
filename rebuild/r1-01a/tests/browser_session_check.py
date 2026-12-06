@@ -1,0 +1,124 @@
+"""Explicit Chromium integration check, using the dedicated synthetic PostgreSQL fixture."""
+
+from pathlib import Path
+import socket
+import subprocess
+from threading import Thread
+from time import monotonic, sleep
+
+from fastapi.responses import FileResponse, HTMLResponse
+from playwright.sync_api import sync_playwright
+import uvicorn
+
+from test_challenges import service
+from test_registration import confirmation_fixture
+from backend.api import create_app
+
+
+CLIENT_MODULE = Path(__file__).resolve().parents[3] / 'web/src/api/identity.js'
+PAGE = """<script type="module">
+import { createIdentityClient } from '/identity.js';
+window.identity = createIdentityClient();
+</script>"""
+
+
+def test_native_browser_session_coordination(service, tmp_path):
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'browser-confirm', kdf)
+    key, cert = tmp_path / 'key.pem', tmp_path / 'cert.pem'
+    subprocess.run([
+        'openssl', 'req', '-x509', '-nodes', '-newkey', 'rsa:2048',
+        '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1',
+        '-days', '1', '-keyout', str(key), '-out', str(cert),
+    ], check=True, capture_output=True)
+
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        origin = f'https://127.0.0.1:{listener.getsockname()[1]}'
+        app = create_app(service[0], registration, origin)
+        app.get('/')(lambda: HTMLResponse(PAGE))
+        app.get('/identity.js')(lambda: FileResponse(CLIENT_MODULE, media_type='text/javascript'))
+        server = uvicorn.Server(uvicorn.Config(
+            app, ssl_keyfile=str(key), ssl_certfile=str(cert), access_log=False, log_level='warning',
+        ))
+        thread = Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
+        thread.start()
+        try:
+            deadline = monotonic() + 5
+            while not server.started and thread.is_alive() and monotonic() < deadline:
+                sleep(0.01)
+            assert server.started, 'The synthetic TLS test server did not start'
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(executable_path='/usr/bin/chromium')
+                context = browser.new_context(ignore_https_errors=True)
+                first, second = context.new_page(), context.new_page()
+                for tab in (first, second):
+                    tab.goto(origin)
+                    tab.wait_for_function('window.identity && isSecureContext && navigator.locks')
+
+                password = data['new_password']
+                login = "password => identity.login('Student@example.invalid', password)"
+                old = first.evaluate(login, password)
+                second.evaluate('() => identity.refresh()')
+
+                # Hold the native lock until both tabs are queued, then let them rotate.
+                first.evaluate("""() => {
+                    window.lockHeld = new Promise(ready => {
+                        navigator.locks.request('yanshi-r1-identity-session', () => {
+                            return new Promise(release => { window.releaseLock = release; ready(); });
+                        });
+                    });
+                }""")
+                first.evaluate('window.lockHeld')
+                for tab in (first, second):
+                    tab.evaluate('() => { window.rotation = identity.refresh() }')
+                first.wait_for_function("""async () => (await navigator.locks.query()).pending
+                    .filter(lock => lock.name === 'yanshi-r1-identity-session').length === 2""")
+                first.evaluate('window.releaseLock()')
+                assert [tab.evaluate('window.rotation') for tab in (first, second)] == [old, old]
+                assert first.evaluate("!document.cookie.includes('__Host-yanshi-refresh=')")
+                assert {c['name']: c['httpOnly'] for c in context.cookies()} == {
+                    '__Host-yanshi-refresh': True, '__Host-yanshi-csrf': False,
+                }
+
+                new = second.evaluate(login, password)
+                assert new['id'] != old['id']
+                first.evaluate("""async ({id}) => {
+                    const {items} = await identity.listSessions();
+                    const target = items.find(item => item.id === id);
+                    await identity.revokeSession(id, target.revision, 'browser-logout');
+                }""", old)
+                assert second.evaluate('() => identity.refresh()') == new
+                print(f'Chromium {browser.version}: HTTPS native locks, two-tab refresh, and old-tab revoke passed')
+
+                page = context.new_page()
+                insecure = 'http://identity-test.invalid'
+                requests = []
+                page.on('request', lambda request: requests.append(request.url))
+                page.route(insecure + '/', lambda route: route.fulfill(content_type='text/html', body=PAGE))
+                page.route(insecure + '/identity.js', lambda route: route.fulfill(
+                    content_type='text/javascript', path=CLIENT_MODULE,
+                ))
+                page.goto(insecure)
+                page.wait_for_function('window.identity')
+                assert page.evaluate('!isSecureContext && navigator.locks === undefined')
+                errors = page.evaluate("""async () => {
+                    const operations = [
+                        () => identity.login('student@example.invalid', 'synthetic placeholder'),
+                        () => identity.refresh(),
+                        () => identity.revokeSession('unused', '0', 'unused'),
+                    ];
+                    const codes = [];
+                    for (const run of operations) {
+                        try { await run(); codes.push(null); }
+                        catch (error) { codes.push(error.code); }
+                    }
+                    return codes;
+                }""")
+                assert errors == ['SESSION_LOCK_UNAVAILABLE'] * 3
+                assert requests == [insecure + '/', insecure + '/identity.js']
+                print('Native insecure context: no Web Locks; login, refresh and revoke rejected, zero API requests')
+                browser.close()
+        finally:
+            server.should_exit = True
+            thread.join(timeout=5)

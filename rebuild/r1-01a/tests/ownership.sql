@@ -24,22 +24,22 @@ BEGIN
   INSERT INTO auth_sessions(principal_id,device_id,audience,auth_epoch,permission_epoch,authenticated_at,expires_at,status,last_activity_at) VALUES(p2,d1,'user',0,0,now(),now()+interval '30 days','active',now());
  EXCEPTION WHEN foreign_key_violation THEN rejected := true; END;
  ASSERT rejected, 'cross principal device accepted';
- INSERT INTO refresh_credentials(principal_id,session_id,family_id,token_digest,issued_at,expires_at) VALUES(p1,s1,f1,decode('01','hex'),now(),now()+interval '7 days') RETURNING id INTO r1;
+ INSERT INTO refresh_credentials(principal_id,session_id,family_id,token_digest,issued_at,expires_at,csrf_digest) VALUES(p1,s1,f1,decode('01','hex'),now(),now()+interval '7 days',decode(repeat('01',32),'hex')) RETURNING id INTO r1;
  rejected := false;
  BEGIN
-  INSERT INTO refresh_credentials(principal_id,session_id,family_id,token_digest,issued_at,expires_at) VALUES(p1,s1,gen_random_uuid(),decode('02','hex'),now(),now()+interval '7 days');
+  INSERT INTO refresh_credentials(principal_id,session_id,family_id,token_digest,issued_at,expires_at,csrf_digest) VALUES(p1,s1,gen_random_uuid(),decode('02','hex'),now(),now()+interval '7 days',decode(repeat('02',32),'hex'));
  EXCEPTION WHEN unique_violation THEN rejected := true; END;
  ASSERT rejected, 'second root accepted';
  rejected := false;
  BEGIN
-  INSERT INTO refresh_credentials(principal_id,session_id,family_id,parent_id,token_digest,issued_at,expires_at) VALUES(p1,s1,f1,r1,decode('03','hex'),now(),now()+interval '7 days');
+  INSERT INTO refresh_credentials(principal_id,session_id,family_id,parent_id,token_digest,issued_at,expires_at,csrf_digest) VALUES(p1,s1,f1,r1,decode('03','hex'),now(),now()+interval '7 days',decode(repeat('03',32),'hex'));
  EXCEPTION WHEN unique_violation THEN rejected := true; END;
  ASSERT rejected, 'two live refresh accepted';
  UPDATE refresh_credentials SET consumed_at=now() WHERE id=r1;
- INSERT INTO refresh_credentials(principal_id,session_id,family_id,parent_id,token_digest,issued_at,expires_at) VALUES(p1,s1,f1,r1,decode('04','hex'),now(),now()+interval '7 days');
+ INSERT INTO refresh_credentials(principal_id,session_id,family_id,parent_id,token_digest,issued_at,expires_at,csrf_digest) VALUES(p1,s1,f1,r1,decode('04','hex'),now(),now()+interval '7 days',decode(repeat('04',32),'hex'));
  rejected := false;
  BEGIN
-  INSERT INTO refresh_credentials(principal_id,session_id,family_id,parent_id,token_digest,issued_at,expires_at,consumed_at) VALUES(p1,s1,gen_random_uuid(),r1,decode('05','hex'),now(),now()+interval '7 days',now());
+  INSERT INTO refresh_credentials(principal_id,session_id,family_id,parent_id,token_digest,issued_at,expires_at,consumed_at,csrf_digest) VALUES(p1,s1,gen_random_uuid(),r1,decode('05','hex'),now(),now()+interval '7 days',now(),decode(repeat('05',32),'hex'));
  EXCEPTION WHEN foreign_key_violation OR unique_violation THEN rejected := true; END;
  ASSERT rejected, 'invalid inheritance accepted';
  RAISE NOTICE 'legal fixture and six ownership/uniqueness rejection assertions passed';
