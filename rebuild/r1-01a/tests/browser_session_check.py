@@ -13,6 +13,7 @@ import uvicorn
 from test_challenges import service
 from test_registration import confirmation_fixture
 from backend.api import create_app
+from backend.database import transaction
 
 
 CLIENT_MODULE = Path(__file__).resolve().parents[3] / 'web/src/api/identity.js'
@@ -25,6 +26,15 @@ window.identity = createIdentityClient();
 def test_native_browser_session_coordination(service, tmp_path):
     registration, intent, data, kdf = confirmation_fixture(service)
     registration.confirm(intent['intent_id'], data, 'browser-confirm', kdf)
+    published_id, = data['accepted_document_ids']
+    with transaction() as connection:
+        published_at = connection.execute(
+            'SELECT published_at FROM legal_documents WHERE id = %s', (published_id,),
+        ).fetchone()['published_at']
+        connection.execute("""
+            INSERT INTO legal_documents (document_key, version, content_ref, content_hash, status)
+            VALUES ('draft', 1, '/legal/synthetic-draft', decode('02', 'hex'), 'draft')
+        """)
     key, cert = tmp_path / 'key.pem', tmp_path / 'cert.pem'
     subprocess.run([
         'openssl', 'req', '-x509', '-nodes', '-newkey', 'rsa:2048',
@@ -55,6 +65,25 @@ def test_native_browser_session_coordination(service, tmp_path):
                 for tab in (first, second):
                     tab.goto(origin)
                     tab.wait_for_function('window.identity && isSecureContext && navigator.locks')
+
+                assert context.cookies(origin) == []
+                with first.expect_response(f'{origin}/api/v1/auth/legal-documents') as legal_response:
+                    legal = first.evaluate('() => identity.legalDocuments()')
+                response = legal_response.value
+                assert response.status == 200
+                assert response.request.method == 'GET'
+                assert 'authorization' not in response.request.headers
+                assert legal == {
+                    'items': [{
+                        'id': published_id,
+                        'document_key': 'terms',
+                        'version': '1',
+                        'content_ref': '/legal/synthetic-terms-v1',
+                        'published_at': published_at.isoformat(),
+                    }],
+                    'next_cursor': None,
+                }
+                print('HTTPS pre-login legal list: only published version and reference, no next cursor')
 
                 password = data['new_password']
                 login = "password => identity.login('Student@example.invalid', password)"
