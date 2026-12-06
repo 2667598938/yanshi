@@ -46,7 +46,7 @@
   ],
   "current_checkpoint": {
     "date": "2026-12-06",
-    "main_sha": "43c2e7f06077bbb33ccddd44a447470d4a834b90",
+    "main_sha": "7aad1c5b166a6880a70a94bf777a423e06d60182",
     "authorization": "AUTH-OWNER-FULL-20261206",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
@@ -55,33 +55,10 @@
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,
-        "head_sha": "17ce24281da676020c69154c92f432f4f5c6ac8f",
+        "head_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
         "state": "draft_acceptance_open",
-        "evidence": "https://github.com/2667598938/yanshi/pull/67#issuecomment-7460418527",
-        "next_action": "按当前 head 核对正式验收；历史 68 项归档属于上一个集成 SHA。"
-      },
-      {
-        "task_id": "4C-ID-006",
-        "role": "codex-2",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/67#issuecomment-7460304152",
-        "next_action": "真实 Chromium 复验当前会话退出。"
-      },
-      {
-        "task_id": "4C-LEARN-017",
-        "role": "codex-3",
-        "state": "integrated",
-        "evidence": "https://github.com/2667598938/yanshi/pull/68#issuecomment-7460425493",
-        "next_action": "提交下一项已批准的候选；正式迁移另验。",
-        "pr": 68,
-        "head_sha": "c5a392ca5aed03125d692fffb2af7af632246274"
-      },
-      {
-        "task_id": "4C-COLLAB-AI-004",
-        "role": "codex-5",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/65#issuecomment-7460206625",
-        "next_action": "修正成员卡未知状态的前端回退。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461307800",
+        "next_action": "Codex 2 对账 A5；保留 T41 Owner 与 T48 账本和部署缺口。"
       },
       {
         "task_id": "4C-COLLAB-AI-001",
@@ -90,8 +67,134 @@
         "head_sha": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
         "state": "awaiting_business_candidate",
         "evidence": "https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940",
-        "next_action": "原 Business 提供整改候选与对应证据，Codex 1 复核。"
+        "next_action": "原 Business 提供整改候选与对应证据，Codex 1 跟踪。"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-004",
+        "role": "codex-5",
+        "pr": 76,
+        "head_sha": "99ab7bb5b6f881354a796e15a30476af494ec9c3",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/76#issuecomment-7460965839",
+        "next_action": "Codex 5 接续服务端投影 4C-COLLAB-AI-005。"
+      },
+      {
+        "task_id": "4C-ID-010",
+        "role": "codex-2",
+        "pr": 77,
+        "head_sha": "6954f344f109f1be957a133b37edd8f47d16d025",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/77#issuecomment-7460916903",
+        "next_action": "已接续 4C-ID-011。"
+      },
+      {
+        "task_id": "4C-LEARN-019",
+        "role": "codex-3",
+        "pr": 73,
+        "head_sha": "3f2f9851f003f05260076f5527b1e340f7a103d1",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/73#issuecomment-7460854677",
+        "next_action": "已接续 4C-LEARN-020。"
+      },
+      {
+        "task_id": "4C-ID-011",
+        "role": "codex-2",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/80#issuecomment-7461054292",
+        "next_action": "已接续 4C-ID-012。",
+        "pr": 80,
+        "head_sha": "23e4d243acb95e6608abedc9d66ecb2cee93d38b"
+      },
+      {
+        "task_id": "4C-LEARN-020",
+        "role": "codex-3",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/79#issuecomment-7461061720",
+        "next_action": "已接续 4C-LEARN-021。",
+        "pr": 79,
+        "head_sha": "8e36b67ad4c7690038c15258ff3fcd00cf042063"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-005",
+        "role": "codex-5",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461098463",
+        "next_action": "已接续 4C-COLLAB-AI-006。",
+        "pr": 78,
+        "head_sha": "b9b12aa5aa5a30f16d35fa267fcf5b177f9fe72e"
+      },
+      {
+        "task_id": "4C-ID-012",
+        "role": "codex-2",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/82#issuecomment-7461157151",
+        "next_action": "已接续 4C-ID-013。",
+        "pr": 82,
+        "head_sha": "1d0fa011707faac11672cb5439959745bc453efa"
+      },
+      {
+        "task_id": "4C-LEARN-021",
+        "role": "codex-3",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/83#issuecomment-7461309567",
+        "next_action": "已接续 4C-LEARN-022。",
+        "pr": 83,
+        "head_sha": "3eb7c9222b126245859cce946860b307ca09677a"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-006",
+        "role": "codex-1",
+        "state": "working",
+        "evidence": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243",
+        "next_action": "Codex 1 从固定基线接续实现；Codex 2 独立复核，身份关键验收冲突时由 Codex 3 接手复核。"
+      },
+      {
+        "task_id": "4C-ID-013",
+        "role": "codex-2",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461252822",
+        "next_action": "核对 T48 无钱包变更的可用账本证据；T41 Owner 负例继续等待独立签发环境。",
+        "pr": 84,
+        "head_sha": "7dc1d282bee6968c7b6ebdcdbf95afc01dcacc24"
+      },
+      {
+        "task_id": "4C-LEARN-022",
+        "role": "codex-3",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/85#issuecomment-7461377108",
+        "next_action": "Codex 3 独立复核 #81，并提出下一学习切片。",
+        "pr": 85,
+        "head_sha": "c30a986f3382181b15c67ad2f9bff9969bfd563a"
+      },
+      {
+        "task_id": "4C-ID-014",
+        "role": "codex-2",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461349622",
+        "next_action": "A5 逐项验收证据与缺口对账"
       }
-    ]
+    ],
+    "queue_review": {
+      "pr": 81,
+      "reviewer": "codex-3",
+      "state": "requested"
+    },
+    "execution_roles": {
+      "primary": [
+        "codex-1",
+        "codex-2",
+        "codex-3"
+      ],
+      "support": [
+        "codex-4",
+        "codex-5"
+      ],
+      "support_policy": "可用时先在对应 PR 提交可用时间、已有 SHA 和建议范围。总控确认无写入交叉后分配独立短卡；关键任务和所需复核保留主线负责人。",
+      "coverage": {
+        "coordination_rooms_ai": "codex-1",
+        "identity": "codex-2",
+        "learning": "codex-3"
+      }
+    }
   }
 }
