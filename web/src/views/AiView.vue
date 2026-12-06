@@ -92,7 +92,7 @@ const importDays = computed(() => {
 // ===== AI 快捷预填：前往专注 / 录入错题（product-v1 第二批）=====
 // 草稿只存在组件内、不写库、不进同步；点确认才带查询参数跳走，
 // 专注页由用户手动开始计时，错题页由用户编辑确认后才保存；取消即丢弃，无任何副作用。
-// 切账号时科目取当前账号的 subjects.active，旧草稿里的科目名解析不到就落到首个可用科目。
+// 专注沿用默认科目；错题快捷入口保留未选科目，由编辑页确认。
 const quickPanel = ref(null) // 'focus' | 'mistake' | null
 const qfSubject = ref('')
 const qfMode = ref('timer')
@@ -108,7 +108,6 @@ function openQuickPanel(kind) {
   quickPanel.value = quickPanel.value === kind ? null : kind
   subjects.load()
   if (quickPanel.value === 'focus' && !qfSubject.value) qfSubject.value = subjects.active[0]?.id || ''
-  if (quickPanel.value === 'mistake' && !qmSubject.value) qmSubject.value = subjects.active[0]?.id || ''
 }
 function resolveSubjectId(name) {
   const list = subjects.active || []
@@ -130,7 +129,7 @@ async function goFocusPrefill(draft) {
 function goMistakePrefill() {
   if (!qmContent.value.trim()) { toast('请先写下题干或笔记'); return }
   router.push({ path: '/mistake/edit', query: {
-    subjectId: qmSubject.value || subjects.active[0]?.id || 'other',
+    subjectId: qmSubject.value,
     content: qmContent.value.trim().slice(0, 4000),
     chapter: qmChapter.value.trim().slice(0, 100),
     idea: qmIdea.value.trim().slice(0, 4000),
@@ -896,7 +895,7 @@ async function importTasks(){
     </div>
     <div v-if="quickPanel === 'mistake'" class="quick-panel">
       <div class="sheet-title">录入错题（仅预填草稿，到错题页确认后才保存）</div>
-      <label>科目<select v-model="qmSubject" class="select"><option v-for="s in importSubjects" :key="s.id" :value="s.id">{{ s.name }}</option></select></label>
+      <label>科目<select v-model="qmSubject" class="select"><option value="">到错题页选择</option><option v-for="s in subjects.active" :key="s.id" :value="s.id">{{ s.name }}</option></select></label>
       <label>题干或笔记<textarea v-model="qmContent" class="input" maxlength="4000" rows="3" placeholder="写下题目或笔记…" /></label>
       <label>章节（可选）<input v-model="qmChapter" class="input" maxlength="100" /></label>
       <label>我的思路（可选）<textarea v-model="qmIdea" class="input" maxlength="4000" rows="2" /></label>

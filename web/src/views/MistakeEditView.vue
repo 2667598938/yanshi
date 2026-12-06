@@ -22,6 +22,12 @@ const { toast } = useToast()
 const QUICK_TAGS = ['数一', '408', '英语阅读', '政治', '竞赛', '真题', '高频']
 
 const editingId = ref(null)
+const isPrefilled = ref(false)
+const subjectOptions = computed(() => {
+  const active = subjects.active
+  if (!isPrefilled.value || active.length) return active
+  return [{ id: 'other', name: '其他／未分类', color: '#64748b' }]
+})
 const fSubject = ref('')
 const fChapter = ref('')
 const fReason = ref('concept')
@@ -79,11 +85,10 @@ onMounted(() => {
       sessionId.value = m.sessionId
     }
   } else {
-    // AI 录入错题预填：只填表单，不保存；用户在页内编辑确认后才进错题本。
-    const qSubject = subjects.active.some((s) => s.id === q.subjectId)
-      ? q.subjectId
-      : (subjects.active[0]?.id || 'other')
-    fSubject.value = qSubject
+    const prefillFields = ['subjectId', 'content', 'chapter', 'idea', 'analysis', 'date', 'sessionId']
+    isPrefilled.value = prefillFields.some((field) => Object.hasOwn(q, field))
+    const matchedSubject = subjects.active.find((subject) => subject.id === q.subjectId)
+    fSubject.value = isPrefilled.value ? matchedSubject?.id || '' : subjects.active[0]?.id || 'other'
     fDate.value = q.date || todayKey()
     sessionId.value = q.sessionId || null
     fContent.value = String(q.content || '').slice(0, 4000)
@@ -124,6 +129,10 @@ async function save() {
   // P2：纯文字记录，不再支持上传新图片；题干必填。
   if (!fContent.value.trim()) {
     toast('请先写下题干或笔记')
+    return
+  }
+  if (isPrefilled.value && !subjectOptions.value.some((subject) => subject.id === fSubject.value)) {
+    toast('请先选择所属科目')
     return
   }
   saving.value = true
@@ -174,15 +183,18 @@ async function save() {
       <div class="f-label">所属科目</div>
       <div class="pill-row">
         <button
-          v-for="s in subjects.active"
+          v-for="s in subjectOptions"
           :key="s.id"
           type="button"
           class="pill"
           :class="{ active: fSubject === s.id }"
+          :aria-pressed="fSubject === s.id"
           :style="fSubject === s.id ? { background: s.color } : {}"
           @click="fSubject = s.id"
         ><span class="dot" :style="{ background: fSubject === s.id ? '#fff' : s.color }"></span>{{ s.name }}</button>
       </div>
+
+      <p v-if="isPrefilled && !fSubject" class="field-hint">请先选择所属科目，再保存错题。</p>
 
       <div class="f-label">章节 / 知识点</div>
       <input v-model="fChapter" class="input" placeholder="如：极限与连续、进程调度" maxlength="30" />
