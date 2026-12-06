@@ -1,0 +1,1220 @@
+{
+  "task_id": "4C-ID-014",
+  "author": "Codex 2",
+  "code_base_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+  "contract_base_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+  "contract_path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/runtime-acceptance.candidate.json",
+  "dispatch": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461349622",
+  "scope": "48 项 R1-01A 合成运行验收的证据对账。A5 正式签收、主线合并和发布继续由 #32 独立决定。",
+  "status_definitions": {
+    "covered": "当前合成合同的对应断言有可定位运行证据；独立审查范围依证据索引。",
+    "partial": "已有实际运行证据，仍有合同条件或环境依赖需要补齐。",
+    "not_run": "未定位相应实际运行。",
+    "blocked_environment": "缺少获准环境、夹具或外部准入。"
+  },
+  "review_boundary": "集成 JUnit 由 Codex 1 独立回读，70 条测试是运行记录。各行引用的独立复跑只适用于索引所列固定候选和场景。专项计数不表示 48 项签收。",
+  "integration_checks": {
+    "pull_request": "https://github.com/2667598938/yanshi/pull/32",
+    "routine_ci": "https://github.com/2667598938/yanshi/actions/runs/47676666324",
+    "routine_result": "success"
+  },
+  "summary": {
+    "total": 48,
+    "status_counts": {
+      "covered": 41,
+      "partial": 7,
+      "not_run": 0,
+      "blocked_environment": 0
+    }
+  },
+  "evidence_catalog": {
+    "integrated_pg": {
+      "source_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+      "command": "python -m pytest --tb=line -q rebuild/r1-01a/tests --junitxml=\"$RUNNER_TEMP/r1-identity-results.xml\" -o junit_family=legacy",
+      "environment": "独立合成 PostgreSQL 17，经 Unix socket，含迁移回滚与重新应用",
+      "result": "70 项通过，0 失败、0 错误、0 跳过",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47676666326",
+      "archive": {
+        "kind": "public_junit_zip",
+        "url": "https://github.com/2667598938/yanshi/actions/runs/47676666326/artifacts/15999190928",
+        "zip_sha256": "b5008791d5bb71d61a394fc822f2101eea14a3c4e3b427cb3429b804a4ade5b0",
+        "xml_sha256": "e0e14d566e1fb976190c638b30c85cf167cc6782871ed0b2bea3dd9c88eb699a"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+        "method": "independent_archive_readback",
+        "record": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461307800"
+      }
+    },
+    "bounded_capacity": {
+      "source_sha": "69b960bf856b1791afec02ef8ea2f22a6883c780",
+      "workflow_head_sha": "507ba92291b3aa4eb449fe266d62c550a2a39678",
+      "executed_workflow_sha": "01f7f2c6989f09f4f8bcff4bee805c5b9a8bb662",
+      "command": "bash rebuild/r1-01a/tests/run_identity_capacity.sh",
+      "environment": "Ubuntu 24.04、Docker cgroup v2/systemd、2 CPU、2 GiB、单 API 进程、合成 PostgreSQL",
+      "result": "单路 150/150、双路 300/300 HTTP 200，各 30 秒，p95 为 177.80/195.16 ms；回归三项通过，无 OOM 或重启",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47655320320",
+      "archive": {
+        "kind": "raw_log_zip",
+        "url": "https://github.com/2667598938/yanshi/actions/runs/47655320320/artifacts/15989952440",
+        "zip_sha256": "0e9e9de36f17bbc8de1f9bd33763a8bc019d0414f19d07bc4f88779a9ee2863b",
+        "log_sha256": "7a7b31c9e93885fa829cd1a0608721b22216683a9f9ee1d6b06e927f7a1c59d6"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "69b960bf856b1791afec02ef8ea2f22a6883c780",
+        "method": "independent_runtime_archive_readback",
+        "record": "https://github.com/2667598938/yanshi/pull/50#issuecomment-7458255719"
+      }
+    },
+    "browser_current_logout": {
+      "source_sha": "159f2129501b9359352c5d39db07868ccc290256",
+      "command": "python -m pytest -q -s rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "Chromium 156.0.8078.79，环回 HTTPS，专用 UTF-8 PostgreSQL 17.12",
+      "result": "1 个浏览器场景通过",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/70#issuecomment-7460593458",
+        "log_sha256": "28e46a4949f1e83430c94c0aa2fefe97d59de42d60433691ca29631a56de9c20"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "159f2129501b9359352c5d39db07868ccc290256",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/70#issuecomment-7460593458"
+      }
+    },
+    "browser_legal_pagination": {
+      "source_sha": "33dce4aa46860f32346abac8ad1fd18550fb7b46",
+      "command": "python -m pytest -q -s rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "Chromium 156.0.8078.79，环回 HTTPS，专用 UTF-8 PostgreSQL 17.12",
+      "result": "2 个浏览器场景通过",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/74#issuecomment-7460775489",
+        "log_sha256": "f387fb9dd711a155e7b655a96625efc35fe561c26cab9bb5e0035315eedfc8ca"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "33dce4aa46860f32346abac8ad1fd18550fb7b46",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/74#issuecomment-7460775489"
+      }
+    },
+    "browser_registration": {
+      "source_sha": "5431a01be2832be930cd8f49083bee83b71a29fa",
+      "command": "python -m pytest -q -s rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "Chromium 156.0.8078.79，环回 HTTPS，专用 UTF-8 PostgreSQL 17.12",
+      "result": "3 个浏览器场景通过",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/75#issuecomment-7460844549",
+        "log_sha256": "ea3d537cfc3e52f766e103d5bb7ea2b5d8756dee144614963d67a49a49683a47"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "5431a01be2832be930cd8f49083bee83b71a29fa",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/75#issuecomment-7460844549"
+      }
+    },
+    "browser_registration_retry": {
+      "source_sha": "6954f344f109f1be957a133b37edd8f47d16d025",
+      "command": "python -m pytest -q -s rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "Chromium 156.0.8078.79，环回 HTTPS，专用 UTF-8 PostgreSQL 17.12",
+      "result": "4 个浏览器场景通过",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/77#issuecomment-7460894493",
+        "log_sha256": "a1127c767fa350180bac7f75e81deee8e828d6f31e25e181f16cc92257da4c6e"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "6954f344f109f1be957a133b37edd8f47d16d025",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/77#issuecomment-7460894493"
+      }
+    },
+    "tls_diagnostics": {
+      "source_sha": "23e4d243acb95e6608abedc9d66ecb2cee93d38b",
+      "command": "python -m pytest -q -s --tb=line --show-capture=no rebuild/r1-01a/tests/test_identity_evidence.py",
+      "environment": "环回 HTTPS、专用 PostgreSQL 17.12 UTF-8、OpenSSL 3.5.7",
+      "result": "定向 2 项通过，十操作的 20 条请求与 Uvicorn 访问记录匹配，敏感值扫描通过",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/80#issuecomment-7461049475",
+        "log_sha256": "93ee8158c5f64fb50b3c50bd01ff28077c31d0092a8e72b2e096baaf40031651"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "23e4d243acb95e6608abedc9d66ecb2cee93d38b",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/80#issuecomment-7461049475"
+      }
+    },
+    "synthetic_output_guard": {
+      "source_sha": "1d0fa011707faac11672cb5439959745bc453efa",
+      "command": "python -m pytest -q -s --tb=line --show-capture=no rebuild/r1-01a/tests/test_session_acceptance.py -k t45",
+      "environment": "专用 PostgreSQL 17.12 UTF-8，独立连接和测试合成对象",
+      "result": "T45 三项通过，独立连接 PID 32425、32427、32429、32430，版本保持 1",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/82#issuecomment-7461152157",
+        "log_sha256": "d056a4cca8ab55df051fd20f21e91dca3112ed2d915486b9a3021cee371c74be"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "1d0fa011707faac11672cb5439959745bc453efa",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/82#issuecomment-7461152157"
+      }
+    },
+    "browser_user_isolation": {
+      "source_sha": "7dc1d282bee6968c7b6ebdcdbf95afc01dcacc24",
+      "command": "python -m pytest -q -s rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "Chromium 156.0.8078.79，环回 HTTPS，专用 UTF-8 PostgreSQL 17.12",
+      "result": "5 个浏览器场景通过",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461244285",
+        "log_sha256": "e2050a9b69eed12c106198412e07467f866b1b765eadcd0ec350b03ce5974f9a"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "7dc1d282bee6968c7b6ebdcdbf95afc01dcacc24",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461244285"
+      }
+    }
+  },
+  "tests": [
+    {
+      "id": "R1-01A-T01",
+      "operation": "identity.providers.list",
+      "status": "covered",
+      "observed": "13 个规划项，仅邮箱密码及合成 OTP 就绪，生产配置启动拒绝，投影不含 secret_ref。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_channel_acceptance.py",
+          "junit_names": [
+            "test_t01_t02_health_and_environment"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T02",
+      "operation": "identity.providers.list",
+      "status": "covered",
+      "observed": "健康未知与配置关停分别拒绝挑战，无新增投递。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_channel_acceptance.py",
+          "junit_names": [
+            "test_t01_t02_health_and_environment"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_channel_acceptance.py",
+          "junit_names": [
+            "test_t02_ready_provider_disabled_by_configuration"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T03",
+      "operation": "identity.challenge.issue",
+      "status": "covered",
+      "observed": "两个独立连接的相同命令只保留一次挑战、投递和预算。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_concurrent_issue_single_reservation"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_issue_idempotent_and_verify"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T04",
+      "operation": "identity.challenge.issue",
+      "status": "covered",
+      "observed": "相同键在不同目标的预认证作用域独立，不返回另一目标回执。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_scope_isolation_and_invalid_payload"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T05",
+      "operation": "identity.challenge.issue",
+      "status": "covered",
+      "observed": "59 秒拒绝重发，60 秒允许。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_resend_and_old_lineage"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T06",
+      "operation": "identity.challenge.issue",
+      "status": "covered",
+      "observed": "跨用途共享每目标小时预算，窗口释放后允许再次发送。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_channel_acceptance.py",
+          "junit_names": [
+            "test_t06_budget_applies_across_purposes"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_hour_window_exact_release"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T07",
+      "operation": "identity.challenge.issue",
+      "status": "covered",
+      "observed": "滚动一天已计十次后拒绝第十一次，实际发送记录为十。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_hourly_and_daily_budget"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T08",
+      "operation": "identity.challenge.issue",
+      "status": "covered",
+      "observed": "两地址通过合成共享网络预算和窗口恢复断言。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_network_budget.py",
+          "junit_names": [
+            "test_t08_shared_network_budget_and_recovery"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T09",
+      "operation": "identity.challenge.issue",
+      "status": "covered",
+      "observed": "已注册与未知地址预验证响应同类，非法邮箱独立 422。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_channel_acceptance.py",
+          "junit_names": [
+            "test_t09_same_preverification_response_for_known_and_new_emails"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T10",
+      "operation": "identity.challenge.issue",
+      "status": "covered",
+      "observed": "不确定投递记录保留，相同键重试不再次发送。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_delivery_unknown_not_resent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T11",
+      "operation": "identity.challenge.verify",
+      "status": "covered",
+      "observed": "到期前 1 ms 签发票据，无注册账户。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_just_before_expiry_and_no_account"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_issue_idempotent_and_verify"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T12",
+      "operation": "identity.challenge.verify",
+      "status": "partial",
+      "observed": "恰在截止时间返回 410，没有返回票据。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_expiry_boundary"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "status": "not_run",
+          "owner": "Codex 2",
+          "release_condition": "在截止时刻拒绝后，对专用数据库显式断言未新增用途票据；既有用例已证明 410。"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T13",
+      "operation": "identity.challenge.verify",
+      "status": "covered",
+      "observed": "第 5 次错误记录提交并锁定，随后正确值也拒绝。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_failure_budget_commits"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T14",
+      "operation": "identity.challenge.verify",
+      "status": "covered",
+      "observed": "同目标同用途的错误预算跨多次挑战保留。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_budget_survives_challenge_replacement"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T15",
+      "operation": "identity.challenge.verify",
+      "status": "covered",
+      "observed": "被新挑战替代的旧谱系核验被拒绝。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_resend_and_old_lineage"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T16",
+      "operation": "identity.challenge.verify",
+      "status": "covered",
+      "observed": "两独立 PostgreSQL 连接同步确认，只签发一次票据。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_concurrent_verify_single_secret"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T17",
+      "operation": "identity.challenge.verify",
+      "status": "covered",
+      "observed": "跨目标验证码、篡改的策略及绑定、错误用途均拒绝。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_channel_acceptance.py",
+          "junit_names": [
+            "test_t17_verification_proof_is_bound_to_its_target"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "junit_names": [
+            "test_tampered_policy_rejected"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_current_policy_and_ticket_binding"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_intent_expiry_and_wrong_purpose"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T18",
+      "operation": "identity.registration.intent",
+      "status": "covered",
+      "observed": "同一登记票据只创建一个意图，重放被拒绝。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_intent_once_and_legal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T19",
+      "operation": "identity.registration.intent",
+      "status": "partial",
+      "observed": "已注册标识及不匹配用途被拒绝，A 阶段 OTP 登录入口关闭。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_existing_identity_blocks_intent"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_intent_expiry_and_wrong_purpose"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_acceptance.py",
+          "junit_names": [
+            "test_t33_otp_login_is_disabled_and_mixed_payload_is_rejected"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "status": "blocked_environment",
+          "owner": "Codex 1",
+          "release_condition": "分派支持有效 login 用途凭据的隔离签发环境和经验证后的安全引导口径；现有错误用途用例使用注册确认票据。"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T20",
+      "operation": "identity.registration.intent",
+      "status": "covered",
+      "observed": "过期或已被替换的上游证明被拒绝，有效意图不延长上游截止时间。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_replaced_lineage_blocks_intent"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_intent_expiry_and_wrong_purpose"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_intent_once_and_legal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T21",
+      "operation": "identity.legal.list",
+      "status": "covered",
+      "observed": "只返回适用已发布集合及受控引用。真实 Chromium 首页 50 条、末页 1 条。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_legal_paging.py",
+          "junit_names": [
+            "test_t21_legal_pages"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_legal_exact_published_set"
+          ]
+        },
+        {
+          "execution": "browser_legal_pagination",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_prelogin_legal_pagination"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T22",
+      "operation": "identity.registration.confirm",
+      "status": "partial",
+      "observed": "策略版本改变或协议集合不匹配时拒绝，不创建账户。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_confirmation_policy_changed_rejected"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_confirm_http.py",
+          "junit_names": [
+            "test_t22_t28_t30_confirmation_rejections_preserve_intent"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "status": "not_run",
+          "owner": "Codex 2",
+          "release_condition": "独立合成浏览器场景实测已发布协议 v1→v2，确认旧版本被拒绝后重新读取并展示当前版本；正式页面仍需 A5 接线。"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T23",
+      "operation": "identity.registration.confirm",
+      "status": "covered",
+      "observed": "完整注册确认仅写一组主体、账号、身份、凭据、同意、回执和事件；确认时没有会话。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_confirm_http.py",
+          "junit_names": [
+            "test_t23_t24_simultaneous_confirm_and_replay"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_atomic_confirmation_and_retry"
+          ]
+        },
+        {
+          "execution": "browser_registration",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_browser_registration_requires_explicit_login"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T24",
+      "operation": "identity.registration.confirm",
+      "status": "covered",
+      "observed": "同目标两个意图在独立连接并发提交，实际允许的活跃谱系建号，失效谱系 409，持久结果各一条。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_confirm_http.py",
+          "junit_names": [
+            "test_t24_two_same_target_intents_only_active_lineage_can_confirm"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T25",
+      "operation": "identity.registration.confirm",
+      "status": "covered",
+      "observed": "真实 TLS 上确认提交后模拟浏览器首响应丢失，相同键和载荷取回安全回执，持久账户、同意、回执与事件均未重复。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_atomic_confirmation_and_retry"
+          ]
+        },
+        {
+          "execution": "browser_registration_retry",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_browser_registration_retries_after_lost_confirmation"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T26",
+      "operation": "identity.registration.confirm",
+      "status": "covered",
+      "observed": "分别改变密码与协议集合返回 409，原凭据和同意不变。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_t26_confirmation_changed_payload_preserves_original_records[1]",
+            "test_t26_confirmation_changed_payload_preserves_original_records[2]"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T27",
+      "operation": "identity.registration.confirm",
+      "status": "covered",
+      "observed": "提交前注入事件写入失败，全量回滚。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_confirmation_transaction_failure_rolls_back"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T28",
+      "operation": "identity.registration.confirm",
+      "status": "covered",
+      "observed": "缺、短、弱密码以及重复、空或错误协议负例均无建号。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_confirm_http.py",
+          "junit_names": [
+            "test_t22_t28_t30_confirmation_rejections_preserve_intent"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_confirmation_exact_legal_and_closed_gate"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T29",
+      "operation": "identity.registration.confirm",
+      "status": "covered",
+      "observed": "关闭注册拒绝确认，已创建的普通账户仍能密码登录。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_registration.py",
+          "junit_names": [
+            "test_confirmation_exact_legal_and_closed_gate"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_confirm_http.py",
+          "junit_names": [
+            "test_t23_t24_simultaneous_confirm_and_replay"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T30",
+      "operation": "identity.registration.confirm",
+      "status": "covered",
+      "observed": "A 阶段使用 invite_code 分支明确拒绝，票据未消费且无账户。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_confirm_http.py",
+          "junit_names": [
+            "test_t22_t28_t30_confirmation_rejections_preserve_intent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T31",
+      "operation": "identity.login",
+      "status": "covered",
+      "observed": "密码成功后存在真实会话和未消费的刷新根，访问期 600 秒，refresh 仅通过 Cookie。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_http.py",
+          "junit_names": [
+            "test_t31_t36_t37_t46_same_origin_cookie_session"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T32",
+      "operation": "identity.login",
+      "status": "partial",
+      "observed": "未知、错误密码与禁用主体均拒绝，未发会话；已知错误与未知批次计时，受限容量另有成功样本分布。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_login_authority.py",
+          "junit_names": [
+            "test_t32_known_and_unknown_receive_same_failure_budget"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_login_authority.py",
+          "junit_names": [
+            "test_t32_disabled_principal_receives_generic_denial"
+          ]
+        },
+        {
+          "execution": "bounded_capacity",
+          "source_file": "rebuild/r1-01a/tests/run_identity_capacity.sh",
+          "case": "成功登录容量与合成拒绝回归"
+        }
+      ],
+      "gaps": [
+        {
+          "status": "not_run",
+          "owner": "Codex 2",
+          "release_condition": "在获准的同一合成资源条件下补错误密码、未知标识和禁用主体三类等量计时分布；现有容量分位数来自成功请求。"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T33",
+      "operation": "identity.login",
+      "status": "covered",
+      "observed": "验证码登录关闭、混合载荷 422，设备与会话凭据表无行。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_acceptance.py",
+          "junit_names": [
+            "test_t33_otp_login_is_disabled_and_mixed_payload_is_rejected"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T34",
+      "operation": "identity.login",
+      "status": "covered",
+      "observed": "KDF 期间修改凭据状态和版本，锁后重核拒绝建会话。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_login_authority.py",
+          "junit_names": [
+            "test_t34_credential_change_while_kdf_is_outside_lock"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T35",
+      "operation": "identity.login",
+      "status": "covered",
+      "observed": "两并发预算与第三路饱和拒绝、恢复均已核对。真实 2 CPU、2 GiB 下运行成功登录，未触发 OOM 或重启。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_security.py",
+          "junit_names": [
+            "test_kdf_and_capacity"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_login_authority.py",
+          "junit_names": [
+            "test_login_kdf_budget_is_shared_across_service_instances"
+          ]
+        },
+        {
+          "execution": "bounded_capacity",
+          "source_file": "rebuild/r1-01a/tests/run_identity_capacity.sh",
+          "case": "两档受限容量及满载恢复回归"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T36",
+      "operation": "identity.session.refresh",
+      "status": "covered",
+      "observed": "同源绑定 CSRF 刷新保留 session，更新凭据，旧根消费且绝对期不延长。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_http.py",
+          "junit_names": [
+            "test_t31_t36_t37_t46_same_origin_cookie_session"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T37",
+      "operation": "identity.session.refresh",
+      "status": "covered",
+      "observed": "跨源、缺失或错误 CSRF 和旧 JSON refresh_token 均拒绝且未轮换。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_http.py",
+          "junit_names": [
+            "test_t31_t36_t37_t46_same_origin_cookie_session"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_refresh_lineage.py",
+          "junit_names": [
+            "test_t37_t38_t39_refresh_generation_and_replay"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T38",
+      "operation": "identity.session.refresh",
+      "status": "covered",
+      "observed": "并发旧代际最多轮换一次，重放撤销目标族和会话，其他设备仍有效。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_refresh_lineage.py",
+          "junit_names": [
+            "test_t37_t38_t39_refresh_generation_and_replay"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T39",
+      "operation": "identity.session.refresh",
+      "status": "partial",
+      "observed": "直接重交已消费的旧刷新凭据被拒绝，新访问凭据不再有效，其他会话仍可用。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_refresh_lineage.py",
+          "junit_names": [
+            "test_t37_t38_t39_refresh_generation_and_replay"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "status": "not_run",
+          "owner": "Codex 2",
+          "release_condition": "在独立 Chromium 上模拟真实刷新已提交而浏览器未收到响应及轮换 Cookie，再重试旧代际并核验客户端清除访问状态。"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T40",
+      "operation": "identity.session.refresh",
+      "status": "covered",
+      "observed": "精确核验访问、空闲及绝对截止时间，绝对期不延长。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_acceptance.py",
+          "junit_names": [
+            "test_t40_access_and_idle_deadlines_are_inclusive"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_acceptance.py",
+          "junit_names": [
+            "test_t40_refresh_does_not_extend_absolute_deadline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T41",
+      "operation": "identity.sessions.list",
+      "status": "partial",
+      "observed": "普通账号 A 两会话、B 一会话隔离；Chromium 三上下文返回精确字段、字符串 revision 和无凭据投影。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_http.py",
+          "junit_names": [
+            "test_t41_t43_session_listing_and_revocation_respect_account_boundary"
+          ]
+        },
+        {
+          "execution": "browser_user_isolation",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_t41_browser_session_list_isolates_accounts"
+        }
+      ],
+      "gaps": [
+        {
+          "status": "blocked_environment",
+          "owner": "Codex 1",
+          "release_condition": "提供 F0-A07 准入的独立合成 Owner 签发方、凭据、受众和拒绝口径，固定目标隔离环境。",
+          "record": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461252822"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T42",
+      "operation": "identity.session.revoke",
+      "status": "covered",
+      "observed": "仅目标会话失效、其余设备有效，只有一个撤销事件。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_sessions.py",
+          "junit_names": [
+            "test_login_refresh_revoke_two_devices"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T43",
+      "operation": "identity.session.revoke",
+      "status": "covered",
+      "observed": "跨主体 404、过期 revision 409，无额外撤销或 Cookie 副作用。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_http.py",
+          "junit_names": [
+            "test_t41_t43_session_listing_and_revocation_respect_account_boundary"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_http.py",
+          "junit_names": [
+            "test_t43_stale_session_revision_has_no_revocation_side_effects"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T44",
+      "operation": "identity.session.revoke",
+      "status": "covered",
+      "observed": "分别固定撤销先、刷新先的独立连接顺序，最终都不留有效目标凭据。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_acceptance.py",
+          "junit_names": [
+            "test_t44_refresh_and_revocation_serialize_on_principal[1]",
+            "test_t44_refresh_and_revocation_serialize_on_principal[2]"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T45",
+      "operation": "identity.session.revoke",
+      "status": "covered",
+      "observed": "批准的合成对象在撤销提交后输出重核及写入均 401，版本保持，四连接 PID 可核对。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_acceptance.py",
+          "junit_names": [
+            "test_t45_waiting_session_operation_observes_committed_revocation[1]",
+            "test_t45_waiting_session_operation_observes_committed_revocation[2]"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_acceptance.py",
+          "junit_names": [
+            "test_t45_synthetic_object_rechecks_authorization_before_output"
+          ]
+        },
+        {
+          "execution": "synthetic_output_guard",
+          "source_file": "rebuild/r1-01a/tests/test_session_acceptance.py",
+          "case": "test_t45_synthetic_object_rechecks_authorization_before_output"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T46",
+      "operation": "identity.session.revoke",
+      "status": "covered",
+      "observed": "当前会话退出清同名 Cookie，旧访问与同幂等键重复请求均拒绝，其他会话仍可使用。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_http.py",
+          "junit_names": [
+            "test_t31_t36_t37_t46_same_origin_cookie_session"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_http.py",
+          "junit_names": [
+            "test_logout_in_old_tab_preserves_new_session_cookie"
+          ]
+        },
+        {
+          "execution": "browser_current_logout",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_native_browser_session_coordination"
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T47",
+      "operation": "identity.login",
+      "status": "covered",
+      "observed": "匿名设备列表拒绝且无对象数据，普通用户凭据访问未开放 Owner 路由 404 且无 Cookie。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_session_acceptance.py",
+          "junit_names": [
+            "test_t47_private_sessions_require_auth_and_owner_surface_is_closed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-01A-T48",
+      "operation": "all",
+      "status": "partial",
+      "observed": "隔离诊断扫描、十操作 HTTPS、失败和丢响应、无缓存、持久回执事件与生产适配器拒绝均有证据。",
+      "evidence": [
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_identity_evidence.py",
+          "junit_names": [
+            "test_t48_synthetic_identity_keeps_secrets_out_of_diagnostics_and_receipts[1]",
+            "test_t48_synthetic_identity_keeps_secrets_out_of_diagnostics_and_receipts[2]"
+          ]
+        },
+        {
+          "execution": "integrated_pg",
+          "source_file": "rebuild/r1-01a/tests/test_public_junit.py",
+          "junit_names": [
+            "test_export_preserves_evidence_without_raw_parameters_logs_or_failure_details"
+          ]
+        },
+        {
+          "execution": "browser_registration_retry",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_browser_registration_retries_after_lost_confirmation"
+        },
+        {
+          "execution": "tls_diagnostics",
+          "source_file": "rebuild/r1-01a/tests/test_identity_evidence.py",
+          "case": "test_t48_synthetic_identity_keeps_secrets_out_of_diagnostics_and_receipts[https]"
+        }
+      ],
+      "gaps": [
+        {
+          "status": "blocked_environment",
+          "owner": "Codex 1",
+          "release_condition": "固定商业候选 SHA、同一合成主体映射、可读取的权威钱包账本和注册赠额策略，再按只读快照比较余额、桶和事件。",
+          "record": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461349622"
+        },
+        {
+          "status": "blocked_environment",
+          "owner": "Codex 1",
+          "release_condition": "提供批准的合成集成部署点、脱敏真实部署日志入口和允许的外部故障边界。现有证据来自环回 HTTPS 与 Chromium 拦截。"
+        }
+      ]
+    }
+  ],
+  "other_a5_gates": [
+    {
+      "status": "not_run",
+      "owner": "Codex 1",
+      "release_condition": "批准 A5 页面及路由写入边界，打通登录、注册、验证码、协议、设备、退出页面，运行实际用户页面。",
+      "record": "https://github.com/2667598938/yanshi/pull/75#issuecomment-7460844549"
+    },
+    {
+      "status": "blocked_environment",
+      "owner": "Codex 1",
+      "release_condition": "确定受支持浏览器及版本和无 Web Locks 提示，随后在批准矩阵运行页面。现有证据为 Chromium 的合成客户端。",
+      "record": "https://github.com/2667598938/yanshi/pull/70#issuecomment-7460593458"
+    },
+    {
+      "status": "not_run",
+      "owner": "Codex 1",
+      "release_condition": "逐项确认另行适用的历史 AUTH-T01–15、F5、F3-P0 与其他强制用例，登记对应证据后再签收。",
+      "record": "https://github.com/2667598938/yanshi/blob/d955211346589e1f62593af8cd84bf2202e175f3/docs/specification-baseline/review-archives/R1-01A-admission/contracts/runtime-acceptance.candidate.json"
+    }
+  ],
+  "next_candidate": {
+    "title": "T22 Chromium 注册协议版本变化后重新读取",
+    "state": "待 Codex 1 分派",
+    "basis": "R1-01A-T22 和 A5 协议读取；复用已审 Chromium、合成邮箱和现有身份客户端。",
+    "base_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+    "proposed_exclusive_path": "rebuild/r1-01a/tests/browser_session_check.py",
+    "dependencies": "现有 identity_browser TLS 夹具、合成 PostgreSQL 17.12 UTF-8 和已批准协议版本切换规则。",
+    "acceptance": "真实 Chromium 先读取已发布 v1，合成数据库切换适用集合到已发布 v2，旧集合确认被拒绝且无账户或协议接受；实际客户端重新读取并核对 v2。只覆盖客户端和服务切片，正式页面展示单列。"
+  }
+}
