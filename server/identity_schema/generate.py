@@ -80,7 +80,8 @@ def render(contract):
 
 
 def main():
-    raw = CONTRACT.read_bytes()
+    # Git may check out CRLF on Windows; pin the repository's LF text bytes.
+    raw = CONTRACT.read_text(encoding='utf-8').encode('utf-8')
     contract = json.loads(raw)
     upgrade, downgrade, graph = render(contract)
     destination = Path(__file__).resolve().parent

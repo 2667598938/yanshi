@@ -1,7 +1,7 @@
 {
   "task_id": "D-A1",
   "contract_path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json",
-  "contract_sha256": "4586e025c329c556b433d4884f341dfbb0edc7123110c96a75e51b02ecf826e2",
+  "contract_sha256": "3bffb4fb5a634b160153ad9e7f44fbdd237c5a9760c79fbe93a8a6b0449b31c4",
   "table_count": 22,
   "field_count": 246,
   "runtime_status": "not_run",

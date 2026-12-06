@@ -1,4 +1,5 @@
 """A1 physical contract validation, using a real disposable PostgreSQL database."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,8 @@ class GeneratedMigrationTests(unittest.TestCase):
             self.assertEqual((HERE / name).read_text(encoding='utf-8'), expected)
         self.assertEqual(len(contract['tables']), 22)
         self.assertEqual(sum(len(t['fields']) for t in contract['tables']), 246)
+        manifest = json.loads((HERE / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['contract_sha256'], hashlib.sha256(CONTRACT.read_text(encoding='utf-8').encode('utf-8')).hexdigest())
 
 
 @unittest.skipUnless(os.environ.get('IDENTITY_PG_TEST') == '1', 'requires disposable PostgreSQL')
