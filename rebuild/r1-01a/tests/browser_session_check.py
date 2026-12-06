@@ -8,9 +8,11 @@ from threading import Thread
 from time import monotonic, sleep
 from urllib.parse import parse_qs, urlsplit
 
-from fastapi.responses import FileResponse, HTMLResponse
-from playwright.sync_api import sync_playwright
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from playwright.sync_api import expect, sync_playwright
 from psycopg.types.json import Jsonb
+import pytest
 import uvicorn
 
 from test_challenges import service
@@ -28,7 +30,7 @@ window.identity = createIdentityClient();
 
 
 @contextmanager
-def identity_browser(challenges, registration, tmp_path):
+def identity_browser(challenges, registration, tmp_path, *, registration_dist=None):
     key, cert = tmp_path / 'key.pem', tmp_path / 'cert.pem'
     subprocess.run([
         'openssl', 'req', '-x509', '-nodes', '-newkey', 'rsa:2048',
@@ -42,6 +44,19 @@ def identity_browser(challenges, registration, tmp_path):
         app = create_app(challenges, registration, origin)
         app.get('/')(lambda: HTMLResponse(PAGE))
         app.get('/identity.js')(lambda: FileResponse(CLIENT_MODULE, media_type='text/javascript'))
+        if registration_dist is not None:
+            app.mount('/identity-a5/registration', StaticFiles(directory=registration_dist, html=True))
+
+            @app.get('/legal/{name}')
+            def synthetic_legal_document(name):
+                documents = {
+                    'synthetic-terms-v1': '合成用户协议第一版',
+                    'synthetic-terms-v2': '合成用户协议第二版',
+                    'synthetic-privacy-v1': '合成隐私政策第一版',
+                }
+                if name not in documents:
+                    return PlainTextResponse('未找到协议', status_code=404)
+                return PlainTextResponse(documents[name])
         server = uvicorn.Server(uvicorn.Config(
             app, ssl_keyfile=str(key), ssl_certfile=str(cert), access_log=False, log_level='warning',
         ))
@@ -202,7 +217,7 @@ def test_native_browser_session_coordination(service, tmp_path):
         print('Native insecure context: no Web Locks; login, refresh and revoke rejected, zero API requests')
 
 
-def test_prelogin_legal_pagination(service, tmp_path):
+def seed_paginated_legal_documents():
     with transaction() as connection:
         documents = connection.execute("""
             INSERT INTO legal_documents (document_key, version, content_ref, content_hash, published_at, status)
@@ -218,6 +233,11 @@ def test_prelogin_legal_pagination(service, tmp_path):
             'UPDATE auth_registration_policy_guard SET active_legal_ids = %s',
             (Jsonb([str(doc['id']) for doc in documents]),),
         )
+    return documents
+
+
+def test_prelogin_legal_pagination(service, tmp_path):
+    documents = seed_paginated_legal_documents()
     expected = {
         str(doc['id']): {
             'id': str(doc['id']),
@@ -536,3 +556,355 @@ def test_t22_browser_reloads_legal_documents_after_version_switch(service, tmp_p
         ]
         assert current['next_cursor'] is None
         print(f'Chromium {browser.version}: T22 active legal set 1 -> 2, old confirmation 409, client read v2')
+
+
+@pytest.fixture(scope='module')
+def registration_dist(tmp_path_factory):
+    web = CLIENT_MODULE.parents[2]
+    output = tmp_path_factory.mktemp('identity-registration-dist')
+    build = subprocess.run([
+        str(web / 'node_modules/.bin/vite'), 'build',
+        '--config', 'identity-a5/vite.config.js', '--outDir', str(output),
+    ], cwd=web, capture_output=True, text=True)
+    assert build.returncode == 0, build.stderr
+    assert (output / 'index.html').is_file()
+    assert not (output / 'sw.js').exists()
+    return output
+
+
+def open_registration_page(browser, origin):
+    context = browser.new_context(ignore_https_errors=True)
+    page = context.new_page()
+    with page.expect_response(f'{origin}/api/v1/auth/legal-documents') as captured:
+        page.goto(f'{origin}/identity-a5/registration/')
+    legal_response = captured.value
+    assert legal_response.status == 200
+    assert legal_response.headers['cache-control'] == 'no-store'
+    assert 'authorization' not in legal_response.request.headers
+    return context, page
+
+
+def verify_email_on_page(page, origin, inbox, email):
+    page.get_by_label('邮箱', exact=True).fill(email)
+    with page.expect_response(f'{origin}/api/v1/auth/challenges') as issued:
+        page.get_by_role('button', name='获取验证码').click()
+    challenge = issued.value.json()
+    assert issued.value.request.all_headers()['origin'] == origin
+    code = inbox[challenge['challenge_id']]
+    page.get_by_label('邮箱验证码').fill(code)
+    with page.expect_response(f'{origin}/api/v1/auth/registration-intents') as intent:
+        page.get_by_role('button', name='验证邮箱').click()
+    assert intent.value.status == 200
+    assert intent.value.request.all_headers()['origin'] == origin
+    return intent.value.json()['intent_id']
+
+
+def test_registration_page_reads_published_versions_and_requires_fresh_consent(
+    service, tmp_path, registration_dist,
+):
+    challenges, _, inbox = service
+    terms = str(policy())
+    with transaction() as conn:
+        privacy = str(conn.execute("""
+            INSERT INTO legal_documents (document_key, version, content_ref, content_hash, published_at, status)
+            VALUES ('privacy', 1, '/legal/synthetic-privacy-v1', decode('03', 'hex'), now(), 'published')
+            RETURNING id
+        """).fetchone()['id'])
+        conn.execute("""
+            INSERT INTO legal_documents (document_key, version, content_ref, content_hash, status)
+            VALUES ('draft', 1, '/legal/synthetic-draft', decode('04', 'hex'), 'draft')
+        """)
+        conn.execute(
+            'UPDATE auth_registration_policy_guard SET active_legal_ids = %s',
+            (Jsonb([terms, privacy]),),
+        )
+
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+    ) as (browser, origin):
+        context, page = open_registration_page(browser, origin)
+        errors = []
+        page.on('pageerror', lambda _: errors.append('page error'))
+        terms_link = page.get_by_role('link', name='用户协议')
+        expect(terms_link).to_have_attribute('href', '/legal/synthetic-terms-v1')
+        expect(page.get_by_role('link', name='隐私政策')).to_be_visible()
+        expect(page.get_by_role('link', name='draft')).to_have_count(0)
+        with page.expect_popup() as opened:
+            terms_link.click()
+        document = opened.value
+        expect(document.get_by_text('合成用户协议第一版')).to_be_visible()
+        assert document.url == f'{origin}/legal/synthetic-terms-v1'
+        document.close()
+        assert context.cookies(origin) == []
+
+        intent_id = verify_email_on_page(page, origin, inbox, 'registration-page@example.invalid')
+        submit = page.get_by_role('button', name='创建账号')
+        expect(submit).to_be_disabled()
+        page.get_by_role('checkbox', name='我同意用户协议').check()
+        page.get_by_role('checkbox', name='我同意隐私政策').check()
+
+        confirm_url = f'{origin}/api/v1/auth/registration-intents/{intent_id}/confirm'
+        page.get_by_label('设置密码').fill('synthetic weak password')
+        with page.expect_response(confirm_url) as weak:
+            submit.click()
+        assert weak.value.status == 422
+        expect(page.get_by_role('alert')).to_have_text('无法使用此密码，请输入另一组密码。')
+
+        with transaction() as conn:
+            current_terms = str(conn.execute("""
+                INSERT INTO legal_documents (document_key, version, content_ref, content_hash, published_at, status)
+                VALUES ('terms', 2, '/legal/synthetic-terms-v2', decode('02', 'hex'), now(), 'published')
+                RETURNING id
+            """).fetchone()['id'])
+            conn.execute("""
+                UPDATE auth_registration_policy_guard
+                SET active_legal_ids = %s, active_legal_set_version = 2
+            """, (Jsonb([current_terms, privacy]),))
+
+        page.get_by_label('设置密码').fill('a strong synthetic password')
+        with page.expect_response(confirm_url) as stale:
+            submit.click()
+        assert stale.value.status == 409
+        assert stale.value.json()['code'] == 'STATE_CONFLICT'
+        assert sorted(stale.value.request.post_data_json['accepted_document_ids']) == sorted([terms, privacy])
+        expect(terms_link).to_have_attribute('href', '/legal/synthetic-terms-v2')
+        expect(page.get_by_role('status')).to_have_text('协议已更新，请重新阅读并同意当前版本。')
+        expect(page.get_by_role('checkbox', name='我同意用户协议')).not_to_be_checked()
+        expect(page.get_by_role('checkbox', name='我同意隐私政策')).not_to_be_checked()
+        expect(submit).to_be_disabled()
+        with transaction() as conn:
+            for table in ('accounts', 'legal_acceptances', 'auth_sessions', 'command_receipts', 'domain_outbox'):
+                assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
+
+        page.get_by_role('checkbox', name='我同意用户协议').check()
+        page.get_by_role('checkbox', name='我同意隐私政策').check()
+        page.get_by_label('设置密码').fill('a strong synthetic password')
+        with page.expect_response(confirm_url) as confirmed:
+            submit.click()
+        assert confirmed.value.status == 200
+        assert confirmed.value.request.all_headers()['origin'] == origin
+        assert confirmed.value.json()['login_required'] is True
+        expect(page.get_by_role('status')).to_have_text('注册成功。请单独登录以使用账号。')
+        assert context.cookies(origin) == []
+        assert page.evaluate('() => [localStorage.length, sessionStorage.length]') == [0, 0]
+        assert errors == []
+        with transaction() as conn:
+            assert conn.execute('SELECT count(*) AS n FROM accounts').fetchone()['n'] == 1
+            accepted = conn.execute(
+                'SELECT document_id, method FROM legal_acceptances WHERE intent_id = %s',
+                (intent_id,),
+            ).fetchall()
+            assert {(str(row['document_id']), row['method']) for row in accepted} == {
+                (current_terms, 'explicit'), (privacy, 'explicit'),
+            }
+            assert conn.execute('SELECT count(*) AS n FROM command_receipts').fetchone()['n'] == 1
+            assert conn.execute(
+                "SELECT count(*) AS n FROM domain_outbox WHERE event_type = 'AccountCreated'"
+            ).fetchone()['n'] == 1
+            assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
+        print(f'Chromium {browser.version}: registration page opened published text, required fresh consent, created no session')
+
+
+def test_registration_page_blocks_when_published_documents_are_missing(service, tmp_path, registration_dist):
+    challenges, _, _ = service
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+    ) as (browser, origin):
+        _, page = open_registration_page(browser, origin)
+        expect(page.get_by_role('alert')).to_have_text('暂时无法读取完整协议。')
+        expect(page.get_by_role('button', name='获取验证码')).to_have_count(0)
+        expect(page.get_by_role('button', name='重新读取协议')).to_be_visible()
+        print(f'Chromium {browser.version}: registration page blocked while required legal content was unavailable')
+
+
+@pytest.mark.parametrize('fault', ['lost', 'malformed'])
+def test_registration_page_retries_the_same_confirmation_after_response_failure(
+    service, tmp_path, registration_dist, fault,
+):
+    from hashlib import sha256
+
+    challenges, _, inbox = service
+    policy()
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+    ) as (browser, origin):
+        context, page = open_registration_page(browser, origin)
+        intent_id = verify_email_on_page(page, origin, inbox, 'registration-page-retry@example.invalid')
+        confirm_url = f'{origin}/api/v1/auth/registration-intents/{intent_id}/confirm'
+        first_request = []
+
+        def interrupt_committed_response(route):
+            body = sha256(route.request.post_data_buffer).hexdigest()
+            key = route.request.all_headers()['idempotency-key']
+            response = route.fetch()
+            try:
+                first_request.append((response.status, body, key, response.json()))
+                if fault == 'malformed':
+                    route.fulfill(response=response, body='{', content_type='application/json')
+                else:
+                    route.abort()
+            finally:
+                response.dispose()
+
+        page.route(confirm_url, interrupt_committed_response, times=1)
+        page.get_by_role('checkbox', name='我同意用户协议').check()
+        page.get_by_label('设置密码').fill('a strong synthetic password')
+        page.get_by_role('button', name='创建账号').click()
+        expect(page.get_by_role('alert')).to_have_text('暂未收到注册确认。重试将提交同一确认请求。')
+        assert len(first_request) == 1 and first_request[0][0] == 200
+        expect(page.get_by_label('设置密码')).to_have_count(0)
+        assert context.cookies(origin) == []
+        with transaction() as conn:
+            assert conn.execute('SELECT count(*) AS n FROM command_receipts').fetchone()['n'] == 1
+
+        with page.expect_response(confirm_url) as retried:
+            page.get_by_role('button', name='重试确认').click()
+        assert retried.value.status == 200
+        assert sha256(retried.value.request.post_data_buffer).hexdigest() == first_request[0][1]
+        assert retried.value.request.all_headers()['idempotency-key'] == first_request[0][2]
+        assert retried.value.json() == first_request[0][3]
+        expect(page.get_by_role('status')).to_have_text('注册成功。请单独登录以使用账号。')
+        with transaction() as conn:
+            for table in ('accounts', 'legal_acceptances', 'command_receipts', 'domain_outbox'):
+                assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 1
+            assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
+        assert context.cookies(origin) == []
+        print(f'Chromium {browser.version}: registration page recovered one receipt after a {fault} response')
+
+
+def test_registration_page_retries_legal_pagination_after_second_page_interruption(
+    service, tmp_path, registration_dist,
+):
+    challenges, _, _ = service
+    documents = seed_paginated_legal_documents()
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+    ) as (browser, origin):
+        page = browser.new_context(ignore_https_errors=True).new_page()
+        endpoint = f'{origin}/api/v1/auth/legal-documents'
+
+        def is_continuation(url):
+            return url.startswith(f'{endpoint}?cursor=')
+
+        page.route(is_continuation, lambda route: route.abort(), times=1)
+        page.goto(f'{origin}/identity-a5/registration/')
+        expect(page.get_by_role('alert')).to_have_text('暂时无法读取完整协议。')
+        expect(page.get_by_role('link')).to_have_count(0)
+        expect(page.get_by_role('button', name='获取验证码')).to_have_count(0)
+
+        with page.expect_response(endpoint) as first, page.expect_response(
+            lambda response: is_continuation(response.url),
+        ) as last:
+            page.get_by_role('button', name='重新读取协议').click()
+        assert first.value.status == last.value.status == 200
+        first_page = first.value.json()
+        last_page = last.value.json()
+        assert len(first_page['items']) == 50
+        assert len(last_page['items']) == 1
+        assert last_page['next_cursor'] is None
+        assert parse_qs(urlsplit(last.value.url).query) == {'cursor': [first_page['next_cursor']]}
+        links = page.get_by_role('link')
+        expect(links).to_have_count(51)
+        assert set(links.evaluate_all("links => links.map(link => link.getAttribute('href'))")) == {
+            document['content_ref'] for document in documents
+        }
+        expect(page.get_by_role('button', name='获取验证码')).to_be_enabled()
+        print(f'Chromium {browser.version}: registration page recovered both legal pages after second-page interruption')
+
+
+def test_registration_page_requests_new_code_after_verification_response_is_lost(
+    service, tmp_path, registration_dist,
+):
+    from datetime import timedelta
+
+    challenges, now, inbox = service
+    email = 'registration-page-verify-recovery@example.invalid'
+    policy()
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+    ) as (browser, origin):
+        context, page = open_registration_page(browser, origin)
+        page.get_by_label('邮箱', exact=True).fill(email)
+        with page.expect_response(f'{origin}/api/v1/auth/challenges') as issued:
+            page.get_by_role('button', name='获取验证码').click()
+        first_challenge = issued.value.json()['challenge_id']
+        endpoint = f'{origin}/api/v1/auth/challenges/{first_challenge}/verify'
+        upstream_statuses = []
+
+        def withhold_verification_response(route):
+            response = route.fetch()
+            try:
+                upstream_statuses.append(response.status)
+            finally:
+                response.dispose()
+                route.abort()
+
+        page.route(endpoint, withhold_verification_response, times=1)
+        page.get_by_label('邮箱验证码').fill(inbox[first_challenge])
+        page.get_by_role('button', name='验证邮箱').click()
+        expect(page.get_by_role('alert')).to_have_text('无法确认验证码状态，请重新获取验证码。', timeout=5000)
+        expect(page.get_by_label('邮箱验证码')).to_have_count(0)
+        expect(page.get_by_label('邮箱', exact=True)).to_have_value(email)
+        assert upstream_statuses == [200]
+        with transaction() as conn:
+            assert conn.execute(
+                'SELECT status FROM verification_challenges WHERE id = %s', (first_challenge,),
+            ).fetchone()['status'] == 'verified'
+            assert conn.execute('SELECT count(*) AS n FROM registration_intents').fetchone()['n'] == 0
+
+        now[0] += timedelta(seconds=61)
+        new_intent = verify_email_on_page(page, origin, inbox, email)
+        expect(page.get_by_label('设置密码')).to_be_visible()
+        with transaction() as conn:
+            assert conn.execute("""
+                SELECT challenge_id FROM registration_intents WHERE id = %s
+            """, (new_intent,)).fetchone()['challenge_id'] != first_challenge
+            assert conn.execute('SELECT count(*) AS n FROM registration_intents').fetchone()['n'] == 1
+            assert conn.execute('SELECT count(*) AS n FROM accounts').fetchone()['n'] == 0
+            assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
+        assert context.cookies(origin) == []
+        print(f'Chromium {browser.version}: lost verification response recovered using a fresh challenge')
+
+
+def test_registration_page_checks_uncertain_delivery_without_resending(
+    service, tmp_path, registration_dist,
+):
+    challenges, _, _ = service
+    provider_calls = []
+    policy()
+
+    def interrupt_delivery(challenge_id, target, code):
+        provider_calls.append(challenge_id)
+        raise RuntimeError('synthetic delivery outcome unavailable')
+
+    challenges.adapter.receiver = interrupt_delivery
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+    ) as (browser, origin):
+        context, page = open_registration_page(browser, origin)
+        email = page.get_by_label('邮箱', exact=True)
+        email.fill('registration-delivery-status@example.invalid')
+        endpoint = f'{origin}/api/v1/auth/challenges'
+        with page.expect_response(endpoint) as issued:
+            page.get_by_role('button', name='获取验证码').click()
+        assert issued.value.status == 200
+        first = issued.value.json()
+        assert first['state'] == 'delivery_unknown'
+        expect(page.get_by_role('alert')).to_have_text('暂无法确认验证码是否送达。请检查邮箱后查询投递状态。')
+        expect(page.get_by_label('邮箱验证码')).to_have_count(0)
+
+        email.fill('Registration-delivery-status@example.invalid')
+        expect(page.get_by_role('button', name='获取验证码')).to_be_enabled()
+        email.fill('registration-delivery-status@EXAMPLE.INVALID')
+        check_delivery = page.get_by_role('button', name='查询投递状态')
+        expect(check_delivery).to_be_enabled()
+        with page.expect_response(endpoint) as checked:
+            check_delivery.click()
+        assert checked.value.status == 200
+        assert checked.value.json() == first
+        assert provider_calls == [first['challenge_id']]
+        with transaction() as conn:
+            assert conn.execute('SELECT count(*) AS n FROM verification_deliveries').fetchone()['n'] == 1
+            assert conn.execute('SELECT count(*) AS n FROM registration_intents').fetchone()['n'] == 0
+        assert context.cookies(origin) == []
+        print(f'Chromium {browser.version}: unknown delivery checked twice with a single provider invocation')
