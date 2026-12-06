@@ -1,6 +1,6 @@
 {
   "schema_version": "C2.1",
-  "date": "2026-12-02",
+  "date": "2026-12-06",
   "repository": "2667598938/yanshi",
   "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
@@ -8,18 +8,30 @@
   "tasks": [
     {
       "id": "D-A1",
-      "scope": "local_only",
-      "state": "reconcile_existing_local_work_before_start",
+      "scope": "owner_authorized_subject_to_contract_and_dependencies",
+      "state": "in_progress",
       "depends_on": [],
       "issue": {
         "number": 22,
         "url": "https://github.com/2667598938/yanshi/issues/22"
       },
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
+      "historical_scope": "local_only",
+      "progress": {
+        "pr": "https://github.com/2667598938/yanshi/pull/31",
+        "physical_schema_code_sha": "7d0c16ffa9bab94322ac44650f41ee0983fb09cd",
+        "physical_schema_ci": "https://github.com/2667598938/yanshi/actions/runs/47594680943",
+        "physical_schema_ci_result": "pass",
+        "local_status": "physical_subtask_passed_in_CI; A1_remaining_constraints_in_progress",
+        "audit_status": "independent_review_in_progress",
+        "full_A1_acceptance": "not_complete"
+      }
     },
     {
       "id": "D-A2",
-      "scope": "local_only",
+      "scope": "owner_authorized_subject_to_contract_and_dependencies",
       "state": "dependency_check_required",
       "depends_on": [
         "D-A1"
@@ -28,11 +40,14 @@
         "number": 23,
         "url": "https://github.com/2667598938/yanshi/issues/23"
       },
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
+      "historical_scope": "local_only"
     },
     {
       "id": "D-A3",
-      "scope": "local_only",
+      "scope": "owner_authorized_subject_to_contract_and_dependencies",
       "state": "dependency_check_required",
       "depends_on": [
         "D-A2"
@@ -41,11 +56,14 @@
         "number": 24,
         "url": "https://github.com/2667598938/yanshi/issues/24"
       },
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
+      "historical_scope": "local_only"
     },
     {
       "id": "D-A4",
-      "scope": "local_only",
+      "scope": "owner_authorized_subject_to_contract_and_dependencies",
       "state": "dependency_check_required",
       "depends_on": [
         "D-A3"
@@ -54,11 +72,14 @@
         "number": 25,
         "url": "https://github.com/2667598938/yanshi/issues/25"
       },
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
+      "historical_scope": "local_only"
     },
     {
       "id": "D-A5",
-      "scope": "local_only",
+      "scope": "owner_authorized_subject_to_contract_and_dependencies",
       "state": "dependency_check_required",
       "depends_on": [
         "D-A4"
@@ -67,7 +88,10 @@
         "number": 26,
         "url": "https://github.com/2667598938/yanshi/issues/26"
       },
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
+      "historical_scope": "local_only"
     }
   ],
   "rule": "queue entry does not grant permission; do not start until dependencies and explicit scope are checked",
@@ -76,11 +100,13 @@
     "refresh": "At every start, slice completion, resume, and before claiming next task; read current main and pin spec_ref.",
     "selection": "Reconcile actual local evidence; skip only proven complete tasks. Select first incomplete authorized task with all blocking prerequisites satisfied; do not wait for unrelated audit.",
     "after_slice": "Preserve local commit or diff and synthetic runtime evidence; deliver to Owner for independent audit; never mark independent audit passed yourself.",
-    "next_stage": "No automatic B1/B2/R1-02 implementation. Require verified research/handoff, explicit Owner implementation authorization and applicable admission evidence.",
+    "next_stage": "Full implementation authorization granted; verified handoffs, dependencies and safety admission evidence still required.",
     "when_none": "Report BLOCKED or NO_AUTHORIZED_TASK and exact unmet dependency; only already-authorized remediation/regression is allowed.",
-    "remote_write": false,
+    "remote_write": true,
     "a1_acceptance": "tests=[] does not waive migration, rollback, field/FK and isolation evidence; apply original worklist.",
     "audit_state": "Report local_status and audit_status separately; independent audit cannot be self-approved.",
     "repair_limit": "At most 3 automatic repair attempts for the same failure within existing scope; report blocker thereafter."
-  }
+  },
+  "current_authorization": "AUTH-OWNER-FULL-20261206",
+  "authorization_note": "Owner full authorization supersedes historical permission limits; dependencies, product decisions and evidence gates remain applicable."
 }

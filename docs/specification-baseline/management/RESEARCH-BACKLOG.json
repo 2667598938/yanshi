@@ -1,6 +1,6 @@
 {
   "schema_version": "C2.1",
-  "date": "2026-12-02",
+  "date": "2026-12-06",
   "repository": "2667598938/yanshi",
   "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
@@ -15,7 +15,7 @@
       },
       "state": "in_progress",
       "depends_on": [],
-      "authorization": "approved",
+      "authorization": "AUTH-OWNER-FULL-20261206",
       "acceptance": "safe exact originals, dedup, quarantined sources, fixed-ref SHA-256 readback and index",
       "round2": {
         "archive_total": 49,
@@ -29,7 +29,8 @@
         "gate": "open",
         "evidence": "docs/specification-baseline/review-archives/R-HIST-round2/README.md",
         "import_state": "partial_original_zip_and_disposition_json_pending"
-      }
+      },
+      "remote_write": true
     },
     {
       "id": "R-B1",
@@ -42,8 +43,11 @@
       "depends_on": [
         "R-HIST"
       ],
-      "scope": "research_only",
-      "source": "docs/specification-baseline/review-archives/R1-01B/"
+      "scope": "owner_authorized_subject_to_contract_and_dependencies",
+      "source": "docs/specification-baseline/review-archives/R1-01B/",
+      "authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
+      "historical_scope": "research_only"
     },
     {
       "id": "R-B2",
@@ -57,8 +61,11 @@
         "R-HIST",
         "R-B1"
       ],
-      "scope": "research_only",
-      "source": "docs/specification-baseline/review-archives/R1-01B/"
+      "scope": "owner_authorized_subject_to_contract_and_dependencies",
+      "source": "docs/specification-baseline/review-archives/R1-01B/",
+      "authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
+      "historical_scope": "research_only"
     },
     {
       "id": "R-02",
@@ -72,8 +79,13 @@
         "R-HIST",
         "R-B2"
       ],
-      "scope": "research_only",
-      "source": "docs/specification-baseline/review-archives/R1-01B/contracts/R1-02-preparation.refined.json"
+      "scope": "owner_authorized_subject_to_contract_and_dependencies",
+      "source": "docs/specification-baseline/review-archives/R1-01B/contracts/R1-02-preparation.refined.json",
+      "authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
+      "historical_scope": "research_only"
     }
-  ]
+  ],
+  "current_authorization": "AUTH-OWNER-FULL-20261206",
+  "authorization_note": "Owner full authorization supersedes historical permission limits; dependencies, product decisions and evidence gates remain applicable."
 }
