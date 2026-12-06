@@ -1,0 +1,85 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+import { afterEach, expect, it, vi } from 'vitest'
+import { activateAccount, activeAccountId, db } from '../src/db'
+import { useAuthStore } from '../src/stores/auth'
+import { useTimerStore } from '../src/stores/timer'
+import HomeView from '../src/views/HomeView.vue'
+
+const userId = 733
+const today = '2026-12-06'
+let wrapper
+
+async function openHome() {
+  wrapper?.unmount()
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useAuthStore(pinia).user = { id: userId, daily_goal_min: 60 }
+  await useTimerStore(pinia).load()
+
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: HomeView },
+      { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+    ],
+  })
+  await router.push('/')
+  wrapper = mount(RouterView, {
+    global: { plugins: [pinia, router], stubs: { SchoolHero: true, TimeNodesHome: true } },
+  })
+  await flushPromises()
+}
+
+function expectDailyGoal(rate, fill) {
+  expect(wrapper.get('.goal-card').text()).toContain(`(${rate}%)`)
+  const track = wrapper.get('[role="progressbar"][aria-label="今日目标完成进度"]')
+  expect(track.attributes('aria-valuemin')).toBe('0')
+  expect(track.attributes('aria-valuemax')).toBe('100')
+  expect(track.attributes('aria-valuenow')).toBe(String(fill))
+  expect(track.get('span').element.style.width).toBe(`${fill}%`)
+  if (rate > 100) expect(track.attributes('aria-valuetext')).toBe(`${rate}%`)
+}
+
+afterEach(async () => {
+  wrapper?.unmount()
+  wrapper = undefined
+  if (activeAccountId() === userId) {
+    await db.delete()
+    await activateAccount(null)
+  }
+  vi.useRealTimers()
+})
+
+it.each([
+  { minutes: 0, rate: 0, fill: 0 },
+  { minutes: 30, rate: 50, fill: 50 },
+  { minutes: 60, rate: 100, fill: 100 },
+  { minutes: 72, rate: 120, fill: 100 },
+])('首页重开前后，今日 $minutes 分钟显示 $rate%、填充 $fill%', async ({ minutes, rate, fill }) => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(`${today}T12:00:00+08:00`))
+  await activateAccount(userId)
+  const valid = minutes ? [{
+    id: 'valid', date: today, mode: 'timer', plannedMin: minutes, actualSec: minutes * 60, status: 'done',
+  }] : []
+  await db.sessions.bulkAdd([
+    ...valid,
+    { id: 'conflict', date: today, actualSec: 1200, status: 'done', conflict_flag: true },
+    { id: 'invalid', date: today, actualSec: 1800, status: 'done', validation_issue: 'invalid' },
+    { id: 'yesterday', date: '2026-12-05', actualSec: 3600, status: 'done' },
+  ])
+  const before = await db.sessions.orderBy('id').toArray()
+
+  await openHome()
+  expect(useTimerStore().todayMin).toBe(minutes)
+  expectDailyGoal(rate, fill)
+
+  await openHome()
+  expect(useTimerStore().todayMin).toBe(minutes)
+  expectDailyGoal(rate, fill)
+  expect(await db.sessions.orderBy('id').toArray()).toEqual(before)
+  expect(await db.outbox.count()).toBe(0)
+})

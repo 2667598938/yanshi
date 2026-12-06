@@ -28,7 +28,8 @@ async function saveExam(){if(savingExam.value)return;if(!validExamDate(examDraft
 const goal=computed(()=>Math.max(1,Number(auth.user?.daily_goal_min || app.dailyGoalMin || 300)))
 // P2：错题到期提醒置顶在首页（站内提醒，不做浏览器推送）。
 const dueCount=computed(()=>mistakes.dueReview.length)
-const progress=computed(()=>Math.min(100,Math.round(timer.todayMin/goal.value*100)))
+const goalRate = computed(() => Math.round(timer.todayMin / goal.value * 100))
+const goalFill = computed(() => Math.min(100, Math.max(0, goalRate.value)))
 const periods = [
   { id: 'morning', label: '上午' },
   { id: 'afternoon', label: '下午' },
@@ -200,8 +201,18 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
    <router-link class="due-stat" to="/mistakes"><strong class="tnum">{{ dueCount }}</strong><span>到期复习</span></router-link>
   </section>
   <section class="goal-card" aria-label="今日目标">
-   <div><strong>今日目标</strong><span>{{(timer.todayMin/60).toFixed(1)}} / {{goal/60}} 小时 ({{progress}}%)</span></div>
-   <div class="goal-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100" aria-label="今日目标完成进度"><span :style="{width:progress+'%'}"></span></div>
+   <div><strong>今日目标</strong><span>{{(timer.todayMin/60).toFixed(1)}} / {{goal/60}} 小时 ({{ goalRate }}%)</span></div>
+   <div
+    class="goal-track"
+    role="progressbar"
+    aria-label="今日目标完成进度"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    :aria-valuenow="goalFill"
+    :aria-valuetext="goalRate > 100 ? `${goalRate}%` : undefined"
+   >
+    <span :style="{ width: `${goalFill}%` }"></span>
+   </div>
   </section>
   <section class="focus-card" aria-label="专注计时">
    <template v-if="timer.current">
