@@ -296,8 +296,8 @@
       "pr": 36,
       "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-      "status": "review",
-      "dev_status": "ready_for_review",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "reviewed_sha": "d95635ca78daa276e98c944261e238476ac6bc68",
       "runtime_status": "not_run",
@@ -387,12 +387,28 @@
         "列身份、R-02、历史闸门依赖及最小下一切片可写路径、验收与准入缺口。",
         "每个引用绑定SHA/路径；未运行标not_run，报告交codex-1审查映射准确性。"
       ],
-      "next_action": "codex-1 集成前刷新 #36 当前 SHA 和 CI。codex-3 并行继续已派 4C-LEARN-002。",
+      "next_action": "学习文档已集成。相关实现见已交付的 #38。",
       "candidate_sha": "d95635ca78daa276e98c944261e238476ac6bc68",
       "base_branch": "main",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "result": "49 条固定文件摘要、文档范围及 R019-01 静态根因核对通过。运行验收另见 4C-LEARN-002。"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/36",
+        "merge_sha": "dbc84cd77fe17f15506eeda50f3bbc68c0a35709",
+        "verified_main_sha": "099fc12b632749c614ef4533fc5d26c4f9f23f2a",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47624453590",
+        "verified_files": [
+          {
+            "path": "docs/four-codex/codex-3/LEARNING-MAP.md",
+            "sha256": "95b31aaf7eabf912ba1108d84f92d2c0cbb630af234a371af219d218ae9ccec0"
+          },
+          {
+            "path": "docs/four-codex/codex-3/source-evidence.json",
+            "sha256": "072e5e3514c5ca0c5f50088ce308b3d38cb89f557531e58c2d72fc00147d1eec"
+          }
+        ]
       }
     },
     {
@@ -406,8 +422,8 @@
       "pr": 37,
       "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-      "status": "review",
-      "dev_status": "ready_for_review",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "reviewed_sha": "ab850891272f016c3885ddbddc91659565a8bc9c",
       "runtime_status": "not_run",
@@ -506,12 +522,40 @@
         "R016记载Personal PR29两次CI失败只记report_observed_failed，取得确切产物后归因，不冒称已修复。",
         "交可执行复验清单与准入缺口，由codex-1审查本卡；不得自审，身份整改由codex-1绑定后续候选SHA独立审计。"
       ],
-      "next_action": "codex-4 交叉核对 #34 和 #33 当前候选。按 #29 固定失败证据联系原 Business 负责人，交目录或审计分层候选卡。目录依赖集成基线和共享路径确认，审计分层依赖业务候选、测试套件及写入权限确认。房间待确认状态还缺正式 DTO 和事件语义。",
+      "next_action": "协作与 AI 文档已集成，#29 的业务审计阻断按原记录保留。",
       "candidate_sha": "ab850891272f016c3885ddbddc91659565a8bc9c",
       "base_branch": "main",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "result": "31 条来源摘要、文档范围和 #29 失败归因核对通过。历史和 Gateway 业务运行验收分别保留。"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/37",
+        "merge_sha": "099fc12b632749c614ef4533fc5d26c4f9f23f2a",
+        "verified_main_sha": "099fc12b632749c614ef4533fc5d26c4f9f23f2a",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47624570854",
+        "verified_files": [
+          {
+            "path": "docs/four-codex/codex-4/CI-29-EVIDENCE.json",
+            "sha256": "c88b1a95a880bb79bca6fd3166ebd5c3589050419b24fb62371ccd25ac14bda6"
+          },
+          {
+            "path": "docs/four-codex/codex-4/REPORT.md",
+            "sha256": "178a424d8f15645e8a44572cfa6409a581aa3cb255e6a3de35a2d55bbc234bd5"
+          },
+          {
+            "path": "docs/four-codex/codex-4/SHA256SUMS",
+            "sha256": "b7c5f66f50cf68268666e3cdf4708034e196f4cd21f2ecadf0b1f3c98286e502"
+          },
+          {
+            "path": "docs/four-codex/codex-4/SOURCE-MANIFEST.json",
+            "sha256": "5ab14350e0a01e1a2031966659a260bf6c5f1a9b838079ed32e155141c1d0c02"
+          },
+          {
+            "path": "docs/four-codex/codex-4/VALIDATION.json",
+            "sha256": "a20ebbeba331eb16882b800c6e14a3728b1d50ed7097667c71c76abe09d55cc0"
+          }
+        ]
       }
     },
     {
@@ -521,8 +565,8 @@
       "title": "修正任务页今日统计",
       "scope": "修正既有桌面任务统计，与同页完成率口径一致",
       "depends_on": [],
-      "status": "review",
-      "dev_status": "ready_for_review",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "candidate_sha": "8dcd0af7c37cc1ccba6fb3153cf7efd5f2e7e303",
       "reviewed_sha": "8dcd0af7c37cc1ccba6fb3153cf7efd5f2e7e303",
@@ -541,12 +585,28 @@
         "今日已完成和未完成均计入今日任务，今日完成仅计今日已完成；非今日记录排除。顶部及右栏口径一致。",
         "以前端回归覆盖含多种日期和完成状态的任务。"
       ],
-      "next_action": "Codex 1 核对最新 main 和 #38 当前 SHA 后完成独立统计修复的集成。Codex 3 可推进其他已准入且写路径独立的工作。",
+      "next_action": "任务统计修复已集成。等待按队列核准后续学习切片。",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "result": "任务卡范围的独立代码审查、5 文件 22 项回归及前端构建通过。当前 SHA 的 GitHub CI 成功。",
         "scope": "任务页今日总数、已完成数及完成率，覆盖当前卡规定的页面回归。",
         "review": "https://github.com/2667598938/yanshi/pull/38#issuecomment-7456250556"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/38",
+        "merge_sha": "40497639efa530e094af9efed054878e7180be69",
+        "verified_main_sha": "099fc12b632749c614ef4533fc5d26c4f9f23f2a",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47640119164",
+        "verified_files": [
+          {
+            "path": "web/src/views/TasksView.vue",
+            "sha256": "003231ff3b7ffe482fd917642be7c6e7fec2474da24bee3694c59040c8a45159"
+          },
+          {
+            "path": "web/tests/tasks-today-count.test.js",
+            "sha256": "7993e21554b572e564086ed30d51c8e3397f55bc9cc4a1befc55364cf4a3c91f"
+          }
+        ]
       }
     }
   ],
