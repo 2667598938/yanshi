@@ -1,3 +1,5 @@
+> 2026-12-06 授权更新：Owner 已全面授权 Business 实施、测试、逐任务推送、PR/合并及交付部署，详见 [授权台账](management/AUTHORIZATION-LEDGER.json)。下文历史权限限制由本次授权取代；规范依赖、正式产品决策、安全准入、真实验收及独立审计要求继续适用。生产变更必须先完成备份、迁移验证和回滚准备。无需逐阶段再申请开发权限。
+
 # 豆包唯一开发入口｜Yanshi 研时
 
 先读 [统一工程规范总索引](ENGINEERING-INDEX.md) 与 [当前入库状态](review-archives/unified-inventory-20261202/import-status.json)。同时阅读 [三方协作协议 C2](COLLABORATION-PROTOCOL.md)。本入口不是新实施授权。不要将旧版 README 的运行命令当作重建指令。

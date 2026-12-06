@@ -1,0 +1,9 @@
+{
+  "task_id": "D-A1",
+  "contract_path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json",
+  "contract_sha256": "3bffb4fb5a634b160153ad9e7f44fbdd237c5a9760c79fbe93a8a6b0449b31c4",
+  "table_count": 22,
+  "field_count": 246,
+  "scope": "isolated PostgreSQL fields, keys, indexes, row integrity checks and immutability triggers",
+  "runtime_evidence": "See the Identity schema GitHub Actions run for the tested commit."
+}

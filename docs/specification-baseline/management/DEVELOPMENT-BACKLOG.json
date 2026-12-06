@@ -1,6 +1,6 @@
 {
   "schema_version": "C2.1",
-  "date": "2026-12-02",
+  "date": "2026-12-06",
   "repository": "2667598938/yanshi",
   "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
@@ -14,17 +14,27 @@
         "url": "https://github.com/2667598938/yanshi/issues/22"
       },
       "source_id": "A1",
-      "state": "local_progress_unverified",
+      "state": "in_progress",
       "depends_on": [],
-      "local_authorization": "existing_A_exception_only",
-      "remote_write": false,
+      "local_authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
       "runtime_evidence": null,
       "operations": [],
       "tests": [],
       "requirements": [
         "全部候选表、原始字段差异及FK图；实际独立迁移脚本、空库迁移/回滚验证；不改旧库"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206",
+      "progress": {
+        "pr": "https://github.com/2667598938/yanshi/pull/31",
+        "physical_schema_code_sha": "7d0c16ffa9bab94322ac44650f41ee0983fb09cd",
+        "physical_schema_ci": "https://github.com/2667598938/yanshi/actions/runs/47594680943",
+        "physical_schema_ci_result": "pass",
+        "local_status": "physical_subtask_passed_in_CI; A1_remaining_constraints_in_progress",
+        "audit_status": "independent_review_in_progress",
+        "full_A1_acceptance": "not_complete"
+      }
     },
     {
       "id": "D-A2",
@@ -38,8 +48,8 @@
       "depends_on": [
         "D-A1"
       ],
-      "local_authorization": "existing_A_exception_only",
-      "remote_write": false,
+      "local_authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
       "runtime_evidence": null,
       "operations": [
         "identity.providers.list",
@@ -74,7 +84,8 @@
       "requirements": [
         "合成邮件仅进程内测试；失败计数提交；真实渠道不开放"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206"
     },
     {
       "id": "D-A3",
@@ -88,8 +99,8 @@
       "depends_on": [
         "D-A2"
       ],
-      "local_authorization": "existing_A_exception_only",
-      "remote_write": false,
+      "local_authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
       "runtime_evidence": null,
       "operations": [
         "identity.registration.confirm"
@@ -108,7 +119,8 @@
       "requirements": [
         "精确协议集合及密码；主体、凭据、回执、事件同提交"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206"
     },
     {
       "id": "D-A4",
@@ -122,8 +134,8 @@
       "depends_on": [
         "D-A3"
       ],
-      "local_authorization": "existing_A_exception_only",
-      "remote_write": false,
+      "local_authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
       "runtime_evidence": null,
       "operations": [
         "identity.login",
@@ -153,7 +165,8 @@
       "requirements": [
         "服务端真实授权；同源Cookie/CSRF；并发刷新、撤销及防枚举"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206"
     },
     {
       "id": "D-A5",
@@ -167,8 +180,8 @@
       "depends_on": [
         "D-A4"
       ],
-      "local_authorization": "existing_A_exception_only",
-      "remote_write": false,
+      "local_authorization": "AUTH-OWNER-FULL-20261206",
+      "remote_write": true,
       "runtime_evidence": null,
       "operations": [],
       "tests": [
@@ -224,9 +237,12 @@
       "requirements": [
         "登录/注册/验证码/协议/设备/退出页面；全48项运行验收及适用历史测试；不伪造后续功能"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "authorization": "AUTH-OWNER-FULL-20261206"
     }
   ],
   "implementation_progress": null,
-  "reason": "no actual local implementation evidence received"
+  "reason": "D-A1 physical subtask now has actual PostgreSQL CI evidence; complete A1 and A2-A5 acceptance remain outstanding.",
+  "current_authorization": "AUTH-OWNER-FULL-20261206",
+  "authorization_note": "Owner full authorization supersedes historical permission limits; dependencies, product decisions and evidence gates remain applicable."
 }
