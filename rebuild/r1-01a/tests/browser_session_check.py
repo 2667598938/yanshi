@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 import uvicorn
 
 from test_challenges import service
-from test_registration import confirmation_fixture
+from test_registration import confirmation_fixture, policy
 from backend.api import create_app
 from backend.database import transaction
 from backend.registration import Registration
@@ -254,3 +254,70 @@ def test_prelogin_legal_pagination(service, tmp_path):
             assert 'authorization' not in response.request.headers
         assert context.cookies(origin) == []
         print(f'Chromium {browser.version}: pre-login legal pagination returned 50 + 1 published items')
+
+
+def test_browser_registration_requires_explicit_login(service, tmp_path):
+    challenges, _, inbox = service
+    document_id = str(policy())
+    email = 'browser-registration@example.invalid'
+    password = 'a strong synthetic password'
+    with identity_browser(challenges, Registration(challenges), tmp_path) as (browser, origin):
+        context = browser.new_context(ignore_https_errors=True)
+        page = context.new_page()
+        page.goto(origin)
+        page.wait_for_function('window.identity && isSecureContext && navigator.locks')
+
+        challenge = page.evaluate("email => identity.issueChallenge(email, 'browser-registration-issue')", email)
+        assert challenge['state'] == 'delivered'
+        challenge_id = challenge['challenge_id']
+        verified = page.evaluate(
+            '({id, proof}) => identity.verifyChallenge(id, proof)',
+            {'id': challenge_id, 'proof': inbox[challenge_id]},
+        )
+        intent = page.evaluate(
+            'ticket => identity.createRegistrationIntent(ticket)', verified['verification_ticket'],
+        )
+        assert intent['state'] == 'challenge_verified'
+        legal = page.evaluate('() => identity.legalDocuments()')
+        document_ids = [document['id'] for document in legal['items']]
+        assert document_ids == [document_id]
+
+        confirmed = page.evaluate(
+            '({id, options}) => identity.confirmRegistration(id, options)',
+            {
+                'id': intent['intent_id'],
+                'options': {
+                    'intentTicket': intent['intent_ticket'],
+                    'documentIds': document_ids,
+                    'password': password,
+                    'idempotencyKey': 'browser-registration-confirm',
+                },
+            },
+        )
+        assert set(confirmed) == {'account_id', 'login_required'}
+        assert confirmed['login_required'] is True
+        assert context.cookies(origin) == []
+        with transaction() as connection:
+            accounts = connection.execute('SELECT id, principal_id FROM accounts').fetchall()
+            acceptances = connection.execute("""
+                SELECT principal_id, document_id, intent_id, method FROM legal_acceptances
+            """).fetchall()
+            sessions = connection.execute('SELECT count(*) AS count FROM auth_sessions').fetchone()['count']
+        assert len(accounts) == 1
+        assert str(accounts[0]['id']) == confirmed['account_id']
+        assert len(acceptances) == 1
+        assert acceptances[0]['principal_id'] == accounts[0]['principal_id']
+        assert str(acceptances[0]['document_id']) == document_id
+        assert str(acceptances[0]['intent_id']) == intent['intent_id']
+        assert acceptances[0]['method'] == 'explicit'
+        assert sessions == 0
+
+        logged_in = page.evaluate(
+            '({email, password}) => identity.login(email, password)', {'email': email, 'password': password},
+        )
+        with transaction() as connection:
+            sessions = connection.execute('SELECT id, principal_id FROM auth_sessions').fetchall()
+        assert len(sessions) == 1
+        assert str(sessions[0]['id']) == logged_in['id']
+        assert sessions[0]['principal_id'] == accounts[0]['principal_id']
+        print(f'Chromium {browser.version}: registration created one account and acceptance; only login created a session')
