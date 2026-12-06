@@ -217,7 +217,7 @@ def test_native_browser_session_coordination(service, tmp_path):
         print('Native insecure context: no Web Locks; login, refresh and revoke rejected, zero API requests')
 
 
-def test_prelogin_legal_pagination(service, tmp_path):
+def seed_paginated_legal_documents():
     with transaction() as connection:
         documents = connection.execute("""
             INSERT INTO legal_documents (document_key, version, content_ref, content_hash, published_at, status)
@@ -233,6 +233,11 @@ def test_prelogin_legal_pagination(service, tmp_path):
             'UPDATE auth_registration_policy_guard SET active_legal_ids = %s',
             (Jsonb([str(doc['id']) for doc in documents]),),
         )
+    return documents
+
+
+def test_prelogin_legal_pagination(service, tmp_path):
+    documents = seed_paginated_legal_documents()
     expected = {
         str(doc['id']): {
             'id': str(doc['id']),
@@ -758,3 +763,43 @@ def test_registration_page_retries_the_same_confirmation_after_lost_response(
             assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
         assert context.cookies(origin) == []
         print(f'Chromium {browser.version}: registration page recovered one receipt after a lost response')
+
+
+def test_registration_page_retries_legal_pagination_after_second_page_interruption(
+    service, tmp_path, registration_dist,
+):
+    challenges, _, _ = service
+    documents = seed_paginated_legal_documents()
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+    ) as (browser, origin):
+        page = browser.new_context(ignore_https_errors=True).new_page()
+        endpoint = f'{origin}/api/v1/auth/legal-documents'
+
+        def is_continuation(url):
+            return url.startswith(f'{endpoint}?cursor=')
+
+        page.route(is_continuation, lambda route: route.abort(), times=1)
+        page.goto(f'{origin}/identity-a5/registration/')
+        expect(page.get_by_role('alert')).to_have_text('暂时无法读取完整协议。')
+        expect(page.get_by_role('link')).to_have_count(0)
+        expect(page.get_by_role('button', name='获取验证码')).to_have_count(0)
+
+        with page.expect_response(endpoint) as first, page.expect_response(
+            lambda response: is_continuation(response.url),
+        ) as last:
+            page.get_by_role('button', name='重新读取协议').click()
+        assert first.value.status == last.value.status == 200
+        first_page = first.value.json()
+        last_page = last.value.json()
+        assert len(first_page['items']) == 50
+        assert len(last_page['items']) == 1
+        assert last_page['next_cursor'] is None
+        assert parse_qs(urlsplit(last.value.url).query) == {'cursor': [first_page['next_cursor']]}
+        links = page.get_by_role('link')
+        expect(links).to_have_count(51)
+        assert set(links.evaluate_all("links => links.map(link => link.getAttribute('href'))")) == {
+            document['content_ref'] for document in documents
+        }
+        expect(page.get_by_role('button', name='获取验证码')).to_be_enabled()
+        print(f'Chromium {browser.version}: registration page recovered both legal pages after second-page interruption')
