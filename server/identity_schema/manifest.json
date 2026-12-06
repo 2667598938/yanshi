@@ -1,0 +1,10 @@
+{
+  "task_id": "D-A1",
+  "contract_path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json",
+  "contract_sha256": "4586e025c329c556b433d4884f341dfbb0edc7123110c96a75e51b02ecf826e2",
+  "table_count": 22,
+  "field_count": 246,
+  "runtime_status": "not_run",
+  "scope": "isolated PostgreSQL physical fields, keys and indexes only",
+  "remaining": "Business checks, registered JSON shapes, cross-row guards, runtime migration evidence and independent audit remain required before A1 acceptance."
+}

@@ -1,0 +1,39 @@
+name: Identity schema
+
+on:
+  push:
+    branches: [business/a1-identity-schema, main]
+    paths: ['server/identity_schema/**', '.github/workflows/identity-schema.yml', 'docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json']
+  pull_request:
+    paths: ['server/identity_schema/**', '.github/workflows/identity-schema.yml', 'docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: yanshi_identity_test
+          POSTGRES_USER: identity_test
+          POSTGRES_PASSWORD: ephemeral-ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U identity_test -d yanshi_identity_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: yanshi_identity_test
+      PGUSER: identity_test
+      PGPASSWORD: ephemeral-ci-only
+      IDENTITY_PG_TEST: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Verify physical contract, migration, rollback and isolation
+        run: python server/identity_schema/test_schema.py
