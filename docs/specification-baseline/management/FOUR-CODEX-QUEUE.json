@@ -1302,12 +1302,12 @@
       "title": "核对错题历史迁移与旧客户端兼容",
       "scope": "核对历史保留、旧端写入、正式历史隔离、灰度关闭和回滚，交兼容任务候选。",
       "depends_on": [],
-      "status": "review",
-      "dev_status": "ready_for_review",
-      "audit_status": "outstanding",
-      "runtime_status": "not_run",
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
       "candidate_sha": "40f2d673d7f39fb445dd0b317dad420e8569aae4",
-      "reviewed_sha": null,
+      "reviewed_sha": "40f2d673d7f39fb445dd0b317dad420e8569aae4",
       "spec_ref": "b2959abf7d47d07dc93c8bf9f2879da830404f5b",
       "code_base_ref": "b2959abf7d47d07dc93c8bf9f2879da830404f5b",
       "target_branch": "docs/four-codex-review-migration-preflight-013",
@@ -1321,7 +1321,114 @@
       "acceptance": [
         "核对历史保留、旧端写入、正式历史隔离、灰度关闭和回滚，交兼容任务候选。"
       ],
-      "next_action": "Codex 1 核对当前候选路径、证据及同 SHA CI。"
+      "next_action": "候选预检已集成，正式旧端策略需收口。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/61#issuecomment-7458582319"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/61",
+        "merge_sha": "4dbc62eaa7236b7fa30bf664d2f5e8a3c16fc73e",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47657736810",
+        "readback": "已远端回读，比对候选变更文件"
+      }
+    },
+    {
+      "id": "4C-LEARN-014",
+      "title": "验证合成错题历史影子迁移",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "scope": "隔离 PostgreSQL 验证同水位两次导入、空库重建、墓碑与故障重跑。",
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "depends_on": [],
+      "candidate_sha": "15839758a7ed161dc0652c84e4169dbe9675ad5f",
+      "reviewed_sha": "15839758a7ed161dc0652c84e4169dbe9675ad5f",
+      "spec_ref": "814b8fe2f998f7fde333b41f7e6a77f1005bd11c",
+      "code_base_ref": "814b8fe2f998f7fde333b41f7e6a77f1005bd11c",
+      "target_branch": "test/four-codex-review-legacy-shadow-014",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-four-codex-review-legacy-shadow-014",
+      "pr": 62,
+      "write_paths": [
+        "docs/four-codex/codex-3/4C-LEARN-014-review-legacy-shadow.sql",
+        "docs/four-codex/codex-3/4C-LEARN-014-review-legacy-shadow-evidence.md"
+      ],
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/61#issuecomment-7458582319",
+      "acceptance": [
+        "隔离 PostgreSQL 验证同水位两次导入、空库重建、墓碑与故障重跑。"
+      ],
+      "next_action": "合成演练已集成，正式迁移继续核对前置，现行来源回归见 015。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/62#issuecomment-7458678785"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/62",
+        "merge_sha": "5357ea310edd17f67323f8e5a122bcea14a0fbe2",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47658397551",
+        "readback": "已远端回读，比对候选变更文件"
+      }
+    },
+    {
+      "id": "4C-LEARN-015",
+      "title": "验证现行错题同步源记录",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "scope": "核对旧同步来源、分账号同 ID、删除墓碑及普通操作重放，提交定向后端回归。",
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "depends_on": [],
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "379198e3b30ab31b85f58f9019aa90af1742b983",
+      "code_base_ref": "379198e3b30ab31b85f58f9019aa90af1742b983",
+      "target_branch": "test/four-codex-review-legacy-source-015",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-review-legacy-source-015",
+      "pr": null,
+      "write_paths": [
+        "server/app/tests/test_review_legacy_source.py"
+      ],
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/62#issuecomment-7458712603",
+      "acceptance": [
+        "核对旧同步来源、分账号同 ID、删除墓碑及普通操作重放，提交定向后端回归。"
+      ],
+      "next_action": "按派工推进并交 Codex 1 独立审查。"
+    },
+    {
+      "id": "4C-COLLAB-AI-003",
+      "title": "房间摄像头拒绝后继续发送文字留言",
+      "owner": "codex-4",
+      "reviewer": "codex-1",
+      "scope": "按 SOC-D06，用合成 joined 房间核对摄像头拒绝之后，实际文字控件仍可发送且消息可见。",
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "depends_on": [],
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "814b8fe2f998f7fde333b41f7e6a77f1005bd11c",
+      "code_base_ref": "814b8fe2f998f7fde333b41f7e6a77f1005bd11c",
+      "target_branch": "test/four-codex-room-text-after-media-denial-003",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-room-text-after-media-denial-003",
+      "pr": null,
+      "write_paths": [
+        "web/tests/room-text-after-media-denial.test.js"
+      ],
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/40#issuecomment-7458616494",
+      "acceptance": [
+        "按 SOC-D06，用合成 joined 房间核对摄像头拒绝之后，实际文字控件仍可发送且消息可见。"
+      ],
+      "next_action": "按派工推进并交 Codex 1 独立审查。"
     }
   ],
   "required_workflows_by_pr": {
