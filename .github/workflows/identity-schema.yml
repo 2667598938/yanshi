@@ -2,10 +2,10 @@ name: Identity schema
 
 on:
   push:
-    branches: [business/a1-identity-schema, main]
-    paths: ['server/identity_schema/**', '.github/workflows/identity-schema.yml', 'docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json']
+    branches: [main]
+    paths: ['server/identity_schema/**', '.github/workflows/identity-schema.yml', 'docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json', 'docs/specification-baseline/review-archives/R1-01A-handoff/manifest.json', 'docs/specification-baseline/review-archives/R1-01A-admission/contracts/approved-parameters.json', 'docs/specification-baseline/review-archives/R1-01A-admission/manifest.json']
   pull_request:
-    paths: ['server/identity_schema/**', '.github/workflows/identity-schema.yml', 'docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json']
+    paths: ['server/identity_schema/**', '.github/workflows/identity-schema.yml', 'docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json', 'docs/specification-baseline/review-archives/R1-01A-handoff/manifest.json', 'docs/specification-baseline/review-archives/R1-01A-admission/contracts/approved-parameters.json', 'docs/specification-baseline/review-archives/R1-01A-admission/manifest.json']
   workflow_dispatch:
 
 permissions:

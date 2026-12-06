@@ -137,6 +137,8 @@ $guard$;''',
     immutable_fields('auth_identities', 'identity_binding_immutable',
                      ('principal_id', 'issuer', 'app_namespace', 'subject_digest', 'normalization_version'),
                      'Identity bindings and normalization version are immutable')
+    guard('auth_identities', 'identity_binding_no_delete', 'DELETE',
+          'Historical identity bindings cannot be removed and reassigned')
     immutable_fields('auth_sessions', 'session_absolute_window_immutable', ('authenticated_at', 'expires_at'),
                      'The absolute session window is immutable')
     guard('auth_sessions', 'session_activity_monotonic', 'UPDATE', 'Session activity cannot move backwards',
@@ -146,6 +148,8 @@ $guard$;''',
     immutable_fields('legal_documents', 'legal_document_content_immutable',
                      ('id', 'document_key', 'version', 'content_ref', 'content_hash'),
                      'Legal document version content is immutable')
+    guard('legal_documents', 'legal_document_no_delete', 'DELETE',
+          'Legal document versions cannot be removed and reused')
     guard('legal_acceptances', 'legal_acceptance_immutable', 'UPDATE OR DELETE',
           'Legal acceptances are immutable')
     immutable_fields('auth_registration_policy_guard', 'registration_policy_id_immutable', ('id',),

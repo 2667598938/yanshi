@@ -104,9 +104,8 @@ def main():
         'contract_sha256': hashlib.sha256(raw).hexdigest(),
         'table_count': len(contract['tables']),
         'field_count': sum(len(t['fields']) for t in contract['tables']),
-        'runtime_status': 'not_run',
-        'scope': 'isolated PostgreSQL physical fields, keys and indexes only',
-        'remaining': 'Business checks, registered JSON shapes, cross-row guards, runtime migration evidence and independent audit remain required before A1 acceptance.',
+        'scope': 'isolated PostgreSQL fields, keys, indexes, row integrity checks and immutability triggers',
+        'runtime_evidence': 'See the Identity schema GitHub Actions run for the tested commit.',
     }
     (destination / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')
 

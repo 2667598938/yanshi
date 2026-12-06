@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from generate import CONTRACT, SCHEMA, render
+from generate import APPROVED_PARAMETERS, CONTRACT, SCHEMA, render
 
 HERE = Path(__file__).resolve().parent
 
@@ -26,6 +26,9 @@ class GeneratedMigrationTests(unittest.TestCase):
         archive_manifest = json.loads((CONTRACT.parent.parent / 'manifest.json').read_text(encoding='utf-8'))
         archived = next(item for item in archive_manifest['files'] if item['path'] == 'contracts/database-field-contract.candidate.json')
         self.assertEqual(manifest['contract_sha256'], archived['sha256'])
+        admission = json.loads((APPROVED_PARAMETERS.parent.parent / 'manifest.json').read_text(encoding='utf-8'))
+        parameters = next(item for item in admission['files'] if item['path'] == 'contracts/approved-parameters.json')
+        self.assertEqual(hashlib.sha256(APPROVED_PARAMETERS.read_text(encoding='utf-8').encode()).hexdigest(), parameters['sha256'])
 
 
 @unittest.skipUnless(os.environ.get('IDENTITY_PG_TEST') == '1', 'requires disposable PostgreSQL')

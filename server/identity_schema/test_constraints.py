@@ -186,3 +186,9 @@ class PostgreSQLConstraintTests(unittest.TestCase):
         self.accepts(f"UPDATE legal_documents SET status='published', published_at='{NOW}'")
         self.rejects("UPDATE legal_acceptances SET method='replacement'", 'legal_acceptance_immutable')
         self.rejects('DELETE FROM legal_acceptances', 'legal_acceptance_immutable')
+        self.rejects('DELETE FROM auth_identities', 'identity_binding_no_delete')
+        self.rejects(f"""
+            INSERT INTO legal_documents(document_key, version, content_ref, content_hash, status)
+            VALUES ('unreferenced', 1, 'test-document', decode('07','hex'), 'draft');
+            DELETE FROM legal_documents WHERE document_key='unreferenced'
+        """, 'legal_document_no_delete')

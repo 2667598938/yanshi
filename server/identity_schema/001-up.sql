@@ -533,6 +533,10 @@ CREATE TRIGGER identity_binding_immutable BEFORE UPDATE ON yanshi_identity.auth_
 FOR EACH ROW WHEN (ROW(OLD.principal_id, OLD.issuer, OLD.app_namespace, OLD.subject_digest, OLD.normalization_version) IS DISTINCT FROM ROW(NEW.principal_id, NEW.issuer, NEW.app_namespace, NEW.subject_digest, NEW.normalization_version))
 EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Identity bindings and normalization version are immutable');
 
+CREATE TRIGGER identity_binding_no_delete BEFORE DELETE ON yanshi_identity.auth_identities
+FOR EACH ROW
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Historical identity bindings cannot be removed and reassigned');
+
 CREATE TRIGGER session_absolute_window_immutable BEFORE UPDATE ON yanshi_identity.auth_sessions
 FOR EACH ROW WHEN (ROW(OLD.authenticated_at, OLD.expires_at) IS DISTINCT FROM ROW(NEW.authenticated_at, NEW.expires_at))
 EXECUTE FUNCTION yanshi_identity.reject_guarded_change('The absolute session window is immutable');
@@ -548,6 +552,10 @@ EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Provider versions are im
 CREATE TRIGGER legal_document_content_immutable BEFORE UPDATE ON yanshi_identity.legal_documents
 FOR EACH ROW WHEN (ROW(OLD.id, OLD.document_key, OLD.version, OLD.content_ref, OLD.content_hash) IS DISTINCT FROM ROW(NEW.id, NEW.document_key, NEW.version, NEW.content_ref, NEW.content_hash))
 EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Legal document version content is immutable');
+
+CREATE TRIGGER legal_document_no_delete BEFORE DELETE ON yanshi_identity.legal_documents
+FOR EACH ROW
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Legal document versions cannot be removed and reused');
 
 CREATE TRIGGER legal_acceptance_immutable BEFORE UPDATE OR DELETE ON yanshi_identity.legal_acceptances
 FOR EACH ROW

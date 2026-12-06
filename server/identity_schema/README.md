@@ -10,7 +10,7 @@ document remains unchanged. Owner implementation/push authorization is recorded 
 indexes and restrictive FKs. FK creation follows table creation to support cycles.
 The schema uses PostgreSQL UUID, timestamptz, bytea and JSONB types and server UUIDs.
 It adds nonnegative revision checks, the three specified partial unique indexes,
-approved row-level security and expiry checks, a registration policy singleton,
+approved row-level integrity and expiry checks, a registration policy singleton,
 and triggers guarding immutable facts and monotonic session activity.
 `foreign-keys.mmd` records every FK edge. These tables are new relative to the legacy
 application: no legacy column or Alembic migration is changed.
@@ -47,3 +47,7 @@ The original physical subtask passed PostgreSQL 17 run `47594680943` at code
 `INDEPENDENT-REVIEW.md` for the independent review of that fixed original revision,
 and `A2-PREPARATION.md` for contract preparation; neither document claims A1
 complete or T01–T21 executed.
+
+The password CHECK validates PHC shape only. The authentication implementation
+must use a KDF library to parse and verify the version, encoding and bounded cost.
+The account deletion-state values remain unfrozen and are not enforced here.
