@@ -16,7 +16,12 @@ class Sessions:
         access=secret();refresh=secret();csrf=secret();deadline=self._deadline(s);expires=min(now+timedelta(seconds=600),deadline)
         c.execute("INSERT INTO access_credentials(principal_id,session_id,token_digest,issued_at,expires_at,auth_epoch,permission_epoch,audience) VALUES(%s,%s,%s,%s,%s,%s,%s,'user')",(p['id'],s['id'],self.secrets.digest('access',access),now,expires,p['auth_epoch'],p['permission_epoch']))
         csrf_digest = self.secrets.digest('csrf', [str(s['id']), refresh, csrf])
-        c.execute('INSERT INTO refresh_credentials(principal_id,session_id,family_id,token_digest,parent_id,issued_at,expires_at) VALUES(%s,%s,%s,%s,%s,%s,%s)',(p['id'],s['id'],family or uuid4(),self.secrets.digest('refresh',refresh),parent,now,deadline,csrf_digest))
+        c.execute("""
+            INSERT INTO refresh_credentials
+                (principal_id,session_id,family_id,token_digest,parent_id,issued_at,expires_at,csrf_digest)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+        """, (p['id'], s['id'], family or uuid4(), self.secrets.digest('refresh', refresh),
+              parent, now, deadline, csrf_digest))
         c.execute('UPDATE auth_sessions SET csrf_digest=%s WHERE id=%s',(csrf_digest,s['id']))
         return {'session_id':str(s['id']),'access_token':access,'expires_at':expires.isoformat()},refresh,csrf
     def login(self,identifier,password):

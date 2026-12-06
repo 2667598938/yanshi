@@ -41,7 +41,7 @@ jobs:
       - name: Verify schema and run the canonical identity tests
         run: |
           python rebuild/r1-01a/tools/migrate.py up
-          python -m pytest -q rebuild/r1-01a/tests --junitxml="$RUNNER_TEMP/r1-identity-results.xml" -o junit_family=legacy
+          python -m pytest --tb=line -q rebuild/r1-01a/tests --junitxml="$RUNNER_TEMP/r1-identity-results.xml" -o junit_family=legacy
           python -c "import os, xml.etree.ElementTree as ET; tree=ET.parse(os.environ['RUNNER_TEMP']+'/r1-identity-results.xml'); print([(case.get('name'), prop.get('value')) for case in tree.iter('testcase') for prop in case.findall('properties/property') if prop.get('name')=='postgres_backend_pids'])"
           python rebuild/r1-01a/tools/migrate.py down
           python rebuild/r1-01a/tools/migrate.py up
