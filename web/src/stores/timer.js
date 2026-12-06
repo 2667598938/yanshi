@@ -96,7 +96,13 @@ export const useTimerStore = defineStore('timer', {
       return this.todaySessions.reduce((a, x) => a + x.actualSec / 60, 0)
     },
     todayCount() {
-      return this.todayDone.length
+      return this.todayDone.filter(({ mode, plannedMin, actualSec }) => {
+        if (mode === 'stopwatch') return false
+        // Older records can lack the planned duration needed to identify an early finish.
+        const finishedEarly = mode === 'timer' && Number.isFinite(plannedMin) && plannedMin > 0
+          && Number.isFinite(actualSec) && actualSec >= 0 && actualSec < plannedMin * 60
+        return !finishedEarly
+      }).length
     },
     totalMin() {
       return this.effectiveSessions.reduce((a, x) => a + x.actualSec / 60, 0)
