@@ -28,3 +28,10 @@
 ## R-HIST 第二轮 Owner 已批准（部分原件归档）
 R-HIST 第二轮：历史49 ZIP中45条已有固定远端SHA-256回读记录（38此前、7本轮）；F4-04原ZIP待远端归档、3条隔离待处置。96独立文件：77同摘要父ZIP成员、2固定远端Git blob匹配、17待处置；并非96条独立远端SHA-256验证。HIST仍open，R-B1/B2/R-02研究阻断。
 [原始报告](review-archives/R-HIST-round2/README.md) · [独立工程审计](review-archives/R-HIST-round2/INDEPENDENT-AUDIT.md) · [7条原始回读证据](review-archives/R-HIST-round2/remote-readback-delta.json) · [豆包交接](review-archives/R-HIST-round2/DOUBAO-CONTINUE.md) · [原候选索引](review-archives/R-HIST-round2/INDEX-UPDATE-CANDIDATE.md) · [原清单摘要](review-archives/R-HIST-round2/SHA256SUMS.txt)。上述6文件原字节Git blob回读一致；disposition.json与原始研究ZIP尚未传输，清单不是完整入库凭证。已批准不等于已完整归档。保留旧报告原文及所有授权闸门。
+
+
+## 2026-12-05 Personal审计补充与历史冲突处置
+
+Personal独立审计入口：新增 [AI Provider Governance v0.1](spec/AI-PROVIDER-GOVERNANCE-SUPPLEMENT.md)。原AI-D02不改；AI-D13为Proposed。审计分支基于main 09e48c99，仅文档、独立测试及审计CI，不覆盖Business核心实现；旧隔离重建进度不继承为验收。
+
+本增量不表示业务功能已完成或批准发布；main与生产保持不变，测试结果另按实际提交和证据登记。

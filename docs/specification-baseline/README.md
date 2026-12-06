@@ -224,3 +224,10 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 - [555项验收规格](contracts/f5-atomic-acceptance-matrix.candidate.json) · [验证记录](contracts/f5-independent-validation.results.json) · [源证据锁](contracts/f5-source-lock.json)
 - [原始README](review-archives/F5/README.md) · [原始manifest](review-archives/F5/manifest.json) · [原件路径与摘要索引](review-archives/F5/path-map.json)。归档README中的相对路径按原始评审包根目录解析。
 - 555项生产验收仍未运行，11类阻断仍保留；24项F4缺口及39项跨阶段启用边界按切片处理。R1-00仅允许隔离底座与合成探针，R1-01需另行批准。
+
+
+## 2026-12-05 Personal审计补充与历史冲突处置
+
+Personal独立审计：本轮按Owner当前指令审查原项目增量升级，历史新建/隔离重建描述不作为本轮实施路径。[AI Provider Governance v0.1](spec/AI-PROVIDER-GOVERNANCE-SUPPLEMENT.md)补充平台首发与可选BYOK；AI-D13及未冻结计费为Proposed，不改变AI-D02。
+
+本增量不表示业务功能已完成或批准发布；main与生产保持不变，测试结果另按实际提交和证据登记。
