@@ -176,6 +176,7 @@ async function fetchModels() {
     if (!model.value && models.value.length) model.value = models.value[0].id
     applyModelCapabilities()
   } catch (e) {
+    if(generation!==catalogGeneration || provider.value!==requestedProvider || baseUrl.value!==requestedBase || apiKey.value!==requestedKey)return
     fetchFailed.value = true
     toast(e.message)
   } finally {
