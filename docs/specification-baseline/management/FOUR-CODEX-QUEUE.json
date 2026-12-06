@@ -43,7 +43,17 @@
     "dependency_policy": "depends_on仅板内ID；external_gates保留旧D/V/R硬依赖。四卡首轮可独立领取准备，后续实施按真实依赖解锁。blocker只冻结受影响依赖链。",
     "delivery": "task_id/spec_ref/code_base_ref/candidate_sha/变更路径/命令环境退出码原始输出/测试ID/证据路径SHA-256/失败未运行/下一动作。",
     "activation_limit": "四个独立聊天不自动通信或因GitHub事件唤醒；此文件不是后台调度器。",
-    "continuous_delivery": "每次恢复先查在途 PR 和最新派工。review 中的卡仍保留写范围，负责人可以领取无硬依赖且路径独立的下一卡。同步正式范围、验收和集成证据后由总控判定全局完成；全局阻断时记录并在后续接续中重查。"
+    "continuous_delivery": "每次恢复先查在途 PR 和最新派工。review 中的卡仍保留写范围，负责人可以领取无硬依赖且路径独立的下一卡。同步正式范围、验收和集成证据后由总控判定全局完成；全局阻断时记录并在后续接续中重查。",
+    "seat_handoffs": {
+      "codex-4": {
+        "executor": "codex-5",
+        "scope": "接续原席位未完成的协作与 AI 工作、整改交接和独立复核，新审查记录署名 Codex 5。",
+        "handoffs": [
+          "https://github.com/2667598938/yanshi/pull/47#issuecomment-7458408441",
+          "https://github.com/2667598938/yanshi/pull/29#issuecomment-7458447968"
+        ]
+      }
+    }
   },
   "tasks": [
     {
@@ -756,8 +766,8 @@
       "depends_on": [
         "4C-COLLAB-AI-001"
       ],
-      "status": "review",
-      "dev_status": "ready_for_review",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "candidate_sha": "b042525dbc0debf10f442cd719d8663b9ca1a3f2",
       "reviewed_sha": "b042525dbc0debf10f442cd719d8663b9ca1a3f2",
@@ -777,10 +787,17 @@
         "切换服务商或配置后，旧目录请求的延迟失败不显示错误、不干扰新请求的结果与加载状态。",
         "当前请求失败仍显示错误，保留手动输入模型。用合成 API 的页面测试验证两种结果。"
       ],
-      "next_action": "Codex 1 跟进当前 SHA 的完整 CI 与合并。Codex 4 并行完成现有审计来源核对。",
+      "next_action": "已集成，Codex 5 接任原席位未完成工作。",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "review": "https://github.com/2667598938/yanshi/pull/45#issuecomment-7457741894"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/45",
+        "merge_sha": "278058a7d7a89a3600ed7d8d1240f789cae83231",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47651821101",
+        "readback": "已远端回读，比对候选变更文件"
       }
     },
     {
@@ -874,7 +891,7 @@
       "runtime_status": "passed",
       "candidate_sha": "5c629fc08166494c45a74fad9e955514321888dd",
       "reviewed_sha": "5c629fc08166494c45a74fad9e955514321888dd",
-      "spec_ref": "60c2f4e7fbf803042016f4cf3e74f5c2e5432c69",
+      "spec_ref": "278058a7d7a89a3600ed7d8d1240f789cae83231",
       "code_base_ref": "278058a7d7a89a3600ed7d8d1240f789cae83231",
       "target_branch": "test/four-codex-mistake-review-due-007",
       "base_branch": "main",
@@ -883,7 +900,7 @@
         "web/tests/mistake-review-due-transition.test.js"
       ],
       "pr": 49,
-      "approval_basis": "https://github.com/2667598938/yanshi/pull/51",
+      "approval_basis": "固定基线的 REV-D05/D06 与原派工 https://github.com/2667598938/yanshi/pull/48#issuecomment-7457903947。",
       "acceptance": [
         "到期前是自由练习，到期后确认一次并保存正式历史。"
       ],
@@ -985,10 +1002,10 @@
       "title": "核对跨设备复习结算",
       "scope": "核对 REV-D05/D06、DB-C09/TX05 与现行代码，交最小实施卡。",
       "depends_on": [],
-      "status": "review",
-      "dev_status": "ready_for_review",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
-      "runtime_status": "in_progress",
+      "runtime_status": "passed",
       "candidate_sha": "f05c35a868780e331f14c2490523351509aaca65",
       "reviewed_sha": "f05c35a868780e331f14c2490523351509aaca65",
       "spec_ref": "de0c6356001e497bbaf2aa35c040dfb604026082",
@@ -1004,10 +1021,17 @@
       "acceptance": [
         "核对 REV-D05/D06、DB-C09/TX05 与现行代码，交最小实施卡。"
       ],
-      "next_action": "等待同 SHA CI，可并行起草工程合同。",
+      "next_action": "核对文档已集成，工程合同候选见 011。",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "review": "https://github.com/2667598938/yanshi/pull/56#issuecomment-7458240641"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/56",
+        "merge_sha": "be7268152f21d4006df285badc85cd16bf5d59f5",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47655242091",
+        "readback": "已远端回读，比对候选变更文件"
       }
     },
     {
@@ -1017,12 +1041,12 @@
       "title": "起草复习结算工程合同",
       "scope": "交路径、冲突回执、候选处理、身份和迁移依赖，以及双设备验收候选。",
       "depends_on": [],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "b3e7fe966dee4290f3760b408f3a4e56c6067fb2",
+      "reviewed_sha": "b3e7fe966dee4290f3760b408f3a4e56c6067fb2",
       "spec_ref": "f05c35a868780e331f14c2490523351509aaca65",
       "code_base_ref": "f05c35a868780e331f14c2490523351509aaca65",
       "target_branch": "docs/four-codex-learning-settlement-contract-011",
@@ -1031,12 +1055,23 @@
       "write_paths": [
         "docs/four-codex/codex-3/4C-LEARN-011-review-settlement-contract.md"
       ],
-      "pr": null,
+      "pr": 59,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/56#issuecomment-7458255859",
       "acceptance": [
         "交路径、冲突回执、候选处理、身份和迁移依赖，以及双设备验收候选。"
       ],
-      "next_action": "Codex 3 推进并交 Codex 1 审查。"
+      "next_action": "工程合同候选文档已集成，正式端点还需产品和技术前置。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/59#issuecomment-7458351138"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/59",
+        "merge_sha": "b2959abf7d47d07dc93c8bf9f2879da830404f5b",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47656039608",
+        "readback": "已远端回读，比对候选变更文件"
+      }
     },
     {
       "id": "4C-ID-001-CAPACITY",
@@ -1219,6 +1254,74 @@
         "固定容量审查证据，核对 T41 合成 Owner 夹具和 A5 正式合同。"
       ],
       "next_action": "Codex 2 提交证据与可派卡。"
+    },
+    {
+      "id": "4C-LEARN-012",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "复验 PostgreSQL 唯一结算及回滚",
+      "scope": "按 DB-C09/TX05 验证真实 PostgreSQL 两连接竞争、唯一约束与合成事务回滚。",
+      "depends_on": [],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "50fc24af4a00d234c8e1fcd3caef8a72c105250f",
+      "reviewed_sha": "50fc24af4a00d234c8e1fcd3caef8a72c105250f",
+      "spec_ref": "be7268152f21d4006df285badc85cd16bf5d59f5",
+      "code_base_ref": "be7268152f21d4006df285badc85cd16bf5d59f5",
+      "target_branch": "test/four-codex-review-postgres-invariants-012",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-four-codex-review-postgres-invariants-012",
+      "write_paths": [
+        "docs/four-codex/codex-3/4C-LEARN-012-postgres-invariant-evidence.md",
+        "docs/four-codex/codex-3/4C-LEARN-012-postgres-invariant-probe.sql"
+      ],
+      "pr": 60,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/59#issuecomment-7458351138",
+      "acceptance": [
+        "按 DB-C09/TX05 验证真实 PostgreSQL 两连接竞争、唯一约束与合成事务回滚。"
+      ],
+      "next_action": "SQL 夹具已集成，正式服务和迁移断言另验。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/60#issuecomment-7458492080"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/60",
+        "merge_sha": "814b8fe2f998f7fde333b41f7e6a77f1005bd11c",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47656867932",
+        "readback": "已远端回读，比对候选变更文件"
+      }
+    },
+    {
+      "id": "4C-LEARN-013",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "核对错题历史迁移与旧客户端兼容",
+      "scope": "核对历史保留、旧端写入、正式历史隔离、灰度关闭和回滚，交兼容任务候选。",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "ready_for_review",
+      "audit_status": "outstanding",
+      "runtime_status": "not_run",
+      "candidate_sha": "40f2d673d7f39fb445dd0b317dad420e8569aae4",
+      "reviewed_sha": null,
+      "spec_ref": "b2959abf7d47d07dc93c8bf9f2879da830404f5b",
+      "code_base_ref": "b2959abf7d47d07dc93c8bf9f2879da830404f5b",
+      "target_branch": "docs/four-codex-review-migration-preflight-013",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-four-codex-review-migration-preflight-013",
+      "write_paths": [
+        "docs/four-codex/codex-3/4C-LEARN-013-review-migration-preflight.md"
+      ],
+      "pr": 61,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/60#issuecomment-7458497363",
+      "acceptance": [
+        "核对历史保留、旧端写入、正式历史隔离、灰度关闭和回滚，交兼容任务候选。"
+      ],
+      "next_action": "Codex 1 核对当前候选路径、证据及同 SHA CI。"
     }
   ],
   "required_workflows_by_pr": {
