@@ -463,7 +463,7 @@ it('AI 聊天快捷前往专注：只预填科目/方式/时长，不开始计�
 })
 
 it('AI 聊天快捷录入错题：取消丢弃草稿，确认才带预填跳到错题页', async () => {
-  useSubjectsStore().list = [{ id: 'math', name: '数学', archived: 0, order: 0 }]
+  await db.subjects.put({ id: 'math', name: '数学', archived: 0, order: 0 })
   await render()
   await wrapper.findAll('.quick-prefill button').find((b) => b.text().includes('录入错题')).trigger('click')
   await wrapper.findAll('.quick-panel button').find((b) => b.text() === '取消').trigger('click')
@@ -473,7 +473,12 @@ it('AI 聊天快捷录入错题：取消丢弃草稿，确认才带预填跳到�
   await wrapper.get('.quick-panel textarea').setValue('预填题干')
   await wrapper.findAll('.quick-panel button').find((b) => b.text() === '去错题页确认').trigger('click')
   await flushPromises()
-  expect(mocks.push).toHaveBeenCalledWith({ path: '/mistake/edit', query: expect.objectContaining({ subjectId: 'math', content: '预填题干' }) })
+  expect(mocks.push).toHaveBeenCalledWith({ path: '/mistake/edit', query: expect.objectContaining({ subjectId: '', content: '预填题干' }) })
+
+  await vi.waitFor(() => expect(wrapper.find('.quick-panel option[value="math"]').exists()).toBe(true))
+  await wrapper.get('.quick-panel select').setValue('math')
+  await wrapper.findAll('.quick-panel button').find((b) => b.text() === '去错题页确认').trigger('click')
+  expect(mocks.push).toHaveBeenLastCalledWith({ path: '/mistake/edit', query: expect.objectContaining({ subjectId: 'math', content: '预填题干' }) })
 })
 
 it('AI 建议的专注方案只出卡片确认：前往只预填，暂不不产生任何记录', async () => {

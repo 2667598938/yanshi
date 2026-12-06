@@ -10,6 +10,7 @@ import { useSubjectsStore } from '../src/stores/subjects'
 import { useMistakesStore } from '../src/stores/mistakes'
 import { useAuthStore } from '../src/stores/auth'
 import { aiApi, attachmentApi } from '../src/api'
+import { enqueueRecord } from '../src/sync/engine'
 import { readFileSync } from 'node:fs'
 import { todayKey, mdWeekLabel } from '../src/utils/date'
 
@@ -151,6 +152,55 @@ it('AI 录入错题预填：查询参数只填表单，不保存', async () => {
   expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('解析')
   const { useMistakesStore } = await import('../src/stores/mistakes')
   expect(useMistakesStore().list).toHaveLength(0)
+})
+
+it.each([
+  ['缺失', {}],
+  ['未知', { subjectId: 'unknown' }],
+  ['归档', { subjectId: 'archived' }],
+])('预填科目%s时保留草稿，明确选科后才写入', async (_label, query) => {
+  useSubjectsStore().list.push({ id: 'archived', name: '已归档科目', archived: 1, order: 1 })
+  mocks.query = { ...query, content: '预填题干', chapter: '第三章', idea: '我的思路', analysis: '解析' }
+  render()
+  await flushPromises()
+  await saveButton().trigger('click')
+  await flushPromises()
+
+  const math = wrapper.findAll('.pill-row .pill').find((button) => button.text() === '数学')
+  expect(math.classes()).not.toContain('active')
+  expect(mocks.toast).toHaveBeenCalledWith('请先选择所属科目')
+  expect(contentInput().element.value).toBe('预填题干')
+  expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('解析')
+  expect(await db.mistakes.count()).toBe(0)
+  expect(enqueueRecord).not.toHaveBeenCalled()
+  expect(mocks.push).not.toHaveBeenCalled()
+
+  await math.trigger('click')
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  const [saved] = await db.mistakes.toArray()
+  expect(saved).toMatchObject({ subjectId: 'math', content: '预填题干', chapter: '第三章', idea: '我的思路', analysis: '解析' })
+  expect(enqueueRecord).toHaveBeenCalledTimes(1)
+})
+
+it('无活动科目时，预填草稿必须明确选择其他／未分类', async () => {
+  useSubjectsStore().list = []
+  mocks.query = { content: '尚未分类的题干', subjectId: 'other' }
+  render()
+  await flushPromises()
+  await saveButton().trigger('click')
+  await flushPromises()
+  expect(await db.mistakes.count()).toBe(0)
+  expect(enqueueRecord).not.toHaveBeenCalled()
+
+  const other = wrapper.findAll('.pill-row .pill').find((button) => button.text() === '其他／未分类')
+  expect(other.classes()).not.toContain('active')
+  await other.trigger('click')
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  const [saved] = await db.mistakes.toArray()
+  expect(saved).toMatchObject({ subjectId: 'other', content: '尚未分类的题干' })
+  expect(enqueueRecord).toHaveBeenCalledTimes(1)
 })
 
 it('所属科目是色点胶囊：无裸 select，点胶囊切科目并随保存写入', async () => {
