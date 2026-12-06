@@ -46,7 +46,7 @@
   ],
   "current_checkpoint": {
     "date": "2026-12-06",
-    "main_sha": "43c2e7f06077bbb33ccddd44a447470d4a834b90",
+    "main_sha": "e0834f89bb0a3071b69cb0b29c829624c7abc163",
     "authorization": "AUTH-OWNER-FULL-20261206",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
@@ -55,33 +55,10 @@
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,
-        "head_sha": "17ce24281da676020c69154c92f432f4f5c6ac8f",
+        "head_sha": "ea4ea1edc1e5c5b10ff0b373f3e7677f86981ba9",
         "state": "draft_acceptance_open",
-        "evidence": "https://github.com/2667598938/yanshi/pull/67#issuecomment-7460418527",
-        "next_action": "按当前 head 核对正式验收；历史 68 项归档属于上一个集成 SHA。"
-      },
-      {
-        "task_id": "4C-ID-006",
-        "role": "codex-2",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/67#issuecomment-7460304152",
-        "next_action": "真实 Chromium 复验当前会话退出。"
-      },
-      {
-        "task_id": "4C-LEARN-017",
-        "role": "codex-3",
-        "state": "integrated",
-        "evidence": "https://github.com/2667598938/yanshi/pull/68#issuecomment-7460425493",
-        "next_action": "提交下一项已批准的候选；正式迁移另验。",
-        "pr": 68,
-        "head_sha": "c5a392ca5aed03125d692fffb2af7af632246274"
-      },
-      {
-        "task_id": "4C-COLLAB-AI-004",
-        "role": "codex-5",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/65#issuecomment-7460206625",
-        "next_action": "修正成员卡未知状态的前端回退。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7460974836",
+        "next_action": "按正式合同继续 T41/T45/T48 与 A5 分项验收。"
       },
       {
         "task_id": "4C-COLLAB-AI-001",
@@ -91,6 +68,58 @@
         "state": "awaiting_business_candidate",
         "evidence": "https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940",
         "next_action": "原 Business 提供整改候选与对应证据，Codex 1 复核。"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-004",
+        "role": "codex-5",
+        "pr": 76,
+        "head_sha": "99ab7bb5b6f881354a796e15a30476af494ec9c3",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/76#issuecomment-7460965839",
+        "next_action": "Codex 5 接续服务端投影 4C-COLLAB-AI-005。"
+      },
+      {
+        "task_id": "4C-ID-010",
+        "role": "codex-2",
+        "pr": 77,
+        "head_sha": "6954f344f109f1be957a133b37edd8f47d16d025",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/77#issuecomment-7460916903",
+        "next_action": "已接续 4C-ID-011。"
+      },
+      {
+        "task_id": "4C-LEARN-019",
+        "role": "codex-3",
+        "pr": 73,
+        "head_sha": "3f2f9851f003f05260076f5527b1e340f7a103d1",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/73#issuecomment-7460854677",
+        "next_action": "已接续 4C-LEARN-020。"
+      },
+      {
+        "task_id": "4C-ID-011",
+        "role": "codex-2",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/77#issuecomment-7460970207",
+        "next_action": "隔离 HTTPS 身份十操作诊断"
+      },
+      {
+        "task_id": "4C-LEARN-020",
+        "role": "codex-3",
+        "state": "review",
+        "evidence": "https://github.com/2667598938/yanshi/pull/79",
+        "next_action": "Codex 1 独立复跑并核对同 SHA CI。",
+        "pr": 79,
+        "head_sha": "8e36b67ad4c7690038c15258ff3fcd00cf042063"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-005",
+        "role": "codex-5",
+        "state": "review",
+        "evidence": "https://github.com/2667598938/yanshi/pull/78",
+        "next_action": "Codex 1 独立复跑并核对同 SHA CI。",
+        "pr": 78,
+        "head_sha": "b9b12aa5aa5a30f16d35fa267fcf5b177f9fe72e"
       }
     ]
   }

@@ -1548,12 +1548,12 @@
       "title": "区分房间未知状态与明确离线",
       "scope": "用真实队员卡核对未知、明确离线、隐私中及共享状态；仅修正允许的前端回退。",
       "depends_on": [],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "99ab7bb5b6f881354a796e15a30476af494ec9c3",
+      "reviewed_sha": "99ab7bb5b6f881354a796e15a30476af494ec9c3",
       "spec_ref": "dfaf7fb01615c4e28e3d56c1c7458bca870b2c00",
       "code_base_ref": "dfaf7fb01615c4e28e3d56c1c7458bca870b2c00",
       "target_branch": "fix/four-codex-room-presence-unknown-004",
@@ -1563,12 +1563,23 @@
         "web/src/views/RoomView.vue",
         "web/tests/room-presence-unknown.test.js"
       ],
-      "pr": null,
+      "pr": 76,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/65#issuecomment-7460206625",
       "acceptance": [
         "用真实队员卡核对未知、明确离线、隐私中及共享状态；仅修正允许的前端回退。"
       ],
-      "next_action": "完成任务卡验收后交 Codex 1 独立审查。"
+      "next_action": "Codex 5 接续服务端投影 4C-COLLAB-AI-005。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/76#issuecomment-7460894403"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/76",
+        "merge_sha": "e0834f89bb0a3071b69cb0b29c829624c7abc163",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47673866813",
+        "readback": "https://github.com/2667598938/yanshi/pull/76#issuecomment-7460965839"
+      }
     },
     {
       "id": "4C-ID-006",
@@ -1577,12 +1588,12 @@
       "title": "真实 Chromium 当前会话退出",
       "scope": "真合成 Chromium 验证当前会话退出、同名 Cookie 清除及另一会话可用。",
       "depends_on": [],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "159f2129501b9359352c5d39db07868ccc290256",
+      "reviewed_sha": "159f2129501b9359352c5d39db07868ccc290256",
       "spec_ref": "1c92b12f775a1ffaab91ee05d1548e6f2cae0566",
       "code_base_ref": "1c92b12f775a1ffaab91ee05d1548e6f2cae0566",
       "target_branch": "test/four-codex-identity-current-session-browser-006",
@@ -1591,12 +1602,361 @@
       "write_paths": [
         "rebuild/r1-01a/tests/browser_session_check.py"
       ],
-      "pr": null,
+      "pr": 70,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/67#issuecomment-7460304152",
       "acceptance": [
         "真合成 Chromium 验证当前会话退出、同名 Cookie 清除及另一会话可用。"
       ],
-      "next_action": "完成任务卡验收后交 Codex 1 独立审查。"
+      "next_action": "已接续 4C-ID-007。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/70#issuecomment-7460593458"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/70",
+        "merge_sha": "4f1b51b065f3fd913b092c01959ee34fe3da5b8d",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47671685104",
+        "readback": "https://github.com/2667598938/yanshi/pull/70#issuecomment-7460600221"
+      }
+    },
+    {
+      "id": "4C-LEARN-018",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "验证暂停专注重载后继续",
+      "scope": "验证暂停的专注会话刷新后恢复并继续计时。",
+      "depends_on": [
+        "4C-LEARN-017"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "31d80685cd8f0477c794bd0bcf62ea8ab19c2f64",
+      "reviewed_sha": "31d80685cd8f0477c794bd0bcf62ea8ab19c2f64",
+      "spec_ref": "43c2e7f06077bbb33ccddd44a447470d4a834b90",
+      "code_base_ref": "43c2e7f06077bbb33ccddd44a447470d4a834b90",
+      "target_branch": "test/four-codex-focus-paused-reload-018",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-focus-paused-reload-018",
+      "write_paths": [
+        "web/tests/focus-paused-reload.test.js"
+      ],
+      "pr": 71,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/68#issuecomment-7460486967",
+      "acceptance": [
+        "验证暂停的专注会话刷新后恢复并继续计时。"
+      ],
+      "next_action": "已接续 4C-LEARN-019。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/71#issuecomment-7460579343"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/71",
+        "merge_sha": "b0f4fdb2605292fa259756a980d02362a8c379f6",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47671804244",
+        "readback": "https://github.com/2667598938/yanshi/pull/71#issuecomment-7460685210"
+      }
+    },
+    {
+      "id": "4C-ID-007",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "验证真实 Chromium 已发布协议读取",
+      "scope": "用真实 Chromium 核对已发布协议读取。",
+      "depends_on": [
+        "4C-ID-006"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "87fe703b90d258e1a9cd3a0e85a0930bd903008a",
+      "reviewed_sha": "87fe703b90d258e1a9cd3a0e85a0930bd903008a",
+      "spec_ref": "4f1b51b065f3fd913b092c01959ee34fe3da5b8d",
+      "code_base_ref": "4f1b51b065f3fd913b092c01959ee34fe3da5b8d",
+      "target_branch": "test/four-codex-identity-legal-browser-007",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-legal-browser-007",
+      "write_paths": [
+        "rebuild/r1-01a/tests/browser_session_check.py"
+      ],
+      "pr": 72,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/70#issuecomment-7460600221",
+      "acceptance": [
+        "用真实 Chromium 核对已发布协议读取。"
+      ],
+      "next_action": "已接续 4C-ID-008。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/72#issuecomment-7460655992"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/72",
+        "merge_sha": "411e11a11bd0e2dd6979baf873095da8bdf124ab",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47672353011",
+        "readback": "https://github.com/2667598938/yanshi/pull/72#issuecomment-7460685123"
+      }
+    },
+    {
+      "id": "4C-LEARN-019",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "验证任务页跨午夜更新",
+      "scope": "验证本地跨午夜和跨周后任务页日期与筛选刷新。",
+      "depends_on": [
+        "4C-LEARN-018"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "3f2f9851f003f05260076f5527b1e340f7a103d1",
+      "reviewed_sha": "3f2f9851f003f05260076f5527b1e340f7a103d1",
+      "spec_ref": "b0f4fdb2605292fa259756a980d02362a8c379f6",
+      "code_base_ref": "b0f4fdb2605292fa259756a980d02362a8c379f6",
+      "target_branch": "test/four-codex-task-midnight-rollover-019",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-task-midnight-rollover-019",
+      "write_paths": [
+        "web/tests/task-midnight-rollover.test.js"
+      ],
+      "pr": 73,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/71#issuecomment-7460685210",
+      "acceptance": [
+        "验证本地跨午夜和跨周后任务页日期与筛选刷新。"
+      ],
+      "next_action": "已接续 4C-LEARN-020。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/73#issuecomment-7460748281"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/73",
+        "merge_sha": "d82144a6c76e061aa28f60b793a9ae1529cbf895",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47673082177",
+        "readback": "https://github.com/2667598938/yanshi/pull/73#issuecomment-7460854677"
+      }
+    },
+    {
+      "id": "4C-ID-008",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "验证真实 Chromium 协议翻页",
+      "scope": "验证公开协议列表翻页和历史版本读取。",
+      "depends_on": [
+        "4C-ID-007"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "33dce4aa46860f32346abac8ad1fd18550fb7b46",
+      "reviewed_sha": "33dce4aa46860f32346abac8ad1fd18550fb7b46",
+      "spec_ref": "411e11a11bd0e2dd6979baf873095da8bdf124ab",
+      "code_base_ref": "411e11a11bd0e2dd6979baf873095da8bdf124ab",
+      "target_branch": "test/four-codex-identity-legal-pagination-browser-008",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-legal-pagination-browser-008",
+      "write_paths": [
+        "rebuild/r1-01a/tests/browser_session_check.py"
+      ],
+      "pr": 74,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/72#issuecomment-7460731553",
+      "acceptance": [
+        "验证公开协议列表翻页和历史版本读取。"
+      ],
+      "next_action": "已接续 4C-ID-009。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/74#issuecomment-7460775489"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/74",
+        "merge_sha": "f45edefce6b8d394f77a72f3d2ce127099a09060",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47673264962",
+        "readback": "https://github.com/2667598938/yanshi/pull/74#issuecomment-7460792027"
+      }
+    },
+    {
+      "id": "4C-ID-009",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "验证真实 Chromium 注册闭环",
+      "scope": "验证合成邮件注册、绑定协议接受和确认回执。",
+      "depends_on": [
+        "4C-ID-008"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "5431a01be2832be930cd8f49083bee83b71a29fa",
+      "reviewed_sha": "5431a01be2832be930cd8f49083bee83b71a29fa",
+      "spec_ref": "33dce4aa46860f32346abac8ad1fd18550fb7b46",
+      "code_base_ref": "33dce4aa46860f32346abac8ad1fd18550fb7b46",
+      "target_branch": "test/four-codex-identity-registration-browser-009",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-registration-browser-009",
+      "write_paths": [
+        "rebuild/r1-01a/tests/browser_session_check.py"
+      ],
+      "pr": 75,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/74#issuecomment-7460783508",
+      "acceptance": [
+        "验证合成邮件注册、绑定协议接受和确认回执。"
+      ],
+      "next_action": "已接续 4C-ID-010。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/75#issuecomment-7460844549"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/75",
+        "merge_sha": "cc0d5b770c4e0a10c58ff2391270dcc47e530dc6",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47673602893",
+        "readback": "https://github.com/2667598938/yanshi/pull/75#issuecomment-7460854496"
+      }
+    },
+    {
+      "id": "4C-ID-010",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "验证注册确认响应丢失后重试",
+      "scope": "验证真实 Chromium 注册已提交后丢响应，同意图、同键、同载荷重试取得同一回执且持久记录唯一。",
+      "depends_on": [
+        "4C-ID-009"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "6954f344f109f1be957a133b37edd8f47d16d025",
+      "reviewed_sha": "6954f344f109f1be957a133b37edd8f47d16d025",
+      "spec_ref": "5431a01be2832be930cd8f49083bee83b71a29fa",
+      "code_base_ref": "5431a01be2832be930cd8f49083bee83b71a29fa",
+      "target_branch": "test/four-codex-identity-registration-receipt-browser-010",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-registration-receipt-browser-010",
+      "write_paths": [
+        "rebuild/r1-01a/tests/browser_session_check.py"
+      ],
+      "pr": 77,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/75#issuecomment-7460844549",
+      "acceptance": [
+        "验证真实 Chromium 注册已提交后丢响应，同意图、同键、同载荷重试取得同一回执且持久记录唯一。"
+      ],
+      "next_action": "已接续 4C-ID-011。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/77#issuecomment-7460894493"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/77",
+        "merge_sha": "ea4ea1edc1e5c5b10ff0b373f3e7677f86981ba9",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47674065041",
+        "readback": "https://github.com/2667598938/yanshi/pull/77#issuecomment-7460916903"
+      }
+    },
+    {
+      "id": "4C-ID-011",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "隔离 HTTPS 身份十操作诊断",
+      "scope": "按 R1-01A-T48 复用十操作矩阵，经隔离 HTTPS 与专用 PostgreSQL 验证成功、失败及安全响应头。扫描实际服务诊断、回执、事件和投递诊断中的合成秘密，仅归档脱敏汇总。",
+      "depends_on": [
+        "4C-ID-010"
+      ],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "ea4ea1edc1e5c5b10ff0b373f3e7677f86981ba9",
+      "code_base_ref": "ea4ea1edc1e5c5b10ff0b373f3e7677f86981ba9",
+      "target_branch": "test/four-codex-identity-tls-evidence-011",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-tls-evidence-011",
+      "write_paths": [
+        "rebuild/r1-01a/tests/test_identity_evidence.py"
+      ],
+      "pr": null,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/77#issuecomment-7460970207",
+      "acceptance": [
+        "按 R1-01A-T48 复用十操作矩阵，经隔离 HTTPS 与专用 PostgreSQL 验证成功、失败及安全响应头。扫描实际服务诊断、回执、事件和投递诊断中的合成秘密，仅归档脱敏汇总。"
+      ],
+      "next_action": "实施后按候选 SHA 提交验收证据并交 Codex 1 独立复验。"
+    },
+    {
+      "id": "4C-LEARN-020",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "专注本地保存失败后可重试",
+      "scope": "按 FOCUS-D02/D04 和 FOCUS-T18 验证 IndexedDB 配额失败后的会话、备注与确认窗口保留。重试只写一条有效记录和对应待发，覆盖正常结束与放弃后保存。",
+      "depends_on": [
+        "4C-LEARN-019"
+      ],
+      "status": "review",
+      "dev_status": "submitted",
+      "audit_status": "not_run",
+      "runtime_status": "not_run",
+      "candidate_sha": "8e36b67ad4c7690038c15258ff3fcd00cf042063",
+      "reviewed_sha": null,
+      "spec_ref": "d82144a6c76e061aa28f60b793a9ae1529cbf895",
+      "code_base_ref": "d82144a6c76e061aa28f60b793a9ae1529cbf895",
+      "target_branch": "fix/four-codex-focus-save-retry-020",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-focus-save-retry-020",
+      "write_paths": [
+        "web/src/views/FocusView.vue",
+        "web/tests/focus-save-retry.test.js"
+      ],
+      "pr": 79,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/73#issuecomment-7460909591",
+      "acceptance": [
+        "按 FOCUS-D02/D04 和 FOCUS-T18 验证 IndexedDB 配额失败后的会话、备注与确认窗口保留。重试只写一条有效记录和对应待发，覆盖正常结束与放弃后保存。"
+      ],
+      "next_action": "Codex 1 独立复跑，核对当前 SHA 的审查及 CI。"
+    },
+    {
+      "id": "4C-COLLAB-AI-005",
+      "owner": "codex-4",
+      "reviewer": "codex-1",
+      "title": "区分房间服务端未知、过期及离线状态",
+      "scope": "按 SOC-D13 在已授权房间区分无状态行、状态过期、明确离线并保留隐私及未共享投影。维持心跳阈值、在线计数、权限、写入和事件合同。",
+      "depends_on": [
+        "4C-COLLAB-AI-004"
+      ],
+      "status": "review",
+      "dev_status": "submitted",
+      "audit_status": "not_run",
+      "runtime_status": "not_run",
+      "candidate_sha": "b9b12aa5aa5a30f16d35fa267fcf5b177f9fe72e",
+      "reviewed_sha": null,
+      "spec_ref": "99ab7bb5b6f881354a796e15a30476af494ec9c3",
+      "code_base_ref": "99ab7bb5b6f881354a796e15a30476af494ec9c3",
+      "target_branch": "fix/four-codex-room-presence-projection-005",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-room-presence-projection-005",
+      "write_paths": [
+        "server/app/services/room.py",
+        "server/app/tests/test_room.py"
+      ],
+      "pr": 78,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/76#issuecomment-7460894403",
+      "acceptance": [
+        "按 SOC-D13 在已授权房间区分无状态行、状态过期、明确离线并保留隐私及未共享投影。维持心跳阈值、在线计数、权限、写入和事件合同。"
+      ],
+      "next_action": "Codex 1 独立复跑，核对当前 SHA 的审查及 CI。"
     }
   ],
   "required_workflows_by_pr": {
@@ -1621,10 +1981,10 @@
       },
       {
         "source_pr": 32,
-        "head_sha": "17ce24281da676020c69154c92f432f4f5c6ac8f",
+        "head_sha": "ea4ea1edc1e5c5b10ff0b373f3e7677f86981ba9",
         "affected": "V-A1–V-A5 及身份正式集成",
         "owner": "codex-2",
-        "next_action": "容量长期归档已集成。总控复核新 SHA，Codex 2 接续 4C-ID-006，T41/T45/T48、正式 A5 分项验收。"
+        "next_action": "同 SHA 专项归档 68 项通过。完成 T41/T45/T48 及 A5 正式验收，Codex 2 接续 4C-ID-011。"
       },
       {
         "source": "HIST",
@@ -1639,6 +1999,11 @@
       "merge_sha": "ace19fd2f76eaa1d9cc7e7bc2291cd37160d86c0",
       "review": "https://github.com/2667598938/yanshi/pull/33#issuecomment-7457421932",
       "source": "main"
+    },
+    "latest_integration": {
+      "main_sha": "e0834f89bb0a3071b69cb0b29c829624c7abc163",
+      "identity_sha": "ea4ea1edc1e5c5b10ff0b373f3e7677f86981ba9",
+      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7460974836"
     }
   }
 }
