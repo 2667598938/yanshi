@@ -266,7 +266,7 @@
         "Web Locks缺失及真实多标签有运行结果；不能以注入模拟锁证明浏览器支持，不能运行标blocked/not_run。",
         "提交完整候选SHA及证据SHA-256给codex-1独立复验；不自行关闭V-A1..V-A5或宣称48/48。"
       ],
-      "next_action": "确认可独立回交 #32 的验收增量。T32/T35 待资源和压测条件，T41 待准入后的 Owner 夹具，T45 待受保护对象合同，T48 待集成日志、网络和账本证据。A5 浏览器范围和页面接线另验。",
+      "next_action": "#35 已回交 #32。按集成 SHA 核对常规 CI 和独立证据，继续解决 T32/T35、T41、T45、T48 的资源、夹具、合同、集成证据及 A5 浏览器范围。整卡保持进行中。",
       "audit_findings": [
         {
           "id": "R012-01",
@@ -300,6 +300,21 @@
         "artifact": "https://github.com/2667598938/yanshi/actions/runs/47645414425/artifacts/15985339808",
         "artifact_sha256": "c3f1cd107d4c08baeb02f74470e4c3b883497e748ea14d7fc4374f74513e9c7f",
         "review": "https://github.com/2667598938/yanshi/pull/35#issuecomment-7457420889"
+      },
+      "integration_checkpoint": {
+        "source_pr": 35,
+        "source_sha": "5c3f80e09a94e061170bc3059f547750b3a37ae2",
+        "target_pr": 32,
+        "target_branch": "business/r1-identity-integration",
+        "integrated_sha": "c8f61d4375ee2597575a373f3469276e499f9c00",
+        "reviewer": "codex-1",
+        "scope": "已审增量回交隔离候选；目标树与已审源提交的 Git tree 一致。",
+        "ci": "https://github.com/2667598938/yanshi/actions/runs/47651233940",
+        "identity_ci": "https://github.com/2667598938/yanshi/actions/runs/47651233933",
+        "identity_result": "68 passed, 1 warning；取自新 head 专项日志。",
+        "artifact": "https://github.com/2667598938/yanshi/actions/runs/47651233933/artifacts/15988163385",
+        "api_zip_sha256": "fb898505ae22e340796cabdd50a7756cccbf210f90714abc28920c2cf8f90be4",
+        "archive_readback": "当前执行环境无法从存储服务下载新 ZIP；已核对 API 清单和 CI 日志。"
       }
     },
     {
@@ -688,8 +703,8 @@
       "depends_on": [
         "4C-LEARN-003"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
+      "status": "working",
+      "dev_status": "in_progress",
       "audit_status": "not_requested",
       "candidate_sha": null,
       "reviewed_sha": null,
@@ -712,7 +727,39 @@
         "关联专注会话仍能读取，ID、既有引用和有效时长事实保持一致，重开库后仍可读取。",
         "实际运行新增文件、focus-results 和 learning-cycle 回归，提交命令、退出码、候选 SHA 和证据。"
       ],
-      "next_action": "Codex 3 在已合入的队列发布后领取，完成单文件回归并交 Codex 1 审查。"
+      "next_action": "从已集成 #42 的卡片执行真实任务页删除及重开库回归，交独立审查。"
+    },
+    {
+      "id": "4C-COLLAB-AI-002",
+      "owner": "codex-4",
+      "reviewer": "codex-1",
+      "title": "忽略切换设置前的模型目录失败提示",
+      "scope": "修正当前设置页面的异步状态，维持现有服务商、目录及手填模型规则。",
+      "depends_on": [
+        "4C-COLLAB-AI-001"
+      ],
+      "status": "working",
+      "dev_status": "in_progress",
+      "audit_status": "not_requested",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "runtime_status": "not_run",
+      "spec_ref": "a16b97ca308a38e0f4e9da6e90ff1723262ccaca",
+      "code_base_ref": "a16b97ca308a38e0f4e9da6e90ff1723262ccaca",
+      "target_branch": "fix/four-codex-catalog-stale-error",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-ai-catalog-stale",
+      "write_paths": [
+        "web/src/views/AiSettingsView.vue",
+        "web/tests/ai-models-search.test.js"
+      ],
+      "pr": null,
+      "approval_basis": "已集成协作映射的 C4-NEXT-CATALOG，以及现有 UI 对同一过期目录请求成功响应的处理规则。",
+      "acceptance": [
+        "切换服务商或配置后，旧目录请求的延迟失败不显示错误、不干扰新请求的结果与加载状态。",
+        "当前请求失败仍显示错误，保留手动输入模型。用合成 API 的页面测试验证两种结果。"
+      ],
+      "next_action": "在独立工作树实施并交固定 SHA 和回归用例，codex-1 审查。"
     }
   ],
   "required_workflows_by_pr": {
