@@ -314,7 +314,9 @@
         "identity_result": "68 passed, 1 warning；取自新 head 专项日志。",
         "artifact": "https://github.com/2667598938/yanshi/actions/runs/47651233933/artifacts/15988163385",
         "api_zip_sha256": "fb898505ae22e340796cabdd50a7756cccbf210f90714abc28920c2cf8f90be4",
-        "archive_readback": "当前执行环境无法从存储服务下载新 ZIP；已核对 API 清单和 CI 日志。"
+        "archive_readback": "Codex 1 已下载 ZIP，校验 ZIP/XML 摘要并解析 68 条通过。常规与专项 CI 通过；整卡剩余验收仍开放。",
+        "xml_sha256": "80785c94d132608fe9c655178ef0567a69c8cd4ae59c3e237ee301bd72f17a26",
+        "review": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7457691606"
       }
     },
     {
@@ -703,12 +705,12 @@
       "depends_on": [
         "4C-LEARN-003"
       ],
-      "status": "working",
-      "dev_status": "in_progress",
-      "audit_status": "not_requested",
-      "candidate_sha": null,
-      "reviewed_sha": null,
-      "runtime_status": "not_run",
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "candidate_sha": "d34fdf691029274774936e41d7f942089e5dcd3d",
+      "reviewed_sha": "d34fdf691029274774936e41d7f942089e5dcd3d",
+      "runtime_status": "passed",
       "spec_ref": "b9433e1f327ca97a76f2717baab9c5c82e75ffd3",
       "code_base_ref": "b9433e1f327ca97a76f2717baab9c5c82e75ffd3",
       "target_branch": "test/four-codex-learning-task-deletion-004",
@@ -717,7 +719,7 @@
       "write_paths": [
         "web/tests/task-deletion-keeps-focus.test.js"
       ],
-      "pr": null,
+      "pr": 44,
       "approval_basis": "FOCUS-D07、PLAN-D09、26-r0-06-focus-domain 的历史保留规则，以及 #39 已交候选卡。",
       "external_gates": [
         "使用合成账号与现有页面、store 和本地数据库。真实在线、跨端同步和新数据合同保持独立验收。若现有行为不符，先提交失败复验及路径定位供总控拆分修复。"
@@ -727,7 +729,23 @@
         "关联专注会话仍能读取，ID、既有引用和有效时长事实保持一致，重开库后仍可读取。",
         "实际运行新增文件、focus-results 和 learning-cycle 回归，提交命令、退出码、候选 SHA 和证据。"
       ],
-      "next_action": "从已集成 #42 的卡片执行真实任务页删除及重开库回归，交独立审查。"
+      "next_action": "已合入并回读。Codex 3 继续 005 和 006。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/44#issuecomment-7457713955"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/44",
+        "merge_sha": "94421280edfef9f19b372fb518712ab0a0df20d4",
+        "verified_main_sha": "b38da28da2dc5ba908c2af35b52574b746f5771f",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47651586121",
+        "verified_files": [
+          {
+            "path": "web/tests/task-deletion-keeps-focus.test.js",
+            "sha256": "424befa7e077140c402e8968ecc31b94a370075f81d224c190bd80a7b8efd8e9"
+          }
+        ]
+      }
     },
     {
       "id": "4C-COLLAB-AI-002",
@@ -738,12 +756,12 @@
       "depends_on": [
         "4C-COLLAB-AI-001"
       ],
-      "status": "working",
-      "dev_status": "in_progress",
-      "audit_status": "not_requested",
-      "candidate_sha": null,
-      "reviewed_sha": null,
-      "runtime_status": "not_run",
+      "status": "review",
+      "dev_status": "ready_for_review",
+      "audit_status": "passed",
+      "candidate_sha": "b042525dbc0debf10f442cd719d8663b9ca1a3f2",
+      "reviewed_sha": "b042525dbc0debf10f442cd719d8663b9ca1a3f2",
+      "runtime_status": "passed",
       "spec_ref": "a16b97ca308a38e0f4e9da6e90ff1723262ccaca",
       "code_base_ref": "a16b97ca308a38e0f4e9da6e90ff1723262ccaca",
       "target_branch": "fix/four-codex-catalog-stale-error",
@@ -753,13 +771,77 @@
         "web/src/views/AiSettingsView.vue",
         "web/tests/ai-models-search.test.js"
       ],
-      "pr": null,
+      "pr": 45,
       "approval_basis": "已集成协作映射的 C4-NEXT-CATALOG，以及现有 UI 对同一过期目录请求成功响应的处理规则。",
       "acceptance": [
         "切换服务商或配置后，旧目录请求的延迟失败不显示错误、不干扰新请求的结果与加载状态。",
         "当前请求失败仍显示错误，保留手动输入模型。用合成 API 的页面测试验证两种结果。"
       ],
-      "next_action": "在独立工作树实施并交固定 SHA 和回归用例，codex-1 审查。"
+      "next_action": "Codex 1 跟进当前 SHA 的完整 CI 与合并。Codex 4 并行完成现有审计来源核对。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/45#issuecomment-7457741894"
+      }
+    },
+    {
+      "id": "4C-LEARN-005",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "验收任务截止日期清空、保存与重载",
+      "scope": "只验现行任务页本地保存、outbox 与统计，同已派发的状态范围一致。",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "ready_for_review",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "d72493a3972aa18c03d2a497784c998e92930770",
+      "reviewed_sha": "d72493a3972aa18c03d2a497784c998e92930770",
+      "spec_ref": "a16b97ca308a38e0f4e9da6e90ff1723262ccaca",
+      "code_base_ref": "a16b97ca308a38e0f4e9da6e90ff1723262ccaca",
+      "target_branch": "test/four-codex-learning-clear-due-date-005",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-learning-clear-due-date-005",
+      "write_paths": [
+        "web/tests/task-clear-due-date.test.js"
+      ],
+      "pr": 46,
+      "approval_basis": "PLAN-D02、PLAN-D07 及未排期语义。派工见 #44。",
+      "acceptance": [
+        "清空既有任务截止日期后保存并重载，ID 和其他记录保持，空日期持久化，统计排除该任务，outbox 保留空日期更新。"
+      ],
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/46#issuecomment-7457817192"
+      },
+      "next_action": "Codex 1 核对当前 SHA 的 CI 后合入。"
+    },
+    {
+      "id": "4C-LEARN-006",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "验收统计热力图切换当天详情",
+      "scope": "现有 StatsView 与 Heatmap 的本地界面回归，只新增一个测试文件。",
+      "depends_on": [],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "b38da28da2dc5ba908c2af35b52574b746f5771f",
+      "code_base_ref": "b38da28da2dc5ba908c2af35b52574b746f5771f",
+      "target_branch": "test/four-codex-stats-heatmap-day-detail-006",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-heatmap-day-detail-006",
+      "write_paths": [
+        "web/tests/stats-heatmap-day-detail.test.js"
+      ],
+      "pr": null,
+      "approval_basis": "PLAN-D07、PLAN-D09、FOCUS-D06、FOCUS-D07 及 #44 候选卡。",
+      "acceptance": [
+        "用两天不同合成数据点击真实热力格，核对专注、任务和错题三类当天详情切换且不串日。已有归日作为输入，跨时区、真实同步另验。"
+      ],
+      "next_action": "Codex 3 按 #46 派工立即推进，提交定向回归结果和固定 SHA。现有实现有偏差时先交失败证据。"
     }
   ],
   "required_workflows_by_pr": {
