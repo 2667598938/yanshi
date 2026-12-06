@@ -55,10 +55,10 @@
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,
-        "head_sha": "cf1aa83483dc75c685342a4b7e13227808d896d5",
+        "head_sha": "7ebee7031118b3de9ca1e326060464d634589a49",
         "state": "draft_acceptance_open",
-        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461113552",
-        "next_action": "按正式合同继续 T41/T45/T48 与 A5 分项验收。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461189237",
+        "next_action": "正式验收继续跟踪 T41 Owner、T48 剩余证据及 A5。"
       },
       {
         "task_id": "4C-COLLAB-AI-001",
@@ -67,7 +67,7 @@
         "head_sha": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
         "state": "awaiting_business_candidate",
         "evidence": "https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940",
-        "next_action": "原 Business 提供整改候选与对应证据，Codex 1 复核。"
+        "next_action": "原 Business 提供整改候选与对应证据，Codex 1 跟踪。"
       },
       {
         "task_id": "4C-COLLAB-AI-004",
@@ -126,24 +126,40 @@
       {
         "task_id": "4C-ID-012",
         "role": "codex-2",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/80#issuecomment-7461088005",
-        "next_action": "验收撤销后的合成对象授权和输出前复核"
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/82#issuecomment-7461157151",
+        "next_action": "已接续 4C-ID-013。",
+        "pr": 82,
+        "head_sha": "1d0fa011707faac11672cb5439959745bc453efa"
       },
       {
         "task_id": "4C-LEARN-021",
         "role": "codex-3",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/79#issuecomment-7461087755",
-        "next_action": "恢复保存中断的专注记录"
+        "state": "review",
+        "evidence": "https://github.com/2667598938/yanshi/pull/83#issuecomment-7461201196",
+        "next_action": "独立复验 15 项通过。核对同 SHA CI，满足门槛后由 Codex 1 集成。",
+        "pr": 83,
+        "head_sha": "3eb7c9222b126245859cce946860b307ca09677a"
       },
       {
         "task_id": "4C-COLLAB-AI-006",
         "role": "codex-5",
-        "state": "assigned",
+        "state": "blocked",
         "evidence": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461102814",
-        "next_action": "保留房外设备刷新前的房间失联状态"
+        "next_action": "Codex 5 已停止工作；保留固定基线与验收，等总控重新分派。仅暂停 4C-COLLAB-AI-006。"
+      },
+      {
+        "task_id": "4C-ID-013",
+        "role": "codex-2",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/82#issuecomment-7461195650",
+        "next_action": "真实 Chromium 验证 T41 普通会话隔离"
       }
-    ]
+    ],
+    "queue_review": {
+      "pr": 81,
+      "reviewer": "codex-3",
+      "state": "requested"
+    }
   }
 }
