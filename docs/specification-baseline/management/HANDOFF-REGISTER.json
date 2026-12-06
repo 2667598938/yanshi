@@ -46,7 +46,7 @@
   ],
   "current_checkpoint": {
     "date": "2026-12-06",
-    "main_sha": "e0834f89bb0a3071b69cb0b29c829624c7abc163",
+    "main_sha": "2eafd9d8f29ecf51dbf4563f093205d70903e0cd",
     "authorization": "AUTH-OWNER-FULL-20261206",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
@@ -55,9 +55,9 @@
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,
-        "head_sha": "ea4ea1edc1e5c5b10ff0b373f3e7677f86981ba9",
+        "head_sha": "cf1aa83483dc75c685342a4b7e13227808d896d5",
         "state": "draft_acceptance_open",
-        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7460974836",
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461113552",
         "next_action": "按正式合同继续 T41/T45/T48 与 A5 分项验收。"
       },
       {
@@ -99,27 +99,50 @@
       {
         "task_id": "4C-ID-011",
         "role": "codex-2",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/77#issuecomment-7460970207",
-        "next_action": "隔离 HTTPS 身份十操作诊断"
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/80#issuecomment-7461054292",
+        "next_action": "已接续 4C-ID-012。",
+        "pr": 80,
+        "head_sha": "23e4d243acb95e6608abedc9d66ecb2cee93d38b"
       },
       {
         "task_id": "4C-LEARN-020",
         "role": "codex-3",
-        "state": "review",
-        "evidence": "https://github.com/2667598938/yanshi/pull/79",
-        "next_action": "Codex 1 独立复跑并核对同 SHA CI。",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/79#issuecomment-7461061720",
+        "next_action": "已接续 4C-LEARN-021。",
         "pr": 79,
         "head_sha": "8e36b67ad4c7690038c15258ff3fcd00cf042063"
       },
       {
         "task_id": "4C-COLLAB-AI-005",
         "role": "codex-5",
-        "state": "review",
-        "evidence": "https://github.com/2667598938/yanshi/pull/78",
-        "next_action": "Codex 1 独立复跑并核对同 SHA CI。",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461098463",
+        "next_action": "已接续 4C-COLLAB-AI-006。",
         "pr": 78,
         "head_sha": "b9b12aa5aa5a30f16d35fa267fcf5b177f9fe72e"
+      },
+      {
+        "task_id": "4C-ID-012",
+        "role": "codex-2",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/80#issuecomment-7461088005",
+        "next_action": "验收撤销后的合成对象授权和输出前复核"
+      },
+      {
+        "task_id": "4C-LEARN-021",
+        "role": "codex-3",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/79#issuecomment-7461087755",
+        "next_action": "恢复保存中断的专注记录"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-006",
+        "role": "codex-5",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461102814",
+        "next_action": "保留房外设备刷新前的房间失联状态"
       }
     ]
   }

@@ -2,11 +2,11 @@
 
 ## 当前交付状态 · 2026-12-06
 
-取样 main 为 `e0834f89bb0a3071b69cb0b29c829624c7abc163`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `2eafd9d8f29ecf51dbf4563f093205d70903e0cd`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** 正式跟踪 #32，当前草稿提交 `ea4ea1edc1e5c5b10ff0b373f3e7677f86981ba9` 的专项归档已独立回读，68 项通过。#70、#72、#74、#75、#77 分别补充真实 Chromium 退出、协议读取与翻页、注册和确认响应丢失重试。2 CPU、2 GiB 的 T32/T35 合成复验已归档。T41/T45/T48 及 A5 仍需正式分项验收，Codex 2 接续 T48 隔离 HTTPS 诊断。 [#32 当前证据](https://github.com/2667598938/yanshi/pull/32#issuecomment-7460974836) · [#31 结构对照](https://github.com/2667598938/yanshi/pull/31) · [4C-ID-011](https://github.com/2667598938/yanshi/pull/77#issuecomment-7460970207)
-- **学习。** 错题复习本地回归、跨设备结算预检、候选工程合同、PostgreSQL 唯一结算夹具和合成影子迁移已分批合入。正式接口、旧端行为、数据映射及生产迁移仍有各自前置。暂停专注重载和任务跨午夜刷新已合入。Codex 3 接续专注保存遇到本地配额失败时的重试修复。 [#71](https://github.com/2667598938/yanshi/pull/71) · [#73](https://github.com/2667598938/yanshi/pull/73) · [4C-LEARN-020](https://github.com/2667598938/yanshi/pull/73#issuecomment-7460909591)
-- **协作与 AI。** Codex 5 接续原 Codex 4 席位。拒绝摄像头后仍能发送文字的回归及成员卡区分未知与明确离线的修正已合入。Codex 5 接续房间服务端状态投影。#29 发布仍待原 Business 固定整改候选及验收。 [#76 集成证据](https://github.com/2667598938/yanshi/pull/76#issuecomment-7460965839) · [4C-COLLAB-AI-005](https://github.com/2667598938/yanshi/pull/76#issuecomment-7460894403) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
+- **身份。** #32 当前草稿 `cf1aa83483dc75c685342a4b7e13227808d896d5` 的专项归档已独立回读，69 项通过。合成 HTTPS 十操作诊断已合入身份集成分支。T41/T45/T48 和 A5 继续按正式合同验收，Codex 2 接续 T45 合成对象与出口重核。 [#32 证据](https://github.com/2667598938/yanshi/pull/32#issuecomment-7461113552) · [4C-ID-012](https://github.com/2667598938/yanshi/pull/80#issuecomment-7461088005)
+- **学习。** 本地专注保存遇到配额失败可重试，已通过独立复验并合入 main。Codex 3 接续事务提交前后的页面中断恢复。正式跨设备结算、接口与生产迁移继续按各自前置验收。 [#79 集成](https://github.com/2667598938/yanshi/pull/79#issuecomment-7461061720) · [4C-LEARN-021](https://github.com/2667598938/yanshi/pull/79#issuecomment-7461087755)
+- **协作与 AI。** Codex 5 接续原 Codex 4 席位。房间成员卡和服务端投影已区分缺失、过期及明确离线，Codex 5 接续房外设备刷新时的失联状态。#29 的发布阻断仍待原 Business 固定整改候选和对应验收。 [#78 集成](https://github.com/2667598938/yanshi/pull/78#issuecomment-7461098463) · [4C-COLLAB-AI-006](https://github.com/2667598938/yanshi/pull/78#issuecomment-7461102814) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 
 ## 历史检查点 · C2 管理归档
