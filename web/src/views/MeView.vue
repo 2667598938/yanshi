@@ -33,7 +33,13 @@ function barHeight(min) {
 }
 const bestDay = computed(() => Math.max(0, ...weekDays.value.map((day) => day.min)))
 const todayMin = computed(() => Math.round(timer.todayMin || 0))
-const todayDone = computed(() => timer.todayDone?.length || 0)
+const todayPomodoros = computed(() => (timer.todayDone ?? []).filter(({ mode, plannedMin, actualSec }) => {
+  if (mode === 'stopwatch') return false
+  // Older records can lack the planned duration needed to identify an early finish.
+  const finishedEarly = mode === 'timer' && Number.isFinite(plannedMin) && plannedMin > 0
+    && Number.isFinite(actualSec) && actualSec >= 0 && actualSec < plannedMin * 60
+  return !finishedEarly
+}).length)
 const unread = computed(() => notifications.unread || 0)
 
 const quickGroups = [
@@ -111,7 +117,7 @@ onMounted(() => timer.load?.().catch(() => {}))
      <div class="rhythm-foot">
       <div class="mini-metric"><span><Clock3 :size="13"/>今日</span><strong>{{ todayMin }}<small>分钟</small></strong></div>
       <div class="mini-metric"><span><Flame :size="13"/>最佳一天</span><strong>{{ bestDay }}<small>分钟</small></strong></div>
-      <div class="mini-metric"><span><CheckCircle2 :size="13"/>今日番茄</span><strong>{{ todayDone }}<small>颗</small></strong></div>
+      <div class="mini-metric"><span><CheckCircle2 :size="13"/>今日番茄</span><strong>{{ todayPomodoros }}<small>颗</small></strong></div>
       <router-link class="rhythm-link" to="/stats">完整统计<ArrowUpRight :size="14"/></router-link>
      </div>
     </article>
