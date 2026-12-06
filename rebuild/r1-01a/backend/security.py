@@ -56,20 +56,24 @@ def password(value):
         raise ValueError('Password policy rejected')
     return result
 
+class KDFBusy(RuntimeError):
+    """The bounded KDF worker pool is full."""
+
+
 class PasswordKDF:
     def __init__(self,capacity=2):
         self.gate=threading.BoundedSemaphore(capacity)
         self.hasher=PasswordHasher(time_cost=3,memory_cost=65536,parallelism=1)
     def hash(self,value):
         if not self.gate.acquire(blocking=False):
-            raise RuntimeError('KDF capacity exhausted')
+            raise KDFBusy('KDF capacity exhausted')
         try:
             return self.hasher.hash(password(value)).encode()
         finally:
             self.gate.release()
     def verify(self,encoded,value):
         if not self.gate.acquire(blocking=False):
-            raise RuntimeError('KDF capacity exhausted')
+            raise KDFBusy('KDF capacity exhausted')
         try:
             try:
                 return self.hasher.verify(bytes(encoded).decode(),unicodedata.normalize('NFC',value))

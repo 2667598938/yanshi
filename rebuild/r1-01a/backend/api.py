@@ -1,4 +1,4 @@
-"""Synthetic A2 HTTP adapter. Later-stage candidate services are not published."""
+"""HTTP interface for the isolated synthetic identity service."""
 import json
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -8,12 +8,15 @@ from fastapi.exceptions import RequestValidationError
 from jsonschema import Draft202012Validator,FormatChecker
 from .challenges import Rejected
 from .database import transaction
+from .security import PasswordKDF, KDFBusy
+from starlette.concurrency import run_in_threadpool
 
 def create_app(challenges,registration,origin,environment='synthetic'):
     if environment!='synthetic' or not origin.startswith('https://'):
         raise RuntimeError('Synthetic HTTPS origin required')
     spec=Path(__file__).resolve().parents[3] / 'docs/specification-baseline/review-archives/R1-01A-admission/contracts/ten-operation-contracts.candidate.json'
     contracts={r['operation_id']:r for r in json.loads(spec.read_text())['operations']}
+    kdf = PasswordKDF()
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
     @app.middleware('http')
     async def boundary(request,call_next):
@@ -34,6 +37,9 @@ def create_app(challenges,registration,origin,environment='synthetic'):
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, error):
         return problem('VALIDATION_FAILED', 422)
+    @app.exception_handler(KDFBusy)
+    async def capacity_exhausted(request, error):
+        return problem('SERVICE_UNAVAILABLE', 503, 1)
     @app.exception_handler(Rejected)
     async def rejected(request,error):return problem(error.code,error.status,error.retry_after)
     async def payload(request,operation):
@@ -66,15 +72,22 @@ def create_app(challenges,registration,origin,environment='synthetic'):
     @app.post('/api/v1/auth/challenges')
     async def issue(request:Request):
         data=await payload(request,'identity.challenge.issue')
-        return response('identity.challenge.issue',challenges.issue(data,request.headers.get('idempotency-key'),peer=request.client.host if request.client else None))
+        return response('identity.challenge.issue',await run_in_threadpool(challenges.issue,data,request.headers.get('idempotency-key'),peer=request.client.host if request.client else None))
     @app.post('/api/v1/auth/challenges/{challenge_id}/verify')
     async def verify(challenge_id:UUID,request:Request):
         data=await payload(request,'identity.challenge.verify')
-        return response('identity.challenge.verify',challenges.verify(challenge_id,data['proof']))
+        return response('identity.challenge.verify',await run_in_threadpool(challenges.verify,challenge_id,data['proof']))
     @app.post('/api/v1/auth/registration-intents')
     async def intent(request:Request):
         data=await payload(request,'identity.registration.intent')
-        return response('identity.registration.intent',registration.intent(data['verification_ticket']))
+        return response('identity.registration.intent',await run_in_threadpool(registration.intent,data['verification_ticket']))
+    @app.post('/api/v1/auth/registration-intents/{intent_id}/confirm')
+    async def confirm(intent_id: UUID, request: Request):
+        operation = 'identity.registration.confirm'
+        data = await payload(request, operation)
+        confirmed = await run_in_threadpool(registration.confirm, intent_id, data,
+                                            request.headers.get('idempotency-key'), kdf)
+        return response(operation, confirmed)
     @app.get('/api/v1/auth/legal-documents')
     def legal(request: Request):
         params = request.query_params
