@@ -17,6 +17,9 @@ def service():
         c.execute('UPDATE auth_providers SET active_version=1 WHERE id=%s',(p,))
         for key in ['email_password','phone_otp','phone_password','wechat','qq','douyin','google','microsoft','apple','github','weibo','passkey']:
             c.execute("INSERT INTO auth_providers(provider_key,protocol,namespace,status) VALUES(%s,'synthetic','synthetic','disabled')",(key,))
+        password_provider=c.execute("SELECT id FROM auth_providers WHERE provider_key='email_password'").fetchone()['id']
+        c.execute("INSERT INTO auth_provider_versions(provider_id,version,config,readiness) VALUES(%s,1,'{}','test_ready')",(password_provider,))
+        c.execute("UPDATE auth_providers SET status='active',active_version=1 WHERE id=%s",(password_provider,))
     now=[datetime.now(timezone.utc)]; inbox={}
     adapter=SyntheticDelivery('synthetic',lambda cid,target,code:inbox.update({cid:code}))
     app=Challenges(Secrets('synthetic'),adapter,lambda:now[0])
@@ -111,3 +114,29 @@ def test_budget_survives_challenge_replacement(service):
         with pytest.raises(Rejected):app.verify(new['challenge_id'],wrong)
     with pytest.raises(Rejected) as error:app.verify(new['challenge_id'],inbox[new['challenge_id']])
     assert error.value.status==429
+
+def test_scope_isolation_and_invalid_payload(service):
+    app,now,inbox=service;first=issue(app)
+    other=app.issue({'purpose':'registration','channel':'email','target':'other@example.invalid'},'one')
+    assert first['challenge_id']!=other['challenge_id']
+    with pytest.raises(Rejected) as error:app.issue({'purpose':'registration','channel':'email','target':'not an email'},'bad')
+    assert error.value.status==422
+    with pytest.raises(Rejected) as error:app.issue({'purpose':'login','channel':'email','target':'Student@example.invalid'},'login')
+    assert error.value.status==503
+
+def test_just_before_expiry_and_no_account(service):
+    app,now,inbox=service;r=issue(app);now[0]+=timedelta(seconds=299,milliseconds=999)
+    token=app.verify(r['challenge_id'],inbox[r['challenge_id']]);assert token['expires_at']==r['expires_at']
+    with transaction() as c:assert c.execute('SELECT count(*) n FROM accounts').fetchone()['n']==0
+
+def test_tampered_policy_rejected(service):
+    app,now,inbox=service;r=issue(app)
+    with transaction() as c:c.execute('UPDATE verification_challenges SET policy_version=2 WHERE id=%s',(r['challenge_id'],))
+    with pytest.raises(Rejected):app.verify(r['challenge_id'],inbox[r['challenge_id']])
+    with transaction() as c:assert c.execute('SELECT count(*) n FROM purpose_tickets').fetchone()['n']==0
+
+def test_hour_window_exact_release(service):
+    app,now,inbox=service;start=now[0]
+    for i in range(5):now[0]=start+timedelta(seconds=i*60);issue(app,str(i))
+    now[0]=start+timedelta(hours=1)
+    assert issue(app,'boundary')['state']=='delivered'

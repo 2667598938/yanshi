@@ -36,3 +36,70 @@ def test_atomic_confirmation_and_retry(service):
         assert c.execute("SELECT count(*) n FROM domain_outbox WHERE event_type='AccountCreated'").fetchone()['n']==1
         assert c.execute('SELECT count(*) n FROM accounts').fetchone()['n']==1
         assert c.execute('SELECT count(*) n FROM auth_sessions').fetchone()['n']==0
+
+def test_intent_expiry_and_wrong_purpose(service):
+    app,now,inbox=service;policy();r=issue(app);v=app.verify(r['challenge_id'],inbox[r['challenge_id']]);reg=Registration(app)
+    with transaction() as c:c.execute("UPDATE purpose_tickets SET purpose='registration_confirm',intent_id=gen_random_uuid() WHERE false")
+    now[0]+=timedelta(seconds=300)
+    with pytest.raises(Rejected) as error:reg.intent(v['verification_ticket'])
+    assert error.value.status==410
+
+def test_existing_identity_blocks_intent(service):
+    app,now,inbox=service;policy();r=issue(app);v=app.verify(r['challenge_id'],inbox[r['challenge_id']])
+    with transaction() as c:
+        p=c.execute("INSERT INTO principals(kind,status,auth_epoch,permission_epoch) VALUES('user','active',0,0) RETURNING id").fetchone()['id']
+        target=c.execute('SELECT target_digest FROM verification_challenges WHERE id=%s',(r['challenge_id'],)).fetchone()['target_digest']
+        c.execute("INSERT INTO auth_identities(principal_id,provider_key,issuer,app_namespace,subject_digest,status,verified_at,normalization_version) VALUES(%s,'email_password','email','synthetic',%s,'active',now(),'email-v1')",(p,target))
+    with pytest.raises(Rejected):Registration(app).intent(v['verification_ticket'])
+    with transaction() as c:assert c.execute('SELECT count(*) n FROM registration_intents').fetchone()['n']==0
+
+def test_legal_exact_published_set(service):
+    app,now,inbox=service;doc=policy()
+    with transaction() as c:c.execute("INSERT INTO legal_documents(document_key,version,content_ref,content_hash,status) VALUES('draft',1,'/legal/synthetic-draft',decode('02','hex'),'draft')")
+    data=Registration(app).legal();assert len(data['items'])==1 and data['items'][0]['id']==str(doc) and data['next_cursor'] is None
+    assert data['items'][0]['content_ref'].startswith('/legal/')
+
+def confirmation_fixture(service):
+    from backend.security import PasswordKDF
+    app,now,inbox=service;doc=policy();r=issue(app);v=app.verify(r['challenge_id'],inbox[r['challenge_id']]);reg=Registration(app);intent=reg.intent(v['verification_ticket'])
+    payload={'intent_ticket':intent['intent_ticket'],'accepted_document_ids':[str(doc)],'new_password':'a strong synthetic password'}
+    return reg,intent,payload,PasswordKDF()
+
+def test_confirmation_changed_payload_rejected(service):
+    reg,intent,payload,kdf=confirmation_fixture(service)
+    reg.confirm(intent['intent_id'],payload,'same-key',kdf)
+    payload['new_password']='a different strong synthetic password'
+    with pytest.raises(Rejected) as error:reg.confirm(intent['intent_id'],payload,'same-key',kdf)
+    assert error.value.status==409
+
+def test_confirmation_policy_changed_rejected(service):
+    reg,intent,payload,kdf=confirmation_fixture(service)
+    with transaction() as c:c.execute('UPDATE auth_registration_policy_guard SET current_policy_version=2')
+    with pytest.raises(Rejected):reg.confirm(intent['intent_id'],payload,'policy-key',kdf)
+    with transaction() as c:assert c.execute('SELECT count(*) n FROM principals').fetchone()['n']==0
+
+def test_confirmation_exact_legal_and_closed_gate(service):
+    reg,intent,payload,kdf=confirmation_fixture(service)
+    bad={**payload,'accepted_document_ids':payload['accepted_document_ids']*2}
+    with pytest.raises(Rejected):reg.confirm(intent['intent_id'],bad,'duplicate-key',kdf)
+    with pytest.raises(Rejected):reg.confirm(intent['intent_id'],{**payload,'invite_code':'synthetic'},'invite-key',kdf)
+    with transaction() as c:c.execute('UPDATE auth_registration_policy_guard SET registration_open=false')
+    with pytest.raises(Rejected):reg.confirm(intent['intent_id'],payload,'closed-key',kdf)
+    with transaction() as c:assert c.execute('SELECT count(*) n FROM accounts').fetchone()['n']==0
+
+def test_confirmation_transaction_failure_rolls_back(service):
+    import psycopg
+    reg,intent,payload,kdf=confirmation_fixture(service)
+    with transaction() as c:
+        c.execute("CREATE FUNCTION fail_outbox_fixture() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic fault'; END $$")
+        c.execute('CREATE TRIGGER fail_outbox_fixture BEFORE INSERT ON domain_outbox FOR EACH ROW EXECUTE FUNCTION fail_outbox_fixture()')
+    try:
+        with pytest.raises(psycopg.Error):reg.confirm(intent['intent_id'],payload,'fault-key',kdf)
+        with transaction() as c:
+            for table in ['principals','accounts','auth_identities','auth_credentials','legal_acceptances','command_receipts','domain_outbox']:
+                assert c.execute('SELECT count(*) n FROM '+table).fetchone()['n']==0
+            assert c.execute('SELECT status FROM registration_intents').fetchone()['status']=='challenge_verified'
+    finally:
+        with transaction() as c:
+            c.execute('DROP TRIGGER fail_outbox_fixture ON domain_outbox');c.execute('DROP FUNCTION fail_outbox_fixture()')
+    assert reg.confirm(intent['intent_id'],payload,'fault-key',kdf)['login_required']

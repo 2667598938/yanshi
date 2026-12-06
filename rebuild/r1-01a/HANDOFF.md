@@ -11,7 +11,7 @@ A2：五个HTTP操作已接入隔离服务；目标规范化、OTP独立HMAC、�
 
 A3/A4：服务候选已编写并做核心自测，未接入HTTP，不代表通过依赖准入或合同全部验收。A4存在待裁定CSRF谱系缺口，见BLOCKERS.md。
 A5：not_run。
-当前pytest：26 passed；这不是48项合同通过数。
+当前pytest：37 passed；这不是48项合同通过数。
 
 环境：Python3.12.14、Docker29.9.2、PostgreSQL17.12；依赖requirements.txt，实际冻结见evidence/python-freeze.txt。网络隔离PG容器通过Unix socket连接，旧迁移证据实例已停止保留。数据库仅合成数据。
 

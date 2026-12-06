@@ -22,8 +22,8 @@ def test_provider_planning_and_disabled_gate(service):
     from backend.database import transaction
     app,now,inbox=service;client=TestClient(create_app(app,Registration(app),'https://yanshi.invalid'))
     listing=client.get('/api/v1/auth/providers').json()['items'];assert len(listing)==13
-    assert sum(x['readiness']=='test_ready' for x in listing)==1
-    with transaction() as c:c.execute("UPDATE auth_providers SET status='disabled' WHERE provider_key='email_otp'")
+    assert sum(x['readiness']=='test_ready' for x in listing)==2
+    with transaction() as c:c.execute("UPDATE auth_providers SET status='disabled'")
     assert all(x['readiness']=='disabled' for x in client.get('/api/v1/auth/providers').json()['items'])
     r=client.post('/api/v1/auth/challenges',json={'purpose':'registration','channel':'email','target':'student@example.invalid'},headers={'Origin':'https://yanshi.invalid','Idempotency-Key':'disabled'})
     assert r.status_code==503
