@@ -1,9 +1,15 @@
 from datetime import timedelta
 from uuid import uuid4
+import psycopg
 from psycopg.types.json import Jsonb
-from .database import transaction
-from .security import normalize_email,NORMALIZATION_VERSION,secret
+from .database import SYNTHETIC_DSN, transaction
+from .security import KDFBusy, normalize_email,NORMALIZATION_VERSION,secret
 from .challenges import Rejected
+
+# Shared by all login workers using this synthetic database. Production capacity
+# requires the separate benchmark in the identity contract.
+LOGIN_KDF_LOCK_NAMESPACE = 173628902
+LOGIN_KDF_SLOTS = 2
 
 class Sessions:
     def __init__(self,secrets,kdf,clock,*,password_failures_per_window=5):
@@ -46,6 +52,19 @@ class Sessions:
             raise Rejected('RATE_LIMITED',429,900)
         return now
 
+    def _verify_password(self, digest, password):
+        # A session-level slot leaves all identity transactions closed during KDF.
+        # Closing this dedicated connection releases the slot even if verification raises.
+        with psycopg.connect(SYNTHETIC_DSN, autocommit=True) as connection:
+            for slot in range(LOGIN_KDF_SLOTS):
+                acquired, = connection.execute(
+                    'SELECT pg_try_advisory_lock(%s, %s)',
+                    (LOGIN_KDF_LOCK_NAMESPACE, slot),
+                ).fetchone()
+                if acquired:
+                    return self.kdf.verify(digest, password)
+        raise KDFBusy('Login KDF capacity exhausted')
+
     def login(self,identifier,password):
         try:normalized=normalize_email(identifier)
         except ValueError:normalized=None
@@ -53,7 +72,7 @@ class Sessions:
         with transaction() as c:
             self._login_guard(c,target)
             credential=c.execute("SELECT cr.* FROM auth_credentials cr JOIN auth_identities i ON i.id=cr.identity_id WHERE i.issuer='email' AND i.app_namespace='synthetic' AND i.subject_digest=%s AND i.status='active' AND cr.status='active' AND cr.kind='password'",(target,)).fetchone()
-        verified=self.kdf.verify(credential['secret_digest'] if credential else self.dummy,password)
+        verified=self._verify_password(credential['secret_digest'] if credential else self.dummy,password)
         if not verified or not credential or normalized is None:
             with transaction() as c:
                 now = self._login_guard(c, target)
@@ -150,6 +169,6 @@ class Sessions:
                                     'new_revision': str(receipt['new_revision']),
                                     'event_ids': [str(row['event_id']) for row in events]},
                         'data': {'revoked': True}}, clear_cookies
-            if str(s['revision'])!=str(revision):raise Rejected('STATE_CONFLICT',409)
+            if str(s['revision'])!=str(revision):raise Rejected('REVISION_CONFLICT',409)
             if s['status']=='revoked':raise Rejected('STATE_CONFLICT',409)
             return self._revoke(c,p,s,now,key), clear_cookies

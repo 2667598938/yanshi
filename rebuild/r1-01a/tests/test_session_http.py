@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
 from backend.api import create_app
+from backend.database import transaction
 from test_challenges import service
 from test_registration import confirmation_fixture
 
@@ -74,3 +77,46 @@ def test_logout_in_old_tab_preserves_new_session_cookie(service):
     rotated = client.post('/api/v1/auth/refresh', json={}, headers={**headers, 'X-CSRF-Token': csrf})
     assert rotated.status_code == 200
     assert rotated.json()['session_id'] == new['session_id']
+
+
+def test_t43_stale_session_revision_has_no_revocation_side_effects(service):
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'confirm', kdf)
+    origin = 'https://yanshi.invalid'
+    client = TestClient(create_app(service[0], registration, origin), base_url=origin)
+    headers = {'Origin': origin}
+    response = client.post('/api/v1/auth/login', headers=headers, json={
+        'identifier': 'Student@example.invalid', 'password': data['new_password'],
+    })
+    assert response.status_code == 200
+    session = response.json()
+    access = {'Authorization': 'Bearer ' + session['access_token']}
+    stale_revision = client.get('/api/v1/me/sessions', headers=access).json()['items'][0]['revision']
+    with transaction() as conn:
+        conn.execute('UPDATE auth_sessions SET revision=revision+1 WHERE id=%s', (session['session_id'],))
+    cookies = dict(client.cookies)
+
+    def snapshot():
+        with transaction() as conn:
+            return conn.execute('''
+                SELECT s.status, s.revision, s.revoked_at, s.last_activity_at, p.auth_epoch,
+                    (SELECT count(*) FROM access_credentials WHERE revoked_at IS NULL) AS access,
+                    (SELECT count(*) FROM refresh_credentials WHERE revoked_at IS NULL) AS refresh,
+                    (SELECT count(*) FROM command_receipts) AS receipts,
+                    (SELECT count(*) FROM domain_outbox) AS events
+                FROM auth_sessions s JOIN principals p ON p.id=s.principal_id WHERE s.id=%s
+            ''', (session['session_id'],)).fetchone()
+
+    before = snapshot()
+    service[1][0] += timedelta(seconds=1)
+    denied = client.post(
+        f"/api/v1/me/sessions/{session['session_id']}/revoke",
+        headers={**headers, **access, 'Idempotency-Key': 'stale-revision'},
+        json={'expected_revision': stale_revision},
+    )
+    assert denied.status_code == 409
+    assert denied.json()['code'] == 'REVISION_CONFLICT'
+    assert not denied.headers.get_list('set-cookie')
+    assert dict(client.cookies) == cookies
+    assert snapshot() == before
+    assert client.get('/api/v1/me/sessions', headers=access).status_code == 200
