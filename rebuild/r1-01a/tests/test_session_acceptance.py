@@ -1,0 +1,212 @@
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import timedelta
+from queue import Queue
+from threading import Event
+from time import monotonic, sleep
+
+import pytest
+from fastapi.testclient import TestClient
+
+from test_challenges import service
+from test_registration import confirmation_fixture
+from backend import sessions as session_module
+from backend.api import create_app
+from backend.challenges import Rejected
+from backend.database import transaction
+from backend.sessions import Sessions
+
+
+ORIGIN = 'https://yanshi.invalid'
+LOGIN_PATH = '/api/v1/auth/login'
+SESSION_PATH = '/api/v1/me/sessions'
+
+
+@pytest.fixture
+def registered(service):
+    registration, intent, payload, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], payload, 'confirm', kdf)
+    challenges, clock, _ = service
+    sessions = Sessions(challenges.secrets, kdf, challenges.clock)
+    credentials = {'identifier': 'Student@example.invalid', 'password': payload['new_password']}
+    return registration, sessions, clock, credentials
+
+
+def test_t33_otp_login_is_disabled_and_mixed_payload_is_rejected(service, registered):
+    registration, _, _, credentials = registered
+    with TestClient(create_app(service[0], registration, ORIGIN), base_url=ORIGIN) as client:
+        ticket = {'verification_ticket': 'A' * 43}
+        for payload, status, code in [
+            (ticket, 503, 'FEATURE_NOT_READY'),
+            ({**credentials, **ticket}, 422, 'VALIDATION_FAILED'),
+        ]:
+            response = client.post(LOGIN_PATH, headers={'Origin': ORIGIN}, json=payload)
+            assert response.status_code == status
+            assert response.json()['code'] == code
+            assert not response.headers.get_list('set-cookie')
+    with transaction() as conn:
+        for table in ('devices', 'auth_sessions', 'refresh_credentials', 'access_credentials'):
+            assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
+
+
+def test_t40_access_and_idle_deadlines_are_inclusive(registered):
+    _, sessions, clock, credentials = registered
+    started = clock[0]
+    access, _, _ = sessions.login(**credentials)
+    active, refresh, csrf = sessions.login(**credentials)
+    _, idle_refresh, idle_csrf = sessions.login(**credentials)
+    clock[0] = started + timedelta(seconds=600, milliseconds=-1)
+    assert sessions.list(access['access_token'])['items']
+    clock[0] = started + timedelta(seconds=600)
+    with pytest.raises(Rejected, match='AUTH_REQUIRED'):
+        sessions.list(access['access_token'])
+
+    clock[0] = started + timedelta(days=7, milliseconds=-1)
+    refreshed, _, _ = sessions.refresh(refresh, csrf, csrf)
+    assert refreshed['session_id'] == active['session_id']
+    clock[0] = started + timedelta(days=7)
+    with pytest.raises(Rejected, match='AUTH_REQUIRED'):
+        sessions.refresh(idle_refresh, idle_csrf, idle_csrf)
+
+
+def test_t40_refresh_does_not_extend_absolute_deadline(registered):
+    _, sessions, clock, credentials = registered
+    started = clock[0]
+    initial, refresh, csrf = sessions.login(**credentials)
+    for day in (6, 12, 18, 24):
+        clock[0] = started + timedelta(days=day)
+        _, refresh, csrf = sessions.refresh(refresh, csrf, csrf)
+
+    deadline = started + timedelta(days=30)
+    clock[0] = deadline - timedelta(milliseconds=1)
+    refreshed, refresh, csrf = sessions.refresh(refresh, csrf, csrf)
+    assert refreshed['session_id'] == initial['session_id']
+    assert refreshed['expires_at'] == deadline.isoformat()
+    with transaction() as conn:
+        row = conn.execute('SELECT expires_at FROM auth_sessions WHERE id=%s',
+                           (initial['session_id'],)).fetchone()
+        assert row['expires_at'] == deadline
+
+    clock[0] = deadline
+    with pytest.raises(Rejected, match='AUTH_REQUIRED'):
+        sessions.refresh(refresh, csrf, csrf)
+
+
+def run_under_contended_principal(monkeypatch, record_property, first, second):
+    """Hold the first operation before commit and observe the second blocking in PostgreSQL."""
+    arrived = Queue()
+    before_commit = Event()
+    commit = Event()
+
+    @contextmanager
+    def observed_transaction():
+        with transaction() as conn:
+            pid = conn.info.backend_pid
+            leader = not before_commit.is_set()
+            arrived.put(pid)
+            yield conn
+            if leader:
+                before_commit.set()
+                assert commit.wait(timeout=10)
+
+    with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=2) as pool:
+        patch.setattr(session_module, 'transaction', observed_transaction)
+        leader = pool.submit(first)
+        try:
+            first_pid = arrived.get(timeout=8)
+            assert before_commit.wait(timeout=8)
+            follower = pool.submit(second)
+            second_pid = arrived.get(timeout=8)
+            assert first_pid != second_pid
+            deadline = monotonic() + 5
+            with transaction() as conn:
+                while first_pid not in conn.execute(
+                    'SELECT pg_blocking_pids(%s) AS blockers', (second_pid,)
+                ).fetchone()['blockers']:
+                    assert monotonic() < deadline, 'Second transaction did not wait on the principal guard'
+                    sleep(0.01)
+            record_property('postgres_backend_pids', f'{first_pid},{second_pid}')
+        finally:
+            commit.set()
+        return leader.result(timeout=10), follower.result(timeout=10)
+
+
+@pytest.mark.parametrize('first', ['refresh', 'revoke'])
+def test_t44_refresh_and_revocation_serialize_on_principal(registered, monkeypatch, record_property, first):
+    _, sessions, _, credentials = registered
+    target, refresh, csrf = sessions.login(**credentials)
+    other, _, _ = sessions.login(**credentials)
+
+    def rotate():
+        try:
+            return sessions.refresh(refresh, csrf, csrf)[0]
+        except Rejected as denied:
+            assert (denied.status, denied.code) == (401, 'AUTH_REQUIRED')
+            return None
+
+    def revoke():
+        return sessions.revoke(other['access_token'], target['session_id'], '0', 't44')
+
+    if first == 'refresh':
+        rotated, revoked = run_under_contended_principal(monkeypatch, record_property, rotate, revoke)
+        assert rotated and rotated['session_id'] == target['session_id']
+        with pytest.raises(Rejected, match='AUTH_REQUIRED'):
+            sessions.list(rotated['access_token'])
+    else:
+        revoked, rotated = run_under_contended_principal(monkeypatch, record_property, revoke, rotate)
+        assert rotated is None
+    assert revoked['data']['revoked'] is True
+    with pytest.raises(Rejected, match='AUTH_REQUIRED'):
+        sessions.list(target['access_token'])
+    assert sessions.list(other['access_token'])['items']
+    with transaction() as conn:
+        for table in ('access_credentials', 'refresh_credentials'):
+            assert conn.execute(
+                f'SELECT count(*) AS n FROM {table} WHERE session_id=%s AND revoked_at IS NULL',
+                (target['session_id'],),
+            ).fetchone()['n'] == 0
+
+
+@pytest.mark.parametrize('operation', ['list', 'revoke'])
+def test_t45_waiting_session_operation_observes_committed_revocation(
+    registered, monkeypatch, record_property, operation,
+):
+    _, sessions, _, credentials = registered
+    target, _, _ = sessions.login(**credentials)
+    other, _, _ = sessions.login(**credentials)
+    assert sessions.list(target['access_token'])['items']
+
+    def access():
+        try:
+            if operation == 'list':
+                return sessions.list(target['access_token'])
+            return sessions.revoke(target['access_token'], other['session_id'], '0', 't45-other')
+        except Rejected as denied:
+            assert (denied.status, denied.code) == (401, 'AUTH_REQUIRED')
+            return None
+
+    revoked, result = run_under_contended_principal(
+        monkeypatch, record_property,
+        lambda: sessions.revoke(target['access_token'], target['session_id'], '0', 't45'), access,
+    )
+    assert revoked['data']['revoked'] is True
+    assert result is None
+    with transaction() as conn:
+        assert conn.execute("SELECT count(*) AS n FROM domain_outbox WHERE event_type='SessionRevoked'").fetchone()['n'] == 1
+    assert sessions.list(other['access_token'])['items']
+
+
+def test_t47_private_sessions_require_auth_and_owner_surface_is_closed(service, registered):
+    registration, _, _, credentials = registered
+    with TestClient(create_app(service[0], registration, ORIGIN), base_url=ORIGIN) as client:
+        login = client.post(LOGIN_PATH, headers={'Origin': ORIGIN}, json=credentials)
+        assert login.status_code == 200
+        access = {'Authorization': 'Bearer ' + login.json()['access_token']}
+        assert client.get(SESSION_PATH, headers=access).json()['items']
+        anon = client.get(SESSION_PATH)
+        assert anon.status_code == 401 and anon.json()['code'] == 'AUTH_REQUIRED'
+        assert 'items' not in anon.json()
+        owner = client.post('/api/v1/owner/auth/login', headers={'Origin': ORIGIN, **access}, json={})
+        assert owner.status_code == 404
+        assert set(owner.json()) == {'detail'}
+        assert not owner.headers.get_list('set-cookie')

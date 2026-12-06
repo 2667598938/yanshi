@@ -1,0 +1,64 @@
+name: R1 identity acceptance
+on:
+  pull_request:
+    paths:
+      - 'rebuild/r1-01a/**'
+      - '.github/workflows/r1-identity.yml'
+      - 'docs/specification-baseline/review-archives/R1-01A-admission/contracts/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install the isolated service dependencies
+        run: python -m pip install -r rebuild/r1-01a/requirements.txt
+      - name: Start disposable PostgreSQL with a Unix socket
+        run: |
+          set -eu
+          socket=/tmp/yanshi-a1-pg-socket
+          mkdir -m 1777 "$socket"
+          docker run -d --name yanshi-a1-pg-local --network none --label yanshi.scope=synthetic-a1 \
+            -e POSTGRES_USER=yanshi_a1 -e POSTGRES_DB=yanshi_a1_synthetic -e POSTGRES_HOST_AUTH_METHOD=trust \
+            -v "$socket:/var/run/postgresql" postgres:17
+          for i in {1..30}; do
+            if docker exec yanshi-a1-pg-local pg_isready -U yanshi_a1 -d yanshi_a1_synthetic &&
+               docker exec yanshi-a1-pg-local test -f /var/lib/postgresql/data/postmaster.pid &&
+               docker exec yanshi-a1-pg-local sh -c 'test "$(head -1 /var/lib/postgresql/data/postmaster.pid)" = 1'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Apply the isolated schema
+        run: python rebuild/r1-01a/tools/migrate.py up
+      - name: Run the canonical identity tests
+        id: tests
+        run: python -m pytest --tb=line -q rebuild/r1-01a/tests --junitxml="$RUNNER_TEMP/r1-identity-results.xml" -o junit_family=legacy
+      - name: Prepare the shareable JUnit report
+        id: report
+        if: ${{ !cancelled() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
+        run: python rebuild/r1-01a/tools/public_junit.py "$RUNNER_TEMP/r1-identity-results.xml" "$RUNNER_TEMP/r1-identity-public.xml"
+      - name: Retain synthetic acceptance results
+        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r1-identity-junit-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/r1-identity-public.xml
+          if-no-files-found: error
+          retention-days: 30
+      - name: Verify migration rollback and reapply
+        run: |
+          python rebuild/r1-01a/tools/migrate.py down
+          python rebuild/r1-01a/tools/migrate.py up
+      - name: Remove the disposable instance
+        if: always()
+        run: docker rm -fv yanshi-a1-pg-local
