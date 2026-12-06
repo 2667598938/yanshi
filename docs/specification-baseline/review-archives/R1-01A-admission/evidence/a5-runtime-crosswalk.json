@@ -21,8 +21,8 @@
   "summary": {
     "total": 48,
     "status_counts": {
-      "covered": 41,
-      "partial": 7,
+      "covered": 40,
+      "partial": 8,
       "not_run": 0,
       "blocked_environment": 0
     }
@@ -639,7 +639,7 @@
     {
       "id": "R1-01A-T23",
       "operation": "identity.registration.confirm",
-      "status": "covered",
+      "status": "partial",
       "observed": "完整注册确认仅写一组主体、账号、身份、凭据、同意、回执和事件；确认时没有会话。",
       "evidence": [
         {
@@ -660,6 +660,14 @@
           "execution": "browser_registration",
           "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
           "case": "test_browser_registration_requires_explicit_login"
+        }
+      ],
+      "gaps": [
+        {
+          "status": "blocked_environment",
+          "owner": "Codex 1",
+          "release_condition": "复用 T48 的权威钱包准入条件。固定商业候选 SHA、同一合成主体、只读账本快照和注册赠额策略。分别核验注册确认前后没有未授权钱包变更，已获批准的注册赠额须单独说明并与认证扣款区分。",
+          "record": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461349622"
         }
       ]
     },
