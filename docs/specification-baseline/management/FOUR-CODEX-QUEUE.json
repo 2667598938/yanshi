@@ -57,10 +57,10 @@
       "pr": 34,
       "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-      "status": "review",
-      "dev_status": "ready_for_review",
-      "audit_status": "awaiting_review",
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "reviewed_sha": "d81f797aec9d5c0ed22b46535bdbb1beda204a1c",
       "runtime_status": "not_run",
       "workspace": "/workspace/yanshi-codex-1",
       "write_paths": [
@@ -117,13 +117,30 @@
         "按发现给出具体后续整改任务、负责人、审查者、固定基线、可写路径、PR目标、验收及依赖，不能因旧池awaiting_evidence重复开发。",
         "仅提交本卡独占文档；codex-4交叉审查总控所写文档，codex-1不得自行审定本卡通过。"
       ],
-      "next_action": "codex-4 复核 #34 当前 head 和本次中央队列变更，单独记录各自 reviewed_sha。codex-1 收到结果后刷新当前 CI、证据和派工。",
+      "next_action": "已集成。正式后续状态从最新 main 队列读取。",
       "candidate_sha": "d81f797aec9d5c0ed22b46535bdbb1beda204a1c",
       "base_branch": "main",
       "delivery_evidence": {
         "path": "docs/four-codex/codex-1/2026-12-06-dispatch.md",
         "sha256": "850977f5df94aa08ed89e4b58937c06f8299b0c3e8d19bdc42077a95148bf7fd",
         "pr": "https://github.com/2667598938/yanshi/pull/34"
+      },
+      "review_checkpoint": {
+        "reviewer": "codex-4",
+        "reviewed_sha": "d81f797aec9d5c0ed22b46535bdbb1beda204a1c",
+        "review": "https://github.com/2667598938/yanshi/pull/34#issuecomment-7457422140"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/34",
+        "merge_sha": "220bbd5cf888f754b2ecec652819bd02afed85c4",
+        "verified_main_sha": "220bbd5cf888f754b2ecec652819bd02afed85c4",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47637834240",
+        "verified_files": [
+          {
+            "path": "docs/four-codex/codex-1/2026-12-06-dispatch.md",
+            "sha256": "850977f5df94aa08ed89e4b58937c06f8299b0c3e8d19bdc42077a95148bf7fd"
+          }
+        ]
       }
     },
     {
@@ -249,7 +266,7 @@
         "Web Locks缺失及真实多标签有运行结果；不能以注入模拟锁证明浏览器支持，不能运行标blocked/not_run。",
         "提交完整候选SHA及证据SHA-256给codex-1独立复验；不自行关闭V-A1..V-A5或宣称48/48。"
       ],
-      "next_action": "Codex 2 交 T33/T40/T44/T45/T47 的运行证据或具体阻断，拆分 14 项部分覆盖的缺口，确认哪些增量可独立回交 #32。浏览器支持范围、页面提示及接线另作决策和验收。Codex 1 对 #32 新候选复核常规与专项 CI 及集成证据。",
+      "next_action": "确认可独立回交 #32 的验收增量。T32/T35 待资源和压测条件，T41 待准入后的 Owner 夹具，T45 待受保护对象合同，T48 待集成日志、网络和账本证据。A5 浏览器范围和页面接线另验。",
       "audit_findings": [
         {
           "id": "R012-01",
@@ -272,17 +289,17 @@
           "action": "核对撤销过期revision的STATE_CONFLICT/REVISION_CONFLICT有效合同；验无撤销副作用再修复。"
         }
       ],
-      "candidate_sha": "81810e6d83eea7019215b9f3a20515cc42276e9d",
+      "candidate_sha": "5c3f80e09a94e061170bc3059f547750b3a37ae2",
       "base_branch": "business/r1-identity-integration",
       "integration_policy": "修复PR以business/r1-identity-integration为base，仅将本任务增量回交现有PR #32的候选分支；#32之后仍须codex-1按固定SHA独立审计和集成验收。#31仅作字段/迁移参考，不合并。",
       "review_checkpoint": {
         "reviewer": "codex-1",
-        "reviewed_sha": "81810e6d83eea7019215b9f3a20515cc42276e9d",
-        "scope": "当前 #35 的 diff、归档及 48 项映射完整性",
-        "result": "证据增量核对通过，整卡仍开放。53 条专项测试成功，48 项映射有 29 项本地覆盖、14 项部分、5 项未执行。",
-        "artifact": "https://github.com/2667598938/yanshi/actions/runs/47640458347/artifacts/15983043729",
-        "artifact_sha256": "2ee8655a4cd68cc51b6f5fe0a8229d72c15a35f3f307bb478fdb9ecae8c78032",
-        "review": "https://github.com/2667598938/yanshi/pull/35#issuecomment-7456246192"
+        "reviewed_sha": "5c3f80e09a94e061170bc3059f547750b3a37ae2",
+        "scope": "新增验收测试与证据、当前专项归档及 T48 剩余条件",
+        "result": "专项 CI 68 项成功。整卡 43 项本地覆盖、5 项部分覆盖。",
+        "artifact": "https://github.com/2667598938/yanshi/actions/runs/47645414425/artifacts/15985339808",
+        "artifact_sha256": "c3f1cd107d4c08baeb02f74470e4c3b883497e748ea14d7fc4374f74513e9c7f",
+        "review": "https://github.com/2667598938/yanshi/pull/35#issuecomment-7457420889"
       }
     },
     {
@@ -618,12 +635,12 @@
       "depends_on": [
         "4C-LEARN-002"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "candidate_sha": null,
-      "reviewed_sha": null,
-      "runtime_status": "not_run",
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "candidate_sha": "14bcbb1803070dc0bd6a26db7b5c0b37f5846015",
+      "reviewed_sha": "14bcbb1803070dc0bd6a26db7b5c0b37f5846015",
+      "runtime_status": "passed",
       "spec_ref": "099fc12b632749c614ef4533fc5d26c4f9f23f2a",
       "code_base_ref": "099fc12b632749c614ef4533fc5d26c4f9f23f2a",
       "target_branch": "test/four-codex-learning-offline-roundtrip-003",
@@ -632,7 +649,7 @@
       "write_paths": [
         "web/tests/tasks-offline-roundtrip.test.js"
       ],
-      "pr": null,
+      "pr": 39,
       "approval_basis": "ONB-D01、PLAN-D01/02/04/07/09，学习报告 LEARN002-T03，已集成的页面候选 #38。",
       "external_gates": [
         "仅覆盖现行本地流程及模拟 HTTP 边界。新 planning.task.* 命令、新 sync.push、账号隔离验收、跨设备回放及真实 PostgreSQL 并发准入沿原任务记录。",
@@ -643,7 +660,24 @@
         "重新加载后任务仍可见。模拟恢复连接后由现有旧接口回执触发同步，核对单条任务、revision 更新、匹配 outbox 项清理及任务 KPI 保持一致。",
         "运行新增 Vitest 文件和现有同步边界、任务 CRUD 回归，交命令、退出码、候选 SHA 和实际输出。PR 记录 mock 的边界。"
       ],
-      "next_action": "Codex 3 领取已准入的测试切片，按 LEARN002-T03 从最新 main 固定父基线实现并送审。Codex 1 独立复核。"
+      "next_action": "已集成。正式后续状态从最新 main 队列读取。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "reviewed_sha": "14bcbb1803070dc0bd6a26db7b5c0b37f5846015",
+        "review": "https://github.com/2667598938/yanshi/pull/39#issuecomment-7457420616"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/39",
+        "merge_sha": "2eca37e1607c1e6df98ad20849cc7e292f42928b",
+        "verified_main_sha": "220bbd5cf888f754b2ecec652819bd02afed85c4",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47643688704",
+        "verified_files": [
+          {
+            "path": "web/tests/tasks-offline-roundtrip.test.js",
+            "sha256": "93350158bfba040fcfef0bf9539826673177a805631c1aadd4a0ffdf45da8f13"
+          }
+        ]
+      }
     }
   ],
   "required_workflows_by_pr": {
@@ -679,6 +713,13 @@
         "owner": "codex-1",
         "next_action": "补历史原件及处置记录，再核对正式合同和安全准入。"
       }
-    ]
+    ],
+    "configuration_integration": {
+      "pr": 33,
+      "reviewed_sha": "4a2912e1c3226d6044eee4f20ef0fc62159a0ccb",
+      "merge_sha": "ace19fd2f76eaa1d9cc7e7bc2291cd37160d86c0",
+      "review": "https://github.com/2667598938/yanshi/pull/33#issuecomment-7457421932",
+      "source": "main"
+    }
   }
 }
