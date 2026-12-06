@@ -608,6 +608,42 @@
           }
         ]
       }
+    },
+    {
+      "id": "4C-LEARN-003",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "补任务页面现有离线保存与重连回归",
+      "scope": "补 LEARN002-T03 的页面与现有 store、Dexie outbox 和旧 HTTP 回执边界之间的测试。若发现产品代码缺陷，以最小失败用例和定位回交总控。",
+      "depends_on": [
+        "4C-LEARN-002"
+      ],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "runtime_status": "not_run",
+      "spec_ref": "099fc12b632749c614ef4533fc5d26c4f9f23f2a",
+      "code_base_ref": "099fc12b632749c614ef4533fc5d26c4f9f23f2a",
+      "target_branch": "test/four-codex-learning-offline-roundtrip-003",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-learning-offline-roundtrip-003",
+      "write_paths": [
+        "web/tests/tasks-offline-roundtrip.test.js"
+      ],
+      "pr": null,
+      "approval_basis": "ONB-D01、PLAN-D01/02/04/07/09，学习报告 LEARN002-T03，已集成的页面候选 #38。",
+      "external_gates": [
+        "仅覆盖现行本地流程及模拟 HTTP 边界。新 planning.task.* 命令、新 sync.push、账号隔离验收、跨设备回放及真实 PostgreSQL 并发准入沿原任务记录。",
+        "现有主线执行任务保存和 outbox 写入。若当前行为无法满足断言，交固定候选、断言输出和涉及路径，由 Codex 1 判定实现边界。"
+      ],
+      "acceptance": [
+        "任务页在模拟离线期间保存一条任务。使用真实 Pinia、任务 store、Dexie（fake IndexedDB）和现有同步引擎，核对本地任务与 outbox 同时存在。",
+        "重新加载后任务仍可见。模拟恢复连接后由现有旧接口回执触发同步，核对单条任务、revision 更新、匹配 outbox 项清理及任务 KPI 保持一致。",
+        "运行新增 Vitest 文件和现有同步边界、任务 CRUD 回归，交命令、退出码、候选 SHA 和实际输出。PR 记录 mock 的边界。"
+      ],
+      "next_action": "Codex 3 领取已准入的测试切片，按 LEARN002-T03 从最新 main 固定父基线实现并送审。Codex 1 独立复核。"
     }
   ],
   "required_workflows_by_pr": {
