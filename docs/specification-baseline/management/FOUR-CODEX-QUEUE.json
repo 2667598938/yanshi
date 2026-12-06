@@ -678,6 +678,41 @@
           }
         ]
       }
+    },
+    {
+      "id": "4C-LEARN-004",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "验收删除任务后保留关联专注历史",
+      "scope": "补现有任务删除和专注记录独立性的本地页面回归，仅增加一个测试文件。",
+      "depends_on": [
+        "4C-LEARN-003"
+      ],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "runtime_status": "not_run",
+      "spec_ref": "b9433e1f327ca97a76f2717baab9c5c82e75ffd3",
+      "code_base_ref": "b9433e1f327ca97a76f2717baab9c5c82e75ffd3",
+      "target_branch": "test/four-codex-learning-task-deletion-004",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-learning-task-deletion-004",
+      "write_paths": [
+        "web/tests/task-deletion-keeps-focus.test.js"
+      ],
+      "pr": null,
+      "approval_basis": "FOCUS-D07、PLAN-D09、26-r0-06-focus-domain 的历史保留规则，以及 #39 已交候选卡。",
+      "external_gates": [
+        "使用合成账号与现有页面、store 和本地数据库。真实在线、跨端同步和新数据合同保持独立验收。若现有行为不符，先提交失败复验及路径定位供总控拆分修复。"
+      ],
+      "acceptance": [
+        "用真实任务 store 和本地测试数据库建立已同步任务及关联专注会话。从任务页删除目标任务，核对任务消失及只有该任务的同步删除记录。",
+        "关联专注会话仍能读取，ID、既有引用和有效时长事实保持一致，重开库后仍可读取。",
+        "实际运行新增文件、focus-results 和 learning-cycle 回归，提交命令、退出码、候选 SHA 和证据。"
+      ],
+      "next_action": "Codex 3 在已合入的队列发布后领取，完成单文件回归并交 Codex 1 审查。"
     }
   ],
   "required_workflows_by_pr": {
