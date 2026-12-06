@@ -46,7 +46,7 @@
   ],
   "current_checkpoint": {
     "date": "2026-12-06",
-    "main_sha": "21c80de5b5585b28fe070553f81e7a4534a0b016",
+    "main_sha": "c1f85c1e2d2791dfecc45679d53c52714c76bbd4",
     "authorization": "AUTH-OWNER-FULL-20261206",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
@@ -55,10 +55,10 @@
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,
-        "head_sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
+        "head_sha": "abaefbc38528eae17a936d53beb8f54eb894f334",
         "state": "draft_acceptance_open",
-        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461789177",
-        "next_action": "当前身份专项回读已完成；继续隔离注册页面的 T25 整改和 A5 分项。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7467374793",
+        "next_action": "A5 隔离会话入口已集成；继续 T46。"
       },
       {
         "task_id": "4C-COLLAB-AI-001",
@@ -243,27 +243,62 @@
       {
         "task_id": "4C-ID-017",
         "role": "codex-2",
-        "state": "fixing",
-        "next_action": "Codex 2 修复 T25 成功响应无法解析时的原确认恢复，交新 SHA 复审。",
-        "evidence": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467052508",
+        "state": "integrated",
+        "next_action": "已接续 4C-ID-018。",
+        "evidence": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467243713",
         "pr": 96,
-        "head_sha": "88943f1a43320e298b99b1e0d39482b783026c54"
+        "head_sha": "a66a8317911e66956d900a50307af9c1db49fe92"
       },
       {
         "task_id": "4C-LEARN-028",
         "role": "codex-3",
+        "state": "integrated",
+        "next_action": "已接续 4C-LEARN-029。",
+        "evidence": "https://github.com/2667598938/yanshi/pull/99#issuecomment-7467311600",
+        "pr": 99,
+        "head_sha": "1051eb5f211ab3c7fe510f97f7f299161eccd0e3"
+      },
+      {
+        "task_id": "4C-ID-018",
+        "role": "codex-2",
+        "state": "integrated",
+        "next_action": "已接续 4C-ID-019。",
+        "evidence": "https://github.com/2667598938/yanshi/pull/101#issuecomment-7467342707",
+        "pr": 101,
+        "head_sha": "84a849317c1518833af8ed793fe20364d7ab1444"
+      },
+      {
+        "task_id": "4C-ID-019",
+        "role": "codex-2",
         "state": "assigned",
-        "next_action": "交独立复验和实际证据。",
-        "evidence": "https://github.com/2667598938/yanshi/pull/97#issuecomment-7467147947"
+        "next_action": "提交完整候选 SHA 和实际验收证据。",
+        "evidence": "https://github.com/2667598938/yanshi/pull/101#issuecomment-7467346519"
+      },
+      {
+        "task_id": "4C-LEARN-029",
+        "role": "codex-3",
+        "state": "integrated",
+        "next_action": "已接续 4C-LEARN-030。",
+        "evidence": "https://github.com/2667598938/yanshi/pull/100#issuecomment-7467367507",
+        "pr": 100,
+        "head_sha": "4c1bcaee800b8c3648bee79b8066be9b365a6ff4"
+      },
+      {
+        "task_id": "4C-LEARN-030",
+        "role": "codex-3",
+        "state": "review",
+        "next_action": "已独立复验 6 项，待同 SHA CI。",
+        "evidence": "https://github.com/2667598938/yanshi/pull/102#issuecomment-7467356811",
+        "pr": 102,
+        "head_sha": "c35d23e4a461a9c466c9956b86bb1157ed8ba1ba"
       }
     ],
     "queue_review": {
-      "pr": 94,
+      "pr": 98,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "3e06c838822b0828d718048d59297ac3c5db8e49",
-      "review": "https://github.com/2667598938/yanshi/pull/94#issuecomment-7461834466",
-      "merge_sha": "02faae465cfe45817787bcb207214babd390fc50"
+      "reviewed_sha": "7f8e5000915d7b44842de3c05719a2e673272719",
+      "readback": "https://github.com/2667598938/yanshi/pull/98#issuecomment-7467302331"
     },
     "execution_roles": {
       "primary": [
