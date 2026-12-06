@@ -36,6 +36,14 @@ function loadCycle() {
   } catch { return { rest: null, cycleCount: 0 } }
 }
 
+function isCountedPomodoro({ mode, plannedMin, actualSec }) {
+  if (mode === 'stopwatch') return false
+  // Older records can lack the planned duration needed to identify an early finish.
+  const finishedEarly = mode === 'timer' && Number.isFinite(plannedMin) && plannedMin > 0
+    && Number.isFinite(actualSec) && actualSec >= 0 && actualSec < plannedMin * 60
+  return !finishedEarly
+}
+
 // 模式：timer 倒计时（到点自动完成）；stopwatch 正向计时（手动结束）
 // 状态：idle → focusing ⇄ paused；180 分钟 / 暂停 30 分钟自动 quit；放弃保留实际时长
 export const useTimerStore = defineStore('timer', {
@@ -96,19 +104,13 @@ export const useTimerStore = defineStore('timer', {
       return this.todaySessions.reduce((a, x) => a + x.actualSec / 60, 0)
     },
     todayCount() {
-      return this.todayDone.filter(({ mode, plannedMin, actualSec }) => {
-        if (mode === 'stopwatch') return false
-        // Older records can lack the planned duration needed to identify an early finish.
-        const finishedEarly = mode === 'timer' && Number.isFinite(plannedMin) && plannedMin > 0
-          && Number.isFinite(actualSec) && actualSec >= 0 && actualSec < plannedMin * 60
-        return !finishedEarly
-      }).length
+      return this.todayDone.filter(isCountedPomodoro).length
     },
     totalMin() {
       return this.effectiveSessions.reduce((a, x) => a + x.actualSec / 60, 0)
     },
     totalCount() {
-      return this.doneSessions.length
+      return this.doneSessions.filter(isCountedPomodoro).length
     },
     longestSec() {
       return this.effectiveSessions.reduce((m, x) => Math.max(m, x.actualSec || 0), 0)
