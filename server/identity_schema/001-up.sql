@@ -13,7 +13,10 @@ CREATE TABLE yanshi_identity."principals" (
   "auth_epoch" BIGINT NOT NULL,
   "permission_epoch" BIGINT NOT NULL,
   "disabled_at" TIMESTAMPTZ,
-  PRIMARY KEY ("id")
+  PRIMARY KEY ("id"),
+  CONSTRAINT "principal_user_kind" CHECK (kind = 'user'),
+  CONSTRAINT "principal_status" CHECK (status IN ('active', 'disabled')),
+  CONSTRAINT "principal_epochs" CHECK (auth_epoch >= 0 AND permission_epoch >= 0)
 );
 
 CREATE INDEX "principals_idx_0" ON yanshi_identity."principals" ("kind", "status");
@@ -29,7 +32,9 @@ CREATE TABLE yanshi_identity."accounts" (
   "deletion_state" TEXT NOT NULL,
   PRIMARY KEY ("id"),
   UNIQUE ("principal_id"),
-  UNIQUE ("public_handle")
+  UNIQUE ("public_handle"),
+  CONSTRAINT "account_active" CHECK (status = 'active'),
+  CONSTRAINT "account_public_handle" CHECK (position('@' in public_handle) = 0)
 );
 
 CREATE INDEX "accounts_idx_0" ON yanshi_identity."accounts" ("status", "registered_at");
@@ -50,7 +55,8 @@ CREATE TABLE yanshi_identity."auth_identities" (
   "normalization_version" TEXT NOT NULL,
   PRIMARY KEY ("id"),
   UNIQUE ("principal_id", "id"),
-  UNIQUE ("issuer", "app_namespace", "subject_digest")
+  UNIQUE ("issuer", "app_namespace", "subject_digest"),
+  CONSTRAINT "active_identity_verified" CHECK (status <> 'active' OR verified_at IS NOT NULL)
 );
 
 CREATE INDEX "auth_identities_idx_0" ON yanshi_identity."auth_identities" ("principal_id", "status");
@@ -72,7 +78,8 @@ CREATE TABLE yanshi_identity."auth_credentials" (
   "revoked_at" TIMESTAMPTZ,
   "metadata" JSONB NOT NULL,
   PRIMARY KEY ("id"),
-  UNIQUE ("principal_id", "id")
+  UNIQUE ("principal_id", "id"),
+  CONSTRAINT "password_credential_shape" CHECK (kind <> 'password' OR (identity_id IS NOT NULL AND secret_digest IS NOT NULL AND public_key IS NULL AND secret_ref IS NULL AND encode(secret_digest, 'escape') ~ $phc$^\$argon2id\$v=[0-9]+\$m=[1-9][0-9]*,t=[1-9][0-9]*,p=[1-9][0-9]*\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$$phc$))
 );
 
 CREATE INDEX "auth_credentials_idx_0" ON yanshi_identity."auth_credentials" ("principal_id", "kind", "status");
@@ -112,7 +119,12 @@ CREATE TABLE yanshi_identity."auth_sessions" (
   "last_activity_at" TIMESTAMPTZ NOT NULL,
   "csrf_digest" BYTEA,
   PRIMARY KEY ("id"),
-  UNIQUE ("principal_id", "id")
+  UNIQUE ("principal_id", "id"),
+  CONSTRAINT "session_audience_mfa" CHECK (audience = 'user' AND mfa_at IS NULL),
+  CONSTRAINT "session_epochs" CHECK (auth_epoch >= 0 AND permission_epoch >= 0),
+  CONSTRAINT "session_absolute_expiry" CHECK (isfinite(authenticated_at) AND expires_at = authenticated_at + INTERVAL '2592000 seconds'),
+  CONSTRAINT "session_activity_bounds" CHECK (last_activity_at BETWEEN authenticated_at AND expires_at),
+  CONSTRAINT "session_csrf_active_only" CHECK (csrf_digest IS NULL OR (status = 'active' AND revoked_at IS NULL))
 );
 
 CREATE INDEX "auth_sessions_idx_0" ON yanshi_identity."auth_sessions" ("principal_id", "status", "expires_at");
@@ -136,7 +148,9 @@ CREATE TABLE yanshi_identity."refresh_credentials" (
   UNIQUE ("principal_id", "id"),
   UNIQUE ("principal_id", "session_id", "family_id", "id"),
   UNIQUE ("token_digest"),
-  UNIQUE ("parent_id")
+  UNIQUE ("parent_id"),
+  CONSTRAINT "refresh_expiry_order" CHECK (isfinite(issued_at) AND isfinite(expires_at) AND expires_at > issued_at),
+  CONSTRAINT "refresh_parent_distinct" CHECK (parent_id IS NULL OR parent_id <> id)
 );
 
 CREATE INDEX "refresh_credentials_idx_0" ON yanshi_identity."refresh_credentials" ("family_id", "issued_at");
@@ -157,7 +171,10 @@ CREATE TABLE yanshi_identity."access_credentials" (
   "audience" TEXT NOT NULL,
   "revoked_at" TIMESTAMPTZ,
   PRIMARY KEY ("id"),
-  UNIQUE ("token_digest")
+  UNIQUE ("token_digest"),
+  CONSTRAINT "access_user_audience" CHECK (audience = 'user'),
+  CONSTRAINT "access_epochs" CHECK (auth_epoch >= 0 AND permission_epoch >= 0),
+  CONSTRAINT "access_expiry_bound" CHECK (isfinite(issued_at) AND expires_at > issued_at AND expires_at <= issued_at + INTERVAL '600 seconds')
 );
 
 CREATE INDEX "access_credentials_idx_0" ON yanshi_identity."access_credentials" ("session_id", "expires_at");
@@ -213,7 +230,11 @@ CREATE TABLE yanshi_identity."verification_challenges" (
   "consumed_at" TIMESTAMPTZ,
   "normalized_target_cipher" BYTEA,
   "normalization_version" TEXT NOT NULL,
-  PRIMARY KEY ("id")
+  PRIMARY KEY ("id"),
+  CONSTRAINT "challenge_registration_only" CHECK (principal_id IS NULL AND purpose = 'registration' AND channel_key = 'email'),
+  CONSTRAINT "challenge_expiry" CHECK (isfinite(issued_at) AND expires_at = issued_at + INTERVAL '300 seconds'),
+  CONSTRAINT "challenge_attempt_limit" CHECK (attempts BETWEEN 0 AND 5),
+  CONSTRAINT "challenge_locked_at_limit" CHECK (attempts < 5 OR status = 'locked')
 );
 
 CREATE INDEX "verification_challenges_idx_0" ON yanshi_identity."verification_challenges" ("target_digest", "purpose", "issued_at");
@@ -254,7 +275,8 @@ CREATE TABLE yanshi_identity."registration_intents" (
   "confirm_hash" BYTEA,
   "confirmation_receipt_id" UUID,
   PRIMARY KEY ("id"),
-  UNIQUE ("challenge_id")
+  UNIQUE ("challenge_id"),
+  CONSTRAINT "intent_account_creation_facts" CHECK ((status = 'created' AND account_id IS NOT NULL AND confirmed_at IS NOT NULL AND confirmation_receipt_id IS NOT NULL) OR (status <> 'created' AND account_id IS NULL AND confirmed_at IS NULL AND confirmation_receipt_id IS NULL))
 );
 
 CREATE INDEX "registration_intents_idx_0" ON yanshi_identity."registration_intents" ("status", "expires_at");
@@ -280,7 +302,9 @@ CREATE TABLE yanshi_identity."purpose_tickets" (
   "binding_hash" BYTEA NOT NULL,
   PRIMARY KEY ("id"),
   UNIQUE ("ticket_digest"),
-  UNIQUE ("challenge_id", "purpose")
+  UNIQUE ("challenge_id", "purpose"),
+  CONSTRAINT "ticket_registration_purpose" CHECK ((purpose = 'registration_verify' AND intent_id IS NULL) OR (purpose = 'registration_confirm' AND intent_id IS NOT NULL)),
+  CONSTRAINT "ticket_expiry_bound" CHECK (isfinite(issued_at) AND expires_at > issued_at AND expires_at <= issued_at + CASE WHEN purpose = 'registration_verify' THEN INTERVAL '300 seconds' WHEN purpose = 'registration_confirm' THEN INTERVAL '600 seconds' END)
 );
 
 CREATE INDEX "purpose_tickets_idx_0" ON yanshi_identity."purpose_tickets" ("challenge_id", "purpose");
@@ -296,7 +320,8 @@ CREATE TABLE yanshi_identity."auth_target_guards" (
   "active_challenge_id" UUID,
   "normalization_version" TEXT NOT NULL,
   PRIMARY KEY ("id"),
-  UNIQUE ("target_digest", "purpose")
+  UNIQUE ("target_digest", "purpose"),
+  CONSTRAINT "target_global_has_no_challenge" CHECK (purpose <> '__all__' OR active_challenge_id IS NULL)
 );
 
 CREATE TABLE yanshi_identity."auth_rate_attempts" (
@@ -309,7 +334,8 @@ CREATE TABLE yanshi_identity."auth_rate_attempts" (
   "kind" TEXT NOT NULL,
   "occurred_at" TIMESTAMPTZ NOT NULL,
   "request_fingerprint" BYTEA,
-  PRIMARY KEY ("id")
+  PRIMARY KEY ("id"),
+  CONSTRAINT "rate_attempt_business_purpose" CHECK (purpose <> '__all__')
 );
 
 CREATE INDEX "auth_rate_attempts_idx_0" ON yanshi_identity."auth_rate_attempts" ("target_digest", "kind", "occurred_at");
@@ -338,7 +364,8 @@ CREATE TABLE yanshi_identity."preauth_issue_receipts" (
   "challenge_id" UUID NOT NULL,
   "expires_at" TIMESTAMPTZ NOT NULL,
   PRIMARY KEY ("id"),
-  UNIQUE ("target_digest", "purpose", "idempotency_key")
+  UNIQUE ("target_digest", "purpose", "idempotency_key"),
+  CONSTRAINT "preauth_receipt_business_purpose" CHECK (purpose <> '__all__')
 );
 
 CREATE INDEX "preauth_issue_receipts_idx_0" ON yanshi_identity."preauth_issue_receipts" ("expires_at");
@@ -389,7 +416,8 @@ CREATE TABLE yanshi_identity."command_receipts" (
   "receipt_payload" JSONB,
   "completed_at" TIMESTAMPTZ,
   PRIMARY KEY ("id"),
-  UNIQUE ("actor_id", "command_key", "idempotency_key")
+  UNIQUE ("actor_id", "command_key", "idempotency_key"),
+  CONSTRAINT "receipt_nonnegative_revision" CHECK (new_revision IS NULL OR new_revision >= 0)
 );
 
 CREATE INDEX "command_receipts_idx_0" ON yanshi_identity."command_receipts" ("actor_id", "created_at");
@@ -415,7 +443,9 @@ CREATE TABLE yanshi_identity."domain_outbox" (
   "publish_state" TEXT NOT NULL,
   "published_at" TIMESTAMPTZ,
   PRIMARY KEY ("id"),
-  UNIQUE ("event_id")
+  UNIQUE ("event_id"),
+  CONSTRAINT "outbox_identity_event" CHECK (event_type IN ('AccountCreated', 'SessionRevoked')),
+  CONSTRAINT "outbox_nonnegative_revision" CHECK (aggregate_revision >= 0)
 );
 
 CREATE INDEX "domain_outbox_idx_0" ON yanshi_identity."domain_outbox" ("publish_state", "created_at");
@@ -487,5 +517,48 @@ CREATE UNIQUE INDEX auth_password_active ON yanshi_identity.auth_credentials(ide
 CREATE UNIQUE INDEX refresh_one_root ON yanshi_identity.refresh_credentials(session_id) WHERE parent_id IS NULL;
 
 CREATE UNIQUE INDEX refresh_one_live ON yanshi_identity.refresh_credentials(family_id) WHERE consumed_at IS NULL AND revoked_at IS NULL;
+
+CREATE UNIQUE INDEX registration_policy_singleton ON yanshi_identity.auth_registration_policy_guard ((true));
+
+CREATE FUNCTION yanshi_identity.reject_guarded_change() RETURNS trigger
+LANGUAGE plpgsql
+AS $guard$
+BEGIN
+  RAISE check_violation USING MESSAGE = TG_ARGV[0],
+    SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, CONSTRAINT = TG_NAME;
+END;
+$guard$;
+
+CREATE TRIGGER identity_binding_immutable BEFORE UPDATE ON yanshi_identity.auth_identities
+FOR EACH ROW WHEN (ROW(OLD.principal_id, OLD.issuer, OLD.app_namespace, OLD.subject_digest, OLD.normalization_version) IS DISTINCT FROM ROW(NEW.principal_id, NEW.issuer, NEW.app_namespace, NEW.subject_digest, NEW.normalization_version))
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Identity bindings and normalization version are immutable');
+
+CREATE TRIGGER session_absolute_window_immutable BEFORE UPDATE ON yanshi_identity.auth_sessions
+FOR EACH ROW WHEN (ROW(OLD.authenticated_at, OLD.expires_at) IS DISTINCT FROM ROW(NEW.authenticated_at, NEW.expires_at))
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('The absolute session window is immutable');
+
+CREATE TRIGGER session_activity_monotonic BEFORE UPDATE ON yanshi_identity.auth_sessions
+FOR EACH ROW WHEN (NEW.last_activity_at < OLD.last_activity_at)
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Session activity cannot move backwards');
+
+CREATE TRIGGER provider_version_immutable BEFORE UPDATE OR DELETE ON yanshi_identity.auth_provider_versions
+FOR EACH ROW
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Provider versions are immutable');
+
+CREATE TRIGGER legal_document_content_immutable BEFORE UPDATE ON yanshi_identity.legal_documents
+FOR EACH ROW WHEN (ROW(OLD.id, OLD.document_key, OLD.version, OLD.content_ref, OLD.content_hash) IS DISTINCT FROM ROW(NEW.id, NEW.document_key, NEW.version, NEW.content_ref, NEW.content_hash))
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Legal document version content is immutable');
+
+CREATE TRIGGER legal_acceptance_immutable BEFORE UPDATE OR DELETE ON yanshi_identity.legal_acceptances
+FOR EACH ROW
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('Legal acceptances are immutable');
+
+CREATE TRIGGER registration_policy_id_immutable BEFORE UPDATE ON yanshi_identity.auth_registration_policy_guard
+FOR EACH ROW WHEN (ROW(OLD.id) IS DISTINCT FROM ROW(NEW.id))
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('The registration policy guard ID is immutable');
+
+CREATE TRIGGER registration_policy_no_delete BEFORE DELETE ON yanshi_identity.auth_registration_policy_guard
+FOR EACH ROW
+EXECUTE FUNCTION yanshi_identity.reject_guarded_change('The registration policy guard must remain available after initialization');
 
 COMMIT;

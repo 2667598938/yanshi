@@ -7,8 +7,14 @@ import hashlib
 import json
 from pathlib import Path
 
+if __package__:
+    from .constraints import checks, guard_statements
+else:
+    from constraints import checks, guard_statements
+
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / 'docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json'
+APPROVED_PARAMETERS = ROOT / 'docs/specification-baseline/review-archives/R1-01A-admission/contracts/approved-parameters.json'
 SCHEMA = 'yanshi_identity'
 
 
@@ -28,6 +34,7 @@ def qualified(table):
 
 def render(contract):
     tables = contract['tables']
+    table_checks = checks(json.loads(APPROVED_PARAMETERS.read_text(encoding='utf-8')))
     upgrade = ['BEGIN;', "SET LOCAL lock_timeout = '5s';", 'CREATE SCHEMA yanshi_identity;']
     foreign_keys = []
     graph = []
@@ -48,6 +55,8 @@ def render(contract):
         definitions.append(f"PRIMARY KEY ({columns(table['primary_key'])})")
         for unique in table['unique']:
             definitions.append(f"UNIQUE ({columns(unique.split(','))})")
+        for constraint, condition in table_checks.get(name, {}).items():
+            definitions.append(f'CONSTRAINT {quote(constraint)} CHECK ({condition})')
         upgrade.append(f'CREATE TABLE {qualified(name)} (\n  ' + ',\n  '.join(definitions) + '\n);')
         for index, fk in enumerate(table['foreign_keys']):
             constraint = f'{name}_fk_{index}'
@@ -68,12 +77,14 @@ def render(contract):
         'CREATE UNIQUE INDEX refresh_one_root ON yanshi_identity.refresh_credentials(session_id) WHERE parent_id IS NULL;',
         'CREATE UNIQUE INDEX refresh_one_live ON yanshi_identity.refresh_credentials(family_id) WHERE consumed_at IS NULL AND revoked_at IS NULL;',
     ])
+    upgrade.extend(guard_statements(SCHEMA))
     upgrade.append('COMMIT;')
     downgrade = ['BEGIN;', "SET LOCAL lock_timeout = '5s';"]
     for table, constraint in reversed(foreign_keys):
         downgrade.append(f'ALTER TABLE {qualified(table)} DROP CONSTRAINT {quote(constraint)};')
     for table in reversed(tables):
         downgrade.append(f"DROP TABLE {qualified(table['table'])};")
+    downgrade.append(f'DROP FUNCTION {SCHEMA}.reject_guarded_change();')
     # No CASCADE: unexpected dependents cause the entire rollback to abort.
     downgrade.extend(['DROP SCHEMA yanshi_identity;', 'COMMIT;'])
     return '\n\n'.join(upgrade) + '\n', '\n'.join(downgrade) + '\n', 'graph LR\n' + '\n'.join(graph) + '\n'

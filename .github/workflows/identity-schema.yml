@@ -36,4 +36,4 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - name: Verify physical contract, migration, rollback and isolation
-        run: python server/identity_schema/test_schema.py
+        run: python -m unittest discover -s server/identity_schema -p 'test*.py' -v

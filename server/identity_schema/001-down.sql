@@ -52,5 +52,6 @@ DROP TABLE yanshi_identity."auth_credentials";
 DROP TABLE yanshi_identity."auth_identities";
 DROP TABLE yanshi_identity."accounts";
 DROP TABLE yanshi_identity."principals";
+DROP FUNCTION yanshi_identity.reject_guarded_change();
 DROP SCHEMA yanshi_identity;
 COMMIT;
