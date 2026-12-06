@@ -857,3 +857,45 @@ def test_registration_page_requests_new_code_after_verification_response_is_lost
             assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
         assert context.cookies(origin) == []
         print(f'Chromium {browser.version}: lost verification response recovered using a fresh challenge')
+
+
+def test_registration_page_checks_uncertain_delivery_without_resending(
+    service, tmp_path, registration_dist,
+):
+    challenges, _, _ = service
+    provider_calls = []
+    policy()
+
+    def interrupt_delivery(challenge_id, target, code):
+        provider_calls.append(challenge_id)
+        raise RuntimeError('synthetic delivery outcome unavailable')
+
+    challenges.adapter.receiver = interrupt_delivery
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+    ) as (browser, origin):
+        context, page = open_registration_page(browser, origin)
+        email = page.get_by_label('邮箱', exact=True)
+        email.fill('registration-delivery-status@example.invalid')
+        endpoint = f'{origin}/api/v1/auth/challenges'
+        with page.expect_response(endpoint) as issued:
+            page.get_by_role('button', name='获取验证码').click()
+        assert issued.value.status == 200
+        first = issued.value.json()
+        assert first['state'] == 'delivery_unknown'
+        expect(page.get_by_role('alert')).to_have_text('暂无法确认验证码是否送达。请检查邮箱后查询投递状态。')
+        expect(page.get_by_label('邮箱验证码')).to_have_count(0)
+
+        email.fill('registration-other-address@example.invalid')
+        expect(page.get_by_role('button', name='获取验证码')).to_be_enabled()
+        email.fill('registration-delivery-status@example.invalid')
+        with page.expect_response(endpoint) as checked:
+            page.get_by_role('button', name='查询投递状态').click()
+        assert checked.value.status == 200
+        assert checked.value.json() == first
+        assert provider_calls == [first['challenge_id']]
+        with transaction() as conn:
+            assert conn.execute('SELECT count(*) AS n FROM verification_deliveries').fetchone()['n'] == 1
+            assert conn.execute('SELECT count(*) AS n FROM registration_intents').fetchone()['n'] == 0
+        assert context.cookies(origin) == []
+        print(f'Chromium {browser.version}: unknown delivery checked twice with a single provider invocation')

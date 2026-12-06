@@ -7,6 +7,7 @@ const step = ref('email')
 const email = ref('')
 const proof = ref('')
 const password = ref('')
+const deliveryStatusTarget = ref(null)
 const documents = ref([])
 const accepted = ref([])
 const busy = ref(false)
@@ -67,6 +68,7 @@ function restart() {
   accepted.value = []
   challengeId = undefined
   issueAttempt = undefined
+  deliveryStatusTarget.value = null
   intent = undefined
   confirmation = undefined
   retryingConfirmation.value = false
@@ -78,12 +80,16 @@ async function issueChallenge() {
   const target = email.value.trim()
   if (issueAttempt?.target !== target) {
     issueAttempt = { target, key: crypto.randomUUID() }
+    deliveryStatusTarget.value = null
   }
   const challenge = await client.issueChallenge(target, issueAttempt.key)
   if (challenge.state !== 'delivered') {
-    error.value = '验证码尚未送达，请稍后重试。'
+    // Query the same issue receipt when delivery is pending or unknown.
+    deliveryStatusTarget.value = target
+    error.value = '暂无法确认验证码是否送达。请检查邮箱后查询投递状态。'
     return
   }
+  deliveryStatusTarget.value = null
   challengeId = challenge.challenge_id
   step.value = 'code'
   notice.value = '请输入发送到邮箱的验证码。'
@@ -202,7 +208,9 @@ onMounted(readLegalDocuments)
           <fieldset v-if="step === 'email'" :disabled="busy">
             <label for="email">邮箱</label>
             <input id="email" v-model="email" type="email" autocomplete="email" required>
-            <button class="primary" type="submit">获取验证码</button>
+            <button class="primary" type="submit">
+              {{ deliveryStatusTarget === email.trim() ? '查询投递状态' : '获取验证码' }}
+            </button>
           </fieldset>
           <fieldset v-else-if="step === 'code'" :disabled="busy">
             <label for="code">邮箱验证码</label>
