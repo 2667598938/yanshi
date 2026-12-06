@@ -1,0 +1,6 @@
+{
+  "command": "docker run (ephemeral password redacted; network none; no published ports)",
+  "exit_code": 0,
+  "stdout": "b07f43e26751a6e3338f3aa7d33527b02ca199584b4cb6a6abc0c1b5d9dc9f92\n",
+  "stderr": ""
+}

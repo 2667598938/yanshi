@@ -1,0 +1,185 @@
+{
+  "task_id": "D-A1",
+  "spec_ref": "09e48c99d36a0751942c2e17d1e9bcd209fa4572",
+  "code_base_ref": "b0d6890084e7aafdd37fdee7c362078150bdc97a",
+  "local_status": "in_progress",
+  "audit_status": "not_run",
+  "manifest_results": [
+    {
+      "package": "R1-01A-admission",
+      "path": "README.md",
+      "expected": "012e0103823894a803555ae28b62ef73d3a926b06c533bd84ea2341420405cce",
+      "actual": "012e0103823894a803555ae28b62ef73d3a926b06c533bd84ea2341420405cce",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/admission-gates.json",
+      "expected": "4b316dc8310e900d9098cb2d234067413d8be06832e16b705f04f0ef8e815eea",
+      "actual": "4b316dc8310e900d9098cb2d234067413d8be06832e16b705f04f0ef8e815eea",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/approved-parameters.json",
+      "expected": "4f566ad9a51a07fecd1ab311ca367078a5cb26aec42839b877b7a0178a427176",
+      "actual": "4f566ad9a51a07fecd1ab311ca367078a5cb26aec42839b877b7a0178a427176",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/data-authority.candidate.json",
+      "expected": "6211c09cf50f7d0d83ff2e341b5cd94bc4f34843eff2c20174378b985f537a77",
+      "actual": "6211c09cf50f7d0d83ff2e341b5cd94bc4f34843eff2c20174378b985f537a77",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/parallel-preparation.json",
+      "expected": "8c0e36c901f53e31e0594c018cadfc8ebe46e500cf8b32cc171974c5d35355e1",
+      "actual": "8c0e36c901f53e31e0594c018cadfc8ebe46e500cf8b32cc171974c5d35355e1",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/runtime-acceptance.candidate.json",
+      "expected": "b0f21b8b0262f0c4e488cdefd2a164fa611dfd5c7eec5e4a075951fe79a0570d",
+      "actual": "b0f21b8b0262f0c4e488cdefd2a164fa611dfd5c7eec5e4a075951fe79a0570d",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/scope-and-requirements.json",
+      "expected": "79495fbeaf5a257643902354665d605b2933cc1839c151fc0ba53fadeebd2372",
+      "actual": "79495fbeaf5a257643902354665d605b2933cc1839c151fc0ba53fadeebd2372",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/source-index.json",
+      "expected": "5c02ddd3af2cb6937fa6e74304ec69abafc6eef7d45ba6f637e731e3205eeca3",
+      "actual": "5c02ddd3af2cb6937fa6e74304ec69abafc6eef7d45ba6f637e731e3205eeca3",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/ten-operation-contracts.candidate.json",
+      "expected": "8c111f30e7733a5111807d1912c680ec447a92fb2884bba518c14ffd225f2293",
+      "actual": "8c111f30e7733a5111807d1912c680ec447a92fb2884bba518c14ffd225f2293",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/transaction-lock-plan.candidate.json",
+      "expected": "67b08320915cadaaba6eea01f7d5c51f81437012ceefd458359d2ac56cfcea94",
+      "actual": "67b08320915cadaaba6eea01f7d5c51f81437012ceefd458359d2ac56cfcea94",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "evidence/decision-draft.source.md",
+      "expected": "5fc9558ca9c0f4b140bca050f383f7eaa0c34df1f3141984abaf7b43edb0654a",
+      "actual": "5fc9558ca9c0f4b140bca050f383f7eaa0c34df1f3141984abaf7b43edb0654a",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "evidence/validation.results.json",
+      "expected": "4f3795febfafe7affa734959b59380cbe8708249aa10b193d58b6d752b85037a",
+      "actual": "4f3795febfafe7affa734959b59380cbe8708249aa10b193d58b6d752b85037a",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "spec/01-implementation-contract.md",
+      "expected": "df262525a3698843bc48bf6123be562f42e13294b20965d02575e83ec7f74771",
+      "actual": "df262525a3698843bc48bf6123be562f42e13294b20965d02575e83ec7f74771",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "spec/02-parallel-roadmap.md",
+      "expected": "e5b4dbb2475eaeb6490b21880a4494d41fdcc36dfaa014416bb54f570305e446",
+      "actual": "e5b4dbb2475eaeb6490b21880a4494d41fdcc36dfaa014416bb54f570305e446",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "spec/03-admission-report.md",
+      "expected": "e0e463ab3c40c3faef08f0a7ad926b268fdc88f7ceb6f36b93d5bb800ff12782",
+      "actual": "e0e463ab3c40c3faef08f0a7ad926b268fdc88f7ceb6f36b93d5bb800ff12782",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "validation/verify_contract.py",
+      "expected": "35db009985186fbffbbd3c1d1771c992f969c555e7b0622b4665e58474c87e28",
+      "actual": "35db009985186fbffbbd3c1d1771c992f969c555e7b0622b4665e58474c87e28",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "DOUBAO-开发总指令.md",
+      "expected": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b",
+      "actual": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "README.md",
+      "expected": "e9dedda2c336c7eb415828399c1773a65ab19d6becbbeb0ec4f0072e3d35b30e",
+      "actual": "e9dedda2c336c7eb415828399c1773a65ab19d6becbbeb0ec4f0072e3d35b30e",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "contracts/R1-01B-research.candidate.json",
+      "expected": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de",
+      "actual": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "contracts/R1-02-preparation.json",
+      "expected": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5",
+      "actual": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "contracts/database-field-contract.candidate.json",
+      "expected": "3bffb4fb5a634b160153ad9e7f44fbdd237c5a9760c79fbe93a8a6b0449b31c4",
+      "actual": "3bffb4fb5a634b160153ad9e7f44fbdd237c5a9760c79fbe93a8a6b0449b31c4",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "contracts/development-worklist.json",
+      "expected": "0bb9d877be5633651e39b04612ee7cf69c9f5713a942e1c9f4efbe976ab1ddd4",
+      "actual": "0bb9d877be5633651e39b04612ee7cf69c9f5713a942e1c9f4efbe976ab1ddd4",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "database-design.md",
+      "expected": "7f0c890da5b26ec65b649044568389b8db02ceca01e6e0ca8ac520c792ba1cd1",
+      "actual": "7f0c890da5b26ec65b649044568389b8db02ceca01e6e0ca8ac520c792ba1cd1",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "original-R1-01A-admission.zip",
+      "expected": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+      "actual": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+      "status": "pass"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "validation.results.json",
+      "expected": "3e95a05ff0a180ef147b8727f3b05d6fbefc91aeb258e90ee2b13ebc7850faf2",
+      "actual": "3e95a05ff0a180ef147b8727f3b05d6fbefc91aeb258e90ee2b13ebc7850faf2",
+      "status": "pass"
+    }
+  ],
+  "migration_status": "not_run"
+}

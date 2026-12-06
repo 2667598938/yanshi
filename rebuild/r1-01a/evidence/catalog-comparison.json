@@ -1,0 +1,2960 @@
+{
+  "exit_code": 0,
+  "expected_columns": 246,
+  "actual_columns": 246,
+  "results": [
+    {
+      "table": "principals",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "principals",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "principals",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "principals",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "principals",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "principals",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "principals",
+      "column": "kind",
+      "status": "pass",
+      "actual": {
+        "table_name": "principals",
+        "column_name": "kind",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "principals",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "principals",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "principals",
+      "column": "auth_epoch",
+      "status": "pass",
+      "actual": {
+        "table_name": "principals",
+        "column_name": "auth_epoch",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "principals",
+      "column": "permission_epoch",
+      "status": "pass",
+      "actual": {
+        "table_name": "principals",
+        "column_name": "permission_epoch",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "principals",
+      "column": "disabled_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "principals",
+        "column_name": "disabled_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "accounts",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "accounts",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "accounts",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "accounts",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "accounts",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "accounts",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "accounts",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "accounts",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "accounts",
+      "column": "public_handle",
+      "status": "pass",
+      "actual": {
+        "table_name": "accounts",
+        "column_name": "public_handle",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "accounts",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "accounts",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "accounts",
+      "column": "registered_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "accounts",
+        "column_name": "registered_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "accounts",
+      "column": "deletion_state",
+      "status": "pass",
+      "actual": {
+        "table_name": "accounts",
+        "column_name": "deletion_state",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "provider_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "provider_key",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "issuer",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "issuer",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "app_namespace",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "app_namespace",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "subject_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "subject_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "subject_cipher",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "subject_cipher",
+        "udt_name": "bytea",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "verified_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "verified_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "unlinked_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "unlinked_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_identities",
+      "column": "normalization_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_identities",
+        "column_name": "normalization_version",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "identity_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "identity_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "kind",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "kind",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "secret_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "secret_digest",
+        "udt_name": "bytea",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "public_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "public_key",
+        "udt_name": "bytea",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "secret_ref",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "secret_ref",
+        "udt_name": "text",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "last_used_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "last_used_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "revoked_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "revoked_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_credentials",
+      "column": "metadata",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_credentials",
+        "column_name": "metadata",
+        "udt_name": "jsonb",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "devices",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "devices",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "devices",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "devices",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "devices",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "devices",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "devices",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "devices",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "devices",
+      "column": "device_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "devices",
+        "column_name": "device_key",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "devices",
+      "column": "label",
+      "status": "pass",
+      "actual": {
+        "table_name": "devices",
+        "column_name": "label",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "devices",
+      "column": "platform",
+      "status": "pass",
+      "actual": {
+        "table_name": "devices",
+        "column_name": "platform",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "devices",
+      "column": "last_seen_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "devices",
+        "column_name": "last_seen_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "devices",
+      "column": "revoked_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "devices",
+        "column_name": "revoked_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "device_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "device_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "audience",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "audience",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "identity_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "identity_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "auth_epoch",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "auth_epoch",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "permission_epoch",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "permission_epoch",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "authenticated_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "authenticated_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "expires_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "expires_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "revoked_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "revoked_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "mfa_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "mfa_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "last_activity_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "last_activity_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_sessions",
+      "column": "csrf_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_sessions",
+        "column_name": "csrf_digest",
+        "udt_name": "bytea",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "session_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "session_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "family_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "family_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "token_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "token_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "parent_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "parent_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "issued_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "issued_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "expires_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "expires_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "consumed_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "consumed_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "refresh_credentials",
+      "column": "revoked_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "refresh_credentials",
+        "column_name": "revoked_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "session_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "session_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "token_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "token_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "issued_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "issued_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "expires_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "expires_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "auth_epoch",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "auth_epoch",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "permission_epoch",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "permission_epoch",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "audience",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "audience",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "access_credentials",
+      "column": "revoked_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "access_credentials",
+        "column_name": "revoked_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_providers",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_providers",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "auth_providers",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_providers",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "auth_providers",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_providers",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "auth_providers",
+      "column": "provider_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_providers",
+        "column_name": "provider_key",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_providers",
+      "column": "protocol",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_providers",
+        "column_name": "protocol",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_providers",
+      "column": "namespace",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_providers",
+        "column_name": "namespace",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_providers",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_providers",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_providers",
+      "column": "active_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_providers",
+        "column_name": "active_version",
+        "udt_name": "int8",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_provider_versions",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_provider_versions",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "auth_provider_versions",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_provider_versions",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "auth_provider_versions",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_provider_versions",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "auth_provider_versions",
+      "column": "provider_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_provider_versions",
+        "column_name": "provider_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_provider_versions",
+      "column": "version",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_provider_versions",
+        "column_name": "version",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_provider_versions",
+      "column": "config",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_provider_versions",
+        "column_name": "config",
+        "udt_name": "jsonb",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_provider_versions",
+      "column": "secret_ref",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_provider_versions",
+        "column_name": "secret_ref",
+        "udt_name": "text",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_provider_versions",
+      "column": "readiness",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_provider_versions",
+        "column_name": "readiness",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_provider_versions",
+      "column": "verified_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_provider_versions",
+        "column_name": "verified_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "purpose",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "purpose",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "channel_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "channel_key",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "target_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "target_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "challenge_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "challenge_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "attempts",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "attempts",
+        "udt_name": "int4",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "policy_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "policy_version",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "issued_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "issued_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "expires_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "expires_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "verified_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "verified_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "consumed_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "consumed_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "normalized_target_cipher",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "normalized_target_cipher",
+        "udt_name": "bytea",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_challenges",
+      "column": "normalization_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_challenges",
+        "column_name": "normalization_version",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "challenge_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "challenge_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "provider_version_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "provider_version_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "attempt_no",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "attempt_no",
+        "udt_name": "int4",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "external_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "external_id",
+        "udt_name": "text",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "requested_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "requested_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "delivered_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "delivered_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "cost_minor",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "cost_minor",
+        "udt_name": "int8",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "verification_deliveries",
+      "column": "currency",
+      "status": "pass",
+      "actual": {
+        "table_name": "verification_deliveries",
+        "column_name": "currency",
+        "udt_name": "text",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "challenge_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "challenge_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "verified_identity_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "verified_identity_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "policy_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "policy_version",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "expires_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "expires_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "confirmed_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "confirmed_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "account_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "account_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "confirm_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "confirm_key",
+        "udt_name": "text",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "confirm_hash",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "confirm_hash",
+        "udt_name": "bytea",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "registration_intents",
+      "column": "confirmation_receipt_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "registration_intents",
+        "column_name": "confirmation_receipt_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "ticket_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "ticket_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "purpose",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "purpose",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "challenge_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "challenge_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "intent_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "intent_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "verified_identity_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "verified_identity_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "audience",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "audience",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "issued_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "issued_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "expires_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "expires_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "consumed_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "consumed_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "revoked_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "revoked_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "policy_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "policy_version",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "purpose_tickets",
+      "column": "binding_hash",
+      "status": "pass",
+      "actual": {
+        "table_name": "purpose_tickets",
+        "column_name": "binding_hash",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_target_guards",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_target_guards",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "auth_target_guards",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_target_guards",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "auth_target_guards",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_target_guards",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "auth_target_guards",
+      "column": "target_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_target_guards",
+        "column_name": "target_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_target_guards",
+      "column": "purpose",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_target_guards",
+        "column_name": "purpose",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_target_guards",
+      "column": "active_challenge_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_target_guards",
+        "column_name": "active_challenge_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_target_guards",
+      "column": "normalization_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_target_guards",
+        "column_name": "normalization_version",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_rate_attempts",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_rate_attempts",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "auth_rate_attempts",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_rate_attempts",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "auth_rate_attempts",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_rate_attempts",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "auth_rate_attempts",
+      "column": "target_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_rate_attempts",
+        "column_name": "target_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_rate_attempts",
+      "column": "purpose",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_rate_attempts",
+        "column_name": "purpose",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_rate_attempts",
+      "column": "challenge_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_rate_attempts",
+        "column_name": "challenge_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_rate_attempts",
+      "column": "kind",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_rate_attempts",
+        "column_name": "kind",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_rate_attempts",
+      "column": "occurred_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_rate_attempts",
+        "column_name": "occurred_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_rate_attempts",
+      "column": "request_fingerprint",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_rate_attempts",
+        "column_name": "request_fingerprint",
+        "udt_name": "bytea",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_registration_policy_guard",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_registration_policy_guard",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_registration_policy_guard",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "column": "current_policy_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_registration_policy_guard",
+        "column_name": "current_policy_version",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "column": "active_legal_set_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_registration_policy_guard",
+        "column_name": "active_legal_set_version",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "column": "active_legal_ids",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_registration_policy_guard",
+        "column_name": "active_legal_ids",
+        "udt_name": "jsonb",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "column": "registration_open",
+      "status": "pass",
+      "actual": {
+        "table_name": "auth_registration_policy_guard",
+        "column_name": "registration_open",
+        "udt_name": "bool",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "preauth_issue_receipts",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "preauth_issue_receipts",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "preauth_issue_receipts",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "column": "target_digest",
+      "status": "pass",
+      "actual": {
+        "table_name": "preauth_issue_receipts",
+        "column_name": "target_digest",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "column": "purpose",
+      "status": "pass",
+      "actual": {
+        "table_name": "preauth_issue_receipts",
+        "column_name": "purpose",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "column": "idempotency_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "preauth_issue_receipts",
+        "column_name": "idempotency_key",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "column": "request_hash",
+      "status": "pass",
+      "actual": {
+        "table_name": "preauth_issue_receipts",
+        "column_name": "request_hash",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "column": "challenge_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "preauth_issue_receipts",
+        "column_name": "challenge_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "column": "expires_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "preauth_issue_receipts",
+        "column_name": "expires_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_documents",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_documents",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "legal_documents",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_documents",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "legal_documents",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_documents",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "legal_documents",
+      "column": "document_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_documents",
+        "column_name": "document_key",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_documents",
+      "column": "version",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_documents",
+        "column_name": "version",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_documents",
+      "column": "content_ref",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_documents",
+        "column_name": "content_ref",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_documents",
+      "column": "content_hash",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_documents",
+        "column_name": "content_hash",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_documents",
+      "column": "published_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_documents",
+        "column_name": "published_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_documents",
+      "column": "status",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_documents",
+        "column_name": "status",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_acceptances",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_acceptances",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "legal_acceptances",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_acceptances",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "legal_acceptances",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_acceptances",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "legal_acceptances",
+      "column": "principal_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_acceptances",
+        "column_name": "principal_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_acceptances",
+      "column": "document_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_acceptances",
+        "column_name": "document_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_acceptances",
+      "column": "accepted_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_acceptances",
+        "column_name": "accepted_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_acceptances",
+      "column": "method",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_acceptances",
+        "column_name": "method",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "legal_acceptances",
+      "column": "intent_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "legal_acceptances",
+        "column_name": "intent_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "actor_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "actor_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "command_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "command_key",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "idempotency_key",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "idempotency_key",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "request_hash",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "request_hash",
+        "udt_name": "bytea",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "result_state",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "result_state",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "aggregate_ref",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "aggregate_ref",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "new_revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "new_revision",
+        "udt_name": "int8",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "receipt_payload",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "receipt_payload",
+        "udt_name": "jsonb",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "command_receipts",
+      "column": "completed_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "command_receipts",
+        "column_name": "completed_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "id",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": "gen_random_uuid()"
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "created_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "created_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": "CURRENT_TIMESTAMP"
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": "0"
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "event_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "event_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "producer_domain",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "producer_domain",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "event_type",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "event_type",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "schema_version",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "schema_version",
+        "udt_name": "int4",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "aggregate_kind",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "aggregate_kind",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "aggregate_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "aggregate_id",
+        "udt_name": "uuid",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "aggregate_revision",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "aggregate_revision",
+        "udt_name": "int8",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "owner_scope_ref",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "owner_scope_ref",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "correlation_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "correlation_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "causation_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "causation_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "receipt_id",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "receipt_id",
+        "udt_name": "uuid",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "payload",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "payload",
+        "udt_name": "jsonb",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "occurred_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "occurred_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "effective_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "effective_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "publish_state",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "publish_state",
+        "udt_name": "text",
+        "is_nullable": "NO",
+        "column_default": ""
+      }
+    },
+    {
+      "table": "domain_outbox",
+      "column": "published_at",
+      "status": "pass",
+      "actual": {
+        "table_name": "domain_outbox",
+        "column_name": "published_at",
+        "udt_name": "timestamptz",
+        "is_nullable": "YES",
+        "column_default": ""
+      }
+    }
+  ],
+  "status": "pass"
+}

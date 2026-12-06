@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "stdout": "BEGIN\nSET\nDO\nROLLBACK\n",
+  "stderr": "NOTICE:  legal fixture and six ownership/uniqueness rejection assertions passed\n"
+}

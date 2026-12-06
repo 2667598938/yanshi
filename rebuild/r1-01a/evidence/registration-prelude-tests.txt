@@ -1,0 +1,52 @@
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+_____________________ test_replaced_lineage_blocks_intent ______________________
+
+service = (<backend.challenges.Challenges object at 0x7f9e67d50830>, [datetime.datetime(2026, 12, 6, 0, 38, 48, 584456, tzinfo=datetime.timezone.utc)], {})
+
+    def test_replaced_lineage_blocks_intent(service):
+>       app,now,inbox=service;policy();r=issue(app);v=app.verify(r['challenge_id'],inbox[r['challenge_id']]);now[0]+=timedelta(seconds=60);issue(app,'replacement')
+                              ^^^^^^^^
+
+rebuild/r1-01a/tests/test_registration.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+rebuild/r1-01a/tests/test_registration.py:12: in policy
+    doc=c.execute("INSERT INTO legal_documents(document_key,version,content_ref,content_hash,published_at,status) VALUES('terms',1,'/legal/synthetic-terms-v1',decode('01','hex'),now(),'published') RETURNING id").fetchone()['id']
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psycopg.Connection [BAD] at 0x7f9e67d21b80>
+query = "INSERT INTO legal_documents(document_key,version,content_ref,content_hash,published_at,status) VALUES('terms',1,'/legal/synthetic-terms-v1',decode('01','hex'),now(),'published') RETURNING id"
+params = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool = False,
+    ) -> Cursor[Row]:
+        """Execute a query and return a cursor to read its results."""
+        try:
+            cur = self.cursor()
+            if binary:
+                cur.format = BINARY
+    
+            if isinstance(query, Template):
+                if params is not None:
+                    raise TypeError(
+                        "'execute()' with string template query doesn't support parameters"
+                    )
+                return cur.execute(query, prepare=prepare)
+            else:
+                return cur.execute(query, params, prepare=prepare)
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.UniqueViolation: duplicate key value violates unique constraint "legal_documents_document_key_version_key"
+E           DETAIL:  Key (document_key, version)=(terms, 1) already exists.
+
+.venv-a1/lib/python3.12/site-packages/psycopg/connection.py:299: UniqueViolation
+=========================== short test summary info ============================
+FAILED rebuild/r1-01a/tests/test_registration.py::test_replaced_lineage_blocks_intent
+1 failed, 1 passed in 0.19s

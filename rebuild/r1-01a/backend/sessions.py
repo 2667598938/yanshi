@@ -1,0 +1,91 @@
+from datetime import timedelta
+from uuid import uuid4
+from psycopg.types.json import Jsonb
+from .database import transaction
+from .security import normalize_email,NORMALIZATION_VERSION,secret
+from .challenges import Rejected
+
+class Sessions:
+    def __init__(self,secrets,kdf,clock):
+        self.secrets=secrets;self.kdf=kdf;self.clock=clock
+        self.dummy=kdf.hash('synthetic unknown account password')
+    def _deadline(self,s):return min(s['expires_at'],s['last_activity_at']+timedelta(days=7))
+    def _check(self,p,s,now):
+        if p['kind']!='user' or p['status']!='active' or s['audience']!='user' or s['status']!='active' or s['revoked_at'] or self._deadline(s)<=now or s['auth_epoch']!=p['auth_epoch'] or s['permission_epoch']!=p['permission_epoch']:raise Rejected('AUTH_REQUIRED',401)
+    def _tokens(self,c,p,s,now,parent=None,family=None):
+        access=secret();refresh=secret();csrf=secret();deadline=self._deadline(s);expires=min(now+timedelta(seconds=600),deadline)
+        c.execute("INSERT INTO access_credentials(principal_id,session_id,token_digest,issued_at,expires_at,auth_epoch,permission_epoch,audience) VALUES(%s,%s,%s,%s,%s,%s,%s,'user')",(p['id'],s['id'],self.secrets.digest('access',access),now,expires,p['auth_epoch'],p['permission_epoch']))
+        c.execute('INSERT INTO refresh_credentials(principal_id,session_id,family_id,token_digest,parent_id,issued_at,expires_at) VALUES(%s,%s,%s,%s,%s,%s,%s)',(p['id'],s['id'],family or uuid4(),self.secrets.digest('refresh',refresh),parent,now,deadline))
+        c.execute('UPDATE auth_sessions SET csrf_digest=%s WHERE id=%s',(self.secrets.digest('csrf',[str(s['id']),refresh,csrf]),s['id']))
+        return {'session_id':str(s['id']),'access_token':access,'expires_at':expires.isoformat()},refresh,csrf
+    def login(self,identifier,password):
+        try:normalized=normalize_email(identifier)
+        except ValueError:normalized='invalid@example.invalid'
+        target=self.secrets.digest('target',[NORMALIZATION_VERSION,normalized])
+        with transaction() as c:
+            credential=c.execute("SELECT cr.* FROM auth_credentials cr JOIN auth_identities i ON i.id=cr.identity_id WHERE i.issuer='email' AND i.app_namespace='synthetic' AND i.subject_digest=%s AND i.status='active' AND cr.status='active' AND cr.kind='password'",(target,)).fetchone()
+        verified=self.kdf.verify(credential['secret_digest'] if credential else self.dummy,password)
+        if not verified or not credential:raise Rejected('AUTH_REQUIRED',401)
+        with transaction() as c:
+            p=c.execute('SELECT * FROM principals WHERE id=%s FOR UPDATE',(credential['principal_id'],)).fetchone()
+            current=c.execute('SELECT * FROM auth_credentials WHERE id=%s FOR UPDATE',(credential['id'],)).fetchone()
+            identity=c.execute('SELECT * FROM auth_identities WHERE id=%s FOR UPDATE',(credential['identity_id'],)).fetchone()
+            if p['kind']!='user' or p['status']!='active' or identity['status']!='active' or current['status']!='active' or current['revision']!=credential['revision'] or bytes(current['secret_digest'])!=bytes(credential['secret_digest']):raise Rejected('AUTH_REQUIRED',401)
+            now=self.clock()
+            device=c.execute("INSERT INTO devices(principal_id,device_key,label,platform,last_seen_at) VALUES(%s,%s,'此设备','web',%s) RETURNING id",(p['id'],secret(),now)).fetchone()['id']
+            session=c.execute("INSERT INTO auth_sessions(principal_id,device_id,audience,identity_id,auth_epoch,permission_epoch,authenticated_at,expires_at,status,last_activity_at) VALUES(%s,%s,'user',%s,%s,%s,%s,%s,'active',%s) RETURNING *",(p['id'],device,identity['id'],p['auth_epoch'],p['permission_epoch'],now,now+timedelta(days=30),now)).fetchone()
+            return self._tokens(c,p,session,now)
+    def _access(self,c,token):
+        digest=self.secrets.digest('access',token)
+        locator=c.execute('SELECT principal_id,session_id FROM access_credentials WHERE token_digest=%s',(digest,)).fetchone()
+        if not locator:raise Rejected('AUTH_REQUIRED',401)
+        p=c.execute('SELECT * FROM principals WHERE id=%s FOR UPDATE',(locator['principal_id'],)).fetchone()
+        s=c.execute('SELECT * FROM auth_sessions WHERE id=%s FOR UPDATE',(locator['session_id'],)).fetchone()
+        a=c.execute('SELECT * FROM access_credentials WHERE token_digest=%s',(digest,)).fetchone();now=self.clock();self._check(p,s,now)
+        if a['revoked_at'] or a['expires_at']<=now or a['audience']!='user' or a['auth_epoch']!=p['auth_epoch'] or a['permission_epoch']!=p['permission_epoch']:raise Rejected('AUTH_REQUIRED',401)
+        c.execute('UPDATE auth_sessions SET last_activity_at=GREATEST(last_activity_at,%s) WHERE id=%s',(now,s['id']))
+        return p,s,now
+    def list(self,token):
+        with transaction() as c:
+            p,s,now=self._access(c,token)
+            rows=c.execute('SELECT * FROM auth_sessions WHERE principal_id=%s ORDER BY id',(p['id'],)).fetchall()
+            return {'items':[{'id':str(r['id']),'authenticated_at':r['authenticated_at'].isoformat(),'expires_at':self._deadline(r).isoformat(),'status':'revoked' if r['status']=='revoked' else 'expired' if self._deadline(r)<=now else r['status'],'revision':str(r['revision'])} for r in rows]}
+    def refresh(self,refresh,csrf,cookie_csrf):
+        if not csrf or not cookie_csrf or not self.secrets.equal(csrf.encode(),cookie_csrf.encode()):raise Rejected('AUTH_REQUIRED',401)
+        error=None;result=None
+        with transaction() as c:
+            digest=self.secrets.digest('refresh',refresh)
+            locator=c.execute('SELECT principal_id,session_id FROM refresh_credentials WHERE token_digest=%s',(digest,)).fetchone()
+            if not locator:raise Rejected('AUTH_REQUIRED',401)
+            p=c.execute('SELECT * FROM principals WHERE id=%s FOR UPDATE',(locator['principal_id'],)).fetchone()
+            s=c.execute('SELECT * FROM auth_sessions WHERE id=%s FOR UPDATE',(locator['session_id'],)).fetchone()
+            r=c.execute('SELECT * FROM refresh_credentials WHERE token_digest=%s FOR UPDATE',(digest,)).fetchone();now=self.clock();self._check(p,s,now)
+            if r['consumed_at']:
+                # BLOCKED: per-generation CSRF binding needs a contract decision.
+                # Fail closed without publishing this candidate service over HTTP.
+                raise Rejected('FEATURE_NOT_READY',503)
+            elif r['revoked_at'] or r['expires_at']<=now or not s['csrf_digest'] or not self.secrets.equal(s['csrf_digest'],self.secrets.digest('csrf',[str(s['id']),refresh,csrf])):raise Rejected('AUTH_REQUIRED',401)
+            else:
+                c.execute('UPDATE refresh_credentials SET consumed_at=%s WHERE id=%s',(now,r['id']))
+                c.execute('UPDATE auth_sessions SET last_activity_at=GREATEST(last_activity_at,%s) WHERE id=%s',(now,s['id']))
+                s['last_activity_at']=max(s['last_activity_at'],now)
+                result=self._tokens(c,p,s,now,r['id'],r['family_id'])
+        if error:raise error
+        return result
+    def _revoke(self,c,p,s,now,key):
+        c.execute("UPDATE auth_sessions SET status='revoked',revoked_at=%s,csrf_digest=NULL,revision=revision+1 WHERE id=%s",(now,s['id']))
+        c.execute('UPDATE refresh_credentials SET revoked_at=%s WHERE session_id=%s AND revoked_at IS NULL',(now,s['id']))
+        c.execute('UPDATE access_credentials SET revoked_at=%s WHERE session_id=%s AND revoked_at IS NULL',(now,s['id']))
+        receipt=c.execute("INSERT INTO command_receipts(actor_id,command_key,idempotency_key,request_hash,result_state,aggregate_ref,new_revision,completed_at) VALUES(%s,'identity.session.revoke',%s,%s,'completed',%s,%s,%s) RETURNING id",(p['id'],key,self.secrets.digest('command',[str(s['id']),s['revision']]),s['id'],s['revision']+1,now)).fetchone()['id']
+        event=uuid4()
+        c.execute("INSERT INTO domain_outbox(event_id,producer_domain,event_type,schema_version,aggregate_kind,aggregate_id,aggregate_revision,owner_scope_ref,receipt_id,payload,occurred_at,publish_state) VALUES(%s,'identity','SessionRevoked',1,'session',%s,%s,%s,%s,%s,%s,'pending')",(event,s['id'],s['revision']+1,p['id'],receipt,Jsonb({'session_id':str(s['id']),'auth_epoch':p['auth_epoch']}),now))
+        return {'receipt':{'receipt_id':str(receipt),'result_state':'completed','new_revision':str(s['revision']+1),'event_ids':[str(event)]},'data':{'revoked':True}}
+    def revoke(self,token,target,revision,key):
+        with transaction() as c:
+            # Principal guard serializes all this subject's security operations.
+            p,caller,now=self._access(c,token)
+            s=c.execute('SELECT * FROM auth_sessions WHERE id=%s AND principal_id=%s FOR UPDATE',(target,p['id'])).fetchone()
+            if not s:raise Rejected('NOT_FOUND',404)
+            if str(s['revision'])!=str(revision):raise Rejected('STATE_CONFLICT',409)
+            if s['status']=='revoked':raise Rejected('STATE_CONFLICT',409)
+            return self._revoke(c,p,s,now,key)

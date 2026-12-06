@@ -1,0 +1,3743 @@
+[
+  {
+    "table": "principals",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "principals",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "principals",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "principals",
+    "field": "kind",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "kind",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "principals",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "principals",
+    "field": "auth_epoch",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "auth_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "principals",
+    "field": "permission_epoch",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "permission_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "principals",
+    "field": "disabled_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "disabled_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "accounts",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "accounts",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "accounts",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "accounts",
+    "field": "principal_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "accounts",
+    "field": "public_handle",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "public_handle",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "accounts",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "accounts",
+    "field": "registered_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "registered_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "accounts",
+    "field": "deletion_state",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "deletion_state",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "principal_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "provider_key",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "provider_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "issuer",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "issuer",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "app_namespace",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "app_namespace",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "subject_digest",
+    "original": {
+      "type": "BYTEA",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "subject_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "subject_cipher",
+    "original": {
+      "type": "BYTEA",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "subject_cipher",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "verified_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "verified_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "unlinked_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "unlinked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_identities",
+    "field": "normalization_version",
+    "original": null,
+    "candidate": {
+      "name": "normalization_version",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_field"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "principal_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "identity_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "identity_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "kind",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "kind",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "secret_digest",
+    "original": {
+      "type": "BYTEA",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "secret_digest",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "public_key",
+    "original": {
+      "type": "BYTEA",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "public_key",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "secret_ref",
+    "original": {
+      "type": "TEXT",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "secret_ref",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "last_used_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "last_used_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "revoked_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_credentials",
+    "field": "metadata",
+    "original": {
+      "type": "JSONB（注册结构）",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "metadata",
+      "type": "JSONB",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "devices",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "devices",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "devices",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "devices",
+    "field": "principal_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "devices",
+    "field": "device_key",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "device_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "devices",
+    "field": "label",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "label",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "devices",
+    "field": "platform",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "platform",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "devices",
+    "field": "last_seen_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "last_seen_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "devices",
+    "field": "revoked_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "principal_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "device_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "device_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "audience",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "audience",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "identity_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "identity_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "auth_epoch",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "auth_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "permission_epoch",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "permission_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "authenticated_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "authenticated_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "expires_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "revoked_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "mfa_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "mfa_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "last_activity_at",
+    "original": null,
+    "candidate": {
+      "name": "last_activity_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_field"
+  },
+  {
+    "table": "auth_sessions",
+    "field": "csrf_digest",
+    "original": null,
+    "candidate": {
+      "name": "csrf_digest",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_field"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "principal_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "session_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "session_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "family_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "family_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "token_digest",
+    "original": {
+      "type": "BYTEA",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "token_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "parent_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "parent_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "issued_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "issued_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "expires_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "consumed_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "consumed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "refresh_credentials",
+    "field": "revoked_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "access_credentials",
+    "field": "id",
+    "original": null,
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "created_at",
+    "original": null,
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "revision",
+    "original": null,
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "principal_id",
+    "original": null,
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "session_id",
+    "original": null,
+    "candidate": {
+      "name": "session_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "token_digest",
+    "original": null,
+    "candidate": {
+      "name": "token_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "issued_at",
+    "original": null,
+    "candidate": {
+      "name": "issued_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "expires_at",
+    "original": null,
+    "candidate": {
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "auth_epoch",
+    "original": null,
+    "candidate": {
+      "name": "auth_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "permission_epoch",
+    "original": null,
+    "candidate": {
+      "name": "permission_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "audience",
+    "original": null,
+    "candidate": {
+      "name": "audience",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "access_credentials",
+    "field": "revoked_at",
+    "original": null,
+    "candidate": {
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_providers",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_providers",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_providers",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_providers",
+    "field": "provider_key",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "provider_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_providers",
+    "field": "protocol",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "protocol",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_providers",
+    "field": "namespace",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "namespace",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_providers",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_providers",
+    "field": "active_version",
+    "original": {
+      "type": "BIGINT",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "active_version",
+      "type": "BIGINT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_provider_versions",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_provider_versions",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_provider_versions",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_provider_versions",
+    "field": "provider_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "provider_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_provider_versions",
+    "field": "version",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_provider_versions",
+    "field": "config",
+    "original": {
+      "type": "JSONB（注册结构）",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "config",
+      "type": "JSONB",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_provider_versions",
+    "field": "secret_ref",
+    "original": {
+      "type": "TEXT",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "secret_ref",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_provider_versions",
+    "field": "readiness",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "readiness",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "auth_provider_versions",
+    "field": "verified_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "verified_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "principal_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "purpose",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "channel_key",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "channel_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "target_digest",
+    "original": {
+      "type": "BYTEA",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "target_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "challenge_digest",
+    "original": {
+      "type": "BYTEA",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "challenge_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "attempts",
+    "original": {
+      "type": "INTEGER",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "attempts",
+      "type": "INTEGER",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "policy_version",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "policy_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "issued_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "issued_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "expires_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "verified_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "verified_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "consumed_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "consumed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "normalized_target_cipher",
+    "original": null,
+    "candidate": {
+      "name": "normalized_target_cipher",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_field"
+  },
+  {
+    "table": "verification_challenges",
+    "field": "normalization_version",
+    "original": null,
+    "candidate": {
+      "name": "normalization_version",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_field"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "challenge_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "provider_version_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "provider_version_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "attempt_no",
+    "original": {
+      "type": "INTEGER",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "attempt_no",
+      "type": "INTEGER",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "external_id",
+    "original": {
+      "type": "TEXT",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "external_id",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "requested_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "requested_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "delivered_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "delivered_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "cost_minor",
+    "original": {
+      "type": "BIGINT",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "cost_minor",
+      "type": "BIGINT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "verification_deliveries",
+    "field": "currency",
+    "original": {
+      "type": "TEXT",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "currency",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "challenge_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "verified_identity_digest",
+    "original": {
+      "type": "BYTEA",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "verified_identity_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "policy_version",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "policy_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "expires_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "confirmed_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "confirmed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "account_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "account_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "confirm_key",
+    "original": {
+      "type": "TEXT",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "confirm_key",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "confirm_hash",
+    "original": {
+      "type": "BYTEA",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "confirm_hash",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "registration_intents",
+    "field": "confirmation_receipt_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "confirmation_receipt_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "id",
+    "original": null,
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "created_at",
+    "original": null,
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "revision",
+    "original": null,
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "ticket_digest",
+    "original": null,
+    "candidate": {
+      "name": "ticket_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "purpose",
+    "original": null,
+    "candidate": {
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "challenge_id",
+    "original": null,
+    "candidate": {
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "intent_id",
+    "original": null,
+    "candidate": {
+      "name": "intent_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "verified_identity_digest",
+    "original": null,
+    "candidate": {
+      "name": "verified_identity_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "principal_id",
+    "original": null,
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "audience",
+    "original": null,
+    "candidate": {
+      "name": "audience",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "issued_at",
+    "original": null,
+    "candidate": {
+      "name": "issued_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "expires_at",
+    "original": null,
+    "candidate": {
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "consumed_at",
+    "original": null,
+    "candidate": {
+      "name": "consumed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "revoked_at",
+    "original": null,
+    "candidate": {
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "policy_version",
+    "original": null,
+    "candidate": {
+      "name": "policy_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "purpose_tickets",
+    "field": "binding_hash",
+    "original": null,
+    "candidate": {
+      "name": "binding_hash",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_target_guards",
+    "field": "id",
+    "original": null,
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_target_guards",
+    "field": "created_at",
+    "original": null,
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_target_guards",
+    "field": "revision",
+    "original": null,
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_target_guards",
+    "field": "target_digest",
+    "original": null,
+    "candidate": {
+      "name": "target_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_target_guards",
+    "field": "purpose",
+    "original": null,
+    "candidate": {
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_target_guards",
+    "field": "active_challenge_id",
+    "original": null,
+    "candidate": {
+      "name": "active_challenge_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_target_guards",
+    "field": "normalization_version",
+    "original": null,
+    "candidate": {
+      "name": "normalization_version",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_rate_attempts",
+    "field": "id",
+    "original": null,
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_rate_attempts",
+    "field": "created_at",
+    "original": null,
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_rate_attempts",
+    "field": "revision",
+    "original": null,
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_rate_attempts",
+    "field": "target_digest",
+    "original": null,
+    "candidate": {
+      "name": "target_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_rate_attempts",
+    "field": "purpose",
+    "original": null,
+    "candidate": {
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_rate_attempts",
+    "field": "challenge_id",
+    "original": null,
+    "candidate": {
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_rate_attempts",
+    "field": "kind",
+    "original": null,
+    "candidate": {
+      "name": "kind",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_rate_attempts",
+    "field": "occurred_at",
+    "original": null,
+    "candidate": {
+      "name": "occurred_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_rate_attempts",
+    "field": "request_fingerprint",
+    "original": null,
+    "candidate": {
+      "name": "request_fingerprint",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_registration_policy_guard",
+    "field": "id",
+    "original": null,
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_registration_policy_guard",
+    "field": "created_at",
+    "original": null,
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_registration_policy_guard",
+    "field": "revision",
+    "original": null,
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_registration_policy_guard",
+    "field": "current_policy_version",
+    "original": null,
+    "candidate": {
+      "name": "current_policy_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_registration_policy_guard",
+    "field": "active_legal_set_version",
+    "original": null,
+    "candidate": {
+      "name": "active_legal_set_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_registration_policy_guard",
+    "field": "active_legal_ids",
+    "original": null,
+    "candidate": {
+      "name": "active_legal_ids",
+      "type": "JSONB",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "auth_registration_policy_guard",
+    "field": "registration_open",
+    "original": null,
+    "candidate": {
+      "name": "registration_open",
+      "type": "BOOLEAN",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "preauth_issue_receipts",
+    "field": "id",
+    "original": null,
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "preauth_issue_receipts",
+    "field": "created_at",
+    "original": null,
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "preauth_issue_receipts",
+    "field": "revision",
+    "original": null,
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "preauth_issue_receipts",
+    "field": "target_digest",
+    "original": null,
+    "candidate": {
+      "name": "target_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "preauth_issue_receipts",
+    "field": "purpose",
+    "original": null,
+    "candidate": {
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "preauth_issue_receipts",
+    "field": "idempotency_key",
+    "original": null,
+    "candidate": {
+      "name": "idempotency_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "preauth_issue_receipts",
+    "field": "request_hash",
+    "original": null,
+    "candidate": {
+      "name": "request_hash",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "preauth_issue_receipts",
+    "field": "challenge_id",
+    "original": null,
+    "candidate": {
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "preauth_issue_receipts",
+    "field": "expires_at",
+    "original": null,
+    "candidate": {
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    "difference": "new_table"
+  },
+  {
+    "table": "legal_documents",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_documents",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_documents",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_documents",
+    "field": "document_key",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "document_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_documents",
+    "field": "version",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_documents",
+    "field": "content_ref",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "content_ref",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_documents",
+    "field": "content_hash",
+    "original": {
+      "type": "BYTEA",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "content_hash",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_documents",
+    "field": "published_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "published_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_documents",
+    "field": "status",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_acceptances",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_acceptances",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_acceptances",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_acceptances",
+    "field": "principal_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_acceptances",
+    "field": "document_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "document_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_acceptances",
+    "field": "accepted_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "accepted_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_acceptances",
+    "field": "method",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "method",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "legal_acceptances",
+    "field": "intent_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "intent_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "actor_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "actor_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "command_key",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "command_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "idempotency_key",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "idempotency_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "request_hash",
+    "original": {
+      "type": "BYTEA",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "request_hash",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "result_state",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "result_state",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "aggregate_ref",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "aggregate_ref",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "new_revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "new_revision",
+      "type": "BIGINT",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "receipt_payload",
+    "original": {
+      "type": "JSONB（注册结构）",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "receipt_payload",
+      "type": "JSONB",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "command_receipts",
+    "field": "completed_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "completed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "server_uuid"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "created_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "server_utc"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "0"
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "event_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "event_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "producer_domain",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "producer_domain",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "event_type",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "event_type",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "schema_version",
+    "original": {
+      "type": "INTEGER",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "schema_version",
+      "type": "INTEGER",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "aggregate_kind",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "aggregate_kind",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "aggregate_id",
+    "original": {
+      "type": "UUID",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "aggregate_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "aggregate_revision",
+    "original": {
+      "type": "BIGINT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "aggregate_revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "owner_scope_ref",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "owner_scope_ref",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "correlation_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "correlation_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "causation_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "causation_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "receipt_id",
+    "original": {
+      "type": "UUID",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "receipt_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "payload",
+    "original": {
+      "type": "JSONB（注册结构）",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "payload",
+      "type": "JSONB",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "occurred_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "occurred_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "effective_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "effective_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "publish_state",
+    "original": {
+      "type": "TEXT",
+      "nullable": false
+    },
+    "candidate": {
+      "name": "publish_state",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  },
+  {
+    "table": "domain_outbox",
+    "field": "published_at",
+    "original": {
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    "candidate": {
+      "name": "published_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    "difference": "unchanged"
+  }
+]

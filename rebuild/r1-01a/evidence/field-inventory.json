@@ -1,0 +1,5307 @@
+{
+  "source_commit": "48944773788c6272a5b5b9af120f000d91b87b1f",
+  "source_blobs": {
+    "spec70": {
+      "git_blob": "b8a135c13cf6a203a3e0aae660fdf27162514637",
+      "sha256": "0b8ae097af8324f8ec5e4b26b670fedb3897a9e25855cedd3fa2dc57049a2d2e"
+    },
+    "spec75": {
+      "git_blob": "24c750713cfe3d7a6a0d57d3153cac54f9505134",
+      "sha256": "0a7636fc902952c3a786ac306ced43c601704b8682ce23c7479b0fa09ba3c59d"
+    }
+  },
+  "table_count": 22,
+  "field_count": 246,
+  "integrity": [
+    {
+      "package": "R1-01A-admission",
+      "path": "README.md",
+      "status": "pass",
+      "sha256": "012e0103823894a803555ae28b62ef73d3a926b06c533bd84ea2341420405cce"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/admission-gates.json",
+      "status": "pass",
+      "sha256": "4b316dc8310e900d9098cb2d234067413d8be06832e16b705f04f0ef8e815eea"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/approved-parameters.json",
+      "status": "pass",
+      "sha256": "4f566ad9a51a07fecd1ab311ca367078a5cb26aec42839b877b7a0178a427176"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/data-authority.candidate.json",
+      "status": "pass",
+      "sha256": "6211c09cf50f7d0d83ff2e341b5cd94bc4f34843eff2c20174378b985f537a77"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/parallel-preparation.json",
+      "status": "pass",
+      "sha256": "8c0e36c901f53e31e0594c018cadfc8ebe46e500cf8b32cc171974c5d35355e1"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/runtime-acceptance.candidate.json",
+      "status": "pass",
+      "sha256": "b0f21b8b0262f0c4e488cdefd2a164fa611dfd5c7eec5e4a075951fe79a0570d"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/scope-and-requirements.json",
+      "status": "pass",
+      "sha256": "79495fbeaf5a257643902354665d605b2933cc1839c151fc0ba53fadeebd2372"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/source-index.json",
+      "status": "pass",
+      "sha256": "5c02ddd3af2cb6937fa6e74304ec69abafc6eef7d45ba6f637e731e3205eeca3"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/ten-operation-contracts.candidate.json",
+      "status": "pass",
+      "sha256": "8c111f30e7733a5111807d1912c680ec447a92fb2884bba518c14ffd225f2293"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "contracts/transaction-lock-plan.candidate.json",
+      "status": "pass",
+      "sha256": "67b08320915cadaaba6eea01f7d5c51f81437012ceefd458359d2ac56cfcea94"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "evidence/decision-draft.source.md",
+      "status": "pass",
+      "sha256": "5fc9558ca9c0f4b140bca050f383f7eaa0c34df1f3141984abaf7b43edb0654a"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "evidence/validation.results.json",
+      "status": "pass",
+      "sha256": "4f3795febfafe7affa734959b59380cbe8708249aa10b193d58b6d752b85037a"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "spec/01-implementation-contract.md",
+      "status": "pass",
+      "sha256": "df262525a3698843bc48bf6123be562f42e13294b20965d02575e83ec7f74771"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "spec/02-parallel-roadmap.md",
+      "status": "pass",
+      "sha256": "e5b4dbb2475eaeb6490b21880a4494d41fdcc36dfaa014416bb54f570305e446"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "spec/03-admission-report.md",
+      "status": "pass",
+      "sha256": "e0e463ab3c40c3faef08f0a7ad926b268fdc88f7ceb6f36b93d5bb800ff12782"
+    },
+    {
+      "package": "R1-01A-admission",
+      "path": "validation/verify_contract.py",
+      "status": "pass",
+      "sha256": "35db009985186fbffbbd3c1d1771c992f969c555e7b0622b4665e58474c87e28"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "DOUBAO-开发总指令.md",
+      "status": "pass",
+      "sha256": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "README.md",
+      "status": "pass",
+      "sha256": "e9dedda2c336c7eb415828399c1773a65ab19d6becbbeb0ec4f0072e3d35b30e"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "contracts/R1-01B-research.candidate.json",
+      "status": "pass",
+      "sha256": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "contracts/R1-02-preparation.json",
+      "status": "pass",
+      "sha256": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "contracts/database-field-contract.candidate.json",
+      "status": "pass",
+      "sha256": "3bffb4fb5a634b160153ad9e7f44fbdd237c5a9760c79fbe93a8a6b0449b31c4"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "contracts/development-worklist.json",
+      "status": "pass",
+      "sha256": "0bb9d877be5633651e39b04612ee7cf69c9f5713a942e1c9f4efbe976ab1ddd4"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "database-design.md",
+      "status": "pass",
+      "sha256": "7f0c890da5b26ec65b649044568389b8db02ceca01e6e0ca8ac520c792ba1cd1"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "original-R1-01A-admission.zip",
+      "status": "pass",
+      "sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420"
+    },
+    {
+      "package": "R1-01A-handoff",
+      "path": "validation.results.json",
+      "status": "pass",
+      "sha256": "3e95a05ff0a180ef147b8727f3b05d6fbefc91aeb258e90ee2b13ebc7850faf2"
+    },
+    {
+      "check": "handoff admission ZIP equals admission original",
+      "status": "pass"
+    }
+  ],
+  "fields": [
+    {
+      "table": "principals",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "principals",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "principals",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "principals",
+      "table_origin": "source_existing",
+      "name": "kind",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "principals",
+      "table_origin": "source_existing",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "principals",
+      "table_origin": "source_existing",
+      "name": "auth_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "principals",
+      "table_origin": "source_existing",
+      "name": "permission_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "principals",
+      "table_origin": "source_existing",
+      "name": "disabled_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "accounts",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "accounts",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "accounts",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "accounts",
+      "table_origin": "source_existing",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "accounts",
+      "table_origin": "source_existing",
+      "name": "public_handle",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "accounts",
+      "table_origin": "source_existing",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "accounts",
+      "table_origin": "source_existing",
+      "name": "registered_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "accounts",
+      "table_origin": "source_existing",
+      "name": "deletion_state",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "provider_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "issuer",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "app_namespace",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "subject_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "subject_cipher",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "verified_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "unlinked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_identities",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "normalization_version",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "identity_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "kind",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "secret_digest",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "public_key",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "secret_ref",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "last_used_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_credentials",
+      "table_origin": "source_existing",
+      "name": "metadata",
+      "type": "JSONB",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "devices",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "devices",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "devices",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "devices",
+      "table_origin": "source_existing",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "devices",
+      "table_origin": "source_existing",
+      "name": "device_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "devices",
+      "table_origin": "source_existing",
+      "name": "label",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "devices",
+      "table_origin": "source_existing",
+      "name": "platform",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "devices",
+      "table_origin": "source_existing",
+      "name": "last_seen_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "devices",
+      "table_origin": "source_existing",
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "device_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "audience",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "identity_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "auth_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "permission_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "authenticated_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "mfa_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "last_activity_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_sessions",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "csrf_digest",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "session_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "family_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "token_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "parent_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "issued_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "consumed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "refresh_credentials",
+      "table_origin": "source_existing",
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "session_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "token_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "issued_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "auth_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "permission_epoch",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "audience",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "access_credentials",
+      "table_origin": "new_candidate",
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_providers",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "auth_providers",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "auth_providers",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "auth_providers",
+      "table_origin": "source_existing",
+      "name": "provider_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_providers",
+      "table_origin": "source_existing",
+      "name": "protocol",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_providers",
+      "table_origin": "source_existing",
+      "name": "namespace",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_providers",
+      "table_origin": "source_existing",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_providers",
+      "table_origin": "source_existing",
+      "name": "active_version",
+      "type": "BIGINT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_provider_versions",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "auth_provider_versions",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "auth_provider_versions",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "auth_provider_versions",
+      "table_origin": "source_existing",
+      "name": "provider_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_provider_versions",
+      "table_origin": "source_existing",
+      "name": "version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_provider_versions",
+      "table_origin": "source_existing",
+      "name": "config",
+      "type": "JSONB",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_provider_versions",
+      "table_origin": "source_existing",
+      "name": "secret_ref",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_provider_versions",
+      "table_origin": "source_existing",
+      "name": "readiness",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_provider_versions",
+      "table_origin": "source_existing",
+      "name": "verified_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "channel_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "target_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "challenge_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "attempts",
+      "type": "INTEGER",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "policy_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "issued_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "verified_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "consumed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "normalized_target_cipher",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_challenges",
+      "table_origin": "existing_with_candidate_extension",
+      "name": "normalization_version",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "provider_version_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "attempt_no",
+      "type": "INTEGER",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "external_id",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "requested_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "delivered_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "cost_minor",
+      "type": "BIGINT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "verification_deliveries",
+      "table_origin": "source_existing",
+      "name": "currency",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "verified_identity_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "policy_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "confirmed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "account_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "confirm_key",
+      "type": "TEXT",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "confirm_hash",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "registration_intents",
+      "table_origin": "source_existing",
+      "name": "confirmation_receipt_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "ticket_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "intent_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "verified_identity_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "audience",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "issued_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "consumed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "revoked_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "policy_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "purpose_tickets",
+      "table_origin": "new_candidate",
+      "name": "binding_hash",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_target_guards",
+      "table_origin": "new_candidate",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "auth_target_guards",
+      "table_origin": "new_candidate",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "auth_target_guards",
+      "table_origin": "new_candidate",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    {
+      "table": "auth_target_guards",
+      "table_origin": "new_candidate",
+      "name": "target_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_target_guards",
+      "table_origin": "new_candidate",
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_target_guards",
+      "table_origin": "new_candidate",
+      "name": "active_challenge_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_target_guards",
+      "table_origin": "new_candidate",
+      "name": "normalization_version",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_rate_attempts",
+      "table_origin": "new_candidate",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "auth_rate_attempts",
+      "table_origin": "new_candidate",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "auth_rate_attempts",
+      "table_origin": "new_candidate",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    {
+      "table": "auth_rate_attempts",
+      "table_origin": "new_candidate",
+      "name": "target_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_rate_attempts",
+      "table_origin": "new_candidate",
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_rate_attempts",
+      "table_origin": "new_candidate",
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_rate_attempts",
+      "table_origin": "new_candidate",
+      "name": "kind",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_rate_attempts",
+      "table_origin": "new_candidate",
+      "name": "occurred_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_rate_attempts",
+      "table_origin": "new_candidate",
+      "name": "request_fingerprint",
+      "type": "BYTEA",
+      "nullable": true,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "table_origin": "new_candidate",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "table_origin": "new_candidate",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "table_origin": "new_candidate",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "table_origin": "new_candidate",
+      "name": "current_policy_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "table_origin": "new_candidate",
+      "name": "active_legal_set_version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "table_origin": "new_candidate",
+      "name": "active_legal_ids",
+      "type": "JSONB",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "table_origin": "new_candidate",
+      "name": "registration_open",
+      "type": "BOOLEAN",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "table_origin": "new_candidate",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "table_origin": "new_candidate",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "table_origin": "new_candidate",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": "0"
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "table_origin": "new_candidate",
+      "name": "target_digest",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "table_origin": "new_candidate",
+      "name": "purpose",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "table_origin": "new_candidate",
+      "name": "idempotency_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "table_origin": "new_candidate",
+      "name": "request_hash",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "table_origin": "new_candidate",
+      "name": "challenge_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "table_origin": "new_candidate",
+      "name": "expires_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "new_candidate",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_documents",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "legal_documents",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "legal_documents",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "legal_documents",
+      "table_origin": "source_existing",
+      "name": "document_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_documents",
+      "table_origin": "source_existing",
+      "name": "version",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_documents",
+      "table_origin": "source_existing",
+      "name": "content_ref",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_documents",
+      "table_origin": "source_existing",
+      "name": "content_hash",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_documents",
+      "table_origin": "source_existing",
+      "name": "published_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_documents",
+      "table_origin": "source_existing",
+      "name": "status",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_acceptances",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "legal_acceptances",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "legal_acceptances",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": "0"
+    },
+    {
+      "table": "legal_acceptances",
+      "table_origin": "source_existing",
+      "name": "principal_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_acceptances",
+      "table_origin": "source_existing",
+      "name": "document_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_acceptances",
+      "table_origin": "source_existing",
+      "name": "accepted_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_acceptances",
+      "table_origin": "source_existing",
+      "name": "method",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "legal_acceptances",
+      "table_origin": "source_existing",
+      "name": "intent_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_70",
+      "default_candidate": null
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "0"
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "actor_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "command_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "idempotency_key",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "request_hash",
+      "type": "BYTEA",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "result_state",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "aggregate_ref",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "new_revision",
+      "type": "BIGINT",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "receipt_payload",
+      "type": "JSONB",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "command_receipts",
+      "table_origin": "source_existing",
+      "name": "completed_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "server_uuid"
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "server_utc"
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": "0"
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "event_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "producer_domain",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "event_type",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "schema_version",
+      "type": "INTEGER",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "aggregate_kind",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "aggregate_id",
+      "type": "UUID",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "aggregate_revision",
+      "type": "BIGINT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "owner_scope_ref",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "correlation_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "causation_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "receipt_id",
+      "type": "UUID",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "payload",
+      "type": "JSONB",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "occurred_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "effective_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "publish_state",
+      "type": "TEXT",
+      "nullable": false,
+      "provenance": "source_75",
+      "default_candidate": null
+    },
+    {
+      "table": "domain_outbox",
+      "table_origin": "source_existing",
+      "name": "published_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true,
+      "provenance": "source_75",
+      "default_candidate": null
+    }
+  ],
+  "foreign_keys": [
+    {
+      "table": "accounts",
+      "columns": [
+        "principal_id"
+      ],
+      "target": "principals",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_identities",
+      "columns": [
+        "principal_id"
+      ],
+      "target": "principals",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_credentials",
+      "columns": [
+        "principal_id"
+      ],
+      "target": "principals",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_credentials",
+      "columns": [
+        "principal_id",
+        "identity_id"
+      ],
+      "target": "auth_identities",
+      "target_columns": [
+        "principal_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "devices",
+      "columns": [
+        "principal_id"
+      ],
+      "target": "principals",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_sessions",
+      "columns": [
+        "principal_id"
+      ],
+      "target": "principals",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_sessions",
+      "columns": [
+        "principal_id",
+        "device_id"
+      ],
+      "target": "devices",
+      "target_columns": [
+        "principal_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_sessions",
+      "columns": [
+        "principal_id",
+        "identity_id"
+      ],
+      "target": "auth_identities",
+      "target_columns": [
+        "principal_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "refresh_credentials",
+      "columns": [
+        "principal_id",
+        "session_id"
+      ],
+      "target": "auth_sessions",
+      "target_columns": [
+        "principal_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "refresh_credentials",
+      "columns": [
+        "principal_id",
+        "session_id",
+        "family_id",
+        "parent_id"
+      ],
+      "target": "refresh_credentials",
+      "target_columns": [
+        "principal_id",
+        "session_id",
+        "family_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "access_credentials",
+      "columns": [
+        "principal_id",
+        "session_id"
+      ],
+      "target": "auth_sessions",
+      "target_columns": [
+        "principal_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_providers",
+      "columns": [
+        "id",
+        "active_version"
+      ],
+      "target": "auth_provider_versions",
+      "target_columns": [
+        "provider_id",
+        "version"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_provider_versions",
+      "columns": [
+        "provider_id"
+      ],
+      "target": "auth_providers",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "verification_challenges",
+      "columns": [
+        "principal_id"
+      ],
+      "target": "principals",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "verification_deliveries",
+      "columns": [
+        "challenge_id"
+      ],
+      "target": "verification_challenges",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "verification_deliveries",
+      "columns": [
+        "provider_version_id"
+      ],
+      "target": "auth_provider_versions",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "registration_intents",
+      "columns": [
+        "challenge_id"
+      ],
+      "target": "verification_challenges",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "registration_intents",
+      "columns": [
+        "account_id"
+      ],
+      "target": "accounts",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "registration_intents",
+      "columns": [
+        "confirmation_receipt_id"
+      ],
+      "target": "command_receipts",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "purpose_tickets",
+      "columns": [
+        "challenge_id"
+      ],
+      "target": "verification_challenges",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "purpose_tickets",
+      "columns": [
+        "intent_id"
+      ],
+      "target": "registration_intents",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "purpose_tickets",
+      "columns": [
+        "principal_id"
+      ],
+      "target": "principals",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_target_guards",
+      "columns": [
+        "active_challenge_id"
+      ],
+      "target": "verification_challenges",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "auth_rate_attempts",
+      "columns": [
+        "challenge_id"
+      ],
+      "target": "verification_challenges",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "columns": [
+        "challenge_id"
+      ],
+      "target": "verification_challenges",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "legal_acceptances",
+      "columns": [
+        "principal_id"
+      ],
+      "target": "principals",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "legal_acceptances",
+      "columns": [
+        "document_id"
+      ],
+      "target": "legal_documents",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "legal_acceptances",
+      "columns": [
+        "intent_id"
+      ],
+      "target": "registration_intents",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "command_receipts",
+      "columns": [
+        "actor_id"
+      ],
+      "target": "principals",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    },
+    {
+      "table": "domain_outbox",
+      "columns": [
+        "receipt_id"
+      ],
+      "target": "command_receipts",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT"
+    }
+  ],
+  "tables": [
+    {
+      "table": "principals",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "auth_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "permission_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "disabled_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [],
+      "foreign_keys": [],
+      "indexes": [
+        "kind,status"
+      ],
+      "constraints": [
+        "A仅创建user；owner/service不得由普通账户转换",
+        "auth_epoch及permission_epoch非负；仅安全事实更新",
+        "状态候选 active/disabled；未来状态不自动放行"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "accounts",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "public_handle",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "registered_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "deletion_state",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "principal_id",
+        "public_handle"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "status,registered_at"
+      ],
+      "constraints": [
+        "principal.kind=user由命令守卫验证；公开句柄不含邮箱",
+        "A只允许active及未申请删除状态；不实现删除流程"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "auth_identities",
+      "origin": "existing_with_candidate_extension",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "provider_key",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "issuer",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "app_namespace",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "subject_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "subject_cipher",
+          "type": "BYTEA",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "verified_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "unlinked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "normalization_version",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "principal_id,id",
+        "issuer,app_namespace,subject_digest"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "principal_id,status",
+        "principal_id,provider_key"
+      ],
+      "constraints": [
+        "标识键采用同一邮箱issuer/namespace，邮箱密码与OTP不得创建两个身份",
+        "规范化版本固定；历史记录禁止自动转让",
+        "subject_cipher仅在受控必要时使用；禁止明文；active需verified_at"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "auth_credentials",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "identity_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "secret_digest",
+          "type": "BYTEA",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "public_key",
+          "type": "BYTEA",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "secret_ref",
+          "type": "TEXT",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "last_used_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "metadata",
+          "type": "JSONB",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "principal_id,id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "identity_id"
+          ],
+          "target": "auth_identities",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "principal_id,kind,status"
+      ],
+      "constraints": [
+        "部分唯一索引：identity_id WHERE kind=password AND status=active；A密码必须绑定身份",
+        "secret_digest保存Argon2id PHC UTF-8字节，public_key/secret_ref为NULL；metadata仅注册KDF版本，不含秘密",
+        "密码哈希在锁外，锁后重新校验credential revision/status"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "devices",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "device_key",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "label",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "platform",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "last_seen_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "principal_id,id",
+        "principal_id,device_key"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "principal_id,last_seen_at"
+      ],
+      "constraints": [
+        "服务端随机设备标识；非身份凭据；不得用隐蔽设备指纹",
+        "A缺设备标签时使用明确默认值，不假造真实硬件信息"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "auth_sessions",
+      "origin": "existing_with_candidate_extension",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "device_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "audience",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "identity_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "auth_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "permission_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "authenticated_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "mfa_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "last_activity_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "csrf_digest",
+          "type": "BYTEA",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "principal_id,id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "device_id"
+          ],
+          "target": "devices",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "identity_id"
+          ],
+          "target": "auth_identities",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "principal_id,status,expires_at",
+        "device_id,status"
+      ],
+      "constraints": [
+        "expires_at固定authenticated_at+30d；last_activity_at不倒退且不晚于绝对截止",
+        "有效截止=min(absolute,last_activity+7d)；A audience=user，mfa_at=NULL",
+        "CSRF绑定当前会话与当前刷新凭据，轮换时同事务更新摘要；撤销时清空；凭据非空仅active",
+        "revision只随安全状态/CAS改变；活动时间刷新不增安全revision"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "refresh_credentials",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "session_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "family_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "token_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "parent_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "issued_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "consumed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "principal_id,id",
+        "principal_id,session_id,family_id,id",
+        "token_digest",
+        "parent_id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id",
+            "session_id"
+          ],
+          "target": "auth_sessions",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id",
+            "session_id",
+            "family_id",
+            "parent_id"
+          ],
+          "target": "refresh_credentials",
+          "target_columns": [
+            "principal_id",
+            "session_id",
+            "family_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "family_id,issued_at",
+        "session_id,expires_at"
+      ],
+      "constraints": [
+        "每session只建一个family根：部分唯一session_id WHERE parent_id IS NULL；每family最多一未消耗未撤销记录：部分唯一family_id WHERE consumed_at IS NULL AND revoked_at IS NULL",
+        "消费旧记录后插新记录，同一事务；parent与child同主体/session/family",
+        "expires_at不超过该次签发时session有效上界；校验时重新算当前截止；旧凭据重放撤销该会话而非其他设备"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "access_credentials",
+      "origin": "new_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "0"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "session_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "token_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "issued_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "auth_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "permission_epoch",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "audience",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "token_digest"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id",
+            "session_id"
+          ],
+          "target": "auth_sessions",
+          "target_columns": [
+            "principal_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "session_id,expires_at",
+        "expires_at"
+      ],
+      "constraints": [
+        "opaque 256bit随机秘密，仅存摘要；签发期限<=600s且不越session截止",
+        "每次请求重新核验当前会话/主体/epoch/audience；缓存不得作为最终授权事实"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "auth_providers",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "provider_key",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "protocol",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "namespace",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "active_version",
+          "type": "BIGINT",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "provider_key,namespace"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "id",
+            "active_version"
+          ],
+          "target": "auth_provider_versions",
+          "target_columns": [
+            "provider_id",
+            "version"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "status"
+      ],
+      "constraints": [
+        "13候选渠道仅两个合成能力test_ready；普通OTP登录独立关闭",
+        "active_version必须对应自身版本；未知不开启"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "auth_provider_versions",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "provider_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "version",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "config",
+          "type": "JSONB",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "secret_ref",
+          "type": "TEXT",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "readiness",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "verified_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "provider_id,version"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "provider_id"
+          ],
+          "target": "auth_providers",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "provider_id,readiness"
+      ],
+      "constraints": [
+        "版本不可变；注册schema；secret_ref不是明文；真实外部密钥A禁用"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "verification_challenges",
+      "origin": "existing_with_candidate_extension",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "purpose",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "channel_key",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "target_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "challenge_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "attempts",
+          "type": "INTEGER",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "policy_version",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "issued_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "verified_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "consumed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "normalized_target_cipher",
+          "type": "BYTEA",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "normalization_version",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "target_digest,purpose,issued_at",
+        "status,expires_at"
+      ],
+      "constraints": [
+        "A预注册principal_id=NULL；purpose只注册，channel只已准合成邮箱；expires_at=issued_at+300s",
+        "attempts 0..5；5错locked；低熵OTP使用独立HMAC密钥，绝非裸hash",
+        "旧挑战通过active指针失效；不反序锁旧行"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "verification_deliveries",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "challenge_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "provider_version_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "attempt_no",
+          "type": "INTEGER",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "external_id",
+          "type": "TEXT",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "requested_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "delivered_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "cost_minor",
+          "type": "BIGINT",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "currency",
+          "type": "TEXT",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "challenge_id,attempt_no"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "challenge_id"
+          ],
+          "target": "verification_challenges",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "provider_version_id"
+          ],
+          "target": "auth_provider_versions",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "status,requested_at"
+      ],
+      "constraints": [
+        "投递意图先落库，锁外合成adapter；accepted不等于delivered",
+        "unknown不盲重发；费用未知NULL；不存验证码或邮件正文"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "registration_intents",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "challenge_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "verified_identity_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "policy_version",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "confirmed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "account_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "confirm_key",
+          "type": "TEXT",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "confirm_hash",
+          "type": "BYTEA",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "confirmation_receipt_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "challenge_id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "challenge_id"
+          ],
+          "target": "verification_challenges",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "account_id"
+          ],
+          "target": "accounts",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "confirmation_receipt_id"
+          ],
+          "target": "command_receipts",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "status,expires_at",
+        "verified_identity_digest"
+      ],
+      "constraints": [
+        "created必须有account_id/confirmed_at/receipt；其余不得有建号事实",
+        "确认载荷分域HMAC，不存明文；原证明链未到期且授权有效才返回安全回执"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "purpose_tickets",
+      "origin": "new_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "0"
+        },
+        {
+          "name": "ticket_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "purpose",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "challenge_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "intent_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "verified_identity_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "audience",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "issued_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "consumed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "policy_version",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "binding_hash",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "ticket_digest",
+        "challenge_id,purpose"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "challenge_id"
+          ],
+          "target": "verification_challenges",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "intent_id"
+          ],
+          "target": "registration_intents",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "challenge_id,purpose",
+        "expires_at"
+      ],
+      "constraints": [
+        "A仅registration_verify/registration_confirm；后者必须有intent，前者不得有intent；主体预注册可NULL",
+        "expires_at<=原challenge截止且自身TTL不超过批准值；消费与转换同事务；不重新发秘密",
+        "intent和challenge归属一致；verified_identity_digest、策略、audience同权威复核"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "auth_target_guards",
+      "origin": "new_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "0"
+        },
+        {
+          "name": "target_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "purpose",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "active_challenge_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "normalization_version",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "target_digest,purpose"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "active_challenge_id"
+          ],
+          "target": "verification_challenges",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [],
+      "constraints": [
+        "每target稳定全局守卫purpose=__all__，禁止该行active指针；先全局后用途；每purpose唯一active指针",
+        "不得把__all__当实际业务用途；创建缺行用唯一键冲突后锁并重读"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "auth_rate_attempts",
+      "origin": "new_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "0"
+        },
+        {
+          "name": "target_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "purpose",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "challenge_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "request_fingerprint",
+          "type": "BYTEA",
+          "nullable": true,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "challenge_id"
+          ],
+          "target": "verification_challenges",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "target_digest,kind,occurred_at",
+        "target_digest,purpose,kind,occurred_at"
+      ],
+      "constraints": [
+        "发送预算只按issue首次接受登记，错误计数在业务拒绝前提交",
+        "滚动窗口(now-window,now]；不因新challenge重置；密码失败预算参数尚待实测，A须合成有界配置",
+        "不能把重复验证码猜测当幂等重试而免计数；verify每实际提交计数"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "auth_registration_policy_guard",
+      "origin": "new_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "0"
+        },
+        {
+          "name": "current_policy_version",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "active_legal_set_version",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "active_legal_ids",
+          "type": "JSONB",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "registration_open",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [],
+      "foreign_keys": [],
+      "indexes": [],
+      "constraints": [
+        "候选单例守卫id固定且部署夹具只允许一行；active_legal_ids为UUID集合，服务层核对当前完整已发布版本",
+        "只合成开放策略；未实现邀请/审核拒绝；策略和协议发布共享守卫；A不实现后台编辑"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "preauth_issue_receipts",
+      "origin": "new_candidate",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": "0"
+        },
+        {
+          "name": "target_digest",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "purpose",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "idempotency_key",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "request_hash",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "challenge_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "new_candidate",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "target_digest,purpose,idempotency_key"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "challenge_id"
+          ],
+          "target": "verification_challenges",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "expires_at"
+      ],
+      "constraints": [
+        "新增候选：预认证无actor不得造principal；与challenge和预算同事务",
+        "只返回challenge_id/state/expires_at安全投影，无秘密；不同hash拒绝；保留时间未冻结，不得允许过期键导致重复发送"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "legal_documents",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "document_key",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "version",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "content_ref",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "content_hash",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "published_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "document_key,version"
+      ],
+      "foreign_keys": [],
+      "indexes": [
+        "document_key,status"
+      ],
+      "constraints": [
+        "版本内容不可变；适用集合由策略守卫确定；content_ref经受控公开读取，不裸存储路径"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "legal_acceptances",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": "0"
+        },
+        {
+          "name": "principal_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "document_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "accepted_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "method",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_70",
+          "default_candidate": null
+        },
+        {
+          "name": "intent_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_70",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "principal_id,id",
+        "principal_id,document_id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "principal_id"
+          ],
+          "target": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "document_id"
+          ],
+          "target": "legal_documents",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        },
+        {
+          "columns": [
+            "intent_id"
+          ],
+          "target": "registration_intents",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "principal_id,accepted_at"
+      ],
+      "constraints": [
+        "同意不可任意改写；A与注册意图及真实新主体同事务"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "command_receipts",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": "0"
+        },
+        {
+          "name": "actor_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "command_key",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "idempotency_key",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "request_hash",
+          "type": "BYTEA",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "result_state",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "aggregate_ref",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "new_revision",
+          "type": "BIGINT",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "receipt_payload",
+          "type": "JSONB",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "completed_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "actor_id,command_key,idempotency_key"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "actor_id"
+          ],
+          "target": "principals",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "actor_id,created_at"
+      ],
+      "constraints": [
+        "只真实actor；注册建号后关联主体；重查当前授权；安全投影，不返回秘密"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    },
+    {
+      "table": "domain_outbox",
+      "origin": "source_existing",
+      "fields": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": "server_uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": "server_utc"
+        },
+        {
+          "name": "revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": "0"
+        },
+        {
+          "name": "event_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "producer_domain",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "event_type",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "schema_version",
+          "type": "INTEGER",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "aggregate_kind",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "aggregate_id",
+          "type": "UUID",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "aggregate_revision",
+          "type": "BIGINT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "owner_scope_ref",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "correlation_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "causation_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "receipt_id",
+          "type": "UUID",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "payload",
+          "type": "JSONB",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "effective_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "publish_state",
+          "type": "TEXT",
+          "nullable": false,
+          "provenance": "source_75",
+          "default_candidate": null
+        },
+        {
+          "name": "published_at",
+          "type": "TIMESTAMPTZ",
+          "nullable": true,
+          "provenance": "source_75",
+          "default_candidate": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        "event_id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "receipt_id"
+          ],
+          "target": "command_receipts",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT"
+        }
+      ],
+      "indexes": [
+        "publish_state,created_at",
+        "producer_domain,aggregate_id,aggregate_revision"
+      ],
+      "constraints": [
+        "仅AccountCreated和SessionRevoked适用已登记信封；事实/回执/outbox原子提交",
+        "不得发送OTP/password/token，A不发放礼包、不启用商业消费者；同会话重复撤销不再产生事件"
+      ],
+      "implementation_scope": "local_synthetic_only"
+    }
+  ],
+  "global_rules": [
+    "UUID server-generated, revision BIGINT nonnegative, timestamps UTC; JSONB must have registered shape; no production data",
+    "all constraints/indexes are proposed physicalization; review with exact F2 source before migration",
+    "FK cycles: create tables then add FK constraints, provider initially active_version NULL; no disabling referential integrity",
+    "Cross-row facts and partial uniqueness plus common guards; do not pretend CHECK handles other tables",
+    "Synthetic schema in independent PostgreSQL instance only, reject production environment at startup"
+  ],
+  "choices": [
+    {
+      "id": "DB-A01",
+      "detail": "auth_target_guards使用__all__全局哨兵与用途行；目标守卫可先建再锁。",
+      "status": "candidate_physicalization"
+    },
+    {
+      "id": "DB-A02",
+      "detail": "新增preauth_issue_receipts，避免无真实actor时污染command_receipts；确认回执另走registration_intents。",
+      "status": "candidate_physicalization"
+    },
+    {
+      "id": "DB-A03",
+      "detail": "CSRF摘要存session；每次refresh轮换时同事务更新；同源跨标签协调。",
+      "status": "candidate_physicalization"
+    },
+    {
+      "id": "DB-A04",
+      "detail": "auth_identities新增normalization_version；同邮箱两认证方式共用issuer/namespace与身份根。",
+      "status": "candidate_physicalization"
+    },
+    {
+      "id": "DB-A05",
+      "detail": "生产保留期限、密钥轮换、密码登录限流实际值、KDF容量、JSONB策略/事件完整注册schema仍待实测或独立批准。",
+      "status": "release_blocked_or_implementation_review"
+    }
+  ],
+  "local_status": "review_in_progress",
+  "runtime_status": "not_run",
+  "audit_status": "not_run"
+}

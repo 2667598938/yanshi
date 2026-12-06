@@ -1,0 +1,20 @@
+[
+  {
+    "name": "ownership",
+    "exit_code": 0,
+    "stdout": "BEGIN\nSET\nDO\nROLLBACK\n",
+    "stderr": "NOTICE:  legal fixture and six ownership/uniqueness rejection assertions passed\n"
+  },
+  {
+    "name": "provider-ownership",
+    "exit_code": 0,
+    "stdout": "BEGIN\nSET\nDO\nROLLBACK\n",
+    "stderr": "NOTICE:  version ownership pass\n"
+  },
+  {
+    "name": "checksum_mismatch_rejected",
+    "exit_code": 3,
+    "stdout": "BEGIN\n pg_advisory_xact_lock \n-----------------------\n \n(1 row)\n\nCREATE SCHEMA\nCREATE TABLE\n",
+    "stderr": "NOTICE:  schema \"yanshi_migrations\" already exists, skipping\nNOTICE:  relation \"versions\" already exists, skipping\nERROR:  Migration checksum mismatch\nCONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE\n"
+  }
+]
