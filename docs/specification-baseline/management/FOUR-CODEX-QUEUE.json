@@ -139,7 +139,7 @@
       "code_base_ref": "d49cd14b1967dbec88142595a17e434d618cc98e",
       "status": "working",
       "dev_status": "in_progress",
-      "audit_status": "not_requested",
+      "audit_status": "awaiting_evidence",
       "reviewed_sha": null,
       "runtime_status": "not_run",
       "workspace": "/workspace/yanshi-codex-2",
@@ -249,11 +249,11 @@
         "Web Locks缺失及真实多标签有运行结果；不能以注入模拟锁证明浏览器支持，不能运行标blocked/not_run。",
         "提交完整候选SHA及证据SHA-256给codex-1独立复验；不自行关闭V-A1..V-A5或宣称48/48。"
       ],
-      "next_action": "codex-2 继续在已登记的验收映射分支交 T01–T48 对照、R011/R012/R016 复验与未运行项。#35 的 JUnit 已回读 51 条记录并核对摘要。增量回交 #32 后按新 SHA 重取专项/常规 CI、归档和独立审计。",
+      "next_action": "Codex 2 交 T33/T40/T44/T45/T47 的运行证据或具体阻断，拆分 14 项部分覆盖的缺口，确认哪些增量可独立回交 #32。浏览器支持范围、页面提示及接线另作决策和验收。Codex 1 对 #32 新候选复核常规与专项 CI 及集成证据。",
       "audit_findings": [
         {
           "id": "R012-01",
-          "reported_state": "#35 脱敏归档及字节已由 codex-1 验证。#32 原候选仍无归档，48 项映射和回交未完成。",
+          "reported_state": "#35 当前 SHA 的专项制品和 48 项映射已回读。#32 正式候选仍需新归档及验收。",
           "action": "保留失败也可上传的真实JUnit/日志，核对审计可访问产物。"
         },
         {
@@ -272,16 +272,17 @@
           "action": "核对撤销过期revision的STATE_CONFLICT/REVISION_CONFLICT有效合同；验无撤销副作用再修复。"
         }
       ],
-      "candidate_sha": "56a386009e0420a839a85c32cf2564394acc699b",
+      "candidate_sha": "81810e6d83eea7019215b9f3a20515cc42276e9d",
       "base_branch": "business/r1-identity-integration",
       "integration_policy": "修复PR以business/r1-identity-integration为base，仅将本任务增量回交现有PR #32的候选分支；#32之后仍须codex-1按固定SHA独立审计和集成验收。#31仅作字段/迁移参考，不合并。",
       "review_checkpoint": {
         "reviewer": "codex-1",
-        "reviewed_sha": "56a386009e0420a839a85c32cf2564394acc699b",
-        "scope": "#35 三文件及 R012-01 归档增量",
-        "result": "JUnit 脱敏回归断言直接调用通过，身份专项 CI 成功，常规 CI 因 base 分支过滤未触发。整卡验收仍开放。",
-        "artifact": "https://github.com/2667598938/yanshi/actions/runs/47624321995/artifacts/15977290831",
-        "artifact_sha256": "7594bc0bfe2d13aa761eac6e78f57059e51c4d7e899c8fa3a76691f4828c8b74"
+        "reviewed_sha": "81810e6d83eea7019215b9f3a20515cc42276e9d",
+        "scope": "当前 #35 的 diff、归档及 48 项映射完整性",
+        "result": "证据增量核对通过，整卡仍开放。53 条专项测试成功，48 项映射有 29 项本地覆盖、14 项部分、5 项未执行。",
+        "artifact": "https://github.com/2667598938/yanshi/actions/runs/47640458347/artifacts/15983043729",
+        "artifact_sha256": "2ee8655a4cd68cc51b6f5fe0a8229d72c15a35f3f307bb478fdb9ecae8c78032",
+        "review": "https://github.com/2667598938/yanshi/pull/35#issuecomment-7456246192"
       }
     },
     {
@@ -520,12 +521,12 @@
       "title": "修正任务页今日统计",
       "scope": "修正既有桌面任务统计，与同页完成率口径一致",
       "depends_on": [],
-      "status": "working",
-      "dev_status": "in_progress",
-      "audit_status": "not_requested",
-      "candidate_sha": null,
-      "reviewed_sha": null,
-      "runtime_status": "not_run",
+      "status": "review",
+      "dev_status": "ready_for_review",
+      "audit_status": "passed",
+      "candidate_sha": "8dcd0af7c37cc1ccba6fb3153cf7efd5f2e7e303",
+      "reviewed_sha": "8dcd0af7c37cc1ccba6fb3153cf7efd5f2e7e303",
+      "runtime_status": "passed",
       "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "target_branch": "fix/four-codex-learning-today-count",
@@ -535,12 +536,18 @@
         "web/src/views/TasksView.vue",
         "web/tests/tasks-today-count.test.js"
       ],
-      "pr": null,
+      "pr": 38,
       "acceptance": [
         "今日已完成和未完成均计入今日任务，今日完成仅计今日已完成；非今日记录排除。顶部及右栏口径一致。",
         "以前端回归覆盖含多种日期和完成状态的任务。"
       ],
-      "next_action": "codex-3 用 R019-01 和 #36 的复核结果继续修正今日任务与完成数。覆盖今日已完成、待办、非今日及空集合，交当前 SHA 的前端回归和构建证据。"
+      "next_action": "Codex 1 核对最新 main 和 #38 当前 SHA 后完成独立统计修复的集成。Codex 3 可推进其他已准入且写路径独立的工作。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "result": "任务卡范围的独立代码审查、5 文件 22 项回归及前端构建通过。当前 SHA 的 GitHub CI 成功。",
+        "scope": "任务页今日总数、已完成数及完成率，覆盖当前卡规定的页面回归。",
+        "review": "https://github.com/2667598938/yanshi/pull/38#issuecomment-7456250556"
+      }
     }
   ],
   "required_workflows_by_pr": {
