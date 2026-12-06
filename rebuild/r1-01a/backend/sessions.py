@@ -6,7 +6,10 @@ from .security import normalize_email,NORMALIZATION_VERSION,secret
 from .challenges import Rejected
 
 class Sessions:
-    def __init__(self,secrets,kdf,clock):
+    def __init__(self,secrets,kdf,clock,*,password_failures_per_window=5):
+        if type(password_failures_per_window) is not int or password_failures_per_window < 1:
+            raise ValueError('Positive synthetic login budget required')
+        self.password_failures_per_window = password_failures_per_window
         self.secrets=secrets;self.kdf=kdf;self.clock=clock
         self.dummy=kdf.hash('synthetic unknown account password')
     def _deadline(self,s):return min(s['expires_at'],s['last_activity_at']+timedelta(days=7))
@@ -24,15 +27,41 @@ class Sessions:
               parent, now, deadline, csrf_digest))
         c.execute('UPDATE auth_sessions SET csrf_digest=%s WHERE id=%s',(csrf_digest,s['id']))
         return {'session_id':str(s['id']),'access_token':access,'expires_at':expires.isoformat()},refresh,csrf
+    def _login_guard(self, connection, target):
+        connection.execute("INSERT INTO auth_target_guards(target_digest,purpose,normalization_version) "
+                           "VALUES(%s,'password_login',%s) ON CONFLICT(target_digest,purpose) DO NOTHING",
+                           (target, NORMALIZATION_VERSION))
+        connection.execute("SELECT id FROM auth_target_guards WHERE target_digest=%s AND purpose='password_login' FOR UPDATE",
+                           (target,)).fetchone()
+        active = connection.execute("SELECT v.id FROM auth_providers p JOIN auth_provider_versions v "
+                                    "ON (v.provider_id,v.version)=(p.id,p.active_version) WHERE p.provider_key='email_password' "
+                                    "AND p.status='active' AND v.readiness='test_ready' FOR SHARE OF p,v").fetchone()
+        if not active:
+            raise Rejected('FEATURE_NOT_READY',503)
+        now = self.clock()
+        failures = connection.execute("SELECT count(*) AS n FROM auth_rate_attempts WHERE target_digest=%s "
+                                      "AND kind='password_failed' AND occurred_at>%s AND occurred_at<=%s",
+                                      (target, now-timedelta(minutes=15), now)).fetchone()['n']
+        if failures >= self.password_failures_per_window:
+            raise Rejected('RATE_LIMITED',429,900)
+        return now
+
     def login(self,identifier,password):
         try:normalized=normalize_email(identifier)
         except ValueError:normalized=None
         target=self.secrets.digest('target',[NORMALIZATION_VERSION,normalized])
         with transaction() as c:
+            self._login_guard(c,target)
             credential=c.execute("SELECT cr.* FROM auth_credentials cr JOIN auth_identities i ON i.id=cr.identity_id WHERE i.issuer='email' AND i.app_namespace='synthetic' AND i.subject_digest=%s AND i.status='active' AND cr.status='active' AND cr.kind='password'",(target,)).fetchone()
         verified=self.kdf.verify(credential['secret_digest'] if credential else self.dummy,password)
-        if not verified or not credential or normalized is None:raise Rejected('AUTH_REQUIRED',401)
+        if not verified or not credential or normalized is None:
+            with transaction() as c:
+                now = self._login_guard(c, target)
+                c.execute("INSERT INTO auth_rate_attempts(target_digest,purpose,kind,occurred_at) "
+                          "VALUES (%s,'password_login','password_failed',%s)", (target,now))
+            raise Rejected('AUTH_REQUIRED', 401)
         with transaction() as c:
+            self._login_guard(c,target)
             p=c.execute('SELECT * FROM principals WHERE id=%s FOR UPDATE',(credential['principal_id'],)).fetchone()
             current=c.execute('SELECT * FROM auth_credentials WHERE id=%s FOR UPDATE',(credential['id'],)).fetchone()
             identity=c.execute('SELECT * FROM auth_identities WHERE id=%s FOR UPDATE',(credential['identity_id'],)).fetchone()
