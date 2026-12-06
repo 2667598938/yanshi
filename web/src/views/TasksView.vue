@@ -43,11 +43,11 @@ const future = computed(() =>
 const doneList = computed(() =>
   tasks.list.filter((t) => t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,30))
 
-const todayRate = computed(() => {
-  const all = tasks.todayAll
-  if (!all.length) return null
-  return Math.round((all.filter((t) => t.done).length / all.length) * 100)
-})
+const todayTotal = computed(() => tasks.todayAll.length)
+const todayCompleted = computed(() => tasks.todayAll.filter((t) => t.done).length)
+const todayRate = computed(() => todayTotal.value
+  ? Math.round((todayCompleted.value / todayTotal.value) * 100)
+  : null)
 
 const dueLabel = computed(() => {
   if (!fDue.value) return ''
@@ -142,7 +142,7 @@ async function remove(id) {
         <small>今天实际完成 {{tasks.doneCountBetween(today,today)}} 项，包含补做的旧任务</small>
       </div>
       <div class="rate-r">
-        <div>今天 {{ tasks.todayAll.filter((t) => t.done).length }}/{{ tasks.todayAll.length }} 项</div>
+        <div>今天 {{ todayCompleted }}/{{ todayTotal }} 项</div>
         <div v-if="overdue.length" class="overdue">
           <AlertTriangle :size="13" /> {{ overdue.length }} 项已逾期
         </div>
@@ -308,7 +308,7 @@ async function remove(id) {
       <button class="btn btn-ghost btn-block mt8" @click="sheet = false">取消</button>
     </div>
   </div>
-  <aside v-if="!sheet" class="workspace-placeholder"><ListChecks :size="32" /><h3>把目标拆成今天能完成的事</h3><p>从左侧列表选一个任务开始编辑，或点上方「新建任务」写清验收标准。右侧不会再重复一个入口。</p><div class="ws-kpis"><div><b>{{ todayTasks.length }}</b><span>今日任务</span></div><div><b>{{ todayTasks.filter((t) => t.done).length }}</b><span>今日完成</span></div><div><b>{{ overdue.length }}</b><span>逾期</span></div></div></aside>
+  <aside v-if="!sheet" class="workspace-placeholder"><ListChecks :size="32" /><h3>把目标拆成今天能完成的事</h3><p>从左侧列表选一个任务开始编辑，或点上方「新建任务」写清验收标准。右侧不会再重复一个入口。</p><div class="ws-kpis"><div><b>{{ todayTotal }}</b><span>今日任务</span></div><div><b>{{ todayCompleted }}</b><span>今日完成</span></div><div><b>{{ overdue.length }}</b><span>逾期</span></div></div></aside>
   </div>
 </template>
 
