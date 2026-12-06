@@ -34,7 +34,7 @@ it('按科目切换错题卡和到期数量，切回全部后恢复总数', asyn
     { id: 'math-later', subjectId: 'math', content: '数学未到期', nextReviewAt: now + 60000, mastered: 0 },
     { id: 'english-due-1', subjectId: 'english', content: '英语到期甲', nextReviewAt: now - 1, mastered: 0 },
     { id: 'english-due-2', subjectId: 'english', content: '英语到期乙', nextReviewAt: now, mastered: 0 },
-    { id: 'english-mastered', subjectId: 'english', content: '英语已掌握', nextReviewAt: now - 1, mastered: 1 },
+    { id: 'english-mastered', subjectId: 'english', content: '英语旧完成条目', nextReviewAt: now - 1, mastered: 1 },
   ]
   await db.mistakes.bulkAdd(fixtures.map((row, index) => ({
     ...row, stage: 0, createdAt: now - index, tags: [], images: [], answerImages: [],
@@ -65,14 +65,27 @@ it('按科目切换错题卡和到期数量，切回全部后恢复总数', asyn
   }
 
   const math = { 数学已到期: true, 数学未到期: false }
-  const english = { 英语到期甲: true, 英语到期乙: true, 英语已掌握: false }
+  const english = { 英语到期甲: true, 英语到期乙: true, 英语旧完成条目: false }
   expectCards(3, { ...math, ...english })
 
   await chooseSubject('数学')
   expectCards(1, math)
   await chooseSubject('英语')
   expectCards(2, english)
-  expect(wrapper.get('.mk-ok').text()).toBe('已掌握')
+  expect(wrapper.get('.mk-ok').text()).toBe('复习周期已完成')
+  const reviewFilter = wrapper.get('select[aria-label="复习状态"]')
+  const completed = reviewFilter.findAll('option').find(option => option.text() === '复习周期已完成')
+  expect(completed).toBeDefined()
+  await reviewFilter.setValue(completed.element.value)
+  expectCards(2, { 英语旧完成条目: false })
+  await wrapper.get('.mk-card').trigger('click')
+  expect(wrapper.get('.master-badge').text()).toBe('复习周期已完成')
+  expect(wrapper.find('.review-actions').exists()).toBe(false)
+  await wrapper.get('button[aria-label="关闭错题详情"]').trigger('click')
+
+  await reviewFilter.setValue('open')
+  expectCards(2, { 英语到期甲: true, 英语到期乙: true })
+  await reviewFilter.setValue('all')
   await chooseSubject('全部')
   expectCards(3, { ...math, ...english })
 })

@@ -26,7 +26,7 @@ const reviewBusy = ref(false)
 const aiImageChoice = ref(null)
 const selectedAiImages = ref([])
 const search = ref('')
-const masteryFilter = ref('all')
+const reviewStatusFilter = ref('all')
 
 const dueList = computed(() => {
   const arr = mistakes.dueReview
@@ -35,7 +35,7 @@ const dueList = computed(() => {
 const list = computed(() => {
   let arr = mistakes.sorted
   if (filterSub.value) arr = arr.filter((x) => x.subjectId === filterSub.value)
-  if (masteryFilter.value !== 'all') arr = arr.filter(x => masteryFilter.value === 'mastered' ? x.mastered : !x.mastered)
+  if (reviewStatusFilter.value !== 'all') arr = arr.filter(x => reviewStatusFilter.value === 'completed' ? x.mastered : !x.mastered)
   if (search.value.trim()) {
     const q = search.value.trim().toLowerCase()
     arr = arr.filter(x => [x.content,x.chapter,x.idea,x.analysis,...(x.tags||[])].join(' ').toLowerCase().includes(q))
@@ -94,8 +94,8 @@ function open(m) {
 async function remember() {
   if (!detail.value || reviewBusy.value) return
   const m = detail.value
-  const willMaster = m.stage + 1 >= REVIEW_INTERVALS.length
-  const next = willMaster ? null : intervalLabel(REVIEW_INTERVALS[m.stage + 1])
+  const willCompleteCycle = m.stage + 1 >= REVIEW_INTERVALS.length
+  const next = willCompleteCycle ? null : intervalLabel(REVIEW_INTERVALS[m.stage + 1])
   reviewBusy.value = true
   let result
   try { result = await mistakes.review(m.id, true) }
@@ -103,7 +103,7 @@ async function remember() {
   finally{reviewBusy.value=false}
   if (!result?.advanced) return toast('本轮已确认或尚未到期，可自由练习；下次到期再推进节点')
   detail.value = mistakes.list.find((x) => x.id === m.id) || null
-  toast(willMaster ? '已掌握，这道题过关了' : `${next}后再复习，加油`)
+  toast(willCompleteCycle ? '复习周期已完成' : `${next}后再复习，加油`)
 }
 async function forget() {
   if (!detail.value || reviewBusy.value) return
@@ -170,7 +170,11 @@ async function remove() {
 
     <!-- 错题列表 -->
     <input v-model="search" class="input" placeholder="搜索题目、章节、思路或标签" aria-label="搜索错题" />
-    <select v-model="masteryFilter" class="select mt8" aria-label="掌握状态"><option value="all">全部掌握状态</option><option value="open">仍需复习</option><option value="mastered">已掌握</option></select>
+    <select v-model="reviewStatusFilter" class="select mt8" aria-label="复习状态">
+      <option value="all">全部复习状态</option>
+      <option value="open">仍需复习</option>
+      <option value="completed">复习周期已完成</option>
+    </select>
     <div v-if="!list.length" class="empty-card">
       <Brain :size="30" />
       <div>还没有错题，专注结束后可一键收录</div>
@@ -196,7 +200,7 @@ async function remove() {
             <span v-if="m.chapter" class="mk-chap">{{ m.chapter }}</span>
             <span v-if="isDue(m)" class="mk-due">复习</span>
             <span v-else-if="m.mastered" class="mk-ok">
-              <BookOpenCheck :size="12" />已掌握
+              <BookOpenCheck :size="12" />复习周期已完成
             </span>
             <span v-else class="mk-next">{{ dueLabel(m.nextReviewAt) }}</span>
           </div>
@@ -228,7 +232,7 @@ async function remove() {
 
       <div class="stage-row">
         <span v-if="detail.mastered" class="master-badge">
-          <Check :size="13" />已掌握
+          <Check :size="13" />复习周期已完成
         </span>
         <template v-else>
           <span class="stage-text">第 {{ detail.stage + 1 }} / {{ REVIEW_INTERVALS.length }} 轮复习</span>
@@ -271,7 +275,7 @@ async function remove() {
         <p v-if="!isDue(detail)">未到下一轮复习时间，可随时自由练习，不推进排期节点。</p>
         <button class="btn btn-primary btn-block" :disabled="reviewBusy || !isDue(detail)" @click="remember">
           <Check :size="18" />
-          <span v-if="detail.stage + 1 >= REVIEW_INTERVALS.length">记住了，完成掌握</span>
+          <span v-if="detail.stage + 1 >= REVIEW_INTERVALS.length">记住了，完成本轮复习</span>
           <span v-else>记住了，{{ intervalLabel(REVIEW_INTERVALS[detail.stage + 1]) }}后复习</span>
         </button>
         <button class="btn btn-ghost btn-block mt8" :disabled="reviewBusy || !isDue(detail)" @click="forget">
