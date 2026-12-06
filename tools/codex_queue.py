@@ -154,6 +154,9 @@ def validate_queue(queue: object) -> list[str]:
     active = [task for task in valid_tasks if isinstance(task.get("status"), str) and task["status"] in ACTIVE]
     owners: dict[str, str] = {}
     for task in active:
+        # A submitted review retains its paths while the author can take independent work.
+        if task["status"] == "review":
+            continue
         owner = task.get("owner")
         if isinstance(owner, str):
             if owner in owners:

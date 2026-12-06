@@ -49,6 +49,12 @@ class QueueTests(unittest.TestCase):
         self.assertIn("同时有活动任务", self.errors(task(), task("B")))
         self.assertEqual(self.errors(task(status="blocked"), task("B")), "")
 
+    def test_waiting_for_review_releases_owner_but_keeps_paths_and_dependencies(self):
+        review = task(status="review", write_paths=["docs/review/"])
+        self.assertEqual(self.errors(review, task("B", write_paths=["web/src/"])), "")
+        self.assertIn("写入冲突", self.errors(review, task("B", write_paths=["docs/review/file.md"])))
+        self.assertIn("要求依赖", self.errors(review, task("B", depends_on=["A"], status="working", write_paths=["web/src/"])))
+
     def test_prefix_overlap_but_not_neighbor_directory(self):
         self.assertIn("写入冲突", self.errors(task(write_paths=["web/src/"]), task("B", "codex-3", write_paths=["web/src/main.js"])))
         self.assertIn("写入冲突", self.errors(task(write_paths=["web/src/main.js"]), task("B", "codex-3", write_paths=["web/src/main.js"])))

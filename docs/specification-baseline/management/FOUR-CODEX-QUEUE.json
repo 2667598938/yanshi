@@ -42,7 +42,8 @@
     ],
     "dependency_policy": "depends_on仅板内ID；external_gates保留旧D/V/R硬依赖。四卡首轮可独立领取准备，后续实施按真实依赖解锁。blocker只冻结受影响依赖链。",
     "delivery": "task_id/spec_ref/code_base_ref/candidate_sha/变更路径/命令环境退出码原始输出/测试ID/证据路径SHA-256/失败未运行/下一动作。",
-    "activation_limit": "四个独立聊天不自动通信或因GitHub事件唤醒；此文件不是后台调度器。"
+    "activation_limit": "四个独立聊天不自动通信或因GitHub事件唤醒；此文件不是后台调度器。",
+    "continuous_delivery": "每次恢复先查在途 PR 和最新派工。review 中的卡仍保留写范围，负责人可以领取无硬依赖且路径独立的下一卡。同步正式范围、验收和集成证据后由总控判定全局完成；全局阻断时记录并在后续接续中重查。"
   },
   "tasks": [
     {
@@ -53,12 +54,12 @@
       "scope": "在本次四人协作配置交付后，核对既有PR #29/#31/#32、固定分支候选、审计原始证据及历史D/V/R台账。只交独立状态核对和具体整改排队文档，不重建四人治理，不混同当前建制分支与后续总控任务工作目录。",
       "depends_on": [],
       "target_branch": "docs/four-codex-pr-state-review-001",
-      "pr": null,
+      "pr": 34,
       "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
+      "status": "review",
+      "dev_status": "ready_for_review",
+      "audit_status": "awaiting_review",
       "reviewed_sha": null,
       "runtime_status": "not_run",
       "workspace": "/workspace/yanshi-codex-1",
@@ -116,8 +117,8 @@
         "按发现给出具体后续整改任务、负责人、审查者、固定基线、可写路径、PR目标、验收及依赖，不能因旧池awaiting_evidence重复开发。",
         "仅提交本卡独占文档；codex-4交叉审查总控所写文档，codex-1不得自行审定本卡通过。"
       ],
-      "next_action": "协作配置交付后，在/workspace/yanshi-codex-1独立clone/worktree从固定main基线建立本卡文档分支；重新核对#29/#31/#32及D/V/R证据，交状态对照与整改队列文档供codex-4审查。",
-      "candidate_sha": null,
+      "next_action": "codex-4 对 #34 固定提交交叉复核；codex-1 按审计与 CI 更新下一批派工。",
+      "candidate_sha": "85262340878c35bc62de09dbdd4e785fc0fd94b8",
       "base_branch": "main"
     },
     {
@@ -128,11 +129,11 @@
       "scope": "继承已有A1-A4隔离服务和A5客户端，按现有审计复验整改。不改旧server生产身份路径、生产数据或独立审计结论；缺合同/浏览器决策时仅列阻断与准备证据。",
       "depends_on": [],
       "target_branch": "fix/four-codex-identity-review-001",
-      "pr": null,
+      "pr": 35,
       "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "code_base_ref": "d49cd14b1967dbec88142595a17e434d618cc98e",
-      "status": "assigned",
-      "dev_status": "not_started",
+      "status": "working",
+      "dev_status": "in_progress",
       "audit_status": "not_requested",
       "reviewed_sha": null,
       "runtime_status": "not_run",
@@ -243,7 +244,7 @@
         "Web Locks缺失及真实多标签有运行结果；不能以注入模拟锁证明浏览器支持，不能运行标blocked/not_run。",
         "提交完整候选SHA及证据SHA-256给codex-1独立复验；不自行关闭V-A1..V-A5或宣称48/48。"
       ],
-      "next_action": "从d49cd14建独立修复分支；对照R016核对合同和四项发现，先复验再在限定路径整改；产物交codex-1审计。",
+      "next_action": "#35 已产出脱敏 JUnit，专项 CI 成功；复核归档字节受限，继续在 docs/four-codex-identity-acceptance-map 分支将 T01–T48 与现有证据逐项对齐并回交集成分支。",
       "audit_findings": [
         {
           "id": "R012-01",
@@ -266,7 +267,7 @@
           "action": "核对撤销过期revision的STATE_CONFLICT/REVISION_CONFLICT有效合同；验无撤销副作用再修复。"
         }
       ],
-      "candidate_sha": null,
+      "candidate_sha": "56a386009e0420a839a85c32cf2564394acc699b",
       "base_branch": "business/r1-identity-integration",
       "integration_policy": "修复PR以business/r1-identity-integration为base，仅将本任务增量回交现有PR #32的候选分支；#32之后仍须codex-1按固定SHA独立审计和集成验收。#31仅作字段/迁移参考，不合并。"
     },
@@ -278,12 +279,12 @@
       "scope": "只读业务，写独立学习现状/差距/依赖/验收映射；不提前实施新学习域、重建数据模型或合并历史分支。",
       "depends_on": [],
       "target_branch": "docs/four-codex-learning-map-001",
-      "pr": null,
+      "pr": 36,
       "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
+      "status": "review",
+      "dev_status": "ready_for_review",
+      "audit_status": "awaiting_review",
       "reviewed_sha": null,
       "runtime_status": "not_run",
       "workspace": "/workspace/yanshi-codex-3",
@@ -372,8 +373,8 @@
         "列身份、R-02、历史闸门依赖及最小下一切片可写路径、验收与准入缺口。",
         "每个引用绑定SHA/路径；未运行标not_run，报告交codex-1审查映射准确性。"
       ],
-      "next_action": "从main固定SHA建独立文档分支，核对学习同步与TasksView，再对比两个历史候选及学习合同，只提交本卡独占文档。",
-      "candidate_sha": null,
+      "next_action": "#36 已提交，codex-1 核对映射。独立的 4C-LEARN-002 已获派工。",
+      "candidate_sha": "d95635ca78daa276e98c944261e238476ac6bc68",
       "base_branch": "main"
     },
     {
@@ -387,8 +388,8 @@
       "pr": null,
       "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-      "status": "assigned",
-      "dev_status": "not_started",
+      "status": "working",
+      "dev_status": "in_progress",
       "audit_status": "not_requested",
       "reviewed_sha": null,
       "runtime_status": "not_run",
@@ -487,9 +488,38 @@
         "R016记载Personal PR29两次CI失败只记report_observed_failed，取得确切产物后归因，不冒称已修复。",
         "交可执行复验清单与准入缺口，由codex-1审查本卡；不得自审，身份整改由codex-1绑定后续候选SHA独立审计。"
       ],
-      "next_action": "从main固定SHA建独立映射分支，读Personal报告和SOURCE-REVIEW，逐项核对Gateway候选及main房间权限代码，交独占文档与证据缺口。",
+      "next_action": "已取得 #29 实际 CI 失败步骤，整理候选差异和复验优先级，并独立复核 #34。",
       "candidate_sha": null,
       "base_branch": "main"
+    },
+    {
+      "id": "4C-LEARN-002",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "修正任务页今日统计",
+      "scope": "修正既有桌面任务统计，与同页完成率口径一致",
+      "depends_on": [],
+      "status": "working",
+      "dev_status": "in_progress",
+      "audit_status": "not_requested",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "runtime_status": "not_run",
+      "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "target_branch": "fix/four-codex-learning-today-count",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-learning-kpi",
+      "write_paths": [
+        "web/src/views/TasksView.vue",
+        "web/tests/tasks-today-count.test.js"
+      ],
+      "pr": null,
+      "acceptance": [
+        "今日已完成和未完成均计入今日任务，今日完成仅计今日已完成；非今日记录排除。顶部及右栏口径一致。",
+        "以前端回归覆盖含多种日期和完成状态的任务。"
+      ],
+      "next_action": "从已核对的 TasksView 和真实任务存储接手，修正显示并进行前端回归，提交给总控。"
     }
   ],
   "required_workflows_by_pr": {
