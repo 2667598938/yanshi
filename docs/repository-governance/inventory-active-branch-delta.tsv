@@ -1,0 +1,492 @@
+branch	path	state_vs_main	main_blob_sha	branch_blob_sha	mode	classification
+fix/deployed-online-loop	deploy/aliyun/server.env.example	CHANGED	bf21c80478a542ad4710ff3e1cb56dcb4433d6e8	aba8ea27392e4943cdd8397cf9e322afc2c9092b	100644	deployment/aliyun
+fix/deployed-online-loop	deploy/azure/Dockerfile.api	CHANGED	bd761b533004adcce5941195e88723785fff9150	bf88c102df5ef61c1aea47d0f06eac16aaad30bb	100644	deployment/azure
+fix/deployed-online-loop	deploy/azure/Dockerfile.web	CHANGED	6ce62f85ea59841555021c012024f427f814c8eb	d2e6b569ac2adef547cebd93bd9a351b33f6262e	100644	deployment/azure
+fix/deployed-online-loop	deploy/azure/README.md	CHANGED	b59e5c6ade29febc65fca8dc936a8f9a6d6ca1b9	8703b2a33ffad7f5f4fc86ff59ea409bcac367a9	100644	deployment/azure
+fix/deployed-online-loop	deploy/azure/nginx-container.conf	CHANGED	2b42638e5ea1e739e9e01155398af0b162525391	5969a6cf3d67892ac39c0fa87d02f58038d6e191	100644	deployment/azure
+fix/deployed-online-loop	deploy/azure/nginx-host-location.conf	CHANGED	862e8ee9fb411cc444f9523c854e8b912ed40181	a5aaf44df5299cf94e449641de4e3898f0ca91e5	100644	deployment/azure
+fix/deployed-online-loop	deploy/azure/security-headers.conf	CHANGED	c306644848c23bc7e52f3789ec76441d1331e684	52bc4937f83254f7e1a7a113df67a289575ceb3f	100644	deployment/azure
+fix/deployed-online-loop	deploy/azure/server.env.example	CHANGED	b677794f81a8a174adf88d8899b35c1677ebe5f3	caae2e0facb850fa994cff6f3aaaa4fcd1578791	100644	deployment/azure
+fix/deployed-online-loop	docs/implementation-status.md	CHANGED	e0aba412043243dd62b44c46bc113d54d575bd44	27570b397c4fc24f89c68883607e77be3c175f10	100644	legacy-reference
+fix/deployed-online-loop	docs/incremental-remediation/ATOMIC-MAPPING.csv	ADDED		4394c09a0d83eedb4d6d70abf60c59e1c9c37092	100644	remediation
+fix/deployed-online-loop	docs/incremental-remediation/README.md	ADDED		71ef2003cc4828d451263d397803f6bb5257900d	100644	remediation
+fix/deployed-online-loop	docs/incremental-remediation/SOURCE-INVENTORY.json	ADDED		0445c8db023117b000954085a1abd611918e6073	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/AUTH-BINDING.md	ADDED		5e034942a6dc4da53b4ef3ea32c558b81b1c19af	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/EMAIL-VERIFICATION.md	ADDED		52a0d76e503cbc3b3873b11bfcf8bde2d9412c13	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/GOOGLE-OIDC.md	ADDED		f97eacdd1cc593bedea4948eca9457b438b9d9fa	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/LOGIN-SESSIONS.md	ADDED		0d467f3806b85ca030201b0e1e41c2d4a09baacf	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/MICROSOFT-OIDC.md	ADDED		dc692e1b9d789230173a799364efa92ccf3dc0b3	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/ONLINE-ACCEPTANCE.md	ADDED		36a624b5ee8fb4ac84fa12e039568b3679f36357	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/OWNER-ANNOUNCEMENTS.md	ADDED		d0310a0ce92f5ae2cee84ab99da35a50e87099cc	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/OWNER-CREDENTIALS.md	ADDED		c4ce3623348ce399bd7dc171355a2c34c38cf288	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/OWNER-EMAIL-QUEUE.md	ADDED		de82ce20854f66c9c13ab263a6f666c005f013a7	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/OWNER-IDENTITY.md	ADDED		3360642194a70f7b687e1314c93c4a4321f87888	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/OWNER-INSPIRATIONS.md	ADDED		80433a58267fc9471063260eba839993157fefbc	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/OWNER-MEMBERS.md	ADDED		8753070625361f956378fc32e5344cc6265d7f6f	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/OWNER-NAVIGATION.md	ADDED		40745240526d222394672858c93a0da1800fe173	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/OWNER-OPERATIONS.md	ADDED		38f67a94763508692b43da38dc40ca5e990e57ec	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/OWNER-REAUTHENTICATION.md	ADDED		9cfaf36991c6c8b46f1fcf9c967d96d96c82c4a4	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/PASSWORD-RECOVERY.md	ADDED		366bb18931cc30e5850e31dc35199ebb1957bb01	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/REPORT.md	ADDED		dc5b1f55ad18b87a9c32bf80ce2f2ff3d854e46f	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/README.md	ADDED		6b2ccbc1f11512efadb516700692a1496c94b008	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/SHA256SUMS	ADDED		342f521a7b3310c6dc43ec7680df8d8d89d02c90	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/api-image-build.log	ADDED		97db4bdaf702013ada4176ad3d503b26d2922d97	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/api-image-proof.json	ADDED		5693e37b817a6905217f713551371c3dd09f55a6	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/backend-initial.log	ADDED		8aeedf97dabc51db99192c1a83ad20dc0fd95a9d	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/backend-initial.xml	ADDED		7467542f665e0e3036b346f82074a6541063ebd5	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/backend-retry.log	ADDED		0333db567a28913f18a3d3d7a545a4c691f02495	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/backend-retry.xml	ADDED		e41a0a4226be71380cb97da51ad33a08f1d19e18	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/backup-drill.py	ADDED		a0bf00a3e166e30cd560e9c055dcce35e99354fd	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/backup-restore.json	ADDED		8542ae19be42d5bf48da22a3c88398c33de6552d	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/backup-retention.json	ADDED		33856cb67703cc7f23887cfa9d48e6b55ce19256	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/candidate-browser.json	ADDED		78e2d5005eaa8a0432d967093fff81282f3ba94c	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/candidate-check.cjs	ADDED		c7d5997224661bbce295d38a6e93fe7027b45113	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/desktop-after.png	ADDED		e7da92a80eae389509beadc45e29ff7ef1d5736d	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/fixture.py	ADDED		455ac0e54cd6fcc147c240d425c454f90bf9da42	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/frontend-build.log	ADDED		478fbb7e6d5019148e0a93d8968d705d36522447	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/frontend-final.log	ADDED		0f03ef955878c21f6b0e3895fb8d2ae396b675eb	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/mobile-after.png	ADDED		439096eaa70e12408101ee5961dae4de53767be1	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/mobile-before.png	ADDED		4e6070e4be791eabb678500aa504f7faba64dfa4	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/online-loop-final.json	ADDED		362ec108e9adc657072f8bfb18d395e9e006d330	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/online-loop.cjs	ADDED		066f889bd5c60b37d6f587f694ee3a1f5a04085e	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/production-assets.json	ADDED		e8794721e6f97aae7698766d4fa16e9dc0f12754	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/restore-browser.json	ADDED		d955aefc3f19c7397f65e91700972d051d094353	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/restore-check.cjs	ADDED		b81c9cea48c069e479aa1ebd4a4f70185d822c10	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/restore-runtime.py	ADDED		2fc7ad4a9b3c1f22dcf28a7af14ed37541291285	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/rollback-browser.json	ADDED		98248502af253f741e7c7de1225d16cd36fd20de	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/source-proof.json	ADDED		a3c5c6dfabece0fbc8b31feb03d867b95dc9b045	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/sw-after.log	ADDED		83687dbfcfae6893c1c21580b8497eaa3cd11c71	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/sw-before.log	ADDED		e4c7e7c3ddc9a9a162170d2f65f6c9a1f34c0d09	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/sw-rollout.cjs	ADDED		544a6351d734f418949b9744b9477f6f9d751c34	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/sw-rollout.json	ADDED		2b34eccbadd19510f3b33eb99fcb1c853ca5b174	100644	remediation
+fix/deployed-online-loop	docs/live-fixes-2026-12-04/evidence/web-image-blocked.log	ADDED		9c428a07aa9bb5ff783ec87b9d22b8e38382ac31	100644	remediation
+fix/deployed-online-loop	docs/specification-baseline/ENGINEERING-INDEX.md	CHANGED	6e25f2e458890c392765aad3ebbe5c695d4a5018	7a17fc6cd04e39f27601e244e1b0e29cc2e7fc04	100644	baseline/entry
+fix/deployed-online-loop	docs/specification-baseline/management/MASTER-ROADMAP.md	CHANGED	9f52ea3faa52aff24a39c17d502bb4d4464aa1d4	898f38f0f04fe37f210c60600e7992b495757c1a	100644	baseline/management
+fix/deployed-online-loop	docs/specification-baseline/spec/13-handoff.md	CHANGED	8730090e9b7d6b36045b5f425daf315f858c2e92	6561665e152b5c47b2dcbc6f418873b5f19ac31f	100644	baseline/spec
+fix/deployed-online-loop	server/alembic/versions/a6c8e0f2b4d6_user_login_sessions.py	ADDED		dc970769e3481cdd8ef4a130b1c5234569f34497	100644	database-migration
+fix/deployed-online-loop	server/alembic/versions/b7d9f1a3c5e7_owner_security.py	ADDED		c441f708a2467be525ef4df11376bae9adfe290b	100644	database-migration
+fix/deployed-online-loop	server/alembic/versions/c8e0a2b4d6f8_owner_operation_receipts.py	ADDED		4cbf2e48b10eedfa53f2f1ba0b9fdb6e808ef822	100644	database-migration
+fix/deployed-online-loop	server/alembic/versions/d9f1a3b5c7e9_verified_email_proof.py	ADDED		97adcdb7c4fe779f48838664089bd74c6c07df5c	100644	database-migration
+fix/deployed-online-loop	server/app/config.py	CHANGED	aa1455e096113a448964ae40a237eb7183b620a7	35f128f52dd02ea64b9db0401830594263b2ac2e	100644	backend/app/config.py
+fix/deployed-online-loop	server/app/deps.py	CHANGED	478a35734621fd1c9bfe547a9cf11767539bdc1a	3a467628175acdd7bba581850885ea2ada6cd083	100644	backend/app/deps.py
+fix/deployed-online-loop	server/app/main.py	CHANGED	0b31271201b7fd5ff2a3cce59cc0c77604fdc957	23bddfe78c7ac57fbdf5a7f94b2c90826c7d6fb9	100644	backend/app/main.py
+fix/deployed-online-loop	server/app/models/__init__.py	CHANGED	b8d11e1d918c66342eecf7c560b49234bae82d33	5f86e4de0a087e5a70f338ca3d1d48bafcde3ff6	100644	backend/app/models
+fix/deployed-online-loop	server/app/models/account.py	CHANGED	dcc95d5ed28d2b5247a294c8a671774356733a27	83e49988f7c2687f4337b8a46b257edded101346	100644	backend/app/models
+fix/deployed-online-loop	server/app/models/owner.py	ADDED		a08ef8f67656fa88612bc06d408442e7ee5a8a22	100644	backend/app/models
+fix/deployed-online-loop	server/app/owner_enroll.py	ADDED		31947936da114877498a4f19d4e08ecfc75aa0da	100644	backend/app/owner_enroll.py
+fix/deployed-online-loop	server/app/routers/account_sessions.py	ADDED		7942c1bb4ca93afec82234df32a00417da57ebc1	100644	backend/app/routers
+fix/deployed-online-loop	server/app/routers/admin.py	CHANGED	fbd8ac0386086341284f45ab2ed2b7085d350a9d	97b831b146b50fa15297acdb4cb7d580ba80b5e9	100644	backend/app/routers
+fix/deployed-online-loop	server/app/routers/auth.py	CHANGED	8a37088e6c90f9b7a05ccbb1cdf819c64dab8c70	64e823a86810b9cc7add48ee087828df5518a5a6	100644	backend/app/routers
+fix/deployed-online-loop	server/app/routers/email_verification.py	ADDED		a3c784baa69a4d25a5816593c5ad21b647721cae	100644	backend/app/routers
+fix/deployed-online-loop	server/app/routers/inspirations.py	CHANGED	bbc9bb29a3fe075f894252f18c8feb868c46c8ee	2aaec501c43c429005cb735c618d19b4d91c7bad	100644	backend/app/routers
+fix/deployed-online-loop	server/app/routers/oauth.py	CHANGED	bd16df358ee6607c522806bc384751b8239093db	8a0f77ccbdd168e9d91e8b8fc6e01a3e358b6641	100644	backend/app/routers
+fix/deployed-online-loop	server/app/routers/owner_auth.py	ADDED		76116b81993979f12d3320c49d601d9d906f4d89	100644	backend/app/routers
+fix/deployed-online-loop	server/app/routers/owner_operations.py	ADDED		3a2ee2e349c8cc3e43ed2d0dfb1a7622935ecd18	100644	backend/app/routers
+fix/deployed-online-loop	server/app/routers/public.py	CHANGED	bfd1c019b9aa5578554a69eb59de0ad9283db83a	201e8eecdc8bde5d3ae6c1664e346eba97c54d09	100644	backend/app/routers
+fix/deployed-online-loop	server/app/routers/room_media.py	CHANGED	c54b330b02caa0c88b117b8c2b44b1ae2f48578a	835015bfae70eee7c2354221e1fe604d64ba4fa9	100644	backend/app/routers
+fix/deployed-online-loop	server/app/schemas/account.py	CHANGED	e50ecddc45cd8409f8e581a89531a45e03abd68b	0d0c947a42d56ee82037f9650e5c5099a3835ccb	100644	backend/app/schemas
+fix/deployed-online-loop	server/app/services/access_logs.py	ADDED		7cbc90cb25d8e94fa7411a3b1236b888c691d5fa	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/ai.py	CHANGED	f93a1037b9bc06c7b35f8409952615ca72f21019	d8f874e9cf823d01f931a878493054c82f443598	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/announcement_operations.py	ADDED		1db594da149eed9191e25e589356046369ac7a65	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/auth_binding.py	ADDED		7b5ff5f0826099c5fe740085542022ec2c0cb298	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/email_jobs.py	ADDED		27725e8d9f3776c59f7a498e12dc552bea8f34ab	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/google_oidc.py	ADDED		8f032a1f322fedd6a6e788df0d5e3842df20f771	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/inspiration_review.py	ADDED		78d3aaf8534ac34b8940e090af8c4e8a18509cdb	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/maintenance.py	CHANGED	70a2126048e14df66f30a7ab4a2ea29e27bdc155	4a90ef1f42bf180cfe77428922b4a4e1272adf1a	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/member_operations.py	ADDED		f8f6c2534000f178056ae216f9dc3dd82a7dfadb	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/microsoft_oidc.py	ADDED		5766c03097a42d3cd857abf602f66971466a6b81	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/oidc.py	ADDED		b5863ae949b85c2ab69416d5f6de14214a0f1313	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/owner_security.py	ADDED		e9f7c4bbc52308596104cd473f1abd636a246b8b	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/persistent_transient.py	CHANGED	90056e2c38c0af3a04b27fdf8f843b820b5bb70c	a190351265745ec9bf5b516db39a7dbd0c28eeb7	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/security.py	CHANGED	8c50f86f4626bcf84d9118725328b798ebe64bbc	60a59491e15791786d939665257d99d0c9aac56e	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/session_security.py	CHANGED	d633754a5b447ffef052e5b13f62437127434afd	a5f04803f61aca88710ff94fe471b9f8ff610cc2	100644	backend/app/services
+fix/deployed-online-loop	server/app/services/transient.py	CHANGED	28827ce982c71593c3bab70d85a425eeb57af990	7e9eb633e5b9a2965467785c34cec476d2db67b5	100644	backend/app/services
+fix/deployed-online-loop	server/app/tests/test_access_logs.py	ADDED		3f717f62ee9eda7c3c7394440e7a6b8dbdd84bc0	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_account_sessions.py	ADDED		ee3ba1b2a274b520086372b70a50b9c84226df3a	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_admin_work_queue.py	ADDED		c0fba4c258ef69512cce6f3693ceb4f9ce1963e9	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_ai.py	CHANGED	ffef32936a0c6ab5acc55bf3cda7dc6d9eed2268	718099f9f190aa54354a84f4e94d64da7378a8be	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_ai_providers_p3d.py	CHANGED	62b4ca8fb9c4c65582f70f2a8cc96294db798c50	337f9a5ba7113fc3fdbf38621f2c59280b9325d4	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_email_proof_migration.py	ADDED		e61aa3677d8316c379c7760e7a9416f6ab96c41e	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_email_verification.py	ADDED		86ca6f140e3c641c59a7b1832620ec512d8c325e	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_google_oidc.py	ADDED		10ac5150a1f461761b78969bb36c8a830e436fb2	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_microsoft_oidc.py	ADDED		f2822a7f82a026aff41da11cbbc6071828b216f0	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_oauth_bindings.py	ADDED		3f2d66a369532fed8f4b48f0f71c36fc1f2eefb0	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_owner_announcements.py	ADDED		b7e467da1b001b9bf0d18ddb7c6bd2fd400c5e9a	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_owner_auth.py	ADDED		ba2dbebe1ff1202d502f892635ad1b2332aad2c3	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_owner_credentials.py	ADDED		7a2771e041c6ed561d80ccd6f2215f5d1987459c	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_owner_email_jobs.py	ADDED		e074e06b4ebf94924518faf5b27bf8fc7133529b	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_owner_inspirations.py	ADDED		4c250f3d7f53f58dc74ef2231b27e4fa25768c85	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_owner_members.py	ADDED		cc367fced1b9719b4944ee95b645f948de40de3e	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_owner_migration.py	ADDED		f0ae5049bb211b4e556c11b3409d93c25b939c82	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_owner_operations.py	ADDED		3e3d10cb6d99a45826399174baaae7e5decb094a	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_owner_reauthentication.py	ADDED		7abb6a5f2e13e468e5488e0d96118c8a96e27da4	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_password_recovery_safety.py	ADDED		8fd6046bc2e43a6ed5a3fdfa59425023527835e5	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_requested_upgrade.py	CHANGED	7a1ed3e9e245934117554dd2c7fba287a43b8a0f	d1d8fcf0821bc73d752dcace86523f23ef3e6116	100644	backend-test
+fix/deployed-online-loop	server/app/tests/test_session_migration.py	ADDED		878e05765e9d82d5d12bfa20360df0bf1b6d832c	100644	backend-test
+fix/deployed-online-loop	web/build/offline.js	CHANGED	e6620f004328c6e7a88a2e1b40dadf18a0f5dd83	7653baa836a9841409b69e28e17b48595f97ae4a	100644	frontend/build/offline.js
+fix/deployed-online-loop	web/index.html	CHANGED	aad116defa1ed1f244cd99eaf5a06fdf9759aee4	10f0b6d503cfa7567685cd8e210d312ac89ebb02	100644	frontend/index.html
+fix/deployed-online-loop	web/src/App.vue	CHANGED	16657e03d3a3dc83f90bda3012c0f2a9ba8f30e7	d6e0daf743b51af5d391a1b6e1654b7e327e0be6	100644	frontend/src/App.vue
+fix/deployed-online-loop	web/src/api/http.js	CHANGED	d200f7b4ed5d4040457cf4062ae60b40fe1a4a42	344144bdfd15a86bbf44526eb628091b573fa1d2	100644	frontend/src/api
+fix/deployed-online-loop	web/src/api/index.js	CHANGED	90b213eb0e6c2c6d42ee5ac9694c9596702a167d	707bc885cf4df14daad45ef8ca96fae10f2c70f6	100644	frontend/src/api
+fix/deployed-online-loop	web/src/api/owner.js	ADDED		13ec441350b2578ad954ab02601d6ea64c9d562e	100644	frontend/src/api
+fix/deployed-online-loop	web/src/components/AdminWorkQueue.vue	ADDED		24f0c872713038ed12cef8ce2ef23dc1c025fc7b	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/EmailVerification.vue	ADDED		a5c3026373e5108a7ccfcfd1550a1ccabe158653	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/LoginBindings.vue	ADDED		f57002e0012f68cf58460d6fdb8aa48908b703e5	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/LoginSessions.vue	ADDED		b1934f115daaeaccb2acf4b4c0a02675e625053f	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/OwnerAnnouncements.vue	ADDED		7cc3e92a0812bcbdc7868c3c5ec5fd54212469e4	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/OwnerContentImage.vue	ADDED		98bc0867efbdd139f5eb412af0a281192ec36e9a	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/OwnerCredentials.vue	ADDED		07ce8d592d385e327517dbcbda6d8bbd9649c6c5	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/OwnerEmailQueue.vue	ADDED		8507ef93e517553f4185601ab08ae8255986aa79	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/OwnerInspirationQueue.vue	ADDED		bbd4c6df6d0f850f95aca741272545b161c3bad6	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/OwnerMembers.vue	ADDED		6b794c87dcec162dd7afa38fe467962bc9673d77	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/OwnerReauthentication.vue	ADDED		d528701ebbefefe03371681b299c9f38015a8492	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/OwnerWorkQueue.vue	ADDED		c441229ab9c879636e28a6b0426d67513dd9d1f7	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/SessionHistory.vue	ADDED		954bc76e39120e847a9f26ca2bdbda71f1f00930	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/SiteAnnouncements.vue	ADDED		3e5a403a210ca7e9c945aebec71897c92958880d	100644	frontend/src/components
+fix/deployed-online-loop	web/src/components/TimerSaveIssue.vue	ADDED		bcceb05f99a58e163747ebffb0f8212b7718a6c9	100644	frontend/src/components
+fix/deployed-online-loop	web/src/main.js	CHANGED	011252d1c9c742d48bb182592443001c3b9ca037	cb3870a26e0b678681e1c6b62a4a56e4819803db	100644	frontend/src/main.js
+fix/deployed-online-loop	web/src/router/access.js	CHANGED	73651b4f5d430a3e56180f1ce280335f9c8d4d26	aea061ef2cd268b35ef2790a722669c6c67ca570	100644	frontend/src/router
+fix/deployed-online-loop	web/src/router/index.js	CHANGED	39fc950e1929c968188e2bfba3ded4b53393f19d	9f6bea029d97b365339e93bdef9914914c169bd6	100644	frontend/src/router
+fix/deployed-online-loop	web/src/stores/auth.js	CHANGED	edbc0f8d7cdc65c6494436336bf4fcb941fb06d1	ec8d615ad33fe421c760281172cc6ebf583c2ec3	100644	frontend/src/stores
+fix/deployed-online-loop	web/src/stores/timer.js	CHANGED	0f7bf6e00ffcd9a190374b6619a439e2f377852d	75ced6eca66ead96e0c9fea436761d12dbb0b750	100644	frontend/src/stores
+fix/deployed-online-loop	web/src/sync/account.js	CHANGED	ad90621cafbeb3258f761b1a878103e86b359af9	e531387ab40539d9c0dd3bed90a246f9e0de7f83	100644	frontend/src/sync
+fix/deployed-online-loop	web/src/sync/engine.js	CHANGED	75be2b9a78932d4d8291cf02b4ab8562459a9371	408b7154cf681517dea9cb0aa25f68738dd18e28	100644	frontend/src/sync
+fix/deployed-online-loop	web/src/utils/restore.js	CHANGED	825d1c5b23e333903477a037d1d7b3d72b384547	682416ac9c6e4dc1e2805fa6acbbcf1f6ed13755	100644	frontend/src/utils
+fix/deployed-online-loop	web/src/utils/stats.js	CHANGED	c655b9102acc086e4ada23ca20150e78c1e0ec81	38ad7f79a63b326633cf4dc5769870daa262253a	100644	frontend/src/utils
+fix/deployed-online-loop	web/src/views/AdminOperationsView.vue	CHANGED	51e96b24bdb87ba9196af63f38a5b274fa8ab9b7	48f4ba4f55d42e5db3c5daa34ab7d368930ffc4d	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/AdminView.vue	CHANGED	49df214eba920b9951c1bf85acd9c04f12c2abc9	37fdbd14fe153d2febc2632dc5d6170452a70324	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/EmailJobsView.vue	CHANGED	623ba022e305e091f3d09b577176f30cd5f4b944	7822ca3accfdcaf458ce7855a51e0b0feedf5082	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/FocusView.vue	CHANGED	d216d90d92c3688c84a523d8c474601d2b6fff80	55cef92bac855b775d642b53d882527715ad32a2	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/HomeView.vue	CHANGED	bb56f23f0297de13d936bb0d360ada60cfb05ce0	5a47b2d891149bb6efa86dd85f367465de498ef7	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/MeView.vue	CHANGED	929a31b163e8f7987fc120e0c10ba530ecd21439	b0e7dd456bf5d493097fa93aa32c6afff817cbb2	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/SettingsCategoryView.vue	CHANGED	8527cf427a009ad3b6796bf07a316b546072c775	64f8b4fb90ef274f120d8c645591067376431004	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/StatsView.vue	CHANGED	e3632c9546991e62a06877fefade6518896a109c	5668c3dd10bdff6b59aad367b4778a07fbc5f350	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/TasksView.vue	CHANGED	e0d59c039d91c1cc3f453a12659fb6d5309c041f	c4ddf76a4c46674fca209fc9c50b12e90f2c866b	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/auth/AuthView.vue	CHANGED	4af0daf96f7784f619aeec1f580e33187c1b1527	1bdce909e3a94d69221f9b2d465d656161259aa3	100644	frontend/src/views
+fix/deployed-online-loop	web/src/views/auth/OwnerSecurityView.vue	ADDED		345af15500ff79d28a21514301845014c4afa3db	100644	frontend/src/views
+fix/deployed-online-loop	web/tests/access-gate.test.js	CHANGED	9e35a62625e6a64b913e79d510a7f1b8b796afd2	f929f728a0cad932b1be28ea0a2b1fbe7b35a1c6	100644	frontend-test
+fix/deployed-online-loop	web/tests/admin-work-queue.test.js	ADDED		a7b6403041c4e879439ab1d06e1d10b8c538657d	100644	frontend-test
+fix/deployed-online-loop	web/tests/auth-restore.test.js	CHANGED	2f08d5c609d81b418138afd8b79f9845f9a47cd9	f2ddfcd066ff8fcc5e3ad75896680d4ef4749fd0	100644	frontend-test
+fix/deployed-online-loop	web/tests/auth-switch.test.js	CHANGED	5f45d695789b4597296221fbf10e0f64a9246513	4c5f3df7357724c9dc709d5d1c5403ffd8215968	100644	frontend-test
+fix/deployed-online-loop	web/tests/auth-view.test.js	CHANGED	b62d38fc66183010b9436dd84b078f289c65c53f	4f43a7d472ef13e1807724ca1f43e852da58783b	100644	frontend-test
+fix/deployed-online-loop	web/tests/crud-w4-profile.test.js	CHANGED	aa4df1bd1894f9cd08303a2ca3d606d3605211ce	baec869ff2286041612c2cd52a23ec07acb8591f	100644	frontend-test
+fix/deployed-online-loop	web/tests/email-verification.test.js	ADDED		3feee82a9d3dbf82f130ebde5fcd2a712c7caebf	100644	frontend-test
+fix/deployed-online-loop	web/tests/focus-results.test.js	CHANGED	c9275f468d516151cf99c9ccdc243b3e70a88e18	42fc3523c6b243d8f55a037155e044ca0efe411c	100644	frontend-test
+fix/deployed-online-loop	web/tests/home-v3.test.js	CHANGED	d52c9585cd3c4a65fac5ac385a9dbf77fbc9a9c0	8d4588c8f69e1aeb96880855273fb0612e125a6e	100644	frontend-test
+fix/deployed-online-loop	web/tests/home-view.test.js	CHANGED	781fbf4be5a2d6983c74ec57fa33b3a81ba2255f	8d7650ae59a265682be6d29d0864019205601f02	100644	frontend-test
+fix/deployed-online-loop	web/tests/login-bindings.test.js	ADDED		ad2669d5cc5d1529042db32e4be5cdae28ba16cb	100644	frontend-test
+fix/deployed-online-loop	web/tests/login-sessions.test.js	ADDED		3e962dc8080fcc71639deb8e3acbf4cf5404b8b0	100644	frontend-test
+fix/deployed-online-loop	web/tests/offline-pages.test.js	CHANGED	8f2a5e5ff6542ef462247d54b1db081712ddc783	459557567f0b106b1af33f5d66d0e9519d16dad9	100644	frontend-test
+fix/deployed-online-loop	web/tests/owner-announcements.test.js	ADDED		e2919da69680cc24fc53f7c4fadb482085eb1f8e	100644	frontend-test
+fix/deployed-online-loop	web/tests/owner-content-image.test.js	ADDED		191b9132a4323a774ac474ccfb0a1584fa3cf545	100644	frontend-test
+fix/deployed-online-loop	web/tests/owner-credentials.test.js	ADDED		270ea4ffc02f0ce3ee7822891ca0d5547fcf0cfd	100644	frontend-test
+fix/deployed-online-loop	web/tests/owner-email-queue.test.js	ADDED		6158435f428a2a5ad1b506dbf7b076decb576fd7	100644	frontend-test
+fix/deployed-online-loop	web/tests/owner-inspiration-queue.test.js	ADDED		86359a4dc77f5a79dd1fa2193e29e7d21c485b55	100644	frontend-test
+fix/deployed-online-loop	web/tests/owner-members.test.js	ADDED		f6ced369882b6934d15b9666fcdaa868a3fe50ee	100644	frontend-test
+fix/deployed-online-loop	web/tests/owner-reauthentication.test.js	ADDED		33b92d4bfdb2cd6e547b3e3b57213f62bcdcbd79	100644	frontend-test
+fix/deployed-online-loop	web/tests/owner-security.test.js	ADDED		0758aa179fb0eb027782aa9a5be7ed249280deb0	100644	frontend-test
+fix/deployed-online-loop	web/tests/owner-work-queue.test.js	ADDED		d43bca2f6eb072662dcdbef3c1ed613e53747812	100644	frontend-test
+fix/deployed-online-loop	web/tests/p2-mistakes-stats.test.js	CHANGED	b60c71634e745c64c3ee050534a822623aac0c27	782438d3eb1361de2bbcbc0d63b5e0aeb0c1b41f	100644	frontend-test
+fix/deployed-online-loop	web/tests/session-history.test.js	ADDED		6113dd0fbf60576105b242217b1b33055fa591cc	100644	frontend-test
+fix/deployed-online-loop	web/tests/settings-account-data.test.js	ADDED		1a0d68a87dda46c669519ea497fa4d43c76626c5	100644	frontend-test
+fix/deployed-online-loop	web/tests/settings-onboarding-entry.test.js	CHANGED	0ef82af7dd971043407399832bc4557c7b12532b	109ff04a395bd71347e5170d049e6c6c5607d019	100644	frontend-test
+fix/deployed-online-loop	web/tests/site-announcements.test.js	ADDED		cbfb66bde87f53adbe142a17be06add6edcd701d	100644	frontend-test
+fix/deployed-online-loop	web/tests/startup-entry.test.js	CHANGED	17830c20495b2c37930e2c1af6cd163859271067	0cd624a39c7a579bdfd147bb29fda4dfca80f153	100644	frontend-test
+fix/deployed-online-loop	web/tests/stats-calendar.test.js	ADDED		218a67141d0a0da286d5a882d71d2e6615a64800	100644	frontend-test
+fix/deployed-online-loop	web/tests/sync-account-writes.test.js	ADDED		06745a256f58e4c830b9360b3de213886e7a829f	100644	frontend-test
+fix/deployed-online-loop	web/tests/tasks-actions.test.js	ADDED		09ad5a26fd6a5730a7fdf0ef864b4fd12a30788c	100644	frontend-test
+fix/deployed-online-loop	web/tests/time-nodes-midnight.test.js	CHANGED	00c3a520fcea2bde8a7f59698d52fdd92ada7922	7b27f4e4e2066b5cfe816e4ed8f151d1a637d05e	100644	frontend-test
+fix/deployed-online-loop	web/tests/timer-load-account.test.js	ADDED		e04d31d7a142274594da11fb2541edf5697ac71c	100644	frontend-test
+fix/deployed-online-loop	web/tests/timer-save-issue.test.js	ADDED		981c0e0d4cbbf41f5e7911f6f6fc73d739afa091	100644	frontend-test
+fix/deployed-online-loop	web/tests/timer.test.js	CHANGED	6bc0f0555f6aa3e4992d35af4acaf55f5ae5fbb1	80983296446d2d065b0c472b01068966e20a0187	100644	frontend-test
+audit/personal-ai-governance-20261205	.github/workflows/personal-ai-audit.yml	ADDED		d7387bd44c427875e5b3163618d1806deab0e96c	100644	ci-release
+audit/personal-ai-governance-20261205	docs/design-2026-10-25/PRD-当前规则.md	CHANGED	9c735c6e7193e0722cf35304c5f43227b35b9416	4b0c20f9912c477b73e82d1239c6977db9941b62	100644	historical-design
+audit/personal-ai-governance-20261205	docs/implementation-status.md	CHANGED	e0aba412043243dd62b44c46bc113d54d575bd44	a30203c7e9ad2a230e032391388a1cc8c698a383	100644	legacy-reference
+audit/personal-ai-governance-20261205	docs/personal-ai-audit/INDEPENDENT-AUDIT-R1.md	ADDED		bad6d9cd5ef275c85a4e1e765414daa1f94b3f58	100644	audit
+audit/personal-ai-governance-20261205	docs/personal-ai-audit/SOURCE-REVIEW.json	ADDED		65033d0bcb17c935c6d95502e373c87053587ae6	100644	audit
+audit/personal-ai-governance-20261205	docs/specification-baseline/ENGINEERING-INDEX.md	CHANGED	6e25f2e458890c392765aad3ebbe5c695d4a5018	7a11519f4069fb49a3688a843a3cb3dfabed1c2f	100644	baseline/entry
+audit/personal-ai-governance-20261205	docs/specification-baseline/README.md	CHANGED	ef556cec884c8200079c20372ce76da02f517eb9	ea5f134e1ea712757c9511628b5258e74ac300f5	100644	baseline/entry
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/04-ai.md	CHANGED	725ecf2a16c68be7b8218d622c41bfb5acc65814	b0434db312b1e93562f381bda2db373001489c4a	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/05-billing.md	CHANGED	560fc73a7b9a6cac2ed5d5e34a11c5f2441880e1	4579cc884c9a77b7ce87adafb10e6956646077ab	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/06-owner.md	CHANGED	1c3dddf59a0afeea70c6b1e58e3bbfecb867277f	625f57570780443929d959e5e0334a9be4d43929	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/10-security-ops.md	CHANGED	e48d31f9c10bf4a99978a2eee8f355e647ab7a2d	567daed3f009b9f56d4d4b57673e55ef4cd5fe9d	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/13-handoff.md	CHANGED	8730090e9b7d6b36045b5f425daf315f858c2e92	49f7a7615e14767779a94c20cb7d4b67b7bdab4f	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/16-decision-log.md	CHANGED	4d3021521f084e50f34957f51a8e9457a406b647	8e444ff95f57cbaeb51bc7fe70e740914c1f131f	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/39-r0-10-ai-runtime.md	CHANGED	715b1600ff946a7708da41a0c40210a1447f5793	d9f2e9589d97c0d0c6195336893c4a29d461e2fe	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/41-r0-10-ai-protocol.md	CHANGED	e1613eba0d93b7ebe14026dd5ed581f90709242b	74fc6eb25df26d6f432ea584ffc9a2a625b12a5a	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/42-r0-10-ai-governance.md	CHANGED	b8430fc9a9c0c92257627fe82b7a7edaf78d0ca7	4c1e1da96e229665b3929bd551cf90a1d94b84ff	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/72-f2-ai-analytics.md	CHANGED	3d343fc05f8baec2c22678c6fdd9ace518020827	539ef9890240cc4d13c9d1a0b09deea4f4cf191e	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/81-f3-permission-matrix.md	CHANGED	29df6b36e416ef4191bffe7ce94296078829df6a	3e2a1d4f7c6d42ecc3c888d5a4abd1a203294a17	100644	baseline/spec
+audit/personal-ai-governance-20261205	docs/specification-baseline/spec/AI-PROVIDER-GOVERNANCE-SUPPLEMENT.md	ADDED		4a9ea9008ad0d4b838839ec07d9da6e2104d7b3e	100644	baseline/spec
+audit/personal-ai-governance-20261205	server/app/tests/personal_ai/record_results.py	ADDED		b98b3a243e3c12c819c11bbedc559fd432a8289d	100644	backend-test
+audit/personal-ai-governance-20261205	server/app/tests/personal_ai/test_baseline_contract.py	ADDED		53f5c7356bfba548512df3c32fa0fac8053d4381	100644	backend-test
+audit/personal-ai-governance-20261205	server/app/tests/personal_ai/test_catalog_bounds.py	ADDED		2bcc23defc7b3ad4ae806994644d152baa5625de	100644	backend-test
+audit/personal-ai-governance-20261205	server/app/tests/personal_ai/test_production_secret.py	ADDED		d402ac40eb8e1998afabd013709c97baf271ddd2	100644	backend-test
+audit/continuous	docs/audit/continuous/2026-12-05T132900Z-R001-09e48c9.md	ADDED		561ae697eb915bf349e4953a2ff7a2e40a1baa45	100644	audit
+audit/continuous	docs/audit/continuous/2026-12-05T142024Z-R002-09e48c9.md	ADDED		9bf11ac4b5212e8a64069b186abec076bdf14b81	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/2026-12-05T151458Z-FULL-BASELINE-REPORT.md	ADDED		433ffc62566afba6078fa6f75a1cdd6bc178c2cf	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/FILE-INVENTORY.tsv	ADDED		ed491b29abdb294a14ca7ffb5118823596593373	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-0-17.tsv	ADDED		12fc0baf49545d29e71d338a07c51a30ddb5dbeb	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-108-125.tsv	ADDED		640bbb6d08f1a080dfd3ee8081a6eccdb483236c	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-126-143.tsv	ADDED		ec4f745df4a6ddcf77eb263b9054e2f0cc85d18b	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-144-161.tsv	ADDED		92e8e9a2c10a932d3330e165ccd49e3e72c410de	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-162-179.tsv	ADDED		f167fedebe12bfa2580eebe7b969dac93a469ec5	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-18-35.tsv	ADDED		f5eebd9222227d07dbda76961d156f90ac099952	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-180-197.tsv	ADDED		c1e2664ad48603104d46f19db80804264cde9724	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-198-215.tsv	ADDED		53951e3c0b4f4d0b087b94f5d3fea6b5af32c02b	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-216-233.tsv	ADDED		cb402496e968de3cc43acdaf707e73dda2e4727e	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-234-251.tsv	ADDED		49643bddad037a5da7a434b1a305fdf969fd1af3	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-252-269.tsv	ADDED		62263493ff6fa51c87f0d6db153839b185397722	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-270-287.tsv	ADDED		774e70d84567dd99d56a47fe3f83dca8b62d81c1	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-288-305.tsv	ADDED		ae0288bb28154bad1f73b5714537f5ceba667cf1	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-306-323.tsv	ADDED		11c553dabac14cd713661e70eb3027590495699d	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-324-341.tsv	ADDED		5b18586eb8f78151cc88897aff415d9b1b717e9a	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-342-359.tsv	ADDED		6656833e8ebf16d5515a788e00c443884762de20	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-36-53.tsv	ADDED		f7a1be918b2f652f229577240c24140dccb070fe	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-360-377.tsv	ADDED		0462a8047b42873991f9379c78c9811f22c46184	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-378-395.tsv	ADDED		05ba8a0098c23eb2081cbb78eeec0fd85de1fb33	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-396-413.tsv	ADDED		88b9d54379235c74d928b71a441edda7e6740e3a	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-414-431.tsv	ADDED		cea970c5826aa9def61aabcfdeed91cbe35d4542	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-432-449.tsv	ADDED		8b82199c542603ca9a59ada4e227e0e6733f02bb	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-450-467.tsv	ADDED		78246e330fdfdc6751243e411b9a7c9bde3a8e4d	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-468-485.tsv	ADDED		8e35331ee1fdaff8db8158b2101229d6a11da036	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-486-503.tsv	ADDED		7a800142c842346dee45a1e362b46d5fdb9e4ff9	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-504-521.tsv	ADDED		8c90792c77de927257a676e51c033d71016ac664	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-522-539.tsv	ADDED		9ffa1d11e6d0f3974a8bdec8483c4eb6ca7a1974	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-54-71.tsv	ADDED		e8e7eba526d31bc2ad3f87008d166b0162c6e341	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-540-557.tsv	ADDED		7ddb7bff0bf22e78cbec6637440d95a72859f246	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-558-575.tsv	ADDED		c7573cd2b9e135b77eff95fddf615776be020706	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-576-593.tsv	ADDED		ff11d66d08ecedf07e49a92d2ca156113fd28b69	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-594-611.tsv	ADDED		0fa717a046d181d6a9f741781df43005a0fa6556	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-612-629.tsv	ADDED		a354010a9f72129d83c21fcfdbe4f5fe83bfe5be	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-630-630.tsv	ADDED		4d8102c2941f086d83d54f02ef02db6bb42338e8	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-72-89.tsv	ADDED		a3551e2850838291b91a5fbec61e6967bff33c22	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-docs-90-107.tsv	ADDED		655e06726bf2148192a03cb7c31cacacc223c996	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-root-deploy.tsv	ADDED		cfded47940b0278833666e89d6d787be527f77e9	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-0-16.tsv	ADDED		5642ef6b05bcf9d756bff1029645b39b65a00e97	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-102-118.tsv	ADDED		c10518f0c4e0201971997e050a80ef8814cd20bb	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-119-135.tsv	ADDED		c2df5cfa0d21e9eda7e780ad5ad92dbce03ebe2d	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-136-152.tsv	ADDED		ae7574312180aa472880c3255b14b9373b12fe0d	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-153-169.tsv	ADDED		f78c14d6b48702f6ab61865223eedbe966894dc1	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-17-33.tsv	ADDED		18f81de00857c8d46904b57d62210735ef26a3b2	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-170-186.tsv	ADDED		33c440c3d1c17cbec9439c7a139e95276775dc9c	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-187-203.tsv	ADDED		571a279ef959c0568214a9cc7b57adf1e5a09cba	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-204-205.tsv	ADDED		51ad1ba7b8e9a13a3c443662631d3643b36a60d5	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-34-50.tsv	ADDED		f0390942434b800696d944dc3282c7b61c1bc5b5	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-51-67.tsv	ADDED		c06c1e82bbde52fc80b6a73741887b6540e03412	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-68-84.tsv	ADDED		6d880d87352d44ffb977d679826ed889a1d0e96d	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-server-85-101.tsv	ADDED		4ebdc46be7422674c5e95c129d398d5a19fe0d0c	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-0-16.tsv	ADDED		6cc0fdd08a91e9d3bbcb21e9de877d5ceecade37	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-102-118.tsv	ADDED		5a4844cdaeb4ad42deb217c23ef7e7a83ca0581b	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-119-135.tsv	ADDED		11dbdc735a5b319ad450298338c32123c8d43e3d	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-136-152.tsv	ADDED		eac4c0048cca9b4acda37db9d06ac17d1104956f	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-153-169.tsv	ADDED		03d84f2f667bc5e0e3e1078ca81d0898c8c8b0ad	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-17-33.tsv	ADDED		61f0c1c8f61e47f9353a73cacdee02d37188891a	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-170-186.tsv	ADDED		98bdf0694f3c69bcfad8f0c1d99a3ef879ca692a	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-187-203.tsv	ADDED		17bd1e43c8e6c7a42a4d26514eddf996b1248882	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-204-220.tsv	ADDED		fd3fb42d741d9679822da510f0ef8a1606821dc2	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-221-237.tsv	ADDED		8889fbb777d9e3fa1800e300e7e13b355d7ac4c5	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-238-252.tsv	ADDED		f4fc32c0720f0ce32fb6b300f8b3bfa904d1d453	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-34-50.tsv	ADDED		0d653698aa51ce6d6c7025ff52406a8ef429d1c7	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-51-67.tsv	ADDED		794964f50c3eff621916fbf7b04e9d788de4bc18	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-68-84.tsv	ADDED		c7edc7315325ae1f5ecd02c8753a584f673474cf	100644	audit
+audit/continuous	docs/audit/continuous/full-baseline-09e48c9/SCAN-web-85-101.tsv	ADDED		451a27b931bcbd322309e0f3758b9f522ed662ce	100644	audit
+rebuild/r1-00-foundation	.github/workflows/r1-00-closeout.yml	ADDED		bc5bd91f5a5871405009536b30a31fbc396330e2	100644	ci-release
+rebuild/r1-00-foundation	.github/workflows/r1-00-synthetic.yml	ADDED		23cc0781755a86003dc838ef782880b9f018d489	100644	ci-release
+rebuild/r1-00-foundation	README.md	CHANGED	d3453b51c23b83e5fc45c5bf0cfabd32fedacaaa	df2cf5fc987c8cf5e9dd6d1b77dc4ee919c0b0e9	100644	root-entry-config
+rebuild/r1-00-foundation	deploy/aliyun/server.env.example	CHANGED	bf21c80478a542ad4710ff3e1cb56dcb4433d6e8	7908eb10f38307608b72fa2bfd917456e50d89dc	100644	deployment/aliyun
+rebuild/r1-00-foundation	deploy/azure/server.env.example	CHANGED	b677794f81a8a174adf88d8899b35c1677ebe5f3	3a9b41a1d05741f2be85af4a4ae2df91996521ba	100644	deployment/azure
+rebuild/r1-00-foundation	docs/specification-baseline/COLLABORATION-PROTOCOL.md	ABSENT	1b1cfb1bdd29cf206af44339f49edec091c4f22a			baseline/entry
+rebuild/r1-00-foundation	docs/specification-baseline/DOUBAO-START-HERE.md	ABSENT	c0bdb31162100d9f3f683623a4ad8156c3e1ace5			baseline/entry
+rebuild/r1-00-foundation	docs/specification-baseline/ENGINEERING-INDEX.md	ABSENT	6e25f2e458890c392765aad3ebbe5c695d4a5018			baseline/entry
+rebuild/r1-00-foundation	docs/specification-baseline/management/AUDIT-BACKLOG.json	ABSENT	d166a86c8dcf787b38ca215110ce7892718f0d80			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/AUTHORIZATION-LEDGER.json	ABSENT	a805a825cebba8aa0f922cc1dfbff7ae93c47542			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/BLOCKER-REGISTER.json	ABSENT	76a03723c4bf9cf4693179d26ae691d3a8f8d8e2			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/DEPENDENCY-GRAPH.json	ABSENT	789ec890d239846c84aa6258289279ddd5b79fac			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/DEVELOPMENT-BACKLOG.json	ABSENT	9ea65d8b3f4ca64207e165f136a122d99dc26b2d			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/HANDOFF-REGISTER.json	ABSENT	6965eca7c4381d88aea3b91502dccc0425f46b65			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/ISSUE-REGISTER.json	ABSENT	c187a45d2e3ee1f9ed935435908212790dfb5298			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/MASTER-ROADMAP.md	ABSENT	9f52ea3faa52aff24a39c17d502bb4d4464aa1d4			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/NEXT-TASK.md	ABSENT	bf876ef67347a6240e61c07f67d2950bff49e239			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/PROJECT-STATUS.md	ABSENT	7ca38eaacca2554e3982044ae72157dd561dbff7			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/READY-BACKLOG.json	ABSENT	8976979726543225987ee4eaee604638e46faf9f			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/management/RESEARCH-BACKLOG.json	ABSENT	e65e0fb3721984e14952c06970ef180fee20bbcf			baseline/management
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R-HIST-round2/DOUBAO-CONTINUE.md	ABSENT	acad2d8ed499c0f26707656118aae3e33cda800c			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R-HIST-round2/INDEPENDENT-AUDIT.md	ABSENT	3e163e8e58d7d692bbec4e58fdce8b5e66967854			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R-HIST-round2/INDEX-UPDATE-CANDIDATE.md	ABSENT	0e60b297be6e7f2a444cbfd77f709cc33e924557			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R-HIST-round2/README.md	ABSENT	d8119c2f17e0cb742a357e2558bf1f678af89b2e			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R-HIST-round2/SHA256SUMS.txt	ABSENT	e4bd7d68b67098640b51cc3f7095ac27d76f5823			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R-HIST-round2/remote-readback-delta.json	ABSENT	b483e72be0058992e226ac7049ef0f63248114cf			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/README.md	ABSENT	7dd84998ef82eb75ba29a927f6cf7d58f70bfe1f			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/contracts/admission-gates.json	ABSENT	24304b77f77e6eaf605de0cc140f9d93910ed4aa			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/contracts/approved-parameters.json	ABSENT	bebbfd925afe75fd3d99e6b14da2bd48baf671e2			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/contracts/data-authority.candidate.json	ABSENT	fb7e4dc82fd58b6293be62822b1267fa2e91639b			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/contracts/parallel-preparation.json	ABSENT	3363e11b5778d545b5402c8d22335897988d2585			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/contracts/runtime-acceptance.candidate.json	ABSENT	23d87df2e29ec1544e40f91722f4cb64a4473e84			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/contracts/scope-and-requirements.json	ABSENT	3f60f52b67ef3be1fef402075ee2c74726b7e97d			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/contracts/source-index.json	ABSENT	787ebea0e7da54d9ffeb74f06436fc42e610240f			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/contracts/ten-operation-contracts.candidate.json	ABSENT	7e35ef2d7ffd3c0ef72d22c1a494748d8294354f			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/contracts/transaction-lock-plan.candidate.json	ABSENT	94a61e14eb1d368dfb0310dac1e665220b066046			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/evidence/decision-draft.source.md	ABSENT	539177c6fd060265f53fd346823c015945b6ae3e			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/evidence/validation.results.json	ABSENT	c8315366c732b72135b1631d4c8e5df5f4016a44			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/manifest.json	ABSENT	354eb53abd8c419f692138fa402230d69659796f			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/original.zip	ABSENT	d9cb207ca362d392d317cf1a663d767b5139fea2			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/spec/01-implementation-contract.md	ABSENT	423f4872499ba91fa30ef0fc4e1fae062eb88636			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/spec/02-parallel-roadmap.md	ABSENT	725dfe4014e1edf624131045e73008e4159185e5			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/spec/03-admission-report.md	ABSENT	3d3075441c3c2c9b2a8117050bcbbbcf8fc9dacc			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-admission/validation/verify_contract.py	ABSENT	a43b1884a69a2b2de8b1f3340749e101bcf8838c			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/DOUBAO-开发总指令.md	ABSENT	883ce78a8b7c35d0e3bda09d5e7e80f5e095acdc			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/README.md	ABSENT	3c5cc9adf4e50f1cfd9f245f0f5504197bb9eba9			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-01B-research.candidate.json	ABSENT	785f30540bb9b9794edf7c138dbcd72aa3294250			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-02-preparation.json	ABSENT	a150ceb99c168e524b8152a7ece4a78e928aa0ba			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json	ABSENT	3a4be4c79f4ccb5d22297c1faaf6f328d0c057cf			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json	ABSENT	2bb6701f2157de0ac674217e33a84a9c5079792a			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/database-design.md	ABSENT	95bec52b62fbd5810e016f8ba86dafd712187647			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/manifest.json	ABSENT	aa252f7d47a8cf80f253222d7520b0b25cb44cfd			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/original-R1-01A-admission.zip	ABSENT	d9cb207ca362d392d317cf1a663d767b5139fea2			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/original.zip	ABSENT	6ffb1a9f79835c19e32497373aa70ec882fcd862			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01A-handoff/validation.results.json	ABSENT	c2e2f4d682ac3ce4a79b8791571dfd376af28a78			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/README.md	ABSENT	647e69ba132ed2d046fa44571e31f9b52ad478c0			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/contracts/R1-02-preparation.refined.json	ABSENT	ab6a5cf94651c453325ee32cdf3ab1917ba014dd			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/contracts/database-delta.candidate.json	ABSENT	96f49d426c67f1e04aff0597c10c67f359125dc7			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/contracts/eight-operations.candidate.json	ABSENT	af8ef11d52da9c16c317562ebfbf54a2f5b7a6a6			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/contracts/runtime-acceptance.candidate.json	ABSENT	7f0beb824a7233ebf11a2b5d884242bef74344c3			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/contracts/source-lock.json	ABSENT	2bb4131a792a7400e350f60a57867c8164187d7d			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/contracts/states-locks.candidate.json	ABSENT	463d5bb0ebae280677a986282f6ed675ebc8aa5f			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/contracts/supporting-contracts.candidate.json	ABSENT	8dcc769c0578b1c854dc8ac7c6674303863a24f3			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/manifest.json	ABSENT	072c574b18f0fcdbb4ee948ddd1328bf4ff12079			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/original-R1-01A-developer-handoff.zip	ABSENT	6ffb1a9f79835c19e32497373aa70ec882fcd862			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/original.zip	ABSENT	ce453471bd0f1949dfc0e9885176e441d5df00d1			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/spec/01-database-design.md	ABSENT	f9050c200b177609952f7a6e8548d9c549d2524a			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/spec/02-api-and-transaction.md	ABSENT	656d5648d284bc6a5c0f6c1cfad5692c2391736d			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/spec/03-ui-prompts.md	ABSENT	0227cf1a042a83f97087766e9fd6aa08e32f44c8			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/spec/04-parallel-roadmap.md	ABSENT	d9c8c777ce57e132f776e4c67c21f64301413f06			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/spec/05-admission-and-delegation.md	ABSENT	e81603e41a41966a80aedb63139bf559298526a5			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/R1-01B/validation.results.json	ABSENT	7087156a7e3d4efee7809f3693f377eeecbd089b			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/inventory/archive-inventory.csv	ABSENT	4dae2ce63a840fb488f45e4a4e0968139541b8b6			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/inventory/archive-member-inventory.csv	ABSENT	b1891a2ae85810b689423c5533509923f7cc7900			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/inventory/standalone-inventory.csv	ABSENT	bcb68b929395f7984feddb5964272cdee11c1ad8			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi-Dev-Handoff-v1.1.zip	ABSENT	bbf282c63870c024faef6f0cb7aa8d42ac527dc7			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi-Dev-Handoff-v1.2.zip	ABSENT	71cceaf9a4f03e1c3af02e8246784f164dfa542c			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi-Dev-Handoff.zip	ABSENT	a30678cd12114920421847171ed023e69fb31989			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi-Engineering-Specification.zip	ABSENT	0cdd4f0f3bd794b951ac3818707be0056ea92252			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi-Spec-v1.1.zip	ABSENT	3f2aa9da40abca8f0271eeb41412fa2c4176ad73			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi-Spec-v1.2.zip	ABSENT	510c88f57d0e62ae6e7021e2f0d5f28f4cf82204			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R2_Complete_Engineering_Kit.zip	ABSENT	dc3d6cef8a2a9a204570fcd04be79ff86da61e9b			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_02A_Provider_Credentials.zip	ABSENT	d8935cba3183979f4f38c4aee578dfe86d82731d			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_02B_Model_Release.zip	ABSENT	3b90c842b499d3e4d0059e77949b749785998fe2			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_02C_Billing_Engineering.zip	ABSENT	b01bf34aa95e7074f0d9785a99d995d75428eb24			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_02D_Model_Dispatch.zip	ABSENT	c65c0b9a7944ffbd9dd2e73c21ff9ee746084a3b			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_02E_Evaluation_LLMOps.zip	ABSENT	0c214f56f304352ae2c61664e184903a01a58066			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_02F_Platform_AI_Budget_Approval_Executor.zip	ABSENT	a655854f2d1c75f7581873ed60c264464b01a3a2			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_02F_Reviewed_Engineering.zip	ABSENT	05c9d2b41f0f71aa213e18c83fcdeba01d1e0c6c			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_03A_Knowledge_Discovery.zip	ABSENT	71aa923574e0fa2f9ec910687639866a5fac6090			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_03B_Document_Parsing.zip	ABSENT	141c403e815ce45b87981a66709e2527a87f8d19			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_R3_Batch01_Owner_Console.zip	ABSENT	b35bb1ae3f073e8960251556eca750c965ee011b			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_V2_Development_Kit.zip	ABSENT	68cc37d81d0a2f5384534ba14fd2aa9cb33abec9			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_V5_Ultimate_Development_Kit.zip	ABSENT	22b38cfe859413f748b65c2783f3e59cf9d23d40			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_V5_Ultimate_Final_Development_Kit.zip	ABSENT	da304a2002a501bcab6605cdbaca38f041e11aad			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/Yanshi_V5_Ultimate_Final_R1_Development_Kit.zip	ABSENT	18fea25fd8f7580820dab65825b6ce74a198010f			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-F4-01-review.zip	ABSENT	754dc9da29dc480e8047a579574f68aeb6c33334			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-F4-02-review.zip	ABSENT	9ca892d193dddd94ce7392ef7f0ab637221ff945			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-F4-03-review.zip	ABSENT	cd0368bb0476e11557b37b7c34b43349745ea8c5			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-F5-review.zip	ABSENT	c094acd01d2ca6b7c9ca398ddf5105c112e5be9d			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-specification-baseline-v1.4.zip	ABSENT	83c118f39e8ca0920f73dab36c2b1ceec66ac4ff			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-specification-baseline-v1.5.zip	ABSENT	ab80491a9b06bc517886468b793d2105996e353c			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-specification-baseline-v1.6.zip	ABSENT	7c960b3e3365f45a8404135284c9b9c0c88ed3f3			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.10-review.zip	ABSENT	1d239847f7498c5de10793e1a6017cbb7b547fee			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.11-review.zip	ABSENT	fec267c161d792bb2260af2aebe4b48cd822e11f			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.12-review.zip	ABSENT	d19dc8f8c936759ea4601c075061d15765cc460d			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.13-review.zip	ABSENT	612b5b7430768f1844cfa34b60b24fb4363da7ef			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.14-review.zip	ABSENT	c866c30e216e6a60b4fe1b40be09b3ba73f8e411			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.15-review.zip	ABSENT	5084be88d27f39cedffe7e9bd2f3150aafb51e6f			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.6-review.zip	ABSENT	63de6123a2003ec612dd2c5d8df1d8ad8fa7c519			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.7-review.zip	ABSENT	5d2527316c171b6f5414616aa62f196dcc70d39d			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.8-review.zip	ABSENT	3807c11ff7a1fc1b9e8dec4ef2abdef8a0ea9f4c			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/historical-originals/zips/yanshi-v2.7.9-review.zip	ABSENT	553b1dc3a18ef8eed202ef38998771f5a801b885			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/unified-inventory-20261202/DOUBAO-START-HERE.review.md	ABSENT	df296205e86a4ad8c9286529124d0e12f9614f6a			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/unified-inventory-20261202/ENGINEERING-INDEX.review.md	ABSENT	c95e2728c85f34eb221bb7f2ed084ea63b82c8fe			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/unified-inventory-20261202/import-status.json	ABSENT	266ebe1dec8a4e96592e29f72dea46c1b0ac37ed			baseline/review-archives
+rebuild/r1-00-foundation	docs/specification-baseline/review-archives/unified-inventory-20261202/inventory.json	ABSENT	5ef2a2e6202866e0ca6146dfa982422715fd9b41			baseline/review-archives
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/.gitignore	ADDED		eed220276eabecd5b57dab78d99ced4b82e3a3c5	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/README.md	ADDED		2332e7978a76a644c27a4b07cdf7fb0aceea0c83	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/baseline-lock.json	ADDED		428135c77588607ea4ccb12c961df843c6d4bc46	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/ci-validation/README.md	ADDED		20c0028af3d47b12527179bfccd5f3512ea20cc8	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/ci-validation/run_database.py	ADDED		ba9b663fe20b22176340c00123e726ffd4d94fc9	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/ci-validation/run_vue.py	ADDED		42418b59e868d83eaae72f1bf716b8d8905f7e85	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/ci-validation/verify_original.py	ADDED		6430eaaa83bf4a19d45c2ff73bdb6d1153eb7577	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/ci-validation/versions.json	ADDED		0636348e5d6b5b022f532281fae2e3ba1cb2b45e	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/ci-validation/vue_probe.cjs	ADDED		00bb9d804221ecf4fc211007845b7ca1012aca81	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/FINAL-SCOPE.md	ADDED		1c0895b6dc418bedc58498af67814e865d6b526d	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/R1-01-contract-preparation.md	ADDED		4a8c4b6d0c77de53bdcf35454dcd619c9dc17add	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/README.md	ADDED		cc6e08241d91ec24555f5ff5f092a487cd9287e5	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/clean.py	ADDED		baba85402d2641ef9e27faf10090c204cd38782d	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/frontend/index.html	ADDED		3d2b2e153ba8d190ca002bf36d6c0e2aac5c196a	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/frontend/package.json	ADDED		a3f74351522869eebb712468a25065c7e2e66b52	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/frontend/src.ts	ADDED		b15ad4c23f3bf7665548050b4ecf3693d00e6ea3	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/license_review.py	ADDED		59963eafb4ccd5e63b6c54daa1247f0d120a6e1c	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/python-linux-amd64-cp313.requirements.txt	ADDED		0387d51bc46ed9c17fb06541f7fa694c1b6e0d69	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/secret_scan.py	ADDED		a87f3a54a739286fbcf43f428079e0cb0dcda129	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/closeout/services.py	ADDED		e9de91d71424f6433225db35030893110610e859	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46806643999/README.md	ADDED		34c7c46d7b80885c85695ab5e502cb95b8c38051	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46806643999/original.zip	ADDED		f91f1baf075d47fc2bb23c32ffbdefc0caf4edc5	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46809714341/README.md	ADDED		4e868ac0668fbdff602a616e30a20cd7a6dc86a4	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46809714341/original.zip	ADDED		717a8cd5f323d9e9c54e696f9984d6d1ea145248	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46810075474/original.zip	ADDED		6b652876649d07619753e3d9d3c17293cf046a5d	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46814131987/archive-manifest.json	ADDED		e450790826e3d88297b78260462b2bcf10063a3b	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46814131987/dependency-license.results.json	ADDED		caa54de3c814d31046741cc69e56f3c791a736bd	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46814131987/frontend-build.results.json	ADDED		c862c80cf437c7f277856fa220662109c0404bf2	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46814131987/frontend.package-lock.json	ADDED		c1a133bd2241c2970bb4e9760d2dfb3f36855a52	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46814131987/npm-notices.results.json	ADDED		dbffa4c26dc672112957db9cd2aa44bf75a23eb3	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46814131987/original.zip	ADDED		4e2b2936c9af7e6337cc5d2ab250a48beecee83f	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46814131987/python-clean.results.json	ADDED		7f0464aeabdfa269e37c33f9360c6a67ec830c81	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46814131987/python-linux-amd64-cp313.requirements.txt	ADDED		0387d51bc46ed9c17fb06541f7fa694c1b6e0d69	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/ci-archive/46814131987/secret-scan.results.json	ADDED		7e97bf4539f2b37a858d775512275b4d96e43488	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/closeout-review/R1-01-contract-review.candidate.json	ADDED		3e2018c3a306479cfcd2322cdf6b5c3edf4a71a1	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/closeout-review/R1-01-contract-review.md	ADDED		b407ec83741dbd84810cf49e3835eb2c727d14c7	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/closeout-review/R1-01-preparation.trace.json	ADDED		1d2df17e0f8b1914cec161237a874d0645d83509	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/closeout-review/final-admission.md	ADDED		90e4f4f0ed5de5543a492c9bb15fccb5d801a39e	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/closeout-review/final-admission.results.json	ADDED		83a08f629ee0ec294d3a9f12a987314372a49e9e	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/closeout-review/final-bounded-admission.md	ADDED		0151512fcc4e15b3630b1ce2ad77f9235f2f0612	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/closeout-review/final-bounded-admission.results.json	ADDED		a464611878f3bb96af1fe39ab3a568fd86740d61	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/environment-observation.json	ADDED		0799f68c67d9453b027dc8dbc96ae7ea693713d5	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/f5-push.results.json	ADDED		755f593db55772d7746903d33346944c215a8254	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/historical-originals/zips/yanshi-R1-00-ci-candidate.zip	ADDED		a30992e3186db21ff9a120460dc1b23baaa75d05	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/historical-originals/zips/yanshi-R1-00-foundation-review.zip	ADDED		255b98c459ec412ff18dbc985a07f0b70c60ce2d	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/independent-static.results.json	ADDED		6d8a8c7f421b606d48b182a9d9ffdda6e299411a	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/local-branch-scope.json	ADDED		669cce5eaa8e55359875810b71dd789241f883ce	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/local-test.initial-failure.log	ADDED		7c69b6445178a1dcc324e2322eb262b7f5f62e2c	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/local-test.log	ADDED		a1fc653cb1a287fe6656d26d752bd2c3c87aed4a	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/local-validation.initial-failure.json	ADDED		ef2d2d3899f71dc7db03307e47729e40b8ea358a	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/local-validation.results.json	ADDED		cbc95ac176fd62523879e78bcb67e87d87629e59	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/pg-probe.results.json	ADDED		d03514330bbd14ae4aa5fba64e75f08fbeebc378	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/evidence/r1-00-admission.results.json	ADDED		bf16cdff906d14813a81564832bd41036b4f4817	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/backend/probe_app.py	ADDED		b5d6005d86941018f00c74b31712bec21bfd39aa	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/backend/probe_policy.py	ADDED		ba450ab78220d35ab6a1c9b3e85a76d6f5c3d701	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/ci/README.md	ADDED		5c13f99ff26bf702da1e5f454c987edbe7693a71	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/ci/checks.json	ADDED		6178fab94f36e7833a9b601a92c4a66a6af82cf5	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/contracts/environment-policy.json	ADDED		5682ab840f6b61f97238f8a3cc2c148997fd0f1d	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/contracts/openapi-gate.json	ADDED		6686bafe90dfe5cbedba6ea4cca119886daa3537	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/contracts/requirements-probe.lock	ADDED		3e5db546f7383eaa3ba45207e0642f5b8cf06dee	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/contracts/toolchain-lock.candidate.json	ADDED		4d765b193daf54e0412fc29bde509cf7dcc3d87a	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/frontend/probe-contract.ts	ADDED		67c1f905f7eab62675cfe2326c93ecdbe261fa44	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/frontend/tsconfig.json	ADDED		64eda141f5d7363a05bf0ecf21a98c3ffed81220	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/postgres/compose.probe.yml	ADDED		d7f2fe2429cd8566f436a9708ad4548c7842ff90	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/postgres/fixture.sql	ADDED		3a59541887dabdbf5ac1409b9668a708e1203bc9	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/postgres/run_pg_probe.py	ADDED		fd59c25c57f22a414462b9f6203cf963b28484ef	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/scripts/check_admission.py	ADDED		d7a78070d478118a0ab14d8a91d237fc7afb555e	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/scripts/codegen_gate.py	ADDED		ebcf44026719467841ffe00ed025e99b7fcce516	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/scripts/materialize_observed_dependencies.py	ADDED		710010f47ce001ecd7cfdac7267546583c801929	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/scripts/run_local.py	ADDED		71d6daaffecdef08e24a649c0b16ac784b28c153	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/tests/conftest.py	ADDED		e7575c25e24a39874f78b4f7fe83d8bf3bb87c07	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/foundation/tests/test_foundation.py	ADDED		44b4a7515221b0848112e456436ed0626d14c2dc	100644	isolated-foundation
+rebuild/r1-00-foundation	rebuild/r1-00-foundation/manifest.json	ADDED		34dc5a058a2581f61716dd8195abb7b8fd0d21dc	100644	isolated-foundation
+rebuild/r1-00-foundation	server/app/config.py	CHANGED	aa1455e096113a448964ae40a237eb7183b620a7	ffe61134ce42cdc92fb137c5d757753378cfce66	100644	backend/app/config.py
+rebuild/r1-00-foundation	server/app/services/ai.py	CHANGED	f93a1037b9bc06c7b35f8409952615ca72f21019	daa1ab0666b34bb05e2310d876eb015abeb1cab6	100644	backend/app/services
+rebuild/r1-00-foundation	server/app/services/outbound.py	CHANGED	53a4456c4135fb7ea91414953ffaf840f2456e07	cdd1a1c303b21c57530871e4edb0faf789c32363	100644	backend/app/services
+rebuild/r1-00-foundation	server/app/tests/test_ai_protocol.py	CHANGED	e9052ea8d0cf627fe6377549744d341cfd11c8bb	0f543241a1995ea57ea53ce9505dbd4208072346	100644	backend-test
+rebuild/r1-00-foundation	server/app/tests/test_ai_providers_p3d.py	CHANGED	62b4ca8fb9c4c65582f70f2a8cc96294db798c50	db05ec46f2b7791600c1308c186d24c91388e991	100644	backend-test
+rebuild/r1-00-foundation	server/app/tests/test_model_catalog_current.py	CHANGED	ce3e2b68cfdcb9b24ba93b08ec8d5a0e297594aa	cab736c1e040cd1f105ee4dddf8507eb24a0d634	100644	backend-test
+rebuild/r1-00-foundation	web/package-lock.json	CHANGED	8f6b888040b3fd34c8f62cb660f7e058192efac8	66adce10799411eca914dd0ce03006e8ab2a6a80	100644	frontend/package-lock.json
+rebuild/r1-00-foundation	web/src/views/AiSettingsView.vue	CHANGED	62508fa4833fd072481431649175c555013b7291	380957d4e2fd1273ff752682ede7f4ed554e432b	100644	frontend/src/views
+rebuild/r1-00-foundation	web/tests/ai-settings-p3d.test.js	CHANGED	1cbcd3da7d88ef73d36c4b1dfe0ab3b069a73795	e0163d43ccd495aefa1f290b97f56618262290c6	100644	frontend-test

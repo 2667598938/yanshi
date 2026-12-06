@@ -1,5 +1,7 @@
 # 研时（yanshi）
 
+> **仓库导航（整理分支）**：[文档总导航](docs/README.md) · [全量文件清单与分支治理](docs/repository-governance/README.md)。本轮为目录分类、分支盘点与整合方案，不改变既有功能、授权、分支引用或发布规则。
+
 > **重建工程入口（2026-12-02）**：[统一工程规范总索引](docs/specification-baseline/ENGINEERING-INDEX.md) · [豆包唯一开发入口](docs/specification-baseline/DOUBAO-START-HERE.md)。以下旧项目说明保留为既有实现资料，不代表新规范已实现；R1-01A/B 原始成果已归档，远端全量回读及历史资产处置见总索引；缺失合同不得自行补写或实施。
 
 当前改造规则：[界面、图片存储、房间和开放配置 #53–#61](docs/upgrade-53-61.md)。主管理员仅使用后台；生产可使用本地持久图片，不强制七牛。
