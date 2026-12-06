@@ -3,7 +3,7 @@ import { useAuthStore } from './auth'
 import { presenceDeviceId } from '../utils/presence'
 import { defineStore } from 'pinia'
 import { dayKey, calcStreak, lastNDays } from '../utils/date'
-import { db, currentKey, uid } from '../db'
+import { db, currentKey, localAccountScope, uid } from '../db'
 import { enqueueRecord, enqueueDelete } from '../sync/engine'
 import { useLearningSettingsStore } from './learningSettings'
 import { useClockStore } from './clock'
@@ -17,12 +17,16 @@ export async function waitForTimerPersistence() {
 const MAX_FOCUS_SEC = 180 * 60          // 单颗上限 180 分钟
 const MAX_PAUSE_MS = 30 * 60 * 1000    // 单次暂停上限 30 分钟
 
-function loadCurrent() {
+function loadCurrent(key = currentKey()) {
   try {
-    return JSON.parse(localStorage.getItem(currentKey())) || null
+    return JSON.parse(localStorage.getItem(key)) || null
   } catch {
     return null
   }
+}
+
+function clearSavedCurrent(key, sessionId) {
+  if (loadCurrent(key)?.id === sessionId) localStorage.removeItem(key)
 }
 
 function loadCycle() {
@@ -200,11 +204,35 @@ export const useTimerStore = defineStore('timer', {
       this.endRest()
       this.start(next)
     },
-    resumeOnLoad() {
-      this.current = loadCurrent()
-      this.leaseLost = !!this.current?.leaseLost
+    async resumeOnLoad() {
+      if (this.persisting) return
+      const scope = localAccountScope()
+      const key = currentKey()
+      const snapshot = loadCurrent(key)
+      const claim = this.claimGeneration
+      this.current = snapshot
+      this.leaseLost = !!snapshot?.leaseLost
       Object.assign(this, loadCycle())
       this.now = clockNow()
+      if (snapshot) {
+        this.persisting = true
+        // A completed transaction can leave its active snapshot behind if the page closes.
+        const saved = await scope.db.sessions.get(snapshot.id).catch(() => null)
+        if (!scope.isCurrent() || claim !== this.claimGeneration) return
+        this.persisting = false
+        const latest = loadCurrent(key)
+        if (latest?.id !== snapshot.id) return this.resumeOnLoad()
+        if (saved) {
+          clearSavedCurrent(key, snapshot.id)
+          this.current = null
+          this.leaseLost = false
+          if (!this.sessions.some((row) => row.id === saved.id)) this.sessions.push(saved)
+        } else {
+          this.current = latest
+          this.leaseLost = !!latest.leaseLost
+        }
+        this.now = clockNow()
+      }
       if (this.current) {
         this.ensureTicker()
         this.checkLimits() // 息屏/挂起恢复后立即校正
@@ -221,12 +249,7 @@ export const useTimerStore = defineStore('timer', {
       this.sessions = []
       this.loaded = false
       this.lastFinished = null
-      this.current = loadCurrent()
-      this.leaseLost = !!this.current?.leaseLost
-      Object.assign(this, loadCycle())
-      this.now = clockNow()
-      if (this.current) this.ensureTicker()
-      if (this.rest && !this.rest.finished) { this.ensureTicker(); this.checkLimits() }
+      return this.resumeOnLoad()
     },
 
     async start({ subjectId, mode = 'timer', plannedMin = 25, activityType = '', learningContent = '', taskId = null }) {
@@ -294,12 +317,15 @@ export const useTimerStore = defineStore('timer', {
     async finish(auto, note = '', reason = 'completed') {
       const c = this.current
       if (!c || this.persisting) return
-      const owner=useAuthStore().user?.id,claim=this.claimGeneration
+      const scope = localAccountScope()
+      const key = currentKey()
+      const owner = useAuthStore().user?.id
+      const claim = this.claimGeneration
+      const sameRun = () => scope.isCurrent() && owner === useAuthStore().user?.id
+        && claim === this.claimGeneration
       this.persisting = true
-      // 到点后 500ms ticker 可能在本函数 await 期间再次触发；先同步摘除当前计时并停表，
-      // 保证一次专注只落库一次（避免重复进入导致同 id 再写 sessions 触发 Dexie 主键冲突）
+      // Stop the in-memory timer now, but keep its persisted snapshot until commit.
       this.current = null
-      this.saveCurrent()
       this.stopTicker()
       const rawSec = Math.max(
         0,
@@ -337,25 +363,39 @@ export const useTimerStore = defineStore('timer', {
         note: (note || '').trim(),
         createdAt: endedAt,
       }
-      let duplicated = false
-      pendingSave = db.transaction('rw', db.sessions, db.outbox, db.syncMeta, async () => {
-        await db.sessions.add(session)
+      let saved = session
+      const accountDb = scope.db
+      pendingSave = accountDb.transaction('rw', accountDb.sessions, accountDb.outbox, accountDb.syncMeta, async () => {
+        await accountDb.sessions.add(session)
+        if (!scope.isCurrent()) throw new Error('账号已切换，请在原账号重新保存专注')
         await enqueueRecord('sessions', session)
       })
-      await pendingSave.catch((e) => {
-        // 极端情况下同 id 已存在（不应发生，摘除已防重入），则不重复入队
-        if (e?.name === 'ConstraintError') duplicated = true
-        else {
-          this.current = c
-          this.saveCurrent()
-          this.ensureTicker()
-          this.persisting = false
-          throw e
+      try {
+        await pendingSave
+      } catch (error) {
+        // Resolve a concurrent save only when the original session exists in this account.
+        saved = error?.name === 'ConstraintError'
+          ? await accountDb.sessions.get(c.id).catch(() => null)
+          : null
+        if (!saved) {
+          if (sameRun()) {
+            this.persisting = false
+            if (loadCurrent(key)?.id === c.id) {
+              this.current = c
+              this.ensureTicker()
+            }
+          }
+          throw error
         }
-      })
-      if(owner!==useAuthStore().user?.id||claim!==this.claimGeneration)return session
-      if (!duplicated) {
-        this.sessions.push(session)
+      }
+      clearSavedCurrent(key, c.id)
+      if (!sameRun()) return saved
+      if (loadCurrent(key)) {
+        this.persisting = false
+        return saved
+      }
+      if (!this.sessions.some((row) => row.id === saved.id)) this.sessions.push(saved)
+      if (saved === session) {
         if (status === 'done' && actualSec > 0) {
           this.cycleCount += 1
           this.startRest(c)
@@ -367,11 +407,11 @@ export const useTimerStore = defineStore('timer', {
       if (c.deviceId && useAuthStore().isLoggedIn) {
         await timerApi.release({session_id:c.id,device_id:c.deviceId,started_at:Math.trunc(c.startedAt)}).catch(()=>{})
       }
-      if(owner!==useAuthStore().user?.id||claim!==this.claimGeneration)return session
+      if (!sameRun()) return saved
       this.remoteLease = null; this.leaseLost = false
-      this.lastFinished = { session, at: clockNow(), auto: !!auto }
+      this.lastFinished = { session: saved, at: clockNow(), auto: !!auto }
       this.persisting = false
-      return session
+      return saved
     },
     // 放弃本颗：保留实际专注时长，记为 quit（不再直接丢弃）
     async abort() {
