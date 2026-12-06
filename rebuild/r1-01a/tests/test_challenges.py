@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 from datetime import datetime,timezone,timedelta
 import pytest
+from psycopg.errors import LockNotAvailable
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from backend.security import Secrets,SyntheticDelivery
 from backend.challenges import Challenges,Rejected
@@ -54,9 +55,45 @@ def test_resend_and_old_lineage(service):
     with pytest.raises(Rejected):app.verify(old['challenge_id'],inbox[old['challenge_id']])
 
 def test_expiry_boundary(service):
-    app,now,inbox=service;r=issue(app);now[0]+=timedelta(seconds=300)
-    with pytest.raises(Rejected) as e:app.verify(r['challenge_id'],inbox[r['challenge_id']])
-    assert e.value.status==410
+    app, _, inbox = service
+    challenge_id = issue(app)['challenge_id']
+
+    def snapshot():
+        with transaction() as connection:
+            challenge = connection.execute(
+                """SELECT expires_at, status, attempts, verified_at
+                   FROM verification_challenges WHERE id=%s""",
+                (challenge_id,),
+            ).fetchone()
+            ticket_count = connection.execute(
+                'SELECT count(*) AS n FROM purpose_tickets WHERE challenge_id=%s',
+                (challenge_id,),
+            ).fetchone()['n']
+        return challenge, ticket_count
+
+    before, tickets_before = snapshot()
+    assert before['status'] == 'issued'
+    assert before['verified_at'] is None
+    assert tickets_before == 0
+    clock_read = False
+
+    def clock_at_expiry():
+        nonlocal clock_read
+        # A second connection must see the verifier's row lock when it reads the clock.
+        with pytest.raises(LockNotAvailable), transaction() as observer:
+            observer.execute(
+                'SELECT id FROM verification_challenges WHERE id=%s FOR UPDATE NOWAIT',
+                (challenge_id,),
+            )
+        clock_read = True
+        return before['expires_at']
+
+    app.clock = clock_at_expiry
+    with pytest.raises(Rejected) as rejected:
+        app.verify(challenge_id, inbox[challenge_id])
+    assert (rejected.value.status, rejected.value.code) == (410, 'PROOF_EXPIRED')
+    assert clock_read
+    assert snapshot() == (before, 0)
 
 def synchronize_database_connections(monkeypatch):
     """Stop both workers inside distinct PostgreSQL transactions before the first lock."""
