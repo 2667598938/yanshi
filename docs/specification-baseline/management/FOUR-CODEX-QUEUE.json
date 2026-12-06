@@ -117,9 +117,14 @@
         "按发现给出具体后续整改任务、负责人、审查者、固定基线、可写路径、PR目标、验收及依赖，不能因旧池awaiting_evidence重复开发。",
         "仅提交本卡独占文档；codex-4交叉审查总控所写文档，codex-1不得自行审定本卡通过。"
       ],
-      "next_action": "codex-4 对 #34 固定提交交叉复核；codex-1 按审计与 CI 更新下一批派工。",
-      "candidate_sha": "85262340878c35bc62de09dbdd4e785fc0fd94b8",
-      "base_branch": "main"
+      "next_action": "codex-4 复核 #34 当前 head 和本次中央队列变更，单独记录各自 reviewed_sha。codex-1 收到结果后刷新当前 CI、证据和派工。",
+      "candidate_sha": "d81f797aec9d5c0ed22b46535bdbb1beda204a1c",
+      "base_branch": "main",
+      "delivery_evidence": {
+        "path": "docs/four-codex/codex-1/2026-12-06-dispatch.md",
+        "sha256": "850977f5df94aa08ed89e4b58937c06f8299b0c3e8d19bdc42077a95148bf7fd",
+        "pr": "https://github.com/2667598938/yanshi/pull/34"
+      }
     },
     {
       "id": "4C-ID-001",
@@ -244,11 +249,11 @@
         "Web Locks缺失及真实多标签有运行结果；不能以注入模拟锁证明浏览器支持，不能运行标blocked/not_run。",
         "提交完整候选SHA及证据SHA-256给codex-1独立复验；不自行关闭V-A1..V-A5或宣称48/48。"
       ],
-      "next_action": "#35 已产出脱敏 JUnit，专项 CI 成功；复核归档字节受限，继续在 docs/four-codex-identity-acceptance-map 分支将 T01–T48 与现有证据逐项对齐并回交集成分支。",
+      "next_action": "codex-2 继续在已登记的验收映射分支交 T01–T48 对照、R011/R012/R016 复验与未运行项。#35 的 JUnit 已回读 51 条记录并核对摘要。增量回交 #32 后按新 SHA 重取专项/常规 CI、归档和独立审计。",
       "audit_findings": [
         {
           "id": "R012-01",
-          "reported_state": "临时JUnit缺上传步骤，仍存在",
+          "reported_state": "#35 脱敏归档及字节已由 codex-1 验证。#32 原候选仍无归档，48 项映射和回交未完成。",
           "action": "保留失败也可上传的真实JUnit/日志，核对审计可访问产物。"
         },
         {
@@ -269,7 +274,15 @@
       ],
       "candidate_sha": "56a386009e0420a839a85c32cf2564394acc699b",
       "base_branch": "business/r1-identity-integration",
-      "integration_policy": "修复PR以business/r1-identity-integration为base，仅将本任务增量回交现有PR #32的候选分支；#32之后仍须codex-1按固定SHA独立审计和集成验收。#31仅作字段/迁移参考，不合并。"
+      "integration_policy": "修复PR以business/r1-identity-integration为base，仅将本任务增量回交现有PR #32的候选分支；#32之后仍须codex-1按固定SHA独立审计和集成验收。#31仅作字段/迁移参考，不合并。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "reviewed_sha": "56a386009e0420a839a85c32cf2564394acc699b",
+        "scope": "#35 三文件及 R012-01 归档增量",
+        "result": "JUnit 脱敏回归断言直接调用通过，身份专项 CI 成功，常规 CI 因 base 分支过滤未触发。整卡验收仍开放。",
+        "artifact": "https://github.com/2667598938/yanshi/actions/runs/47624321995/artifacts/15977290831",
+        "artifact_sha256": "7594bc0bfe2d13aa761eac6e78f57059e51c4d7e899c8fa3a76691f4828c8b74"
+      }
     },
     {
       "id": "4C-LEARN-001",
@@ -284,8 +297,8 @@
       "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "status": "review",
       "dev_status": "ready_for_review",
-      "audit_status": "awaiting_review",
-      "reviewed_sha": null,
+      "audit_status": "passed",
+      "reviewed_sha": "d95635ca78daa276e98c944261e238476ac6bc68",
       "runtime_status": "not_run",
       "workspace": "/workspace/yanshi-codex-3",
       "write_paths": [
@@ -373,9 +386,13 @@
         "列身份、R-02、历史闸门依赖及最小下一切片可写路径、验收与准入缺口。",
         "每个引用绑定SHA/路径；未运行标not_run，报告交codex-1审查映射准确性。"
       ],
-      "next_action": "#36 已提交，codex-1 核对映射。独立的 4C-LEARN-002 已获派工。",
+      "next_action": "codex-1 集成前刷新 #36 当前 SHA 和 CI。codex-3 并行继续已派 4C-LEARN-002。",
       "candidate_sha": "d95635ca78daa276e98c944261e238476ac6bc68",
-      "base_branch": "main"
+      "base_branch": "main",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "result": "49 条固定文件摘要、文档范围及 R019-01 静态根因核对通过。运行验收另见 4C-LEARN-002。"
+      }
     },
     {
       "id": "4C-COLLAB-AI-001",
@@ -385,13 +402,13 @@
       "scope": "只读核对协作/AI现有实现和审计，写独立证据矩阵；不修复被审业务代码或改Personal原报告。仅交叉审查codex-1所写总控变更；其他三卡统一由codex-1独立审计。",
       "depends_on": [],
       "target_branch": "audit/four-codex-collab-ai-map-001",
-      "pr": null,
+      "pr": 37,
       "spec_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
       "code_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-      "status": "working",
-      "dev_status": "in_progress",
-      "audit_status": "not_requested",
-      "reviewed_sha": null,
+      "status": "review",
+      "dev_status": "ready_for_review",
+      "audit_status": "passed",
+      "reviewed_sha": "ab850891272f016c3885ddbddc91659565a8bc9c",
       "runtime_status": "not_run",
       "workspace": "/workspace/yanshi-codex-4",
       "write_paths": [
@@ -488,9 +505,13 @@
         "R016记载Personal PR29两次CI失败只记report_observed_failed，取得确切产物后归因，不冒称已修复。",
         "交可执行复验清单与准入缺口，由codex-1审查本卡；不得自审，身份整改由codex-1绑定后续候选SHA独立审计。"
       ],
-      "next_action": "已取得 #29 实际 CI 失败步骤，整理候选差异和复验优先级，并独立复核 #34。",
-      "candidate_sha": null,
-      "base_branch": "main"
+      "next_action": "codex-4 交叉核对 #34 和 #33 当前候选。按 #29 固定失败证据联系原 Business 负责人，交目录或审计分层候选卡。目录依赖集成基线和共享路径确认，审计分层依赖业务候选、测试套件及写入权限确认。房间待确认状态还缺正式 DTO 和事件语义。",
+      "candidate_sha": "ab850891272f016c3885ddbddc91659565a8bc9c",
+      "base_branch": "main",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "result": "31 条来源摘要、文档范围和 #29 失败归因核对通过。历史和 Gateway 业务运行验收分别保留。"
+      }
     },
     {
       "id": "4C-LEARN-002",
@@ -519,7 +540,7 @@
         "今日已完成和未完成均计入今日任务，今日完成仅计今日已完成；非今日记录排除。顶部及右栏口径一致。",
         "以前端回归覆盖含多种日期和完成状态的任务。"
       ],
-      "next_action": "从已核对的 TasksView 和真实任务存储接手，修正显示并进行前端回归，提交给总控。"
+      "next_action": "codex-3 用 R019-01 和 #36 的复核结果继续修正今日任务与完成数。覆盖今日已完成、待办、非今日及空集合，交当前 SHA 的前端回归和构建证据。"
     }
   ],
   "required_workflows_by_pr": {
@@ -528,6 +549,33 @@
     ],
     "29": [
       ".github/workflows/personal-ai-audit.yml"
+    ]
+  },
+  "dispatch_checkpoint": {
+    "record_pr": 34,
+    "configuration_pr": 33,
+    "integration": "#32 追踪正式身份集成。#31 仅作字段与迁移对照。",
+    "blocked_chains": [
+      {
+        "source_pr": 29,
+        "head_sha": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+        "affected": "有对应审计缺口的 AI 发布",
+        "owner": "原 Business 实施方，codex-4 联络",
+        "next_action": "按 PER-F01–F04、PER-G01 交固定业务候选及适用证据，codex-1 重新审查。"
+      },
+      {
+        "source_pr": 32,
+        "head_sha": "d49cd14b1967dbec88142595a17e434d618cc98e",
+        "affected": "V-A1–V-A5 及身份正式集成",
+        "owner": "codex-2",
+        "next_action": "交逐项运行证据并解决相应审计发现。"
+      },
+      {
+        "source": "HIST",
+        "affected": "R-B1、R-B2、R-02",
+        "owner": "codex-1",
+        "next_action": "补历史原件及处置记录，再核对正式合同和安全准入。"
+      }
     ]
   }
 }
