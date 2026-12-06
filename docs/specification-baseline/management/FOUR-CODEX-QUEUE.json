@@ -2115,15 +2115,26 @@
       "approval_basis": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461102814",
       "scope": "按 SOC-D13 用双设备、受控时钟与真实房间接口复验房内失联、房外刷新、主动离线、退出、重新进入、房间独立与查看授权。",
       "reviewer": "codex-2",
-      "status": "review",
-      "dev_status": "submitted",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": "abbe30a91d13cf65c97ccd468fb4d31219bd2d29",
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "111cbbb33bd1d5971fb35d2236b1a74dce4a22b4",
+      "reviewed_sha": "111cbbb33bd1d5971fb35d2236b1a74dce4a22b4",
       "pr": 86,
-      "next_action": "Codex 2 独立复核，Codex 3 备援。候选需独立复核和同 SHA CI。",
-      "handoff": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243"
+      "next_action": "Codex 1 继续核对协作与 AI 已准入事项。",
+      "handoff": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243",
+      "review_checkpoint": {
+        "reviewer": "codex-2",
+        "review": "https://github.com/2667598938/yanshi/pull/86#issuecomment-7461659245"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/86",
+        "merge_sha": "e81ff5eec9cfa153c8c06ced6b1a79937b18a32a",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47679290485",
+        "readback": "https://github.com/2667598938/yanshi/pull/86#issuecomment-7461749731"
+      }
     },
     {
       "id": "4C-ID-013",
@@ -2298,8 +2309,8 @@
       "depends_on": [
         "4C-LEARN-022"
       ],
-      "status": "review",
-      "dev_status": "submitted",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "runtime_status": "passed",
       "candidate_sha": "b66efcabde42520d2adb075bb307baad12889c38",
@@ -2323,7 +2334,132 @@
         "reviewer": "codex-1",
         "review": "https://github.com/2667598938/yanshi/pull/88#issuecomment-7461474884"
       },
-      "next_action": "同 SHA 独立 5 项通过，等待后端 CI。下个累计番茄切片依赖计时 store 集成。"
+      "next_action": "已接续 4C-LEARN-024。",
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/88",
+        "merge_sha": "bf1798de6be3a655c26a113b08bc2c3857444fcd",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47678110935",
+        "readback": "https://github.com/2667598938/yanshi/pull/88#issuecomment-7461576379"
+      }
+    },
+    {
+      "id": "4C-LEARN-024",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "修正个人名片累计番茄计数",
+      "scope": "用真实个人名片验证累计 3 颗、1 小时 22 分钟，今日 2 颗、57 分钟，重开后会话与待发保持。",
+      "depends_on": [
+        "4C-LEARN-023"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "5b629aa5109284082fc59efabed0db19763bfb60",
+      "reviewed_sha": "5b629aa5109284082fc59efabed0db19763bfb60",
+      "spec_ref": "bf1798de6be3a655c26a113b08bc2c3857444fcd",
+      "code_base_ref": "bf1798de6be3a655c26a113b08bc2c3857444fcd",
+      "target_branch": "fix/four-codex-profile-pomodoro-count-024",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-profile-pomodoro-count-024",
+      "write_paths": [
+        "web/src/stores/timer.js",
+        "web/tests/profile-total-pomodoro-count.test.js"
+      ],
+      "pr": 91,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/88#issuecomment-7461576379",
+      "acceptance": [
+        "用真实个人名片验证累计 3 颗、1 小时 22 分钟，今日 2 颗、57 分钟，重开后会话与待发保持。"
+      ],
+      "next_action": "已接续 4C-LEARN-025。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/91#issuecomment-7461635542"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/91",
+        "merge_sha": "dd590e9cc4c3c094cd59c79bd3d3ed13fdb3092b",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47679239694",
+        "readback": "https://github.com/2667598938/yanshi/pull/91#issuecomment-7461735961"
+      }
+    },
+    {
+      "id": "4C-LEARN-025",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "错题预填缺失科目时要求显式选择",
+      "scope": "按 REV-D03 与 REV-T16，AI 预填科目缺失、归档或未知时保留草稿且不选第一科，用户显式选择后才写入。",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "submitted",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "753a718452e280d234e01ae2915bc8d55217a98e",
+      "reviewed_sha": "753a718452e280d234e01ae2915bc8d55217a98e",
+      "spec_ref": "bf1798de6be3a655c26a113b08bc2c3857444fcd",
+      "code_base_ref": "bf1798de6be3a655c26a113b08bc2c3857444fcd",
+      "target_branch": "fix/four-codex-mistake-prefill-subject-025",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-mistake-prefill-subject-025",
+      "write_paths": [
+        "web/src/views/MistakeEditView.vue",
+        "web/src/views/AiView.vue",
+        "web/tests/mistake-edit.test.js",
+        "web/tests/ai-view.test.js"
+      ],
+      "pr": 92,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/91#issuecomment-7461658755",
+      "acceptance": [
+        "按 REV-D03 与 REV-T16，AI 预填科目缺失、归档或未知时保留草稿且不选第一科，用户显式选择后才写入。"
+      ],
+      "next_action": "独立复验 48 项通过，等待同 SHA CI。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/92#issuecomment-7461748055"
+      }
+    },
+    {
+      "id": "4C-ID-016",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "补齐验证码到期时无票据的数据库证据",
+      "scope": "按 T12 在隔离 PostgreSQL 的真实到期时刻验证 410、用途票据未写入和可信时间与锁的证据。",
+      "depends_on": [
+        "4C-ID-015"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "96fd13c8fbd1adf3d2d4ebcf56702ed653d35e6c",
+      "reviewed_sha": "96fd13c8fbd1adf3d2d4ebcf56702ed653d35e6c",
+      "spec_ref": "44d883b53a9452f945f62aad028d292083530999",
+      "code_base_ref": "44d883b53a9452f945f62aad028d292083530999",
+      "target_branch": "test/four-codex-identity-expiry-proof-016",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-expiry-proof-016",
+      "write_paths": [
+        "rebuild/r1-01a/tests/test_challenges.py"
+      ],
+      "pr": 93,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461618758",
+      "acceptance": [
+        "按 T12 在隔离 PostgreSQL 的真实到期时刻验证 410、用途票据未写入和可信时间与锁的证据。"
+      ],
+      "next_action": "Codex 2 准备 A5 真实页面的可执行候选卡。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/93#issuecomment-7461759094"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/93",
+        "merge_sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47680048636",
+        "readback": "https://github.com/2667598938/yanshi/pull/93#issuecomment-7461764181"
+      }
     }
   ],
   "required_workflows_by_pr": {
@@ -2348,10 +2484,10 @@
       },
       {
         "source_pr": 32,
-        "head_sha": "44d883b53a9452f945f62aad028d292083530999",
+        "head_sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
         "affected": "V-A1–V-A5 及身份正式集成",
         "owner": "codex-2",
-        "next_action": "T22 Chromium 切片已集成。T41 Owner、T23/T48 权威钱包、正式部署和 A5 其他缺口继续分项。"
+        "next_action": "T12 和 T22 隔离切片已集成，继续 A5 正式页面及外部前置。"
       },
       {
         "source": "HIST",
@@ -2368,20 +2504,20 @@
       "source": "main"
     },
     "latest_integration": {
-      "main_sha": "314b8327235d312f0831e810f40a16501b56bdcd",
-      "identity_sha": "44d883b53a9452f945f62aad028d292083530999",
-      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461543210",
-      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461552916",
-      "identity_artifact_sha": "9cc70020a8d26b65ecd3fddc877cbd7df9f6b34c",
-      "identity_pending_artifact_run": "https://github.com/2667598938/yanshi/actions/runs/47678773415",
-      "a5_crosswalk_readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130"
+      "main_sha": "e81ff5eec9cfa153c8c06ced6b1a79937b18a32a",
+      "identity_sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
+      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461587486",
+      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/93#issuecomment-7461764181",
+      "identity_artifact_sha": "44d883b53a9452f945f62aad028d292083530999",
+      "a5_crosswalk_readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130",
+      "identity_pending_artifact_run": "https://github.com/2667598938/yanshi/actions/runs/47680233217"
     },
     "queue_review": {
-      "pr": 81,
+      "pr": 90,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "22b3621889d0cfe767041fc1ffe6e08378794e87",
-      "readback": "https://github.com/2667598938/yanshi/pull/81#issuecomment-7461490055"
+      "reviewed_sha": "2442387b886c107a9e57d1d48f7986e6d572fc0d",
+      "readback": "https://github.com/2667598938/yanshi/pull/90#issuecomment-7461696110"
     }
   }
 }
