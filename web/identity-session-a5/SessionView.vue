@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { createIdentityClient } from '../src/api/identity.js'
 
 let client = createIdentityClient()
@@ -9,10 +9,20 @@ const currentSessionId = ref(null)
 const sessions = ref(null)
 const busy = ref(false)
 const error = ref('')
+const notice = ref('')
+const currentSession = computed(() =>
+  sessions.value?.find((session) => session.id === currentSessionId.value && session.status === 'active'),
+)
 
 const sessionStatuses = { active: '有效', expired: '已过期', revoked: '已撤销' }
 const dateTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 const displayTime = (value) => dateTime.format(new Date(value))
+
+function clearLocalSession() {
+  client = createIdentityClient()
+  currentSessionId.value = null
+  sessions.value = null
+}
 
 async function loadSessions() {
   try {
@@ -20,8 +30,7 @@ async function loadSessions() {
   } catch (failure) {
     sessions.value = null
     if (failure.status === 401) {
-      client = createIdentityClient()
-      currentSessionId.value = null
+      clearLocalSession()
       error.value = '会话已失效，请重新登录。'
     } else {
       error.value = '暂时无法读取设备会话，请重试。'
@@ -33,6 +42,7 @@ async function logIn() {
   if (busy.value) return
   busy.value = true
   error.value = ''
+  notice.value = ''
   try {
     const request = client.login(email.value.trim(), password.value)
     password.value = ''
@@ -66,6 +76,30 @@ async function refreshList() {
     busy.value = false
   }
 }
+
+async function logOut() {
+  const session = currentSession.value
+  if (busy.value || !session) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const result = await client.revokeSession(session.id, session.revision, crypto.randomUUID())
+    if (result.data?.revoked !== true) throw new Error('Unconfirmed session revocation')
+    clearLocalSession()
+    notice.value = '当前会话已退出。'
+  } catch (failure) {
+    if (failure.code === 'REVISION_CONFLICT') {
+      await loadSessions()
+      if (!error.value) error.value = '会话状态已更新，请重新退出。'
+    } else {
+      clearLocalSession()
+      error.value = '已清除本地会话，但未收到服务端退出确认。'
+    }
+  } finally {
+    busy.value = false
+  }
+}
 </script>
 
 <template>
@@ -74,6 +108,7 @@ async function refreshList() {
       <p class="wordmark">研时</p>
       <h1 id="heading">{{ currentSessionId ? '设备会话' : '邮箱登录' }}</h1>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <p v-if="notice" role="status">{{ notice }}</p>
       <form v-if="!currentSessionId" @submit.prevent="logIn">
         <fieldset :disabled="busy">
           <label for="email">邮箱</label>
@@ -99,8 +134,13 @@ async function refreshList() {
           </li>
         </ul>
         <p v-if="sessions?.length === 0" role="status">没有可显示的会话。</p>
-        <p v-if="busy" role="status">正在读取设备会话…</p>
-        <button class="secondary" type="button" :disabled="busy" @click="refreshList">刷新列表</button>
+        <p v-if="busy" role="status">正在处理会话请求…</p>
+        <div class="actions">
+          <button class="secondary" type="button" :disabled="busy" @click="refreshList">刷新列表</button>
+          <button class="secondary" type="button" :disabled="busy || !currentSession" @click="logOut">
+            退出当前会话
+          </button>
+        </div>
       </template>
     </section>
   </main>
@@ -119,6 +159,7 @@ input { width: 100%; box-sizing: border-box; display: block; margin: 8px 0 16px;
 button { min-height: 44px; padding: 8px 14px; font: inherit; cursor: pointer; border-radius: 8px; }
 button:disabled { opacity: .6; cursor: default; }
 .primary { width: 100%; color: #fff; background: #1d5573; border: 1px solid #1d5573; font-weight: 700; }
+.actions { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .secondary { margin-top: 14px; color: #174962; background: #fff; border: 1px solid #849fac; }
 ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid #d6e1e8; }
 li { padding: 12px 0; border-bottom: 1px solid #d6e1e8; }

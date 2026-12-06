@@ -1033,3 +1033,87 @@ def test_session_page_logs_in_and_displays_only_its_account_sessions(service, tm
                 WHERE expires_at > issued_at AND expires_at <= issued_at + interval '600 seconds'
             """).fetchone()['n'] == 3
         print(f'Chromium {browser.version}: session page showed A two sessions and B one, marked current session, exposed no credentials')
+
+
+@pytest.mark.parametrize('lost_response', [False, True], ids=['confirmed', 'lost-response'])
+def test_session_page_logs_out_only_the_current_session(service, tmp_path, session_dist, lost_response):
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'session-page-logout-confirm', kdf)
+    with identity_browser(service[0], registration, tmp_path, session_dist=session_dist) as (browser, origin):
+        contexts = [browser.new_context(ignore_https_errors=True) for _ in range(2)]
+        pages = [context.new_page() for context in contexts]
+        sessions_url = f'{origin}/api/v1/me/sessions'
+        login_url = f'{origin}/api/v1/auth/login'
+        session_ids = []
+
+        for page in pages:
+            page.goto(f'{origin}/identity-a5/session/')
+            page.get_by_label('邮箱', exact=True).fill('Student@example.invalid')
+            page.get_by_label('密码').fill(data['new_password'])
+            with page.expect_response(login_url) as logged, page.expect_response(sessions_url) as listed:
+                page.get_by_role('button', name='登录').click()
+            assert logged.value.status == listed.value.status == 200
+            session_ids.append(logged.value.json()['session_id'])
+
+        departing, other = pages
+        current_id, other_id = session_ids
+        endpoint = f'{sessions_url}/{current_id}/revoke'
+        upstream_statuses = []
+
+        if lost_response:
+            def withhold_response(route):
+                upstream = route.fetch()
+                try:
+                    upstream_statuses.append(upstream.status)
+                finally:
+                    upstream.dispose()
+                    route.abort()
+
+            departing.route(endpoint, withhold_response, times=1)
+
+        with departing.expect_request(endpoint) as outgoing:
+            departing.get_by_role('button', name='退出当前会话').click()
+        request = outgoing.value
+        assert request.post_data_json == {'expected_revision': '0'}
+        if lost_response:
+            expect(departing.get_by_role('alert')).to_have_text('已清除本地会话，但未收到服务端退出确认。')
+            assert upstream_statuses == [200]
+            expect(departing.get_by_text('当前会话已退出。', exact=True)).to_have_count(0)
+        else:
+            expect(departing.get_by_role('status')).to_have_text('当前会话已退出。')
+            assert request.response().status == 200
+            assert request.response().json()['data']['revoked'] is True
+            assert contexts[0].cookies(origin) == []
+
+        expect(departing.get_by_role('heading', name='邮箱登录')).to_be_visible()
+        expect(departing.get_by_role('list', name='设备会话列表')).to_have_count(0)
+        expect(departing.get_by_role('button', name='退出当前会话')).to_have_count(0)
+        assert departing.evaluate('() => localStorage.length === 0 && sessionStorage.length === 0')
+
+        headers = request.all_headers()
+        old_access = {'Authorization': headers['authorization']}
+        assert contexts[0].request.get(sessions_url, headers=old_access).status == 401
+        assert contexts[0].request.post(endpoint, headers={
+            **old_access, 'Origin': origin, 'Idempotency-Key': headers['idempotency-key'],
+        }, data={'expected_revision': '0'}).status == 401
+
+        with other.expect_response(sessions_url) as retained:
+            other.get_by_role('button', name='刷新列表').click()
+        assert retained.value.status == 200
+        assert {item['id']: item['status'] for item in retained.value.json()['items']} == {
+            current_id: 'revoked', other_id: 'active',
+        }
+        current_row = other.get_by_role('listitem').filter(has_text='当前会话')
+        expect(current_row.get_by_text('有效', exact=True)).to_be_visible()
+
+        with transaction() as conn:
+            events = conn.execute("""
+                SELECT aggregate_id FROM domain_outbox WHERE event_type = 'SessionRevoked'
+            """).fetchall()
+            assert [str(event['aggregate_id']) for event in events] == [current_id]
+            roots = conn.execute('SELECT id, status FROM auth_sessions').fetchall()
+            assert {str(row['id']): row['status'] for row in roots} == {
+                current_id: 'revoked', other_id: 'active',
+            }
+        outcome = 'unconfirmed to the browser' if lost_response else 'confirmed with cookies cleared'
+        print(f'Chromium {browser.version}: current logout {outcome}; one revoke event; second session active')
