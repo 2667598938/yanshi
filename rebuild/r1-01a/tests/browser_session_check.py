@@ -405,3 +405,62 @@ def test_browser_registration_retries_after_lost_confirmation(service, tmp_path)
         assert committed_registration() == before_retry
         assert context.cookies(origin) == []
         print(f'Chromium {browser.version}: lost registration response recovered the original receipt once')
+
+
+def test_t41_browser_session_list_isolates_accounts(service, tmp_path):
+    challenges, _, inbox = service
+    document_id = str(policy())
+    account_a = 'browser-session-a@example.invalid'
+    account_b = 'browser-session-b@example.invalid'
+    password = 'a strong synthetic password'
+
+    with identity_browser(challenges, Registration(challenges), tmp_path) as (browser, origin):
+        contexts = [browser.new_context(ignore_https_errors=True) for _ in range(3)]
+        pages = [context.new_page() for context in contexts]
+        for context, page in zip(contexts, pages):
+            page.goto(origin)
+            page.wait_for_function('window.identity && isSecureContext && navigator.locks')
+            assert context.cookies(origin) == []
+
+        registered_accounts = set()
+        for page, email in ((pages[0], account_a), (pages[2], account_b)):
+            intent, document_ids = prepare_browser_registration(page, email, inbox)
+            assert document_ids == [document_id]
+            registered = page.evaluate(
+                '({id, options}) => identity.confirmRegistration(id, options)',
+                {
+                    'id': intent['intent_id'],
+                    'options': {
+                        'intentTicket': intent['intent_ticket'],
+                        'documentIds': document_ids,
+                        'password': password,
+                        'idempotencyKey': 't41-browser-confirm',
+                    },
+                },
+            )
+            assert registered['login_required'] is True
+            registered_accounts.add(registered['account_id'])
+        assert len(registered_accounts) == 2
+
+        session_ids = []
+        for page, email in zip(pages, (account_a, account_a, account_b)):
+            logged_in = page.evaluate(
+                '({email, password}) => identity.login(email, password)', {'email': email, 'password': password},
+            )
+            session_ids.append(logged_in['id'])
+        assert len(set(session_ids)) == 3
+
+        a_first, a_second, b_first = session_ids
+        own_sessions = ({a_first, a_second}, {a_first, a_second}, {b_first})
+        public_fields = {'id', 'authenticated_at', 'expires_at', 'status', 'revision'}
+        for page, expected_ids in zip(pages, own_sessions):
+            with page.expect_response(f'{origin}/api/v1/me/sessions') as captured:
+                result = page.evaluate('() => identity.listSessions()')
+            assert captured.value.status == 200
+            assert set(result) == {'items'}
+            items = result['items']
+            assert len(items) == len(expected_ids)
+            assert {item['id'] for item in items} == expected_ids
+            assert all(set(item) == public_fields for item in items)
+            assert all(item['revision'] == '0' and item['status'] == 'active' for item in items)
+        print(f'Chromium {browser.version}: T41 account A sees 2 sessions in both contexts; B sees 1')
