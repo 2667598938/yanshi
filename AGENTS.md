@@ -1,6 +1,6 @@
 # 研时仓库开发入口
 
-四个 Codex 在同一项目上工作。开工和恢复时先读[四人分工与开工指令](docs/specification-baseline/management/FOUR-CODEX.md)，从[总控分配的任务队列](docs/specification-baseline/management/FOUR-CODEX-QUEUE.json)找到自己的任务 ID、工作分支和可写路径。用 `python3 tools/codex_queue.py --owner codex-2` 查看个人任务，将编号换成自己的角色。
+Codex 1、2、3 负责持续交付，Codex 4、5 按可用时间支援。开工和恢复时先读[当前分工与开工指令](docs/specification-baseline/management/FOUR-CODEX.md)，从[总控分配的任务队列](docs/specification-baseline/management/FOUR-CODEX-QUEUE.json)找到自己的任务 ID、工作分支和可写路径。用 `python3 tools/codex_queue.py --owner codex-2` 查看个人任务，将编号换成自己的角色。
 
 总控在队列所在分支统一派单。实施者在独立 worktree 上开发，通过 PR 返回提交与验证证据。任务分支可能早于本次协作配置，请从共享的协调分支或其已合并的 main 读取最新任务记录和工具，再按卡片固定的代码提交开展工作。
 

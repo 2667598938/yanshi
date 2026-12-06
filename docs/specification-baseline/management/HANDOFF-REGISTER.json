@@ -143,23 +143,49 @@
       },
       {
         "task_id": "4C-COLLAB-AI-006",
-        "role": "codex-5",
-        "state": "blocked",
-        "evidence": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461102814",
-        "next_action": "Codex 5 已停止工作；保留固定基线与验收，等总控重新分派。仅暂停 4C-COLLAB-AI-006。"
+        "role": "codex-1",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243",
+        "next_action": "Codex 1 从固定基线接续实现；Codex 2 独立复核，身份关键验收冲突时由 Codex 3 接手复核。"
       },
       {
         "task_id": "4C-ID-013",
         "role": "codex-2",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461252822",
+        "next_action": "核对 T48 无钱包变更的可用账本证据；T41 Owner 负例继续等待独立签发环境。",
+        "pr": 84,
+        "head_sha": "7dc1d282bee6968c7b6ebdcdbf95afc01dcacc24"
+      },
+      {
+        "task_id": "4C-LEARN-022",
+        "role": "codex-3",
         "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/82#issuecomment-7461195650",
-        "next_action": "真实 Chromium 验证 T41 普通会话隔离"
+        "evidence": "https://github.com/2667598938/yanshi/pull/83#issuecomment-7461233368",
+        "next_action": "修正我的页面今日番茄误计"
       }
     ],
     "queue_review": {
       "pr": 81,
       "reviewer": "codex-3",
       "state": "requested"
+    },
+    "execution_roles": {
+      "primary": [
+        "codex-1",
+        "codex-2",
+        "codex-3"
+      ],
+      "support": [
+        "codex-4",
+        "codex-5"
+      ],
+      "support_policy": "可用时先在对应 PR 提交可用时间、已有 SHA 和建议范围。总控确认无写入交叉后分配独立短卡；关键任务和所需复核保留主线负责人。",
+      "coverage": {
+        "coordination_rooms_ai": "codex-1",
+        "identity": "codex-2",
+        "learning": "codex-3"
+      }
     }
   }
 }

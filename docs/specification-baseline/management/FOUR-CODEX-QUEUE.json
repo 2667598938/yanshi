@@ -31,7 +31,7 @@
     "workspace_policy": "同机使用各卡 workspace 指定的独立 worktree。跨环境使用独立 clone。开工前核对 HEAD、目标分支及已有工作树。",
     "branch_policy": "每任务独立target_branch；首次领取核实分支是否已有成果。规范SHA与代码父SHA分别固定；不盲目合并历史分支。",
     "shared_files": "codex-1唯一协调管理池、全局合同及集成；其余卡仅写write_paths。路径交叉需求先交接再调度。",
-    "review_policy": "Codex 1 独立审计实施交付。Codex 1 当前队列变更由未参与编写的 Codex 3 独立复核。历史审查保留原署名，通过结论绑定候选 SHA。",
+    "review_policy": "Codex 1 审查 Codex 2、3 的交付及支援交付。Codex 1 自编变更由未参与编写的 Codex 2 或 3 复核；支援审查可补充证据。审查绑定候选 SHA。",
     "events": [
       "claimed",
       "ready_for_review",
@@ -42,18 +42,35 @@
     ],
     "dependency_policy": "depends_on仅板内ID；external_gates保留旧D/V/R硬依赖。四卡首轮可独立领取准备，后续实施按真实依赖解锁。blocker只冻结受影响依赖链。",
     "delivery": "task_id/spec_ref/code_base_ref/candidate_sha/变更路径/命令环境退出码原始输出/测试ID/证据路径SHA-256/失败未运行/下一动作。",
-    "activation_limit": "四个独立聊天不自动通信或因GitHub事件唤醒；此文件不是后台调度器。",
+    "activation_limit": "独立会话通过 GitHub 和队列交接。支援角色按实际可用时间领取，关键路径由主线执行者继续。",
     "continuous_delivery": "每次恢复先查在途 PR 和最新派工。review 中的卡仍保留写范围，负责人可以领取无硬依赖且路径独立的下一卡。同步正式范围、验收和集成证据后由总控判定全局完成；全局阻断时记录并在后续接续中重查。",
     "seat_handoffs": {
       "codex-4": {
         "executor": "codex-5",
-        "scope": "接续原席位未完成的协作与 AI 工作、整改交接和独立复核，新审查记录署名 Codex 5。",
+        "scope": "历史上 Codex 5 接任原席位。现由 Codex 1 接手在途主责，Codex 4、5 按可用时间分别支援，历史审查保留实际署名。",
         "handoffs": [
           "https://github.com/2667598938/yanshi/pull/47#issuecomment-7458408441",
           "https://github.com/2667598938/yanshi/pull/29#issuecomment-7458447968"
         ],
-        "state": "inactive",
-        "active_task_reassigned": false
+        "state": "historical",
+        "active_task_reassigned": true
+      }
+    },
+    "execution_roles": {
+      "primary": [
+        "codex-1",
+        "codex-2",
+        "codex-3"
+      ],
+      "support": [
+        "codex-4",
+        "codex-5"
+      ],
+      "support_policy": "可用时先在对应 PR 提交可用时间、已有 SHA 和建议范围。总控确认无写入交叉后分配独立短卡；关键任务和所需复核保留主线负责人。",
+      "coverage": {
+        "coordination_rooms_ai": "codex-1",
+        "identity": "codex-2",
+        "learning": "codex-3"
       }
     }
   },
@@ -2071,7 +2088,7 @@
     },
     {
       "id": "4C-COLLAB-AI-006",
-      "owner": "codex-4",
+      "owner": "codex-1",
       "title": "保留房外设备刷新前的房间失联状态",
       "acceptance": [
         "按 SOC-D13 用双设备、受控时钟与真实房间接口复验房内失联、房外刷新、主动离线、退出、重新进入、房间独立与查看授权。"
@@ -2083,22 +2100,23 @@
       "code_base_ref": "2eafd9d8f29ecf51dbf4563f093205d70903e0cd",
       "target_branch": "fix/four-codex-room-device-presence-projection-006",
       "base_branch": "main",
-      "workspace": "/workspace/yanshi-room-device-presence-projection-006",
+      "workspace": "/workspace/yanshi-codex-1-room-presence-006",
       "write_paths": [
         "server/app/services/presence.py",
         "server/app/tests/test_room_device_presence_projection.py"
       ],
       "approval_basis": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461102814",
       "scope": "按 SOC-D13 用双设备、受控时钟与真实房间接口复验房内失联、房外刷新、主动离线、退出、重新进入、房间独立与查看授权。",
-      "reviewer": "codex-1",
-      "status": "blocked",
+      "reviewer": "codex-2",
+      "status": "assigned",
       "dev_status": "not_started",
       "audit_status": "not_requested",
       "runtime_status": "not_run",
       "candidate_sha": null,
       "reviewed_sha": null,
       "pr": null,
-      "next_action": "Codex 5 已停止工作；保留固定基线与验收，等总控重新分派。仅暂停 4C-COLLAB-AI-006。"
+      "next_action": "Codex 1 从固定基线接续实现；Codex 2 独立复核，身份关键验收冲突时由 Codex 3 接手复核。",
+      "handoff": "https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243"
     },
     {
       "id": "4C-ID-013",
@@ -2109,12 +2127,12 @@
       "depends_on": [
         "4C-ID-012"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "7dc1d282bee6968c7b6ebdcdbf95afc01dcacc24",
+      "reviewed_sha": "7dc1d282bee6968c7b6ebdcdbf95afc01dcacc24",
       "spec_ref": "7ebee7031118b3de9ca1e326060464d634589a49",
       "code_base_ref": "7ebee7031118b3de9ca1e326060464d634589a49",
       "target_branch": "test/four-codex-identity-session-isolation-browser-013",
@@ -2123,12 +2141,52 @@
       "write_paths": [
         "rebuild/r1-01a/tests/browser_session_check.py"
       ],
-      "pr": null,
+      "pr": 84,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/82#issuecomment-7461195650",
       "acceptance": [
         "两个 A 浏览器上下文各列 A 两根会话，B 仅列 B 一根，字段精确且含字符串 revision，无凭据字段。"
       ],
-      "next_action": "交候选与全部浏览器场景证据。Owner 独立签发和受众留待 F0-A07 相应环境。"
+      "next_action": "核对 T48 无钱包变更的可用账本证据；T41 Owner 负例继续等待独立签发环境。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461244285"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/84",
+        "merge_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47676488380",
+        "readback": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461252822"
+      }
+    },
+    {
+      "id": "4C-LEARN-022",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "修正我的页面今日番茄误计",
+      "scope": "按 FOCUS-D06 及 FOCUS-T06/T07 排除正计时和明确提前结束的倒计时，保留有效分钟和字段不足的旧数据口径。",
+      "depends_on": [],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "2eafd9d8f29ecf51dbf4563f093205d70903e0cd",
+      "code_base_ref": "2eafd9d8f29ecf51dbf4563f093205d70903e0cd",
+      "target_branch": "fix/four-codex-me-pomodoro-count-022",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-me-pomodoro-count-022",
+      "write_paths": [
+        "web/src/views/MeView.vue",
+        "web/tests/me-focus-pomodoro-count.test.js"
+      ],
+      "pr": null,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/83#issuecomment-7461233368",
+      "acceptance": [
+        "真实我的页面覆盖完整倒计时、正计时、提前结束、字段不全及无效记录，核对计数和有效分钟。"
+      ],
+      "next_action": "提交基线失败、定向和全量测试、构建证据及候选 SHA。"
     }
   ],
   "required_workflows_by_pr": {
@@ -2153,10 +2211,10 @@
       },
       {
         "source_pr": 32,
-        "head_sha": "7ebee7031118b3de9ca1e326060464d634589a49",
+        "head_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
         "affected": "V-A1–V-A5 及身份正式集成",
         "owner": "codex-2",
-        "next_action": "同 SHA 专项归档 70 项通过。Codex 2 接续 T41 普通会话；T41 Owner、T48 剩余证据及 A5 待验收。"
+        "next_action": "T41 普通会话证据已集成。Owner 负例、T48 剩余证据及 A5 继续按合同核对。"
       },
       {
         "source": "HIST",
@@ -2174,8 +2232,9 @@
     },
     "latest_integration": {
       "main_sha": "2eafd9d8f29ecf51dbf4563f093205d70903e0cd",
-      "identity_sha": "7ebee7031118b3de9ca1e326060464d634589a49",
-      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461189237"
+      "identity_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461189237",
+      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461252822"
     },
     "queue_review": {
       "pr": 81,

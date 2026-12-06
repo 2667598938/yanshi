@@ -4,9 +4,9 @@
 
 取样 main 为 `2eafd9d8f29ecf51dbf4563f093205d70903e0cd`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** #32 当前草稿 `7ebee7031118b3de9ca1e326060464d634589a49`，专项归档已独立回读，70 项通过。T45 合成对象的输出复核和拒绝写入已合入身份集成分支。Codex 2 接续 T41 普通会话隔离，Owner 独立夹具、T48 剩余证据和 A5 仍待验收。 [#32 证据](https://github.com/2667598938/yanshi/pull/32#issuecomment-7461189237) · [4C-ID-013](https://github.com/2667598938/yanshi/pull/82#issuecomment-7461195650)
-- **学习。** 专注保存配额失败重试已合入。Codex 3 提交页面中断恢复，独立复验通过，等待同 SHA CI。Codex 3 另接手本轮总控队列独立复核。 [#83 审查](https://github.com/2667598938/yanshi/pull/83#issuecomment-7461201196) · [队列 PR](https://github.com/2667598938/yanshi/pull/81)
-- **协作与 AI。** 房间成员卡和服务端区分缺失、过期及明确离线的修正已合入。Codex 5 已停止工作，房外设备刷新切片保留派工基线，暂缓执行。#29 的发布整改仍待原 Business 候选。 [#78 集成](https://github.com/2667598938/yanshi/pull/78#issuecomment-7461098463) · [房间任务交接](https://github.com/2667598938/yanshi/pull/78#issuecomment-7461102814) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
+- **身份。** Codex 2 负责 #32。T45 合成探针和 T41 普通会话浏览器证据已合入身份集成分支，当前草稿 `d955211346589e1f62593af8cd84bf2202e175f3`。Owner 独立夹具、T48 剩余证据和 A5 仍待验收。 [#84 集成](https://github.com/2667598938/yanshi/pull/84#issuecomment-7461252822)
+- **学习。** Codex 3 接续「我的」页番茄计数修正，并复核总控队列。专注中断恢复已通过独立复验，等待同 SHA 后端 CI。 [派工](https://github.com/2667598938/yanshi/pull/83#issuecomment-7461233368) · [#83](https://github.com/2667598938/yanshi/pull/83#issuecomment-7461201196)
+- **协作与 AI。** Codex 1 接手房外设备刷新时的房间失联切片。Codex 4、5 按可用时间支援，关键任务与复核由 Codex 1、2、3 承担。#29 仍待原 Business 的固定整改候选。 [接手记录](https://github.com/2667598938/yanshi/pull/78#issuecomment-7461275243) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 
 ## 历史检查点 · C2 管理归档
