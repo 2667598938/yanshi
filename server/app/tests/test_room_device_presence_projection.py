@@ -92,3 +92,27 @@ def test_room_presence_keeps_private_view_and_explicit_membership_leave(client):
     state = read_room(client, owner, room_id)
     assert uid not in {row["user_id"] for row in state["members"]}
     assert state["room"]["online_count"] == 0
+
+
+def test_older_departure_preserves_newer_expired_device_in_same_room(client, monkeypatch):
+    owner = admin(client)
+    uid, member = account(client, owner, 1)
+    room_info = room(client, owner)
+    room_id = room_info["id"]
+    join(client, member, room_info)
+
+    now = room_service.utcnow()
+    monkeypatch.setattr(room_service, "utcnow", lambda: now)
+    monkeypatch.setattr(presence_service, "utcnow", lambda: now)
+
+    post_presence(client, member, "older-device", "online", room_id)
+    now += timedelta(seconds=10)
+    post_presence(client, member, "newer-device", "online", room_id)
+    assert_member_state(client, owner, room_id, uid, "online", 1)
+
+    now += timedelta(seconds=presence_service.WINDOW + 1)
+    assert_member_state(client, owner, room_id, uid, "stale", 0)
+    post_presence(client, member, "older-device", "offline")
+    assert_member_state(client, owner, room_id, uid, "stale", 0)
+    post_presence(client, member, "newer-device", "offline")
+    assert_member_state(client, owner, room_id, uid, "offline", 0)
