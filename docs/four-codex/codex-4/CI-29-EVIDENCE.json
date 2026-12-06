@@ -1,0 +1,226 @@
+{
+  "task_id": "4C-COLLAB-AI-001",
+  "retrieved_at": "2026-12-06 07:44:17 UTC",
+  "pr": {
+    "number": 29,
+    "state": "open",
+    "draft": true,
+    "head_ref": "audit/personal-ai-governance-20261205",
+    "head_sha": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+    "reported_base_sha": "09e48c99d36a0751942c2e17d1e9bcd209fa4572",
+    "base_ref": "main",
+    "html_url": "https://github.com/2667598938/yanshi/pull/29"
+  },
+  "runs": [
+    {
+      "id": 47524644105,
+      "name": "CI",
+      "path": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "head_sha": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+      "head_branch": "audit/personal-ai-governance-20261205",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-05T13:22:18Z",
+      "updated_at": "2026-12-05T13:28:51Z",
+      "html_url": "https://github.com/2667598938/yanshi/actions/runs/47524644105"
+    },
+    {
+      "id": 47524644145,
+      "name": "Personal AI Independent Audit",
+      "path": ".github/workflows/personal-ai-audit.yml",
+      "event": "pull_request",
+      "head_sha": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+      "head_branch": "audit/personal-ai-governance-20261205",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-05T13:22:18Z",
+      "updated_at": "2026-12-05T13:22:51Z",
+      "html_url": "https://github.com/2667598938/yanshi/actions/runs/47524644145"
+    }
+  ],
+  "jobs": [
+    {
+      "job_id": 145688367885,
+      "source_url": "https://github.com/2667598938/yanshi/actions/runs/47524644105/job/145688367885",
+      "retrieval": "github_fetch_workflow_job_logs; read-only; 2026-12-06 UTC",
+      "decoded_line_count": 778,
+      "excerpt_policy": "仅保留checkout、计数、失败测试名和产物结果；不发布完整异常trace、认证设置或日志环境。未重新执行测试。",
+      "excerpts": [
+        {
+          "line": 128,
+          "text": "2026-12-05T13:22:45.6182281Z HEAD is now at 78b0458 Merge 4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769 into 09e48c99d36a0751942c2e17d1e9bcd209fa4572"
+        },
+        {
+          "line": 659,
+          "text": "2026-12-05T13:28:34.6446588Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T01_provider_schema_matches_authoritative_registry[AIKeyInput] - AssertionError: missing schema providers=['baichuan', 'hunyuan', 'minimax', 'qianfan', 'spark', 'stepfun', 'yi']; unknown schema providers=[]"
+        },
+        {
+          "line": 691,
+          "text": "2026-12-05T13:28:34.6464333Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T01_provider_schema_matches_authoritative_registry[AIModelsInput] - AssertionError: missing schema providers=['baichuan', 'hunyuan', 'minimax', 'qianfan', 'spark', 'stepfun', 'yi']; unknown schema providers=[]"
+        },
+        {
+          "line": 723,
+          "text": "2026-12-05T13:28:34.6483709Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T03_byok_has_explicit_default_off_release_gate - AssertionError: explicit default-off BYOK gate is absent"
+        },
+        {
+          "line": 726,
+          "text": "2026-12-05T13:28:34.6487356Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T05_legacy_model_endpoint_cannot_dispatch_with_default_closed_policy - AssertionError: legacy endpoint dispatched despite absence of the default-closed gate"
+        },
+        {
+          "line": 728,
+          "text": "2026-12-05T13:28:34.6490544Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T15_checked_dns_address_is_bound_to_actual_dial - AssertionError: hostname was re-delegated after address validation: ['personal-provider.invalid']"
+        },
+        {
+          "line": 738,
+          "text": "2026-12-05T13:28:34.6498360Z FAILED app/tests/personal_ai/test_catalog_bounds.py::test_CAT_S01_alternating_cursor_cycle_is_refused_within_first_cycle - AssertionError: repeated non-adjacent cursor was not detected: [None, 'a', 'b', 'a', 'b', 'a', 'b']"
+        },
+        {
+          "line": 741,
+          "text": "2026-12-05T13:28:34.6502212Z FAILED app/tests/personal_ai/test_production_secret.py::test_SEC_production_requires_dedicated_encryption_secret[missing-key] - Failed: production accepted absent or JWT-identical AI encryption key"
+        },
+        {
+          "line": 742,
+          "text": "2026-12-05T13:28:34.6504875Z FAILED app/tests/personal_ai/test_production_secret.py::test_SEC_production_requires_dedicated_encryption_secret[same-as-jwt] - Failed: production accepted absent or JWT-identical AI encryption key"
+        },
+        {
+          "line": 743,
+          "text": "2026-12-05T13:28:34.6506613Z 8 failed, 382 passed, 12 skipped, 13 warnings in 318.53s (0:05:18)"
+        }
+      ]
+    },
+    {
+      "job_id": 145688284958,
+      "source_url": "https://github.com/2667598938/yanshi/actions/runs/47524644145/job/145688284958",
+      "retrieval": "github_fetch_workflow_job_logs; read-only; 2026-12-06 UTC",
+      "decoded_line_count": 890,
+      "excerpt_policy": "仅保留checkout、计数、失败测试名和产物结果；不发布完整异常trace、认证设置或日志环境。未重新执行测试。",
+      "excerpts": [
+        {
+          "line": 53,
+          "text": "2026-12-05T13:22:22.8033664Z   AUDIT_BASE_SHA: 09e48c99d36a0751942c2e17d1e9bcd209fa4572"
+        },
+        {
+          "line": 54,
+          "text": "2026-12-05T13:22:22.8034070Z   AUDIT_SOURCE_SHA: 4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769"
+        },
+        {
+          "line": 135,
+          "text": "2026-12-05T13:22:26.9580107Z HEAD is now at 4e243d1 test(PER-SEC-003): Codex Personal add valid-key control and specific key-separation rejection"
+        },
+        {
+          "line": 150,
+          "text": "2026-12-05T13:22:26.9855651Z   AUDIT_BASE_SHA: 09e48c99d36a0751942c2e17d1e9bcd209fa4572"
+        },
+        {
+          "line": 151,
+          "text": "2026-12-05T13:22:26.9856046Z   AUDIT_SOURCE_SHA: 4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769"
+        },
+        {
+          "line": 176,
+          "text": "2026-12-05T13:22:30.7450596Z   AUDIT_BASE_SHA: 09e48c99d36a0751942c2e17d1e9bcd209fa4572"
+        },
+        {
+          "line": 177,
+          "text": "2026-12-05T13:22:30.7450973Z   AUDIT_SOURCE_SHA: 4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769"
+        },
+        {
+          "line": 192,
+          "text": "2026-12-05T13:22:31.5046966Z   AUDIT_BASE_SHA: 09e48c99d36a0751942c2e17d1e9bcd209fa4572"
+        },
+        {
+          "line": 193,
+          "text": "2026-12-05T13:22:31.5047370Z   AUDIT_SOURCE_SHA: 4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769"
+        },
+        {
+          "line": 303,
+          "text": "2026-12-05T13:22:38.9842566Z   AUDIT_BASE_SHA: 09e48c99d36a0751942c2e17d1e9bcd209fa4572"
+        },
+        {
+          "line": 304,
+          "text": "2026-12-05T13:22:38.9842923Z   AUDIT_SOURCE_SHA: 4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769"
+        },
+        {
+          "line": 554,
+          "text": "2026-12-05T13:22:48.2481504Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T01_provider_schema_matches_authoritative_registry[AIKeyInput] - AssertionError: missing schema providers=['baichuan', 'hunyuan', 'minimax', 'qianfan', 'spark', 'stepfun', 'yi']; unknown schema providers=[]"
+        },
+        {
+          "line": 586,
+          "text": "2026-12-05T13:22:48.2490003Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T01_provider_schema_matches_authoritative_registry[AIModelsInput] - AssertionError: missing schema providers=['baichuan', 'hunyuan', 'minimax', 'qianfan', 'spark', 'stepfun', 'yi']; unknown schema providers=[]"
+        },
+        {
+          "line": 618,
+          "text": "2026-12-05T13:22:48.2498258Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T03_byok_has_explicit_default_off_release_gate - AssertionError: explicit default-off BYOK gate is absent"
+        },
+        {
+          "line": 621,
+          "text": "2026-12-05T13:22:48.2499770Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T05_legacy_model_endpoint_cannot_dispatch_with_default_closed_policy - AssertionError: legacy endpoint dispatched despite absence of the default-closed gate"
+        },
+        {
+          "line": 623,
+          "text": "2026-12-05T13:22:48.2501046Z FAILED app/tests/personal_ai/test_baseline_contract.py::test_PG_T15_checked_dns_address_is_bound_to_actual_dial - AssertionError: hostname was re-delegated after address validation: ['personal-provider.invalid']"
+        },
+        {
+          "line": 633,
+          "text": "2026-12-05T13:22:48.2504765Z FAILED app/tests/personal_ai/test_catalog_bounds.py::test_CAT_S01_alternating_cursor_cycle_is_refused_within_first_cycle - AssertionError: repeated non-adjacent cursor was not detected: [None, 'a', 'b', 'a', 'b', 'a', 'b']"
+        },
+        {
+          "line": 636,
+          "text": "2026-12-05T13:22:48.2506355Z FAILED app/tests/personal_ai/test_production_secret.py::test_SEC_production_requires_dedicated_encryption_secret[missing-key] - Failed: production accepted absent or JWT-identical AI encryption key"
+        },
+        {
+          "line": 637,
+          "text": "2026-12-05T13:22:48.2507327Z FAILED app/tests/personal_ai/test_production_secret.py::test_SEC_production_requires_dedicated_encryption_secret[same-as-jwt] - Failed: production accepted absent or JWT-identical AI encryption key"
+        },
+        {
+          "line": 638,
+          "text": "2026-12-05T13:22:48.2507999Z 8 failed, 16 passed, 12 skipped, 1 warning in 6.93s"
+        },
+        {
+          "line": 644,
+          "text": "2026-12-05T13:22:48.2605038Z   AUDIT_BASE_SHA: 09e48c99d36a0751942c2e17d1e9bcd209fa4572"
+        },
+        {
+          "line": 645,
+          "text": "2026-12-05T13:22:48.2605521Z   AUDIT_SOURCE_SHA: 4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769"
+        },
+        {
+          "line": 816,
+          "text": "2026-12-05T13:22:48.3090073Z   AUDIT_BASE_SHA: 09e48c99d36a0751942c2e17d1e9bcd209fa4572"
+        },
+        {
+          "line": 817,
+          "text": "2026-12-05T13:22:48.3090439Z   AUDIT_SOURCE_SHA: 4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769"
+        },
+        {
+          "line": 839,
+          "text": "2026-12-05T13:22:49.1506439Z Artifact personal-ai-audit-4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769 has been successfully uploaded! Final size is 12921 bytes. Artifact ID is 15935020947"
+        },
+        {
+          "line": 845,
+          "text": "2026-12-05T13:22:49.1642957Z   AUDIT_BASE_SHA: 09e48c99d36a0751942c2e17d1e9bcd209fa4572"
+        },
+        {
+          "line": 846,
+          "text": "2026-12-05T13:22:49.1643528Z   AUDIT_SOURCE_SHA: 4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769"
+        },
+        {
+          "line": 853,
+          "text": "2026-12-05T13:22:49.1646209Z   CHECK_EXIT: 1"
+        }
+      ]
+    }
+  ],
+  "artifact": {
+    "id": 15935020947,
+    "run_id": 47524644145,
+    "name": "personal-ai-audit-4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+    "size_in_bytes": 12921,
+    "expired": false,
+    "digest": "sha256:564d203efdf9d10d65a8ecb0cc2af5e8ddc162b6770a01e54d3665673e382406",
+    "archive_downloaded": false
+  },
+  "verification_scope": "实际API元数据和已运行CI日志的只读归因；不是本轮复现，不关闭原发现，不将候选静态修复当运行通过。"
+}

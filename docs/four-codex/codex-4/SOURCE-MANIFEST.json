@@ -1,0 +1,223 @@
+{
+  "task_id": "4C-COLLAB-AI-001",
+  "source_count": 31,
+  "sources": [
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/spec/16-decision-log.md",
+      "git_blob_sha": "4d3021521f084e50f34957f51a8e9457a406b647",
+      "sha256": "c5bfee915b9d63c3387192a95a672ee95380df5e594aab8ce4f7b4120eee9e07",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/spec/04-ai.md",
+      "git_blob_sha": "725ecf2a16c68be7b8218d622c41bfb5acc65814",
+      "sha256": "a3a0ef3b4681eed99122d3b493f2ab6e613e5f55e8bb7e1852c481968f19f9b3",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/spec/43-r0-11-social-rooms.md",
+      "git_blob_sha": "ca699e62771303c108a35943df79a3a022567749",
+      "sha256": "1f5d28810ae51b7f77ef4e29e1d6e526ff6d02f7c5ae6024992aeb980a4a6bdc",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "docs/specification-baseline/spec/161-f3-learning-ai-tool-contracts.md",
+      "git_blob_sha": "49a43277eca02d9206016826f514585134152acc",
+      "sha256": "105deb3d95aa6f539c15253eaca517e3ce464970070c8084492bf4c14d2745ea",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/services/room.py",
+      "git_blob_sha": "2dff26b75a4f72a75dbc9e7f1c238d2eb6308bbb",
+      "sha256": "350a485150ca5c18827bdc0f0120ddf1d0bc0a582c01d79e661dd9d61d971bef",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/services/presence.py",
+      "git_blob_sha": "552248c72ab83e098cf2f29f4f1355dedd2cdc47",
+      "sha256": "ac48a0b01581a5b19c1bea6c3ca48de614d7a013f5cde094c80a3d734b526176",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/routers/room_media.py",
+      "git_blob_sha": "c54b330b02caa0c88b117b8c2b44b1ae2f48578a",
+      "sha256": "2567c2c5eb7feedd9bb6f3521f9f29d0762bc2a6c22676c500925fe546c96c8a",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/src/views/RoomView.vue",
+      "git_blob_sha": "c8830c39db6659521c4d9117f1589cc837b99de1",
+      "sha256": "5fadf441ace35b130d5e024f8abc2826fae8f777c0f536faaa7c05b404243071",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": ".github/workflows/ci.yml",
+      "git_blob_sha": "427eaa2e65480dedf8150175bcf444d10d17e92c",
+      "sha256": "815c3a740e456a41e506ea79166b0c96f6e003d77b5601f03af915571ac9cbad",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/tests/test_rooms.py",
+      "git_blob_sha": "8c8136eb10ee9e2e4d8efe56dc14c600e3c09138",
+      "sha256": "184e7ef89891881a5baf55c049872dd5d46ad522d9cc50d4d2c9176dc705509c",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/tests/test_room_sharing.py",
+      "git_blob_sha": "b27c207568ca2bcd37362e212c77f3355c0bc8ad",
+      "sha256": "c40f2d7fc8f1466742569e89b467f9ed734ddb10b3155e2d6ce797db2a6e1923",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "server/app/tests/test_room_boundaries.py",
+      "git_blob_sha": "1c850259b83e7be4d9a94dd3ab67bfdf581a92cc",
+      "sha256": "7970cf0e4c3a41c349caf189387774362ec8d4877ceea74bf60d60c3e0dbe64a",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/room-lifecycle.test.js",
+      "git_blob_sha": "948408c1d6c31f3cd8c4c959ed1175a71b94f4a2",
+      "sha256": "c1362f4eb2b8a3fc51def2d591e6e7a6078186e3ee7f645bc1cc4fe5a8452966",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/group-presence.test.js",
+      "git_blob_sha": "4c56901c4607967d4bd3659893e2b9f9aa464551",
+      "sha256": "8a06b49cec288c206404de594846774af9831bb4797a47d219fae5ab7e4ddd46",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/presence-identity.test.js",
+      "git_blob_sha": "86689f2f425351f4ee231f1ee6a718432db46663",
+      "sha256": "1f4598daa7854dde02219631c2cb5caaa287d18dd890bd53dec3c010adcf57a4",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
+      "path": "web/tests/room-media-lifecycle.test.js",
+      "git_blob_sha": "37f43acb98464d9e7da395b11d15465bdfeab9f9",
+      "sha256": "fc4aa84df7102fa66e148631734c40951ba4a7bf5eee0fb37c86dde2fdfe2988",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/services/ai_gateway.py",
+      "git_blob_sha": "f065a5d77774c6b156eefd1ae8c93bd75ae381c0",
+      "sha256": "725eda1f47fa249a9b4961c0afe5606acb221c8315ca16640e5b8949ce745bed",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/services/ai_providers.py",
+      "git_blob_sha": "d33dec5fa22787e551016680b62699b948932529",
+      "sha256": "d043de0b227f55c516655800f70a8a1efa8fb5623fc7af80bf0b7d288e986577",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/schemas/ai.py",
+      "git_blob_sha": "92c4286bbcf3c9d5ef41b28b27e09dacf61915b9",
+      "sha256": "63c8118fb7b44800887c2c87f84b1b87aaa72a3831879f65ae2ba42ab14566d7",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/services/ai.py",
+      "git_blob_sha": "ceaff6d0e25be5be69137602238ab51ee5ef954d",
+      "sha256": "d89b132af0bea5cbe92ff36a7e2de8b0a443b69f7eca29bce43f19f08cd20637",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/services/ai_key.py",
+      "git_blob_sha": "41fbd498702b671467e40b4dcc49a2c30c65b675",
+      "sha256": "0481edbfd4ffa90dce886d93c9baaaf45df4fa4e5c7768b219cb6e050a89aecc",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/services/outbound.py",
+      "git_blob_sha": "ea65261e7c50473b76d0b101b9a45617c0dd0a74",
+      "sha256": "689ae4dd4e78ddbe77f5394a259b5d02e75d5279bc408238e006183b8fd645ef",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/services/ai_model_governance.py",
+      "git_blob_sha": "4941b1b0426d47d3bc701d30cb0b41dfb7a4e385",
+      "sha256": "ea66a0528fbe0fac1aff61d3ffe8abee15ac6ce8cf27c68c3327b28ef74bef67",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/services/ai_owner.py",
+      "git_blob_sha": "50dbe25cb844801063ec33d6948456e02873f386",
+      "sha256": "33c9458caeae4d092d6f5fe8fe33210cd49402a96121acf3568e3b72a7ff91f8",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/routers/ai.py",
+      "git_blob_sha": "254df682efef6365b42bb37b767ce2804847424a",
+      "sha256": "a1890b64b18d61cae04fc2c6a04368c819c799babca746256f3a7d4a890d4e01",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "c9070f7b5f34db5d701a66faf51bd711c2695ede",
+      "path": "server/app/main.py",
+      "git_blob_sha": "d5180c9c737d03cf5790a6212dc5993e7a5e5eba",
+      "sha256": "dbc5ee8e8b2c4762faed4de5a3821cd6660bcbde46abee2507f7597e6dafbbcd",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+      "path": "docs/personal-ai-audit/INDEPENDENT-AUDIT-R1.md",
+      "git_blob_sha": "bad6d9cd5ef275c85a4e1e765414daa1f94b3f58",
+      "sha256": "cb4029cc33e6026e00fd52eb3695147ace9a20cbf44a78919cfa19dd035c8d1a",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+      "path": "docs/personal-ai-audit/SOURCE-REVIEW.json",
+      "git_blob_sha": "65033d0bcb17c935c6d95502e373c87053587ae6",
+      "sha256": "afd560fb5e75ee7b07af3a310962d0497d319e8d3e8ebf62568ab6587266c053",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+      "path": ".github/workflows/personal-ai-audit.yml",
+      "git_blob_sha": "d7387bd44c427875e5b3163618d1806deab0e96c",
+      "sha256": "0cc7fde7a2c3de63a34317ba7d8531fbc0930eef8a614fccf26ee74b91cbdfc9",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "4e243d10deac4d4c8afc57e4bfbcbdbe1abe9769",
+      "path": "server/app/tests/personal_ai/test_production_secret.py",
+      "git_blob_sha": "d402ac40eb8e1998afabd013709c97baf271ddd2",
+      "sha256": "58d0fcbb5b061992c0d26cea9f1876e3dd0c57eee25805648ce40397b3599c17",
+      "verification": "fixed local git blob read; runtime_not_run"
+    },
+    {
+      "commit": "29fedee2c8761b44c93184df6bf086194955d9c2",
+      "path": "docs/audit/continuous/2026-12-06T062425Z-R016-cf30893.md",
+      "git_blob_sha": "8d136ac7623a2ac4379e9e705c56c9c7d24a8bdc",
+      "sha256": "61b1f87fe3c760fec2afa9e74e774e81bfba221a743cda85d6411a4dc43ec9b0",
+      "verification": "fixed local git blob read; runtime_not_run"
+    }
+  ]
+}
