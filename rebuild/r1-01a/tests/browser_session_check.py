@@ -464,3 +464,75 @@ def test_t41_browser_session_list_isolates_accounts(service, tmp_path):
             assert all(set(item) == public_fields for item in items)
             assert all(item['revision'] == '0' and item['status'] == 'active' for item in items)
         print(f'Chromium {browser.version}: T41 account A sees 2 sessions in both contexts; B sees 1')
+
+
+def test_t22_browser_reloads_legal_documents_after_version_switch(service, tmp_path):
+    challenges, _, inbox = service
+    first_document = str(policy())
+
+    with identity_browser(challenges, Registration(challenges), tmp_path) as (browser, origin):
+        context = browser.new_context(ignore_https_errors=True)
+        page = context.new_page()
+        page.goto(origin)
+        page.wait_for_function('window.identity && isSecureContext && navigator.locks')
+        intent, accepted_ids = prepare_browser_registration(page, 'browser-policy-switch@example.invalid', inbox)
+        original = page.evaluate('() => identity.legalDocuments()')
+        assert accepted_ids == [first_document]
+        assert [(item['id'], item['version'], item['content_ref']) for item in original['items']] == [
+            (first_document, '1', '/legal/synthetic-terms-v1'),
+        ]
+
+        with transaction() as conn:
+            before = conn.execute("""
+                SELECT current_policy_version, active_legal_set_version, active_legal_ids
+                FROM auth_registration_policy_guard FOR UPDATE
+            """).fetchone()
+            replacement = str(conn.execute("""
+                INSERT INTO legal_documents (document_key, version, content_ref, content_hash, published_at, status)
+                VALUES ('terms', 2, '/legal/synthetic-terms-v2', decode('02', 'hex'), now(), 'published')
+                RETURNING id
+            """).fetchone()['id'])
+            # Change the published legal selection without invalidating the verification proof.
+            after = conn.execute("""
+                UPDATE auth_registration_policy_guard
+                SET active_legal_ids = %s, active_legal_set_version = active_legal_set_version + 1
+                RETURNING current_policy_version, active_legal_set_version, active_legal_ids
+            """, (Jsonb([replacement]),)).fetchone()
+        assert before == {
+            'current_policy_version': 1, 'active_legal_set_version': 1, 'active_legal_ids': [first_document],
+        }
+        assert after == {
+            'current_policy_version': 1, 'active_legal_set_version': 2, 'active_legal_ids': [replacement],
+        }
+
+        confirm_url = f"{origin}/api/v1/auth/registration-intents/{intent['intent_id']}/confirm"
+        with page.expect_response(confirm_url) as captured:
+            denied = page.evaluate("""async ({id, options}) => {
+                try { await identity.confirmRegistration(id, options); return null; }
+                catch (error) { return {code: error.code, status: error.status}; }
+            }""", {
+                'id': intent['intent_id'],
+                'options': {
+                    'intentTicket': intent['intent_ticket'],
+                    'documentIds': accepted_ids,
+                    'password': 'a strong synthetic password',
+                    'idempotencyKey': 'browser-legal-version-switch',
+                },
+            })
+        assert captured.value.status == 409
+        assert denied == {'code': 'STATE_CONFLICT', 'status': 409}
+        assert context.cookies(origin) == []
+        with transaction() as conn:
+            for table in ('accounts', 'legal_acceptances', 'auth_sessions', 'command_receipts', 'domain_outbox'):
+                assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
+            snapshot = conn.execute("""
+                SELECT status, account_id FROM registration_intents WHERE id = %s
+            """, (intent['intent_id'],)).fetchone()
+            assert snapshot == {'status': 'challenge_verified', 'account_id': None}
+
+        current = page.evaluate('() => identity.legalDocuments()')
+        assert [(item['id'], item['version'], item['content_ref']) for item in current['items']] == [
+            (replacement, '2', '/legal/synthetic-terms-v2'),
+        ]
+        assert current['next_cursor'] is None
+        print(f'Chromium {browser.version}: T22 active legal set 1 -> 2, old confirmation 409, client read v2')
