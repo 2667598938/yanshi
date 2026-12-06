@@ -48,7 +48,14 @@ def create_app(challenges,registration,origin,environment='synthetic'):
     def providers():
         with transaction() as c:
             rows=c.execute('SELECT p.provider_key,p.status,v.readiness FROM auth_providers p LEFT JOIN auth_provider_versions v ON v.provider_id=p.id AND v.version=p.active_version ORDER BY p.provider_key').fetchall()
-            return response('identity.providers.list',{'items':[{'provider_key':r['provider_key'],'readiness':r['readiness'] if r['status']=='active' and r['readiness']=='test_ready' else 'disabled'} for r in rows]})
+            items = []
+        for row in rows:
+            ready = (row['status'] == 'active' and row['readiness'] == 'test_ready'
+                     and row['provider_key'] in {'email_otp', 'email_password'})
+            if row['provider_key'] == 'email_otp':
+                ready = ready and challenges.adapter.healthy is True
+            items.append({'provider_key': row['provider_key'], 'readiness': 'test_ready' if ready else 'disabled'})
+        return response('identity.providers.list', {'items': items})
     @app.post('/api/v1/auth/challenges')
     async def issue(request:Request):
         data=await payload(request,'identity.challenge.issue')

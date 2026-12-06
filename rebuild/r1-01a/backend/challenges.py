@@ -45,7 +45,7 @@ class Challenges:
             c.execute('SELECT pg_advisory_xact_lock(%s::bigint)', (int.from_bytes(bucket[:8], 'big', signed=True),))
             now=self.clock()
             provider=c.execute("SELECT v.id FROM auth_providers p JOIN auth_provider_versions v ON v.provider_id=p.id AND v.version=p.active_version WHERE p.provider_key='email_otp' AND p.status='active' AND v.readiness='test_ready'").fetchone()
-            if not provider:raise Rejected('FEATURE_NOT_READY',503)
+            if not provider or self.adapter.healthy is not True:raise Rejected('FEATURE_NOT_READY',503)
             receipt=c.execute('SELECT * FROM preauth_issue_receipts WHERE target_digest=%s AND purpose=%s AND idempotency_key=%s',(target,purpose,key)).fetchone()
             if receipt:
                 if not self.secrets.equal(receipt['request_hash'],request_hash):raise Rejected('IDEMPOTENCY_MISMATCH',409)

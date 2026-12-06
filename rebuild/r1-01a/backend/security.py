@@ -84,5 +84,6 @@ class SyntheticDelivery:
         if environment!='synthetic':
             raise RuntimeError('Synthetic adapter cannot start outside synthetic environment')
         self.receiver=receiver
+        self.healthy = callable(receiver)
     def send(self,challenge_id,target,code):
         self.receiver(challenge_id,target,code)
