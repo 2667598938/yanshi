@@ -1,3 +1,4 @@
+from ipaddress import ip_address
 from datetime import datetime,timedelta,timezone
 from uuid import uuid4
 from .database import transaction
@@ -9,7 +10,10 @@ class Rejected(Exception):
         super().__init__(code)
 
 class Challenges:
-    def __init__(self,secrets,adapter,clock=None):
+    def __init__(self,secrets,adapter,clock=None,*,network_sends_per_minute=60):
+        if type(network_sends_per_minute) is not int or network_sends_per_minute < 1:
+            raise ValueError('Positive synthetic network budget required')
+        self.network_sends_per_minute = network_sends_per_minute
         self.secrets=secrets;self.adapter=adapter
         self.clock=clock or (lambda:datetime.now(timezone.utc))
 
@@ -18,7 +22,14 @@ class Challenges:
             c.execute('INSERT INTO auth_target_guards(target_digest,purpose,normalization_version) VALUES(%s,%s,%s) ON CONFLICT(target_digest,purpose) DO NOTHING',(target,purpose_key,NORMALIZATION_VERSION))
             c.execute('SELECT id FROM auth_target_guards WHERE target_digest=%s AND purpose=%s FOR UPDATE',(target,purpose_key)).fetchone()
 
-    def issue(self,payload,key):
+    def issue(self,payload,key,*,peer=None):
+        try:
+            address = ip_address(peer)
+            peer_key = str(getattr(address, 'ipv4_mapped', None) or address)
+        except ValueError:
+            # In-process transports without a socket address share one bucket.
+            peer_key = 'local-transport'
+        bucket = self.secrets.digest('target', ['issue-network-v1', peer_key])
         if payload.get('purpose')!='registration' or payload.get('channel')!='email':
             raise Rejected('FEATURE_NOT_READY',503)
         if not isinstance(key,str) or not 1<=len(key)<=128:
@@ -30,13 +41,24 @@ class Challenges:
         code=None; challenge_id=None
         with transaction() as c:
             self._guards(c,target,purpose)
+            # Serialize reservations across different targets sharing a network.
+            c.execute('SELECT pg_advisory_xact_lock(%s::bigint)', (int.from_bytes(bucket[:8], 'big', signed=True),))
             now=self.clock()
+            provider=c.execute("SELECT v.id FROM auth_providers p JOIN auth_provider_versions v ON v.provider_id=p.id AND v.version=p.active_version WHERE p.provider_key='email_otp' AND p.status='active' AND v.readiness='test_ready'").fetchone()
+            if not provider:raise Rejected('FEATURE_NOT_READY',503)
             receipt=c.execute('SELECT * FROM preauth_issue_receipts WHERE target_digest=%s AND purpose=%s AND idempotency_key=%s',(target,purpose,key)).fetchone()
             if receipt:
                 if not self.secrets.equal(receipt['request_hash'],request_hash):raise Rejected('IDEMPOTENCY_MISMATCH',409)
                 return self._projection(c,receipt['challenge_id'])
-            provider=c.execute("SELECT v.id FROM auth_providers p JOIN auth_provider_versions v ON v.provider_id=p.id AND v.version=p.active_version WHERE p.provider_key='email_otp' AND p.status='active' AND v.readiness='test_ready'").fetchone()
-            if not provider:raise Rejected('FEATURE_NOT_READY',503)
+            network = c.execute(
+                "SELECT count(*) AS n, min(occurred_at) AS first FROM auth_rate_attempts "
+                "WHERE target_digest=%s AND kind='network_issue' AND occurred_at>%s AND occurred_at<=%s",
+                (bucket, now - timedelta(seconds=60), now)
+            ).fetchone()
+            if network['n'] >= self.network_sends_per_minute:
+                from math import ceil
+                remaining = (network['first'] + timedelta(seconds=60) - now).total_seconds()
+                raise Rejected('RATE_LIMITED', 429, max(1, ceil(remaining)))
             attempts=c.execute("SELECT occurred_at FROM auth_rate_attempts WHERE target_digest=%s AND kind='issue' AND occurred_at>%s AND occurred_at<=%s ORDER BY occurred_at DESC",(target,now-timedelta(days=1),now)).fetchall()
             if attempts and now-attempts[0]['occurred_at']<timedelta(seconds=60):raise Rejected('RATE_LIMITED',429,60)
             if len(attempts)>=10 or sum(a['occurred_at']>now-timedelta(hours=1) for a in attempts)>=5:raise Rejected('RATE_LIMITED',429,3600)
@@ -45,6 +67,7 @@ class Challenges:
             c.execute("INSERT INTO verification_challenges(id,purpose,channel_key,target_digest,challenge_digest,status,attempts,policy_version,issued_at,expires_at,normalization_version) VALUES(%s,%s,'email',%s,%s,'issued',0,1,%s,%s,%s)",(challenge_id,purpose,target,digest,now,expires,NORMALIZATION_VERSION))
             c.execute("INSERT INTO verification_deliveries(challenge_id,provider_version_id,attempt_no,status,requested_at) VALUES(%s,%s,1,'delivery_pending',%s)",(challenge_id,provider['id'],now))
             c.execute("INSERT INTO auth_rate_attempts(target_digest,purpose,challenge_id,kind,occurred_at) VALUES(%s,%s,%s,'issue',%s)",(target,purpose,challenge_id,now))
+            c.execute("INSERT INTO auth_rate_attempts(target_digest,purpose,challenge_id,kind,occurred_at) VALUES(%s,%s,%s,'network_issue',%s)",(bucket,purpose,challenge_id,now))
             c.execute('UPDATE auth_target_guards SET active_challenge_id=%s WHERE target_digest=%s AND purpose=%s',(challenge_id,target,purpose))
             c.execute('INSERT INTO preauth_issue_receipts(target_digest,purpose,idempotency_key,request_hash,challenge_id,expires_at) VALUES(%s,%s,%s,%s,%s,%s)',(target,purpose,key,request_hash,challenge_id,expires))
         # The send intent and reservation are committed before the process-only callback.

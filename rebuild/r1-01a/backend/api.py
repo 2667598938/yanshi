@@ -52,7 +52,7 @@ def create_app(challenges,registration,origin,environment='synthetic'):
     @app.post('/api/v1/auth/challenges')
     async def issue(request:Request):
         data=await payload(request,'identity.challenge.issue')
-        return response('identity.challenge.issue',challenges.issue(data,request.headers.get('idempotency-key')))
+        return response('identity.challenge.issue',challenges.issue(data,request.headers.get('idempotency-key'),peer=request.client.host if request.client else None))
     @app.post('/api/v1/auth/challenges/{challenge_id}/verify')
     async def verify(challenge_id:UUID,request:Request):
         data=await payload(request,'identity.challenge.verify')
