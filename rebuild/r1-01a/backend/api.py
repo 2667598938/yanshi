@@ -4,6 +4,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 from fastapi import FastAPI,Request
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 from jsonschema import Draft202012Validator,FormatChecker
 from .challenges import Rejected
 from .database import transaction
@@ -30,13 +31,19 @@ def create_app(challenges,registration,origin,environment='synthetic'):
         headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}
         if retry_after:headers['Retry-After']=str(retry_after)
         return JSONResponse({'type':'urn:yanshi:problem:'+code.lower(),'title':code,'status':status,'code':code,'trace_id':str(uuid4()),'retryable':code in {'RATE_LIMITED','SERVICE_UNAVAILABLE'}},status_code=status,media_type='application/problem+json',headers=headers)
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, error):
+        return problem('VALIDATION_FAILED', 422)
     @app.exception_handler(Rejected)
     async def rejected(request,error):return problem(error.code,error.status,error.retry_after)
     async def payload(request,operation):
         try:
             if int(request.headers.get('content-length','0'))>16384:raise ValueError()
-            raw=await request.body()
-            if len(raw)>16384:raise ValueError()
+            raw = bytearray()
+            async for chunk in request.stream():
+                if len(raw) + len(chunk) > 16384:
+                    raise ValueError()
+                raw.extend(chunk)
             data=json.loads(raw)
             Draft202012Validator(contracts[operation]['request_json_schema'],format_checker=FormatChecker()).validate(data)
             return data
@@ -48,7 +55,7 @@ def create_app(challenges,registration,origin,environment='synthetic'):
     def providers():
         with transaction() as c:
             rows=c.execute('SELECT p.provider_key,p.status,v.readiness FROM auth_providers p LEFT JOIN auth_provider_versions v ON v.provider_id=p.id AND v.version=p.active_version ORDER BY p.provider_key').fetchall()
-            items = []
+        items = []
         for row in rows:
             ready = (row['status'] == 'active' and row['readiness'] == 'test_ready'
                      and row['provider_key'] in {'email_otp', 'email_password'})

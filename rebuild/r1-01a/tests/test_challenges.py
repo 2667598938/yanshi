@@ -58,29 +58,55 @@ def test_expiry_boundary(service):
     with pytest.raises(Rejected) as e:app.verify(r['challenge_id'],inbox[r['challenge_id']])
     assert e.value.status==410
 
-def test_concurrent_issue_single_reservation(service):
+def synchronize_database_connections(monkeypatch):
+    """Stop both workers inside distinct PostgreSQL transactions before the first lock."""
+    from contextlib import contextmanager
+    from threading import Barrier, Lock, local
+    from backend import challenges as module
+    original = module.transaction
+    barrier, guard, worker = Barrier(2), Lock(), local()
+    pids = set()
+
+    @contextmanager
+    def traced():
+        with original() as connection:
+            if not getattr(worker, 'seen', False):
+                worker.seen = True
+                pid = connection.execute('SELECT pg_backend_pid() AS pid').fetchone()['pid']
+                with guard:
+                    pids.add(pid)
+                barrier.wait(timeout=8)
+            yield connection
+
+    monkeypatch.setattr(module, 'transaction', traced)
+    return pids
+
+def test_concurrent_issue_single_reservation(service,monkeypatch,record_property):
     from concurrent.futures import ThreadPoolExecutor
-    from threading import Barrier
-    app,now,inbox=service;barrier=Barrier(2)
-    def run():barrier.wait(timeout=5);return issue(app)
+    pids = synchronize_database_connections(monkeypatch)
+    app,now,inbox=service
+    def run():return issue(app)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        futures=[pool.submit(run) for _ in range(2)];results=[f.result(timeout=10) for f in futures]
+        futures=[pool.submit(run) for _ in range(2)];results=[f.result(timeout=15) for f in futures]
+    assert len(pids) == 2
+    record_property('postgres_backend_pids', ','.join(map(str, sorted(pids))))
     assert results[0]['challenge_id']==results[1]['challenge_id']
     with transaction() as c:
         assert c.execute('SELECT count(*) n FROM verification_challenges').fetchone()['n']==1
         assert c.execute("SELECT count(*) n FROM auth_rate_attempts WHERE kind='issue'").fetchone()['n']==1
         assert c.execute('SELECT count(*) n FROM verification_deliveries').fetchone()['n']==1
 
-def test_concurrent_verify_single_secret(service):
+def test_concurrent_verify_single_secret(service,monkeypatch,record_property):
     from concurrent.futures import ThreadPoolExecutor
-    from threading import Barrier
-    app,now,inbox=service;r=issue(app);barrier=Barrier(2)
+    app,now,inbox=service;r=issue(app)
+    pids = synchronize_database_connections(monkeypatch)
     def run():
-        barrier.wait(timeout=5)
         try:return app.verify(r['challenge_id'],inbox[r['challenge_id']])
         except Rejected as error:return error.code
     with ThreadPoolExecutor(max_workers=2) as pool:
-        futures=[pool.submit(run) for _ in range(2)];results=[f.result(timeout=10) for f in futures]
+        futures=[pool.submit(run) for _ in range(2)];results=[f.result(timeout=15) for f in futures]
+    assert len(pids) == 2
+    record_property('postgres_backend_pids', ','.join(map(str, sorted(pids))))
     assert sum(isinstance(r,dict) for r in results)==1
     with transaction() as c:assert c.execute('SELECT count(*) n FROM purpose_tickets').fetchone()['n']==1
 
