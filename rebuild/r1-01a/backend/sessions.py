@@ -15,8 +15,9 @@ class Sessions:
     def _tokens(self,c,p,s,now,parent=None,family=None):
         access=secret();refresh=secret();csrf=secret();deadline=self._deadline(s);expires=min(now+timedelta(seconds=600),deadline)
         c.execute("INSERT INTO access_credentials(principal_id,session_id,token_digest,issued_at,expires_at,auth_epoch,permission_epoch,audience) VALUES(%s,%s,%s,%s,%s,%s,%s,'user')",(p['id'],s['id'],self.secrets.digest('access',access),now,expires,p['auth_epoch'],p['permission_epoch']))
-        c.execute('INSERT INTO refresh_credentials(principal_id,session_id,family_id,token_digest,parent_id,issued_at,expires_at) VALUES(%s,%s,%s,%s,%s,%s,%s)',(p['id'],s['id'],family or uuid4(),self.secrets.digest('refresh',refresh),parent,now,deadline))
-        c.execute('UPDATE auth_sessions SET csrf_digest=%s WHERE id=%s',(self.secrets.digest('csrf',[str(s['id']),refresh,csrf]),s['id']))
+        csrf_digest = self.secrets.digest('csrf', [str(s['id']), refresh, csrf])
+        c.execute('INSERT INTO refresh_credentials(principal_id,session_id,family_id,token_digest,parent_id,issued_at,expires_at) VALUES(%s,%s,%s,%s,%s,%s,%s)',(p['id'],s['id'],family or uuid4(),self.secrets.digest('refresh',refresh),parent,now,deadline,csrf_digest))
+        c.execute('UPDATE auth_sessions SET csrf_digest=%s WHERE id=%s',(csrf_digest,s['id']))
         return {'session_id':str(s['id']),'access_token':access,'expires_at':expires.isoformat()},refresh,csrf
     def login(self,identifier,password):
         try:normalized=normalize_email(identifier)
@@ -60,11 +61,14 @@ class Sessions:
             p=c.execute('SELECT * FROM principals WHERE id=%s FOR UPDATE',(locator['principal_id'],)).fetchone()
             s=c.execute('SELECT * FROM auth_sessions WHERE id=%s FOR UPDATE',(locator['session_id'],)).fetchone()
             r=c.execute('SELECT * FROM refresh_credentials WHERE token_digest=%s FOR UPDATE',(digest,)).fetchone();now=self.clock();self._check(p,s,now)
+            binding = self.secrets.digest('csrf', [str(s['id']), refresh, csrf])
+            if r['revoked_at'] or not self.secrets.equal(r['csrf_digest'], binding):
+                raise Rejected('AUTH_REQUIRED', 401)
             if r['consumed_at']:
-                # BLOCKED: per-generation CSRF binding needs a contract decision.
-                # Fail closed without publishing this candidate service over HTTP.
-                raise Rejected('FEATURE_NOT_READY',503)
-            elif r['revoked_at'] or r['expires_at']<=now or not s['csrf_digest'] or not self.secrets.equal(s['csrf_digest'],self.secrets.digest('csrf',[str(s['id']),refresh,csrf])):raise Rejected('AUTH_REQUIRED',401)
+                self._revoke(c, p, s, now, str(uuid4()))
+                error = Rejected('AUTH_REQUIRED', 401)
+            elif r['expires_at'] <= now or not s['csrf_digest'] or not self.secrets.equal(s['csrf_digest'], binding):
+                raise Rejected('AUTH_REQUIRED', 401)
             else:
                 c.execute('UPDATE refresh_credentials SET consumed_at=%s WHERE id=%s',(now,r['id']))
                 c.execute('UPDATE auth_sessions SET last_activity_at=GREATEST(last_activity_at,%s) WHERE id=%s',(now,s['id']))
@@ -78,7 +82,7 @@ class Sessions:
         c.execute('UPDATE access_credentials SET revoked_at=%s WHERE session_id=%s AND revoked_at IS NULL',(now,s['id']))
         receipt=c.execute("INSERT INTO command_receipts(actor_id,command_key,idempotency_key,request_hash,result_state,aggregate_ref,new_revision,completed_at) VALUES(%s,'identity.session.revoke',%s,%s,'completed',%s,%s,%s) RETURNING id",(p['id'],key,self.secrets.digest('command',[str(s['id']),s['revision']]),s['id'],s['revision']+1,now)).fetchone()['id']
         event=uuid4()
-        c.execute("INSERT INTO domain_outbox(event_id,producer_domain,event_type,schema_version,aggregate_kind,aggregate_id,aggregate_revision,owner_scope_ref,receipt_id,payload,occurred_at,publish_state) VALUES(%s,'identity','SessionRevoked',1,'session',%s,%s,%s,%s,%s,%s,'pending')",(event,s['id'],s['revision']+1,p['id'],receipt,Jsonb({'session_id':str(s['id']),'auth_epoch':p['auth_epoch']}),now))
+        c.execute("INSERT INTO domain_outbox(event_id,producer_domain,event_type,schema_version,aggregate_kind,aggregate_id,aggregate_revision,owner_scope_ref,receipt_id,payload,occurred_at,publish_state) VALUES(%s,'identity','SessionRevoked',1,'session',%s,%s,%s,%s,%s,%s,'pending')",(event,s['id'],s['revision']+1,p['id'],receipt,Jsonb({'session_id':str(s['id']),'auth_epoch':str(p['auth_epoch'])}),now))
         return {'receipt':{'receipt_id':str(receipt),'result_state':'completed','new_revision':str(s['revision']+1),'event_ids':[str(event)]},'data':{'revoked':True}}
     def revoke(self,token,target,revision,key):
         with transaction() as c:
