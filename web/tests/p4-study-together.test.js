@@ -112,19 +112,21 @@ it('路由：/group 重定向到 /rooms，/room 与 /rooms 标题都是“一起
   expect(routes.find((r) => r.path === '/group/admission').redirect).toBe('/rooms')
 })
 
-it('移动底栏保留五个入口，将专注放在中央并由伴学进入自习室', async () => {
+it('移动底栏保留伴学入口和专注按钮，AI 作为独立一级入口', async () => {
   ;({ wrapper, router } = await mountWithRouter(TabBar))
   const links = wrapper.findAll('a')
-  expect(links.map(link => link.text())).toEqual(['今日', '复盘', '专注', '伴学', '我的'])
+  expect(links.map(link => link.text())).toEqual(['今日', '复盘', '专注', '伴学', 'AI', '我的'])
   expect(links[2].attributes('href')).toBe('/focus')
   expect(links[2].find('.tab-fab').exists()).toBe(true)
   expect(links[3].attributes('href')).toBe('/companion')
+  expect(links[4].attributes('href')).toBe('/ai')
 })
 
-it('桌面导航将房间、动态和资料归到统一的伴学入口', async () => {
+it('桌面导航保留统一的伴学入口，AI 助教拥有独立入口', async () => {
   ;({ wrapper, router } = await mountWithRouter(DesktopNav))
-  expect(wrapper.findAll('nav a').map(link => link.text())).toEqual(['今日首页', '专注与模考', '复盘与真题', '伴学与资料', '我的与复试调剂工作台'])
+  expect(wrapper.findAll('nav a').map(link => link.text())).toEqual(['今日首页', '专注与模考', '复盘与真题', '伴学与资料', 'AI 助教', '我的与复试调剂工作台'])
   expect(wrapper.get('a[href="/companion"]').text()).toBe('伴学与资料')
+  expect(wrapper.get('a[href="/ai"]').text()).toBe('AI 助教')
 })
 
 it('我的页：设置分类叫“一起学”，不再叫“小组与自习室”', async () => {
