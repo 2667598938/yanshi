@@ -3318,8 +3318,8 @@
       "depends_on": [
         "4C-ID-024"
       ],
-      "status": "review",
-      "dev_status": "submitted",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "runtime_status": "passed",
       "candidate_sha": "827b6feb7207ee732e83db5e828612271485b0a1",
@@ -3338,11 +3338,18 @@
         "逐项记录合同、现有证据、适用对象和仍缺的验收；正式入口与旧系统分开核对。",
         "保留各项依赖和解除条件，提出下一张可执行切片。"
       ],
-      "next_action": "证据归档链接与摘要已按新 SHA 独立复审，等待专项 CI。",
+      "next_action": "接续 4C-ID-026。",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "review": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468328467",
         "previous_review": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468301559"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/122",
+        "merge_sha": "613c1fc20cba586e6ca91aca8a265ffe5070bf61",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47725130994",
+        "readback": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468351104"
       }
     },
     {
@@ -3354,8 +3361,8 @@
       "depends_on": [
         "4C-LEARN-032"
       ],
-      "status": "review",
-      "dev_status": "submitted",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "runtime_status": "passed",
       "candidate_sha": "89fa1556629d788efb9dc86b3144727c734fefcc",
@@ -3375,10 +3382,17 @@
         "已有操作名称包含目标任务标题；逾期行原生按钮可聚焦并打开同一编辑表单。",
         "专注保留任务上下文，定向回归、全量与生产构建通过。"
       ],
-      "next_action": "独立复验 9 项及真实 Chromium 键盘验收通过，等同 SHA CI。",
+      "next_action": "接续 4C-LEARN-038。",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "review": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468283606"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/121",
+        "merge_sha": "1832f285f5f98aac5ab7d4893ba8a3da32f724b8",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47724555255",
+        "readback": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468350544"
       }
     },
     {
@@ -3390,12 +3404,12 @@
       "depends_on": [
         "4C-ID-024"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424",
+      "reviewed_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424",
       "spec_ref": "264e0d7f72963797fc738365f15cb63325646ad1",
       "code_base_ref": "264e0d7f72963797fc738365f15cb63325646ad1",
       "target_branch": "test/four-codex-identity-http-input-negative-026",
@@ -3405,13 +3419,24 @@
         "rebuild/r1-01a/tests/test_confirm_http.py",
         "rebuild/r1-01a/tests/test_session_acceptance.py"
       ],
-      "pr": null,
+      "pr": 125,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468328467",
       "acceptance": [
         "按批准合同校验 HTTP 拒绝及原意图、账号、凭据、设备与会话无额外写入。",
         "使用真实隔离 PostgreSQL 和同源 HTTP，定向、身份回归与候选专项通过。"
       ],
-      "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+      "next_action": "接续 4C-ID-027。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/125#issuecomment-7468384862"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/125",
+        "merge_sha": "ad8774e968dcdcb721bb1689906a5eaea4a67c78",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47725401656",
+        "readback": "https://github.com/2667598938/yanshi/pull/125#issuecomment-7468395388"
+      }
     },
     {
       "id": "4C-LEARN-038",
@@ -3420,12 +3445,12 @@
       "title": "切换任务入口后确认实际专注原任务",
       "scope": "按 FOCUS-D07 / PLAN-D09 在成功结果中提供原专注任务的显式确认。",
       "depends_on": [],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad",
+      "reviewed_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad",
       "spec_ref": "1f9af28ee9cb0cd629e47ac70bfc955a321f8190",
       "code_base_ref": "1f9af28ee9cb0cd629e47ac70bfc955a321f8190",
       "target_branch": "fix/four-codex-focus-original-task-confirm-038",
@@ -3435,13 +3460,130 @@
         "web/src/views/FocusView.vue",
         "web/tests/task-focus-local-roundtrip.test.js"
       ],
-      "pr": null,
+      "pr": 124,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468318015",
       "acceptance": [
         "由 A 开始专注后切 B，保存会话仍归 A，只有显式点击才完成 A，B 与已保存时长保持。",
         "缺失或已完成任务无确认操作，下一次开始仍使用 B，同任务路径与定向回归保持。"
       ],
-      "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+      "next_action": "已接续 4C-LEARN-039。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468372502"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/124",
+        "merge_sha": "c92a88b8885a241c8ea1981ee695f40368617f68",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47725362693",
+        "readback": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468461220"
+      }
+    },
+    {
+      "id": "4C-ID-027",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "正式身份入口接线验收设计",
+      "scope": "核对主应用实际身份入口、消费者及隔离场景兼容条件，固定可独立验收候选。",
+      "depends_on": [
+        "4C-ID-026"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "ce80bfcf5dcc55989ed6ca08977fffa580eb58fd",
+      "reviewed_sha": "ce80bfcf5dcc55989ed6ca08977fffa580eb58fd",
+      "spec_ref": "ad8774e968dcdcb721bb1689906a5eaea4a67c78",
+      "code_base_ref": "ad8774e968dcdcb721bb1689906a5eaea4a67c78",
+      "target_branch": "docs/four-codex-identity-formal-entry-admission-027",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-formal-entry-admission-027",
+      "write_paths": [
+        "docs/specification-baseline/review-archives/R1-01A-admission/evidence/a5-formal-entry-admission.md"
+      ],
+      "pr": 126,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/125#issuecomment-7468400820",
+      "acceptance": [
+        "对照固定身份入口、消费者、路由与部署代理，列现有接口和账号兼容条件。",
+        "按批准范围提出最小接线候选，记录可写路径、配置隔离、实测和回滚标准及外部依赖。"
+      ],
+      "next_action": "已接续 4C-ID-028 环回预演。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/126#issuecomment-7468485002"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/126",
+        "merge_sha": "9b1a22c44ae7945ffda0fea3cc929d50e3125e22",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47726239666",
+        "readback": "https://github.com/2667598938/yanshi/pull/126#issuecomment-7468511171"
+      }
+    },
+    {
+      "id": "4C-ID-028",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "A5 入口环回代理预演",
+      "scope": "在隔离合成环境验证真实代理接线及回滚边界。",
+      "depends_on": [
+        "4C-ID-026"
+      ],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "ad8774e968dcdcb721bb1689906a5eaea4a67c78",
+      "code_base_ref": "ad8774e968dcdcb721bb1689906a5eaea4a67c78",
+      "target_branch": "test/four-codex-identity-entry-proxy-preview-028",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-entry-proxy-preview-028",
+      "write_paths": [
+        "rebuild/r1-01a/tests/browser_session_check.py",
+        "rebuild/r1-01a/tests/fixtures/a5-entry-proxy.nginx.conf"
+      ],
+      "pr": null,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/126#issuecomment-7468485002",
+      "acceptance": [
+        "环回 HTTPS 测试真实代理、注册回执、登录恢复、静态资产、CSRF 和错误路径；保留运行摘要。",
+        "旧栈对照单列有效环境条件，与默认部署、正式入口和数据切换隔离。"
+      ],
+      "next_action": "按固定基线接续并提交完整 SHA 和实测证据。"
+    },
+    {
+      "id": "4C-LEARN-039",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "热力图当日下钻保留未分类科目",
+      "scope": "按 STAT-D01 / STAT-D03 将有效失配或缺失科目的时长并入未分类。",
+      "depends_on": [
+        "4C-LEARN-036"
+      ],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "target_branch": "fix/four-codex-stats-day-uncategorized-039",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-day-uncategorized-039",
+      "write_paths": [
+        "web/src/views/StatsView.vue",
+        "web/tests/stats-subject-share.test.js"
+      ],
+      "pr": null,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468503874",
+      "acceptance": [
+        "同日缺失及失配只出现一条未分类，已知和归档保留既有名称及颜色；仅有未分类时不显示空态。",
+        "切换空日继续显示空态；排除无效或冲突，保持日期、总时长、次数、源记录和 CSV。"
+      ],
+      "next_action": "按固定基线接续并提交完整 SHA 和实测证据。"
     }
   ],
   "required_workflows_by_pr": {
@@ -3466,10 +3608,10 @@
       },
       {
         "source_pr": 32,
-        "head_sha": "264e0d7f72963797fc738365f15cb63325646ad1",
+        "head_sha": "9b1a22c44ae7945ffda0fea3cc929d50e3125e22",
         "affected": "V-A1–V-A5 及身份正式集成",
         "owner": "codex-2",
-        "next_action": "A5 映射 44 项隔离覆盖、4 项部分。接续适用历史回归，正式入口及各项独立环境条件仍待验。"
+        "next_action": "正式入口验收设计已集成，接续隔离代理预演。旧账号过渡、正式入口、Owner、钱包与生产按各门槛验收。"
       },
       {
         "source": "HIST",
@@ -3486,19 +3628,19 @@
       "source": "main"
     },
     "latest_integration": {
-      "main_sha": "1f9af28ee9cb0cd629e47ac70bfc955a321f8190",
-      "identity_sha": "264e0d7f72963797fc738365f15cb63325646ad1",
-      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468223232",
-      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/120#issuecomment-7468190915",
-      "identity_artifact_sha": "264e0d7f72963797fc738365f15cb63325646ad1",
+      "main_sha": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "identity_sha": "9b1a22c44ae7945ffda0fea3cc929d50e3125e22",
+      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468545053",
+      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/126#issuecomment-7468511171",
+      "identity_artifact_sha": "9b1a22c44ae7945ffda0fea3cc929d50e3125e22",
       "a5_crosswalk_readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130"
     },
     "queue_review": {
-      "pr": 119,
+      "pr": 123,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "5a217b65586eb9663401483f328c6bf08fe991e5",
-      "readback": "https://github.com/2667598938/yanshi/pull/119#issuecomment-7468239476"
+      "reviewed_sha": "eb2a56ff1148d6f269656bae9cf1478e12554e5d",
+      "readback": "https://github.com/2667598938/yanshi/pull/123#issuecomment-7468486173"
     }
   }
 }

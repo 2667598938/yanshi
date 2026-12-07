@@ -2,10 +2,10 @@
 
 ## 当前交付状态 · 2026-12-07
 
-取样 main 为 `1f9af28ee9cb0cd629e47ac70bfc955a321f8190`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** #32 草稿 `264e0d7f72963797fc738365f15cb63325646ad1` 已集成 A5 映射，48 项合同中 44 项有隔离证据，4 项部分覆盖；集成头专项 71 项通过并回读。Codex 2 继续核对适用历史回归。正式入口、浏览器矩阵、Owner、钱包与部署分项验收。 [集成与派工](https://github.com/2667598938/yanshi/pull/120#issuecomment-7468190915) · [专项归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7468223232)
-- **学习。** 专注复盘防重及学习类型短时占比已合入。任务行操作已通过真实 Chromium 键盘验证和 9 项定向复验，待同 SHA CI。 [占比集成](https://github.com/2667598938/yanshi/pull/118#issuecomment-7468246777) · [任务行复验](https://github.com/2667598938/yanshi/pull/121#issuecomment-7468283606)
+- **身份。** #32 草稿 `9b1a22c44ae7945ffda0fea3cc929d50e3125e22` 已集成正式入口验收设计，当前头专项 73 项已独立回读。Codex 2 接续环回代理预演。旧账号过渡、正式入口、Owner、钱包和部署仍按各自门槛。 [设计集成](https://github.com/2667598938/yanshi/pull/126#issuecomment-7468511171) · [专项归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7468545053) · [代理派工](https://github.com/2667598938/yanshi/pull/126#issuecomment-7468485002)
+- **学习。** 任务行键盘编辑和专注结果确认原任务已合入。Codex 3 接续热力图当日下钻未分类。 [任务行](https://github.com/2667598938/yanshi/pull/121#issuecomment-7468350544) · [专注集成](https://github.com/2667598938/yanshi/pull/124#issuecomment-7468461220) · [热力图派工](https://github.com/2667598938/yanshi/pull/124#issuecomment-7468503874)
 - **协作与 AI。** 房间失联状态修正已通过同 SHA 独立复审和 CI 并合入。房间留言成功回执及旧轮询竞态修复已合入。Codex 4、5 按可用时间支援。#29 发布仍待原 Business 的固定整改候选。 [房间集成](https://github.com/2667598938/yanshi/pull/86#issuecomment-7461749731) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940) · [留言集成](https://github.com/2667598938/yanshi/pull/111#issuecomment-7467981704)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 
