@@ -9,6 +9,8 @@ const links = [
   ['/admin', '管理概览'], ['/admin/resources', '资料审核'],
   ['/admin/schools', '院校管理'], ['/admin/email-jobs', '邮件任务'], ['/admin/operations', '设置与日志'],
 ]
+const aiRoute = '/admin/ai'
+const hasAiRoute = () => router.getRoutes().some(({ path, meta }) => path === aiRoute && meta.requiresAdmin)
 async function logout() { await auth.logout(); await router.replace('/login') }
 async function changePassword(){
  if(busy.value)return
@@ -23,6 +25,7 @@ async function changePassword(){
     <router-link to="/admin" class="admin-brand">研时 · 管理后台</router-link>
     <nav aria-label="主管理员后台导航">
       <router-link v-for="[to,label] in links" :key="to" :to="to">{{ label }}</router-link>
+      <router-link v-if="hasAiRoute()" :to="aiRoute">AI 管理</router-link>
     </nav>
     <button class="btn btn-outline btn-sm" @click="changing=true">修改密码</button>
     <button class="btn btn-danger btn-sm" @click="logout">退出登录</button>

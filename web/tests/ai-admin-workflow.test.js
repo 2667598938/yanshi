@@ -1,0 +1,630 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import AdminAIView from '../src/views/AdminAIView.vue'
+import { confirmOk } from '../src/composables/useConfirm'
+
+const base = '/api/v1/admin/ai'
+const envelope = (data) => ({ ok: true, status: 200, json: async () => ({ code: 0, data }) })
+const denied = (message, status) => ({ ok: false, status, json: async () => ({ code: status, message }) })
+const item = { id: 'conn', name: '服务商 A', protocol: 'openai_compatible', base_url: 'https://api.example.com/v1', enabled: true, key_configured: true }
+const draft = { id: 'model-uuid', connection_id: item.id, provider_model_id: 'example-model', name: '问答模型', status: 'draft', access: 'restricted', capabilities: ['text', 'vision'], verified_capabilities: [] }
+const observation = {
+  id: 41, model_id: draft.id, capability: 'text', status: 'succeeded', usage_quality: 'reported', input_tokens: 12,
+  output_tokens: 7, provider_request_id: 'trace-safe', latency_ms: 150, cost_minor: null, currency: 'CNY',
+  estimated_cost_minor: 1, reserved_cost_minor: 3, reserved_currency: 'CNY',
+  usage_details: { cached_input_tokens: 0, reasoning_tokens: 2 },
+  created_at: '2026-12-07T06:00:00Z',
+}
+const supplierRates = { currency: 'CNY', input_minor_per_million: 0, output_minor_per_million: 2 }
+const probeBudget = { enabled: true, attempts: 0, daily_limit: 5, daily_budget_minor: 20, reserved_minor: 0, currency: 'CNY', estimate_exceeded: false, max_concurrency: 2 }
+const overview = {
+  connections: 1, models: 1, billing_ready: false,
+  routing: { default_model_id: null, fallback_model_id: null }, probe_budget: probeBudget,
+}
+let wrapper
+
+function button(label) {
+  const match = wrapper.findAll('button').find((node) => node.text() === label)
+  expect(match, label).toBeDefined()
+  return match
+}
+async function click(label) {
+  await button(label).trigger('click')
+  await flushPromises()
+}
+async function submit() {
+  await wrapper.get('dialog form').trigger('submit')
+  await flushPromises()
+}
+async function render(handler) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const fetch = vi.fn(async (url, options) => handler(url, options.method, options.body && JSON.parse(options.body)))
+  vi.stubGlobal('fetch', fetch)
+  wrapper = mount(AdminAIView, { global: { plugins: [pinia] }, attachTo: document.body })
+  await flushPromises()
+  return fetch
+}
+
+beforeEach(() => {
+  vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function () { this.open = true })
+})
+afterEach(() => {
+  wrapper?.unmount()
+  vi.unstubAllGlobals()
+})
+
+describe('AI 管理合同', () => {
+  it('按 API 合同保存密钥、发现模型、探测后发布并显示用量', async () => {
+    let connectionSaved = false
+    let model = null
+    let probed = false
+    const fetch = await render((url, method, body) => {
+      const [path] = url.split('?')
+      switch (method + ' ' + path) {
+        case 'GET ' + base + '/overview': return envelope(overview)
+        case 'GET ' + base + '/connections': return envelope({ items: connectionSaved ? [item] : [] })
+        case 'POST ' + base + '/connections':
+          expect(body).toEqual({ name: item.name, protocol: item.protocol, base_url: item.base_url, enabled: true, api_key: 'example-secret' })
+          connectionSaved = true
+          return envelope({ ...item, api_key: 'example-secret' })
+        case 'POST ' + base + '/connections/conn/discover':
+          expect(body).toBeUndefined()
+          model = { ...draft, capabilities: [] }
+          return envelope({ items: [model] })
+        case 'GET ' + base + '/models': return envelope({ items: model ? [model] : [] })
+        case 'POST ' + base + '/models/model-uuid/probe':
+          expect(body).toEqual({ capability: 'text' })
+          probed = true
+          model = { ...model, verified_capabilities: ['text'] }
+          return envelope(observation)
+        case 'PATCH ' + base + '/models/model-uuid':
+          if (body.status) {
+            expect(body).toEqual({ status: 'published' })
+            expect(probed).toBe(true)
+          } else {
+            expect(body).toEqual({
+              name: draft.name, capabilities: draft.capabilities, access: 'restricted',
+              supplier_rates: supplierRates, probe_max_cost_minor: 3,
+            })
+          }
+          model = { ...model, ...body }
+          return envelope(model)
+        case 'GET ' + base + '/usage':
+        case 'GET ' + base + '/logs': return envelope({ items: probed ? [observation] : [], next_before_id: null })
+        default: throw new Error('Unexpected API request ' + method + ' ' + url)
+      }
+    })
+
+    await click('渠道与密钥')
+    await click('添加服务商')
+    const dialog = wrapper.get('dialog')
+    await dialog.get('input:not([type])').setValue(item.name)
+    await dialog.get('input[type=url]').setValue(item.base_url)
+    await dialog.get('input[type=password]').setValue('example-secret')
+    await submit()
+    expect(wrapper.text()).toContain('已配置 · ••••••••')
+    expect(wrapper.html()).not.toContain('example-secret')
+    await click('编辑')
+    expect(wrapper.get('input[type=password]').element.value).toBe('')
+    await click('取消')
+    await click('发现模型')
+    await click('前往模型与发布')
+    expect(button('发布').element.disabled).toBe(true)
+    await click('探测')
+    expect(button('开始探测').element.disabled).toBe(true)
+    expect(wrapper.get('dialog').text()).toContain('先声明要探测的模型能力')
+    await click('编辑能力、费率和探测上限')
+    for (const field of wrapper.findAll('dialog fieldset input').slice(0, 2)) await field.setValue(true)
+    for (const [name, value] of Object.entries({ currency: 'cny', inputRate: '0', outputRate: '2', probeMax: '3' })) {
+      await wrapper.get(`dialog input[name="${name}"]`).setValue(value)
+    }
+    await submit()
+    await click('探测')
+    expect(wrapper.get('dialog').text()).toContain('单次预算预留 CNY 3')
+    await click('开始探测')
+    expect(wrapper.get('dialog').text()).toContain('探测结果 成功')
+    await wrapper.get('dialog .ai-dialog-actions button').trigger('click')
+    await click('发布')
+    expect(model.status).toBe('draft')
+    confirmOk()
+    await flushPromises()
+    expect(wrapper.text()).toContain('已发布')
+    await click('用量与日志')
+    expect(wrapper.get('tbody').text()).toContain('待核')
+    expect(wrapper.get('tbody').text()).toContain('12 / 7')
+    await click('请求日志')
+    await click('详情')
+    expect(wrapper.get('dialog').text()).toContain('trace-safe')
+    expect(wrapper.get('dialog').text()).toContain('供应商成本待核')
+    expect(wrapper.get('dialog').text()).toContain('估算成本CNY 1')
+    expect(wrapper.get('dialog').text()).toContain('预算预留CNY 3')
+    expect(wrapper.get('dialog').text()).toContain('缓存输入 Token0')
+    expect(wrapper.get('dialog').text()).toContain('推理 Token2')
+    expect(wrapper.get('dialog').text()).not.toContain('创建缓存 Token')
+    expect(fetch).toHaveBeenCalledWith(base + '/logs?limit=25', expect.objectContaining({ method: 'GET' }))
+  })
+
+  it('保留真实游标并按模型从第一页查询', async () => {
+    const fetch = await render((url) => {
+      const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname === base + '/connections') return envelope({ items: [item] })
+      if (pathname === base + '/models') return envelope({ items: [draft] })
+      if (pathname === base + '/usage') {
+        return envelope(searchParams.has('before_id')
+          ? { items: [{ ...observation, id: 39, status: 'truncated' }], next_before_id: null }
+          : { items: [observation], next_before_id: observation.id })
+      }
+      throw new Error('Unexpected API request ' + url)
+    })
+    await click('用量与日志')
+    await click('下一页')
+    expect(wrapper.text()).toContain('已截断')
+    expect(fetch).toHaveBeenCalledWith(base + '/usage?limit=25&before_id=41', expect.objectContaining({ method: 'GET' }))
+    await click('上一页')
+    await wrapper.get('.ai-filters select').setValue(draft.id)
+    await flushPromises()
+    expect(fetch).toHaveBeenCalledWith(base + '/usage?model_id=model-uuid&limit=25', expect.objectContaining({ method: 'GET' }))
+  })
+
+  it('使用预算快照拦截探测，并允许清除费率和上限', async () => {
+    let model = { ...draft, supplier_rates: supplierRates, probe_max_cost_minor: 3 }
+    let budget = { ...probeBudget, reserved_minor: 18, estimate_exceeded: true }
+    const fetch = await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope({ ...overview, probe_budget: budget })
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [model] })
+      if (method === 'PATCH' && path === base + '/models/model-uuid') {
+        expect(body).toMatchObject({ supplier_rates: null, probe_max_cost_minor: null })
+        model = { ...model, ...body }
+        return envelope(model)
+      }
+      if (path === base + '/usage') return envelope({ items: [observation, { ...observation, id: 42, status: 'dispatching' }] })
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    expect(wrapper.text()).toContain('已暂停')
+    expect(wrapper.text()).toContain('100%')
+    await click('模型与发布')
+    await click('探测')
+    expect(button('开始探测').element.disabled).toBe(true)
+    expect(wrapper.get('dialog').text()).toContain('探测已暂停')
+    budget = { ...budget, estimate_exceeded: false }
+    await click('刷新预算')
+    expect(wrapper.get('dialog').text()).toContain('剩余额度低于')
+    expect(button('开始探测').element.disabled).toBe(true)
+    budget = { ...budget, currency: 'USD', reserved_minor: null }
+    await click('刷新预算')
+    expect(wrapper.get('dialog').text()).toContain('币种须与运维预算一致')
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/probe'), expect.objectContaining({ method: 'POST' }))
+    await click('编辑能力、费率和探测上限')
+    for (const name of ['currency', 'inputRate', 'outputRate', 'probeMax']) {
+      await wrapper.get(`dialog input[name="${name}"]`).setValue('')
+    }
+    await submit()
+    expect(model).toMatchObject({ supplier_rates: null, probe_max_cost_minor: null })
+  })
+
+  it('显示脱敏故障归因并忽略未识别的上游错误正文', async () => {
+    const rejected = { ...observation, id: 42, status: 'failed', error: 'upstream_http_error' }
+    const rawError = { ...observation, id: 43, status: 'failed', error: 'sensitive-upstream-text' }
+    await render((url) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [draft] })
+      if (path === base + '/usage') return envelope({ items: [rejected, rawError], next_before_id: null })
+      throw new Error('Unexpected API request ' + url)
+    })
+    await click('用量与日志')
+    const details = wrapper.findAll('tbody button')
+    await details[0].trigger('click')
+    expect(wrapper.get('dialog').text()).toContain('供应商拒绝请求')
+    await wrapper.get('dialog button[aria-label="关闭"]').trigger('click')
+    await details[1].trigger('click')
+    expect(wrapper.get('dialog').text()).toContain('未识别的错误类型')
+    expect(wrapper.get('dialog').text()).not.toContain('sensitive-upstream-text')
+  })
+
+  it('按真实游标读取配置审计，并仅展示经过选择的变更字段', async () => {
+    const rotation = {
+      id: 79, actor_id: 123, action: 'connection.rotate', resource_id: 'channel-uuid', created_at: observation.created_at,
+      changes: {
+        before: { name: '测试渠道', enabled: true, key_configured: true, key_cipher: 'synthetic-ciphertext' },
+        after: { name: '测试渠道', enabled: false, key_configured: true, api_key: 'synthetic-plaintext' },
+        key_replaced: true, invalidated_model_ids: ['model-id'],
+      },
+    }
+    const grant = {
+      ...rotation, id: 44, action: 'model.grant',
+      changes: { user_id: 456, before: false, after: true },
+    }
+    const fetch = await render((url) => {
+      const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname === base + '/connections') return envelope({ items: [item] })
+      if (pathname === base + '/models') return envelope({ items: [draft] })
+      if (pathname === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (pathname === base + '/audit') {
+        expect(searchParams.has('model_id')).toBe(false)
+        return envelope(searchParams.has('before_id')
+          ? { items: [grant], next_before_id: null }
+          : { items: [rotation], next_before_id: 79 })
+      }
+      throw new Error('Unexpected API request ' + url)
+    })
+    await click('用量与日志')
+    expect(fetch.mock.calls.every(([url]) => !url.includes('/audit'))).toBe(true)
+    await click('配置审计')
+    expect(wrapper.get('tbody').text()).toContain('轮换密钥')
+    await wrapper.get('input[type="search"]').setValue('不存在')
+    expect(wrapper.text()).toContain('当前页没有符合条件的记录')
+    await wrapper.get('input[type="search"]').setValue('123')
+    await click('查看变更')
+    const dialog = wrapper.get('dialog')
+    expect(dialog.text()).toContain('变更前')
+    expect(dialog.text()).toContain('变更后')
+    expect(dialog.text()).toContain('渠道状态已停用')
+    expect(dialog.text()).toContain('需重新验证的模型1')
+    expect(dialog.text()).not.toMatch(/synthetic-ciphertext|synthetic-plaintext/)
+    await dialog.get('button[aria-label="关闭"]').trigger('click')
+    await wrapper.get('input[type="search"]').setValue('')
+    await click('下一页')
+    expect(fetch).toHaveBeenCalledWith(base + '/audit?limit=25&before_id=79', expect.objectContaining({ method: 'GET' }))
+    await click('查看变更')
+    expect(wrapper.get('dialog').text()).toContain('目标用户 ID456')
+    expect(wrapper.get('dialog').text()).toContain('用户权限已授权')
+    await wrapper.get('dialog button[aria-label="关闭"]').trigger('click')
+    await click('上一页')
+    expect(wrapper.get('tbody').text()).toContain('轮换密钥')
+  })
+
+  it('校验路由并在下架后读取后端清理的默认模型', async () => {
+    let model = { ...draft, status: 'published', verified_capabilities: ['text'] }
+    let routes = { default_model_id: null, fallback_model_id: null }
+    const fetch = await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope({ ...overview, routing: routes })
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [model] })
+      if (method === 'PUT' && path === base + '/routing') {
+        expect(body).toEqual({ default_model_id: draft.id, fallback_model_id: null })
+        routes = body
+        return envelope(routes)
+      }
+      if (method === 'PATCH' && path === base + '/models/model-uuid') {
+        expect(body).toEqual({ status: 'unlisted' })
+        model = { ...model, status: body.status }
+        routes = { ...routes, default_model_id: null }
+        return envelope(model)
+      }
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    await click('模型与发布')
+    await click('默认与备用')
+    await wrapper.get('select[name=default_model_id]').setValue(draft.id)
+    await wrapper.get('select[name=fallback_model_id]').setValue(draft.id)
+    expect(wrapper.get('dialog').text()).toContain('默认模型和备用模型必须不同')
+    expect(button('保存').element.disabled).toBe(true)
+    await submit()
+    expect(fetch.mock.calls.some(([path, options]) => path === base + '/routing' && options.method === 'PUT')).toBe(false)
+    await wrapper.get('select[name=fallback_model_id]').setValue('')
+    await submit()
+    expect(wrapper.get('.ai-notice').text()).toContain('默认模型 问答模型')
+    await click('下架')
+    expect(model.status).toBe('published')
+    confirmOk()
+    await flushPromises()
+    expect(wrapper.text()).toContain('模型已下架')
+    expect(wrapper.get('.ai-notice').text()).toContain('默认模型 未设置')
+    expect(fetch.mock.calls.filter(([path]) => path === base + '/overview')).toHaveLength(3)
+  })
+
+  it('校验用户 ID 并让撤销授权经过确认', async () => {
+    const fetch = await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [draft] })
+      if (method === 'PUT' && path === base + '/models/model-uuid/grants/42') return envelope({ allowed: body.allowed })
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    const grantRequests = () => fetch.mock.calls.filter(([path]) => path.includes('/grants/'))
+    await click('模型与发布')
+    await click('用户授权')
+    await wrapper.get('dialog input[inputmode=numeric]').setValue('7e2')
+    await submit()
+    expect(wrapper.get('dialog').text()).toContain('请输入有效的数字用户 ID')
+    expect(grantRequests()).toHaveLength(0)
+    await wrapper.get('dialog input[inputmode=numeric]').setValue('42')
+    await submit()
+    expect(wrapper.text()).toContain('用户授权已保存')
+    await click('用户授权')
+    await wrapper.get('dialog input[inputmode=numeric]').setValue('42')
+    await wrapper.get('dialog select').setValue('false')
+    await submit()
+    expect(grantRequests()).toHaveLength(1)
+    await wrapper.get('dialog input[type=checkbox]').setValue(true)
+    await submit()
+    expect(grantRequests().map(([, options]) => JSON.parse(options.body))).toEqual([{ allowed: true }, { allowed: false }])
+    expect(wrapper.text()).toContain('用户授权已撤销')
+  })
+
+  it('在概览展示各模型能力的最近异常并打开对应观测', async () => {
+    const visionFailure = { ...observation, id: 45, capability: 'vision', status: 'failed', provider_request_id: 'vision-trace', error: 'upstream_http_error' }
+    let recent = [
+      { ...observation, id: 46, capability: 'vision', status: 'dispatching' },
+      visionFailure,
+      { ...observation, id: 44, capability: 'vision', status: 'unknown', error: 'attempt_expired' },
+      { ...observation, id: 43, status: 'succeeded' },
+      { ...observation, id: 42, status: 'truncated' },
+    ]
+    await render((url) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [draft] })
+      if (path === base + '/usage') return envelope({ items: recent, next_before_id: null })
+      throw new Error('Unexpected API request ' + url)
+    })
+    const incidents = wrapper.get('[aria-label^=近期探测异常表格]')
+    expect(incidents.findAll('tbody tr')).toHaveLength(1)
+    expect(incidents.text()).toContain('图片')
+    expect(incidents.text()).toContain('供应商拒绝请求')
+    expect(incidents.text()).not.toContain('已截断')
+    await click('请求详情')
+    expect(wrapper.get('dialog').text()).toContain('vision-trace')
+    expect(wrapper.get('dialog').text()).toContain('观测 ID45')
+    await wrapper.get('dialog button[aria-label="关闭"]').trigger('click')
+    recent = [{ ...visionFailure, id: 47, status: 'succeeded', error: null }, ...recent]
+    await click('刷新')
+    expect(wrapper.text()).toContain('近期观测中未发现探测异常')
+    expect(wrapper.find('[aria-label^=近期探测异常表格]').exists()).toBe(false)
+  })
+
+  it('在隔离钱包中按游标对账，发放响应丢失时复用原请求', async () => {
+    const wallet = base + '/wallet'
+    const runId = '84fc0c84-b03e-4636-abb4-5fc856d136bd'
+    const receipt = {
+      run_id: runId, user_id: 42, model_id: draft.id, state: 'succeeded',
+      quote_units: 200, debited_units: 13, input_tokens: 10, output_tokens: 3,
+      ledger_held_units: 200, ledger_debited_units: 13, ledger_outstanding_units: 0,
+      provider_usage_quality: 'exact', supplier_cost_minor: null, consistent: true,
+    }
+    const bucket = { bucket_id: 12, scope: 'local_only', available: 200, reserved: 0, ledger_available: 201, ledger_reserved: 0, consistent: false }
+    const requests = []
+    const fetch = await render((url, method, body) => {
+      const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname === base + '/connections') return envelope({ items: [item] })
+      if (pathname === base + '/models') return envelope({ items: [draft] })
+      if (pathname === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (pathname === wallet + '/reconciliation') {
+        expect(searchParams.get('user_id')).toBe('42')
+        return envelope(searchParams.get('after_id') === '12'
+          ? { items: [{ ...bucket, bucket_id: 13, scope: 'general', ledger_available: 200, consistent: true }], next_after_id: null }
+          : { items: [bucket], next_after_id: 12 })
+      }
+      if (pathname === wallet + '/grants' && method === 'POST') {
+        requests.push(body)
+        if (requests.length === 1) throw new Error('连接中断')
+        return envelope({ bucket_id: 12 })
+      }
+      if (pathname === wallet + '/reconciliation/runs/' + runId) return envelope(receipt)
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    await click('用量与日志')
+    await click('隔离钱包')
+    expect(fetch.mock.calls.every(([url]) => !url.includes('/wallet'))).toBe(true)
+    const forms = wrapper.findAll('form.ai-filters')
+    await forms[0].get('input').setValue('42')
+    await forms[0].trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('tbody').text()).toContain('有差异')
+    await click('下一页')
+    expect(wrapper.get('tbody').text()).toContain('一致')
+    await click('上一页')
+    await click('发放测试额度')
+    await wrapper.get('dialog input[name=units]').setValue('200')
+    await wrapper.get('dialog select').setValue('local_only')
+    const expiresAt = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16)
+    await wrapper.get('dialog input[type=datetime-local]').setValue(expiresAt)
+    await submit()
+    expect(wrapper.get('dialog').text()).toContain('重试会沿用同一个发放键和参数')
+    await click('关闭')
+    await click('继续发放确认')
+    expect(wrapper.get('dialog input[name=units]').attributes('readonly')).toBeDefined()
+    await submit()
+    expect(requests).toHaveLength(2)
+    expect(requests[1]).toEqual(requests[0])
+    expect(requests[0]).toMatchObject({ user_id: 42, units: 200, scope: 'local_only' })
+    expect(requests[0].expires_at).toMatch(/Z$/)
+    expect(wrapper.text()).toContain('隔离额度已发放')
+    await forms[1].get('input').setValue(runId)
+    await forms[1].trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.ai-details').text()).toContain('200 / 13 / 0')
+    expect(wrapper.get('.ai-details').text()).toContain('供应商实付待核')
+  })
+
+  it('隔离钱包不可用时不会出现发放入口', async () => {
+    await render((url) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [draft] })
+      if (path === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (path === base + '/wallet/reconciliation') return denied('隔离钱包未启用', 409)
+      throw new Error('Unexpected API request ' + url)
+    })
+    await click('用量与日志')
+    await click('隔离钱包')
+    const form = wrapper.get('form.ai-filters')
+    await form.get('input').setValue('42')
+    await form.trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('隔离钱包未启用')
+    expect(wrapper.text()).not.toContain('发放测试额度')
+  })
+
+  it('保存平台额度分档价目并独立清除草稿，保留已生效探测费率', async () => {
+    let model = { ...draft, supplier_rates: supplierRates, supplier_pricing_draft: null }
+    const edits = []
+    const fetch = await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [model] })
+      if (method === 'PATCH' && path === base + '/models/model-uuid') {
+        const before = model
+        expect(Object.keys(body)).toEqual(['supplier_pricing_draft'])
+        model = { ...model, ...body }
+        edits.unshift({ before, after: model })
+        return envelope(model)
+      }
+      if (path === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (path === base + '/audit') {
+        return envelope({
+          items: edits.map((changes, i) => ({
+            id: i + 1, actor_id: 42, action: 'model.update', resource_id: model.id, created_at: observation.created_at, changes,
+          })),
+          next_before_id: null,
+        })
+      }
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    const fill = (name, value) => wrapper.get(`dialog [name="${name}"]`).setValue(value)
+    await click('模型与发布')
+    await click('价目草稿')
+    await fill('pricing_unit', 'platform_credit')
+    await fill('conversion_currency', 'cny')
+    await fill('currency_per_credit', '1.00000000')
+    await fill('pricing_group', 'DEEPSEEK')
+    await fill('group_multiplier', '0.5')
+    await fill('pricing_source', '供应商公开价目')
+    await click('添加档位')
+    await submit()
+    expect(wrapper.get('dialog').text()).toContain('多档费率须填写各自不同')
+    const tiers = wrapper.findAll('dialog fieldset')
+    const prices = [
+      { condition: '常规', input: '0.50', output: '1.50000001', cache_read: '0.05' },
+      { condition: '其他档', input: '0.75', output: '2.00', cache_write_1h: '0' },
+    ]
+    for (const [i, tier] of tiers.entries()) {
+      for (const [name, value] of Object.entries(prices[i])) await tier.get(`[name="${name}"]`).setValue(value)
+    }
+    await submit()
+    expect(model.supplier_pricing_draft).toEqual({
+      basis: 'per_million_tokens', unit: 'platform_credit', tiers: prices,
+      credit_conversion: { currency: 'CNY', currency_per_credit: '1.00000000' },
+      group: 'DEEPSEEK', group_multiplier: '0.5', source: '供应商公开价目',
+    })
+    expect(model.supplier_rates).toEqual(supplierRates)
+    expect(fetch).toHaveBeenCalledWith(base + '/models/model-uuid', expect.objectContaining({ method: 'PATCH' }))
+
+    await click('价目草稿')
+    expect(wrapper.findAll('dialog [name="output"]')[0].element.value).toBe('1.50000001')
+    await fill('pricing_basis', 'per_request')
+    expect(wrapper.findAll('dialog [name="input"]')).toHaveLength(0)
+    for (const tier of wrapper.findAll('dialog [name="per_request"]')) await tier.setValue('0.1250')
+    await submit()
+    expect(model.supplier_pricing_draft.tiers).toEqual(prices.map(({ condition }) => ({ condition, per_request: '0.1250' })))
+    await click('价目草稿')
+    await click('清除草稿')
+    expect(model.supplier_pricing_draft).not.toBeNull()
+    await click('确认清除')
+    expect(model.supplier_pricing_draft).toBeNull()
+    expect(model.supplier_rates).toEqual(supplierRates)
+
+    await click('用量与日志')
+    await click('配置审计')
+    await click('查看变更')
+    const audit = wrapper.get('dialog').text()
+    expect(audit).toContain('草稿第 1 档每次价格0.1250')
+    expect(audit).toContain('供应商价目草稿未设置')
+    expect(audit).toContain('每额度换算1.00000000 CNY')
+  })
+
+  it('按渠道录入零金额账单、保留匹配状态并按游标读取账单', async () => {
+    const path = base + '/connections/conn/statement-entries'
+    const row = {
+      id: 18, statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe',
+      currency: 'CNY', amount_minor: 0, status: 'amount_difference', attempt_id: 41, created_at: observation.created_at,
+    }
+    let saved = false
+    const calls = await render((url, method, body) => {
+      const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname === base + '/connections') return envelope({ items: [item] })
+      if (pathname === base + '/models') return envelope({ items: [draft] })
+      if (pathname === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (pathname === path && method === 'POST') {
+        expect(body).toEqual({ statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe', currency: 'CNY', amount_minor: 0 })
+        saved = true
+        return envelope(row)
+      }
+      if (pathname === path && method === 'GET') {
+        if (!saved) return envelope({ items: [], next_before_id: null })
+        return envelope(searchParams.get('before_id') === '18'
+          ? { items: [{ ...row, id: 11, status: 'currency_mismatch', attempt_id: null }], next_before_id: null }
+          : { items: [row], next_before_id: 18 })
+      }
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+
+    await click('渠道与密钥')
+    await click('账单')
+    expect(wrapper.text()).toContain('该渠道暂无账单明细')
+    await click('录入账单明细')
+    for (const [name, value] of Object.entries({
+      statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe', statement_currency: 'cny',
+    })) await wrapper.get(`dialog input[name="${name}"]`).setValue(value)
+    await submit()
+    expect(wrapper.get('dialog').text()).toContain('账单金额须为')
+    expect(saved).toBe(false)
+    await wrapper.get('dialog input[name="amount_minor"]').setValue('0')
+    await submit()
+    expect(wrapper.text()).toContain('账单明细 18 已记录')
+    expect(wrapper.get('tbody').text()).toContain('已匹配 · 金额有差异')
+    expect(wrapper.get('tbody').text()).toContain('CNY 0')
+    expect(wrapper.get('tbody').text()).toContain('观测 ID 41')
+    await click('下一页')
+    expect(wrapper.get('tbody').text()).toContain('币种不符')
+    expect(calls).toHaveBeenCalledWith(path + '?limit=25&before_id=18', expect.objectContaining({ method: 'GET' }))
+  })
+
+  it('展示账单已匹配的零费用及超预留暂停，并阻止继续探测', async () => {
+    const fetch = await render((url) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope({ ...overview, probe_budget: { ...probeBudget, statement_exceeded: true } })
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [{ ...draft, supplier_rates: supplierRates, probe_max_cost_minor: 1 }] })
+      if (path === base + '/usage') return envelope({ items: [{ ...observation, cost_minor: 0, statement_entry_id: 18 }], next_before_id: null })
+      throw new Error('Unexpected API request ' + url)
+    })
+    expect(wrapper.text()).toContain('今日已匹配账单超过探测预留')
+    await click('模型与发布')
+    await click('探测')
+    expect(wrapper.get('dialog').text()).toContain('账单超过探测预留')
+    expect(button('开始探测').element.disabled).toBe(true)
+    await submit()
+    expect(fetch.mock.calls.some(([path]) => path.endsWith('/probe'))).toBe(false)
+    await click('取消')
+    await click('用量与日志')
+    expect(wrapper.get('tbody').text()).toContain('CNY 0')
+    await click('详情')
+    expect(wrapper.get('dialog').text()).toContain('账单明细 ID18')
+  })
+
+  it('网关未部署时显示失败状态', async () => {
+    await render(() => denied('Not found', 404))
+    expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')
+    expect(wrapper.text()).not.toContain('可访问')
+    await click('渠道与密钥')
+    expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')
+    expect(wrapper.text()).not.toContain('尚未配置服务商')
+  })
+})
