@@ -188,6 +188,17 @@ class AIProbeInput(PlatformInput):
     capability: Capability
 
 
+StatementReference = Annotated[str, StringConstraints(pattern=r'^[A-Za-z0-9_.:-]{1,128}$')]
+
+
+class AIStatementEntryInput(PlatformInput):
+    statement_ref: StatementReference
+    line_ref: StatementReference
+    provider_request_id: StatementReference
+    currency: CurrencyCode
+    amount_minor: int = Field(ge=0, le=1_000_000_000_000, strict=True)
+
+
 class AIRoutingInput(PlatformInput):
     default_model_id: str | None
     fallback_model_id: str | None

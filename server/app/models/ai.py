@@ -130,7 +130,10 @@ class AIPlatformAudit(Base):
 
 class AIPlatformAttempt(Base):
     __tablename__ = 'ai_platform_attempts'
-    __table_args__ = (Index('ix_ai_platform_attempts_created_at', 'created_at'),)
+    __table_args__ = (
+        Index('ix_ai_platform_attempts_created_at', 'created_at'),
+        Index('ix_ai_platform_attempts_provider_request', 'connection_id', 'provider_request_id'),
+    )
 
     id = Column(Integer, primary_key=True)
     connection_id = Column(ForeignKey('ai_platform_connections.id'), nullable=False)
@@ -151,6 +154,23 @@ class AIPlatformAttempt(Base):
     reserved_cost_minor = Column(BigInteger, nullable=False)
     reserved_currency = Column(String(3), nullable=False)
     error = Column(String(32))
+    created_at = Column(DateTime, default=now, nullable=False)
+
+
+class AIPlatformStatementEntry(Base):
+    __tablename__ = 'ai_platform_statement_entries'
+    __table_args__ = (UniqueConstraint('connection_id', 'statement_ref', 'line_ref'),)
+
+    id = Column(Integer, primary_key=True)
+    connection_id = Column(ForeignKey('ai_platform_connections.id'), nullable=False)
+    attempt_id = Column(ForeignKey('ai_platform_attempts.id'), unique=True)
+    statement_ref = Column(String(128), nullable=False)
+    line_ref = Column(String(128), nullable=False)
+    provider_request_id = Column(String(128), nullable=False)
+    currency = Column(String(3), nullable=False)
+    amount_minor = Column(BigInteger, nullable=False)
+    status = Column(String(24), nullable=False)
+    actor_id = Column(Integer, nullable=False)
     created_at = Column(DateTime, default=now, nullable=False)
 
 

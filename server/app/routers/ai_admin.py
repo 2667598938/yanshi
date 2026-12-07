@@ -10,10 +10,10 @@ from sqlalchemy import func, select
 
 from ..deps import get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
-from ..models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformConnection, AIPlatformModel, AIPlatformRouting, AIWalletRun
+from ..models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformConnection, AIPlatformModel, AIPlatformRouting, AIPlatformStatementEntry, AIWalletRun
 from ..schemas.ai import (
     AIConnectionCreate, AIConnectionPatch, AIKeyRotation, AIModelCreate, AIModelGrantInput,
-    AIModelPatch, AIPlatformChatInput, AIProbeInput, AIRoutingInput, AIWalletRunInput,
+    AIModelPatch, AIPlatformChatInput, AIProbeInput, AIRoutingInput, AIStatementEntryInput, AIWalletRunInput,
 )
 from ..serializers import iso
 from ..time import utcnow
@@ -209,20 +209,34 @@ def update_routing(body: AIRoutingInput, actor=Depends(get_admin), db=Depends(ge
 def _history(db, query, table, before_id, limit, serialize):
     if before_id is not None:
         query = query.where(table.id < before_id)
-    rows = db.scalars(query.order_by(table.id.desc()).limit(limit + 1)).all()
+    rows = db.execute(query.order_by(table.id.desc()).limit(limit + 1)).all()
     return ok({
-        'items': [serialize(row) for row in rows[:limit]],
-        'next_before_id': rows[limit - 1].id if len(rows) > limit else None,
+        'items': [serialize(*row) for row in rows[:limit]],
+        'next_before_id': rows[limit - 1][0].id if len(rows) > limit else None,
     })
 
 
 @router.get('/usage')
 @router.get('/logs')
 def attempts(model_id: str | None = None, limit: PageSize = 50, before_id: BeforeID = None, db=Depends(get_db)):
-    query = select(AIPlatformAttempt)
+    query = select(AIPlatformAttempt, AIPlatformStatementEntry).outerjoin(
+        AIPlatformStatementEntry, AIPlatformStatementEntry.attempt_id == AIPlatformAttempt.id,
+    )
     if model_id is not None:
         query = query.where(AIPlatformAttempt.model_id == model_id)
     return _history(db, query, AIPlatformAttempt, before_id, limit, ai_usage.platform_attempt_view)
+
+
+@router.post('/connections/{connection_id}/statement-entries')
+def record_statement_entry(connection_id: str, body: AIStatementEntryInput, actor=Depends(get_admin), db=Depends(get_db)):
+    return ok(ai_usage.record_statement_entry(db, actor.id, connection_id, body))
+
+
+@router.get('/connections/{connection_id}/statement-entries')
+def statement_entries(connection_id: str, limit: PageSize = 50, before_id: BeforeID = None, db=Depends(get_db)):
+    ai_platform_connections.get_connection(db, connection_id)
+    query = select(AIPlatformStatementEntry).where(AIPlatformStatementEntry.connection_id == connection_id)
+    return _history(db, query, AIPlatformStatementEntry, before_id, limit, ai_usage.statement_entry_view)
 
 
 @router.get('/audit')

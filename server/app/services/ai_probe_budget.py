@@ -3,7 +3,7 @@ from datetime import timedelta
 from sqlalchemy import func, select, update
 
 from ..errors import ApiError
-from ..models.ai import AIPlatformAttempt
+from ..models.ai import AIPlatformAttempt, AIPlatformStatementEntry
 from ..time import utcnow
 
 
@@ -18,12 +18,19 @@ def daily_budget(db, settings, now):
         AIPlatformAttempt.created_at >= start,
         AIPlatformAttempt.estimated_cost_minor > AIPlatformAttempt.reserved_cost_minor,
     ).limit(1)))
+    statement_exceeded = bool(db.scalar(select(AIPlatformStatementEntry.id).join(
+        AIPlatformAttempt, AIPlatformAttempt.id == AIPlatformStatementEntry.attempt_id,
+    ).where(
+        AIPlatformAttempt.created_at >= start,
+        AIPlatformStatementEntry.amount_minor > AIPlatformAttempt.reserved_cost_minor,
+    ).limit(1)))
     return {
         'enabled': bool(settings.ai_probe_daily_limit and settings.ai_probe_daily_budget_minor and currency),
         'daily_limit': settings.ai_probe_daily_limit, 'attempts': attempts,
         'daily_budget_minor': settings.ai_probe_daily_budget_minor,
         'reserved_minor': None if mismatches else reserved, 'currency': currency or None,
-        'estimate_exceeded': exceeded, 'max_concurrency': settings.ai_probe_max_concurrency,
+        'estimate_exceeded': exceeded, 'statement_exceeded': statement_exceeded,
+        'max_concurrency': settings.ai_probe_max_concurrency,
     }
 
 
@@ -44,6 +51,8 @@ def reserve(db, settings, actor_id, model, capability):
         raise ApiError(429, 42921, '管理员探测成本预算已用尽')
     if budget['estimate_exceeded']:
         raise ApiError(429, 42921, '探测估算成本超过预留，运维探测已暂停')
+    if budget['statement_exceeded']:
+        raise ApiError(429, 42921, '供应商账单成本超过预留，运维探测已暂停')
     in_flight = db.scalar(select(func.count()).select_from(AIPlatformAttempt).where(
         AIPlatformAttempt.status == 'dispatching',
         AIPlatformAttempt.created_at > now - timedelta(minutes=2),

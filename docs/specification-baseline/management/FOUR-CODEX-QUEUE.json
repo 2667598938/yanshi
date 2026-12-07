@@ -3483,6 +3483,7 @@
         "server/alembic/versions/a45f72cb8d11_ai_wallet_bucket_scope.py",
         "server/alembic/versions/e18a650e2b47_ai_supplier_pricing_draft.py",
         "server/alembic/versions/7d91c2fa864b_ai_wallet_quotes.py",
+        "server/alembic/versions/4baf2091de76_ai_supplier_statement_entries.py",
         "server/alembic/versions/79bd2bf9eaca_ai_platform_gateway.py",
         "server/alembic/versions/f0a519c7d2b3_ai_attempt_usage_details.py",
         "server/app/tests/test_ai_platform_gateway.py",
@@ -3506,7 +3507,7 @@
         "验证公网 DNS 与出站套接字绑定，生产独立密钥，40920 发前阻断，迁移保留现有数据。"
       ],
       "candidate_sha": null,
-      "next_action": "隔离报价已绑定请求、有效上下文与费率版本。Codex 2 接续后台价目表单及审计，Codex 3 验收报价与隔离钱包。正式费率发布、供应商账单核对及全量回归继续跟踪，生产普通用户入口保留 40920。"
+      "next_action": "隔离报价已绑定请求和费率快照，管理员账单明细可逐次匹配探测记录。Codex 2 接续价目和账单界面，Codex 3 验收隔离报价。正式费率发布、真实账单样本验收及全量回归仍待完成，生产保留 40920。"
     },
     {
       "id": "4C-AI-ADMIN-002",
@@ -3543,7 +3544,7 @@
         "管理员可访问并向真实 API 提交管理操作，普通用户不能进入。",
         "预算、已核实账单费用、供应商费率估算及未知用量分别呈现。"
       ],
-      "next_action": "Codex 2 在独立分支接入模型费率草稿编辑、分档与配置审计呈现，复用现有模型编辑入口。Codex 1 组合固定候选验证。"
+      "next_action": "Codex 2 在独立分支接入模型费率草稿和供应商账单明细录入，呈现真实金额来源及待核对项。Codex 1 组合固定候选验证。"
     },
     {
       "id": "4C-AI-ASSISTANT-003",

@@ -13,7 +13,7 @@ import pytest
 from app.config import Settings
 from app.main import create_app
 from app.models import AIConversation, User, UserAIKey
-from app.models.ai import AIPlatformConnection
+from app.models.ai import AIPlatformAttempt, AIPlatformConnection
 from app.services import ai_providers
 from app.services.security import hash_password
 
@@ -152,6 +152,73 @@ def enable_probes(client, admin, model_id, capabilities):
         'supplier_rates': {'currency': 'USD', 'input_minor_per_million': 100000, 'output_minor_per_million': 200000},
         'probe_max_cost_minor': 10,
     }))
+
+
+def test_supplier_statement_matches_by_connection_and_keeps_estimate(platform, upstream):
+    client, admin, member, _ = platform
+    cfg = connection(client, admin)
+    model = data(client.post(ADMIN + '/models', headers=admin, json={
+        'name': 'Statement fixture', 'connection_id': cfg['id'], 'provider_model_id': 'statement-fixture',
+    }))
+    model_id = model['id']
+    route = f'{ADMIN}/connections/{cfg["id"]}/statement-entries'
+    probe_route = f'{ADMIN}/models/{model_id}/probe'
+    payload = {'statement_ref': 'fixture-doc', 'line_ref': 'line-1', 'provider_request_id': 'vendor-test-1',
+               'currency': 'USD', 'amount_minor': 14}
+    assert client.post(route, headers=member, json=payload).status_code == 403
+    assert client.get(route, headers=member).status_code == 403
+    pending = data(client.post(route, headers=admin, json=payload))
+    assert pending['status'] == 'unmatched' and pending['attempt_id'] is None
+    enable_probes(client, admin, model_id, ['text'])
+    attempt = data(client.post(probe_route, headers=admin, json={'capability': 'text'}))
+    assert attempt['estimated_cost_minor'] == 2 and attempt['cost_minor'] is None
+    wrong_currency = data(client.post(route, headers=admin, json={**payload, 'line_ref': 'currency', 'currency': 'CNY'}))
+    assert wrong_currency['status'] == 'currency_mismatch' and wrong_currency['attempt_id'] is None
+    matched = data(client.post(route, headers=admin, json=payload))
+    assert matched['id'] == pending['id'] and matched['attempt_id'] == attempt['id']
+    assert matched['status'] == 'amount_difference'
+    assert data(client.post(route, headers=admin, json=payload)) == matched
+    assert client.post(route, headers=admin, json={**payload, 'amount_minor': 0}).status_code == 409
+    duplicate = data(client.post(route, headers=admin, json={**payload, 'line_ref': 'another-line'}))
+    assert duplicate['status'] == 'already_reconciled' and duplicate['attempt_id'] is None
+    logs = data(client.get(ADMIN + '/logs', headers=admin))['items']
+    assert logs[0]['estimated_cost_minor'] == 2 and logs[0]['cost_minor'] == 14
+    assert logs[0]['statement_entry_id'] == matched['id']
+    assert data(client.get(ADMIN + '/overview', headers=admin))['probe_budget']['statement_exceeded'] is True
+    assert client.post(probe_route, headers=admin, json={'capability': 'text'}).status_code == 429
+    page = data(client.get(route, params={'limit': 2}, headers=admin))
+    assert page['next_before_id'] and len(page['items']) == 2
+    audit = data(client.get(ADMIN + '/audit', headers=admin))['items']
+    assert sum(entry['action'] == 'supplier.statement' and entry['changes']['after'] == 'amount_difference'
+               for entry in audit) == 1
+
+
+def test_supplier_statement_unknown_usage_zero_cost_and_ambiguous_request(platform, upstream):
+    client, admin, _, _ = platform
+    cfg = connection(client, admin)
+    model = data(client.post(ADMIN + '/models', headers=admin, json={
+        'name': 'Unknown fixture', 'connection_id': cfg['id'], 'provider_model_id': 'unknown-fixture',
+    }))
+    model_id = model['id']
+    enable_probes(client, admin, model_id, ['text'])
+    upstream[2]['unknown_usage'] = True
+    probe_route = f'{ADMIN}/models/{model_id}/probe'
+    attempt = data(client.post(probe_route, headers=admin, json={'capability': 'text'}))
+    assert attempt['usage_quality'] == 'unknown' and attempt['cost_minor'] is None
+    route = f'{ADMIN}/connections/{cfg["id"]}/statement-entries'
+    payload = {'statement_ref': 'fixture-doc', 'line_ref': 'free', 'provider_request_id': 'vendor-test-1',
+               'currency': 'USD', 'amount_minor': 0}
+    result = data(client.post(route, headers=admin, json=payload))
+    assert result['status'] == 'matched_no_estimate'
+    logs = data(client.get(ADMIN + '/usage', headers=admin))['items']
+    assert logs[0]['usage_quality'] == 'unknown' and logs[0]['cost_minor'] == 0
+    for _ in range(2):
+        entry = data(client.post(probe_route, headers=admin, json={'capability': 'text'}))
+        with client.app.state.session_factory.begin() as db:
+            db.get(AIPlatformAttempt, entry['id']).provider_request_id = 'repeated-id'
+    ambiguous = data(client.post(route, headers=admin, json={**payload, 'line_ref': 'ambiguous',
+                                                            'provider_request_id': 'repeated-id'}))
+    assert ambiguous['status'] == 'ambiguous' and ambiguous['attempt_id'] is None
 
 
 def test_admin_supplier_pricing_draft_is_editable_and_separate_from_probe_rates(platform, upstream):
@@ -408,6 +475,7 @@ def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, mon
     assert 'ai_platform_models' in inspect(engine).get_table_names()
     with engine.connect() as db:
         assert json.loads(db.scalar(text('SELECT usage_details FROM ai_platform_attempts WHERE id = 1'))) == {}
+        assert db.scalar(text('SELECT count(*) FROM ai_platform_statement_entries')) == 0
         assert db.execute(text('SELECT scope, available FROM ai_wallet_buckets WHERE id = 1')).one() == ('general', 17)
         assert db.scalar(text('SELECT available_delta FROM ai_wallet_events WHERE bucket_id = 1')) == 17
         rates, draft = db.execute(text('SELECT supplier_rates, supplier_pricing_draft FROM ai_platform_models')).one()
