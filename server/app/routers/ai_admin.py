@@ -1,22 +1,28 @@
+import re
+from datetime import datetime, timezone
 from typing import Annotated
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Query, Request
+from pydantic import UUID4, BaseModel, ConfigDict, Field
+
+from fastapi import APIRouter, Depends, Header, Query, Request
 from sqlalchemy import func, select
 
 from ..deps import get_admin, get_current_user, get_db
-from ..errors import ok
-from ..models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformConnection, AIPlatformModel, AIPlatformRouting
+from ..errors import ApiError, ok
+from ..models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformConnection, AIPlatformModel, AIPlatformRouting, AIWalletRun
 from ..schemas.ai import (
     AIConnectionCreate, AIConnectionPatch, AIKeyRotation, AIModelCreate, AIModelGrantInput,
     AIModelPatch, AIPlatformChatInput, AIProbeInput, AIRoutingInput,
 )
 from ..serializers import iso
 from ..time import utcnow
-from ..services import ai_capability_probe, ai_gateway, ai_model_governance, ai_model_registry, ai_platform_connections, ai_probe_budget, ai_usage
+from ..services import ai_capability_probe, ai_gateway, ai_model_governance, ai_model_registry, ai_platform_connections, ai_probe_budget, ai_usage, ai_wallet, ai_wallet_stream
 
 
 router = APIRouter(prefix='/api/v1/admin/ai', tags=['admin-ai'], dependencies=[Depends(get_admin)])
 catalog_router = APIRouter(prefix='/api/v1/ai', tags=['ai'])
+wallet_cancel_router = APIRouter(prefix='/api/v1/ai', tags=['ai'])
 PageSize = Annotated[int, Query(ge=1, le=100)]
 BeforeID = Annotated[int | None, Query(gt=0)]
 
@@ -26,9 +32,76 @@ def catalog(user=Depends(get_current_user), db=Depends(get_db)):
     return ok(ai_gateway.user_catalog(db, user.id))
 
 
+def require_isolated_wallet(request: Request):
+    if not request.app.state.settings.ai_isolated_wallet_ready:
+        ai_gateway.require_user_settlement()
+
+
+class WalletGrant(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    user_id: int = Field(gt=0)
+    grant_key: str = Field(min_length=1, max_length=80, pattern=r'^[A-Za-z0-9._:-]+$')
+    units: int = Field(ge=1, le=1_000_000)
+    expires_at: datetime
+
+
+class WalletCancel(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    run_id: UUID4
+
+
 @catalog_router.post('/runs')
-def create_platform_run(body: AIPlatformChatInput, user=Depends(get_current_user)):
-    ai_gateway.require_user_settlement()
+def create_platform_run(
+    body: AIPlatformChatInput, request: Request, user=Depends(get_current_user), db=Depends(get_db),
+    idempotency_key: Annotated[str | None, Header()] = None,
+):
+    require_isolated_wallet(request)
+    if idempotency_key is not None and not re.fullmatch(r'[A-Za-z0-9._:-]{1,80}', idempotency_key):
+        raise ApiError(400, 40022, '无效的请求键')
+    body_key = str(body.request_id) if body.request_id else None
+    if body_key and idempotency_key and body_key != idempotency_key:
+        raise ApiError(400, 40022, '请求键不一致')
+    request.app.state.transient.limit(f'ai-wallet-run:{user.id}', 20, 60)
+    try:
+        run, provider, call = ai_wallet.begin_run(db, user, body, idempotency_key or body_key or str(uuid4()))
+    except Exception:
+        db.rollback()
+        raise
+    return ai_wallet_stream.stream_run(request.app.state.session_factory, run, provider, call)
+
+
+@catalog_router.get('/wallet')
+def wallet_summary(request: Request, user=Depends(get_current_user), db=Depends(get_db)):
+    require_isolated_wallet(request)
+    return ok(ai_wallet.balance(db, user.id))
+
+
+@catalog_router.get('/runs/{run_id}/receipt')
+def wallet_run_receipt(run_id: UUID4, request: Request, user=Depends(get_current_user), db=Depends(get_db)):
+    require_isolated_wallet(request)
+    run = db.get(AIWalletRun, str(run_id))
+    if run is None or run.user_id != user.id:
+        raise ApiError(404, 40401, '生成记录不存在')
+    return ok(ai_wallet.receipt(run))
+
+
+@wallet_cancel_router.post('/messages/{message_id}/cancel')
+def cancel_wallet_run(message_id: int, body: WalletCancel, user=Depends(get_current_user), db=Depends(get_db)):
+    run = db.get(AIWalletRun, str(body.run_id))
+    if run is None or run.user_id != user.id or run.message_id != message_id:
+        raise ApiError(404, 40401, '生成记录不存在')
+    run = ai_wallet.finish(db, user.id, run.id, reason='canceled')
+    return ok({'state': run.state, 'run_id': run.id, 'message_id': message_id})
+
+
+@router.post('/wallet/grants')
+def grant_wallet(body: WalletGrant, request: Request, actor=Depends(get_admin), db=Depends(get_db)):
+    require_isolated_wallet(request)
+    if body.expires_at.tzinfo is None:
+        raise ApiError(400, 40022, '到期时间须带时区')
+    expiry = body.expires_at.astimezone(timezone.utc).replace(tzinfo=None)
+    bucket_id = ai_wallet.grant(db, body.user_id, actor.id, body.grant_key, body.units, expiry)
+    return ok({'bucket_id': bucket_id})
 
 
 @router.get('/overview')

@@ -30,9 +30,18 @@ def guard_legacy_generation(request: Request, db=Depends(get_db)):
 
 
 def user_catalog(db, user_id):
+    result = ai_model_governance.catalog(db, user_id)
+    settings = db.info['settings']
+    ready = settings.ai_isolated_wallet_ready
+    if ready:
+        models = [item for item in result['models']
+                  if item['id'] == settings.ai_isolated_wallet_model_id and 'text' in item['capabilities']]
+        result.update(models=[{**item, 'capabilities': ['text']} for item in models],
+                      default_model_id=models[0]['id'] if models else None, fallback_model_id=None)
     return {
-        **ai_model_governance.catalog(db, user_id),
-        'chat_available': BILLING_READY,
-        'blocked_code': BILLING_BLOCKED_CODE,
+        **result,
+        'chat_available': ready and bool(result['models']),
+        'blocked_code': None if ready and result['models'] else BILLING_BLOCKED_CODE,
+        'learning_records_opt_out': ready,
         'personal_api_enabled': False,
     }

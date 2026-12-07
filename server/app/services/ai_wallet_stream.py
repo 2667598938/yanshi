@@ -1,0 +1,80 @@
+"""SSE transport for the isolated wallet route."""
+import json
+from contextlib import aclosing
+
+import anyio
+from fastapi.responses import StreamingResponse
+
+from ..models import AIMessage
+from . import ai_wallet
+from .ai_providers import ProviderError
+
+
+class WalletStreamResponse(StreamingResponse):
+    async def stream_response(self, send):
+        async with aclosing(self.body_iterator):
+            await super().stream_response(send)
+
+
+def stream_run(sessions, run, provider, call):
+    run_id, user_id = run.id, run.user_id
+
+    def finish(reason=None, result=None):
+        with sessions() as db:
+            return ai_wallet.finish(db, user_id, run_id, reason=reason, result=result)
+
+    async def events():
+        sequence = 0
+
+        def event(kind, **fields):
+            nonlocal sequence
+            sequence += 1
+            payload = {'type': kind, 'run_id': run_id, 'sequence': sequence,
+                       'message_id': run.message_id, **fields}
+            return f'id: {run_id}:{sequence}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n'
+
+        outcome = run
+        try:
+            if provider is not None:
+                with sessions() as db:
+                    message = db.get(AIMessage, run.message_id)
+                    convo_id = message.conversation_id if message else None
+                yield event('status', state='waiting_first_token', conversation_id=convo_id)
+                with sessions() as db:
+                    dispatched = ai_wallet.claim_dispatch(db, user_id, run_id)
+                if dispatched is None:
+                    outcome = finish(reason='interrupted')
+                else:
+                    try:
+                        model, messages = call
+                        result = await anyio.to_thread.run_sync(
+                            provider.complete_text, model, messages, run.policy['max_output'],
+                            abandon_on_cancel=True,
+                        )
+                    except ProviderError:
+                        outcome = finish(reason='provider_failed')
+                    else:
+                        outcome = finish(result=result)
+            with sessions() as db:
+                message = db.get(AIMessage, outcome.message_id) if outcome.message_id else None
+                if outcome.state == 'succeeded' and message:
+                    content, convo_id = message.content, message.conversation_id
+                else:
+                    content, convo_id = '', None
+            if content:
+                yield event('delta', text=content, state='streaming')
+                yield event('done', state='succeeded', reply=content, conversation_id=convo_id,
+                            prompt_tokens=outcome.input_tokens, completion_tokens=outcome.output_tokens,
+                            receipt=ai_wallet.receipt(outcome))
+            else:
+                yield event('error', state=outcome.state if outcome.state != 'succeeded' else 'interrupted',
+                            message=ai_wallet.TERMINAL_REASONS.get(outcome.reason, '生成记录不可读取'),
+                            receipt=ai_wallet.receipt(outcome))
+        finally:
+            if outcome.state == 'reserved':
+                # ASGI abort can cancel the generator while the provider thread is pending.
+                with anyio.CancelScope(shield=True):
+                    finish(reason='interrupted')
+
+    return WalletStreamResponse(events(), media_type='text/event-stream',
+                                headers={'Cache-Control': 'no-cache, no-store', 'X-Accel-Buffering': 'no'})

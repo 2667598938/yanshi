@@ -16,7 +16,7 @@
 | PATCH `/admin/ai/models/{id}` | `{name?, capabilities?, status?, access?, supplier_rates?, probe_max_cost_minor?}` | 模型对象 |
 | PUT `/admin/ai/models/{id}/grants/{user_id}` | `{allowed}` | `{allowed}` |
 | POST `/admin/ai/models/{id}/probe` | `{capability}` | 调用观测对象；固定合成输入，由管理员主动触发 |
-| POST `/ai/runs` | `{model_id, scene?, content?, conversation_id?, image_keys?, use_tools?, use_search?, use_learning_records?}` | 当前返回 HTTP 409 / `40920` |
+| POST `/ai/runs` | `{model_id, request_id?, scene?, content, conversation_id?}` | 启用隔离钱包时返回 SSE，其他环境返回 HTTP 409 / `40920` |
 | PUT `/admin/ai/routing` | `{default_model_id, fallback_model_id}`；字段可为 `null` | 路由对象 |
 | GET `/admin/ai/usage` | `model_id?`、`limit?`、`before_id?` | `{items, next_before_id}`，每项为调用观测 |
 | GET `/admin/ai/logs` | `model_id?`、`limit?`、`before_id?` | `{items, next_before_id}`，每项为脱敏调用观测 |
@@ -35,3 +35,13 @@
 ## 部署出站
 
 默认使用固定公网 IP 的直接连接。只能经受信任的部署 HTTP CONNECT 代理访问外网时，可由运维设置 `AI_EGRESS_PROXY_URL`。供应商配置无法指定代理。Gateway 校验全部 DNS 结果后，仅将所选的数字 IP 与 443 端口发送到 CONNECT，随后以原始供应商域名执行 TLS 主机名和证书校验。供应商 Key 在 TLS 握手完成后才进入供应商请求。代理配置留空时不读取通用代理环境变量。
+
+## 普通文本隔离钱包
+
+仅在 `ENVIRONMENT=test`、`AI_ISOLATED_WALLET_ENABLED=true` 和 `AI_ISOLATED_WALLET_MODEL_ID` 同时配置时启用。启动前执行 `alembic upgrade head`。测试模型需要已上架、连接启用、通过文本探测并向普通测试用户授权。测试额度由管理员发放，使用独立测试库和测试账号。隔离费率 `isolated-text-v1` 为每输入及输出 Token 消耗 1 单位合成额度。该配置不生成支付记录或用户账单。
+
+- `POST /admin/ai/wallet/grants` 接受 `{user_id, grant_key, units, expires_at}`。到期时间须带时区，`grant_key` 在用户内幂等。普通用户以 `GET /ai/wallet` 查询可用和预占数量。
+- `POST /ai/runs` 支持请求头 `Idempotency-Key` 或请求体 UUID `request_id`。使用同一键重试同一请求时，完成后重放原结果和收据，运行中返回 HTTP 409。将同一键用于不同请求会返回 HTTP 409。未传键时会创建新请求键。Codex 3 可使用 `request_id` 对接浏览器重试，无需修改通用 SSE 传输。
+- 额度不足返回 HTTP 402 / `40220`，供应商无出站。钱包锁内按额度桶到期顺序预占并创建生成记录，网络调用在事务外执行。成功时持久化消息和收据，以实际输入输出 Token 结算并释放差额，使用真实钱包事务和追加式账本。
+- `POST /ai/messages/{message_id}/cancel` 接受 `{run_id}`。仅消息所有者可取消。取消、失败、暂无可核实用量和无交付中断释放全部预占。若生成与取消竞争，先完成的终态事务生效。到期预约由定期任务回收，过期桶中的释放量直接过期。供应商在取消后仍可能返回结果，已取消的记录不会再次扣减。
+- `GET /ai/runs/{run_id}/receipt` 返回 `{run_id, state, reason, quote_units, debited_units, input_tokens, output_tokens, policy_version}`，仅生成记录所属用户可见。隔离 SSE 复用 `status`、`delta`、`done` 与 `error`。供应商结果先完整接收并核对，再将文本以 SSE 返回。隔离范围暂只含普通文本，图片、学习记录、工具和搜索关闭。

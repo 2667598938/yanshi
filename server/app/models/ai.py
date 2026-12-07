@@ -1,5 +1,5 @@
 """AI 会话与消息（v0.3-e）：Key 只在服务端，前端不接触。"""
-from sqlalchemy import JSON, BigInteger, Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from ..database import Base
 from ..time import utcnow
 
@@ -151,3 +151,60 @@ class AIPlatformAttempt(Base):
     reserved_currency = Column(String(3), nullable=False)
     error = Column(String(32))
     created_at = Column(DateTime, default=now, nullable=False)
+
+
+class AIWalletBucket(Base):
+    __tablename__ = 'ai_wallet_buckets'
+    __table_args__ = (
+        UniqueConstraint('user_id', 'grant_key'),
+        CheckConstraint('available >= 0 AND reserved >= 0', name='ck_ai_wallet_bucket_nonnegative'),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(ForeignKey('users.id'), nullable=False, index=True)
+    grant_key = Column(String(80), nullable=False)
+    available = Column(BigInteger, nullable=False)
+    reserved = Column(BigInteger, nullable=False, default=0)
+    expires_at = Column(DateTime, nullable=False)
+
+
+class AIWalletRun(Base):
+    __tablename__ = 'ai_wallet_runs'
+    __table_args__ = (
+        UniqueConstraint('user_id', 'request_key'),
+        Index('ix_ai_wallet_runs_state_expiry', 'state', 'expires_at'),
+        CheckConstraint('debited >= 0 AND debited <= quoted_max', name='ck_ai_wallet_run_quote'),
+    )
+
+    id = Column(String(36), primary_key=True)
+    user_id = Column(ForeignKey('users.id'), nullable=False)
+    model_id = Column(ForeignKey('ai_platform_models.id'), nullable=False)
+    message_id = Column(ForeignKey('ai_messages.id', ondelete='SET NULL'), unique=True)
+    request_key = Column(String(80), nullable=False)
+    request_hash = Column(String(64), nullable=False)
+    policy = Column(JSON, nullable=False)
+    allocation = Column(JSON, nullable=False)
+    quoted_max = Column(BigInteger, nullable=False)
+    debited = Column(BigInteger, nullable=False, default=0)
+    state = Column(String(16), nullable=False, default='reserved')
+    reason = Column(String(32))
+    expires_at = Column(DateTime, nullable=False)
+    input_tokens = Column(Integer)
+    output_tokens = Column(Integer)
+    created_at = Column(DateTime, nullable=False, default=now)
+    dispatched_at = Column(DateTime)
+    finished_at = Column(DateTime)
+
+
+class AIWalletEvent(Base):
+    __tablename__ = 'ai_wallet_events'
+    __table_args__ = (UniqueConstraint('run_id', 'bucket_id', 'kind'),)
+
+    id = Column(Integer, primary_key=True)
+    bucket_id = Column(ForeignKey('ai_wallet_buckets.id'), nullable=False, index=True)
+    run_id = Column(ForeignKey('ai_wallet_runs.id'))
+    actor_id = Column(ForeignKey('users.id'), nullable=False)
+    kind = Column(String(12), nullable=False)
+    available_delta = Column(BigInteger, nullable=False)
+    reserved_delta = Column(BigInteger, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=now)

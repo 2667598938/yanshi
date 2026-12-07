@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import BASE_DIR, Settings
 from .database import make_database
 from .errors import install_errors, ok
-from .services import ai_gateway, ai_key
+from .services import ai_gateway, ai_key, ai_wallet
 from .services.persistent_transient import PersistentTransientStore
 from .routers import (
     auth,
@@ -70,6 +70,11 @@ async def lifespan(app: FastAPI):
                 logging.getLogger("yanshi.maintenance").exception(
                     "Maintenance cycle failed"
                 )
+            if app.state.settings.ai_isolated_wallet_ready:
+                try:
+                    await asyncio.to_thread(ai_wallet.sweep_expired, app.state.session_factory)
+                except Exception:
+                    logging.getLogger("yanshi.ai_wallet").exception("Isolated AI reservation reconciliation failed")
             await asyncio.sleep(30)
 
     job = asyncio.create_task(maintenance_loop())
@@ -155,6 +160,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(rooms.router)
     app.include_router(attachments.router)
     app.include_router(schools.router)
+    if settings.ai_isolated_wallet_ready:
+        app.include_router(ai_admin.wallet_cancel_router)
     app.include_router(ai.router, dependencies=[Depends(ai_gateway.guard_legacy_generation)])
     app.include_router(ai_admin.catalog_router)
     app.include_router(ai_admin.router)

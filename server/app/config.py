@@ -111,10 +111,16 @@ class Settings(BaseSettings):
     # AI Key 加密主密钥。生产启动时必须独立配置。
     ai_key_enc_secret: str = ""
     ai_egress_proxy_url: str = ""  # Optional deployment-managed HTTP CONNECT proxy
+    ai_isolated_wallet_enabled: bool = False
+    ai_isolated_wallet_model_id: str = ""
     ai_probe_daily_limit: int = Field(default=0, ge=0, le=1000)
     ai_probe_daily_budget_minor: int = Field(default=0, ge=0, le=1_000_000_000)
     ai_probe_currency: str = Field(default="", pattern=r"^([A-Z]{3})?$")
     ai_probe_max_concurrency: int = Field(default=1, ge=1, le=10)
+
+    @property
+    def ai_isolated_wallet_ready(self) -> bool:
+        return self.environment == "test" and self.ai_isolated_wallet_enabled and bool(self.ai_isolated_wallet_model_id)
 
     @property
     def enabled_features(self):

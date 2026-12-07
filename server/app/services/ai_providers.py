@@ -278,6 +278,33 @@ class Provider:
             outcome = 'succeeded' if self._capability_verified(response, capability) else 'failed'
         return outcome, self._usage(response), request_id
 
+    def complete_text(self, model_id, messages, max_output):
+        """Return a complete bounded text response and verifiable token counts."""
+        payload = {'model': model_id, 'max_tokens': max_output}
+        if self.anthropic:
+            payload['system'] = '\n'.join(item['content'] for item in messages if item['role'] == 'system')
+            payload['messages'] = [item for item in messages if item['role'] != 'system']
+        else:
+            payload['messages'] = messages
+        endpoint = '/messages' if self.anthropic else '/chat/completions'
+        raw, _ = request_json(self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url)
+        try:
+            if self.anthropic:
+                if raw['stop_reason'] not in {'end_turn', 'stop_sequence', 'max_tokens'}:
+                    raise ProviderError('upstream_incomplete')
+                content = ''.join(item['text'] for item in raw['content'] if item['type'] == 'text')
+            else:
+                choice = raw['choices'][0]
+                if choice['finish_reason'] not in {'stop', 'length'}:
+                    raise ProviderError('upstream_incomplete')
+                content = choice['message']['content']
+            if not isinstance(content, str) or not content.strip() or self.key in content:
+                raise ProviderError('upstream_protocol_error')
+            inputs, outputs, _ = self._usage(raw)
+            return content, inputs, outputs
+        except (KeyError, IndexError, TypeError):
+            raise ProviderError('upstream_protocol_error') from None
+
     def _probe_payload(self, model_id, capability):
         content = 'Reply with exactly OK.'
         payload = {'model': model_id, 'max_tokens': 32}

@@ -1,0 +1,214 @@
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+from datetime import datetime, timedelta, timezone
+from threading import Barrier
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.engine import make_url
+
+from app.config import Settings
+from app.database import Base
+from app.main import create_app
+from app.models import User
+from app.models.ai import AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletRun
+from app.seed import seed
+from app.services import ai_wallet
+from app.services.security import hash_password
+from app.schemas.ai import AIPlatformChatInput
+from app.time import utcnow
+
+from conftest import login
+from test_ai_platform_gateway import ADMIN, AI, connection, data, upstream  # shared TLS fixture
+
+
+@pytest.fixture
+def wallet_database(tmp_path):
+    pg_url = os.getenv('AI_WALLET_TEST_DATABASE_URL')
+    if not pg_url:
+        yield f'sqlite:///{tmp_path / "wallet.sqlite"}'
+        return
+    root = create_engine(pg_url)
+    schema = f'wallet_test_{uuid4().hex}'
+    with root.begin() as conn:
+        conn.exec_driver_sql(f'CREATE SCHEMA {schema}')
+    try:
+        yield make_url(pg_url).update_query_dict(
+            {'options': f'-csearch_path={schema} -clock_timeout=5s'},
+        ).render_as_string(hide_password=False)
+    finally:
+        with root.begin() as conn:
+            conn.exec_driver_sql(f'DROP SCHEMA {schema} CASCADE')
+        root.dispose()
+
+
+@pytest.fixture
+def wallet(wallet_database, tmp_path, upstream):
+    model_id = str(uuid4())
+    settings = Settings(
+        environment='test', database_url=wallet_database, ai_isolated_wallet_enabled=True,
+        ai_isolated_wallet_model_id=model_id, jwt_secret='fixture-only-signing-secret-32-bytes',
+        ai_key_enc_secret='fixture-only-ai-encryption-secret-32-bytes',
+        admin_email='wallet-admin@example.com', admin_password='Admin2028',
+        mail_directory=tmp_path / 'mail', image_directory=tmp_path / 'uploads',
+    )
+    app = create_app(settings)
+    Base.metadata.create_all(app.state.engine)
+    sessions = app.state.session_factory
+    with sessions() as db:
+        seed(db, settings, echo=lambda *_: None)
+        member = User(email='wallet-member@example.com', nickname='member', password_hash=hash_password('Member2028'))
+        other = User(email='wallet-other@example.com', nickname='other', password_hash=hash_password('Other2028'))
+        db.add_all([member, other])
+        db.commit()
+        uid = member.id
+    with TestClient(app) as client:
+        admin = {'Authorization': 'Bearer ' + login(client, settings.admin_email, 'Admin2028')['access_token']}
+        member = {'Authorization': 'Bearer ' + login(client, 'wallet-member@example.com', 'Member2028')['access_token']}
+        other = {'Authorization': 'Bearer ' + login(client, 'wallet-other@example.com', 'Other2028')['access_token']}
+        cfg = connection(client, admin)
+        with sessions() as db:
+            db.add(AIPlatformModel(
+                id=model_id, connection_id=cfg['id'], provider_model_id='fixture-chat',
+                name='Wallet fixture', capabilities=['text'], verified_capabilities=['text'],
+                status='published', access='restricted',
+            ))
+            db.commit()
+        data(client.put(f'{ADMIN}/models/{model_id}/grants/{uid}', headers=admin, json={'allowed': True}))
+        upstream[2]['finish_reason'] = 'stop'
+        yield client, admin, member, other, uid, model_id, sessions
+    app.state.engine.dispose()
+
+
+def grant(wallet, units, key='fund-1', minutes=60):
+    client, admin, _, _, uid, _, _ = wallet
+    return data(client.post(ADMIN + '/wallet/grants', headers=admin, json={
+        'user_id': uid, 'grant_key': key, 'units': units,
+        'expires_at': (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat(),
+    }))
+
+
+def send(wallet, key, content='ok', **kwargs):
+    client, _, member, _, _, model_id, _ = wallet
+    return client.post(
+        AI + '/runs', headers={**member, 'Idempotency-Key': key},
+        json={'model_id': model_id, 'content': content, **kwargs},
+    )
+
+
+def events(response):
+    assert response.status_code == 200, response.text
+    return [json.loads(line.removeprefix('data: ')) for line in response.text.splitlines() if line.startswith('data: ')]
+
+
+def balance(wallet):
+    client, _, member, _, _, _, _ = wallet
+    return data(client.get(AI + '/wallet', headers=member))
+
+
+def test_wallet_reserve_actual_usage_release_and_idempotent_replay(wallet, upstream):
+    client, _, member, other, _, model_id, sessions = wallet
+    assert data(client.get(AI + '/catalog', headers=member))['default_model_id'] == model_id
+    assert data(client.get(AI + '/catalog', headers=other))['chat_available'] is False
+    assert send(wallet, 'insufficient').status_code == 402
+    assert upstream[0] == []
+    first = grant(wallet, 7, 'early', minutes=10)
+    grant(wallet, 500, 'late')
+    request_id = str(uuid4())
+    result = events(send(wallet, request_id))
+    assert [event['type'] for event in result] == ['status', 'delta', 'done']
+    receipt = result[-1]['receipt']
+    assert receipt['quote_units'] == 386 and receipt['debited_units'] == 13
+    assert balance(wallet)['available'] == 494 and balance(wallet)['reserved'] == 0
+    assert len(upstream[0]) == 1 and upstream[0][0][2]['max_tokens'] == 256
+    replay = client.post(AI + '/runs', headers=member, json={
+        'model_id': model_id, 'content': 'ok', 'request_id': request_id,
+    })
+    assert events(replay)[-1]['receipt'] == receipt
+    assert send(wallet, request_id, 'changed').status_code == 409
+    assert len(upstream[0]) == 1
+    assert client.get(f'{AI}/runs/{receipt["run_id"]}/receipt', headers=other).status_code == 404
+    with sessions() as db:
+        bucket = db.get(AIWalletBucket, first['bucket_id'])
+        assert bucket.available == 0 and bucket.reserved == 0
+        rows = db.scalars(select(AIWalletEvent).where(AIWalletEvent.run_id == receipt['run_id'])).all()
+        assert sum(row.available_delta for row in rows) == -13
+        assert sum(row.reserved_delta for row in rows) == 0
+
+
+@pytest.mark.parametrize('control,reason', [('reject', 'provider_failed'), ('unknown_usage', 'usage_unverified')])
+def test_wallet_provider_failure_releases_without_delivering(wallet, upstream, control, reason):
+    grant(wallet, 500)
+    upstream[2][control] = True
+    result = events(send(wallet, 'failed'))
+    assert [item['type'] for item in result] == ['status', 'error']
+    assert result[-1]['receipt']['reason'] == reason
+    assert result[-1]['receipt']['debited_units'] == 0
+    assert balance(wallet)['available'] == 500 and balance(wallet)['reserved'] == 0
+
+
+def test_wallet_concurrent_reservation_and_cancel_blocks_late_charge(wallet, upstream):
+    client, _, member, other, _, _, sessions = wallet
+    _, _, controls, arrived, resume = upstream
+    controls['hold'] = True
+    grant(wallet, 500)
+    barrier = Barrier(2)
+
+    def submit(key):
+        barrier.wait(timeout=5)
+        return send(wallet, key)
+
+    with ThreadPoolExecutor(2) as executor:
+        futures = [executor.submit(submit, key) for key in ('race-a', 'race-b')]
+        try:
+            assert arrived.wait(timeout=5)
+            done, active = wait(futures, timeout=5, return_when=FIRST_COMPLETED)
+            assert len(done) == len(active) == 1
+            assert next(iter(done)).result().status_code == 402
+            assert balance(wallet)['reserved'] == 386
+            with sessions() as db:
+                run = db.scalar(select(AIWalletRun).where(AIWalletRun.state == 'reserved'))
+                assert run.dispatched_at is not None
+                path = f'{AI}/messages/{run.message_id}/cancel'
+                body = {'run_id': run.id}
+            assert client.post(path, headers=other, json=body).status_code == 404
+            assert data(client.post(path, headers=member, json=body))['state'] == 'canceled'
+            assert data(client.post(path, headers=member, json=body))['state'] == 'canceled'
+            assert balance(wallet)['available'] == 500 and balance(wallet)['reserved'] == 0
+        finally:
+            resume.set()
+        finished = events(next(iter(active)).result(timeout=6))
+    assert finished[-1]['receipt']['state'] == 'canceled'
+    assert finished[-1]['receipt']['debited_units'] == 0
+    assert len(upstream[0]) == 1
+
+
+def test_wallet_sweeper_recovers_expired_reservation_and_bucket(wallet, upstream):
+    client, _, _, _, uid, model_id, sessions = wallet
+    grant(wallet, 500)
+    with sessions() as db:
+        db.info['settings'] = client.app.state.settings
+        run, _, _ = ai_wallet.begin_run(
+            db, db.get(User, uid), AIPlatformChatInput(model_id=model_id, content='ok'), 'expired',
+        )
+        run.expires_at = utcnow() - timedelta(seconds=1)
+        db.scalar(select(AIWalletBucket)).expires_at = utcnow() - timedelta(seconds=1)
+        db.commit()
+        run_id = run.id
+    ai_wallet.sweep_expired(sessions)
+    ai_wallet.sweep_expired(sessions)
+    assert balance(wallet)['available'] == balance(wallet)['reserved'] == 0
+    with sessions() as db:
+        run = db.get(AIWalletRun, run_id)
+        assert (run.state, run.debited, run.dispatched_at) == ('interrupted', 0, None)
+        rows = db.scalars(select(AIWalletEvent)).all()
+        assert sum(row.available_delta for row in rows) == sum(row.reserved_delta for row in rows) == 0
+    assert upstream[0] == []
+
+
+def test_isolated_wallet_configuration_never_enables_production():
+    assert Settings(environment='production', ai_isolated_wallet_enabled=True,
+                    ai_isolated_wallet_model_id=str(uuid4())).ai_isolated_wallet_ready is False

@@ -150,6 +150,7 @@ class AIRoutingInput(PlatformInput):
 
 class AIPlatformChatInput(PlatformInput):
     model_id: UUID4
+    request_id: UUID4 | None = None
     scene: Scene = 'general'
     content: str | None = Field(default=None, min_length=1, max_length=4000)
     conversation_id: int | None = None
