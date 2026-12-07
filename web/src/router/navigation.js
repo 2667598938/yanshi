@@ -1,4 +1,4 @@
-import { BarChart3, Home, Timer, User, Users } from 'lucide-vue-next'
+import { BarChart3, Home, Sparkles, Timer, User, Users } from 'lucide-vue-next'
 
 export const workspaces = {
   review: {
@@ -30,12 +30,15 @@ const review = { id: 'review', to: '/review', label: workspaces.review.title, ic
 const companion = { id: 'companion', to: '/companion', label: workspaces.companion.title, icon: Users }
 const me = { id: 'me', to: '/me', label: '我的与复试调剂工作台', icon: User }
 
-export const desktopLinks = [home, focus, review, companion, me]
+const ai = { id: 'ai', to: '/ai', label: 'AI 助教', icon: Sparkles }
+
+export const desktopLinks = [home, focus, review, companion, ai, me]
 export const mobileLinks = [
   { ...home, label: '今日' },
   { ...review, label: '复盘' },
   { ...focus, label: '专注' },
   { ...companion, label: '伴学' },
+  { ...ai, label: 'AI' },
   { ...me, label: '我的' },
 ]
 

@@ -206,12 +206,14 @@ def put_free_ai_budget(scope: Literal['platform', 'providers', 'models'], target
 
 @router.get('/overview')
 def overview(request: Request, db=Depends(get_db)):
+    now = utcnow()
     return ok({
         'connections': db.scalar(select(func.count()).select_from(AIPlatformConnection)),
         'models': db.scalar(select(func.count()).select_from(AIPlatformModel)),
         'routing': ai_model_governance.routing_view(db.get(AIPlatformRouting, 1)),
         'billing_ready': ai_gateway.BILLING_READY,
-        'probe_budget': ai_probe_budget.daily_budget(db, request.app.state.settings, utcnow()),
+        'probe_budget': ai_probe_budget.daily_budget(db, request.app.state.settings, now),
+        'probe_metrics': ai_usage.platform_probe_metrics(db, now),
     })
 
 
@@ -240,6 +242,11 @@ def rotate_connection(connection_id: str, body: AIKeyRotation, request: Request,
     return ok(ai_platform_connections.update(
         db, request.app.state.settings, actor.id, connection_id, {'api_key': body.api_key}, rotate=True,
     ))
+
+
+@router.post('/connections/{connection_id}/test')
+def test_connection(connection_id: str, request: Request, db=Depends(get_db)):
+    return ok(ai_platform_connections.check_connection(db, request.app.state.settings, connection_id))
 
 
 @router.post('/connections/{connection_id}/discover')

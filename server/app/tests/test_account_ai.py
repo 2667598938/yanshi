@@ -1,5 +1,6 @@
-"""账号与 AI：验证码登录、开放注册、资料、错误类型、BYOK。"""
+"""账号与 AI：验证码登录、开放注册、资料、错误类型、历史密钥。"""
 from app.models import UserAIKey
+from app.tests.ai_history_fixtures import historical_key
 from app.tests.conftest import login, read_latest_code
 
 ADMIN = {'email': 'admin@test.com', 'password': 'Admin2028'}
@@ -76,7 +77,7 @@ def test_error_type_crud(client):
     assert all(x['id'] != tid for x in rows)
 
 
-def test_ai_key_free_quota_and_encrypted(client):
+def test_new_personal_key_is_blocked_and_historical_key_stays_encrypted(client):
     admin = login(client, **ADMIN)
     ah = h(admin['access_token'])
     m = client.post('/api/v1/admin/members', headers=ah,
@@ -85,36 +86,32 @@ def test_ai_key_free_quota_and_encrypted(client):
     member = login(client, 'byok@test.com', 'Friend2028')
     mh = h(member['access_token'])
 
-    # P5：免费用户也能配自己的 Key（走免费额度）；未登录仍 401；配置本身不耗额度。
-    assert client.get('/api/v1/ai/key', headers=mh).json()['data']['configured'] is False
+    key = 'synthetic-key-1234567890'
+    params = {'provider': 'deepseek', 'model': 'deepseek-chat', 'api_key': key}
     assert client.get('/api/v1/ai/key').status_code == 401
-    first_save = client.put('/api/v1/ai/key', headers=mh, json={
-        'provider': 'deepseek', 'api_key': 'sk-test-1234567890'})
-    assert first_save.status_code == 200, first_save.text
-    assert first_save.json()['data']['configured'] is True
-
-    # 管理员开通 VIP
+    blocked = client.put('/api/v1/ai/key', headers=mh, json=params)
+    assert (blocked.status_code, blocked.json()['code']) == (403, 40321)
+    assert client.get('/api/v1/ai/key', headers=mh).json()['data']['configured'] is False
     up = client.put(f'/api/v1/admin/members/{m["id"]}', headers=ah,
                     json={'vip_action': 'grant', 'vip_days': 30, 'note': '测试开通会员'})
     assert up.status_code == 200, up.text
+    blocked = client.put('/api/v1/ai/key', headers=mh, json=params)
+    assert (blocked.status_code, blocked.json()['code']) == (403, 40321)
+    with client.app.state.session_factory() as db:
+        assert db.get(UserAIKey, m['id']) is None
 
-    saved = client.put('/api/v1/ai/key', headers=mh, json={
-        'provider': 'deepseek', 'model': 'deepseek-chat',
-        'api_key': 'sk-test-1234567890'})
-    assert saved.status_code == 200, saved.text
-    body = saved.json()['data']
-    assert body['configured'] is True
-    assert body['key_mask'].endswith('7890')
-    assert 'sk-test-1234567890' not in str(body)
-
-    # 数据库中是密文
+    historical_key(client, m['id'], key)
+    metadata = client.get('/api/v1/ai/key', headers=mh)
+    assert metadata.status_code == 200
+    assert key not in metadata.text
     with client.app.state.session_factory() as db:
         row = db.get(UserAIKey, m['id'])
-        assert row and 'sk-test-1234567890' not in row.key_cipher
-
-    # 删除
+        assert row.key_mask.endswith('7890')
+        assert row.key_cipher and row.key_cipher not in metadata.text and key not in row.key_cipher
     assert client.delete('/api/v1/ai/key', headers=mh).status_code == 200
     assert client.get('/api/v1/ai/key', headers=mh).json()['data']['configured'] is False
+    with client.app.state.session_factory() as db:
+        assert db.get(UserAIKey, m['id']) is None
 
 
 def test_oauth_channels_disabled_by_default(client):

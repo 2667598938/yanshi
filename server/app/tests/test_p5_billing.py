@@ -2,9 +2,7 @@
 
 约定（见 server/app/services/billing.py 与规划文档 P5）：
 - 核心打卡功能（番茄、任务、错题、统计、倒计时）对免费用户全程无付费墙。
-- AI：免费用户默认每天 5 次（服务端可配 ai_free_daily_limit）；VIP 包月用户
-  在有效期内不限量（ai_vip_daily_limit=0 表示不限量）；审批授权用户沿用
-  ai_daily_limit；超额只明确提示、不静默扣费、不接真实支付网关。
+- AI：历史额度和用量可查询，正式平台计量关闭期间生成返回 40920。
 - VIP 不再新发永久：历史永久 VIP 标记为待管理员确认的 legacy，由管理员
   按月/季/年转为有到期时间的 VIP；定价默认 月 19 / 季 49 / 年 149 元。
 - 精品资料：标记后须经现有资源审核流批准才生效，仅提示、不做新支付。
@@ -12,10 +10,9 @@
 """
 import uuid
 
-import pytest
-
 from app.tests.conftest import login
-from app.tests.test_ai import fake_ark  # noqa: F401  (mock 火山方舟，不打真实网络)
+from app.models import AIUsageDaily
+from app.services.ai_usage import day_key
 from app.tests.test_rooms import ADMIN, h, make_member
 
 
@@ -36,74 +33,44 @@ def _grant_vip(client, ah, member_id, days=30):
     assert r.status_code == 200, r.text
 
 
-@pytest.fixture
-def mock_ai(client, monkeypatch):
-    """沿用 test_ai 的 BYOK mock：deepseek 走 call_openai -> mock 的 call_ark。"""
-    import app.services.ai as svc
-
-    async def byok(base, key, model, messages, max_tokens):
-        return {
-            "content": await svc.call_ark(
-                client.app.state.settings.model_copy(update={"volc_model": model}),
-                messages,
-            )
-        }
-
-    async def stream(base, key, model, messages, max_tokens):
-        async for chunk in svc.stream_ark(
-            client.app.state.settings.model_copy(update={"volc_model": model}),
-            messages,
-        ):
-            yield chunk
-
-    monkeypatch.setattr(svc, "call_openai", byok)
-    monkeypatch.setattr(svc, "stream_openai", stream)
+def historical_usage(client, user_id, requests):
+    with client.app.state.session_factory() as db:
+        db.add(AIUsageDaily(user_id=user_id, day=day_key(), requests=requests, succeeded=requests))
+        db.commit()
 
 
-def _save_key(client, headers):
-    r = client.put(
-        "/api/v1/ai/key",
-        headers=headers,
-        json={"provider": "deepseek", "model": "test-model", "api_key": "p5-test-key"},
-    )
-    assert r.status_code == 200, r.text
+def usage_after_blocked_chat(client, headers):
+    before = client.get("/api/v1/ai/usage", headers=headers).json()["data"]
+    blocked = client.post("/api/v1/ai/chat", headers=headers, json={"content": "请讲一道数学题"})
+    assert (blocked.status_code, blocked.json()["code"]) == (409, 40920)
+    after = client.get("/api/v1/ai/usage", headers=headers).json()["data"]
+    assert after == before
+    return after
 
 
-def _chat(client, headers, text="请讲一道数学题"):
-    return client.post("/api/v1/ai/chat", headers=headers, json={"content": text})
-
-
-# ---------------------------------------------------------------- AI 按量计费
-def test_free_user_gets_small_daily_quota_then_explicit_prompt(client, mock_ai, fake_ark):
+def test_free_user_can_read_exhausted_historical_quota(client):
     client.app.state.settings.ai_free_daily_limit = 2
-    _, _, headers = _member(client, "p5-free@test.com", "免费同学")
-    _save_key(client, headers)
-    assert _chat(client, headers, "first").status_code == 200
-    assert _chat(client, headers, "second").status_code == 200
-    third = _chat(client, headers, "third")
-    assert third.status_code == 429, third.text
-    assert "免费额度" in third.text and "不会自动扣费" in third.text
-    usage = client.get("/api/v1/ai/usage", headers=headers).json()["data"]
+    _, member, headers = _member(client, "p5-free@test.com", "免费同学")
+    historical_usage(client, member["id"], 2)
+    usage = usage_after_blocked_chat(client, headers)
     assert (usage["requests"], usage["remaining"], usage["daily_limit"]) == (2, 0, 2)
     assert usage["quota_kind"] == "free"
     enabled = client.get("/api/v1/ai/enabled", headers=headers).json()["data"]
     assert enabled["free_daily_limit"] == 2 and enabled["free_remaining"] == 0
 
 
-def test_vip_monthly_user_is_unlimited_within_validity(client, mock_ai, fake_ark):
+def test_vip_can_read_unlimited_historical_quota(client):
     client.app.state.settings.ai_free_daily_limit = 2
-    client.app.state.settings.ai_vip_daily_limit = 0  # 0 = 不限量
+    client.app.state.settings.ai_vip_daily_limit = 0
     ah, member, headers = _member(client, "p5-vip@test.com", "包月同学")
     _grant_vip(client, ah, member["id"], days=30)
-    _save_key(client, headers)
-    for text in ("one", "two", "three"):
-        assert _chat(client, headers, text).status_code == 200
-    usage = client.get("/api/v1/ai/usage", headers=headers).json()["data"]
+    historical_usage(client, member["id"], 3)
+    usage = usage_after_blocked_chat(client, headers)
     assert usage["quota_kind"] == "vip" and usage["vip_unlimited"] is True
-    assert usage["daily_limit"] is None and usage["remaining"] is None
+    assert usage["requests"] == 3 and usage["daily_limit"] is None and usage["remaining"] is None
 
 
-def test_granted_user_still_uses_granted_daily_limit(client, mock_ai, fake_ark):
+def test_granted_user_can_read_historical_daily_limit(client):
     client.app.state.settings.ai_daily_limit = 2
     ah, member, headers = _member(client, "p5-grant@test.com", "授权同学")
     req = client.post(
@@ -115,12 +82,10 @@ def test_granted_user_still_uses_granted_daily_limit(client, mock_ai, fake_ark):
         f"/api/v1/admin/requests/{rid}/review", headers=ah,
         json={"action": "approve", "note": "同意 AI"},
     ).status_code == 200
-    _save_key(client, headers)
-    assert _chat(client, headers, "one").status_code == 200
-    assert _chat(client, headers, "two").status_code == 200
-    assert _chat(client, headers, "three").status_code == 429
-    usage = client.get("/api/v1/ai/usage", headers=headers).json()["data"]
+    historical_usage(client, member["id"], 2)
+    usage = usage_after_blocked_chat(client, headers)
     assert usage["quota_kind"] == "granted" and usage["daily_limit"] == 2
+    assert usage["requests"] == 2 and usage["remaining"] == 0
 
 
 # ---------------------------------------------------------------- 免费核心流程无付费墙

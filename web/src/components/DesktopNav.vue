@@ -37,7 +37,7 @@ onMounted(() => { settings.load().catch(() => {}); timer.load?.().catch(() => {}
         :class="{ active: active === link.id }"
         :aria-current="active === link.id ? 'page' : undefined"
       >
-        <component :is="link.icon" :size="18" />
+        <component :is="link.icon" :size="18" aria-hidden="true" />
         <span>{{ link.label }}</span>
         <span v-if="link.id === 'me' && notifications.unread" class="desktop-count" :aria-label="`${notifications.unread} 条未读消息`">{{ notifications.unread > 99 ? '99+' : notifications.unread }}</span>
       </router-link>

@@ -1,8 +1,10 @@
 import json
 from datetime import timedelta, timezone
+from app.models import UserAIKey
 from app.tests.test_ai import friend
 from app.tests.test_current_workflows import admin, me
 from app.tests.test_group_v1 import push
+from app.tests.ai_history_fixtures import historical_key, history_owner
 from app.tests.conftest import login
 from app.services.ai_context import account_context
 from app.time import utcnow
@@ -77,27 +79,35 @@ def test_public_disclosure_matches_default_sharing_and_ai_summary(client):
     assert '看不到你的错题' not in data['privacy']
 
 
-def test_expired_ai_access_does_not_block_masked_key_read_or_owner_deletion(client, friend):
+def test_expired_ai_access_does_not_expose_historical_key_or_block_owner_deletion(client, history_owner):
     ah = admin(client)
-    uid = me(client, friend)
-    assert client.put('/api/v1/ai/key', headers=friend, json={
-        'provider': 'deepseek', 'model': 'deepseek-chat', 'api_key': 'private-owner-key-1234'}).status_code == 200
+    uid = me(client, history_owner)
+    key = 'synthetic-owner-key-1234'
+    historical_key(client, uid, key)
+    granted = client.put(f'/api/v1/admin/members/{uid}', headers=ah,
+                         json={'vip_action': 'grant', 'vip_days': 30, 'note': '历史密钥权限回归'})
+    assert granted.status_code == 200, granted.text
+    assert client.get('/api/v1/ai/enabled', headers=history_owner).json()['data']['access'] is True
     revoked = client.put(f'/api/v1/admin/members/{uid}', headers=ah,
                          json={'vip_action': 'revoke', 'note': '测试到期后的数据管理'})
     assert revoked.status_code == 200, revoked.text
-    assert not client.get('/api/v1/ai/enabled', headers=friend).json()['data']['access']
-    metadata = client.get('/api/v1/ai/key', headers=friend)
-    assert metadata.status_code == 200 and metadata.json()['data']['configured']
-    assert 'private-owner-key-1234' not in metadata.text
+    assert not client.get('/api/v1/ai/enabled', headers=history_owner).json()['data']['access']
+    metadata = client.get('/api/v1/ai/key', headers=history_owner)
+    assert metadata.status_code == 200 and key not in metadata.text
     assert client.get('/api/v1/ai/key', headers=ah).json()['data']['configured'] is False
-    # P5：VIP 到期后回落到免费额度（默认每天 5 次），Key 配置与用量查询不受影响；
-    # 免费额度配成 0 时对话被明确拦下（429，不静默扣费），且不触达模型调用。
-    usage = client.get('/api/v1/ai/usage', headers=friend).json()['data']
+    assert client.delete('/api/v1/ai/key', headers=ah).status_code == 200
+    with client.app.state.session_factory() as db:
+        row = db.get(UserAIKey, uid)
+        assert row.key_mask.endswith('1234') and row.key_cipher not in metadata.text
+    usage = client.get('/api/v1/ai/usage', headers=history_owner).json()['data']
     assert usage['quota_kind'] == 'free' and usage['free_daily_limit'] == 5
-    assert client.put('/api/v1/ai/key', headers=friend, json={
-        'provider': 'deepseek', 'model': 'deepseek-chat', 'api_key': 'private-owner-key-1234'}).status_code == 200
-    client.app.state.settings.ai_free_daily_limit = 0
-    blocked = client.post('/api/v1/ai/chat', headers=friend, json={'content': '禁止调用'})
-    assert blocked.status_code == 429 and '免费额度' in blocked.text
-    assert client.delete('/api/v1/ai/key', headers=friend).status_code == 200
-    assert not client.get('/api/v1/ai/key', headers=friend).json()['data']['configured']
+    replacement = client.put('/api/v1/ai/key', headers=history_owner, json={
+        'provider': 'deepseek', 'model': 'deepseek-chat', 'api_key': 'synthetic-replacement-key'})
+    assert (replacement.status_code, replacement.json()['code']) == (403, 40321)
+    assert client.get('/api/v1/ai/key', headers=history_owner).json()['data']['key_mask'] == metadata.json()['data']['key_mask']
+    blocked = client.post('/api/v1/ai/chat', headers=history_owner, json={'content': '禁止调用'})
+    assert (blocked.status_code, blocked.json()['code']) == (409, 40920)
+    assert client.delete('/api/v1/ai/key', headers=history_owner).status_code == 200
+    assert not client.get('/api/v1/ai/key', headers=history_owner).json()['data']['configured']
+    with client.app.state.session_factory() as db:
+        assert db.get(UserAIKey, uid) is None

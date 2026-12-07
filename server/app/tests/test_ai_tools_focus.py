@@ -14,8 +14,9 @@ from sqlalchemy import select
 
 from app.models import LearningRecord, User
 from app.services import ai_agent
-from app.tests.test_ai import friend  # noqa: F401  (复用 VIP + BYOK 的 friend fixture)
-from app.tests.test_ai_tools_p3a import fake_model_step, save_key, tool_call
+from app.tests.test_ai import friend  # noqa: F401  (复用已登录的成员 fixture)
+from app.tests.test_ai import authorize_test_model
+from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 
 
 def friend_id(client):
@@ -52,7 +53,7 @@ def test_suggest_focus_tool_validates_and_returns_draft_only(client, friend):
 
 
 def test_chat_suggest_focus_end_to_end(client, friend, monkeypatch):
-    save_key(client, friend, tools=True)
+    authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     fake_model_step(monkeypatch, [[
         tool_call('c1', 'suggest_focus', {
@@ -63,7 +64,7 @@ def test_chat_suggest_focus_end_to_end(client, friend, monkeypatch):
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
     result = client.post('/api/v1/ai/chat', headers=friend,
                          json={'content': '我想学 25 分钟数学', 'conversation_id': cid,
-                               'use_tools': True})
+                               'use_tools': True, 'use_learning_records': True})
     assert result.status_code == 200, result.text
     data = result.json()['data']
     assert data['suggested_focus'] == {
@@ -79,7 +80,7 @@ def test_chat_suggest_focus_end_to_end(client, friend, monkeypatch):
 
 
 def test_chat_stream_suggest_focus(client, friend, monkeypatch):
-    save_key(client, friend, tools=True)
+    authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     fake_model_step(monkeypatch, [[
         tool_call('c1', 'suggest_focus', {'subject': '英语', 'duration_min': 45}),
@@ -87,7 +88,7 @@ def test_chat_stream_suggest_focus(client, friend, monkeypatch):
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
     with client.stream('POST', '/api/v1/ai/chat/stream', headers=friend,
                        json={'content': '学 45 分钟英语', 'conversation_id': cid,
-                             'use_tools': True}) as r:
+                             'use_tools': True, 'use_learning_records': True}) as r:
         assert r.status_code == 200, r.text
         body = ''.join(r.iter_text())
     import json

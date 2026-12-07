@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import select
 import socket
@@ -5,17 +6,20 @@ import ssl
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import StreamRequestHandler, ThreadingTCPServer
 
 import pytest
+from sqlalchemy import update
 
 from app.config import Settings
 from app.main import create_app
 from app.models import AIConversation, User, UserAIKey
-from app.models.ai import AIPlatformAttempt, AIPlatformConnection
+from app.models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformConnection, AIPlatformStatementEntry
 from app.services import ai_providers
 from app.services.security import hash_password
+from app.time import utcnow
 
 from conftest import login
 
@@ -55,7 +59,10 @@ def upstream(tmp_path, monkeypatch):
     seen = []
     sni = []
     arrived, resume = threading.Event(), threading.Event()
-    controls = {'reject': False, 'redirect': False, 'hold': False, 'unknown_usage': False, 'finish_reason': None}
+    controls = {
+        'reject': False, 'redirect': False, 'hold': False, 'unknown_usage': False, 'finish_reason': None,
+        'reject_catalog': False, 'hold_catalog': False, 'empty_catalog': False,
+    }
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -74,8 +81,15 @@ def upstream(tmp_path, monkeypatch):
 
         def do_GET(self):
             seen.append((self.path, dict(self.headers), None))
-            if controls['redirect']:
+            if controls['hold_catalog']:
+                arrived.set()
+                resume.wait(timeout=10)
+            if controls['reject_catalog']:
+                self.reply({'error': {'message': self.headers.get('Authorization')}}, 401, request_id=KEY)
+            elif controls['redirect']:
                 self.reply({}, 302)
+            elif controls['empty_catalog']:
+                self.reply({'data': []})
             elif self.path == '/anthropic/models':
                 self.reply({'data': [{'id': 'claude-fixture-1'}], 'has_more': True, 'last_id': 'claude-fixture-1'})
             elif self.path == '/anthropic/models?after_id=claude-fixture-1':
@@ -154,6 +168,71 @@ def enable_probes(client, admin, model_id, capabilities):
     }))
 
 
+@pytest.mark.parametrize(('protocol', 'suffix', 'paths', 'catalog_count'), [
+    ('openai_compatible', '/v1', ['/v1/models'], 2),
+    ('openai_compatible', '/v1', ['/v1/models'], 0),
+    ('anthropic', '/anthropic', ['/anthropic/models', '/anthropic/models?after_id=claude-fixture-1'], 2),
+])
+def test_connection_check_reads_catalog_without_creating_models_or_attempts(
+    platform, upstream, protocol, suffix, paths, catalog_count,
+):
+    client, admin, member, _ = platform
+    cfg = connection(client, admin, protocol, suffix)
+    route = f'{ADMIN}/connections/{cfg["id"]}/test'
+    assert client.post(route).status_code == 401
+    assert client.post(route, headers=member).status_code == 403
+    assert upstream[0] == []
+
+    upstream[2]['empty_catalog'] = catalog_count == 0
+    response = client.post(route, headers=admin)
+    assert data(response) == {'connection_id': cfg['id'], 'status': 'reachable', 'catalog_count': catalog_count}
+    assert KEY not in response.text
+    assert [(path, payload) for path, _, payload in upstream[0]] == [(path, None) for path in paths]
+    headers = {key.lower(): value for key, value in upstream[0][0][1].items()}
+    if protocol == 'anthropic':
+        assert headers['x-api-key'] == KEY
+    else:
+        assert headers['authorization'] == f'Bearer {KEY}'
+    assert data(client.get(ADMIN + '/models', headers=admin))['items'] == []
+    assert data(client.get(ADMIN + '/logs', headers=admin))['items'] == []
+    assert data(client.get(ADMIN + '/overview', headers=admin))['probe_budget']['attempts'] == 0
+
+
+def test_connection_check_redacts_supplier_rejection_and_refuses_disabled_or_missing_channels(platform, upstream):
+    client, admin, _, _ = platform
+    cfg = connection(client, admin)
+    route = f'{ADMIN}/connections/{cfg["id"]}/test'
+    assert client.post(ADMIN + '/connections/missing/test', headers=admin).status_code == 404
+    upstream[2]['reject_catalog'] = True
+    response = client.post(route, headers=admin)
+    assert (response.status_code, response.json()['code']) == (502, 50221)
+    assert KEY not in response.text
+
+    data(client.patch(f'{ADMIN}/connections/{cfg["id"]}', headers=admin, json={'enabled': False}))
+    assert client.post(route, headers=admin).status_code == 409
+    assert len(upstream[0]) == 1
+
+
+@pytest.mark.parametrize('provider_rejects', [False, True])
+def test_connection_check_rejects_a_result_for_a_rotated_key(platform, upstream, provider_rejects):
+    client, admin, _, _ = platform
+    cfg = connection(client, admin)
+    route = f'{ADMIN}/connections/{cfg["id"]}'
+    _, _, controls, arrived, resume = upstream
+    controls['hold_catalog'] = True
+    controls['reject_catalog'] = provider_rejects
+    with ThreadPoolExecutor() as pool:
+        future = pool.submit(client.post, route + '/test', headers=admin)
+        try:
+            assert arrived.wait(timeout=5)
+            data(client.post(route + '/rotate', headers=admin, json={'api_key': NEXT_KEY}))
+        finally:
+            resume.set()
+        response = future.result(timeout=5)
+    assert (response.status_code, response.json()['code']) == (409, 40921)
+    assert KEY not in response.text and NEXT_KEY not in response.text
+
+
 def test_supplier_statement_matches_by_connection_and_keeps_estimate(platform, upstream):
     client, admin, member, _ = platform
     cfg = connection(client, admin)
@@ -191,6 +270,51 @@ def test_supplier_statement_matches_by_connection_and_keeps_estimate(platform, u
     audit = data(client.get(ADMIN + '/audit', headers=admin))['items']
     assert sum(entry['action'] == 'supplier.statement' and entry['changes']['after'] == 'amount_difference'
                for entry in audit) == 1
+
+
+@pytest.mark.parametrize('entered_early', [False, True])
+def test_supplier_statement_pause_uses_first_match_utc_day(platform, upstream, entered_early):
+    client, admin, _, _ = platform
+    cfg = connection(client, admin)
+    model = data(client.post(ADMIN + '/models', headers=admin, json={
+        'name': 'UTC boundary fixture', 'connection_id': cfg['id'], 'provider_model_id': 'utc-boundary',
+    }))
+    probe_route = f'{ADMIN}/models/{model["id"]}/probe'
+    statement_route = f'{ADMIN}/connections/{cfg["id"]}/statement-entries'
+    payload = {'statement_ref': 'day-boundary', 'line_ref': '1', 'provider_request_id': 'vendor-test-1',
+               'currency': 'USD', 'amount_minor': 11}
+    yesterday = utcnow().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(minutes=1)
+
+    if entered_early:
+        pending = data(client.post(statement_route, headers=admin, json=payload))
+        assert pending['status'] == 'unmatched'
+        with client.app.state.session_factory.begin() as db:
+            db.get(AIPlatformStatementEntry, pending['id']).created_at = yesterday
+            db.execute(update(AIPlatformAudit).where(AIPlatformAudit.action == 'supplier.statement')
+                       .values(created_at=yesterday))
+
+    enable_probes(client, admin, model['id'], ['text'])
+    observed = data(client.post(probe_route, headers=admin, json={'capability': 'text'}))
+    with client.app.state.session_factory.begin() as db:
+        db.get(AIPlatformAttempt, observed['id']).created_at = yesterday
+
+    matched = data(client.post(statement_route, headers=admin, json=payload))
+    assert matched['status'] == 'amount_difference' and matched['attempt_id'] == observed['id']
+    if entered_early:
+        assert matched['id'] == pending['id']
+    budget = data(client.get(ADMIN + '/overview', headers=admin))['probe_budget']
+    assert budget['attempts'] == 0 and budget['statement_exceeded'] is True
+    assert client.post(probe_route, headers=admin, json={'capability': 'text'}).status_code == 429
+    assert len(upstream[0]) == 1
+
+    with client.app.state.session_factory.begin() as db:
+        db.execute(update(AIPlatformAudit).where(AIPlatformAudit.action == 'supplier.statement')
+                   .values(created_at=yesterday))
+    assert data(client.post(statement_route, headers=admin, json=payload)) == matched
+    budget = data(client.get(ADMIN + '/overview', headers=admin))['probe_budget']
+    assert budget['statement_exceeded'] is False
+    assert client.post(probe_route, headers=admin, json={'capability': 'text'}).status_code == 200
+    assert len(upstream[0]) == 2
 
 
 def test_supplier_statement_unknown_usage_zero_cost_and_ambiguous_request(platform, upstream):
@@ -322,7 +446,9 @@ def test_access_lifecycle_discovery_rotation_and_audit(platform, upstream):
     assert client.post(cfg_path + '/discover', headers=admin).status_code == 409
     overview = data(client.get(ADMIN + '/overview', headers=admin))
     budget = overview.pop('probe_budget')
+    metrics = overview.pop('probe_metrics')
     assert budget['attempts'] == 5 and budget['reserved_minor'] == 50
+    assert metrics['requests'] == 5 and metrics['by_status'] == {'succeeded': 5}
     assert overview == {'connections': 1, 'models': 3, 'routing': {'default_model_id': None, 'fallback_model_id': None}, 'billing_ready': False}
     page = data(client.get(ADMIN + '/usage', headers=admin, params={'limit': 2, 'model_id': a}))
     assert len(page['items']) == 2 and page['next_before_id']
@@ -533,3 +659,57 @@ def test_connect_proxy_uses_numeric_authority_and_preserves_tls(platform, upstre
     assert all(b'Authorization' not in header for header in requests[0][1])
     assert sni == [HOST]
     assert seen[0][1]['Authorization'] == 'Bearer ' + KEY
+
+
+def test_overview_aggregates_utc_probe_metrics_and_verified_costs(platform, monkeypatch):
+    client, admin, member, _ = platform
+    now = dt.datetime(2026, 5, 19, 12)
+    start = now.replace(hour=0)
+    monkeypatch.setattr('app.routers.ai_admin.utcnow', lambda: now)
+    overview = ADMIN + '/overview'
+    assert client.get(overview, headers=member).status_code == 403
+    empty = data(client.get(overview, headers=admin))['probe_metrics']
+    assert empty == {
+        'source': 'admin_probes', 'period_start': '2026-05-19T00:00:00Z', 'period_end': '2026-05-20T00:00:00Z',
+        'requests': 0, 'terminal_requests': 0, 'by_status': {}, 'success_rate': None,
+        'average_latency_ms': None, 'latency_samples': 0, 'input_tokens': 0, 'output_tokens': 0,
+        'usage_pending': 0, 'cost_pending': 0, 'actual_costs': [],
+    }
+
+    cfg = connection(client, admin)
+    fields = dict(actor_id=1, connection_id=cfg['id'], capability='text', reserved_currency='USD',
+                  reserved_cost_minor=10, created_at=now - dt.timedelta(minutes=5))
+    rows = [
+        dict(status='succeeded', latency_ms=100, input_tokens=10, output_tokens=3, usage_quality='exact',
+             currency='USD', estimated_cost_minor=2, provider_request_id='probe-zero', created_at=start),
+        dict(status='failed', latency_ms=300, currency='USD', estimated_cost_minor=4),
+        dict(status='truncated', latency_ms=200, input_tokens=4, output_tokens=1, usage_quality='exact',
+             reserved_currency='EUR', currency='EUR', cost_minor=7),
+        dict(status='superseded', input_tokens=2),
+        dict(status='canceled'),
+        dict(status='dispatching', created_at=now - dt.timedelta(minutes=2)),
+        dict(status='dispatching', created_at=now - dt.timedelta(seconds=30)),
+        dict(status='succeeded', cost_minor=80, currency='USD', created_at=start - dt.timedelta(seconds=1)),
+        dict(status='succeeded', cost_minor=90, currency='USD', created_at=start + dt.timedelta(days=1)),
+    ]
+    with client.app.state.session_factory.begin() as db:
+        db.add_all(AIPlatformAttempt(**(fields | row)) for row in rows)
+
+    statement = data(client.post(f'{ADMIN}/connections/{cfg["id"]}/statement-entries', headers=admin, json={
+        'statement_ref': 'overview-fixture', 'line_ref': '1', 'provider_request_id': 'probe-zero',
+        'currency': 'USD', 'amount_minor': 0,
+    }))
+    assert statement['status'] == 'amount_difference'
+    metrics = data(client.get(overview, headers=admin))['probe_metrics']
+    assert metrics == {
+        **empty,
+        'requests': 7, 'terminal_requests': 6,
+        'by_status': {
+            'succeeded': 1, 'failed': 1, 'truncated': 1, 'superseded': 1,
+            'canceled': 1, 'unknown': 1, 'dispatching': 1,
+        },
+        'success_rate': pytest.approx(1 / 6),
+        'average_latency_ms': 200, 'latency_samples': 3, 'input_tokens': 16, 'output_tokens': 4,
+        'usage_pending': 4, 'cost_pending': 4,
+        'actual_costs': [{'currency': 'EUR', 'amount_minor': 7}, {'currency': 'USD', 'amount_minor': 0}],
+    }

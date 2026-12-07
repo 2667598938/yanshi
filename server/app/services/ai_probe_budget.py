@@ -3,7 +3,7 @@ from datetime import timedelta
 from sqlalchemy import func, select, update
 
 from ..errors import ApiError
-from ..models.ai import AIPlatformAttempt, AIPlatformStatementEntry
+from ..models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformStatementEntry
 from ..time import utcnow
 
 
@@ -18,10 +18,16 @@ def daily_budget(db, settings, now):
         AIPlatformAttempt.created_at >= start,
         AIPlatformAttempt.estimated_cost_minor > AIPlatformAttempt.reserved_cost_minor,
     ).limit(1)))
-    statement_exceeded = bool(db.scalar(select(AIPlatformStatementEntry.id).join(
+    # A matched audit event marks the first match even if the bill was entered on an earlier day.
+    statement_exceeded = bool(db.scalar(select(AIPlatformAudit.id).join(
+        AIPlatformStatementEntry, AIPlatformStatementEntry.id == AIPlatformAudit.changes['statement_entry_id'].as_integer(),
+    ).join(
         AIPlatformAttempt, AIPlatformAttempt.id == AIPlatformStatementEntry.attempt_id,
     ).where(
-        AIPlatformAttempt.created_at >= start,
+        AIPlatformAudit.action == 'supplier.statement',
+        AIPlatformAudit.created_at >= start,
+        AIPlatformAudit.created_at < start + timedelta(days=1),
+        AIPlatformAudit.changes['attempt_id'].as_integer() == AIPlatformAttempt.id,
         AIPlatformStatementEntry.amount_minor > AIPlatformAttempt.reserved_cost_minor,
     ).limit(1)))
     return {
