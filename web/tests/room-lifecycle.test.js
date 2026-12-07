@@ -3,8 +3,9 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
 import RoomView from '../src/views/RoomView.vue'
 import { roomApi } from '../src/api'
+import { confirmCancel, confirmOk, confirmState } from '../src/composables/useConfirm'
 vi.mock('vue-router',()=>({useRoute:()=>({params:{id:'1'},name:'room-detail'}),useRouter:()=>({replace:vi.fn(),push:vi.fn(),back:vi.fn()})}))
-vi.mock('../src/api',()=>({roomApi:{get:vi.fn(),postMessage:vi.fn(),deleteMessage:vi.fn()}}))
+vi.mock('../src/api',()=>({roomApi:{get:vi.fn(),postMessage:vi.fn(),deleteMessage:vi.fn(),leave:vi.fn()}}))
 vi.mock('../src/stores/auth',()=>({useAuthStore:()=>({user:{id:1},isAdmin:false})}))
 vi.mock('../src/stores/timer',()=>({useTimerStore:()=>({current:null})}))
 vi.mock('../src/stores/subjects',()=>({useSubjectsStore:()=>({byId:{}})}))
@@ -76,4 +77,47 @@ it('席位按加入顺序展示并标席号，在线不顶到前面', async () =
  expect(wrapper.findAll('.seat-card.filled')).toHaveLength(2) // 本人那席是 .me，不是 .filled
  expect(wrapper.findAll('.seat-card.me')).toHaveLength(1)
  wrapper.unmount()
+})
+
+it('退出只保留一个确认和请求，取消或失败后可重试', async () => {
+  roomApi.get.mockResolvedValue({
+    room: { id: 1, capacity: 4, my_role: 'member' },
+    joined: true, members: [], messages: [],
+  })
+  let rejectLeave
+  roomApi.leave.mockReset().mockImplementationOnce(() => new Promise((_, reject) => {
+    rejectLeave = reject
+  })).mockResolvedValueOnce({})
+  const wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  try {
+    await flushPromises()
+    await wrapper.get('[aria-label="房间设置"]').trigger('click')
+    const leave = wrapper.findAll('button').find(button => button.text() === '退出房间并停止同步')
+    await leave.trigger('click')
+    await leave.trigger('click')
+    expect(confirmState.visible).toBe(true)
+    confirmCancel()
+    await flushPromises()
+    expect(confirmState.visible).toBe(false)
+    expect(roomApi.leave).not.toHaveBeenCalled()
+
+    await leave.trigger('click')
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.leave).toHaveBeenCalledExactlyOnceWith(1)
+    expect(leave.element.disabled).toBe(true)
+    await leave.trigger('click')
+    expect(confirmState.visible).toBe(false)
+
+    rejectLeave(new Error('网络暂不可用'))
+    await flushPromises()
+    expect(leave.element.disabled).toBe(false)
+    await leave.trigger('click')
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.leave).toHaveBeenCalledTimes(2)
+  } finally {
+    while (confirmState.visible) confirmCancel()
+    wrapper.unmount()
+  }
 })

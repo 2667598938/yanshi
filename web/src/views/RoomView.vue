@@ -56,6 +56,7 @@ let alive = true
 const room = ref(null)
 const joined = ref(true)
 const joining = ref(false)
+const leaving = ref(false)
 const members = ref([])
 const ranking = ref({ today: [], week: [], all: [] })
 const messages = ref([])
@@ -333,14 +334,22 @@ async function copyInvite() {
   await copyToClipboard(url.href, '申请链接已复制，确认共享并经房主审批后加入')
 }
 async function leaveRoom() {
-  if (!(await askConfirm('退出这个自习室？'))) return
+  if (leaving.value) return
+  const destination = roomId.value
+  leaving.value = true
   try {
-    await roomApi.leave(roomId.value)
+    if (!(await askConfirm('退出这个自习室？')) || !alive || roomId.value !== destination) return
+    await roomApi.leave(destination)
+    if (studyRoom.room?.id === destination) studyRoom.leave()
+    if (!alive || roomId.value !== destination) return
     joined.value = false
-    if(studyRoom.room?.id===roomId.value)studyRoom.leave()
     toast('已退出自习室')
     router.replace('/rooms')
-  } catch (error) { toast(error.message) }
+  } catch (error) {
+    if (alive && roomId.value === destination) toast(error.message)
+  } finally {
+    leaving.value = false
+  }
 }
 
 async function beat() { window.dispatchEvent(new Event('yanshi:presence')) }
@@ -820,7 +829,7 @@ onBeforeUnmount(() => {
         <div class="sheet-title">{{isOwner?'房间管理':'房间设置'}}</div>
         <p v-if="room?.code">房间码 {{room.code}}</p><button v-if="room?.code" class="btn btn-outline btn-block" aria-label="复制房间码" @click="copyCode">复制房间码</button>
         <button class="btn btn-outline btn-block mt8" @click="copyInvite">复制房间入口</button>
-        <button v-if="!isOwner" class="btn btn-danger btn-block mt16" @click="leaveRoom">退出房间并停止同步</button>
+        <button v-if="!isOwner" class="btn btn-danger btn-block mt16" :disabled="leaving" @click="leaveRoom">退出房间并停止同步</button>
         <div v-if="isOwner" class="am-box">
           <div class="am-head">
             入房申请
