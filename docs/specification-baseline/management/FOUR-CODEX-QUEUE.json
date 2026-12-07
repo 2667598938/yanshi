@@ -3736,6 +3736,56 @@
         "https://github.com/2667598938/yanshi/pull/147"
       ],
       "next_action": "独立复核候选并核对同 SHA CI；F5 和专项仅前端确认部分有候选运行证据。"
+    },
+    {
+      "id": "ENG-D12",
+      "title": "继承 PostgreSQL 房间容量迁移兼容修复",
+      "owner": "codex-current",
+      "reviewer": null,
+      "scope": "继承 PostgreSQL 房间容量迁移兼容修复",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "local_partial_pass",
+      "pr": 148,
+      "candidate_sha": "e933f0ffee81524cf366a56ae51d928d213e90e5",
+      "workspace": "/workspace/yanshi-pg-migration",
+      "target_branch": "fix/postgres-room-capacity-migration-20261207",
+      "write_paths": [
+        "server/alembic/versions/d4f6a8b0c2e4_room_types_and_capacity.py"
+      ],
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "next_action": "回读同 SHA CI，执行独立复核并按适用闸门交付。"
+    },
+    {
+      "id": "STAT-D02",
+      "title": "固定排行榜测试的跨日与跨周边界",
+      "owner": "codex-current",
+      "reviewer": null,
+      "scope": "固定排行榜测试的跨日与跨周边界",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "local_partial_pass",
+      "pr": 149,
+      "candidate_sha": "f52c2bb337717da527cf14f3b62a8f421894088d",
+      "workspace": "/workspace/yanshi-ranking",
+      "target_branch": "test/room-ranking-date-boundaries-20261207",
+      "write_paths": [
+        "server/app/tests/test_room.py"
+      ],
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "next_action": "回读同 SHA CI，执行独立复核并按适用闸门交付。"
     }
   ],
   "required_workflows_by_pr": {

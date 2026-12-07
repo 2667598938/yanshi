@@ -37,7 +37,8 @@
       "R-HIST、A00/F0 原技术阻断仍需各自证据",
       "正式身份入口与旧账号/会话、消费者切换规则未冻结",
       "#145、#146、#147 的当前候选独立审查待办",
-      "生产实际 SHA、digest 及恢复演练证据待核实"
+      "生产实际 SHA、digest 及恢复演练证据待核实",
+      "GitHub 连接对 DEPLOY_ENABLED 当前值返回 403；main 未实际强制分支规则。"
     ],
     "resume_commands": [
       "git fetch origin --prune",
@@ -49,8 +50,8 @@
     ],
     "current_pr": 144,
     "executor_model": "GPT-6 based Codex",
-    "last_observed_head": "2b4358a9dc8446f1e853e796cdcefeae93bd2d62",
-    "last_observed_remote_sha": "2b4358a9dc8446f1e853e796cdcefeae93bd2d62",
+    "last_observed_head": "1761a822f8a2ac9c2952fda6035b033d82f92c14",
+    "last_observed_remote_sha": "1761a822f8a2ac9c2952fda6035b033d82f92c14",
     "working_tree_at_last_boundary": "clean",
     "last_verified_candidates": [
       {
@@ -65,7 +66,7 @@
       },
       {
         "task_id": "4C-GOV-001",
-        "candidate_sha": "5d91ac2a84c423c8641f69bbdb069c11ca45f665",
+        "candidate_sha": "ef40a495853cead8ea776b05581d2603a5207cf6",
         "pr": 146,
         "branch": "docs/yanshi-delivery-crosswalk-20261207",
         "workspace": "/workspace/yanshi-crosswalk",
@@ -80,6 +81,34 @@
         "branch": "fix/room-dissolve-confirmation-20261207",
         "workspace": "/workspace/yanshi-room",
         "local_status": "694 passed, 1 skipped",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ENG-D12",
+        "title": "继承 PostgreSQL 房间容量迁移兼容修复",
+        "pr": 148,
+        "candidate_sha": "e933f0ffee81524cf366a56ae51d928d213e90e5",
+        "branch": "fix/postgres-room-capacity-migration-20261207",
+        "workspace": "/workspace/yanshi-pg-migration",
+        "paths": [
+          "server/alembic/versions/d4f6a8b0c2e4_room_types_and_capacity.py"
+        ],
+        "local_status": "PostgreSQL 17.12 upgrade, rollback and reapply; 7 rooms and 106 memberships reconciled; 2 SQLite regression tests passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "STAT-D02",
+        "title": "固定排行榜测试的跨日与跨周边界",
+        "pr": 149,
+        "candidate_sha": "f52c2bb337717da527cf14f3b62a8f421894088d",
+        "branch": "test/room-ranking-date-boundaries-20261207",
+        "workspace": "/workspace/yanshi-ranking",
+        "paths": [
+          "server/app/tests/test_room.py"
+        ],
+        "local_status": "30 backend tests passed",
         "audit_status": "pending",
         "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
       }
