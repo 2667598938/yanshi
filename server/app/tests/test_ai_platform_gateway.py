@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import select
 import socket
@@ -370,7 +371,9 @@ def test_access_lifecycle_discovery_rotation_and_audit(platform, upstream):
     assert client.post(cfg_path + '/discover', headers=admin).status_code == 409
     overview = data(client.get(ADMIN + '/overview', headers=admin))
     budget = overview.pop('probe_budget')
+    metrics = overview.pop('probe_metrics')
     assert budget['attempts'] == 5 and budget['reserved_minor'] == 50
+    assert metrics['requests'] == 5 and metrics['by_status'] == {'succeeded': 5}
     assert overview == {'connections': 1, 'models': 3, 'routing': {'default_model_id': None, 'fallback_model_id': None}, 'billing_ready': False}
     page = data(client.get(ADMIN + '/usage', headers=admin, params={'limit': 2, 'model_id': a}))
     assert len(page['items']) == 2 and page['next_before_id']
@@ -581,3 +584,57 @@ def test_connect_proxy_uses_numeric_authority_and_preserves_tls(platform, upstre
     assert all(b'Authorization' not in header for header in requests[0][1])
     assert sni == [HOST]
     assert seen[0][1]['Authorization'] == 'Bearer ' + KEY
+
+
+def test_overview_aggregates_utc_probe_metrics_and_verified_costs(platform, monkeypatch):
+    client, admin, member, _ = platform
+    now = dt.datetime(2026, 5, 19, 12)
+    start = now.replace(hour=0)
+    monkeypatch.setattr('app.routers.ai_admin.utcnow', lambda: now)
+    overview = ADMIN + '/overview'
+    assert client.get(overview, headers=member).status_code == 403
+    empty = data(client.get(overview, headers=admin))['probe_metrics']
+    assert empty == {
+        'source': 'admin_probes', 'period_start': '2026-05-19T00:00:00Z', 'period_end': '2026-05-20T00:00:00Z',
+        'requests': 0, 'terminal_requests': 0, 'by_status': {}, 'success_rate': None,
+        'average_latency_ms': None, 'latency_samples': 0, 'input_tokens': 0, 'output_tokens': 0,
+        'usage_pending': 0, 'cost_pending': 0, 'actual_costs': [],
+    }
+
+    cfg = connection(client, admin)
+    fields = dict(actor_id=1, connection_id=cfg['id'], capability='text', reserved_currency='USD',
+                  reserved_cost_minor=10, created_at=now - dt.timedelta(minutes=5))
+    rows = [
+        dict(status='succeeded', latency_ms=100, input_tokens=10, output_tokens=3, usage_quality='exact',
+             currency='USD', estimated_cost_minor=2, provider_request_id='probe-zero', created_at=start),
+        dict(status='failed', latency_ms=300, currency='USD', estimated_cost_minor=4),
+        dict(status='truncated', latency_ms=200, input_tokens=4, output_tokens=1, usage_quality='exact',
+             reserved_currency='EUR', currency='EUR', cost_minor=7),
+        dict(status='superseded', input_tokens=2),
+        dict(status='canceled'),
+        dict(status='dispatching', created_at=now - dt.timedelta(minutes=2)),
+        dict(status='dispatching', created_at=now - dt.timedelta(seconds=30)),
+        dict(status='succeeded', cost_minor=80, currency='USD', created_at=start - dt.timedelta(seconds=1)),
+        dict(status='succeeded', cost_minor=90, currency='USD', created_at=start + dt.timedelta(days=1)),
+    ]
+    with client.app.state.session_factory.begin() as db:
+        db.add_all(AIPlatformAttempt(**(fields | row)) for row in rows)
+
+    statement = data(client.post(f'{ADMIN}/connections/{cfg["id"]}/statement-entries', headers=admin, json={
+        'statement_ref': 'overview-fixture', 'line_ref': '1', 'provider_request_id': 'probe-zero',
+        'currency': 'USD', 'amount_minor': 0,
+    }))
+    assert statement['status'] == 'amount_difference'
+    metrics = data(client.get(overview, headers=admin))['probe_metrics']
+    assert metrics == {
+        **empty,
+        'requests': 7, 'terminal_requests': 6,
+        'by_status': {
+            'succeeded': 1, 'failed': 1, 'truncated': 1, 'superseded': 1,
+            'canceled': 1, 'unknown': 1, 'dispatching': 1,
+        },
+        'success_rate': pytest.approx(1 / 6),
+        'average_latency_ms': 200, 'latency_samples': 3, 'input_tokens': 16, 'output_tokens': 4,
+        'usage_pending': 4, 'cost_pending': 4,
+        'actual_costs': [{'currency': 'EUR', 'amount_minor': 7}, {'currency': 'USD', 'amount_minor': 0}],
+    }
