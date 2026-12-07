@@ -3498,8 +3498,8 @@
         "两协议动态发现、手动注册、能力探测、模型生命周期、默认及备用规则、用量和审计有运行证据。",
         "验证公网 DNS 与出站套接字绑定，生产独立密钥，40920 发前阻断，迁移保留现有数据。"
       ],
-      "candidate_sha": null,
-      "next_action": "完成固定候选联调后交未参与编写的 Codex 2 或 3 复核。Codex 4 单独接续旧 AI router/service。"
+      "candidate_sha": "665fc0436f714123926a09c61840950346274d5a",
+      "next_action": "按 PR 当前头提交做独立复核与 CI。联调证据见冲刺协调记录；Codex 4 接续退役 BYOK 测试。"
     },
     {
       "id": "4C-AI-ADMIN-002",
@@ -3611,7 +3611,18 @@
         "server/app/tests/test_ai_multimodal.py",
         "server/app/tests/test_ai_stream_reliability.py",
         "web/src/api/http.js",
-        "web/tests/ai-stream.test.js"
+        "web/tests/ai-stream.test.js",
+        "server/app/tests/test_ai.py",
+        "server/app/tests/test_ai_budget.py",
+        "server/app/tests/test_ai_key_update.py",
+        "server/app/tests/test_ai_providers_p3d.py",
+        "server/app/tests/test_ai_tools_focus.py",
+        "server/app/tests/test_ai_tools_mydata.py",
+        "server/app/tests/test_ai_tools_p3a.py",
+        "server/app/tests/test_ai_tools_p3b.py",
+        "server/app/tests/test_ai_tools_p3c.py",
+        "server/app/tests/test_ai_vision_tools.py",
+        "server/app/tests/test_model_catalog_current.py"
       ],
       "candidate_sha": "b10520f2cb59e967f8f5b6a673506da3045c1b37",
       "source_evidence": [
@@ -3625,7 +3636,7 @@
         "普通用户请求与管理员走普通入口均受 40920。历史与取消保持真实会话所有权。",
         "通过 SSE、合成多模态和旧 AI 回归迁移，保留非 AI 测试断言。"
       ],
-      "next_action": "Codex 4 接续旧 BYOK 回归迁移前先登记具体测试路径。Codex 1 组合候选并保留共享服务写权限。"
+      "next_action": "Codex 4 接续已登记的纯 AI 旧回归。混合账户、支付、房间和学习回归另由总控逐路径协调。"
     }
   ],
   "required_workflows_by_pr": {
