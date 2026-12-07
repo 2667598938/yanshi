@@ -249,10 +249,11 @@ async function exportPng() {
 }
 function exportCsv() {
   // 导出范围：当前科目筛选下的全部有效计时；年/月/周定位只影响热力图展示。
+  const subjectsById = subjects.byId
   const csv = buildSessionsCsv(
     heatRows.value,
-    (s) => subjects.byId[s.subjectId]?.name || '',
-    (s) => ACTIVITIES.find((a) => a.id === s.activityType)?.name || '',
+    (s) => Object.hasOwn(subjectsById, s.subjectId) ? subjectsById[s.subjectId].name : '未分类',
+    (s) => Object.hasOwn(ACTIVITY_MAP, s.activityType) ? ACTIVITY_MAP[s.activityType].name : '未标注',
   )
   const suffix = heatSub.value ? (subjects.byId[heatSub.value]?.name || '所选科目') : '全部'
   downloadFile(csv, `研时学习记录_${suffix}.csv`, 'text/csv')
