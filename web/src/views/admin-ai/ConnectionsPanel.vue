@@ -155,7 +155,7 @@ async function discover(item) {
           <label>Base URL<input v-model="form.base_url" type="url" placeholder="https://api.example.com/v1" aria-describedby="ai-base-url-hint" required /></label>
           <p id="ai-base-url-hint" class="ai-note">填写供应商公布的 HTTPS API 前缀，通常以 /v1 结尾，网关会自动追加模型目录等接口路径。</p>
         </template>
-        <p v-else class="ai-note">保存后，「{{ target.name }}」将使用新密钥发起请求。</p>
+        <p v-else class="ai-note">保存后，「{{ target.name }}」将使用新密钥。该渠道已发布的模型会退回草稿，已有能力验证和关联默认、备用路由会被清除。</p>
         <label>API Key<input v-model="form.api_key" type="password" autocomplete="new-password" :required="needsKey" /></label>
         <p v-if="!needsKey" class="ai-note">留空继续使用现有密钥。</p>
         <div class="ai-actions ai-dialog-actions">

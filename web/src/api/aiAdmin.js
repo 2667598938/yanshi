@@ -22,5 +22,6 @@ export const aiAdminApi = {
   probe: (id, capability) => http.post(`${model(id)}/probe`, { capability }),
   updateRouting: (body) => http.put(`${base}/routing`, body),
   usage: ({ model_id, limit, before_id } = {}) => http.get(`${base}/usage`, { query: { model_id, limit, before_id } }),
+  audit: ({ limit, before_id } = {}) => http.get(`${base}/audit`, { query: { limit, before_id } }),
   logs: ({ model_id, limit, before_id } = {}) => http.get(`${base}/logs`, { query: { model_id, limit, before_id } }),
 }

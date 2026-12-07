@@ -229,6 +229,59 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('dialog').text()).not.toContain('sensitive-upstream-text')
   })
 
+  it('按真实游标读取配置审计，并仅展示经过选择的变更字段', async () => {
+    const rotation = {
+      id: 79, actor_id: 123, action: 'connection.rotate', resource_id: 'channel-uuid', created_at: observation.created_at,
+      changes: {
+        before: { name: '测试渠道', enabled: true, key_configured: true, key_cipher: 'synthetic-ciphertext' },
+        after: { name: '测试渠道', enabled: false, key_configured: true, api_key: 'synthetic-plaintext' },
+        key_replaced: true, invalidated_model_ids: ['model-id'],
+      },
+    }
+    const grant = {
+      ...rotation, id: 44, action: 'model.grant',
+      changes: { user_id: 456, before: false, after: true },
+    }
+    const fetch = await render((url) => {
+      const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname === base + '/connections') return envelope({ items: [item] })
+      if (pathname === base + '/models') return envelope({ items: [draft] })
+      if (pathname === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (pathname === base + '/audit') {
+        expect(searchParams.has('model_id')).toBe(false)
+        return envelope(searchParams.has('before_id')
+          ? { items: [grant], next_before_id: null }
+          : { items: [rotation], next_before_id: 79 })
+      }
+      throw new Error('Unexpected API request ' + url)
+    })
+    await click('用量与日志')
+    expect(fetch.mock.calls.every(([url]) => !url.includes('/audit'))).toBe(true)
+    await click('配置审计')
+    expect(wrapper.get('tbody').text()).toContain('轮换密钥')
+    await wrapper.get('input[type="search"]').setValue('不存在')
+    expect(wrapper.text()).toContain('当前页没有符合条件的记录')
+    await wrapper.get('input[type="search"]').setValue('123')
+    await click('查看变更')
+    const dialog = wrapper.get('dialog')
+    expect(dialog.text()).toContain('变更前')
+    expect(dialog.text()).toContain('变更后')
+    expect(dialog.text()).toContain('渠道状态已停用')
+    expect(dialog.text()).toContain('需重新验证的模型1')
+    expect(dialog.text()).not.toMatch(/synthetic-ciphertext|synthetic-plaintext/)
+    await dialog.get('button[aria-label="关闭"]').trigger('click')
+    await wrapper.get('input[type="search"]').setValue('')
+    await click('下一页')
+    expect(fetch).toHaveBeenCalledWith(base + '/audit?limit=25&before_id=79', expect.objectContaining({ method: 'GET' }))
+    await click('查看变更')
+    expect(wrapper.get('dialog').text()).toContain('目标用户 ID456')
+    expect(wrapper.get('dialog').text()).toContain('用户权限已授权')
+    await wrapper.get('dialog button[aria-label="关闭"]').trigger('click')
+    await click('上一页')
+    expect(wrapper.get('tbody').text()).toContain('轮换密钥')
+  })
+
   it('网关未部署时显示失败状态', async () => {
     await render(() => denied('Not found', 404))
     expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')
