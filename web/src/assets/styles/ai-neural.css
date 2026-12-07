@@ -623,6 +623,8 @@ body:has(.ai-assistant) .site-footer { display: none !important; }
   50% { opacity: 1; transform: scale(1.08); }
 }
 
+.ai-assistant .ai-receipt-details { overflow-wrap: anywhere; }
+.ai-assistant .ai-receipt-details summary { cursor: pointer; }
 .ai-assistant .thinking-row {
   display: flex;
   align-items: center;

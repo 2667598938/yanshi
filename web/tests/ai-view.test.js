@@ -81,6 +81,8 @@ vi.mock('../src/api', () => ({ aiApi: { enabled: vi.fn(), key: vi.fn(), scenes: 
   attachmentApi: { uploadImage: vi.fn() } }))
 vi.mock('../src/api/aiPlatform', () => ({ aiPlatform: { catalog: vi.fn(), chatStream: vi.fn(), cancel: vi.fn(), documentChat: vi.fn(), transcribe: vi.fn(), wallet: vi.fn(), quote: vi.fn(), receipt: vi.fn() } }))
 let wrapper
+const originalViewport = { width: window.innerWidth, height: window.innerHeight }
+const reviewWidths = [390, 1280]
 beforeEach(async () => {
   await db.open()
   localStorage.removeItem('yanshi:ai-theme')
@@ -97,7 +99,7 @@ beforeEach(async () => {
   aiApi.createConversation.mockResolvedValue({ id: 41 })
   aiApi.conversations.mockResolvedValue([])
 })
-afterEach(async () => { wrapper?.unmount(); wrapper = null; await db.delete(); vi.restoreAllMocks() })
+afterEach(async () => { wrapper?.unmount(); wrapper = null; window.happyDOM.setViewport(originalViewport); await db.delete(); vi.restoreAllMocks() })
 async function render({ consent = true } = {}) {
   wrapper = mount(AiView, { global: { stubs: { BlobImage: true } } })
   await flushPromises()
@@ -732,7 +734,15 @@ it('历史抽屉打开后获得焦点，Tab 在抽屉内循环，Escape 返回�
   expect(document.activeElement).toBe(trigger.element)
 })
 
-it('已有运行标识时先等待服务端确认取消，再关闭 SSE 并保留已生成内容', async () => {
+it.each(reviewWidths)('%ipx 点击停止立即关闭 SSE，重开历史仍保留停止和重试状态', async (width) => {
+  window.happyDOM.setViewport({ width, height: 844 })
+  const session = { id: 41, title: '用户主动停止的回复', scene: 'general' }
+  aiApi.conversations.mockResolvedValue([session])
+  const historical = { ...session, messages: [
+    { id: 71, role: 'user', content: '说明推导' },
+    { id: 72, role: 'assistant', state: 'streaming', run_id: 'run-72', content: '已生成的推导' },
+  ] }
+  aiApi.conversation.mockResolvedValue(historical)
   let signal
   aiApi.chatStream.mockImplementationOnce(async (_body, onEvent, options) => {
     signal = options.signal
@@ -748,13 +758,53 @@ it('已有运行标识时先等待服务端确认取消，再关闭 SSE 并保�
   await flushPromises()
   await wrapper.get('.send-btn.stop').trigger('click')
   expect(aiPlatform.cancel).toHaveBeenCalledExactlyOnceWith(72, 'run-72')
-  expect(signal.aborted).toBe(false)
-  expect(wrapper.get('.send-btn.stop').attributes('disabled')).toBeDefined()
-  confirmCancellation({ state: 'canceled', message_id: 72, run_id: 'run-72' })
-  await flushPromises()
   expect(signal.aborted).toBe(true)
+  await vi.waitFor(() => expect(wrapper.get('.retry-row').text()).toContain('已停止生成'))
+  expect(wrapper.find('.send-btn.stop').exists()).toBe(false)
   expect(wrapper.get('.answer').text()).toBe('已生成的推导')
+  await vi.waitFor(async () => expect((await db.kv.get('ai:stopped:41'))?.value).toEqual([72]))
+  wrapper.unmount()
+  await render()
+  await openHistoryItem(session.title)
   expect(wrapper.get('.retry-row').text()).toContain('已停止生成')
+  expect(wrapper.text()).not.toContain('该会话仍在生成')
+  expect(wrapper.get('.retry-row button').attributes('disabled')).toBeDefined()
+  confirmCancellation({ state: 'canceled', message_id: 72, run_id: 'run-72' })
+  expect(aiPlatform.cancel).toHaveBeenCalledTimes(2)
+  aiApi.conversation.mockResolvedValue({
+    ...session, messages: historical.messages.map(row => row.id === 72 ? { ...row, state: 'canceled' } : row),
+  })
+  await openHistoryItem(session.title)
+  expect(wrapper.get('.retry-row').text()).toContain('已停止生成')
+  await vi.waitFor(() => expect(wrapper.get('.retry-row button').attributes('disabled')).toBeUndefined())
+})
+
+it.each(reviewWidths)('%ipx 发出请求后未收到运行标识就停止，重开后按原请求 ID 重试', async (width) => {
+  window.happyDOM.setViewport({ width, height: 844 })
+  isolatedCatalog()
+  const session = { id: 41, title: '还未收到运行标识', scene: 'kaoyan', messages: [] }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue(session)
+  aiPlatform.chatStream.mockImplementationOnce((_body, _onEvent, { signal }) =>
+    new Promise(resolve => signal.addEventListener('abort', resolve, { once: true })),
+  ).mockImplementationOnce(async (_body, onEvent) => onEvent({ type: 'done', message_id: 73 }))
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('首个状态到达前停止')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledOnce())
+  await wrapper.get('.send-btn.stop').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.retry-row').text()).toContain('已停止生成'))
+  await vi.waitFor(async () => expect((await db.kv.get('ai:pending-wallet:41'))?.value.stopRequested).toBe(true))
+  wrapper.unmount()
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  const recovery = wrapper.get('.wallet-recovery')
+  expect(recovery.text()).toContain('已停止生成')
+  await recovery.get('button').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledTimes(2))
+  expect(aiPlatform.chatStream.mock.calls[1][0]).toEqual(aiPlatform.chatStream.mock.calls[0][0])
+  expect(aiPlatform.quote).toHaveBeenCalledOnce()
+  await vi.waitFor(async () => expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined())
 })
 
 it('服务端报告结构化截断状态时提供续答，任务转换保留已有草稿', async () => {
@@ -784,6 +834,100 @@ function platformFileCatalog(capabilities = ['text']) {
     default_model_id: 'platform-model', models: [{ id: 'platform-model', name: '平台模型', capabilities }],
   })
 }
+
+it('目录已开放且钱包明确关闭时，可直接使用授权模型发送', async () => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValueOnce(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'delta', text: '平台模型的回答' })
+    onEvent({ type: 'done', message_id: 73 })
+  })
+
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('免费阶段的普通问答')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeUndefined()
+  expect(wrapper.text()).not.toContain('研时额度暂不可读')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.answer').text()).toBe('平台模型的回答'))
+
+  const [payload] = aiPlatform.chatStream.mock.calls[0]
+  expect(payload).toMatchObject({ modelId: 'platform-model', learningRecords: false })
+  expect(payload).not.toHaveProperty('quoteId')
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  expect(aiApi.key).not.toHaveBeenCalled()
+})
+
+it.each([[390, false], [1280, true]])('%ipx 免费模式停止新回答时保留旧隔离请求（已收到运行标识 %s）', async (width, receivedRunId) => {
+  window.happyDOM.setViewport({ width, height: 844 })
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValue(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  const session = { id: 41, title: '切换前的对话', scene: 'general', messages: [] }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue(session)
+  const pending = {
+    request: { requestId: 'old-request', conversationId: session.id, quoteId: 'old-quote', content: '旧问题' },
+    runId: 'old-run',
+  }
+  await db.kv.put({ key: 'ai:pending-wallet:41', value: pending })
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent, { signal }) => {
+    if (receivedRunId) onEvent({ type: 'status', state: 'streaming', message_id: 15, run_id: 'new-run' })
+    await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))
+  })
+  aiPlatform.cancel.mockResolvedValueOnce({ state: 'canceled' })
+
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('新的免费问题')
+  expect(wrapper.text()).toContain('上一条隔离请求尚未确认，免费问答可继续')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeUndefined()
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledOnce())
+  expect(aiPlatform.chatStream.mock.calls[0][0]).toMatchObject({ conversationId: 41, content: '新的免费问题' })
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  await wrapper.get('button[aria-label="停止生成"]').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('button[aria-label="发送问题"]').exists()).toBe(true))
+
+  if (receivedRunId) expect(aiPlatform.cancel).toHaveBeenCalledExactlyOnceWith(15, 'new-run')
+  else expect(aiPlatform.cancel).not.toHaveBeenCalled()
+  expect((await db.kv.get('ai:pending-wallet:41')).value).toEqual(pending)
+})
+
+it('钱包关闭时仍等待服务端记录的进行中回答', async () => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValue(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  const session = { id: 41, title: '正在处理的对话', scene: 'general', messages: [
+    { id: 12, role: 'assistant', state: 'streaming', run_id: 'active-run', content: '已接收的片段' },
+  ] }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue(session)
+  await db.kv.put({ key: 'ai:pending-wallet:41', value: {
+    request: { requestId: 'active-request', conversationId: session.id, quoteId: 'active-quote', content: '正在回答的问题' },
+    runId: 'active-run',
+  } })
+
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  await wrapper.get('.composer textarea').setValue('等待中的草稿')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  expect(wrapper.text()).not.toContain('免费问答可继续')
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
+
+it('钱包查询发生其他冲突时保留草稿并禁用发送', async () => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValueOnce(Object.assign(new Error('钱包状态冲突'), { status: 409, code: 40922 }))
+
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('这条问题应保留')
+  expect(wrapper.text()).toContain('研时额度暂不可读')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  await draft.trigger('keydown', { key: 'Enter' })
+
+  expect(draft.element.value).toBe('这条问题应保留')
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
 
 async function selectFiles(selector, files) {
   const picker = wrapper.get(selector)
@@ -939,6 +1083,31 @@ it('首次创建会话期间写下的下一条草稿随新会话保存，默认�
   await vi.waitFor(() => expect(composer.element.value).toBe(''))
 })
 
+it.each(['', '创建会话时写下的新草稿'])('免费问答尚未发出时停止会保留草稿（%s）', async (nextDraft) => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValueOnce(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  let create
+  aiApi.createConversation.mockImplementationOnce(() => new Promise(resolve => { create = resolve }))
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  const original = '  第一条问题，尚未发送  '
+  await draft.setValue(original)
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(create).toBeTypeOf('function'))
+
+  if (nextDraft) await draft.setValue(nextDraft)
+  await wrapper.get('button[aria-label="停止生成"]').trigger('click')
+  create({ id: 41 })
+  const expected = nextDraft || original
+  await vi.waitFor(async () => expect((await db.kv.get('ai:draft:41'))?.value.content).toBe(expected))
+
+  expect(draft.element.value).toBe(expected)
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  expect(wrapper.findAll('.chat-msg.user')).toHaveLength(nextDraft ? 1 : 0)
+  expect(await db.kv.get('ai:draft')).toBeUndefined()
+})
+
 it('先点甲后点乙时只恢复最后选中会话的草稿', async () => {
   const sessions = [{ id: 72, title: '会话甲' }, { id: 73, title: '会话乙' }]
   aiApi.conversations.mockResolvedValue(sessions)
@@ -1038,6 +1207,24 @@ function isolatedCatalog() {
   aiPlatform.quote.mockResolvedValue({ quote_id: 'wallet-quote', model_id: isolatedModel.id })
 }
 
+it('已确认开启的钱包失去访问时，保留隔离状态并阻止下一次发送', async () => {
+  isolatedCatalog()
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'done', message_id: 41, run_id: 'wallet-run' })
+  })
+  await render({ consent: false })
+  aiPlatform.wallet.mockRejectedValue(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('已启动的隔离问答')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('研时额度暂不可读'))
+  await draft.setValue('下一条草稿')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  await draft.trigger('keydown', { key: 'Enter' })
+  expect(aiPlatform.chatStream).toHaveBeenCalledOnce()
+  expect(draft.element.value).toBe('下一条草稿')
+})
+
 it('目录仍在读取时先展示已有服务的额度，等待授权目录期间禁止提交', async () => {
   let resolveCatalog
   aiPlatform.catalog.mockImplementationOnce(() => new Promise(resolve => { resolveCatalog = resolve }))
@@ -1054,13 +1241,16 @@ it('目录仍在读取时先展示已有服务的额度，等待授权目录期�
 it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
   isolatedCatalog()
   aiApi.enabled.mockResolvedValue({ enabled: false, personal_api_enabled: false, search: true, tools: true })
+  aiApi.usage.mockResolvedValue({ requests: 3, remaining: 2, daily_limit: 5 })
   aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
     onEvent({ type: 'delta', text: '隔离测试回答' })
     onEvent({ type: 'done', message_id: 41, run_id: 'wallet-run',
-      receipt: { state: 'succeeded', quote_units: 132, debited_units: 21 } })
+      prompt_tokens: 500, completion_tokens: 299,
+      receipt: { state: 'succeeded', quote_units: 132, debited_units: 21, input_tokens: 500, output_tokens: 299 } })
   })
   await render({ consent: false })
-  expect(wrapper.text()).toContain('可用 1230')
+  expect(wrapper.text()).toContain('研时额度可用 1230 · 预占 0')
+  expect(wrapper.text()).not.toContain('今日已用 3 次')
   expect(wrapper.get('.search-btn').attributes('disabled')).toBeDefined()
   const consent = wrapper.get('.ai-options input[type=checkbox]')
   expect(consent.attributes('disabled')).toBeDefined()
@@ -1077,10 +1267,64 @@ it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
     modelId: isolatedModel.id, content: '检查隔离钱包', conversationId: 41,
   }))
   expect(aiApi.createConversation).toHaveBeenCalledWith({ scene: 'kaoyan', title: '检查隔离钱包' })
-  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('测试额度扣减 21'))
+  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"] > span').text()).toBe('研时额度消耗 21'))
+  expect(wrapper.text()).not.toContain('799 tokens')
 })
 
-it('断线后重试同一个隔离钱包请求复用请求键与会话，页面仅保留一次问答', async () => {
+it.each([
+  [0, '研时额度消耗 0'],
+  [null, '研时额度待结算'],
+])('隔离钱包收据区分零扣减和待结算', async (debitedUnits, label) => {
+  isolatedCatalog()
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'done', message_id: 41, run_id: 'wallet-run',
+      receipt: { quote_units: 132, debited_units: debitedUnits } })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('核对收据')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"] > span').text()).toBe(label))
+})
+
+it('隔离免费报价和收据明确标记免费，隐藏钱包余额并单独展示供应商明细', async () => {
+  isolatedCatalog()
+  aiPlatform.quote.mockResolvedValueOnce({
+    quote_id: 'free-quote', model_id: isolatedModel.id, policy_version: 'isolated-free-text-v1',
+  })
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'done', message_id: 41, run_id: 'free-run',
+      receipt: { billing_mode: 'free', debited_units: 0, input_tokens: 500, output_tokens: 299 } })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('检查免费收据')
+  await wrapper.get('.send-btn').trigger('click')
+
+  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"] > span').text()).toBe('本次免费'))
+  expect(wrapper.text()).toContain('隔离免费验收')
+  expect(wrapper.text()).not.toContain('研时额度可用')
+  expect(wrapper.text()).not.toContain('799')
+})
+
+it.each([
+  [409, 40925, '免费 AI 暂不可用'],
+  [429, 42925, '今日免费 AI 用量已达上限'],
+  [429, 42926, '免费 AI 服务暂时达到用量上限'],
+])('免费网关拒绝请求（%i / %i）时说明原因并保留草稿', async (status, code, message) => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValueOnce(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  aiPlatform.chatStream.mockRejectedValueOnce(Object.assign(new Error('服务拒绝请求'), { status, code }))
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('待继续的问题')
+  await wrapper.get('.send-btn').trigger('click')
+
+  await vi.waitFor(() => expect(wrapper.get('.retry-row').text()).toContain(message))
+  expect(draft.element.value).toBe('待继续的问题')
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+})
+
+it.each(reviewWidths)('%ipx 断线后重试复用请求键，页面仅保留一次问答', async (width) => {
+  window.happyDOM.setViewport({ width, height: 844 })
   isolatedCatalog()
   aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
     onEvent({ type: 'status', state:'waiting_first_token', message_id: 57, run_id:'wallet-run' })
@@ -1131,7 +1375,7 @@ it('重新打开正在生成的历史消息可刷新到终态，草稿不变并�
   await wrapper.findAll('button').find(button => button.text() === '查看用量收据').trigger('click')
   await flushPromises()
   expect(aiPlatform.receipt).toHaveBeenCalledExactlyOnceWith('history-run')
-  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('扣减 12')
+  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('研时额度消耗 12')
 })
 
 it('刷新前未收到结果时保存原请求，重开历史后恢复同一请求与收据', async () => {
@@ -1171,13 +1415,16 @@ it('刷新前未收到结果时保存原请求，重开历史后恢复同一请�
   expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined()
   await wrapper.findAll('button').find(button => button.text() === '查看用量收据').trigger('click')
   await flushPromises()
-  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('扣减 15')
+  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('研时额度消耗 15')
 })
 
 it.each([
-  [402, 40220, '测试额度不足', '新草稿'],
-  [404, 40421, '测试额度报价不存在', ''],
-  [409, 40923, '测试额度报价已失效', ''],
+  [402, 40220, '研时额度不足', '新草稿'],
+  [404, 40421, '研时额度报价不存在', ''],
+  [409, 40923, '研时额度报价已失效', ''],
+  [409, 40925, '免费 AI 暂不可用', '新草稿'],
+  [429, 42925, '今日免费 AI 用量已达上限', ''],
+  [429, 42926, '免费 AI 服务暂时达到用量上限', ''],
 ])('恢复隔离请求明确被拒绝（%i / %i）时释放会话并保留草稿', async (status, code, message, draftText) => {
   isolatedCatalog()
   const session = { id: 41, title: '待恢复的对话', scene: 'general', messages: [] }
@@ -1217,7 +1464,8 @@ it('恢复隔离请求仍在处理时保留原请求键并禁止重复发送', a
   expect(aiPlatform.quote).not.toHaveBeenCalled()
 })
 
-it('隔离报价过期后用新请求和新报价显式重试', async () => {
+it.each(reviewWidths)('%ipx 网关拒绝过期或上下文变化的报价后，显式重试保留请求 ID 并换报价', async (width) => {
+  window.happyDOM.setViewport({ width, height: 844 })
   isolatedCatalog()
   aiPlatform.quote.mockResolvedValueOnce({ quote_id: 'expired-quote', model_id: isolatedModel.id })
   aiPlatform.chatStream.mockRejectedValueOnce(Object.assign(new Error('报价已失效'), { status: 409, code: 40923 }))
@@ -1227,14 +1475,77 @@ it('隔离报价过期后用新请求和新报价显式重试', async () => {
   await wrapper.get('.send-btn').trigger('click')
   await vi.waitFor(() => expect(wrapper.get('.retry-row').text()).toContain('报价已失效'))
   expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined()
+  await vi.waitFor(() => expect(wrapper.get('.retry-row button').attributes('disabled')).toBeUndefined())
   await wrapper.get('.retry-row button').trigger('click')
   await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledTimes(2))
   const [first, second] = aiPlatform.chatStream.mock.calls.map(([body]) => body)
   expect(first.quoteId).toBe('expired-quote')
   expect(second.quoteId).toBe('wallet-quote')
-  expect(second.requestId).not.toBe(first.requestId)
+  expect(second.requestId).toBe(first.requestId)
   expect(second.conversationId).toBe(first.conversationId)
   expect(aiPlatform.quote).toHaveBeenCalledTimes(2)
+})
+
+it.each(reviewWidths)('%ipx 本地识别超过两分钟的报价并在重试时保留请求 ID', async (width) => {
+  window.happyDOM.setViewport({ width, height: 844 })
+  isolatedCatalog()
+  aiPlatform.quote.mockResolvedValueOnce({
+    quote_id: 'already-expired', model_id: isolatedModel.id, expires_at: new Date(Date.now() - 1).toISOString(),
+  })
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => onEvent({ type: 'done', message_id: 83 }))
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('用已经失效的报价')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.retry-row').text()).toContain('有效期两分钟'))
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  await vi.waitFor(() => expect(wrapper.get('.retry-row button').attributes('disabled')).toBeUndefined())
+  await wrapper.get('.retry-row button').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledOnce())
+  const [[firstQuote], [replacementQuote]] = aiPlatform.quote.mock.calls
+  expect(replacementQuote.requestId).toBe(firstQuote.requestId)
+  expect(aiPlatform.chatStream.mock.calls[0][0]).toMatchObject({ requestId: firstQuote.requestId, quoteId: 'wallet-quote' })
+})
+
+it.each(reviewWidths)('%ipx 历史恢复确认原报价失效后，重发恢复的草稿仍使用原请求 ID', async (width) => {
+  window.happyDOM.setViewport({ width, height: 844 })
+  isolatedCatalog()
+  const session = { id: 94, title: '恢复后报价失效', scene: 'general', messages: [] }
+  const request = {
+    requestId: 'original-request', conversationId: session.id, modelId: isolatedModel.id,
+    learningRecords: false, supportsLearningOptOut: true, scene: 'general', content: '等待恢复的原问题',
+    imageKeys: [], useTools: false, useSearch: false, quoteId: 'stored-expired-quote',
+  }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue(session)
+  await db.kv.put({ key: 'ai:pending-wallet:94', value: { request } })
+  aiPlatform.chatStream.mockRejectedValueOnce(Object.assign(new Error('报价已失效'), { status: 409, code: 40923 }))
+    .mockImplementationOnce(async (_body, onEvent) => onEvent({ type: 'done', message_id: 84 }))
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  await wrapper.get('.wallet-recovery button').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.composer textarea').element.value).toBe(request.content))
+  await vi.waitFor(() => expect(wrapper.get('.send-btn').attributes('disabled')).toBeUndefined())
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledTimes(2))
+  expect(aiPlatform.chatStream.mock.calls[1][0]).toMatchObject({
+    requestId: request.requestId, quoteId: 'wallet-quote', content: request.content,
+  })
+})
+
+it.each(reviewWidths)('%ipx 收据分别呈现研时额度、供应商 Token、成本与已核账单', async (width) => {
+  window.happyDOM.setViewport({ width, height: 844 })
+  isolatedCatalog()
+  aiPlatform.chatStream.mockImplementationOnce(async (_request, onEvent) => {
+    onEvent({ type: 'done', message_id: 81, receipt: { debited_units: 15, input_tokens: 0, output_tokens: 299 } })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('收据测试')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"] > span').text()).toBe('研时额度消耗 15'))
+  expect(wrapper.get('.ai-receipt-details').findAll('div').map(row => row.text())).toEqual([
+    '供应商用量：输入 0，输出 299 Token', '供应商成本：未提供', '已核账单：未提供',
+  ])
 })
 
 it('报价失败时保留草稿，并且不发起生成请求', async () => {
@@ -1245,7 +1556,7 @@ it('报价失败时保留草稿，并且不发起生成请求', async () => {
   await draft.setValue('待发送的问题')
   await wrapper.get('.send-btn').trigger('click')
   await vi.waitFor(() => expect(wrapper.get('.retry-row').text()).toContain('报价暂时不可用'))
-  expect(draft.element.value).toBe('待发送的问题')
+  await vi.waitFor(() => expect(draft.element.value).toBe('待发送的问题'))
   expect(aiPlatform.chatStream).not.toHaveBeenCalled()
   expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined()
 })
@@ -1266,12 +1577,15 @@ it('获取隔离报价期间停止时恢复草稿，无待恢复记录或出站�
   expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined()
 })
 
-it('历史已有同一钱包请求的终态时清理待恢复记录，不重新出站', async () => {
+it.each(reviewWidths.flatMap(width => [
+  [width, { state: 'succeeded' }], [width, { state: 'truncated' }], [width, { truncated: true }],
+]))('%ipx 历史已有同一钱包请求的终态 %j 时清理待恢复记录', async (width, terminal) => {
+  window.happyDOM.setViewport({ width, height: 844 })
   isolatedCatalog()
   const session = { id: 88, title: '已经结算的会话', scene: 'general' }
   aiApi.conversations.mockResolvedValue([session])
   aiApi.conversation.mockResolvedValue({ ...session,
-    messages: [{ id: 9, role: 'assistant', state: 'succeeded', run_id: 'confirmed-run', content: '已结算的回答' }] })
+    messages: [{ id: 9, role: 'assistant', ...terminal, run_id: 'confirmed-run', content: '已结算的回答' }] })
   await db.kv.put({ key: 'ai:pending-wallet:88', value: {
     request: { requestId: 'confirmed-request', conversationId: 88 }, runId: 'confirmed-run',
   } })
@@ -1279,5 +1593,6 @@ it('历史已有同一钱包请求的终态时清理待恢复记录，不重新�
   await openHistoryItem(session.title)
   await vi.waitFor(async () => expect(await db.kv.get('ai:pending-wallet:88')).toBeUndefined())
   expect(wrapper.text()).not.toContain('恢复请求')
+  if (terminal.truncated || terminal.state === 'truncated') expect(wrapper.get('.retry-row').text()).toContain('继续回答')
   expect(aiPlatform.chatStream).not.toHaveBeenCalled()
 })
