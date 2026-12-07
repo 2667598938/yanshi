@@ -40,6 +40,34 @@ function taskRow(title) {
   return row
 }
 
+async function openSwitchedTaskResult(changeOriginal) {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-12-06T12:00:00+08:00'))
+  await activateAccount(userId)
+  const subject = await useSubjectsStore().add({ id: 'math', name: '数学', color: '#6366f1', icon: 'book' })
+  const original = await useTasksStore().add({
+    title: '原任务积分题', subjectId: subject.id, acceptCriteria: '写出积分过程',
+  })
+  const next = await useTasksStore().add({ title: '新入口极限题', subjectId: subject.id })
+  const router = await mountLearningPages()
+  const timer = useTimerStore()
+
+  await taskRow(original.title).get('button[title="为此任务专注"]').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.task-focus-result').text()).toContain(original.title))
+  await wrapper.get('.start-btn').trigger('click')
+  await vi.waitFor(() => expect(timer.current?.taskId).toBe(original.id))
+
+  await router.push('/tasks')
+  if (changeOriginal) await changeOriginal(original.id)
+  await taskRow(next.title).get('button[title="为此任务专注"]').trigger('click')
+  await vi.waitFor(() => expect(router.currentRoute.value.query.taskId).toBe(next.id))
+  await vi.advanceTimersByTimeAsync(elapsedSeconds * 1000)
+  await wrapper.get('.active-controls .ctl-end').trigger('click')
+  await wrapper.get('.sheet button.btn-tomato').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.sheet .sheet-title').text()).toBe('已记录'))
+  return { original, next, timer }
+}
+
 afterEach(async () => {
   wrapper?.unmount()
   wrapper = undefined
@@ -48,6 +76,43 @@ afterEach(async () => {
     await db.delete()
     await activateAccount(null)
   }
+})
+
+it('从 B 入口结束 A 的专注时，结果只允许显式完成 A，下次启动仍使用 B', async () => {
+  const { original, next, timer } = await openSwitchedTaskResult()
+  const saved = await db.sessions.toArray()
+  expect(saved).toHaveLength(1)
+  expect(saved[0]).toMatchObject({ taskId: original.id, actualSec: elapsedSeconds })
+  expect(await db.tasks.get(original.id)).toEqual(original)
+  expect(await db.tasks.get(next.id)).toEqual(next)
+
+  const result = wrapper.get('.sheet .finished-task-result')
+  expect(result.text()).toContain(original.title)
+  expect(result.text()).toContain(original.acceptCriteria)
+  await result.get('button').trigger('click')
+  await vi.waitFor(() => expect(result.text()).toContain('此任务已完成'))
+  expect(result.find('button').exists()).toBe(false)
+  expect(await db.tasks.get(original.id)).toMatchObject({ done: 1 })
+  expect(await db.tasks.get(next.id)).toEqual(next)
+  expect(await db.sessions.toArray()).toEqual(saved)
+
+  await wrapper.get('.sheet button.btn-ghost').trigger('click')
+  await wrapper.get('button[aria-label="跳过复盘"]').trigger('click')
+  await wrapper.get('.active-controls .ctl-end').trigger('click')
+  expect(wrapper.get('.task-focus-result').text()).toContain(next.title)
+  await wrapper.get('.start-btn').trigger('click')
+  await vi.waitFor(() => expect(timer.current?.taskId).toBe(next.id))
+})
+
+it.each([
+  ['已完成', id => useTasksStore().toggle(id)],
+  ['已删除', id => useTasksStore().remove(id)],
+])('原任务%s时，专注结果没有任务确认操作', async (_state, changeOriginal) => {
+  const { original, next } = await openSwitchedTaskResult(changeOriginal)
+
+  expect(wrapper.find('.sheet .finished-task-result button').exists()).toBe(false)
+  expect(await db.sessions.toArray()).toMatchObject([{ taskId: original.id, actualSec: elapsedSeconds }])
+  expect(await db.tasks.get(next.id)).toEqual(next)
 })
 
 it('任务发起专注只记录一次时长，显式确认后才完成原任务', async () => {

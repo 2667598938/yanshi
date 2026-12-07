@@ -36,10 +36,10 @@ const { toggle: toggleNotify, busy: notifyBusy } = useNotificationPreference()
 const tasks = useTasksStore()
 const linkedTask = computed(() => tasks.list.find(t=>t.id===(timer.current?.taskId || route.query.taskId || timer.lastFinished?.session?.taskId)))
 const completingTask = ref(false)
-async function completeLinkedTask(){
-  if(!linkedTask.value || linkedTask.value.done || completingTask.value)return
+async function completeTask(task){
+  if(!task || task.done || completingTask.value)return
   completingTask.value=true
-  try{await tasks.toggle(linkedTask.value.id);toast('任务已标记完成')}
+  try{await tasks.toggle(task.id);toast('任务已标记完成')}
   catch(e){toast(e.message || '任务状态未保存')}
   finally{completingTask.value=false}
 }
@@ -107,6 +107,10 @@ async function addFocusSubject() {
 const sheet = ref(false) // false | 'confirm' | 'done'
 const note = ref('')
 const finished = ref(null)
+const finishedTask = computed(() => {
+  const taskId = finished.value?.taskId
+  return taskId ? tasks.list.find((task) => task.id === taskId) : undefined
+})
 const finishing = ref(false)
 const finishError = ref('')
 
@@ -372,7 +376,7 @@ watch(
         <strong>关联任务：{{linkedTask.title}}</strong>
         <p>已投入 {{Math.round((timer.taskSeconds?.[linkedTask.id]||0)/60)}} 分钟 · 预估 {{linkedTask.estimatedMin||0}} 分钟</p>
         <p v-if="linkedTask.acceptCriteria">做完的标准：{{linkedTask.acceptCriteria}}</p>
-        <button v-if="!timer.current && timer.lastFinished?.session?.taskId===linkedTask.id && !linkedTask.done" class="btn btn-primary" :disabled="completingTask" @click="completeLinkedTask">已达到标准，标记任务完成</button>
+        <button v-if="!timer.current && timer.lastFinished?.session?.taskId===linkedTask.id && !linkedTask.done" class="btn btn-primary" :disabled="completingTask" @click="completeTask(linkedTask)">已达到标准，标记任务完成</button>
         <p v-else-if="linkedTask.done">此任务已完成。继续学习可选择新的任务。</p>
         <p v-else>计时结束不会自动完成任务，请按实际成果确认。</p>
       </div>
@@ -628,6 +632,14 @@ watch(
           <div class="sheet-title">已记录</div>
           <div class="sheet-sub">
             实际专注 <b class="tnum">{{ Math.floor((finished?.actualSec || 0) / 60) }} 分 {{ (finished?.actualSec || 0) % 60 }} 秒</b>
+          </div>
+          <div v-if="finishedTask" class="finished-task-result">
+            <p>关联任务：{{ finishedTask.title }}</p>
+            <p v-if="finishedTask.acceptCriteria">做完的标准：{{ finishedTask.acceptCriteria }}</p>
+            <p v-if="finishedTask.done">此任务已完成</p>
+            <button v-else class="btn btn-outline btn-block mt8" :disabled="completingTask" @click="completeTask(finishedTask)">
+              已达到标准，标记任务完成
+            </button>
           </div>
           <button class="btn btn-primary btn-block" @click="goMistake">
             <NotebookPen :size="18" />顺手记一道错题
