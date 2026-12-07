@@ -11,9 +11,11 @@
 | [身份专项](../review-archives/R1-01A-admission/contracts/runtime-acceptance.candidate.json) | 48 | 历史状态来自固定 #32，当前 SHA 各项独立核对。 |
 | [AI 专项](../spec/42-r0-10-ai-governance.md) | 64 | ID 来自原测试表，实际场景与当前回归逐项对应。 |
 | [Owner 新增首期政策](AUTHORIZATION-LEDGER.json) | 第 16、18 节 | 免费额度、限额、平台预算和熔断独立核验。 |
-| [领域和历史测试目录](../spec/59-r0-15-traceability.md) | 以原表为准 | 各专题 ID、简述及历史回归按切片锁定，核对语义重叠。 |
-| [一致性问题](../spec/58-r0-15-consistency-audit.md) · [F5 发布阻断](../contracts/f5-blocker-release-gates.candidate.json) · [项目阻断](BLOCKER-REGISTER.json) | 以各原登记为准 | 保留原编号，开卡时引用确实影响该切片的条目。 |
+| [领域、工程专题和历史回归](../spec/59-r0-15-traceability.md) · [QA](../spec/12-acceptance.md) | 949 个编号，含已列 AI 专项 64 项 | 以专题表首列的单项编号为索引。范围式引用在原表查询。按切片锁定场景，核对语义重叠。 |
+| [一致性问题](../spec/58-r0-15-consistency-audit.md) · [F0 认证门禁](../spec/145-f0-auth-evidence-and-threat-gates.md) · [F5 发布阻断](../contracts/f5-blocker-release-gates.candidate.json) · [项目阻断](BLOCKER-REGISTER.json) | 28、9、11、6 | 保留原编号和状态来源，开卡时引用确实影响该切片的条目。 |
 
 `domain_sources_to_review` 表示基线存在相关领域入口，逐原子路径仍须确认。`unmapped` 表示尚未定位对应实现。`unreconciled` 表示历史材料尚未与当前要求逐行对账。`historical_covered`、`historical_partial` 继承旧候选映射的证据范围。规范来源、用例定义和原实现记录不能替代当前候选的运行证据。
+
+`source_issue_tracked` 和 `source_gate_tracked` 表示已经登记原问题或门禁。历史处置以及候选验收依赖保留在 `blockers` 和 `next_action`。同一个行为可能出现在专题、QA、F5 等清单，只有场景与预期结果核对后才共用运行证据。
 
 当前身份复验跟踪 [#145](https://github.com/2667598938/yanshi/pull/145)。中央任务状态及阻断以[现有队列](FOUR-CODEX-QUEUE.json)、[交接](HANDOFF-REGISTER.json)和[发布门禁](../spec/192-f5-release-gates-and-review.md)为准。
