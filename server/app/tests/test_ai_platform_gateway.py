@@ -1,10 +1,12 @@
 import json
+import select
 import socket
 import ssl
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import StreamRequestHandler, ThreadingTCPServer
 
 import pytest
 
@@ -362,3 +364,49 @@ def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, mon
         assert db.scalar(text('SELECT title FROM ai_conversations WHERE id = 1')) == 'Existing history'
         assert db.scalar(text('SELECT key_cipher FROM user_ai_keys WHERE user_id = 1')) == 'fixture-ciphertext'
     engine.dispose()
+
+
+
+def test_connect_proxy_uses_numeric_authority_and_preserves_tls(platform, upstream):
+    client, admin, _, _ = platform
+    seen, sni, _, _, _ = upstream
+    _, destination = ai_providers.public_addresses(HOST)[0]
+    requests = []
+
+    class ConnectRelay(StreamRequestHandler):
+        rbufsize = 0
+
+        def handle(self):
+            line = self.rfile.readline().decode('ascii').strip()
+            headers = []
+            while header := self.rfile.readline().strip():
+                headers.append(header)
+            requests.append((line, headers))
+            if line.split()[:2] != ['CONNECT', f'{destination[0]}:443']:
+                self.wfile.write(b'HTTP/1.1 403 Forbidden\r\n\r\n')
+                return
+            with socket.create_connection(destination, timeout=5) as provider_socket:
+                self.wfile.write(b'HTTP/1.1 200 Connection Established\r\n\r\n')
+                routes = {self.connection: provider_socket, provider_socket: self.connection}
+                while ready := select.select(list(routes), [], [], 5)[0]:
+                    for source in ready:
+                        chunk = source.recv(65536)
+                        if not chunk:
+                            return
+                        routes[source].sendall(chunk)
+
+    with ThreadingTCPServer(('127.0.0.1', 0), ConnectRelay) as proxy:
+        client.app.state.settings.ai_egress_proxy_url = f'http://127.0.0.1:{proxy.server_address[1]}'
+        worker = threading.Thread(target=proxy.serve_forever, daemon=True)
+        worker.start()
+        try:
+            cfg = connection(client, admin)
+            items = data(client.post(f'{ADMIN}/connections/{cfg["id"]}/discover', headers=admin))['items']
+            assert len(items) == 2
+        finally:
+            proxy.shutdown()
+            worker.join()
+    assert requests[0][0].split()[:2] == ['CONNECT', f'{destination[0]}:443']
+    assert all(b'Authorization' not in header for header in requests[0][1])
+    assert sni == [HOST]
+    assert seen[0][1]['Authorization'] == 'Bearer ' + KEY

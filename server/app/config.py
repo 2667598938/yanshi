@@ -110,6 +110,7 @@ class Settings(BaseSettings):
     brave_search_api_key: str = ""
     # AI Key 加密主密钥。生产启动时必须独立配置。
     ai_key_enc_secret: str = ""
+    ai_egress_proxy_url: str = ""  # Optional deployment-managed HTTP CONNECT proxy
     ai_probe_daily_limit: int = Field(default=0, ge=0, le=1000)
     ai_probe_daily_budget_minor: int = Field(default=0, ge=0, le=1_000_000_000)
     ai_probe_currency: str = Field(default="", pattern=r"^([A-Z]{3})?$")

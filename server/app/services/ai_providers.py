@@ -66,19 +66,60 @@ def public_addresses(host):
     return [(family, address) for family, _, _, _, address in records]
 
 
+def _proxy_address(value):
+    if not value:
+        return None
+    try:
+        url = urlsplit(value)
+        if (
+            url.scheme != 'http' or not url.hostname or url.username is not None
+            or url.password is not None or url.path not in ('', '/')
+            or url.port == 0 or '?' in value or '#' in value or any(ord(char) <= 32 for char in value)
+        ):
+            raise ValueError
+        return url.hostname, url.port or 80
+    except ValueError:
+        raise ProviderError('invalid_egress_proxy') from None
+
+
 class PinnedHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, host, *, timeout, context, proxy=None):
+        super().__init__(host, timeout=timeout, context=context)
+        self.proxy = proxy
+
+    def _proxy_socket(self, ip, timeout, deadline):
+        # Only the validated numeric destination is sent in CONNECT. The vendor
+        # hostname, credentials and HTTP request are handled by the TLS client.
+        tunnel = http.client.HTTPConnection(*self.proxy, timeout=timeout)
+        tunnel.response_class = partial(_deadline_response, deadline=deadline)
+        authority = f'[{ip}]:443' if ':' in ip else f'{ip}:443'
+        tunnel.set_tunnel(ip, 443, headers={'Host': authority})
+        try:
+            tunnel.connect()
+            sock, tunnel.sock = tunnel.sock, None
+            return sock
+        finally:
+            tunnel.close()
+
     def connect(self):
         deadline = time.monotonic() + self.timeout
         addresses = public_addresses(self.host)
         for family, address in addresses:
-            sock = socket.socket(family, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+            sock = None
             try:
+                remaining = max(0.001, deadline - time.monotonic())
+                if self.proxy:
+                    sock = self._proxy_socket(address[0], remaining, deadline)
+                else:
+                    sock = socket.socket(family, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+                    sock.settimeout(remaining)
+                    sock.connect(address)
                 sock.settimeout(max(0.001, deadline - time.monotonic()))
-                sock.connect(address)
                 self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
                 return
             except OSError:
-                sock.close()
+                if sock is not None:
+                    sock.close()
                 if time.monotonic() >= deadline:
                     break
         raise ProviderError('connect_failed')
@@ -119,10 +160,10 @@ def _deadline_response(sock, *, deadline, **kwargs):
     return http.client.HTTPResponse(_ResponseSocket(sock, deadline), **kwargs)
 
 
-def request_json(base_url, method, suffix, headers, payload=None, *, timeout=_TIMEOUT):
+def request_json(base_url, method, suffix, headers, payload=None, *, timeout=_TIMEOUT, proxy_url=""):
     url = urlsplit(normalize_base_url(base_url))
     deadline = time.monotonic() + timeout
-    client = PinnedHTTPSConnection(url.hostname, timeout=timeout, context=ssl.create_default_context())
+    client = PinnedHTTPSConnection(url.hostname, timeout=timeout, context=ssl.create_default_context(), proxy=_proxy_address(proxy_url))
     client.response_class = partial(_deadline_response, deadline=deadline)
     try:
         body = json.dumps(payload, ensure_ascii=True).encode() if payload is not None else None
@@ -168,9 +209,10 @@ _TOOL_SCHEMA = {
 
 
 class Provider:
-    def __init__(self, protocol, base_url, key):
+    def __init__(self, protocol, base_url, key, *, proxy_url=""):
         self.base_url = base_url
         self.key = key
+        self.proxy_url = proxy_url
         self.anthropic = protocol == 'anthropic'
         self.headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}
         if self.anthropic:
@@ -188,7 +230,7 @@ class Provider:
             if timeout <= 0:
                 raise ProviderError('upstream_timeout')
             query = '?' + urlencode({'after_id': cursor}) if cursor else ''
-            page, _ = request_json(self.base_url, 'GET', '/models' + query, self.headers, timeout=timeout)
+            page, _ = request_json(self.base_url, 'GET', '/models' + query, self.headers, timeout=timeout, proxy_url=self.proxy_url)
             items = page.get('data')
             if not isinstance(items, list):
                 raise ProviderError('upstream_protocol_error')
@@ -219,7 +261,7 @@ class Provider:
             raise ProviderError('invalid_model_id')
         payload = self._probe_payload(model_id, capability)
         endpoint = '/messages' if self.anthropic else '/chat/completions'
-        response, request_id = request_json(self.base_url, 'POST', endpoint, self.headers, payload)
+        response, request_id = request_json(self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url)
         if (
             not request_id or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', request_id)
             or self.key in request_id
