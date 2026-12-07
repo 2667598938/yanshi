@@ -136,3 +136,13 @@ def test_search_does_not_fabricate_results_without_config(client):
     import asyncio
     with pytest.raises(ApiError, match="尚未配置"):
         asyncio.run(ai_search.search_web(client.app.state.settings, "Synthetic query"))
+
+
+def test_public_page_address_selection_matches_gateway():
+    from ipaddress import ip_address
+
+    blocked = ("fec0::1", "::ffff:8.8.8.8", "::ffff:127.0.0.1", "64:ff9b::808:808",
+               "2002::1", "2001::1", "fe80::1", "::1", "0.0.0.0", "127.0.0.1", "169.254.1.1")
+    allowed = ("8.8.8.8", "2001:4860:4860::8888")
+    assert all(ai_search.blocked_address(ip_address(value)) for value in blocked)
+    assert not any(ai_search.blocked_address(ip_address(value)) for value in allowed)

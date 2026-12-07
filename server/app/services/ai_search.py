@@ -12,6 +12,22 @@ import httpx
 from ..errors import ApiError
 
 
+_SPECIAL_V6 = tuple(ipaddress.ip_network(value) for value in (
+    "64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2002::/16",
+))
+
+
+def blocked_address(address):
+    """Mirror the platform gateway's public-address selection."""
+    if (not address.is_global or address.is_multicast or address.is_reserved
+            or address.is_loopback or address.is_link_local or address.is_unspecified):
+        return True
+    return address.version == 6 and (
+        address.is_site_local or address.ipv4_mapped is not None
+        or any(address in network for network in _SPECIAL_V6)
+    )
+
+
 def valid_public_url(value):
     try:
         url = urlsplit(value)
@@ -51,10 +67,7 @@ async def fetch_public_page(url):
         async with asyncio.timeout(8):
             records = await asyncio.get_running_loop().getaddrinfo(host, 443, type=socket.SOCK_STREAM)
             addresses = list(dict.fromkeys(ipaddress.ip_address(record[4][0]) for record in records))
-            if not addresses or any(
-                not address.is_global or address.is_multicast or getattr(address, 'is_site_local', False)
-                for address in addresses
-            ):
+            if not addresses or any(blocked_address(address) for address in addresses):
                 return ''
             # Pin the HTTP connection to the checked address and keep normal hostname TLS verification.
             address = next((address for address in addresses if address.version == 4), addresses[0])

@@ -81,7 +81,7 @@ def owner_headers(client):
     return {"Authorization": "Bearer " + login_data["access_token"]}
 
 
-@pytest.mark.parametrize("path", ["/chat", "/chat/stream"])
+@pytest.mark.parametrize("path", ["/chat", "/chat/stream", "/runs"])
 def test_platform_gate_for_auto_and_manual(client, path):
     headers = owner_headers(client)
     for selector in ({}, {"model_mode": "auto"}, {"model_mode": "manual", "model_id": "selected"}):
@@ -90,6 +90,38 @@ def test_platform_gate_for_auto_and_manual(client, path):
     assert client.put("/api/v1/ai/key", headers=headers, json={}).status_code == 403
     response = client.post("/api/v1/ai/models", headers=headers, json={})
     assert (response.status_code, response.json()["code"]) == (409, 40920)
+
+
+def test_admin_ordinary_entry_is_blocked_without_supplier_egress(client, monkeypatch):
+    calls = []
+
+    def forbidden(*args, **kwargs):
+        calls.append(1)
+        raise AssertionError("供应商出站被调用")
+
+    monkeypatch.setattr(httpx, "AsyncClient", forbidden)
+    headers = owner_headers(client)
+    for path in ("/chat", "/chat/stream", "/runs"):
+        response = client.post("/api/v1/ai" + path, headers=headers,
+                               json={"content": "synthetic", "model_mode": "manual",
+                                     "model_id": "selected"})
+        assert (response.status_code, response.json()["code"]) == (409, 40920)
+    assert calls == []
+
+
+def test_catalog_exposes_block_and_learning_opt_out(client):
+    response = client.get("/api/v1/ai/catalog", headers=owner_headers(client))
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["models"] == []
+    assert (data["chat_available"], data["blocked_code"]) == (False, 40920)
+    assert data["personal_api_enabled"] is False
+    assert data["learning_records_opt_out"] is True
+
+
+def test_router_declares_learning_records_opt_out_capability():
+    from app.routers.ai import LEARNING_RECORDS_OPT_OUT
+    assert LEARNING_RECORDS_OPT_OUT is True
 
 
 @pytest.mark.parametrize("state", ["succeeded", "truncated", "canceled", "failed", "interrupted"])

@@ -42,6 +42,9 @@ from ..time import utcnow
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
 
+# 平台网关集成能力：仅当本路由确实支持 use_learning_records=false 时公布退出能力。
+LEARNING_RECORDS_OPT_OUT = True
+
 SCENE_LABELS = {
     "general": "通用问答",
     "kaoyan": "考研答疑",
@@ -156,6 +159,29 @@ def enabled(request: Request, user=Depends(get_current_user), db=Depends(get_db)
             "free_remaining": max(0, free_limit - ai_usage.used_today(db, user.id)),
         }
     )
+
+
+@router.get("/catalog")
+def catalog(user=Depends(get_current_user), db=Depends(get_db)):
+    """Expose the platform catalog contract without opening generation."""
+    module_name = f"{ai_service.__package__}.ai_gateway"
+    try:
+        gateway = import_module(module_name)
+    except ModuleNotFoundError as error:
+        if error.name != module_name:
+            raise
+    else:
+        return ok({**gateway.user_catalog(db, user.id),
+                   "learning_records_opt_out": LEARNING_RECORDS_OPT_OUT})
+    return ok({
+        "models": [],
+        "default_model_id": None,
+        "fallback_model_id": None,
+        "chat_available": False,
+        "blocked_code": 40920,
+        "personal_api_enabled": False,
+        "learning_records_opt_out": LEARNING_RECORDS_OPT_OUT,
+    })
 
 
 # ---------------------------------------------------------------- AI Key（VIP）
@@ -586,6 +612,7 @@ class ChatStreamResponse(StreamingResponse):
 
 
 @router.post("/chat/stream")
+@router.post("/runs")
 async def chat_stream(
     body: ChatRequest,
     request: Request,
