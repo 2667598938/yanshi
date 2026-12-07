@@ -4,6 +4,7 @@ import { Activity, Boxes, Cable, ScrollText } from 'lucide-vue-next'
 import OverviewPanel from './admin-ai/OverviewPanel.vue'
 import ConnectionsPanel from './admin-ai/ConnectionsPanel.vue'
 import ModelsPanel from './admin-ai/ModelsPanel.vue'
+import FreeAIPolicyPanel from './admin-ai/FreeAIPolicyPanel.vue'
 import UsagePanel from './admin-ai/UsagePanel.vue'
 import './admin-ai/admin-ai.css'
 
@@ -11,6 +12,7 @@ const panels = {
   overview: { label: '运行概览', icon: Activity, component: OverviewPanel },
   connections: { label: '渠道与密钥', icon: Cable, component: ConnectionsPanel },
   models: { label: '模型与发布', icon: Boxes, component: ModelsPanel },
+  freePolicy: { label: '免费额度与预算', icon: Activity, component: FreeAIPolicyPanel },
   usage: { label: '用量与日志', icon: ScrollText, component: UsagePanel },
 }
 const active = ref('overview')

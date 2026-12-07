@@ -27,7 +27,7 @@ const references = [
 ]
 const rows = computed(() => (records.value?.items ?? []).filter((entry) =>
   (!status.value || entry.status === status.value)
-  && matches(query.value, [entry.id, entry.statement_ref, entry.line_ref, entry.provider_request_id, entry.attempt_id]),
+  && matches(query.value, [entry.id, entry.statement_ref, entry.line_ref, entry.provider_request_id, entry.attempt_id, entry.free_run_id]),
 ))
 
 async function readPage(destination) {
@@ -121,6 +121,7 @@ async function save() {
     <p v-if="submitted" class="ai-notice" role="status">
       账单明细 {{ submitted.id }} 已记录 · {{ labelFor(statementStatuses, submitted.status) }}
       <template v-if="submitted.attempt_id != null"> · 观测 ID {{ submitted.attempt_id }}</template>
+      <template v-if="submitted.free_run_id != null"> · 免费运行 ID {{ submitted.free_run_id }}</template>
     </p>
     <div class="ai-filters">
       <label>账单渠道<select v-model="connectionId" :disabled="busy || !channels" @change="changeConnection">
@@ -148,6 +149,7 @@ async function save() {
               <td>
                 <span class="ai-chip" :data-active="entry.status === 'matched' || entry.status === 'matched_no_estimate'">{{ labelFor(statementStatuses, entry.status) }}</span>
                 <small v-if="entry.attempt_id != null">观测 ID {{ entry.attempt_id }}</small>
+                <small v-if="entry.free_run_id != null" class="ai-break">免费运行 ID {{ entry.free_run_id }}</small>
               </td>
             </tr>
           </tbody>
@@ -160,7 +162,7 @@ async function save() {
 
     <AiDialog v-if="form" title="录入供应商账单" :busy="busy" :error="error" @dismiss="close">
       <form class="ai-form" @submit.prevent="save">
-        <p class="ai-note">{{ selected.name }} · 匹配后会更新对应探测的实际成本，超过预留的账单将暂停后续当日探测。</p>
+        <p class="ai-note">{{ selected.name }} · 匹配后更新探测或免费运行的实际成本。超过预留或单次成本上限时，暂停当日后续对应调用。</p>
         <label v-for="[name, label] in references" :key="name">
           {{ label }}<input v-model.trim="form[name]" :name="name" maxlength="128" required :readonly="busy" />
         </label>

@@ -23,6 +23,10 @@ const overview = {
   connections: 1, models: 1, billing_ready: false,
   routing: { default_model_id: null, fallback_model_id: null }, probe_budget: probeBudget,
 }
+const freeUsage = {
+  day: '2026-12-07', requests: 0, known_tokens: 0, held_tokens: 0, awaiting_statement: 0,
+  held_minor: null, currency: null, matched_statement_minor: null, statement_exceeded: false, warning: null,
+}
 let wrapper
 
 function button(label) {
@@ -57,6 +61,154 @@ afterEach(() => {
 })
 
 describe('AI 管理合同', () => {
+  it('用户免费策略只编辑 Token 限额和暂停状态', async () => {
+    const path = base + '/free-ai/policies/users/17'
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === path && method === 'GET') return envelope({ daily_tokens: 300, daily_requests: 5, paused: false })
+      if (url === base + '/free-ai/usage/users/17') return envelope({ ...freeUsage, known_tokens: 180, held_tokens: 70 })
+      if (url === path && method === 'PUT') {
+        expect(body).toEqual({ daily_tokens: 900, paused: false })
+        return envelope(body)
+      }
+      throw new Error('Unexpected request: ' + url)
+    })
+    await click('免费额度与预算')
+    const load = wrapper.get('form')
+    await load.get('select').setValue('users')
+    await load.get('input').setValue('17')
+    await load.trigger('submit')
+    await flushPromises()
+    const edit = wrapper.findAll('form')[1]
+    expect(edit.text()).not.toContain('每日调用次数')
+    expect(wrapper.get('[aria-label="免费用量"]').text()).toContain('已使用或预留至少 80%')
+    await edit.get('input[type="number"]').setValue('900')
+    await edit.trigger('submit')
+    await flushPromises()
+    expect(fetch.mock.calls.filter(([url]) => url === path)).toHaveLength(2)
+    expect(wrapper.get('[aria-label="免费用量"]').text()).not.toContain('已使用或预留至少 80%')
+  })
+
+  it('在后台独立保存平台免费 AI 预算', async () => {
+    const path = base + '/free-ai/policies/platform/default'
+    const budget = { currency: 'CNY', daily_minor: 150, warning_percent: 80, paused: true }
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === base + '/free-ai/usage/platform/default') return envelope(freeUsage)
+      if (url === path && method === 'GET') return envelope(null)
+      if (url === path && method === 'PUT') {
+        expect(body).toEqual(budget)
+        return envelope(budget)
+      }
+      throw new Error('Unexpected request: ' + url)
+    })
+    await click('免费额度与预算')
+    await wrapper.findAll('form')[0].trigger('submit')
+    await flushPromises()
+    const edit = wrapper.findAll('form')[1]
+    await edit.get('input[type="text"], input[pattern]').setValue('CNY')
+    const [daily, threshold] = edit.findAll('input[type="number"]')
+    await daily.setValue('150')
+    await threshold.setValue('80')
+    await edit.get('input[type="checkbox"]').setValue(true)
+    await edit.trigger('submit')
+    await flushPromises()
+    expect(fetch.mock.calls.filter(([url]) => url === path)).toHaveLength(2)
+    expect(wrapper.text()).toContain('免费 AI 策略已保存')
+  })
+
+  it('按模型保存单次成本上限并拒绝无效值', async () => {
+    const path = base + '/free-ai/policies/models/model-uuid'
+    const budget = { currency: 'CNY', daily_minor: 150, warning_percent: 80, paused: false, max_request_minor: 15 }
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === path && method === 'GET') return envelope({ ...budget, max_request_minor: 10 })
+      if (url === base + '/free-ai/usage/models/model-uuid') return envelope(freeUsage)
+      if (url === path && method === 'PUT') {
+        expect(body).toEqual(budget)
+        return envelope(body)
+      }
+      throw new Error('Unexpected request: ' + url)
+    })
+    await click('免费额度与预算')
+    const load = wrapper.get('form')
+    await load.get('select').setValue('models')
+    await load.get('input').setValue('model-uuid')
+    await load.trigger('submit')
+    await flushPromises()
+    const edit = wrapper.findAll('form')[1]
+    const ceiling = edit.get('[name="max_request_minor"]')
+    expect(ceiling.element.value).toBe('10')
+    await ceiling.setValue('0')
+    await edit.trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('模型单次成本上限须为')
+    expect(fetch.mock.calls.filter(([, options]) => options.method === 'PUT')).toHaveLength(0)
+    await ceiling.setValue('15')
+    await edit.trigger('submit')
+    await flushPromises()
+    expect(fetch.mock.calls.filter(([, options]) => options.method === 'PUT')).toHaveLength(1)
+    expect(ceiling.element.value).toBe('15')
+  })
+
+  it('按网关预警展示预算，并在刷新后显示匹配金额、剩余预留和暂停', async () => {
+    let snapshot = { ...freeUsage, day: '2026-12-07', currency: 'CNY', held_minor: 80, awaiting_statement: 1, warning: true }
+    await render((url) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === base + '/free-ai/policies/platform/default') {
+        return envelope({ currency: 'CNY', daily_minor: 100, warning_percent: 80, paused: false })
+      }
+      if (url === base + '/free-ai/usage/platform/default') return envelope(snapshot)
+      throw new Error('Unexpected request: ' + url)
+    })
+    await click('免费额度与预算')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    const usage = wrapper.get('[aria-label="免费用量"]')
+    expect(usage.text()).toContain('已达到预算预警阈值')
+    expect(usage.text()).toContain('已匹配实际金额待核')
+    expect(usage.text()).toContain('未结成本预留CNY 80')
+    snapshot = { ...snapshot, held_minor: 0, matched_statement_minor: 0, awaiting_statement: 0, statement_exceeded: true, warning: false }
+    await click('刷新用量')
+    expect(usage.text()).not.toContain('已达到预算预警阈值')
+    expect(usage.text()).toContain('已匹配实际金额CNY 0')
+    expect(usage.text()).toContain('未结成本预留CNY 0')
+    expect(usage.text()).toContain('当前 UTC 日后续免费调用已暂停')
+    await click('刷新用量')
+    expect(usage.text()).toContain('当前 UTC 日后续免费调用已暂停')
+  })
+
+  it('管理员单独保存并确认发布研时 Token 价目', async () => {
+    const rates = { input_units_per_million: 100000, output_units_per_million: 300000, max_output: 256 }
+    const version = 'draft-version'
+    const path = base + '/models/model-uuid/user-credit-pricing'
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === base + '/connections') return envelope({ items: [item] })
+      if (url === base + '/models') return envelope({ items: [{ ...draft, user_credit_pricing: null }] })
+      if (url === path + '/draft' && method === 'PUT') {
+        expect(body).toEqual(rates)
+        return envelope({ draft: { ...rates, version } })
+      }
+      if (url === path + '/publish' && method === 'POST') {
+        expect(body).toEqual({ version })
+        return envelope({ draft: null, published: { ...rates, version } })
+      }
+      throw new Error('Unexpected request: ' + url)
+    })
+    await click('模型与发布')
+    await click('研时 Token 价目')
+    expect(button('发布价目').attributes('disabled')).toBeDefined()
+    const inputs = wrapper.findAll('dialog input[type="number"]')
+    for (const [index, value] of Object.values(rates).entries()) await inputs[index].setValue(String(value))
+    await submit()
+    expect(button('发布价目').attributes('disabled')).toBeDefined()
+    await wrapper.get('dialog input[type="checkbox"]').setValue(true)
+    await click('发布价目')
+    expect(fetch.mock.calls.filter(([url]) => url === path + '/publish')).toHaveLength(1)
+    expect(wrapper.find('dialog').exists()).toBe(false)
+  })
+
   it('按 API 合同保存密钥、发现模型、探测后发布并显示用量', async () => {
     let connectionSaved = false
     let model = null
@@ -554,6 +706,8 @@ describe('AI 管理合同', () => {
       id: 18, statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe',
       currency: 'CNY', amount_minor: 0, status: 'amount_difference', attempt_id: 41, created_at: observation.created_at,
     }
+    const freeRow = { ...row, id: 19, line_ref: 'row-2', amount_minor: 25,
+      status: 'ceiling_exceeded', attempt_id: null, free_run_id: 'free-run-19' }
     let saved = false
     const calls = await render((url, method, body) => {
       const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
@@ -570,7 +724,7 @@ describe('AI 管理合同', () => {
         if (!saved) return envelope({ items: [], next_before_id: null })
         return envelope(searchParams.get('before_id') === '18'
           ? { items: [{ ...row, id: 11, status: 'currency_mismatch', attempt_id: null }], next_before_id: null }
-          : { items: [row], next_before_id: 18 })
+          : { items: [freeRow, row], next_before_id: 18 })
       }
       throw new Error('Unexpected API request ' + method + ' ' + url)
     })
@@ -591,6 +745,9 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('tbody').text()).toContain('已匹配 · 金额有差异')
     expect(wrapper.get('tbody').text()).toContain('CNY 0')
     expect(wrapper.get('tbody').text()).toContain('观测 ID 41')
+    await click('刷新')
+    expect(wrapper.get('tbody').text()).toContain('已匹配 · 超出单次成本上限')
+    expect(wrapper.get('tbody').text()).toContain('免费运行 ID free-run-19')
     await click('下一页')
     expect(wrapper.get('tbody').text()).toContain('币种不符')
     expect(calls).toHaveBeenCalledWith(path + '?limit=25&before_id=18', expect.objectContaining({ method: 'GET' }))

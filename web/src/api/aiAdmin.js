@@ -9,6 +9,10 @@ function safeConnection({ id, name, protocol, base_url, enabled, key_configured 
 }
 
 export const aiAdminApi = {
+  freeAIPolicy: (scope, target) => http.get(base + '/free-ai/policies/' + scope + '/' + encodeURIComponent(target)),
+  freeAIUsage: (scope, target) => http.get(base + '/free-ai/usage/' + scope + '/' + encodeURIComponent(target)),
+  saveFreeAIPolicy: (scope, target, body) =>
+    http.put(base + '/free-ai/policies/' + scope + '/' + encodeURIComponent(target), body),
   overview: () => http.get(`${base}/overview`),
   connections: () => http.get(`${base}/connections`).then(({ items }) => ({ items: items.map(safeConnection) })),
   createConnection: (body) => http.post(`${base}/connections`, body).then(safeConnection),
@@ -20,6 +24,8 @@ export const aiAdminApi = {
   models: () => http.get(`${base}/models`),
   createModel: (body) => http.post(`${base}/models`, body),
   updateModel: (id, body) => http.patch(model(id), body),
+  saveUserCreditDraft: (id, body) => http.put(`${model(id)}/user-credit-pricing/draft`, body),
+  publishUserCreditPrice: (id, version) => http.post(`${model(id)}/user-credit-pricing/publish`, { version }),
   grant: (id, userId, allowed) => http.put(`${model(id)}/grants/${encodeURIComponent(userId)}`, { allowed }),
   probe: (id, capability) => http.post(`${model(id)}/probe`, { capability }),
   updateRouting: (body) => http.put(`${base}/routing`, body),
