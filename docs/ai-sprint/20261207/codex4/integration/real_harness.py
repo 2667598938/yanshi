@@ -12,6 +12,9 @@ SERVER = REPO / "server"
 OUT = Path(os.environ.get("YANSHI_INTEGRATION_OUT", REPO / "evidence"))
 TAG = os.environ.get("YANSHI_REAL_TAG", "real")
 OUT.mkdir(parents=True, exist_ok=True)
+# Every run starts from an empty ledger. The per-supplier database stores the connection
+# credential and stays on the execution machine; it is never committed.
+(OUT / f"{TAG}.sqlite").unlink(missing_ok=True)
 sys.path.insert(0, str(SERVER))
 os.chdir(SERVER)
 

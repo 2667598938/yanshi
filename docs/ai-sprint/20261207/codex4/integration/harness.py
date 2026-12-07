@@ -20,6 +20,9 @@ REPO = next(p for p in Path(__file__).resolve().parents if (p / "server" / "app"
 SERVER = REPO / "server"
 OUT = Path(os.environ.get("YANSHI_INTEGRATION_OUT", REPO / "evidence"))
 OUT.mkdir(parents=True, exist_ok=True)
+# Every run starts from an empty ledger: a model left verified by an earlier run would
+# let "publishing before a passed probe" succeed and silently invalidate that check.
+(OUT / "integration.sqlite").unlink(missing_ok=True)
 sys.path.insert(0, str(SERVER))
 os.chdir(SERVER)
 

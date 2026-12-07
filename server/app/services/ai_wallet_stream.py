@@ -60,6 +60,7 @@ def stream_run(sessions, run, provider, call):
                         reason = {
                             'upstream_timeout': 'provider_timeout',
                             'upstream_incomplete': 'provider_incomplete',
+                            'upstream_model_mismatch': 'provider_mismatch',
                         }.get(str(error), 'provider_failed')
                         outcome = finish(reason=reason)
                     else:

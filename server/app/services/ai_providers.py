@@ -209,6 +209,22 @@ _TOOL_SCHEMA = {
     'required': ['result'],
     'additionalProperties': False,
 }
+_SNAPSHOT_SUFFIX = re.compile(r'[-:.@]?\d{2,8}(?:[-_.]\d{1,6})*')
+
+
+def _model_matches(requested, returned):
+    """Whether the model named by the upstream is the one that was requested.
+
+    A dated snapshot of the requested model (``gpt-4o-mini-2024-07-18``) still identifies it.
+    Another model, or a sibling variant such as ``glm-5.3-flashx`` in place of ``glm-5.3``, does not.
+    An upstream that names no model is not reported as a mismatch.
+    """
+    if not isinstance(returned, str) or not returned.strip():
+        return True
+    requested, returned = requested.strip().casefold(), returned.strip().casefold()
+    if requested == returned:
+        return True
+    return returned.startswith(requested) and bool(_SNAPSHOT_SUFFIX.fullmatch(returned[len(requested):]))
 
 
 class Provider:
@@ -266,6 +282,7 @@ class Provider:
         endpoint = '/messages' if self.anthropic else '/chat/completions'
         response, request_id = request_json(self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url)
         request_id = self._safe_request_id(request_id)
+        self._verify_model(model_id, response)
         if self.anthropic:
             reason = response.get('stop_reason')
         else:
@@ -279,6 +296,11 @@ class Provider:
 
     def _safe_request_id(self, value):
         return value if value and re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', value) and self.key not in value else None
+
+    def _verify_model(self, requested, response):
+        """A reply that names another model says nothing about the requested one."""
+        if not _model_matches(requested, response.get('model')):
+            raise ProviderError('upstream_model_mismatch')
 
     def complete_text(self, model_id, messages, max_output, *, on_request_id=None):
         """Return a complete bounded text response and verifiable token counts."""
@@ -298,6 +320,7 @@ class Provider:
             self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url,
             on_request_id=save_reference if on_request_id is not None else None,
         )
+        self._verify_model(model_id, raw)
         try:
             if self.anthropic:
                 finish_reason = raw['stop_reason']
