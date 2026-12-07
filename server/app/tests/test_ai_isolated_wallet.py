@@ -17,6 +17,7 @@ from app.models import AIMessage, User
 from app.models.ai import AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletQuote, AIWalletRun
 from app.seed import seed
 from app.services import ai_wallet
+from app.services.ai_providers import Provider, ProviderError
 from app.services.security import hash_password
 from app.schemas.ai import AIPlatformChatInput
 from app.time import utcnow
@@ -252,6 +253,30 @@ def test_wallet_provider_failure_releases_without_delivering(wallet, upstream, c
     report = data(client.get(f'{ADMIN}/wallet/reconciliation/runs/{receipt["run_id"]}', headers=admin))
     assert report['provider_usage_quality'] == 'unknown' and report['supplier_cost_minor'] is None
     assert report['consistent'] is True and report['ledger_outstanding_units'] == 0
+
+
+@pytest.mark.parametrize('code,reason', [
+    ('upstream_timeout', 'provider_timeout'),
+    ('upstream_incomplete', 'provider_incomplete'),
+    ('private fixture detail', 'provider_failed'),
+])
+def test_wallet_replays_sanitized_provider_failure_without_debit(wallet, monkeypatch, code, reason):
+    grant(wallet, 500)
+    calls = []
+
+    def fail(*args):
+        calls.append(True)
+        raise ProviderError(code)
+
+    monkeypatch.setattr(Provider, 'complete_text', fail)
+    result = events(send(wallet, 'provider-failure'))[-1]
+    assert result['type'] == 'error' and result['state'] == 'failed'
+    assert result['receipt']['reason'] == reason
+    assert result['receipt']['debited_units'] == 0
+    assert 'private fixture detail' not in json.dumps(result)
+    assert balance(wallet)['available'] == 500 and balance(wallet)['reserved'] == 0
+    assert events(send(wallet, 'provider-failure'))[-1]['receipt'] == result['receipt']
+    assert len(calls) == 1
 
 
 def test_wallet_delivered_truncation_settles_verified_usage_and_survives_replay(wallet, upstream):

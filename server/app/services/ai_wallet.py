@@ -19,6 +19,8 @@ POLICY = {'version': 'isolated-text-v1', 'input_units': 1, 'output_units': 1, 'm
 QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
     'provider_failed': 'AI 服务异常，请稍后重试',
+    'provider_timeout': '模型服务响应超时，本次未扣额度',
+    'provider_incomplete': '模型服务未完整返回，本次未扣额度',
     'usage_unverified': '无法核实模型用量，本次未扣额度',
     'canceled': '用户已停止生成',
     'interrupted': '生成连接已中断',

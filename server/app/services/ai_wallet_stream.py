@@ -51,8 +51,12 @@ def stream_run(sessions, run, provider, call):
                             provider.complete_text, model, messages, run.policy['max_output'],
                             abandon_on_cancel=True,
                         )
-                    except ProviderError:
-                        outcome = finish(reason='provider_failed')
+                    except ProviderError as error:
+                        reason = {
+                            'upstream_timeout': 'provider_timeout',
+                            'upstream_incomplete': 'provider_incomplete',
+                        }.get(str(error), 'provider_failed')
+                        outcome = finish(reason=reason)
                     else:
                         outcome = finish(result=result)
             with sessions() as db:
