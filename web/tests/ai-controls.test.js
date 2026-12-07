@@ -117,6 +117,16 @@ describe('AiModelPicker', () => {
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
     expect(wrapper.get('.ai-ctrl-trigger').attributes('aria-expanded')).toBe('false')
   })
+
+  it('打开附件菜单时自动互斥关闭模型菜单，避免弹窗重叠', async () => {
+    const picker = mount(AiModelPicker, { props: { models: sampleModels, modelValue: 'auto' } })
+    const attach = mount(AiAttachmentMenu, { props: { capabilities: { album: true } } })
+    await picker.get('.ai-ctrl-trigger').trigger('click')
+    expect(picker.find('[role="listbox"]').exists()).toBe(true)
+    await attach.get('.ai-ctrl-icon-trigger').trigger('click')
+    expect(attach.find('[role="menu"]').exists()).toBe(true)
+    expect(picker.find('[role="listbox"]').exists()).toBe(false)
+  })
 })
 
 describe('AiAttachmentMenu', () => {

@@ -92,6 +92,7 @@ function setOpen(next) {
   if (props.disabled && next) return
   if (open.value === next) return
   open.value = next
+  if (next) window.dispatchEvent(new CustomEvent('yanshi:ai-popover-open', { detail: rootEl.value }))
   emit('open-change', next)
 }
 
@@ -130,8 +131,18 @@ function onDocPointerDown(event) {
   }
 }
 
-onMounted(() => document.addEventListener('pointerdown', onDocPointerDown))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerDown))
+function onSiblingOpen(event) {
+  if (open.value && event.detail !== rootEl.value) setOpen(false)
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocPointerDown)
+  window.addEventListener('yanshi:ai-popover-open', onSiblingOpen)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocPointerDown)
+  window.removeEventListener('yanshi:ai-popover-open', onSiblingOpen)
+})
 </script>
 
 <template>
