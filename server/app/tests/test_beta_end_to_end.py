@@ -1,11 +1,10 @@
-"""密码内测策略下跨模块闭环；仅替换供应商HTTP传输，应用业务逻辑全部真实运行。"""
+"""密码内测策略下的历史 AI 管理和自习室闭环。"""
 
 import json
 from datetime import datetime, timezone
-import httpx
+from app.tests.ai_history_fixtures import historical_key, historical_reply
 from app.tests.conftest import login
 from app.tests.test_rooms import h, make_member
-from app.tests.test_group_v1 import push
 
 
 def actors(client):
@@ -16,126 +15,35 @@ def actors(client):
     return admin, owner, row["id"]
 
 
-def test_byok_models_stream_private_context_import_undo_and_history(
-    client, monkeypatch
-):
+def test_private_ai_history_import_and_undo_after_retirement(client):
     admin, owner, uid = actors(client)
-    assert (
-        client.put(
-            f"/api/v1/admin/members/{uid}",
-            headers=admin,
-            json={"vip_action": "grant", "vip_days": 30, "note": "完整闭环验收"},
-        ).status_code
-        == 200
-    )
-    push(
-        client,
-        owner,
-        [
-            {
-                "id": "self-task",
-                "type": "task",
-                "title": "本人积分练习",
-                "estimatedMin": 30,
-            }
-        ],
-    )
-    push(
-        client,
-        admin,
-        [{"id": "peer-task", "type": "task", "title": "其他成员的秘密任务"}],
-    )
-    client.put("/api/v1/users/me", headers=owner, json={"is_private_mode": True})
-    key = "sk-isolated-protocol-test-12345678"
-    response = client.put(
-        "/api/v1/ai/key",
-        headers=owner,
-        json={"provider": "deepseek", "model": "actual-model", "api_key": key},
-    )
-    assert response.status_code == 200, response.text
-    assert key not in response.text
-    original_client = httpx.AsyncClient
-    captured = []
+    assert client.put(
+        f"/api/v1/admin/members/{uid}", headers=admin,
+        json={"vip_action": "grant", "vip_days": 30, "note": "完整闭环验收"},
+    ).status_code == 200
+    assert client.put("/api/v1/users/me", headers=owner, json={"is_private_mode": True}).status_code == 200
+    historical_key(client, uid, "synthetic-history-key-1234")
+    catalog = client.get("/api/v1/ai/catalog", headers=owner).json()["data"]
+    assert catalog["personal_api_enabled"] is False and catalog["chat_available"] is False
     answer = (
         "先完成积分练习。\n```yanshi_tasks\n"
-        + json.dumps(
-            {
-                "tasks": [
-                    {
-                        "title": "明天复习积分",
-                        "estimated_min": 30,
-                        "accept_criteria": "完成5题",
-                    }
-                ]
-            },
-            ensure_ascii=False,
-        )
+        + json.dumps({"tasks": [{"title": "明天复习积分", "estimated_min": 30, "accept_criteria": "完成5题"}]},
+                     ensure_ascii=False)
         + "\n```"
     )
-
-    def provider(request):
-        assert request.headers["Authorization"] == "Bearer " + key
-        if request.url.path.endswith("/models"):
-            return httpx.Response(200, json={"data": [{"id": "actual-model"}]})
-        body = json.loads(request.content)
-        captured.append(body)
-        assert body["model"] == "actual-model"
-        assert body["stream"] is True
-        return httpx.Response(
-            200,
-            text="data: "
-            + json.dumps({"choices": [{"delta": {"content": answer}}]})
-            + "\n\ndata: "
-            + json.dumps(
-                {"usage": {"prompt_tokens": 20, "completion_tokens": 30}, "choices": []}
-            )
-            + "\n\ndata: [DONE]\n\n",
-            headers={"content-type": "text/event-stream"},
-        )
-
-    monkeypatch.setattr(
-        httpx,
-        "AsyncClient",
-        lambda **kw: original_client(transport=httpx.MockTransport(provider), **kw),
-    )
-    catalog = client.post(
-        "/api/v1/ai/models", headers=owner, json={"provider": "deepseek"}
-    )
-    assert catalog.json()["data"]["models"] == ["actual-model"]
-    cid = client.post(
-        "/api/v1/ai/conversations", headers=owner, json={"scene": "plan"}
-    ).json()["data"]["id"]
-    response = client.post(
-        "/api/v1/ai/chat/stream",
-        headers=owner,
-        json={
-            "conversation_id": cid,
-            "scene": "plan",
-            "content": "基于我的任务安排明天",
-        },
-    )
-    assert response.status_code == 200
-    events = [
-        json.loads(line[6:])
-        for line in response.text.splitlines()
-        if line.startswith("data: ")
-    ]
-    assert [e["type"] for e in events] == ["delta", "done"]
-    mid = events[-1]["message_id"]
-    assert events[-1]["suggested_tasks"][0]["title"] == "明天复习积分"
-    context = json.dumps(captured[0]["messages"], ensure_ascii=False)
-    assert (
-        "本人积分练习" in context
-        and "其他成员的秘密任务" not in context
-        and key not in context
-    )
+    cid, mid = historical_reply(client, owner, answer)
+    response = client.post("/api/v1/ai/chat/stream", headers=owner, json={
+        "conversation_id": cid, "scene": "plan", "content": "基于我的任务安排明天",
+    })
+    assert (response.status_code, response.json()["code"]) == (409, 40920)
     assert (
         client.get(f"/api/v1/ai/conversations/{cid}", headers=admin).status_code == 404
     )
     messages = client.get(f"/api/v1/ai/conversations/{cid}", headers=owner).json()[
         "data"
     ]["messages"]
-    assert messages[-1]["content"] == answer
+    assert len(messages) == 1 and messages[0]["content"] == answer
+    assert messages[0]["suggested_tasks"][0]["title"] == "明天复习积分"
     url = f"/api/v1/ai/messages/{mid}"
     assert (
         client.post(

@@ -4,6 +4,9 @@ import json
 import uuid
 from sqlalchemy import select
 from app.models import LearningRecord, TimeNode
+from app.services.ai import build_messages
+from app.services.ai_context import account_context
+from app.tests.ai_history_fixtures import historical_reply, history_owner
 from app.tests.conftest import login
 from app.tests.test_ai import friend as friend
 from app.tests.test_attachment import upload
@@ -256,7 +259,7 @@ def test_personal_schools_unlimited_delete_no_reseed_and_images(client):
     assert client.get("/api/v1/schools", headers=h).json()["data"] == []
 
 
-def test_ai_owner_context_and_confirmed_import(client, friend, monkeypatch):
+def test_ai_owner_context_and_confirmed_historical_import(client, history_owner):
     admin = headers(client)
     peer_record = {
         "id": "peer-secret",
@@ -266,7 +269,7 @@ def test_ai_owner_context_and_confirmed_import(client, friend, monkeypatch):
     push(client, admin, [peer_record])
     push(
         client,
-        friend,
+        history_owner,
         [
             {
                 "id": "own-task",
@@ -285,40 +288,11 @@ def test_ai_owner_context_and_confirmed_import(client, friend, monkeypatch):
             session_record("own-session", 1500),
         ],
     )
-    client.put("/api/v1/users/me", headers=friend, json={"is_private_mode": True})
-    captured = {}
-
-    async def fake(settings, messages):
-        captured["messages"] = messages
-        return (
-            "明日计划\n```yanshi_tasks\n"
-            + json.dumps(
-                {
-                    "tasks": [
-                        {
-                            "title": "巩固积分",
-                            "due_date": "2026-10-26",
-                            "estimated_min": 50,
-                        }
-                    ]
-                },
-                ensure_ascii=False,
-            )
-            + "\n```"
-        )
-
-    monkeypatch.setattr("app.services.ai.call_ark", fake)
-    cid = client.post("/api/v1/ai/conversations", headers=friend, json={}).json()[
-        "data"
-    ]["id"]
-    result = client.post(
-        "/api/v1/ai/chat",
-        headers=friend,
-        json={"conversation_id": cid, "content": "帮我计划明天"},
-    )
-    assert result.status_code == 200, result.text
-    data = result.json()["data"]
-    payload = json.dumps(captured["messages"], ensure_ascii=False)
+    client.put("/api/v1/users/me", headers=history_owner, json={"is_private_mode": True})
+    uid = client.get("/api/v1/auth/me", headers=history_owner).json()["data"]["id"]
+    with client.app.state.session_factory() as db:
+        context = account_context(db, uid, 8000)
+    payload = json.dumps(build_messages("plan", [], "帮我计划明天", context), ensure_ascii=False)
     assert (
         "复习积分" in payload
         and "完成英语" in payload
@@ -326,19 +300,22 @@ def test_ai_owner_context_and_confirmed_import(client, friend, monkeypatch):
         and "45" in payload
     )
     assert peer_record["title"] not in payload and "api_key" not in payload
-    path = f"/api/v1/ai/messages/{data['message_id']}/import-tasks"
-    assert len(data["suggested_tasks"]) == 1
+    tasks = [{"title": "巩固积分", "due_date": "2026-10-26", "estimated_min": 50}]
+    answer = "明日计划\n```yanshi_tasks\n" + json.dumps({"tasks": tasks}, ensure_ascii=False) + "\n```"
+    cid, mid = historical_reply(client, history_owner, answer)
+    history = client.get(f"/api/v1/ai/conversations/{cid}", headers=history_owner).json()["data"]
+    assert len(history["messages"][-1]["suggested_tasks"]) == 1
+    path = f"/api/v1/ai/messages/{mid}/import-tasks"
     assert (
-        client.post(path, headers=friend, json={"confirmed": False}).status_code == 400
+        client.post(path, headers=history_owner, json={"confirmed": False}).status_code == 400
     )
     assert client.post(path, headers=admin, json={"confirmed": True}).status_code in (
         403,
         404,
     )
     for _ in range(2):
-        response = client.post(path, headers=friend, json={"confirmed": True})
+        response = client.post(path, headers=history_owner, json={"confirmed": True})
         assert response.status_code == 200, response.text
-    uid = client.get("/api/v1/auth/me", headers=friend).json()["data"]["id"]
     with client.app.state.session_factory() as db:
         imported = db.scalars(
             select(LearningRecord).where(
@@ -346,16 +323,12 @@ def test_ai_owner_context_and_confirmed_import(client, friend, monkeypatch):
             )
         ).all()
         assert len(imported) == 1 and json.loads(imported[0].body)["estimatedMin"] == 50
-    # P3-a 开闸后 use_tools 不再被 403 拦在门口（旧期望已过期）：
-    # 请求进入 run_agent，本测试环境无可达的真实服务商，工具调用在连接
-    # 服务商时失败，返回 502/50201。断言“过门 + 服务商失败”即锁定 P3 行为。
     resp = client.post(
         "/api/v1/ai/chat",
-        headers=friend,
+        headers=history_owner,
         json={"content": "操作页面", "use_tools": True},
     )
-    assert resp.status_code == 502, resp.text
-    assert resp.json()["code"] == 50201
+    assert (resp.status_code, resp.json()["code"]) == (409, 40920)
 
 
 def test_ai_malformed_task_blocks_are_not_importable():
