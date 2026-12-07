@@ -697,6 +697,12 @@ function reconcilePendingWallet() {
   }
 }
 
+const walletRejection = {
+  40220: '测试额度不足，当前请求没有生成回答。',
+  40421: '测试额度报价不存在，请重新发送原问题。',
+  40923: '测试额度报价已失效，请重新发送原问题。',
+}
+
 async function recoverWalletRequest() {
   const pending = pendingWallet.value
   if (!pending || !isolatedText.value || walletError.value || walletRecovering.value || sending.value ||
@@ -720,14 +726,17 @@ async function recoverWalletRequest() {
     }
   } catch (error) {
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
-    if (error.code === 40923) {
+    const rejection = walletRejection[error.code]
+    // The gateway checks for an existing run before validating the quote or reserving credits.
+    if (rejection && !pendingWallet.value?.runId) {
       await clearPendingWallet(pending.request)
       if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
       if (!input.value && !attachments.value.length && !documents.value.length) {
         input.value = pending.request.content
         persistDraft()
       }
-      toast('测试额度报价已失效，请重新发送原问题')
+      refreshWallet()
+      toast(rejection)
       return
     }
     walletRecoveryError.value = error.message || '恢复请求失败，请稍后重试'
@@ -887,11 +896,13 @@ async function send(attempt) {
       }
       else {
         reply.failed = true
-        reply.error = e.message || '请求未完成'
-        if (walletRequest && (!e.status || e.status >= 500 || e.code === 40922)) reply.walletReplay = walletRequest
-        else if (walletRequest && (!attempt?.walletRequest || e.code === 40923)) walletTerminal = true
-        if (e.code === 40220) reply.error = '测试额度不足，当前请求没有生成回答。'
-        if (e.code === 40923) reply.error = '测试额度报价已失效，请重试获取新报价。'
+        const rejection = useWallet ? walletRejection[e.code] : ''
+        reply.error = rejection || e.message || '请求未完成'
+        if (walletRequest) {
+          if (rejection && !pendingWallet.value?.runId) walletTerminal = true
+          else if (attempt?.walletRequest || !e.status || e.status >= 500 || e.code === 40922) reply.walletReplay = walletRequest
+          else walletTerminal = true
+        }
         if (usingPlatform && (e.status === 403 || e.status === 404 || e.status === 409)) loadCatalog()
       }
     }

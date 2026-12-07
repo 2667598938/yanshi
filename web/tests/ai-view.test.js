@@ -1174,6 +1174,49 @@ it('刷新前未收到结果时保存原请求，重开历史后恢复同一请�
   expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('扣减 15')
 })
 
+it.each([
+  [402, 40220, '测试额度不足', '新草稿'],
+  [404, 40421, '测试额度报价不存在', ''],
+  [409, 40923, '测试额度报价已失效', ''],
+])('恢复隔离请求明确被拒绝（%i / %i）时释放会话并保留草稿', async (status, code, message, draftText) => {
+  isolatedCatalog()
+  const session = { id: 41, title: '待恢复的对话', scene: 'general', messages: [] }
+  const request = { requestId: 'undispatched-request', conversationId: session.id, quoteId: 'saved-quote', content: '原问题' }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue(session)
+  await db.kv.put({ key: 'ai:pending-wallet:41', value: { request } })
+  aiPlatform.chatStream.mockRejectedValueOnce(Object.assign(new Error(message), { status, code }))
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue(draftText)
+  await wrapper.findAll('button').find(button => button.text() === '恢复请求').trigger('click')
+  await vi.waitFor(() => expect(draft.element.value).toBe(draftText || request.content))
+  await vi.waitFor(() => expect(wrapper.get('.send-btn').attributes('disabled')).toBeUndefined())
+  expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined()
+  expect(aiPlatform.chatStream.mock.calls.map(([payload]) => payload)).toEqual([request])
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining(message))
+})
+
+it('恢复隔离请求仍在处理时保留原请求键并禁止重复发送', async () => {
+  isolatedCatalog()
+  const session = { id: 41, title: '仍在处理的对话', scene: 'general', messages: [] }
+  const request = { requestId: 'processing-request', conversationId: session.id, quoteId: 'saved-quote', content: '原问题' }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue(session)
+  await db.kv.put({ key: 'ai:pending-wallet:41', value: { request } })
+  aiPlatform.chatStream.mockRejectedValueOnce(Object.assign(new Error('该请求正在处理'), { status: 409, code: 40922 }))
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  await wrapper.get('.composer textarea').setValue('新草稿')
+  await wrapper.findAll('button').find(button => button.text() === '恢复请求').trigger('click')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('该请求正在处理'))
+  expect(await db.kv.get('ai:pending-wallet:41')).toEqual({ key: 'ai:pending-wallet:41', value: { request } })
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+})
+
 it('隔离报价过期后用新请求和新报价显式重试', async () => {
   isolatedCatalog()
   aiPlatform.quote.mockResolvedValueOnce({ quote_id: 'expired-quote', model_id: isolatedModel.id })
