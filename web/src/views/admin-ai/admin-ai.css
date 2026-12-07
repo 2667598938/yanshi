@@ -527,6 +527,129 @@
   height: 100%;
 }
 
+/* ---------- 免费额度作用域切换、进度遥测与双栏卡片 ---------- */
+.ai-scope-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ad-border);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.ai-scope-btn {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--sub);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 160ms var(--ad-ease);
+}
+
+.ai-scope-btn:hover:not(.active):not(:disabled) {
+  color: var(--ink);
+  background: rgba(79, 70, 229, 0.06);
+}
+
+.ai-scope-btn.active {
+  color: #4338ca;
+  background: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.14);
+}
+
+.ai-split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 14px;
+  margin-top: 12px;
+  align-items: start;
+}
+
+.ai-glass-card {
+  padding: 18px;
+  border: 1px solid var(--ad-border);
+  border-radius: 20px;
+  background: var(--ad-surface);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  box-shadow: var(--ad-shadow);
+}
+
+.ai-glass-card h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ai-quota-box {
+  margin: 12px 0 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(248, 250, 255, 0.72);
+  border: 1px solid rgba(79, 70, 229, 0.09);
+}
+
+.ai-quota-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sub);
+  margin-bottom: 8px;
+}
+
+.ai-quota-meter {
+  width: 100%;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: rgba(79, 70, 229, 0.1);
+  overflow: hidden;
+}
+
+.ai-quota-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: width 380ms var(--ad-ease);
+}
+
+.ai-quota-fill.tone-warn {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.ai-quota-fill.tone-danger {
+  background: linear-gradient(90deg, #e11d48, #fb7185);
+}
+
+.ai-chip[data-tone="warn"] {
+  border-color: rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.1);
+  color: #b45309;
+}
+
+.ai-chip[data-tone="danger"] {
+  border-color: rgba(225, 29, 72, 0.3);
+  background: rgba(225, 29, 72, 0.1);
+  color: #be123c;
+}
+
+.ai-pause-toggle {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(248, 250, 255, 0.8);
+  border: 1px solid rgba(79, 70, 229, 0.11);
+}
+
 .ai-metrics dd small {
   font-size: 12px;
   font-weight: 500;

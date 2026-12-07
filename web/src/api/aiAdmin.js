@@ -18,6 +18,7 @@ export const aiAdminApi = {
   createConnection: (body) => http.post(`${base}/connections`, body).then(safeConnection),
   updateConnection: (id, body) => http.patch(connection(id), body).then(safeConnection),
   rotateKey: (id, apiKey) => http.post(`${connection(id)}/rotate`, { api_key: apiKey }).then(safeConnection),
+  testConnection: (id) => http.post(`${connection(id)}/test`),
   discover: (id) => http.post(`${connection(id)}/discover`),
   statementEntries: (id, { limit, before_id } = {}) => http.get(`${connection(id)}/statement-entries`, { query: { limit, before_id } }),
   recordStatementEntry: (id, body) => http.post(`${connection(id)}/statement-entries`, body),

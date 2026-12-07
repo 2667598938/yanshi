@@ -1506,12 +1506,21 @@ async function importTasks(){
     </div>
 
       <div v-if="!messages.length && !blocked && !loadingConversation" class="chat-empty">
-        <span class="ai-brand-icon" aria-hidden="true"><Sparkles :size="27" /></span>
+        <div class="empty-hero-ring" aria-hidden="true">
+          <span class="ai-brand-icon"><Sparkles :size="27" /></span>
+        </div>
         <h2 class="empty-title">今天想先解决什么？</h2>
         <p class="empty-desc">{{ welcome }}</p>
+        <div v-if="platform" class="empty-capabilities" aria-label="当前可用能力">
+          <span class="empty-cap-chip">文本精讲</span>
+          <span v-if="canUseVision" class="empty-cap-chip">图题识读</span>
+          <span v-if="canUseDocuments" class="empty-cap-chip">PDF/文档解析</span>
+          <span v-if="canUseSearch" class="empty-cap-chip">联网检索</span>
+          <span v-if="canTranscribe" class="empty-cap-chip">音频转写</span>
+        </div>
         <div v-if="suggestions.length" class="starter-list">
           <button v-for="text in suggestions" :key="text" class="starter" @click="useSuggestion(text)">
-            {{ text }}<ChevronRight :size="13" />
+            <span>{{ text }}</span><ChevronRight :size="14" class="starter-arrow" />
           </button>
         </div>
       </div>
@@ -1550,8 +1559,8 @@ async function importTasks(){
               <span v-if="m.error" class="retry-state-detail">{{ m.error }}</span>
             </span>
             <span class="retry-row-actions">
-              <button v-if="m.truncated && i === messages.length - 1" class="btn btn-outline btn-sm retry-continue-btn" :disabled="sending || !!blocked" @click="continueAnswer(m)">继续回答</button>
-              <button v-else-if="m.aborted && i === messages.length - 1" class="btn btn-outline btn-sm retry-continue-btn" :disabled="sending || !!blocked" @click="continueAnswer(m)">继续回答</button>
+              <button v-if="m.truncated && i === messages.length - 1" class="btn btn-outline btn-sm retry-continue-btn" :disabled="sending || historyPending || pendingWalletBlocksSend || !!blocked" @click="continueAnswer(m)">继续回答</button>
+              <button v-else-if="m.aborted && i === messages.length - 1" class="btn btn-outline btn-sm retry-continue-btn" :disabled="sending || historyPending || (pendingWalletBlocksSend && !m.walletReplay) || !!blocked" @click="continueAnswer(m)">继续回答</button>
               <button v-if="m.failed || m.aborted" class="btn btn-outline btn-sm" :disabled="sending || historyPending || (pendingWalletBlocksSend && !m.walletReplay) || !!blocked" @click="retry(m)">重试</button>
             </span>
           </div>
@@ -1568,9 +1577,11 @@ async function importTasks(){
             <div class="msg-usage">只预填科目、方式与时长，不会自动开始计时；开始由你在专注页手动点。</div>
           </div>
           <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.truncated && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
-          <div v-if="m.receipt" class="msg-usage" aria-label="用量收据">
-            <span v-if="m.receipt.billing_mode === 'free'">本次免费</span>
-            <span v-else>{{ m.receipt.debited_units == null ? '研时额度待结算' : '研时额度消耗 ' + m.receipt.debited_units }}</span>
+          <div v-if="m.receipt" class="msg-usage receipt-card" aria-label="用量收据">
+            <span class="receipt-badge" :class="{ free: m.receipt.billing_mode === 'free' }">
+              <span v-if="m.receipt.billing_mode === 'free'">本次免费</span>
+              <span v-else>{{ m.receipt.debited_units == null ? '研时额度待结算' : '研时额度消耗 ' + m.receipt.debited_units }}</span>
+            </span>
             <details class="ai-receipt-details">
               <summary>供应商明细</summary>
               <div>供应商用量：输入 {{ m.receipt.input_tokens ?? '未报告' }}，输出 {{ m.receipt.output_tokens ?? '未报告' }} Token</div>
@@ -1606,7 +1617,8 @@ async function importTasks(){
       <p v-else-if="pendingWallet && platform && walletUnavailable && !historyPending && !sending" class="composer-status" role="status">
         上一条隔离请求尚未确认，免费问答可继续。
       </p>
-      <div v-if="isolatedText" class="composer-status" role="status">
+      <div v-if="isolatedText" class="composer-status telemetry-pill" role="status">
+        <span class="telemetry-dot" :class="{ error: walletError, free: isolatedFree }" aria-hidden="true"></span>
         <span v-if="walletError">研时额度暂不可读</span>
         <span v-else-if="isolatedFree">隔离免费验收</span>
         <span v-else>隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span>

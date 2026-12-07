@@ -16,6 +16,7 @@ const form = ref(null)
 const dialog = ref('')
 const target = ref(null)
 const discovered = ref(null)
+const connectionTest = ref(null)
 const { busy, error, success, clear, run } = useRequest()
 const filtered = computed(() => (items.value ?? []).filter((item) =>
   (!status.value || String(item.enabled) === status.value)
@@ -95,6 +96,14 @@ async function setEnabled(item) {
   })
 }
 
+async function checkConnection(item) {
+  connectionTest.value = null
+  await run(async () => {
+    const result = await aiAdminApi.testConnection(item.id)
+    connectionTest.value = { id: item.id, name: item.name, ...result }
+  }, { message: '渠道连接测试通过。' })
+}
+
 async function discover(item) {
   discovered.value = null
   await run(async () => {
@@ -114,6 +123,10 @@ async function discover(item) {
       </div>
     </div>
     <AiFeedback :busy="busy" :error="dialog ? '' : error" :success="success" />
+    <div v-if="connectionTest" class="ai-notice">
+      <span class="ai-chip" data-active="true">已连通</span>
+      <span>「{{ connectionTest.name }}」目录可读取 · 返回 {{ connectionTest.catalog_count }} 个模型</span>
+    </div>
     <div v-if="discovered" class="ai-notice">
       本次发现返回 {{ discovered.count }} 个模型。
       <button class="ai-link" @click="emit('navigate', 'models', discovered.id)">前往模型与发布</button>
@@ -135,6 +148,7 @@ async function discover(item) {
               <td><div class="ai-actions">
                 <button class="ai-link" :disabled="busy" @click="open('edit', item)">编辑</button>
                 <button class="ai-link" :disabled="busy" @click="open('rotate', item)">轮换密钥</button>
+                <button class="ai-link" :disabled="busy || !item.enabled || !item.key_configured" @click="checkConnection(item)">测试连接</button>
                 <button class="ai-link" :disabled="busy || !item.enabled || !item.key_configured" @click="discover(item)">发现模型</button>
                 <button class="ai-link" :disabled="busy" @click="emit('navigate', 'usage', item.id)">账单</button>
                 <button class="ai-link" :disabled="busy" @click="setEnabled(item)">{{ item.enabled ? '停用' : '启用' }}</button>
