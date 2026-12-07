@@ -716,6 +716,16 @@ async function recoverWalletRequest() {
     }
   } catch (error) {
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+    if (error.code === 40923) {
+      await clearPendingWallet(pending.request)
+      if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+      if (!input.value && !attachments.value.length && !documents.value.length) {
+        input.value = pending.request.content
+        persistDraft()
+      }
+      toast('测试额度报价已失效，请重新发送原问题')
+      return
+    }
     walletRecoveryError.value = error.message || '恢复请求失败，请稍后重试'
   } finally {
     walletRecovering.value = false
@@ -771,6 +781,7 @@ async function send(attempt) {
   const { signal } = controller
   let completed = false
   let walletRequest
+  let walletDispatched = false
   let walletTerminal = false
   let replayedText = false
   scrollBottom()
@@ -838,6 +849,12 @@ async function send(attempt) {
         ...(useWallet ? { requestId: crypto.randomUUID() } : {}),
       }
       if (useWallet) {
+        if (!attempt?.walletRequest) {
+          const quote = await aiPlatform.quote(payload)
+          signal.throwIfAborted()
+          if (!alive || !account.isCurrent()) return
+          if (quote) payload.quoteId = quote.quote_id
+        }
         await rememberWalletRequest(payload)
         walletRequest = payload
         signal.throwIfAborted()
@@ -850,6 +867,7 @@ async function send(attempt) {
         onEvent({ ...result, type: 'done' })
         question.documents = files.map(({ id, name }) => ({ id, name }))
       } else {
+        walletDispatched = !!walletRequest
         await aiPlatform.chatStream(payload, onEvent, { signal })
       }
     } else {
@@ -859,13 +877,17 @@ async function send(attempt) {
     signal.throwIfAborted()
   } catch (e) {
     if (!completed) {
-      if (signal.aborted || e?.name === 'AbortError') reply.aborted = true
+      if (signal.aborted || e?.name === 'AbortError') {
+        reply.aborted = true
+        if (walletRequest && !walletDispatched && !attempt?.walletRequest) walletTerminal = true
+      }
       else {
         reply.failed = true
         reply.error = e.message || '请求未完成'
         if (walletRequest && (!e.status || e.status >= 500 || e.code === 40922)) reply.walletReplay = walletRequest
-        else if (walletRequest && !attempt?.walletRequest) walletTerminal = true
+        else if (walletRequest && (!attempt?.walletRequest || e.code === 40923)) walletTerminal = true
         if (e.code === 40220) reply.error = '测试额度不足，当前请求没有生成回答。'
+        if (e.code === 40923) reply.error = '测试额度报价已失效，请重试获取新报价。'
         if (usingPlatform && (e.status === 403 || e.status === 404 || e.status === 409)) loadCatalog()
       }
     }
@@ -888,7 +910,8 @@ async function send(attempt) {
           await db.kv.put({ key, value: [...new Set([...saved, reply.id])] })
         }).catch(() => {})
       }
-      if (draftSend && reply.failed && !input.value && !attachments.value.length && !documents.value.length) {
+      const stoppedBeforeWalletDispatch = useWallet && reply.aborted && !walletDispatched
+      if (draftSend && (reply.failed || stoppedBeforeWalletDispatch) && !input.value && !attachments.value.length && !documents.value.length) {
         input.value = content
         attachments.value = selected
         documents.value = files
