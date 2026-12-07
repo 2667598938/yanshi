@@ -22,6 +22,9 @@ export const aiAdminApi = {
   probe: (id, capability) => http.post(`${model(id)}/probe`, { capability }),
   updateRouting: (body) => http.put(`${base}/routing`, body),
   usage: ({ model_id, limit, before_id } = {}) => http.get(`${base}/usage`, { query: { model_id, limit, before_id } }),
+  grantWallet: (body) => http.post(`${base}/wallet/grants`, body),
+  walletBuckets: ({ user_id, after_id, limit }) => http.get(`${base}/wallet/reconciliation`, { query: { user_id, after_id, limit } }),
+  walletRun: (id) => http.get(`${base}/wallet/reconciliation/runs/${encodeURIComponent(id)}`),
   audit: ({ limit, before_id } = {}) => http.get(`${base}/audit`, { query: { limit, before_id } }),
   logs: ({ model_id, limit, before_id } = {}) => http.get(`${base}/logs`, { query: { model_id, limit, before_id } }),
 }

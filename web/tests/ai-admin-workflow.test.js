@@ -385,6 +385,169 @@ describe('AI 管理合同', () => {
     expect(wrapper.find('[aria-label^=近期探测异常表格]').exists()).toBe(false)
   })
 
+  it('在隔离钱包中按游标对账，发放响应丢失时复用原请求', async () => {
+    const wallet = base + '/wallet'
+    const runId = '84fc0c84-b03e-4636-abb4-5fc856d136bd'
+    const receipt = {
+      run_id: runId, user_id: 42, model_id: draft.id, state: 'succeeded',
+      quote_units: 200, debited_units: 13, input_tokens: 10, output_tokens: 3,
+      ledger_held_units: 200, ledger_debited_units: 13, ledger_outstanding_units: 0,
+      provider_usage_quality: 'exact', supplier_cost_minor: null, consistent: true,
+    }
+    const bucket = { bucket_id: 12, scope: 'local_only', available: 200, reserved: 0, ledger_available: 201, ledger_reserved: 0, consistent: false }
+    const requests = []
+    const fetch = await render((url, method, body) => {
+      const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname === base + '/connections') return envelope({ items: [item] })
+      if (pathname === base + '/models') return envelope({ items: [draft] })
+      if (pathname === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (pathname === wallet + '/reconciliation') {
+        expect(searchParams.get('user_id')).toBe('42')
+        return envelope(searchParams.get('after_id') === '12'
+          ? { items: [{ ...bucket, bucket_id: 13, scope: 'general', ledger_available: 200, consistent: true }], next_after_id: null }
+          : { items: [bucket], next_after_id: 12 })
+      }
+      if (pathname === wallet + '/grants' && method === 'POST') {
+        requests.push(body)
+        if (requests.length === 1) throw new Error('连接中断')
+        return envelope({ bucket_id: 12 })
+      }
+      if (pathname === wallet + '/reconciliation/runs/' + runId) return envelope(receipt)
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    await click('用量与日志')
+    await click('隔离钱包')
+    expect(fetch.mock.calls.every(([url]) => !url.includes('/wallet'))).toBe(true)
+    const forms = wrapper.findAll('form.ai-filters')
+    await forms[0].get('input').setValue('42')
+    await forms[0].trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('tbody').text()).toContain('有差异')
+    await click('下一页')
+    expect(wrapper.get('tbody').text()).toContain('一致')
+    await click('上一页')
+    await click('发放测试额度')
+    await wrapper.get('dialog input[name=units]').setValue('200')
+    await wrapper.get('dialog select').setValue('local_only')
+    const expiresAt = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16)
+    await wrapper.get('dialog input[type=datetime-local]').setValue(expiresAt)
+    await submit()
+    expect(wrapper.get('dialog').text()).toContain('重试会沿用同一个发放键和参数')
+    await click('关闭')
+    await click('继续发放确认')
+    expect(wrapper.get('dialog input[name=units]').attributes('readonly')).toBeDefined()
+    await submit()
+    expect(requests).toHaveLength(2)
+    expect(requests[1]).toEqual(requests[0])
+    expect(requests[0]).toMatchObject({ user_id: 42, units: 200, scope: 'local_only' })
+    expect(requests[0].expires_at).toMatch(/Z$/)
+    expect(wrapper.text()).toContain('隔离额度已发放')
+    await forms[1].get('input').setValue(runId)
+    await forms[1].trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.ai-details').text()).toContain('200 / 13 / 0')
+    expect(wrapper.get('.ai-details').text()).toContain('供应商实付待核')
+  })
+
+  it('隔离钱包不可用时不会出现发放入口', async () => {
+    await render((url) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [draft] })
+      if (path === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (path === base + '/wallet/reconciliation') return denied('隔离钱包未启用', 409)
+      throw new Error('Unexpected API request ' + url)
+    })
+    await click('用量与日志')
+    await click('隔离钱包')
+    const form = wrapper.get('form.ai-filters')
+    await form.get('input').setValue('42')
+    await form.trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('隔离钱包未启用')
+    expect(wrapper.text()).not.toContain('发放测试额度')
+  })
+
+  it('保存平台额度分档价目并独立清除草稿，保留已生效探测费率', async () => {
+    let model = { ...draft, supplier_rates: supplierRates, supplier_pricing_draft: null }
+    const edits = []
+    const fetch = await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [model] })
+      if (method === 'PATCH' && path === base + '/models/model-uuid') {
+        const before = model
+        expect(Object.keys(body)).toEqual(['supplier_pricing_draft'])
+        model = { ...model, ...body }
+        edits.unshift({ before, after: model })
+        return envelope(model)
+      }
+      if (path === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (path === base + '/audit') {
+        return envelope({
+          items: edits.map((changes, i) => ({
+            id: i + 1, actor_id: 42, action: 'model.update', resource_id: model.id, created_at: observation.created_at, changes,
+          })),
+          next_before_id: null,
+        })
+      }
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    const fill = (name, value) => wrapper.get(`dialog [name="${name}"]`).setValue(value)
+    await click('模型与发布')
+    await click('价目草稿')
+    await fill('pricing_unit', 'platform_credit')
+    await fill('conversion_currency', 'cny')
+    await fill('currency_per_credit', '1.00000000')
+    await fill('pricing_group', 'DEEPSEEK')
+    await fill('group_multiplier', '0.5')
+    await fill('pricing_source', '供应商公开价目')
+    await click('添加档位')
+    await submit()
+    expect(wrapper.get('dialog').text()).toContain('多档费率须填写各自不同')
+    const tiers = wrapper.findAll('dialog fieldset')
+    const prices = [
+      { condition: '常规', input: '0.50', output: '1.50000001', cache_read: '0.05' },
+      { condition: '其他档', input: '0.75', output: '2.00', cache_write_1h: '0' },
+    ]
+    for (const [i, tier] of tiers.entries()) {
+      for (const [name, value] of Object.entries(prices[i])) await tier.get(`[name="${name}"]`).setValue(value)
+    }
+    await submit()
+    expect(model.supplier_pricing_draft).toEqual({
+      basis: 'per_million_tokens', unit: 'platform_credit', tiers: prices,
+      credit_conversion: { currency: 'CNY', currency_per_credit: '1.00000000' },
+      group: 'DEEPSEEK', group_multiplier: '0.5', source: '供应商公开价目',
+    })
+    expect(model.supplier_rates).toEqual(supplierRates)
+    expect(fetch).toHaveBeenCalledWith(base + '/models/model-uuid', expect.objectContaining({ method: 'PATCH' }))
+
+    await click('价目草稿')
+    expect(wrapper.findAll('dialog [name="output"]')[0].element.value).toBe('1.50000001')
+    await fill('pricing_basis', 'per_request')
+    expect(wrapper.findAll('dialog [name="input"]')).toHaveLength(0)
+    for (const tier of wrapper.findAll('dialog [name="per_request"]')) await tier.setValue('0.1250')
+    await submit()
+    expect(model.supplier_pricing_draft.tiers).toEqual(prices.map(({ condition }) => ({ condition, per_request: '0.1250' })))
+    await click('价目草稿')
+    await click('清除草稿')
+    expect(model.supplier_pricing_draft).not.toBeNull()
+    await click('确认清除')
+    expect(model.supplier_pricing_draft).toBeNull()
+    expect(model.supplier_rates).toEqual(supplierRates)
+
+    await click('用量与日志')
+    await click('配置审计')
+    await click('查看变更')
+    const audit = wrapper.get('dialog').text()
+    expect(audit).toContain('草稿第 1 档每次价格0.1250')
+    expect(audit).toContain('供应商价目草稿未设置')
+    expect(audit).toContain('每额度换算1.00000000 CNY')
+  })
+
   it('网关未部署时显示失败状态', async () => {
     await render(() => denied('Not found', 404))
     expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')

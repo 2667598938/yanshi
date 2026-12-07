@@ -5,6 +5,7 @@ import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
+import { pricingAuditRows } from './supplierPricing'
 import { capabilityLabels, labelFor, matches, modelStatuses, money, number, useRequest } from './state'
 
 const actions = {
@@ -62,6 +63,7 @@ function snapshot(value, kind) {
     ['备用模型 ID', Object.hasOwn(value, 'fallback_model_id') ? unset(value.fallback_model_id) : null],
     ['单次探测上限', Object.hasOwn(value, 'probe_max_cost_minor') ? money(value.probe_max_cost_minor, value.supplier_rates?.currency, '未设置') : null],
   ]
+  if (Object.hasOwn(value, 'supplier_pricing_draft')) fields.push(...pricingAuditRows(value.supplier_pricing_draft))
   return fields.filter(([, value]) => value !== null)
 }
 

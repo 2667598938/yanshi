@@ -193,3 +193,6 @@
   gap: 8px 12px;
   margin-top: 8px;
 }
+
+.ai-pricing-tier { display: grid; gap: 8px; }
+.ai-pricing-tier .ai-link { justify-self: start; }

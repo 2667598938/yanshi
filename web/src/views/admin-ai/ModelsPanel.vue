@@ -5,6 +5,7 @@ import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
+import SupplierPricingEditor from './SupplierPricingEditor.vue'
 import { capabilityLabels, labelFor, matches, modelStatuses, money, number, observationStatuses, probeFailure, useLocalPage, useRequest } from './state'
 
 const props = defineProps({ connectionId: String })
@@ -18,6 +19,7 @@ const status = ref('')
 const dialog = ref('')
 const form = ref(null)
 const target = ref(null)
+const pricingTarget = ref(null)
 const observation = ref(null)
 const failure = computed(() => observation.value ? probeFailure(observation.value) : '')
 const { busy, error, success, clear, run } = useRequest()
@@ -210,6 +212,24 @@ async function save() {
   }, { message: '模型已保存。' })
 }
 
+function openPricing(item) {
+  clear()
+  pricingTarget.value = item
+}
+
+function closePricing() {
+  pricingTarget.value = null
+  clear()
+}
+
+async function savePricing(draft) {
+  const item = pricingTarget.value
+  await run(async () => {
+    replace(await aiAdminApi.updateModel(item.id, { supplier_pricing_draft: draft }))
+    closePricing()
+  }, { message: draft ? '供应商价目草稿已保存。' : '供应商价目草稿已清除。' })
+}
+
 async function transition(item, nextStatus) {
   const action = { published: '发布', unlisted: '下架', disabled: '停用' }[nextStatus]
   const affectsRouting = nextStatus !== 'published'
@@ -239,7 +259,7 @@ async function transition(item, nextStatus) {
         <button class="btn btn-primary btn-sm" :disabled="busy || !connections.length" @click="open('create')"><Plus :size="16" /> 手动添加</button>
       </div>
     </div>
-    <AiFeedback :busy="busy" :error="dialog ? '' : error" :success="success" />
+    <AiFeedback :busy="busy" :error="dialog || pricingTarget ? '' : error" :success="success" />
     <div v-if="routing" class="ai-notice">
       <span>默认模型 <strong>{{ items?.find(({ id }) => id === routing.default_model_id)?.name ?? (routing.default_model_id || '未设置') }}</strong></span>
       <span>备用模型 <strong>{{ items?.find(({ id }) => id === routing.fallback_model_id)?.name ?? (routing.fallback_model_id || '未设置') }}</strong></span>
@@ -278,6 +298,7 @@ async function transition(item, nextStatus) {
               <td><div class="ai-actions">
                 <button class="ai-link" :disabled="busy" @click="open('edit', item)">编辑</button>
                 <button class="ai-link" :disabled="busy" @click="open('probe', item)">探测</button>
+                <button v-if="Object.hasOwn(item, 'supplier_pricing_draft')" class="ai-link" :disabled="busy" @click="openPricing(item)">价目草稿</button>
                 <button class="ai-link" :disabled="busy || item.access !== 'restricted'" @click="open('grant', item)">用户授权</button>
                 <button v-if="item.status !== 'published'" class="ai-link" :disabled="busy || !isTextVerified(item)" @click="transition(item, 'published')">发布</button>
                 <button v-if="item.status === 'published'" class="ai-link" :disabled="busy" @click="transition(item, 'unlisted')">下架</button>
@@ -291,6 +312,7 @@ async function transition(item, nextStatus) {
       <AiPager v-if="totalPages > 1" :page="currentPage" :pages="totalPages" :previous="currentPage > 1" :next="currentPage < totalPages" @move="move" />
     </template>
 
+    <SupplierPricingEditor v-if="pricingTarget" :model="pricingTarget" :busy="busy" :error="error" @dismiss="closePricing" @save="savePricing" />
     <AiDialog v-if="dialog" :title="{ create: '手动添加模型', edit: '编辑模型', probe: '模型探测', grant: '用户授权', routing: '默认与备用模型' }[dialog]" :busy="busy" :error="error" @dismiss="close">
       <form class="ai-form" @submit.prevent="save">
         <template v-if="dialog === 'routing'">

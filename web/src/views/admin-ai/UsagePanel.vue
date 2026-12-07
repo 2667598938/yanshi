@@ -6,6 +6,7 @@ import AiObservationDialog from './AiObservationDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
 import AuditPanel from './AuditPanel.vue'
+import WalletPanel from './WalletPanel.vue'
 import { capabilityLabels, costs, labelFor, matches, money, number, observationStatuses, useRequest } from './state'
 
 const view = ref('usage')
@@ -69,7 +70,7 @@ function changeSource(next) {
   page.value = 1
   payload.value = null
   status.value = ''
-  if (next !== 'audit') load()
+  if (next === 'usage' || next === 'logs') load()
 }
 
 onMounted(() => {
@@ -82,14 +83,16 @@ onMounted(() => {
   <section aria-labelledby="ai-usage-title">
     <div class="ai-section-head">
       <h2 id="ai-usage-title">用量与日志</h2>
-      <button v-if="view !== 'audit'" class="btn btn-outline btn-sm" :disabled="busy" @click="load(page)"><RefreshCw :size="16" /> 刷新</button>
+      <button v-if="view === 'usage' || view === 'logs'" class="btn btn-outline btn-sm" :disabled="busy" @click="load(page)"><RefreshCw :size="16" /> 刷新</button>
     </div>
     <div class="ai-actions ai-source">
       <button class="btn btn-sm" :class="view === 'usage' ? 'btn-primary' : 'btn-outline'" :aria-pressed="view === 'usage'" :disabled="busy" @click="changeSource('usage')">用量记录</button>
       <button class="btn btn-sm" :class="view === 'logs' ? 'btn-primary' : 'btn-outline'" :aria-pressed="view === 'logs'" :disabled="busy" @click="changeSource('logs')">请求日志</button>
       <button class="btn btn-sm" :class="view === 'audit' ? 'btn-primary' : 'btn-outline'" :aria-pressed="view === 'audit'" :disabled="busy" @click="changeSource('audit')">配置审计</button>
+      <button class="btn btn-sm" :class="view === 'wallet' ? 'btn-primary' : 'btn-outline'" :aria-pressed="view === 'wallet'" :disabled="busy" @click="changeSource('wallet')">隔离钱包</button>
     </div>
     <AuditPanel v-if="view === 'audit'" />
+    <WalletPanel v-else-if="view === 'wallet'" />
     <template v-else>
       <AiFeedback :busy="busy" :error="error" />
       <p v-if="modelError" class="ai-note">模型目录加载失败，记录仍显示原始模型 ID。</p>
