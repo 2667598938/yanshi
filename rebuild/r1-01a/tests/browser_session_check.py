@@ -716,6 +716,75 @@ def test_registration_page_reads_published_versions_and_requires_fresh_consent(
         print(f'Chromium {browser.version}: registration page opened published text, required fresh consent, created no session')
 
 
+def test_registration_receipt_links_to_manual_login(service, tmp_path, registration_dist, session_dist):
+    challenges, _, inbox = service
+    policy()
+    email = 'registration-page-login@example.invalid'
+    password = 'a strong synthetic password'
+    with identity_browser(
+        challenges, Registration(challenges), tmp_path,
+        registration_dist=registration_dist, session_dist=session_dist,
+    ) as (browser, origin):
+        context, page = open_registration_page(browser, origin)
+        link = page.get_by_role('link', name='前往登录')
+        expect(link).to_have_count(0)
+        intent_id = verify_email_on_page(page, origin, inbox, email)
+        expect(link).to_have_count(0)
+        confirm_url = f'{origin}/api/v1/auth/registration-intents/{intent_id}/confirm'
+        login_url = f'{origin}/api/v1/auth/login'
+        list_url = f'{origin}/api/v1/me/sessions'
+        api_requests = []
+
+        def record_api_request(request):
+            if urlsplit(request.url).path.startswith('/api/'):
+                api_requests.append((request.method, request.url))
+
+        page.on('request', record_api_request)
+
+        page.get_by_role('checkbox', name='我同意用户协议').check()
+        page.get_by_label('设置密码').fill(password)
+        with page.expect_response(confirm_url) as confirmed:
+            page.get_by_role('button', name='创建账号').click()
+        assert confirmed.value.status == 200
+        assert confirmed.value.json()['login_required'] is True
+        assert 'set-cookie' not in confirmed.value.headers
+        expect(page.get_by_role('heading', name='账号已创建')).to_be_visible()
+        expect(link).to_have_attribute('href', '/identity-a5/session/')
+        assert context.cookies(origin) == []
+        assert page.evaluate('() => [localStorage.length, sessionStorage.length]') == [0, 0]
+        with transaction() as conn:
+            assert conn.execute('SELECT count(*) AS n FROM accounts').fetchone()['n'] == 1
+            assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
+
+        link.click()
+        expect(page).to_have_url(f'{origin}/identity-a5/session/')
+        expect(page.get_by_role('heading', name='邮箱登录')).to_be_visible()
+        identifier_input = page.get_by_label('邮箱', exact=True)
+        password_input = page.get_by_label('密码')
+        expect(identifier_input).to_have_value('')
+        expect(password_input).to_have_value('')
+        assert page.evaluate('() => [localStorage.length, sessionStorage.length]') == [0, 0]
+        assert context.cookies(origin) == []
+        assert api_requests == [('POST', confirm_url)]
+        with transaction() as conn:
+            for table in ('devices', 'auth_sessions', 'access_credentials', 'refresh_credentials'):
+                assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
+
+        identifier_input.fill(email)
+        password_input.fill(password)
+        with page.expect_response(login_url) as logged, page.expect_response(list_url) as listed:
+            page.get_by_role('button', name='登录').click()
+        assert logged.value.status == listed.value.status == 200
+        session_id = logged.value.json()['session_id']
+        assert [item['id'] for item in listed.value.json()['items']] == [session_id]
+        expect(page.get_by_role('list', name='设备会话列表').get_by_role('listitem')).to_have_count(1)
+        assert api_requests == [('POST', confirm_url), ('POST', login_url), ('GET', list_url)]
+        with transaction() as conn:
+            rows = conn.execute('SELECT id FROM auth_sessions').fetchall()
+            assert [str(row['id']) for row in rows] == [session_id]
+        print(f'Chromium {browser.version}: registration receipt and navigation created no session; manual login created one and read its device list')
+
+
 def test_registration_page_blocks_when_published_documents_are_missing(service, tmp_path, registration_dist):
     challenges, _, _ = service
     with identity_browser(
