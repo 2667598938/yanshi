@@ -150,11 +150,15 @@ def test_wallet_quote_rejects_expiration_and_context_change_before_dispatch(wall
     assert len(upstream[0]) == 1 and balance(wallet)['reserved'] == 0
 
 
-def test_wallet_quote_keeps_production_billing_gate(wallet, upstream):
-    client, _, member, _, _, model_id, _ = wallet
+def test_wallet_quote_and_run_keep_production_billing_gate(wallet, upstream):
+    client, admin, member, _, _, model_id, _ = wallet
     client.app.state.settings.environment = 'production'
-    response = client.post(AI + '/quotes', headers=member, json={'model_id': model_id, 'content': 'gate'})
-    assert response.status_code == 409 and response.json()['code'] == 40920
+    for path in ['/quotes', '/runs']:
+        for body in ({'model_id': model_id, 'content': 'gate'}, {'content': '旧客户端自动选择'}):
+            for headers in [member, admin]:
+                response = client.post(AI + path, headers=headers, json=body)
+                assert (response.status_code, response.json()['code']) == (409, 40920)
+        assert client.post(AI + path, json={'content': 'gate'}).status_code == 401
     assert upstream[0] == []
 
 

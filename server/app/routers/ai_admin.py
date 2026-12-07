@@ -37,6 +37,11 @@ def require_isolated_wallet(request: Request):
         ai_gateway.require_user_settlement()
 
 
+def get_isolated_wallet_user(request: Request, user=Depends(get_current_user)):
+    require_isolated_wallet(request)
+    return user
+
+
 class WalletGrant(BaseModel):
     model_config = ConfigDict(extra='forbid')
     user_id: int = Field(gt=0)
@@ -52,18 +57,16 @@ class WalletCancel(BaseModel):
 
 
 @catalog_router.post('/quotes')
-def create_wallet_quote(body: AIPlatformChatInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)):
-    require_isolated_wallet(request)
+def create_wallet_quote(body: AIPlatformChatInput, request: Request, user=Depends(get_isolated_wallet_user), db=Depends(get_db)):
     request.app.state.transient.limit(f'ai-wallet-quote:{user.id}', 20, 60)
     return ok(ai_wallet.create_quote(db, user.id, body))
 
 
 @catalog_router.post('/runs')
 def create_platform_run(
-    body: AIWalletRunInput, request: Request, user=Depends(get_current_user), db=Depends(get_db),
+    body: AIWalletRunInput, request: Request, user=Depends(get_isolated_wallet_user), db=Depends(get_db),
     idempotency_key: Annotated[str | None, Header()] = None,
 ):
-    require_isolated_wallet(request)
     if idempotency_key is not None and not re.fullmatch(r'[A-Za-z0-9._:-]{1,80}', idempotency_key):
         raise ApiError(400, 40022, '无效的请求键')
     body_key = str(body.request_id) if body.request_id else None
