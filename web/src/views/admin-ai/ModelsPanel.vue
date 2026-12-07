@@ -5,7 +5,7 @@ import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
-import { capabilityLabels, labelFor, matches, modelStatuses, money, number, observationStatuses, useLocalPage, useRequest } from './state'
+import { capabilityLabels, labelFor, matches, modelStatuses, money, number, observationStatuses, probeFailure, useLocalPage, useRequest } from './state'
 
 const props = defineProps({ connectionId: String })
 const items = ref(null)
@@ -19,6 +19,7 @@ const dialog = ref('')
 const form = ref(null)
 const target = ref(null)
 const observation = ref(null)
+const failure = computed(() => observation.value ? probeFailure(observation.value) : '')
 const { busy, error, success, clear, run } = useRequest()
 const connectionMap = computed(() => new Map(connections.value.map((item) => [item.id, item])))
 const filtered = computed(() => (items.value ?? []).filter((item) =>
@@ -298,6 +299,7 @@ async function transition(item, nextStatus) {
           </select></label>
           <div v-if="observation" class="ai-notice" role="status">
             <span>探测结果 <strong>{{ labelFor(observationStatuses, observation.status) }}</strong></span>
+            <span v-if="failure">{{ failure }}</span>
             <span>延迟 {{ observation.latency_ms == null ? '未提供' : number(observation.latency_ms) + ' ms' }}</span>
             <span>估算成本 {{ money(observation.estimated_cost_minor, observation.currency) }}</span>
             <span>预留金额 {{ money(observation.reserved_cost_minor, observation.reserved_currency) }}</span>

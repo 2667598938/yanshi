@@ -208,6 +208,27 @@ describe('AI 管理合同', () => {
     expect(model).toMatchObject({ supplier_rates: null, probe_max_cost_minor: null })
   })
 
+  it('显示脱敏故障归因并忽略未识别的上游错误正文', async () => {
+    const rejected = { ...observation, id: 42, status: 'failed', error: 'upstream_http_error' }
+    const rawError = { ...observation, id: 43, status: 'failed', error: 'sensitive-upstream-text' }
+    await render((url) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [draft] })
+      if (path === base + '/usage') return envelope({ items: [rejected, rawError], next_before_id: null })
+      throw new Error('Unexpected API request ' + url)
+    })
+    await click('用量与日志')
+    const details = wrapper.findAll('tbody button')
+    await details[0].trigger('click')
+    expect(wrapper.get('dialog').text()).toContain('供应商拒绝请求')
+    await wrapper.get('dialog button[aria-label="关闭"]').trigger('click')
+    await details[1].trigger('click')
+    expect(wrapper.get('dialog').text()).toContain('未识别的错误类型')
+    expect(wrapper.get('dialog').text()).not.toContain('sensitive-upstream-text')
+  })
+
   it('网关未部署时显示失败状态', async () => {
     await render(() => denied('Not found', 404))
     expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')

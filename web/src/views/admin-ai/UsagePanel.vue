@@ -5,7 +5,7 @@ import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
-import { capabilityLabels, costs, labelFor, matches, money, number, observationStatuses, useRequest } from './state'
+import { capabilityLabels, costs, labelFor, matches, money, number, observationStatuses, probeFailure, useRequest } from './state'
 
 const view = ref('usage')
 const page = ref(1)
@@ -17,6 +17,7 @@ const search = ref('')
 const status = ref('')
 const pendingOnly = ref(false)
 const detail = ref(null)
+const failure = computed(() => detail.value ? probeFailure(detail.value) : '')
 const usageDetailFields = [
   ['cached_input_tokens', '缓存输入 Token'],
   ['cache_read_input_tokens', '读取缓存 Token'],
@@ -98,7 +99,7 @@ onMounted(() => {
     </div>
     <AiFeedback :busy="busy" :error="error" />
     <p v-if="modelError" class="ai-note">模型目录加载失败，记录仍显示原始模型 ID。</p>
-    <p class="ai-note">当前观测接口未提供用户标识、内部追踪 ID 或错误正文。记录详情提供供应商请求 ID（如有）。</p>
+    <p class="ai-note">当前观测接口未提供用户标识、内部追踪 ID 或错误正文。请求详情显示已提供的供应商请求 ID 和脱敏故障归因。</p>
     <div class="ai-filters">
       <label>模型<select v-model="modelId" :disabled="busy" @change="changeSource(view)">
         <option value="">全部模型</option><option v-for="item in models" :key="item.id" :value="item.id">{{ item.name }}</option>
@@ -159,6 +160,7 @@ onMounted(() => {
         <dt>模型 ID</dt><dd>{{ detail.model_id }}</dd>
         <dt>供应商请求 ID</dt><dd>{{ detail.provider_request_id ?? '未提供' }}</dd>
         <dt>请求状态</dt><dd>{{ labelFor(observationStatuses, detail.status) }}</dd>
+        <template v-if="failure"><dt>故障原因</dt><dd>{{ failure }}</dd></template>
         <dt>供应商成本</dt><dd>{{ money(detail.cost_minor, detail.currency, '待核') }}</dd>
         <dt>估算成本</dt><dd>{{ money(detail.estimated_cost_minor, detail.currency) }}</dd>
         <dt>预算预留</dt><dd>{{ money(detail.reserved_cost_minor, detail.reserved_currency) }}</dd>

@@ -8,6 +8,27 @@ export const observationStatuses = {
   canceled: '已取消', unknown: '结果未知', superseded: '配置已变更',
 }
 
+const probeErrors = {
+  attempt_expired: '等待供应商响应超时，结果待核。',
+  blocked_address: '供应商地址未通过公网地址校验。',
+  capability_not_verified: '供应商响应未通过所选能力验证。',
+  connect_failed: '无法连接供应商，请检查网关出站网络和代理配置。',
+  dns_failed: '供应商域名解析失败。',
+  invalid_egress_proxy: '网关出站代理配置无效。',
+  invalid_model_id: '供应商模型 ID 不符合探测要求。',
+  response_too_large: '供应商响应超过网关可读取的大小。',
+  upstream_http_error: '供应商拒绝请求，请检查密钥、模型权限和账户额度。',
+  upstream_protocol_error: '供应商响应与配置的协议不符，或返回了无效数据。',
+  upstream_timeout: '供应商响应超时。',
+}
+
+export function probeFailure({ status, error }) {
+  if (Object.hasOwn(probeErrors, error)) return probeErrors[error]
+  if (status === 'truncated') return '供应商响应已截断，当前能力验证未通过。'
+  if (status === 'superseded') return '探测期间模型或渠道配置已变更，请重新探测。'
+  return error ? '网关返回了未识别的错误类型。' : ''
+}
+
 export function labelFor(labels, value) {
   return Object.hasOwn(labels, value) ? labels[value] : value || '未提供'
 }

@@ -114,7 +114,7 @@ async function discover(item) {
       </div>
     </div>
     <AiFeedback :busy="busy" :error="dialog ? '' : error" :success="success" />
-    <p class="ai-note">当前 Gateway 支持发现模型和模型探测。独立的渠道连接测试、删除和归档尚未开放。</p>
+    <p class="ai-note">发现模型会使用已保存的密钥访问供应商目录。独立的连接测试、删除和归档尚未开放。</p>
     <div v-if="discovered" class="ai-notice">
       本次发现返回 {{ discovered.count }} 个模型。
       <button class="ai-link" @click="emit('navigate', 'models', discovered.id)">前往模型与发布</button>
@@ -152,7 +152,8 @@ async function discover(item) {
         <template v-if="dialog !== 'rotate'">
           <label>服务商名称<input v-model="form.name" required /></label>
           <label>协议<select v-model="form.protocol"><option v-for="(label, value) in protocols" :key="value" :value="value">{{ label }}</option></select></label>
-          <label>Base URL<input v-model="form.base_url" type="url" placeholder="https://api.example.com/v1" required /></label>
+          <label>Base URL<input v-model="form.base_url" type="url" placeholder="https://api.example.com/v1" aria-describedby="ai-base-url-hint" required /></label>
+          <p id="ai-base-url-hint" class="ai-note">填写供应商公布的 HTTPS API 前缀，通常以 /v1 结尾，网关会自动追加模型目录等接口路径。</p>
         </template>
         <p v-else class="ai-note">保存后，「{{ target.name }}」将使用新密钥发起请求。</p>
         <label>API Key<input v-model="form.api_key" type="password" autocomplete="new-password" :required="needsKey" /></label>
