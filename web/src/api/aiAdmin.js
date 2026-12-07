@@ -1,0 +1,26 @@
+import { http } from './http'
+
+const base = '/admin/ai'
+const connection = (id) => `${base}/connections/${encodeURIComponent(id)}`
+const model = (id) => `${base}/models/${encodeURIComponent(id)}`
+
+function safeConnection({ id, name, protocol, base_url, enabled, key_configured }) {
+  return { id, name, protocol, base_url, enabled, key_configured }
+}
+
+export const aiAdminApi = {
+  overview: () => http.get(`${base}/overview`),
+  connections: () => http.get(`${base}/connections`).then(({ items }) => ({ items: items.map(safeConnection) })),
+  createConnection: (body) => http.post(`${base}/connections`, body).then(safeConnection),
+  updateConnection: (id, body) => http.patch(connection(id), body).then(safeConnection),
+  rotateKey: (id, apiKey) => http.post(`${connection(id)}/rotate`, { api_key: apiKey }).then(safeConnection),
+  discover: (id) => http.post(`${connection(id)}/discover`),
+  models: () => http.get(`${base}/models`),
+  createModel: (body) => http.post(`${base}/models`, body),
+  updateModel: (id, body) => http.patch(model(id), body),
+  grant: (id, userId, allowed) => http.put(`${model(id)}/grants/${encodeURIComponent(userId)}`, { allowed }),
+  probe: (id, capability) => http.post(`${model(id)}/probe`, { capability }),
+  updateRouting: (body) => http.put(`${base}/routing`, body),
+  usage: ({ model_id, limit, before_id } = {}) => http.get(`${base}/usage`, { query: { model_id, limit, before_id } }),
+  logs: ({ model_id, limit, before_id } = {}) => http.get(`${base}/logs`, { query: { model_id, limit, before_id } }),
+}
