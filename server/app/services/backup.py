@@ -29,15 +29,16 @@ def write_backup_file(archive, name, path):
     return {'sha256': digest.hexdigest(), 'bytes': size}
 
 
-def create_backup(settings, output):
+def create_backup(settings, output, *, verify_restore=False):
     if not settings.is_sqlite: raise ValueError('此工具只备份SQLite；MySQL请使用事务一致性数据库备份工具')
     source = Path(make_url(settings.database_url).database).resolve()
     if not source.is_file(): raise ValueError('数据库文件不存在')
     output = Path(output).resolve(); output.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S-%f')
     destination = output / f'yanshi-backup-{stamp}.zip'
-    with tempfile.TemporaryDirectory(prefix='yanshi-backup-') as scratch:
-        snapshot = Path(scratch) / 'database.sqlite'
+    with tempfile.TemporaryDirectory(prefix='.yanshi-backup-', dir=output) as scratch:
+        staging = Path(scratch)
+        snapshot = staging / 'database.sqlite'
         with closing(sqlite3.connect(source.as_uri() + '?mode=ro', uri=True)) as src, closing(sqlite3.connect(snapshot)) as dst:
             src.backup(dst)
         with closing(sqlite3.connect(snapshot.as_uri() + '?mode=ro', uri=True)) as db:
@@ -63,21 +64,22 @@ def create_backup(settings, output):
             'storage': settings.image_storage, 'objects_included': settings.image_storage == 'local' and not has_cloud_objects,
             'remote_objects_included': False,
             'local_objects_included': len(files) > 1, 'files': {}}
-        created = False
-        try:
-            with zipfile.ZipFile(destination, 'x', zipfile.ZIP_DEFLATED) as archive:
-                created = True
-                for name, path in files.items():
-                    metadata = write_backup_file(archive, name, path)
-                    expected_size = expected_local_sizes.get(name, 0)
-                    if expected_size > 0 and metadata['bytes'] != expected_size:
-                        raise ValueError('备份的本地附件大小与数据库记录不一致')
-                    manifest['files'][name] = metadata
-                archive.writestr('manifest.json', json.dumps(manifest, ensure_ascii=False, indent=2))
-        except Exception:
-            if created:
-                destination.unlink(missing_ok=True)
-            raise
+        pending = staging / destination.name
+        with zipfile.ZipFile(pending, 'x', zipfile.ZIP_DEFLATED) as archive:
+            for name, path in files.items():
+                metadata = write_backup_file(archive, name, path)
+                expected_size = expected_local_sizes.get(name, 0)
+                if expected_size > 0 and metadata['bytes'] != expected_size:
+                    raise ValueError('备份的本地附件大小与数据库记录不一致')
+                manifest['files'][name] = metadata
+            archive.writestr('manifest.json', json.dumps(manifest, ensure_ascii=False, indent=2))
+        if verify_restore:
+            try:
+                verify_and_restore(pending, staging / 'restored')
+            except Exception:
+                destination.with_suffix('.zip.unverified').hardlink_to(pending)
+                raise
+        destination.hardlink_to(pending)
     return destination
 
 

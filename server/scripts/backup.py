@@ -11,10 +11,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', default=str(ROOT / 'data' / 'backups'))
     parser.add_argument('--keep', type=int, default=14)
+    parser.add_argument('--verify-restore', action='store_true', help='保留备份前验证恢复到独立目录')
     args = parser.parse_args()
     if args.keep < 1: parser.error('--keep必须至少为1')
     try:
-        path = create_backup(Settings(), args.output)
+        path = create_backup(Settings(), args.output, verify_restore=args.verify_restore)
+        if args.verify_restore:
+            print('隔离恢复校验通过')
         for old in sorted(path.parent.glob('yanshi-backup-*.zip'))[:-args.keep]: old.unlink()
         print('备份完成：' + str(path))
     except Exception as error:
