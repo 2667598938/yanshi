@@ -1031,6 +1031,31 @@ it('首次创建会话期间写下的下一条草稿随新会话保存，默认�
   await vi.waitFor(() => expect(composer.element.value).toBe(''))
 })
 
+it.each(['', '创建会话时写下的新草稿'])('免费问答尚未发出时停止会保留草稿（%s）', async (nextDraft) => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValueOnce(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  let create
+  aiApi.createConversation.mockImplementationOnce(() => new Promise(resolve => { create = resolve }))
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  const original = '  第一条问题，尚未发送  '
+  await draft.setValue(original)
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(create).toBeTypeOf('function'))
+
+  if (nextDraft) await draft.setValue(nextDraft)
+  await wrapper.get('button[aria-label="停止生成"]').trigger('click')
+  create({ id: 41 })
+  const expected = nextDraft || original
+  await vi.waitFor(async () => expect((await db.kv.get('ai:draft:41'))?.value.content).toBe(expected))
+
+  expect(draft.element.value).toBe(expected)
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  expect(wrapper.findAll('.chat-msg.user')).toHaveLength(nextDraft ? 1 : 0)
+  expect(await db.kv.get('ai:draft')).toBeUndefined()
+})
+
 it('先点甲后点乙时只恢复最后选中会话的草稿', async () => {
   const sessions = [{ id: 72, title: '会话甲' }, { id: 73, title: '会话乙' }]
   aiApi.conversations.mockResolvedValue(sessions)

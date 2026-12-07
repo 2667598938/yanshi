@@ -757,6 +757,7 @@ async function recoverWalletRequest() {
 
 async function send(attempt) {
   const draftSend = !attempt
+  const draftText = input.value
   const selected = attempt?.rows || [...attachments.value]
   const files = attempt?.documents || (draftSend ? [...documents.value] : [])
   const content = attempt?.content || input.value.trim() ||
@@ -803,7 +804,7 @@ async function send(attempt) {
   const { signal } = controller
   let completed = false
   let walletRequest
-  let walletDispatched = false
+  let requestDispatched = false
   let walletTerminal = false
   let replayedText = false
   scrollBottom()
@@ -881,6 +882,7 @@ async function send(attempt) {
         walletRequest = payload
         signal.throwIfAborted()
       }
+      requestDispatched = true
       if (files.length) {
         const result = await aiPlatform.documentChat(payload, files)
         if (!alive || !account.isCurrent()) return
@@ -889,10 +891,10 @@ async function send(attempt) {
         onEvent({ ...result, type: 'done' })
         question.documents = files.map(({ id, name }) => ({ id, name }))
       } else {
-        walletDispatched = !!walletRequest
         await aiPlatform.chatStream(payload, onEvent, { signal })
       }
     } else {
+      requestDispatched = true
       await aiApi.chatStream({ scene: selectedScene, content, image_keys: imageKeys,
         conversation_id: conversationId.value, use_tools: sendTools, use_search: sendSearch }, onEvent, { signal })
     }
@@ -901,7 +903,7 @@ async function send(attempt) {
     if (!completed) {
       if (signal.aborted || e?.name === 'AbortError') {
         reply.aborted = true
-        if (walletRequest && !walletDispatched && !attempt?.walletRequest) walletTerminal = true
+        if (walletRequest && !requestDispatched && !attempt?.walletRequest) walletTerminal = true
       }
       else {
         reply.failed = true
@@ -934,11 +936,13 @@ async function send(attempt) {
           await db.kv.put({ key, value: [...new Set([...saved, reply.id])] })
         }).catch(() => {})
       }
-      const stoppedBeforeWalletDispatch = useWallet && reply.aborted && !walletDispatched
-      if (draftSend && (reply.failed || stoppedBeforeWalletDispatch) && !input.value && !attachments.value.length && !documents.value.length) {
-        input.value = content
+      const stoppedBeforeDispatch = reply.aborted && !requestDispatched
+      if (draftSend && (reply.failed || stoppedBeforeDispatch) && !input.value && !attachments.value.length && !documents.value.length) {
+        input.value = stoppedBeforeDispatch ? draftText : content
         attachments.value = selected
         documents.value = files
+        if (stoppedBeforeDispatch) messages.value = messages.value.filter(message => message !== question && message !== reply)
+        persistDraft()
       }
       if (conversationId.value) {
         historyFetched.value = false
