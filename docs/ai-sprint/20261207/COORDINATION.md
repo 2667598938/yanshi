@@ -48,7 +48,9 @@
 | 腾讯 TokenHub | HTTP 200 / 200 | 160 | 两轮一致 |
 | TeleAI | HTTP 200 / 200 | 2（xing-vl2.0、xing4.1-preview） | 两轮一致 |
 
-目录返回没有提供价格。生成、已核实成本及账单尚待验收。正式普通用户请求继续受 HTTP 409 / `40920` 约束。
+目录返回没有提供价格。官方价目另行核对。腾讯 `hy4-flash` 每百万 Token 输入 0.5 元、输出 2 元。TeleAI `Xing-VL2.0` 单并发每百万 Token 输入 3 元、输出 9 元。TeleAI 的新用户优惠需领取，当前测试账号的免费余额尚无证据。生成、已核实成本及账单尚待验收。正式普通用户请求继续受 HTTP 409 / `40920` 约束。[腾讯官方价目](https://cloud.tencent.com/document/product/1823/130055) · [TeleAI 官方产品价目](https://www.teleai.com.cn/product/Xing_VL2)
 
 - Gateway 定向 15 项通过。实际 TCP 隧道测试确认 CONNECT 使用数字地址、代理协商未携带供应商凭据、内部 TLS SNI 保持原域名。
 - 最新 #134 `b3092d5770d3104d107ae7446833b9bd2e0a220b` 组合的纯 AI 后端回归 135 项通过。此计数基于出站代理新测试加入前的组合。
+- 06:52 UTC 组合全量复测。Gateway `e3c44870260fbae36085663b79fc280dfb5d0f6a`、后台 #132 `ef7255a675ae13887b484a7b2b61c34a18fbb27b`、助手 #133 `e301914c96a035c5fc2af1d521b435e15481a4e1`、稳定性 #134 `b3092d5770d3104d107ae7446833b9bd2e0a220b`。后端 `pytest app/tests -q --tb=short` 退出 1，399 通过、12 失败、0 设置错误。失败用例仍用退役 BYOK、旧额度或无结算直接生成来准备数据。前端 `npm test` 退出 1，604 通过、2 条旧导航断言失败，`npm run build` 通过。
+- 合成实测生成尚待测试预算确认。两家公开费率已查证，未引用为研时的用户定价。完整后端日志 SHA-256 `5eed01f2df57c7ae974361f4576ed5da376b65129fd8440b9053e5490bf1e224`。
