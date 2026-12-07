@@ -158,11 +158,13 @@ class AIWalletBucket(Base):
     __table_args__ = (
         UniqueConstraint('user_id', 'grant_key'),
         CheckConstraint('available >= 0 AND reserved >= 0', name='ck_ai_wallet_bucket_nonnegative'),
+        CheckConstraint("scope IN ('general', 'local_only')", name='ck_ai_wallet_bucket_scope'),
     )
 
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey('users.id'), nullable=False, index=True)
     grant_key = Column(String(80), nullable=False)
+    scope = Column(String(16), nullable=False, default='general', server_default='general')
     available = Column(BigInteger, nullable=False)
     reserved = Column(BigInteger, nullable=False, default=0)
     expires_at = Column(DateTime, nullable=False)

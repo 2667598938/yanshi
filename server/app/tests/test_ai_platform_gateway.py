@@ -353,10 +353,18 @@ def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, mon
         db.execute(text("""INSERT INTO ai_platform_attempts (id, connection_id, actor_id, capability, status, usage_quality,
                        reserved_cost_minor, reserved_currency, created_at)
                        VALUES (1, 'fixture', 1, 'text', 'succeeded', 'unknown', 1, 'USD', CURRENT_TIMESTAMP)"""))
+    command.upgrade(config, 'd32f84a741e6')
+    with engine.begin() as db:
+        db.execute(text("""INSERT INTO ai_wallet_buckets (id, user_id, grant_key, available, reserved, expires_at)
+                       VALUES (1, 1, 'prior-test-grant', 17, 0, CURRENT_TIMESTAMP)"""))
+        db.execute(text("""INSERT INTO ai_wallet_events (bucket_id, actor_id, kind, available_delta, reserved_delta, created_at)
+                       VALUES (1, 1, 'grant', 17, 0, CURRENT_TIMESTAMP)"""))
     command.upgrade(config, 'head')
     assert 'ai_platform_models' in inspect(engine).get_table_names()
     with engine.connect() as db:
         assert json.loads(db.scalar(text('SELECT usage_details FROM ai_platform_attempts WHERE id = 1'))) == {}
+        assert db.execute(text('SELECT scope, available FROM ai_wallet_buckets WHERE id = 1')).one() == ('general', 17)
+        assert db.scalar(text('SELECT available_delta FROM ai_wallet_events WHERE bucket_id = 1')) == 17
     command.downgrade(config, previous)
     assert 'ai_platform_models' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')

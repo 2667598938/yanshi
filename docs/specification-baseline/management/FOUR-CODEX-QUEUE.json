@@ -3480,6 +3480,7 @@
         "server/app/services/ai_wallet_stream.py",
         "server/app/tests/test_ai_isolated_wallet.py",
         "server/alembic/versions/d32f84a741e6_ai_isolated_wallet.py",
+        "server/alembic/versions/a45f72cb8d11_ai_wallet_bucket_scope.py",
         "server/alembic/versions/79bd2bf9eaca_ai_platform_gateway.py",
         "server/alembic/versions/f0a519c7d2b3_ai_attempt_usage_details.py",
         "server/app/tests/test_ai_platform_gateway.py",
@@ -3503,7 +3504,7 @@
         "验证公网 DNS 与出站套接字绑定，生产独立密钥，40920 发前阻断，迁移保留现有数据。"
       ],
       "candidate_sha": null,
-      "next_action": "普通文本隔离钱包具备预占、实际扣减、释放及收据。Codex 3 接续隔离验收，生产普通用户入口保留 40920。"
+      "next_action": "隔离钱包已按用途限制外部模型预占，并提供逐桶及逐次请求对账。Codex 3 接续隔离验收。正式报价、供应商账单核对及全量回归继续跟踪，生产普通用户入口保留 40920。"
     },
     {
       "id": "4C-AI-ADMIN-002",

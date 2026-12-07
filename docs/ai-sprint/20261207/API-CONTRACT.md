@@ -40,7 +40,8 @@
 
 仅在 `ENVIRONMENT=test`、`AI_ISOLATED_WALLET_ENABLED=true` 和 `AI_ISOLATED_WALLET_MODEL_ID` 同时配置时启用。启动前执行 `alembic upgrade head`。测试模型需要已上架、连接启用、通过文本探测并向普通测试用户授权。测试额度由管理员发放，使用独立测试库和测试账号。隔离费率 `isolated-text-v1` 为每输入及输出 Token 消耗 1 单位合成额度。该配置不生成支付记录或用户账单。
 
-- `POST /admin/ai/wallet/grants` 接受 `{user_id, grant_key, units, expires_at}`。到期时间须带时区，`grant_key` 在用户内幂等。普通用户以 `GET /ai/wallet` 查询可用和预占数量。
+- `POST /admin/ai/wallet/grants` 接受 `{user_id, grant_key, units, expires_at, scope?}`，`scope` 为 `general`（默认）或 `local_only`。到期时间须带时区，`grant_key` 在用户内幂等，重用时参数须一致。普通用户以 `GET /ai/wallet` 查询外部文本模型可用和预占数量。外部模型只能使用 `general` 桶，现有隔离额度迁移为 `general`。
+- `GET /admin/ai/wallet/reconciliation?user_id=…&after_id=0&limit=50` 逐桶返回余额快照、从事件重建的余额及 `consistent`。按 `next_after_id` 获取下一页。`GET /admin/ai/wallet/reconciliation/runs/{run_id}` 对比单次预占、核验扣减和未释放额度。`provider_usage_quality` 为 `exact`、`unknown` 或 `not_dispatched`。供应商账单金额在隔离链路中为 `null`，即便 Token 用量已核验。两项接口仅管理员可读取，发现差异时保留原账本与快照。
 - `POST /ai/runs` 支持请求头 `Idempotency-Key` 或请求体 UUID `request_id`。使用同一键重试同一请求时，完成后重放原结果和收据，运行中返回 HTTP 409。将同一键用于不同请求会返回 HTTP 409。未传键时会创建新请求键。Codex 3 可使用 `request_id` 对接浏览器重试，无需修改通用 SSE 传输。
 - 额度不足返回 HTTP 402 / `40220`，供应商无出站。钱包锁内按额度桶到期顺序预占并创建生成记录，网络调用在事务外执行。成功时持久化消息和收据，以实际输入输出 Token 结算并释放差额，使用真实钱包事务和追加式账本。
 - `POST /ai/messages/{message_id}/cancel` 接受 `{run_id}`。仅消息所有者可取消。取消、失败、暂无可核实用量和无交付中断释放全部预占。若生成与取消竞争，先完成的终态事务生效。到期预约由定期任务回收，过期桶中的释放量直接过期。供应商在取消后仍可能返回结果，已取消的记录不会再次扣减。

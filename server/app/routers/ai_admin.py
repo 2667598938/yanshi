@@ -1,6 +1,6 @@
 import re
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from pydantic import UUID4, BaseModel, ConfigDict, Field
@@ -42,6 +42,7 @@ class WalletGrant(BaseModel):
     user_id: int = Field(gt=0)
     grant_key: str = Field(min_length=1, max_length=80, pattern=r'^[A-Za-z0-9._:-]+$')
     units: int = Field(ge=1, le=1_000_000)
+    scope: Literal['general', 'local_only'] = 'general'
     expires_at: datetime
 
 
@@ -100,8 +101,23 @@ def grant_wallet(body: WalletGrant, request: Request, actor=Depends(get_admin), 
     if body.expires_at.tzinfo is None:
         raise ApiError(400, 40022, '到期时间须带时区')
     expiry = body.expires_at.astimezone(timezone.utc).replace(tzinfo=None)
-    bucket_id = ai_wallet.grant(db, body.user_id, actor.id, body.grant_key, body.units, expiry)
+    bucket_id = ai_wallet.grant(db, body.user_id, actor.id, body.grant_key, body.units, expiry, scope=body.scope)
     return ok({'bucket_id': bucket_id})
+
+
+@router.get('/wallet/reconciliation')
+def wallet_reconciliation(
+    request: Request, user_id: Annotated[int, Query(gt=0)],
+    after_id: Annotated[int, Query(ge=0)] = 0, limit: PageSize = 50, db=Depends(get_db),
+):
+    require_isolated_wallet(request)
+    return ok(ai_wallet.reconcile_buckets(db, user_id, after_id, limit))
+
+
+@router.get('/wallet/reconciliation/runs/{run_id}')
+def reconcile_wallet_run(run_id: UUID4, request: Request, db=Depends(get_db)):
+    require_isolated_wallet(request)
+    return ok(ai_wallet.reconcile_run(db, str(run_id)))
 
 
 @router.get('/overview')

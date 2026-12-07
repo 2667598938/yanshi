@@ -83,11 +83,11 @@ def wallet(wallet_database, tmp_path, upstream):
     app.state.engine.dispose()
 
 
-def grant(wallet, units, key='fund-1', minutes=60):
+def grant(wallet, units, key='fund-1', minutes=60, **fields):
     client, admin, _, _, uid, _, _ = wallet
     return data(client.post(ADMIN + '/wallet/grants', headers=admin, json={
         'user_id': uid, 'grant_key': key, 'units': units,
-        'expires_at': (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat(),
+        'expires_at': (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat(), **fields,
     }))
 
 
@@ -139,8 +139,55 @@ def test_wallet_reserve_actual_usage_release_and_idempotent_replay(wallet, upstr
         assert sum(row.reserved_delta for row in rows) == 0
 
 
+def test_wallet_local_grant_cannot_fund_external_model(wallet, upstream):
+    client, admin, _, _, uid, _, _ = wallet
+    expiration = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+    payload = dict(user_id=uid, grant_key='local', units=700, expires_at=expiration, scope='local_only')
+    route = ADMIN + '/wallet/grants'
+    first = data(client.post(route, headers=admin, json=payload))
+    assert data(client.post(route, headers=admin, json=payload)) == first
+    assert client.post(route, headers=admin, json={**payload, 'scope': 'general'}).status_code == 409
+    grant(wallet, 100, 'general-small')
+    assert balance(wallet)['available'] == 100
+    assert send(wallet, 'scope-rejected').status_code == 402
+    assert upstream[0] == []
+    grant(wallet, 450, 'general-funded')
+    assert events(send(wallet, 'scope-accepted'))[-1]['receipt']['debited_units'] == 13
+    assert balance(wallet)['available'] == 537
+
+
+def test_wallet_admin_reconciles_snapshots_against_events(wallet, upstream):
+    client, admin, member, _, uid, _, sessions = wallet
+    local = grant(wallet, 500, 'local-snapshot', scope='local_only')['bucket_id']
+    external = grant(wallet, 500, 'general-snapshot')['bucket_id']
+    receipt = events(send(wallet, 'reconciliation'))[-1]['receipt']
+    assert receipt['debited_units'] == 13
+    route = f'{ADMIN}/wallet/reconciliation'
+    params = {'user_id': uid, 'limit': 1}
+    assert client.get(route, headers=member, params=params).status_code == 403
+    first = data(client.get(route, headers=admin, params=params))
+    assert first == {'items': [dict(bucket_id=local, scope='local_only', available=500, reserved=0,
+                                   ledger_available=500, ledger_reserved=0, consistent=True)],
+                     'next_after_id': local}
+    with sessions.begin() as db:
+        db.get(AIWalletBucket, external).available += 1  # Simulate a snapshot drift without changing the ledger.
+    second = data(client.get(route, headers=admin, params={**params, 'after_id': local}))
+    assert second == {'items': [dict(bucket_id=external, scope='general', available=488, reserved=0,
+                                    ledger_available=487, ledger_reserved=0, consistent=False)],
+                      'next_after_id': None}
+    assert balance(wallet)['available'] == 488
+    run_route = f'{route}/runs/{receipt["run_id"]}'
+    assert client.get(run_route, headers=member).status_code == 403
+    report = data(client.get(run_route, headers=admin))
+    assert report['consistent'] is True and report['provider_usage_quality'] == 'exact'
+    assert report['supplier_cost_minor'] is None
+    assert report['ledger_held_units'] == receipt['quote_units']
+    assert report['ledger_debited_units'] == 13 and report['ledger_outstanding_units'] == 0
+
+
 @pytest.mark.parametrize('control,reason', [('reject', 'provider_failed'), ('unknown_usage', 'usage_unverified')])
 def test_wallet_provider_failure_releases_without_delivering(wallet, upstream, control, reason):
+    client, admin, _, _, _, _, _ = wallet
     grant(wallet, 500)
     upstream[2][control] = True
     result = events(send(wallet, 'failed'))
@@ -148,6 +195,10 @@ def test_wallet_provider_failure_releases_without_delivering(wallet, upstream, c
     assert result[-1]['receipt']['reason'] == reason
     assert result[-1]['receipt']['debited_units'] == 0
     assert balance(wallet)['available'] == 500 and balance(wallet)['reserved'] == 0
+    receipt = result[-1]['receipt']
+    report = data(client.get(f'{ADMIN}/wallet/reconciliation/runs/{receipt["run_id"]}', headers=admin))
+    assert report['provider_usage_quality'] == 'unknown' and report['supplier_cost_minor'] is None
+    assert report['consistent'] is True and report['ledger_outstanding_units'] == 0
 
 
 def test_wallet_delivered_truncation_settles_verified_usage_and_survives_replay(wallet, upstream):

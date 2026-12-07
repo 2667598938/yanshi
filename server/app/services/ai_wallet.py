@@ -4,7 +4,7 @@ import json
 from datetime import timedelta
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 
 from ..database import begin_development_transaction
 from ..errors import ApiError
@@ -38,7 +38,7 @@ def _event(db, bucket, actor, kind, available, reserved, run_id=None):
     ))
 
 
-def grant(db, user_id, admin_id, key, units, expires_at):
+def grant(db, user_id, admin_id, key, units, expires_at, *, scope='general'):
     lock_wallet(db, user_id)
     bucket = db.scalar(select(AIWalletBucket).where(
         AIWalletBucket.user_id == user_id, AIWalletBucket.grant_key == key,
@@ -47,13 +47,13 @@ def grant(db, user_id, admin_id, key, units, expires_at):
         entry = db.scalar(select(AIWalletEvent).where(
             AIWalletEvent.bucket_id == bucket.id, AIWalletEvent.kind == 'grant',
         ))
-        if entry.available_delta != units or bucket.expires_at != expires_at:
+        if entry.available_delta != units or bucket.expires_at != expires_at or bucket.scope != scope:
             raise ApiError(409, 40922, '额度发放键已用于另一笔操作')
     else:
         if expires_at <= utcnow():
             raise ApiError(400, 40022, '额度桶必须在未来到期')
         bucket = AIWalletBucket(
-            user_id=user_id, grant_key=key, available=units, reserved=0, expires_at=expires_at,
+            user_id=user_id, grant_key=key, scope=scope, available=units, reserved=0, expires_at=expires_at,
         )
         db.add(bucket)
         db.flush()
@@ -64,7 +64,9 @@ def grant(db, user_id, admin_id, key, units, expires_at):
 
 def balance(db, user_id):
     now = utcnow()
-    rows = db.scalars(select(AIWalletBucket).where(AIWalletBucket.user_id == user_id)).all()
+    rows = db.scalars(select(AIWalletBucket).where(
+        AIWalletBucket.user_id == user_id, AIWalletBucket.scope == 'general',
+    )).all()
     return {
         'available': sum(row.available for row in rows if row.expires_at > now),
         'reserved': sum(row.reserved for row in rows),
@@ -75,7 +77,8 @@ def balance(db, user_id):
 def _reserve(db, user_id, run_id, maximum, at):
     rows = db.scalars(
         select(AIWalletBucket).where(
-            AIWalletBucket.user_id == user_id, AIWalletBucket.expires_at > at, AIWalletBucket.available > 0,
+            AIWalletBucket.user_id == user_id, AIWalletBucket.scope == 'general',
+            AIWalletBucket.expires_at > at, AIWalletBucket.available > 0,
         ).order_by(AIWalletBucket.expires_at, AIWalletBucket.id),
     ).all()
     if sum(row.available for row in rows) < maximum:
@@ -91,6 +94,58 @@ def _reserve(db, user_id, run_id, maximum, at):
         if not remaining:
             break
     return allocation
+
+
+def reconcile_buckets(db, user_id, after_id, limit):
+    # Read snapshots and event totals in one statement so concurrent settlement cannot cause false drift.
+    page = select(
+        AIWalletBucket.id, AIWalletBucket.scope, AIWalletBucket.available, AIWalletBucket.reserved,
+    ).where(
+        AIWalletBucket.user_id == user_id, AIWalletBucket.id > after_id,
+    ).order_by(AIWalletBucket.id).limit(limit + 1).cte()
+    rows = db.execute(select(
+        page.c.id, page.c.scope, page.c.available, page.c.reserved,
+        func.count(AIWalletEvent.id).label('event_count'),
+        func.coalesce(func.sum(AIWalletEvent.available_delta), 0).label('ledger_available'),
+        func.coalesce(func.sum(AIWalletEvent.reserved_delta), 0).label('ledger_reserved'),
+    ).outerjoin(AIWalletEvent, AIWalletEvent.bucket_id == page.c.id).group_by(
+        page.c.id, page.c.scope, page.c.available, page.c.reserved,
+    ).order_by(page.c.id)).all()
+    items = [{
+        'bucket_id': row.id, 'scope': row.scope,
+        'available': row.available, 'reserved': row.reserved,
+        'ledger_available': int(row.ledger_available), 'ledger_reserved': int(row.ledger_reserved),
+        'consistent': bool(row.event_count and row.available == row.ledger_available
+                           and row.reserved == row.ledger_reserved),
+    } for row in rows[:limit]]
+    return {'items': items, 'next_after_id': items[-1]['bucket_id'] if len(rows) > limit else None}
+
+
+def reconcile_run(db, run_id):
+    event = AIWalletEvent
+    totals = select(
+        event.run_id,
+        func.sum(case((event.kind == 'reserve', event.reserved_delta), else_=0)).label('held'),
+        func.sum(case((event.kind == 'settle', -event.reserved_delta), else_=0)).label('debited'),
+        func.sum(event.reserved_delta).label('outstanding'),
+    ).where(event.run_id == run_id).group_by(event.run_id).subquery()
+    row = db.execute(select(AIWalletRun, totals.c.held, totals.c.debited, totals.c.outstanding).outerjoin(
+        totals, totals.c.run_id == AIWalletRun.id,
+    ).where(AIWalletRun.id == run_id)).one_or_none()
+    if row is None:
+        raise ApiError(404, 40401, '生成记录不存在')
+    run, held, debited, outstanding = row
+    expected_outstanding = run.quoted_max if run.state == 'reserved' else 0
+    return {
+        **receipt(run), 'user_id': run.user_id, 'model_id': run.model_id,
+        'provider_usage_quality': (
+            'exact' if run.state == 'succeeded' else 'unknown' if run.dispatched_at else 'not_dispatched'
+        ),
+        'supplier_cost_minor': None,
+        'ledger_held_units': int(held or 0), 'ledger_debited_units': int(debited or 0),
+        'ledger_outstanding_units': int(outstanding or 0),
+        'consistent': held == run.quoted_max and debited == run.debited and outstanding == expected_outstanding,
+    }
 
 
 def _trace(run, reason=None):

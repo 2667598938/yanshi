@@ -84,3 +84,11 @@ Codex 1 已实现普通文本的额度预占、实际用量扣减、失败或取
 隔离版只接受文本。供应商响应完整收到并核对后，通过 SSE 返回内容。Codex 3 可使用同一 `request_id` 测试浏览器重试。正式用户费率、生产钱包、实际供应商账单及组合全量回归继续分别验收。
 
 - 截断复测使用后台 `ee573ec74bfbd50eabfd21eec60d33615ed69297`、助手 `37bb5db00306eb5290d7d8231d0d1970f1f4ac6c` 和稳定性 `b3092d5770d3104d107ae7446833b9bd2e0a220b`。组合后端 AI 专项 54 项通过，PostgreSQL 16.2 钱包 7 项通过，前端 626 项通过且构建成功。浏览器实测主动停止释放 578 单位预占，余额保持不变。截断且有可用文本时，界面、历史和收据保留截断标记，钱包按可核验用量结算。
+
+## 隔离额度分桶与对账
+
+Codex 1 在 Gateway `2d95c13ea3d1bd9699c673f21c3bbb8312a0748f` 上增加通用和本地专用测试额度桶。迁移 `a45f72cb8d11` 将存量测试额度归为通用。外部模型的报价预占与可用余额只看通用桶，即使本地专用余额充足也不拨给外部模型。管理员可逐桶和逐次请求核对账本。供应商用量无法核验时报告未知，已核验的 Token 数也不会被填入供应商账单金额。
+
+- `python -m pytest app/tests/test_ai_isolated_wallet.py app/tests/test_ai_platform_gateway.py app/tests/test_ai_stream_reliability.py app/tests/test_ai_multimodal.py app/tests/test_ai_protocol.py -q` 退出 0，56 项通过。包括非管理员拒绝、余额不符告警、费用未知、范围隔离、以及有历史余额及事件数据的 SQLite 迁移。
+- PostgreSQL 16.2 隔离 schema 执行 `python -m pytest app/tests/test_ai_isolated_wallet.py -q` 退出 0，9 项通过。以已存在额度桶及事件分别升级与降级 `a45f72cb8d11`，退出 0，额度与事件匹配。
+- 独立报价、生产费率、真实供应商账单映射、人工差异处理及全量合并回归仍在后续范围。生产保留 `40920`。
