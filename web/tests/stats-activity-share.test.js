@@ -72,3 +72,20 @@ it('仅有历史失配记录时仍显示未标注 100%', async () => {
   expect(useTimerStore().totalMin).toBe(20)
   expectActivityShares(['未标注 100%'])
 })
+
+it('学习类型占比在按秒求和后才取整百分比', async () => {
+  await openStats([
+    { id: 'practice', actualSec: 60, activityType: 'practice' },
+    { id: 'listen', actualSec: 20, activityType: 'listen' },
+    { id: 'unknown', actualSec: 20, activityType: 'retired' },
+  ])
+
+  expect(useTimerStore().effectiveSessions.reduce((total, row) => total + row.actualSec, 0)).toBe(100)
+  expectActivityShares(['刷题 60%', '听课 20%', '未标注 20%'])
+})
+
+it.each([20, 30])('仅有 %i 秒未标注时仍显示 100%', async (actualSec) => {
+  await openStats([{ id: 'untagged', actualSec }])
+
+  expectActivityShares(['未标注 100%'])
+})

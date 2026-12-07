@@ -83,21 +83,19 @@ const breakdown = computed(() => {
 
 // ===== 学习类型占比 =====
 const actStats = computed(() => {
-  const m = {}
-  rows.value.forEach((s) => {
-    const k = Object.hasOwn(ACTIVITY_MAP, s.activityType) ? s.activityType : '_none'
-    m[k] = (m[k] || 0) + s.actualSec / 60
-  })
-  const total = Object.values(m).reduce((a, b) => a + b, 0)
-  const arr = ACTIVITIES.map((a) => ({
-    name: a.name,
-    color: a.color,
-    min: Math.round(m[a.id] || 0),
-    pct: total ? Math.round(((m[a.id] || 0) / total) * 100) : 0,
-  })).filter((x) => x.min > 0)
-  const none = Math.round(m._none || 0)
-  if (none > 0) arr.push({ name: '未标注', color: '#9aa7b8', min: none, pct: Math.round((none / total) * 100) })
-  return arr.sort((a, b) => b.min - a.min)
+  const secondsByType = {}
+  for (const session of rows.value) {
+    const type = Object.hasOwn(ACTIVITY_MAP, session.activityType) ? session.activityType : '_none'
+    secondsByType[type] = (secondsByType[type] || 0) + Number(session.actualSec)
+  }
+  const totalSeconds = Object.values(secondsByType).reduce((sum, seconds) => sum + seconds, 0)
+  if (!totalSeconds) return []
+
+  return [...ACTIVITIES, { id: '_none', name: '未标注', color: '#9aa7b8' }]
+    .map(({ id, name, color }) => ({ name, color, seconds: secondsByType[id] || 0 }))
+    .filter((row) => row.seconds > 0)
+    .sort((a, b) => b.seconds - a.seconds)
+    .map((row) => ({ ...row, pct: Math.round((row.seconds / totalSeconds) * 100) }))
 })
 
 // ===== 12 周趋势（可选科目）=====
