@@ -85,7 +85,7 @@ beforeEach(async () => {
   localStorage.removeItem('yanshi:ai-theme')
   sessionStorage.clear()
   Object.values(aiPlatform).forEach(fn => fn.mockReset())
-  aiPlatform.catalog.mockResolvedValue({ models: [], default_model_id: null, chat_available: false, blocked_code: 40920 })
+  aiPlatform.catalog.mockResolvedValue({ models: [], default_model_id: null, chat_available: false })
   vi.spyOn(syncEngine, 'syncNow').mockResolvedValue(true)
   vi.spyOn(syncEngine, 'waitForSync').mockResolvedValue(undefined)
   Object.values(aiApi).forEach(fn=>fn.mockReset())
@@ -556,6 +556,9 @@ it('平台计量门关闭时展示真实授权项和能力，禁用手动调用'
   const model = wrapper.findAll('.model-option').at(-1)
   expect(model.text()).toContain('文本 · 图片 · 暂不可用')
   expect(model.attributes('disabled')).toBeDefined()
+  expect(wrapper.text()).toContain('平台模型计量与结算尚未启用')
+  expect(wrapper.find('button[aria-label="AI 设置"]').exists()).toBe(false)
+  expect(aiApi.key).not.toHaveBeenCalled()
   expect(aiPlatform.chatStream).not.toHaveBeenCalled()
 })
 
@@ -646,7 +649,7 @@ it('历史长回答保留公式、表格和代码高亮，逐字内容完整', a
 })
 
 it('服务端撤销个人 API 后目录刷新失败也不会回退到个人服务', async () => {
-  aiPlatform.catalog.mockResolvedValueOnce({ models: [], chat_available: false, personal_api_enabled: false })
+  aiPlatform.catalog.mockResolvedValueOnce({ models: [], chat_available: false, blocked_code: 40920 })
   aiPlatform.catalog.mockRejectedValueOnce(new Error('目录故障'))
   await render({ consent: false })
   expect(wrapper.find('button[aria-label="AI 设置"]').exists()).toBe(false)
@@ -657,4 +660,35 @@ it('服务端撤销个人 API 后目录刷新失败也不会回退到个人服�
   expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
   expect(aiApi.chatStream).not.toHaveBeenCalled()
   expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
+
+it('平台适配器使用正式 run 路径，只发送用户端允许的字段', async () => {
+  const { aiPlatform: client } = await vi.importActual('../src/api/aiPlatform')
+  const fetch = vi.fn().mockResolvedValue(new Response('data: {"type":"done"}\n\n'))
+  vi.stubGlobal('fetch', fetch)
+  const onEvent = vi.fn()
+  const { signal } = new AbortController()
+  await client.chatStream({
+    modelId: 'platform-model-id', learningRecords: false, supportsLearningOptOut: true,
+    scene: 'general', content: '合成测试素材', conversationId: 41, imageKeys: [],
+    useTools: true, useSearch: true, provider: 'ignored', api_key: 'ignored', base_url: 'ignored',
+  }, onEvent, { signal })
+  expect(fetch).toHaveBeenCalledOnce()
+  const [path, options] = fetch.mock.calls[0]
+  expect(path).toBe('/api/v1/ai/runs')
+  expect(options.signal).toBe(signal)
+  expect(JSON.parse(options.body)).toEqual({
+    model_id: 'platform-model-id', scene: 'general', content: '合成测试素材', conversation_id: 41,
+    image_keys: [], use_tools: false, use_search: false, use_learning_records: false,
+  })
+  expect(onEvent).toHaveBeenCalledWith({ type: 'done' })
+})
+
+it('平台适配器未确认关闭学习记录时不会发出请求', async () => {
+  const { aiPlatform: client } = await vi.importActual('../src/api/aiPlatform')
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  await expect(client.chatStream({ modelId: 'known', learningRecords: false }, vi.fn()))
+    .rejects.toThrow('当前服务无法关闭学习记录')
+  expect(fetch).not.toHaveBeenCalled()
 })

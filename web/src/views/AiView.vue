@@ -86,6 +86,8 @@ const supportsLearningOptOut = computed(() => catalog.value?.learning_records_op
 const currentModel = computed(() => catalogModels.value.find(model =>
   model.id === (modelId.value || catalog.value?.default_model_id)))
 const modelUnavailable = computed(() => platform.value && (!currentModel.value || currentModel.value.available === false))
+const platformStatus = computed(() => catalog.value?.blocked_code === 40920
+  ? '平台模型计量与结算尚未启用' : '平台模型暂不可用')
 const modelLabel = computed(() => modelId.value
   ? (currentModel.value?.name || '所选模型不可用')
   : '自动选择')
@@ -107,8 +109,11 @@ function loadCatalog() {
   catalogError.value = ''
   catalogRequest = aiPlatform.catalog().then(data => {
     if (!alive || !account.isCurrent()) return
-    if (data?.personal_api_enabled === false) personalApiRetired.value = true
     if (!Array.isArray(data?.models) || typeof data.chat_available !== 'boolean') throw new Error('模型目录数据无效')
+    // Gateway 40920 also blocks legacy generation and credential writes.
+    if (data.blocked_code === 40920 || data.chat_available || data.personal_api_enabled === false) {
+      personalApiRetired.value = true
+    }
     catalog.value = data
   }).catch(() => {
     if (!alive || !account.isCurrent()) return
@@ -274,12 +279,13 @@ onBeforeUnmount(() => {
 })
 
 async function uploadRow(row) {
-  if (row.key || row.uploading) return
+  if (!alive || !account.isCurrent() || row.key || row.uploading) return
   row.uploading = true; row.error = ''
   try {
     const suffix = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' }[row.blob.type] || 'jpg'
     const file = row.blob instanceof File ? row.blob : new File([row.blob], `ai-input.${suffix}`, { type: row.blob.type || 'image/jpeg' })
     const result = await attachmentApi.uploadImage(file, 'ai')
+    if (!alive || !account.isCurrent()) return
     if (!result?.key) throw new Error('上传未返回附件标识，请重试')
     row.key = result.key
   } catch (e) { row.error = e.message || '图片上传失败，可重试' }
@@ -872,7 +878,7 @@ async function importTasks(){
     <div v-if="blocked && !messages.length" class="ai-guide">
       <p v-if="blocked === 'loading'" role="status">正在连接 AI 服务…</p>
       <div v-else-if="blocked === 'platform'">
-        <p>平台模型暂不可用</p>
+        <p>{{ platformStatus }}</p>
         <button class="btn btn-outline" :disabled="catalogLoading" @click="loadCatalog">刷新模型目录</button>
       </div>
       <template v-else>
@@ -991,7 +997,7 @@ async function importTasks(){
     </div>
     <div class="composer-dock">
       <div v-if="blocked && messages.length && blocked !== 'loading'" class="composer-status">
-        <span>{{ blocked === 'vip' ? '今日免费次数已用完' : blocked === 'error' ? configError : blocked === 'platform' ? '平台模型暂不可用' : '请配置现有 AI 服务以继续对话' }}</span>
+        <span>{{ blocked === 'vip' ? '今日免费次数已用完' : blocked === 'error' ? configError : blocked === 'platform' ? platformStatus : '请配置现有 AI 服务以继续对话' }}</span>
         <button v-if="blocked === 'error'" class="act-btn" @click="loadConfig">重新连接</button>
         <button v-if="blocked === 'platform'" class="act-btn" :disabled="catalogLoading" @click="loadCatalog">刷新</button>
         <button v-if="blocked === 'key'" class="act-btn" @click="router.push('/ai/settings')">前往设置</button>
@@ -1054,7 +1060,7 @@ async function importTasks(){
             <div v-else-if="catalogError" class="composer-status"><span>{{ catalogError }}</span><button class="act-btn" @click="loadCatalog">刷新</button></div>
             <p v-else-if="!platform" class="msg-usage">平台模型调用暂未开放</p>
             <button type="button" class="popover-option model-option" :aria-pressed="!modelId" @click="chooseModel('')">
-              <strong>自动选择</strong><small>{{ platform ? currentModel && !modelId ? currentModel.name : '使用平台默认模型' : '平台未开放时使用已配置的个人服务' }}</small>
+              <strong>自动选择</strong><small>{{ platform ? currentModel && !modelId ? currentModel.name : '使用平台默认模型' : personalApiRetired ? platformStatus : '使用已配置的个人服务' }}</small>
             </button>
             <p v-if="!catalogLoading && !catalogError && !catalogModels.length" class="msg-usage">当前没有可选的授权模型</p>
             <button v-for="model in catalogModels" :key="model.id" type="button" class="popover-option model-option"
