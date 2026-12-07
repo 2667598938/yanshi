@@ -110,6 +110,40 @@ def balance(wallet):
     return data(client.get(AI + '/wallet', headers=member))
 
 
+def test_admin_published_credit_rates_lock_each_quote_and_replay(wallet):
+    client, admin, member, _, _, model_id, _ = wallet
+    grant(wallet, 5000)
+    path = f'{ADMIN}/models/{model_id}/user-credit-pricing'
+    rates = {'input_units_per_million': 2_000_000, 'output_units_per_million': 3_000_000, 'max_output': 64}
+    assert client.put(path + '/draft', headers=member, json=rates).status_code == 403
+
+    def save(rates):
+        return data(client.put(path + '/draft', headers=admin, json=rates))['draft']['version']
+
+    def publish(version):
+        return client.post(path + '/publish', headers=admin, json={'version': version})
+
+    def quote():
+        return data(client.post(AI + '/quotes', headers=member, json={'model_id': model_id, 'content': 'ok'}))
+
+    stale = save(rates)
+    first = save(rates)
+    assert publish(stale).status_code == 409
+    assert data(publish(first))['published']['version'] == first
+    old_quote = quote()
+    second = save({**rates, 'input_units_per_million': 0, 'output_units_per_million': 0})
+    assert quote()['policy_version'] == first
+    assert data(publish(second))['published']['version'] == second
+    new_quote = quote()
+    assert new_quote['maximum_units'] == 0 and new_quote['policy_version'] == second
+    old_receipt = events(send(wallet, 'old-price', quote_id=old_quote['quote_id']))[-1]['receipt']
+    assert old_receipt['policy_version'] == first and old_receipt['debited_units'] == 29
+    new_receipt = events(send(wallet, 'new-price', quote_id=new_quote['quote_id']))[-1]['receipt']
+    assert new_receipt['policy_version'] == second and new_receipt['debited_units'] == 0
+    assert events(send(wallet, 'old-price', quote_id=old_quote['quote_id']))[-1]['receipt'] == old_receipt
+    assert balance(wallet)['available'] == 4971 and balance(wallet)['reserved'] == 0
+
+
 def test_wallet_quote_is_single_use_and_locks_policy_across_price_change(wallet, upstream, monkeypatch):
     client, _, member, other, _, model_id, sessions = wallet
     grant(wallet, 10)

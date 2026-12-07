@@ -193,6 +193,30 @@ def update_model(model_id: str, body: AIModelPatch, actor=Depends(get_admin), db
     return ok(ai_model_registry.update(db, actor.id, model_id, body))
 
 
+class UserCreditDraft(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    input_units_per_million: int = Field(ge=0, le=1_000_000_000, strict=True)
+    output_units_per_million: int = Field(ge=0, le=1_000_000_000, strict=True)
+    max_output: int = Field(ge=1, le=4096, strict=True)
+
+
+@router.put('/models/{model_id}/user-credit-pricing/draft')
+def save_user_credit_draft(model_id: str, body: UserCreditDraft,
+                           actor=Depends(get_admin), db=Depends(get_db)):
+    return ok(ai_model_registry.update_user_credit_pricing(db, actor.id, model_id, draft=body.model_dump()))
+
+
+class UserCreditPublish(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    version: UUID4
+
+
+@router.post('/models/{model_id}/user-credit-pricing/publish')
+def publish_user_credit_price(model_id: str, body: UserCreditPublish,
+                              actor=Depends(get_admin), db=Depends(get_db)):
+    return ok(ai_model_registry.update_user_credit_pricing(db, actor.id, model_id, expected_version=str(body.version)))
+
+
 @router.put('/models/{model_id}/grants/{user_id}')
 def set_grant(model_id: str, user_id: int, body: AIModelGrantInput, actor=Depends(get_admin), db=Depends(get_db)):
     return ok(ai_model_registry.grant(db, actor.id, model_id, user_id, body.allowed))

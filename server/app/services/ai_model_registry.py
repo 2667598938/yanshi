@@ -4,6 +4,7 @@ from sqlalchemy import select
 
 from ..errors import ApiError
 from ..models import User
+from ..time import utcnow
 from ..models.ai import AIPlatformModel, AIPlatformModelGrant
 from .ai_model_governance import get_model, lock_configuration, record_change, remove_route, routing_view
 from .ai_platform_connections import get_connection, open_provider
@@ -16,6 +17,7 @@ def model_view(row):
         'name': row.name, 'capabilities': row.capabilities, 'verified_capabilities': row.verified_capabilities,
         'status': row.status, 'access': row.access, 'supplier_rates': row.supplier_rates,
         'supplier_pricing_draft': row.supplier_pricing_draft,
+        'user_credit_pricing': row.user_credit_pricing,
         'probe_max_cost_minor': row.probe_max_cost_minor,
     }
 
@@ -98,6 +100,25 @@ def update(db, actor_id, model_id, body):
     })
     db.commit()
     return view
+
+
+def update_user_credit_pricing(db, actor_id, model_id, *, draft=None, expected_version=None):
+    lock_configuration(db)
+    row = get_model(db, model_id)
+    previous = row.user_credit_pricing or {}
+    if draft is not None:
+        updated = {**previous, 'draft': {**draft, 'version': str(uuid4())}}
+        action = 'model.user_credit_draft'
+    else:
+        draft = previous.get('draft')
+        if draft is None or draft["version"] != expected_version:
+            raise ApiError(409, 40921, '价目草稿已变更，请刷新后重新确认发布')
+        updated = {'draft': None, 'published': {**draft, 'effective_at': utcnow().isoformat() + 'Z'}}
+        action = 'model.user_credit_publish'
+    row.user_credit_pricing = updated
+    record_change(db, actor_id, action, row.id, {'before': previous, 'after': updated})
+    db.commit()
+    return updated
 
 
 def grant(db, actor_id, model_id, user_id, allowed):
