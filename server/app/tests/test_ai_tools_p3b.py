@@ -14,8 +14,9 @@ from app.errors import ApiError
 from app.models import LearningRecord
 from app.services import ai_agent
 from app.tests.conftest import login
-from app.tests.test_ai import friend  # noqa: F401  (复用 VIP + BYOK 的 friend fixture)
-from app.tests.test_ai_tools_p3a import fake_model_step, save_key, tool_call
+from app.tests.test_ai import friend  # noqa: F401  (复用已登录的成员 fixture)
+from app.tests.test_ai import authorize_test_model
+from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 
 
 def ai_task_count(client):
@@ -31,13 +32,13 @@ def ai_task_rows(client):
 
 
 def chat_with_tools(client, friend, monkeypatch, calls, final):
-    save_key(client, friend, tools=True)
+    authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     client.app.state.settings.brave_search_api_key = ''
     fake_model_step(monkeypatch, calls, final=final)
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
     result = client.post('/api/v1/ai/chat', headers=friend,
-        json={'content': '帮我排明天的复习任务', 'conversation_id': cid, 'use_tools': True})
+        json={'content': '帮我排明天的复习任务', 'conversation_id': cid, 'use_tools': True, 'use_learning_records': True})
     assert result.status_code == 200, result.text
     return cid, result.json()['data']
 
@@ -181,7 +182,7 @@ def test_tool_draft_wins_when_both_tool_and_code_block_present(
 
 
 def test_stream_done_event_carries_draft_tasks(client, friend, monkeypatch):
-    save_key(client, friend, tools=True)
+    authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     fake_model_step(monkeypatch,
                     [[tool_call('c1', 'create_tasks', {'tasks': DRAFT})]],
@@ -189,7 +190,7 @@ def test_stream_done_event_carries_draft_tasks(client, friend, monkeypatch):
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
     with client.stream('POST', '/api/v1/ai/chat/stream', headers=friend,
                        json={'content': '排任务', 'conversation_id': cid,
-                             'use_tools': True}) as r:
+                             'use_tools': True, 'use_learning_records': True}) as r:
         assert r.status_code == 200, r.text
         body = ''.join(r.iter_text())
     events = [json.loads(line[5:]) for line in body.splitlines() if line.startswith('data:')]

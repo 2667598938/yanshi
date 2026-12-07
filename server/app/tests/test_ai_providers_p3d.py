@@ -10,7 +10,7 @@ import pytest
 from app.config import Settings
 from app.errors import ApiError
 from app.services import ai
-from app.tests.test_ai import friend  # noqa: F401  (HTTP 级用例共用该 fixture)
+from app.tests.test_ai import authorize_test_model, friend
 
 
 def mock_async(monkeypatch, handler):
@@ -331,63 +331,20 @@ def test_stream_ark_adapter_reuses_openai_compat_path(monkeypatch):
     assert asyncio.run(read())[0]["delta"] == "方舟流式"
 
 
-# ---------------------------------------------------------------- HTTP：保存自动探测能力
+@pytest.mark.parametrize("settings", [
+    {"provider": "claude", "model": "claude-sonnet-4-5"},
+    {"provider": "deepseek", "model": "deepseek-chat", "supports_images": True},
+    {"provider": "custom", "base_url": "https://example.com/v1", "model": "vendor-model"},
+])
+def test_ordinary_user_cannot_write_personal_provider_credentials(client, friend, settings):
+    result = client.put("/api/v1/ai/key", headers=friend, json={**settings, "api_key": "fixture-secret"})
+    assert result.status_code == 403
+    assert "fixture-secret" not in result.text
 
-def test_save_key_auto_detects_capabilities(client, friend):  # noqa: F811
-    r = client.put(
-        "/api/v1/ai/key",
-        headers=friend,
-        json={"provider": "claude", "model": "claude-sonnet-4-5",
-              "api_key": "sk-ant-test-key-12345678"},
-    )
-    assert r.status_code == 200, r.text
-    data = r.json()["data"]
-    assert data["supports_tools"] is False  # Claude 自动探测：工具不支持
-    assert data["supports_images"] is True
-    r = client.put(
-        "/api/v1/ai/key",
-        headers=friend,
-        json={"provider": "deepseek", "model": "deepseek-chat",
-              "api_key": "sk-deepseek-test-key-12345678"},
-    )
-    assert r.status_code == 200, r.text
-    assert r.json()["data"]["supports_tools"] is True
-    assert r.json()["data"]["supports_images"] is False
-
-
-def test_save_key_manual_image_override_still_allowed(client, friend):  # noqa: F811
-    r = client.put(
-        "/api/v1/ai/key",
-        headers=friend,
-        json={"provider": "deepseek", "model": "deepseek-chat",
-              "api_key": "sk-deepseek-test-key-12345678", "supports_images": True},
-    )
-    assert r.status_code == 200, r.text
-    assert r.json()["data"]["supports_images"] is True
-
-
-def test_save_custom_key_defaults_to_all_capabilities(client, friend):  # noqa: F811
-    r = client.put(
-        "/api/v1/ai/key",
-        headers=friend,
-        json={"provider": "custom", "base_url": "https://api.deepseek.com/v1",
-              "model": "vendor-model-a", "api_key": "sk-custom-test-key-12345678"},
-    )
-    assert r.status_code == 200, r.text
-    data = r.json()["data"]
-    assert data["supports_tools"] is True
-    assert data["supports_images"] is True
-
-
-# ---------------------------------------------------------------- HTTP：Claude 对话与工具口径
 
 def test_claude_chat_works_without_tools(client, friend, monkeypatch):  # noqa: F811
-    client.put(
-        "/api/v1/ai/key",
-        headers=friend,
-        json={"provider": "claude", "model": "claude-sonnet-4-5",
-              "api_key": "sk-ant-test-key-12345678"},
-    )
+    authorize_test_model(monkeypatch, provider="anthropic",
+                         base_url="https://api.anthropic.com/v1", model="claude-sonnet-4-5")
     mock_async(monkeypatch, lambda r: anthropic_ok("Claude 真实回答"))
     r = client.post(
         "/api/v1/ai/chat", headers=friend, json={"content": "讲一下极限的定义"},
@@ -397,12 +354,8 @@ def test_claude_chat_works_without_tools(client, friend, monkeypatch):  # noqa: 
 
 
 def test_claude_chat_stream_works(client, friend, monkeypatch):  # noqa: F811
-    client.put(
-        "/api/v1/ai/key",
-        headers=friend,
-        json={"provider": "claude", "model": "claude-sonnet-4-5",
-              "api_key": "sk-ant-test-key-12345678"},
-    )
+    authorize_test_model(monkeypatch, provider="anthropic",
+                         base_url="https://api.anthropic.com/v1", model="claude-sonnet-4-5")
     sse = (
         'event: message_start\ndata: {"type": "message_start", "message": {"usage": {"input_tokens": 3, "output_tokens": 0}}}\n\n'
         'event: content_block_delta\ndata: {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Claude 流式回答"}}\n\n'
@@ -422,50 +375,28 @@ def test_claude_chat_stream_works(client, friend, monkeypatch):  # noqa: F811
     assert "Claude 流式回答" in r.text
 
 
-def test_claude_tools_rejected_with_clear_message(client, friend):  # noqa: F811
-    client.put(
-        "/api/v1/ai/key",
-        headers=friend,
-        json={"provider": "claude", "model": "claude-sonnet-4-5",
-              "api_key": "sk-ant-test-key-12345678"},
-    )
+def test_claude_tools_rejected_with_clear_message(client, friend, monkeypatch):  # noqa: F811
+    authorize_test_model(monkeypatch, provider="anthropic",
+                         base_url="https://api.anthropic.com/v1", model="claude-sonnet-4-5")
     r = client.post(
         "/api/v1/ai/chat",
         headers=friend,
-        json={"content": "总结今天", "use_tools": True},
+        json={"content": "总结今天", "use_tools": True, "use_learning_records": True},
     )
     assert r.status_code == 400, r.text
     assert "Claude" in r.text and "工具" in r.text
 
 
-def test_models_endpoint_claude_lists_models(client, friend, monkeypatch):  # noqa: F811
-    def handle(request):
-        assert request.url.host == "api.anthropic.com"
-        assert request.url.path == "/v1/models"
-        return httpx.Response(200, json={"data": [{"id": "claude-sonnet-4-5"}]})
+@pytest.mark.parametrize("provider", ["claude", "gemini"])
+def test_legacy_models_endpoint_closes_before_any_provider_request(client, friend, monkeypatch, provider):
+    def unexpected(request):
+        pytest.fail("ordinary model discovery reached an external provider")
 
-    mock_async(monkeypatch, handle)
-    r = client.post(
-        "/api/v1/ai/models",
-        headers=friend,
-        json={"provider": "claude", "api_key": "sk-ant-test-key-12345678",
-              "force_refresh": True},
-    )
-    assert r.status_code == 200, r.text
-    assert r.json()["data"]["models"] == ["claude-sonnet-4-5"]
-
-
-def test_models_endpoint_gemini_key_error_surfaces_as_fallback(client, friend, monkeypatch):  # noqa: F811
-    mock_async(monkeypatch, lambda r: httpx.Response(401, json={"error": "bad key"}))
-    r = client.post(
-        "/api/v1/ai/models",
-        headers=friend,
-        json={"provider": "gemini", "api_key": "bad-key", "force_refresh": True},
-    )
-    assert r.status_code == 200, r.text
-    data = r.json()["data"]
-    assert data["fallback"] is True
-    assert data["error"]["code"] == "AI_KEY_INVALID"
+    mock_async(monkeypatch, unexpected)
+    r = client.post("/api/v1/ai/models", headers=friend,
+                    json={"provider": provider, "api_key": "fixture-key", "force_refresh": True})
+    assert (r.status_code, r.json()["code"]) == (409, 40920)
+    assert "fixture-key" not in r.text
 
 
 # ---------------------------------------------------------------- 出口校验

@@ -20,8 +20,9 @@ from app.schemas import session as session_schema
 from app.services import ai_agent, ai_context, ai_usage
 from app.services.session_records import refresh_facts
 from app.tests.conftest import login
-from app.tests.test_ai import friend, fake_ark  # noqa: F401  (复用 VIP + BYOK 的 friend fixture)
-from app.tests.test_ai_tools_p3a import fake_model_step, save_key, tool_call
+from app.tests.test_ai import friend, fake_ark  # noqa: F401  (复用已登录的成员 fixture)
+from app.tests.test_ai import authorize_test_model
+from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 
 CN = timezone(timedelta(hours=8))
 STUDY_NOW = datetime(2026, 11, 30, 12, tzinfo=CN)
@@ -116,14 +117,14 @@ def today_summary_via_tool(client, uid):
 
 
 def chat_with_tools(client, friend, monkeypatch, calls, final, scene='review'):
-    save_key(client, friend, tools=True)
+    authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     client.app.state.settings.brave_search_api_key = ''
     captured = fake_model_step(monkeypatch, calls, final=final)
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
     result = client.post('/api/v1/ai/chat', headers=friend,
         json={'content': '总结我今天学了什么', 'conversation_id': cid,
-              'scene': scene, 'use_tools': True})
+              'scene': scene, 'use_tools': True, 'use_learning_records': True})
     assert result.status_code == 200, result.text
     return cid, result.json()['data'], captured
 
@@ -261,7 +262,7 @@ def test_review_empty_day_tool_result_fed_to_model_and_no_invented_numbers(
 
 def test_review_model_answering_without_tool_is_prompted_to_call_it(
         client, friend, monkeypatch):
-    save_key(client, friend, tools=True)
+    authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     client.app.state.settings.brave_search_api_key = ''
     captured = []
@@ -284,7 +285,7 @@ def test_review_model_answering_without_tool_is_prompted_to_call_it(
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
     result = client.post('/api/v1/ai/chat', headers=friend,
         json={'content': '总结我今天学了什么', 'conversation_id': cid,
-              'scene': 'review', 'use_tools': True})
+              'scene': 'review', 'use_tools': True, 'use_learning_records': True})
     assert result.status_code == 200, result.text
     data = result.json()['data']
     # 编造的 120 分钟回答绝不能成为终答
@@ -297,11 +298,12 @@ def test_review_model_answering_without_tool_is_prompted_to_call_it(
 
 
 def test_review_without_tools_falls_back_to_prompt_summary(
-        client, friend, fake_ark):
+        client, friend, fake_ark, monkeypatch):
+    authorize_test_model(monkeypatch)
     uid = friend_id(client)
     seed_today(client, uid)
     result = client.post('/api/v1/ai/chat', headers=friend,
-        json={'content': '总结我今天学了什么', 'scene': 'review'})
+        json={'content': '总结我今天学了什么', 'scene': 'review', 'use_learning_records': True})
     assert result.status_code == 200, result.text
     injected = [m for m in fake_ark['messages']
                 if m.get('role') == 'user' and '本人账号数据摘要' in m.get('content', '')]
@@ -316,14 +318,14 @@ def test_review_stream_done_event_carries_today_summary_trace(
         client, friend, monkeypatch):
     uid = friend_id(client)
     seed_today(client, uid)
-    save_key(client, friend, tools=True)
+    authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     fake_model_step(monkeypatch, [[tool_call('c1', 'today_summary', {})]],
                     final='今天专注2700秒。')
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
     with client.stream('POST', '/api/v1/ai/chat/stream', headers=friend,
                        json={'content': '总结我今天学了什么', 'conversation_id': cid,
-                             'scene': 'review', 'use_tools': True}) as r:
+                             'scene': 'review', 'use_tools': True, 'use_learning_records': True}) as r:
         assert r.status_code == 200, r.text
         body = ''.join(r.iter_text())
     events = [json.loads(line[5:]) for line in body.splitlines() if line.startswith('data:')]

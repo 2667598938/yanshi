@@ -1,0 +1,416 @@
+"""Platform provider adapters. The validated IP is the socket destination."""
+import base64
+import http.client
+import ipaddress
+import json
+import re
+import socket
+import ssl
+import time
+from io import BufferedReader, BytesIO, RawIOBase
+from functools import partial
+from urllib.parse import urlencode, urlsplit
+
+from PIL import Image
+
+from ..errors import ApiError
+
+
+_HOST = re.compile(r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?', re.ASCII)
+_PATH = re.compile(r'(?:/[A-Za-z0-9_.~-]+)*/?', re.ASCII)
+_SPECIAL_V6 = tuple(map(ipaddress.ip_network, ('64:ff9b::/96', '64:ff9b:1::/48', '2001::/32', '2002::/16')))
+_TIMEOUT = 12
+_MAX_RESPONSE = 2 * 1024 * 1024
+_MAX_CATALOG = 10000
+
+
+class ProviderError(Exception):
+    """Only fixed error codes are exposed outside the adapter."""
+
+
+def normalize_base_url(value):
+    try:
+        url = urlsplit(value)
+        host = url.hostname
+        if (
+            value != value.strip() or any(ord(c) <= 32 or ord(c) == 127 for c in value)
+            or '?' in value or '#' in value or url.scheme != 'https'
+            or not host or not _HOST.fullmatch(host)
+            or url.netloc.lower() not in (host, f'{host}:443')
+            or host.endswith(('.localhost', '.local', '.internal', '.test', '.invalid', '.onion'))
+            or not _PATH.fullmatch(url.path)
+            or any(segment in ('.', '..') for segment in url.path.split('/'))
+        ):
+            raise ValueError
+    except ValueError:
+        raise ApiError(400, 40021, '供应商地址必须是公网 HTTPS API 地址') from None
+    return f'https://{host}{url.path.rstrip("/")}'
+
+
+def public_addresses(host):
+    records = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP)
+    if not records:
+        raise ProviderError('dns_failed')
+    for family, _, _, _, address in records:
+        ip = ipaddress.ip_address(address[0])
+        if (
+            not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback
+            or ip.is_link_local or ip.is_unspecified
+            or (ip.version == 6 and (
+                ip.is_site_local or ip.ipv4_mapped is not None or address[3] != 0 or any(ip in net for net in _SPECIAL_V6)
+            ))
+        ):
+            raise ProviderError('blocked_address')
+        if family not in (socket.AF_INET, socket.AF_INET6):
+            raise ProviderError('blocked_address')
+    return [(family, address) for family, _, _, _, address in records]
+
+
+def _proxy_address(value):
+    if not value:
+        return None
+    try:
+        url = urlsplit(value)
+        if (
+            url.scheme != 'http' or not url.hostname or url.username is not None
+            or url.password is not None or url.path not in ('', '/')
+            or url.port == 0 or '?' in value or '#' in value or any(ord(char) <= 32 for char in value)
+        ):
+            raise ValueError
+        return url.hostname, url.port or 80
+    except ValueError:
+        raise ProviderError('invalid_egress_proxy') from None
+
+
+class PinnedHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, host, *, timeout, context, proxy=None):
+        super().__init__(host, timeout=timeout, context=context)
+        self.proxy = proxy
+
+    def _proxy_socket(self, ip, timeout, deadline):
+        # Only the validated numeric destination is sent in CONNECT. The vendor
+        # hostname, credentials and HTTP request are handled by the TLS client.
+        tunnel = http.client.HTTPConnection(*self.proxy, timeout=timeout)
+        tunnel.response_class = partial(_deadline_response, deadline=deadline)
+        authority = f'[{ip}]:443' if ':' in ip else f'{ip}:443'
+        tunnel.set_tunnel(ip, 443, headers={'Host': authority})
+        try:
+            tunnel.connect()
+            sock, tunnel.sock = tunnel.sock, None
+            return sock
+        finally:
+            tunnel.close()
+
+    def connect(self):
+        deadline = time.monotonic() + self.timeout
+        addresses = public_addresses(self.host)
+        for family, address in addresses:
+            sock = None
+            try:
+                remaining = max(0.001, deadline - time.monotonic())
+                if self.proxy:
+                    sock = self._proxy_socket(address[0], remaining, deadline)
+                else:
+                    sock = socket.socket(family, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+                    sock.settimeout(remaining)
+                    sock.connect(address)
+                sock.settimeout(max(0.001, deadline - time.monotonic()))
+                self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+                return
+            except OSError:
+                if sock is not None:
+                    sock.close()
+                if time.monotonic() >= deadline:
+                    break
+        raise ProviderError('connect_failed')
+
+
+class _DeadlineReader(RawIOBase):
+    def __init__(self, sock, deadline):
+        super().__init__()
+        self._sock = sock
+        self._raw = sock.makefile('rb', buffering=0)
+        self._deadline = deadline
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        remaining = self._deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError
+        self._sock.settimeout(remaining)
+        return self._raw.readinto(buffer)
+
+    def close(self):
+        self._raw.close()
+        super().close()
+
+
+class _ResponseSocket:
+    def __init__(self, sock, deadline):
+        self._sock = sock
+        self._deadline = deadline
+
+    def makefile(self, mode):
+        return BufferedReader(_DeadlineReader(self._sock, self._deadline))
+
+
+def _deadline_response(sock, *, deadline, **kwargs):
+    return http.client.HTTPResponse(_ResponseSocket(sock, deadline), **kwargs)
+
+
+def request_json(base_url, method, suffix, headers, payload=None, *, timeout=_TIMEOUT, proxy_url="", on_request_id=None):
+    url = urlsplit(normalize_base_url(base_url))
+    deadline = time.monotonic() + timeout
+    client = PinnedHTTPSConnection(url.hostname, timeout=timeout, context=ssl.create_default_context(), proxy=_proxy_address(proxy_url))
+    client.response_class = partial(_deadline_response, deadline=deadline)
+    try:
+        body = json.dumps(payload, ensure_ascii=True).encode() if payload is not None else None
+        client.request(method, url.path + suffix, body=body, headers=headers)
+        with client.getresponse() as response:
+            request_id = response.getheader('request-id') or response.getheader('x-request-id')
+            if request_id and on_request_id is not None:
+                on_request_id(request_id)
+            if response.status != 200:
+                raise ProviderError('upstream_http_error')
+            buffer = bytearray()
+            while not response.isclosed() and len(buffer) <= _MAX_RESPONSE:
+                chunk = response.read1(min(65536, _MAX_RESPONSE + 1 - len(buffer)))
+                if not chunk:
+                    break
+                buffer.extend(chunk)
+            if len(buffer) > _MAX_RESPONSE:
+                raise ProviderError('response_too_large')
+            value = json.loads(buffer)
+            if not isinstance(value, dict):
+                raise ProviderError('upstream_protocol_error')
+            return value, request_id
+    except socket.gaierror:
+        raise ProviderError('dns_failed') from None
+    except TimeoutError:
+        raise ProviderError('upstream_timeout') from None
+    except (ValueError, http.client.HTTPException, OSError, RecursionError):
+        raise ProviderError('upstream_protocol_error') from None
+    finally:
+        client.close()
+
+
+def _image_data():
+    buffer = BytesIO()
+    Image.new('RGB', (32, 32), 'red').save(buffer, format='PNG')
+    return base64.b64encode(buffer.getvalue()).decode('ascii')
+
+
+_TOOL_NAME = 'record_probe'
+_TOOL_SCHEMA = {
+    'type': 'object',
+    'properties': {'result': {'type': 'string', 'enum': ['verified']}},
+    'required': ['result'],
+    'additionalProperties': False,
+}
+
+
+class Provider:
+    def __init__(self, protocol, base_url, key, *, proxy_url=""):
+        self.base_url = base_url
+        self.key = key
+        self.proxy_url = proxy_url
+        self.anthropic = protocol == 'anthropic'
+        self.headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}
+        if self.anthropic:
+            self.headers.update({'x-api-key': key, 'anthropic-version': '2023-06-01'})
+        else:
+            self.headers['Authorization'] = f'Bearer {key}'
+
+    def discover(self):
+        models = {}
+        cursor = None
+        seen = set()
+        deadline = time.monotonic() + 30
+        while True:
+            timeout = min(_TIMEOUT, deadline - time.monotonic())
+            if timeout <= 0:
+                raise ProviderError('upstream_timeout')
+            query = '?' + urlencode({'after_id': cursor}) if cursor else ''
+            page, _ = request_json(self.base_url, 'GET', '/models' + query, self.headers, timeout=timeout, proxy_url=self.proxy_url)
+            items = page.get('data')
+            if not isinstance(items, list):
+                raise ProviderError('upstream_protocol_error')
+            for item in items:
+                if not isinstance(item, dict):
+                    raise ProviderError('upstream_protocol_error')
+                model_id = item.get('id')
+                if (
+                    not isinstance(model_id, str) or not re.fullmatch(r'[^\x00-\x20\x7f]{1,200}', model_id)
+                    or self.key in model_id
+                ):
+                    continue
+                models[model_id] = model_id[:100]
+            if len(models) > _MAX_CATALOG:
+                raise ProviderError('catalog_too_large')
+            if not page.get('has_more'):
+                return models
+            cursor = page.get('last_id')
+            if (
+                not self.anthropic or not isinstance(cursor, str) or len(cursor) > 200
+                or not cursor or self.key in cursor or cursor in seen or len(seen) >= 100
+            ):
+                raise ProviderError('upstream_protocol_error')
+            seen.add(cursor)
+
+    def probe(self, model_id, capability):
+        if self.key in model_id:
+            raise ProviderError('invalid_model_id')
+        payload = self._probe_payload(model_id, capability)
+        endpoint = '/messages' if self.anthropic else '/chat/completions'
+        response, request_id = request_json(self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url)
+        request_id = self._safe_request_id(request_id)
+        if self.anthropic:
+            reason = response.get('stop_reason')
+        else:
+            choices = response.get('choices')
+            reason = choices[0].get('finish_reason') if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+        terminal_status = {'length': 'truncated', 'max_tokens': 'truncated', 'cancelled': 'canceled', 'canceled': 'canceled'}
+        outcome = terminal_status.get(reason) if isinstance(reason, str) else None
+        if outcome is None:
+            outcome = 'succeeded' if self._capability_verified(response, capability) else 'failed'
+        return outcome, self._usage(response), request_id
+
+    def _safe_request_id(self, value):
+        return value if value and re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', value) and self.key not in value else None
+
+    def complete_text(self, model_id, messages, max_output, *, on_request_id=None):
+        """Return a complete bounded text response and verifiable token counts."""
+        payload = {'model': model_id, 'max_tokens': max_output}
+        if self.anthropic:
+            payload['system'] = '\n'.join(item['content'] for item in messages if item['role'] == 'system')
+            payload['messages'] = [item for item in messages if item['role'] != 'system']
+        else:
+            payload['messages'] = messages
+        endpoint = '/messages' if self.anthropic else '/chat/completions'
+        def save_reference(value):
+            reference = self._safe_request_id(value)
+            if reference:
+                on_request_id(reference)
+
+        raw, _ = request_json(
+            self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url,
+            on_request_id=save_reference if on_request_id is not None else None,
+        )
+        try:
+            if self.anthropic:
+                finish_reason = raw['stop_reason']
+                if finish_reason not in {'end_turn', 'stop_sequence', 'max_tokens'}:
+                    raise ProviderError('upstream_incomplete')
+                content = ''.join(item['text'] for item in raw['content'] if item['type'] == 'text')
+            else:
+                choice = raw['choices'][0]
+                finish_reason = choice['finish_reason']
+                if finish_reason not in {'stop', 'length'}:
+                    raise ProviderError('upstream_incomplete')
+                content = choice['message']['content']
+            if not isinstance(content, str) or not content.strip() or self.key in content:
+                raise ProviderError('upstream_protocol_error')
+            inputs, outputs, _ = self._usage(raw)
+            return content, inputs, outputs, finish_reason in {'length', 'max_tokens'}
+        except (KeyError, IndexError, TypeError):
+            raise ProviderError('upstream_protocol_error') from None
+
+    def _probe_payload(self, model_id, capability):
+        content = 'Reply with exactly OK.'
+        payload = {'model': model_id, 'max_tokens': 32}
+        if capability == 'vision':
+            data = _image_data()
+            text = 'What is the dominant color of this image? Reply with the English color name only.'
+            image = (
+                {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': data}}
+                if self.anthropic else
+                {'type': 'image_url', 'image_url': {'url': f'data:image/png;base64,{data}'}}
+            )
+            content = [{'type': 'text', 'text': text}, image]
+        elif capability == 'tools':
+            content = 'Call record_probe with result set to verified.'
+            if self.anthropic:
+                payload['tools'] = [{'name': _TOOL_NAME, 'input_schema': _TOOL_SCHEMA}]
+                payload['tool_choice'] = {'type': 'tool', 'name': _TOOL_NAME}
+            else:
+                payload['tools'] = [{'type': 'function', 'function': {'name': _TOOL_NAME, 'parameters': _TOOL_SCHEMA}}]
+                payload['tool_choice'] = {'type': 'function', 'function': {'name': _TOOL_NAME}}
+            payload['max_tokens'] = 96
+        elif capability == 'reasoning':
+            content = 'A bag holds 8 red and 5 blue marbles. How many choices are there for 2 of the same color?'
+            if self.anthropic:
+                payload.update(max_tokens=1152, thinking={'type': 'enabled', 'budget_tokens': 1024})
+            else:
+                payload.pop('max_tokens')
+                payload['max_completion_tokens'] = 256
+        payload['messages'] = [{'role': 'user', 'content': content}]
+        return payload
+
+    def _usage(self, response):
+        usage = response.get('usage')
+        if not isinstance(usage, dict):
+            return None, None, {}
+
+        def count(container, key):
+            value = container.get(key) if isinstance(container, dict) else None
+            return value if type(value) is int and 0 <= value <= 2_000_000_000 else None
+
+        if self.anthropic:
+            input_tokens, output_tokens = count(usage, 'input_tokens'), count(usage, 'output_tokens')
+            details = {}
+            for field in ('cache_read_input_tokens', 'cache_creation_input_tokens'):
+                if field in usage:
+                    cached = count(usage, field)
+                    if cached is not None:
+                        details[field] = cached
+                    if input_tokens is not None:
+                        if cached is None or input_tokens + cached > 2_000_000_000:
+                            input_tokens = None
+                        else:
+                            input_tokens += cached
+            return input_tokens, output_tokens, details
+
+        details = {
+            'cached_input_tokens': count(usage.get('prompt_tokens_details'), 'cached_tokens'),
+            'reasoning_tokens': count(usage.get('completion_tokens_details'), 'reasoning_tokens'),
+        }
+        return (
+            count(usage, 'prompt_tokens'), count(usage, 'completion_tokens'),
+            {key: value for key, value in details.items() if value is not None},
+        )
+
+    def _capability_verified(self, response, capability):
+        try:
+            if self.anthropic:
+                blocks = response['content']
+                text = ''.join(block['text'] for block in blocks if block['type'] == 'text')
+                if capability == 'tools':
+                    return any(
+                        block.get('type') == 'tool_use' and block.get('name') == _TOOL_NAME
+                        and block.get('input') == {'result': 'verified'} for block in blocks
+                    )
+                if capability == 'reasoning':
+                    return bool(text.strip()) and any(
+                        block.get('type') == 'thinking' and bool(block.get('thinking')) for block in blocks
+                    )
+            else:
+                message = response['choices'][0]['message']
+                text = message.get('content') or ''
+                if capability == 'tools':
+                    return any(
+                        call['function']['name'] == _TOOL_NAME
+                        and json.loads(call['function']['arguments']) == {'result': 'verified'}
+                        for call in message.get('tool_calls', [])
+                    )
+                if capability == 'reasoning':
+                    detail = response.get('usage', {}).get('completion_tokens_details', {})
+                    count = detail.get('reasoning_tokens')
+                    return bool(text.strip()) and (
+                        bool(message.get('reasoning_content')) or (type(count) is int and count > 0)
+                    )
+            expected = 'red' if capability == 'vision' else 'ok'
+            return text.strip().strip('.!').casefold() == expected
+        except (IndexError, KeyError, TypeError, ValueError, AttributeError):
+            return False

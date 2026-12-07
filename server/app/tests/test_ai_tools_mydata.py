@@ -22,7 +22,8 @@ from app.models import (Comment, Inspiration, LearningRecord, Post, Resource,
                         ResourceFavorite, Room, RoomMember, User)
 from app.services import ai_agent
 from app.tests.test_ai import ADMIN, friend, h, login  # noqa: F401
-from app.tests.test_ai_tools_p3a import fake_model_step, save_key, tool_call
+from app.tests.test_ai import authorize_test_model
+from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 
 
 def _uid(client, email):
@@ -154,7 +155,7 @@ def test_my_data_end_to_end_via_chat(client, friend, monkeypatch):
     """模型调 my_data 后复盘作答：工具走真实 execute_tool，只 mock 模型本身。"""
     uid_a = _uid(client, "ai1@test.com")
     _seed_user_data(client, uid_a, "A-ONLY")
-    save_key(client, friend, tools=True)
+    authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     fake_model_step(monkeypatch, [[
         tool_call("c1", "my_data", {"sections": ["tasks", "major"]}),
@@ -162,7 +163,7 @@ def test_my_data_end_to_end_via_chat(client, friend, monkeypatch):
     cid = client.post("/api/v1/ai/conversations", headers=friend, json={}).json()["data"]["id"]
     result = client.post("/api/v1/ai/chat", headers=friend,
                          json={"content": "看看我的任务和专业方向", "conversation_id": cid,
-                               "use_tools": True})
+                               "use_tools": True, "use_learning_records": True})
     assert result.status_code == 200, result.text
     data = result.json()["data"]
     assert [t["name"] for t in data["tools"]] == ["my_data"]

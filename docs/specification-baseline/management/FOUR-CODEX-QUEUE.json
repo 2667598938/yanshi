@@ -3442,6 +3442,248 @@
         "缺失或已完成任务无确认操作，下一次开始仍使用 B，同任务路径与定向回归保持。"
       ],
       "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+    },
+    {
+      "id": "4C-AI-GATEWAY-001",
+      "owner": "codex-1",
+      "reviewer": "codex-2",
+      "title": "首批 AI 平台接入、后台治理与计量安全门",
+      "scope": "供应商、密钥、模型目录、能力探测、权限、用量和成本观测、审计、接口合同及中央协调。",
+      "depends_on": [],
+      "target_branch": "feat/ai-gateway-20261207",
+      "base_branch": "main",
+      "pr": 131,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "review",
+      "dev_status": "candidate",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "runtime_status": "local_pass_external_blocked",
+      "workspace": "/workspace/yanshi",
+      "write_paths": [
+        "server/app/models/ai.py",
+        "server/app/schemas/ai.py",
+        "server/app/config.py",
+        "server/app/main.py",
+        "server/app/services/ai_key.py",
+        "server/app/services/ai_usage.py",
+        "server/app/routers/ai_admin.py",
+        "server/app/services/ai_gateway.py",
+        "server/app/services/ai_providers.py",
+        "server/app/services/ai_platform_connections.py",
+        "server/app/services/ai_model_registry.py",
+        "server/app/services/ai_capability_probe.py",
+        "server/app/services/ai_model_governance.py",
+        "server/app/services/ai_probe_budget.py",
+        "server/app/services/ai_wallet.py",
+        "server/app/services/ai_free_budget.py",
+        "server/app/services/ai_wallet_stream.py",
+        "server/app/tests/test_ai_isolated_wallet.py",
+        "server/alembic/versions/d32f84a741e6_ai_isolated_wallet.py",
+        "server/alembic/versions/a45f72cb8d11_ai_wallet_bucket_scope.py",
+        "server/alembic/versions/e18a650e2b47_ai_supplier_pricing_draft.py",
+        "server/alembic/versions/7d91c2fa864b_ai_wallet_quotes.py",
+        "server/alembic/versions/4baf2091de76_ai_supplier_statement_entries.py",
+        "server/alembic/versions/13a53aea731b_ai_user_credit_pricing.py",
+        "server/alembic/versions/24e81b6da207_ai_free_reservations.py",
+        "server/alembic/versions/8e2a0d5bf731_ai_free_statement_matching.py",
+        "server/alembic/versions/79bd2bf9eaca_ai_platform_gateway.py",
+        "server/alembic/versions/f0a519c7d2b3_ai_attempt_usage_details.py",
+        "server/app/tests/test_ai_platform_gateway.py",
+        "web/src/router/index.js",
+        "web/tests/ai-platform-routing.test.js",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/ai-sprint/20261207/COORDINATION.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json"
+      ],
+      "external_gates": [
+        "#29 对应的独立审计仍待验。",
+        "钱包、范围桶、预占、结算和收据依赖阻断普通用户正式调用。"
+      ],
+      "source_evidence": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/ai-sprint/20261207/COORDINATION.md"
+      ],
+      "acceptance": [
+        "真实管理员鉴权，普通用户仅见授权模型，不能配置供应商、凭据或 Base URL。",
+        "两协议动态发现、手动注册、能力探测、模型生命周期、默认及备用规则、用量和审计有运行证据。",
+        "验证公网 DNS 与出站套接字绑定，生产独立密钥，40920 发前阻断，迁移保留现有数据。"
+      ],
+      "candidate_sha": "1ce90ab88778b48f864cdbba5d60661c4dc20eed",
+      "next_action": "免费文本账单匹配、预算差额释放和超限停发已进入隔离候选。接续真实供应商账单样本、后台预警及账单来源展示、当前 SHA 独立审查。生产普通用户入口保留 40920。"
+    },
+    {
+      "id": "4C-AI-ADMIN-002",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "管理员 AI 后台",
+      "scope": "管理员 AI 概览、连接、模型、权限、用量与日志界面。",
+      "depends_on": [],
+      "target_branch": "feat/codex-2-ai-admin-20261207",
+      "base_branch": "main",
+      "pr": 132,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "review",
+      "dev_status": "candidate",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "runtime_status": "integration_pending",
+      "write_paths": [
+        "web/src/components/AdminNav.vue",
+        "web/src/views/AdminAIView.vue",
+        "web/src/api/aiAdmin.js",
+        "web/src/views/admin-ai/",
+        "web/tests/ai-admin-workflow.test.js"
+      ],
+      "candidate_sha": "1e0c720e0bdd13511bb4bccedc1f1d00bde40e15",
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/132"
+      ],
+      "external_gates": [
+        "与 #131 的 `/admin/ai` 路由和真实 API 组合验收。"
+      ],
+      "acceptance": [
+        "管理员可访问并向真实 API 提交管理操作，普通用户不能进入。",
+        "预算、已核实账单费用、供应商费率估算及未知用量分别呈现。"
+      ],
+      "next_action": "Codex 2 在独立分支接入模型费率草稿和供应商账单明细录入，呈现真实金额来源及待核对项。Codex 1 组合固定候选验证。"
+    },
+    {
+      "id": "4C-AI-ASSISTANT-003",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "用户端 AI 助手和一级入口",
+      "scope": "AI 用户端、平台模型选择、历史及聊天交互、移动和桌面 AI 导航。",
+      "depends_on": [],
+      "target_branch": "feat/ai-assistant-codex3",
+      "base_branch": "main",
+      "pr": 133,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "review",
+      "dev_status": "candidate",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "runtime_status": "integration_pending",
+      "write_paths": [
+        "web/src/views/AiView.vue",
+        "web/src/views/AiSettingsView.vue",
+        "web/src/components/AiAnswer.vue",
+        "web/src/router/navigation.js",
+        "web/src/components/TabBar.vue",
+        "web/src/components/DesktopNav.vue",
+        "web/src/assets/styles/ai-neural.css",
+        "web/src/api/aiPlatform.js",
+        "web/tests/ai-view.test.js",
+        "web/tests/ai-responsive.test.js",
+        "web/tests/p4-study-together.test.js"
+      ],
+      "candidate_sha": "3397767287a7d17746bcef566404ff7737340771",
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/133"
+      ],
+      "external_gates": [
+        "与 #131 真实目录与权限组合验收。正式聊天受 40920 约束。"
+      ],
+      "acceptance": [
+        "使用平台稳定 ID，账本关闭时不进入旧个人凭据流程。保留历史会话、可读回复和原有非 AI 入口。",
+        "仅调整 p4-study-together 中受 AI 导航条目影响的两个断言，保留其余伴学断言。"
+      ],
+      "next_action": "Codex 3 接续普通文本隔离钱包页面验收，并对接 request_id 浏览器重试。"
+    },
+    {
+      "id": "4C-AI-RELIABILITY-004",
+      "owner": "codex-4",
+      "reviewer": "codex-1",
+      "title": "AI 稳定性和多模态执行",
+      "scope": "旧 AI 路由、更换 BYOK 行为、SSE、取消、对话隔离、图片、文档、音频和联网接口。",
+      "depends_on": [],
+      "target_branch": "fix/ai-reliability-20261207",
+      "base_branch": "main",
+      "pr": 134,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "review",
+      "dev_status": "candidate",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "runtime_status": "integration_pending",
+      "write_paths": [
+        "docs/ai-sprint/20261207/codex4/API-CONTRACT.md",
+        "server/app/routers/ai.py",
+        "server/app/services/ai.py",
+        "server/app/services/ai_agent.py",
+        "server/app/services/ai_audio.py",
+        "server/app/services/ai_documents.py",
+        "server/app/services/ai_images.py",
+        "server/app/services/ai_search.py",
+        "server/app/services/ai_stream.py",
+        "server/app/tests/test_ai_multimodal.py",
+        "server/app/tests/test_ai_stream_reliability.py",
+        "web/src/api/http.js",
+        "web/tests/ai-stream.test.js",
+        "server/app/tests/test_ai.py",
+        "server/app/tests/test_ai_budget.py",
+        "server/app/tests/test_ai_key_update.py",
+        "server/app/tests/test_ai_providers_p3d.py",
+        "server/app/tests/test_ai_tools_focus.py",
+        "server/app/tests/test_ai_tools_mydata.py",
+        "server/app/tests/test_ai_tools_p3a.py",
+        "server/app/tests/test_ai_tools_p3b.py",
+        "server/app/tests/test_ai_tools_p3c.py",
+        "server/app/tests/test_ai_vision_tools.py",
+        "server/app/tests/test_model_catalog_current.py"
+      ],
+      "candidate_sha": "b3092d5770d3104d107ae7446833b9bd2e0a220b",
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/134",
+        "docs/ai-sprint/20261207/codex4/API-CONTRACT.md"
+      ],
+      "external_gates": [
+        "真实供应商执行依赖 Gateway 计量授权。PDF 锁文件及 OCR 系统依赖须单独审查。"
+      ],
+      "acceptance": [
+        "普通用户请求与管理员走普通入口均受 40920。历史与取消保持真实会话所有权。",
+        "通过 SSE、合成多模态和旧 AI 回归迁移，保留非 AI 测试断言。"
+      ],
+      "next_action": "Codex 4 接续已登记的纯 AI 旧回归。混合账户、支付、房间和学习回归由 4C-AI-REGRESSION-005 接续。"
+    },
+    {
+      "id": "4C-AI-REGRESSION-005",
+      "owner": "codex-1",
+      "reviewer": "codex-2",
+      "title": "迁移平台 AI 跨模块旧入口回归",
+      "scope": "仅迁移四方集成快照中依赖退役个人密钥、旧生成入口和旧 AI 额度的 12 项回归；保留历史所有权、用量查询、导入、撤销及中断覆盖。",
+      "depends_on": [],
+      "target_branch": "fix/ai-platform-legacy-regressions",
+      "base_branch": "feat/ai-gateway-20261207",
+      "pr": 137,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "2bb4f00cb68a6708c17eb9594bb2c68779ecac92",
+      "status": "review",
+      "audit_status": "not_run",
+      "candidate_sha": "93f054cbccaddbbc73e1934dd6730f747b21ef2c",
+      "reviewed_sha": null,
+      "write_paths": [
+        "server/app/tests/ai_history_fixtures.py",
+        "server/app/tests/test_account_ai.py",
+        "server/app/tests/test_beta_end_to_end.py",
+        "server/app/tests/test_current_workflows.py",
+        "server/app/tests/test_group_v1.py",
+        "server/app/tests/test_integrity_workflows.py",
+        "server/app/tests/test_p5_billing.py",
+        "server/app/tests/test_self_audit.py",
+        "server/app/tests/test_student_workflows.py"
+      ],
+      "source_evidence": [
+        "docs/ai-sprint/20261207/COORDINATION.md",
+        "https://github.com/2667598938/yanshi/pull/137"
+      ],
+      "external_gates": ["合并前与 #131 和 #134 的当前候选组合复验并通过独立审查。"],
+      "acceptance": ["原失败的 12 项在网关基线及四方组合通过；四方后端全量通过。"],
+      "next_action": "四方固定快照后端 432 项通过；新版价目组合的定向 28 项通过。独立复核 #137，合并窗口同时纳入 #131 和 #134 的旧测试迁移。"
     }
   ],
   "required_workflows_by_pr": {

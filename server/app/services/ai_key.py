@@ -28,3 +28,19 @@ def mask(key: str) -> str:
     if len(key) <= 8:
         return '••••••'
     return key[:3] + '...' + key[-4:]
+
+
+def validate_production_secret(settings) -> None:
+    if settings.environment == 'production' and (
+        len(settings.ai_key_enc_secret.strip()) < 32
+        or settings.ai_key_enc_secret.strip() == settings.jwt_secret.strip()
+    ):
+        raise RuntimeError('生产环境必须设置独立的 AI_KEY_ENC_SECRET（至少 32 字符）')
+
+
+def platform_secret(settings) -> str:
+    from ..errors import ApiError
+
+    if not settings.ai_key_enc_secret.strip():
+        raise ApiError(503, 50321, '未配置平台 AI 密钥加密')
+    return settings.ai_key_enc_secret

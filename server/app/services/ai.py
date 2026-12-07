@@ -18,9 +18,13 @@ OpenAI 兼容实现（服务端火山方舟 Key），不再另写一套 HTTP 逻
 
 import json
 import time
+from contextlib import aclosing
 
 import httpx
 
+from .ai_stream import (
+    OutputTruncated, StreamInterrupted, decode_event, response_request_id, sse_data, token_observation,
+)
 from ..errors import ApiError
 
 ANTHROPIC_VERSION = "2023-06-01"
@@ -198,11 +202,7 @@ def provider_capabilities(provider: str) -> dict:
 
 def check_finish_reason(reason):
     if reason == "length":
-        raise ApiError(
-            502,
-            50202,
-            "回答达到模型输出上限，内容未完整生成。请缩短问题或分步生成计划后重试",
-        )
+        raise OutputTruncated()
     if reason and reason != "stop":
         raise ApiError(502, 50202, "模型未完整返回回答，请调整问题后重试")
 
@@ -258,6 +258,15 @@ async def call_ark(settings, messages):
         settings.ai_max_tokens,
     )
     return result["content"]
+
+
+def _anthropic_endpoint(base_url):
+    base = base_url.rstrip("/")
+    return base + ("/messages" if base.endswith("/v1") else "/v1/messages")
+
+
+def _uses_anthropic(provider):
+    return provider == "anthropic" or PROVIDERS.get(provider, {}).get("protocol") == "anthropic"
 
 
 def _anthropic_headers(api_key: str) -> dict:
@@ -355,11 +364,7 @@ def _anthropic_text_from_response(data: dict) -> str:
 
 def _check_anthropic_stop(stop_reason):
     if stop_reason == "max_tokens":
-        raise ApiError(
-            502,
-            50202,
-            "回答达到模型输出上限，内容未完整生成。请缩短问题或分步生成计划后重试",
-        )
+        raise OutputTruncated()
     if stop_reason and stop_reason not in ("end_turn", "stop_sequence"):
         raise ApiError(502, 50202, "模型未完整返回回答，请调整问题后重试")
 
@@ -378,7 +383,7 @@ async def call_anthropic(
             timeout=httpx.Timeout(90, connect=15), trust_env=False
         ) as client:
             resp = await client.post(
-                base_url.rstrip("/") + "/v1/messages",
+                _anthropic_endpoint(base_url),
                 headers=_anthropic_headers(api_key),
                 json=payload,
             )
@@ -389,18 +394,23 @@ async def call_anthropic(
     try:
         data = resp.json()
         content = _anthropic_text_from_response(data)
-        if not content:
-            raise ValueError()
         usage = data.get("usage") or {}
+        observation = token_observation(
+            {"prompt_tokens": usage.get("input_tokens"), "completion_tokens": usage.get("output_tokens")},
+            response_request_id(resp.headers, api_key), int((time.monotonic() - started) * 1000),
+        )
     except (ValueError, TypeError, AttributeError):
         raise ApiError(502, 50201, "AI 返回内容解析失败") from None
-    _check_anthropic_stop(data.get("stop_reason"))
-    return {
-        "content": content,
-        "prompt_tokens": usage.get("input_tokens"),
-        "completion_tokens": usage.get("output_tokens"),
-        "latency_ms": int((time.monotonic() - started) * 1000),
-    }
+    try:
+        _check_anthropic_stop(data.get("stop_reason"))
+        if not content:
+            raise ApiError(502, 50201, "模型未返回有效回答，请重试")
+    except ApiError as error:
+        if isinstance(error, OutputTruncated):
+            error.content = content
+        error.observation = observation
+        raise
+    return {"content": content, **observation}
 
 
 async def stream_anthropic(
@@ -416,31 +426,27 @@ async def stream_anthropic(
     finished = False
     stop_reason = None
     saw_content = False
+    request_id = None
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(90, connect=15), trust_env=False
         ) as client:
             async with client.stream(
                 "POST",
-                base_url.rstrip("/") + "/v1/messages",
+                _anthropic_endpoint(base_url),
                 headers={**_anthropic_headers(api_key), "Accept": "text/event-stream"},
                 json=payload,
             ) as resp:
+                request_id = response_request_id(resp.headers, api_key)
                 if resp.status_code != 200:
                     await resp.aread()
                     raise ApiError(502, 50201, _anthropic_error_hint(resp.status_code))
-                async for line in resp.aiter_lines():
-                    line = line.strip()
-                    if not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        finished = True
-                        break
-                    try:
-                        obj = json.loads(data)
-                    except ValueError:
-                        continue
+                async for data in sse_data(resp.aiter_bytes()):
+                    if finished:
+                        raise StreamInterrupted("Claude 在结束标记后继续输出")
+                    obj = decode_event(data)
+                    if obj.get("type") == "error":
+                        raise ApiError(502, 50201, "Claude 返回流式错误，请检查模型权限和额度")
                     if obj.get("type") == "message_start":
                         start_usage = (obj.get("message") or {}).get("usage") or {}
                         usage = {
@@ -457,15 +463,26 @@ async def stream_anthropic(
                         if delta_usage.get("output_tokens") is not None:
                             usage["completion_tokens"] = delta_usage["output_tokens"]
                         stop_reason = (obj.get("delta") or {}).get("stop_reason") or stop_reason
-                        finished = True
                     elif obj.get("type") == "message_stop":
                         finished = True
+    except ApiError as error:
+        error.observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+        raise
     except httpx.HTTPError:
-        raise ApiError(502, 50201, "Claude 连接失败，请稍后重试") from None
-    _check_anthropic_stop(stop_reason)
-    if not finished or not saw_content:
-        raise ApiError(502, 50201, "模型连接提前结束或未返回有效回答，请重试")
-    yield {"usage": usage or {}, "latency_ms": int((time.monotonic() - started) * 1000)}
+        error = StreamInterrupted("Claude 连接失败，请稍后重试")
+        error.observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+        raise error from None
+    observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+    try:
+        if not finished:
+            raise StreamInterrupted()
+        _check_anthropic_stop(stop_reason)
+        if not saw_content:
+            raise ApiError(502, 50201, "模型未返回有效回答，请重试")
+    except ApiError as error:
+        error.observation = observation
+        raise
+    yield {"usage": usage or {}, **observation}
 
 
 async def call_model(
@@ -473,7 +490,7 @@ async def call_model(
     max_tokens: int = 1200,
 ) -> dict:
     """按服务商协议分发一次对话：Claude 走 Anthropic 原生，其余走 OpenAI 兼容。"""
-    if PROVIDERS.get(provider, {}).get("protocol") == "anthropic":
+    if _uses_anthropic(provider):
         return await call_anthropic(base_url, api_key, model, messages, max_tokens)
     return await call_openai(base_url, api_key, model, messages, max_tokens)
 
@@ -483,11 +500,9 @@ async def stream_model(
     max_tokens: int = 1200,
 ):
     """按服务商协议分发流式对话（与 stream_openai 同形）。"""
-    if PROVIDERS.get(provider, {}).get("protocol") == "anthropic":
-        async for chunk in stream_anthropic(base_url, api_key, model, messages, max_tokens):
-            yield chunk
-    else:
-        async for chunk in stream_openai(base_url, api_key, model, messages, max_tokens):
+    stream = stream_anthropic if _uses_anthropic(provider) else stream_openai
+    async with aclosing(stream(base_url, api_key, model, messages, max_tokens)) as response:
+        async for chunk in response:
             yield chunk
 
 
@@ -511,7 +526,7 @@ async def call_openai(
 ) -> dict:
     """OpenAI 兼容 /chat/completions，返回内容与用量。"""
     started = time.monotonic()
-    url = base_url + "/chat/completions"
+    url = base_url.rstrip("/") + "/chat/completions"
     payload = {
         "model": model,
         "messages": messages,
@@ -538,17 +553,24 @@ async def call_openai(
     try:
         data = resp.json()
         choice = data["choices"][0]
-        content = choice["message"]["content"].strip()
-        usage = data.get("usage") or {}
-    except Exception:
+        content = choice["message"].get("content")
+        content = content.strip() if isinstance(content, str) else ""
+        usage = data.get("usage")
+    except (ValueError, AttributeError, IndexError, KeyError, TypeError):
         raise ApiError(502, 50201, "AI 返回内容解析失败") from None
-    check_finish_reason(choice.get("finish_reason"))
-    return {
-        "content": content,
-        "prompt_tokens": usage.get("prompt_tokens"),
-        "completion_tokens": usage.get("completion_tokens"),
-        "latency_ms": int((time.monotonic() - started) * 1000),
-    }
+    observation = token_observation(
+        usage, response_request_id(resp.headers, api_key), int((time.monotonic() - started) * 1000),
+    )
+    try:
+        check_finish_reason(choice.get("finish_reason"))
+        if not content:
+            raise ApiError(502, 50201, "模型未返回有效回答，请重试")
+    except ApiError as error:
+        if isinstance(error, OutputTruncated):
+            error.content = content
+        error.observation = observation
+        raise
+    return {"content": content, **observation}
 
 
 async def stream_openai_compat(
@@ -556,15 +578,16 @@ async def stream_openai_compat(
 ):
     """OpenAI 兼容流式接口：逐段产出 delta，最后产出用量。
 
-    部分服务商不接受 stream_options，首次 400 时自动重试一次去掉该字段。
+    仅当服务商明确拒绝 stream_options 时，使用同一模型重试一次。
     """
     started = time.monotonic()
     headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
     base_payload = {**payload, "stream": True}
     usage = None
-    finished = False
+    done_marker = False
     finish_reason = None
     saw_content = False
+    request_id = None
     for attempt in (0, 1):
         body = dict(base_payload)
         if attempt == 0:
@@ -576,11 +599,20 @@ async def stream_openai_compat(
                 async with client.stream(
                     "POST", url, headers=headers, json=body
                 ) as resp:
+                    request_id = response_request_id(resp.headers, api_key)
                     if resp.status_code == 400 and attempt == 0:
-                        await resp.aread()
-                        continue
+                        detail = bytearray()
+                        async for piece in resp.aiter_bytes(chunk_size=4096):
+                            detail.extend(piece)
+                            if len(detail) >= 16384:
+                                break
+                        try:
+                            upstream = json.loads(detail).get("error") or {}
+                        except (ValueError, AttributeError):
+                            upstream = {}
+                        if isinstance(upstream, dict) and upstream.get("param") == "stream_options":
+                            continue
                     if resp.status_code != 200:
-                        await resp.aread()
                         hint = {
                             401: "API Key 无效或已失效",
                             403: "模型权限不足",
@@ -590,38 +622,54 @@ async def stream_openai_compat(
                         raise ApiError(
                             502, 50201, hint or f"{label}服务暂时不可用，请稍后重试"
                         )
-                    async for line in resp.aiter_lines():
-                        line = line.strip()
-                        if not line.startswith("data:"):
+                    async for data in sse_data(resp.aiter_bytes()):
+                        if done_marker:
+                            raise StreamInterrupted("模型在结束标记后继续输出")
+                        if data.strip() == "[DONE]":
+                            done_marker = True
                             continue
-                        data = line[5:].strip()
-                        if data == "[DONE]":
-                            finished = True
-                            break
-                        try:
-                            obj = json.loads(data)
-                        except ValueError:
-                            continue
+                        obj = decode_event(data)
+                        if obj.get("error"):
+                            raise ApiError(502, 50201, "模型返回流式错误，请检查模型权限和额度")
                         if obj.get("usage"):
                             usage = obj["usage"]
                         choices = obj.get("choices") or []
                         if choices:
-                            if choices[0].get("finish_reason"):
-                                finish_reason = choices[0]["finish_reason"]
-                                finished = True
-                            delta = (choices[0].get("delta") or {}).get("content")
+                            if not isinstance(choices, list) or not isinstance(choices[0], dict):
+                                raise StreamInterrupted("模型流式内容格式无效")
+                            choice = choices[0]
+                            delta_frame = choice.get("delta") or {}
+                            if not isinstance(delta_frame, dict):
+                                raise StreamInterrupted("模型流式内容格式无效")
+                            delta = delta_frame.get("content")
+                            if finish_reason and (delta or choice.get("finish_reason")):
+                                raise StreamInterrupted("模型在结束标记后继续输出")
+                            if choice.get("finish_reason"):
+                                finish_reason = choice["finish_reason"]
                             if delta:
                                 if not isinstance(delta, str):
-                                    raise ApiError(502, 50201, "模型流式内容格式无效")
+                                    raise StreamInterrupted("模型流式内容格式无效")
                                 saw_content = True
                                 yield {"delta": delta}
                     break
+        except ApiError as error:
+            error.observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+            raise
         except httpx.HTTPError:
-            raise ApiError(502, 50201, f"{label}连接失败，请稍后重试") from None
-    check_finish_reason(finish_reason)
-    if not finished or not saw_content:
-        raise ApiError(502, 50201, "模型连接提前结束或未返回有效回答，请重试")
-    yield {"usage": usage or {}, "latency_ms": int((time.monotonic() - started) * 1000)}
+            error = StreamInterrupted(f"{label}连接失败，请稍后重试")
+            error.observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+            raise error from None
+    observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+    try:
+        if not done_marker and not finish_reason:
+            raise StreamInterrupted()
+        check_finish_reason(finish_reason)
+        if not saw_content:
+            raise ApiError(502, 50201, "模型未返回有效回答，请重试")
+    except ApiError as error:
+        error.observation = observation
+        raise
+    yield {"usage": usage or {}, **observation}
 
 
 async def stream_ark(settings, messages):
@@ -652,10 +700,11 @@ async def stream_openai(
         "temperature": 0.3,
         "max_tokens": max_tokens,
     }
-    async for chunk in stream_openai_compat(
-        base_url + "/chat/completions", api_key, payload
-    ):
-        yield chunk
+    async with aclosing(stream_openai_compat(
+        base_url.rstrip("/") + "/chat/completions", api_key, payload
+    )) as response:
+        async for chunk in response:
+            yield chunk
 
 
 class ModelCatalog(list):
@@ -722,7 +771,7 @@ async def fetch_models(base_url: str, api_key: str, provider: str | None = None)
     并按 has_more/last_id 翻页；其余服务商走 OpenAI 兼容 GET /models。
     目录不截断前 200 条，最多保留 5000 个去重后的模型，兼容 data/models/顶层数组。
     """
-    is_anthropic = PROVIDERS.get(provider or "", {}).get("protocol") == "anthropic"
+    is_anthropic = _uses_anthropic(provider)
     url = base_url.rstrip("/") + ("/v1/models" if is_anthropic else "/models")
     headers = (
         _anthropic_headers(api_key) if is_anthropic

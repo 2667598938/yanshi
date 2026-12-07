@@ -1,6 +1,8 @@
-"""AI 助教（v0.3-e）测试：mock 火山方舟，不打真实网络。"""
+"""AI route tests at the authorization boundary. No supplier network calls."""
 
 import json
+from importlib import import_module
+from types import SimpleNamespace
 
 import pytest
 
@@ -35,56 +37,58 @@ def friend(client, monkeypatch):
     from app.tests.conftest import join_friend_room
 
     join_friend_room(client, ah, owner)
-    assert (
-        client.put(
-            "/api/v1/ai/key",
-            headers=owner,
-            json={
-                "provider": "deepseek",
-                "model": "test-model",
-                "api_key": "isolated-byok-test-key",
-            },
-        ).status_code
-        == 200
-    )
-    # Legacy mock names remain test-only; every real request now enters the BYOK branch.
-    import app.services.ai as svc
-
-    async def byok(base, key, model, messages, max_tokens):
-        return {
-            "content": await svc.call_ark(
-                client.app.state.settings.model_copy(update={"volc_model": model}),
-                messages,
-            )
-        }
-
-    async def stream(base, key, model, messages, max_tokens):
-        async for chunk in svc.stream_ark(
-            client.app.state.settings.model_copy(update={"volc_model": model}), messages
-        ):
-            yield chunk
-
-    monkeypatch.setattr(svc, "call_openai", byok)
-    monkeypatch.setattr(svc, "stream_openai", stream)
     return owner
+
+
+def authorize_test_model(monkeypatch, *, images=False, tools=False, provider="openai_compatible",
+                         base_url="https://provider.example/v1", model="test-model"):
+    """Exercise execution after authorization without opening the production billing gate."""
+    target = SimpleNamespace(provider=provider, base_url=base_url, api_key="fixture-platform-key",
+                             model=model, supports_images=images, supports_tools=tools)
+    reservations = {}
+
+    def reserve(*, run_id):
+        assert run_id not in reservations
+        reservations[run_id] = None
+
+        def finish(*, state, result=None):
+            assert reservations[run_id] is None
+            reservations[run_id] = (state, result)
+
+        return SimpleNamespace(finish=finish)
+
+    def authorize(db, user, selection, required):
+        return SimpleNamespace(target=target, reserve=reserve)
+
+    monkeypatch.setattr("app.routers.ai.authorize_platform", authorize)
+    # The combined test app installs a second gate as a router dependency.
+    try:
+        gateway = import_module("app.services.ai_gateway")
+    except ModuleNotFoundError as error:
+        if error.name != "app.services.ai_gateway":
+            raise
+    else:
+        monkeypatch.setattr(gateway, "require_user_settlement", lambda: None)
+    return reservations
 
 
 @pytest.fixture
 def fake_ark(monkeypatch):
     captured = {}
 
-    async def fake_call(settings, messages):
+    async def fake_call(base, key, model, messages, max_tokens):
         captured["messages"] = messages
-        captured["model"] = settings.volc_model
-        return "模拟回复：" + messages[-1]["content"]
+        captured["model"] = model
+        return {"content": "模拟回复：" + messages[-1]["content"]}
 
     import app.services.ai as svc
 
-    monkeypatch.setattr(svc, "call_ark", fake_call)
+    monkeypatch.setattr(svc, "call_openai", fake_call)
     return captured
 
 
-def test_chat_without_conversation(client, friend, fake_ark):
+def test_chat_without_conversation(client, friend, fake_ark, monkeypatch):
+    authorize_test_model(monkeypatch)
     r = client.post(
         "/api/v1/ai/chat",
         headers=friend,
@@ -99,7 +103,8 @@ def test_chat_without_conversation(client, friend, fake_ark):
     assert "考研" in fake_ark["messages"][0]["content"]
 
 
-def test_conversation_history_and_lifecycle(client, friend, fake_ark):
+def test_conversation_history_and_lifecycle(client, friend, fake_ark, monkeypatch):
+    authorize_test_model(monkeypatch)
     # 建会话
     c = client.post(
         "/api/v1/ai/conversations",
@@ -120,7 +125,7 @@ def test_conversation_history_and_lifecycle(client, friend, fake_ark):
         assert r.json()["data"]["conversation_id"] == cid
 
     # 第二轮应带历史（system + 上一轮 user/assistant + 本轮 user）
-    assert len(fake_ark["messages"]) == 5  # system + 本人摘要 + 一轮历史 + 当前消息
+    assert len(fake_ark["messages"]) == 4  # system + 一轮历史 + 当前消息，缺省无学习摘要
 
     detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=friend).json()[
         "data"
@@ -158,28 +163,26 @@ def test_cannot_access_other_conversation(client, friend, fake_ark):
     assert client.get(f"/api/v1/ai/conversations/{cid}", headers=ah).status_code == 404
 
 
-def test_ai_disabled_without_key(client, friend):
-    client.delete("/api/v1/ai/key", headers=friend)
-    # BYOK is mandatory, regardless of a platform environment value.
-    r = client.post("/api/v1/ai/chat", headers=friend, json={"content": "hi"})
-    assert r.status_code == 400
-    assert (
-        client.get("/api/v1/ai/enabled", headers=friend).json()["data"]["enabled"]
-        is False
-    )
+def test_platform_generation_fails_closed_with_or_without_model(client, friend):
+    assert client.delete("/api/v1/ai/key", headers=friend).status_code == 200
+    for fields in ({}, {"model_mode": "manual", "model_id": "platform-model"}):
+        response = client.post("/api/v1/ai/chat", headers=friend, json={"content": "hi", **fields})
+        assert (response.status_code, response.json()["code"]) == (409, 40920)
 
 
 def test_chat_stream_sse(client, friend, monkeypatch):
     """流式对话：逐段 delta + 结束事件，并落库到会话。"""
 
-    async def fake_stream(settings, messages):
+    authorize_test_model(monkeypatch)
+
+    async def fake_stream(base, key, model, messages, max_tokens):
         for part in ("流式", "回复"):
             yield {"delta": part}
         yield {"usage": {"prompt_tokens": 3, "completion_tokens": 2}, "latency_ms": 12}
 
     import app.services.ai as svc
 
-    monkeypatch.setattr(svc, "stream_ark", fake_stream)
+    monkeypatch.setattr(svc, "stream_openai", fake_stream)
 
     cid = client.post(
         "/api/v1/ai/conversations", headers=friend, json={"title": "流式测试"}
