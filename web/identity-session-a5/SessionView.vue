@@ -7,6 +7,7 @@ const email = ref('')
 const password = ref('')
 const currentSessionId = ref(null)
 const sessions = ref(null)
+const pendingRevocation = ref(null)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -22,6 +23,7 @@ function clearLocalSession() {
   client = createIdentityClient()
   currentSessionId.value = null
   sessions.value = null
+  pendingRevocation.value = null
 }
 
 async function loadSessions() {
@@ -70,6 +72,7 @@ async function refreshList() {
   if (busy.value) return
   busy.value = true
   error.value = ''
+  notice.value = ''
   try {
     await loadSessions()
   } finally {
@@ -95,6 +98,37 @@ async function logOut() {
     } else {
       clearLocalSession()
       error.value = '已清除本地会话，但未收到服务端退出确认。'
+    }
+  } finally {
+    busy.value = false
+  }
+}
+
+function selectOtherSession(session) {
+  pendingRevocation.value = session
+  error.value = ''
+  notice.value = ''
+}
+
+async function revokeOtherSession() {
+  const session = pendingRevocation.value
+  if (busy.value || !session) return
+  pendingRevocation.value = null
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const result = await client.revokeSession(session.id, session.revision, crypto.randomUUID())
+    if (result.data?.revoked !== true) throw new Error('Unconfirmed session revocation')
+    await loadSessions()
+    if (currentSessionId.value) notice.value = '所选设备的会话已撤销。'
+  } catch (failure) {
+    await loadSessions()
+    if (currentSessionId.value) {
+      const message = failure.code === 'REVISION_CONFLICT'
+        ? '所选会话状态已更新，请核对后重新确认。'
+        : '未收到另一设备的撤销确认，请核对会话列表。'
+      error.value = error.value ? message + ' ' + error.value : message
     }
   } finally {
     busy.value = false
@@ -131,13 +165,28 @@ async function logOut() {
               <dt>到期</dt>
               <dd><time :datetime="session.expires_at">{{ displayTime(session.expires_at) }}</time></dd>
             </dl>
+            <template v-if="session.id !== currentSessionId && session.status === 'active'">
+              <div v-if="pendingRevocation?.id === session.id" role="group" aria-label="确认撤销另一设备">
+                <p>撤销后，所选设备需要重新登录。</p>
+                <div class="actions">
+                  <button class="secondary" type="button" @click="pendingRevocation = null">取消撤销</button>
+                  <button class="secondary" type="button" @click="revokeOtherSession">确认撤销</button>
+                </div>
+              </div>
+              <button v-else class="secondary" type="button" :disabled="busy || !!pendingRevocation"
+                @click="selectOtherSession(session)">
+                撤销此设备
+              </button>
+            </template>
           </li>
         </ul>
         <p v-if="sessions?.length === 0" role="status">没有可显示的会话。</p>
         <p v-if="busy" role="status">正在处理会话请求…</p>
         <div class="actions">
-          <button class="secondary" type="button" :disabled="busy" @click="refreshList">刷新列表</button>
-          <button class="secondary" type="button" :disabled="busy || !currentSession" @click="logOut">
+          <button class="secondary" type="button" :disabled="busy || !!pendingRevocation" @click="refreshList">
+            刷新列表
+          </button>
+          <button class="secondary" type="button" :disabled="busy || !!pendingRevocation || !currentSession" @click="logOut">
             退出当前会话
           </button>
         </div>

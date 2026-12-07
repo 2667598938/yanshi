@@ -1117,3 +1117,100 @@ def test_session_page_logs_out_only_the_current_session(service, tmp_path, sessi
             }
         outcome = 'unconfirmed to the browser' if lost_response else 'confirmed with cookies cleared'
         print(f'Chromium {browser.version}: current logout {outcome}; one revoke event; second session active')
+
+
+@pytest.mark.parametrize('stale_revision', [False, True], ids=['confirmed', 'stale-revision'])
+def test_session_page_revokes_other_device_after_confirmation(service, tmp_path, session_dist, stale_revision):
+    from hashlib import sha256
+
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'session-page-other-device-confirm', kdf)
+    with identity_browser(service[0], registration, tmp_path, session_dist=session_dist) as (browser, origin):
+        contexts = [browser.new_context(ignore_https_errors=True) for _ in range(2)]
+        pages = [context.new_page() for context in contexts]
+        sessions_url = f'{origin}/api/v1/me/sessions'
+        login_url = f'{origin}/api/v1/auth/login'
+        session_ids = []
+        for page in pages:
+            page.goto(f'{origin}/identity-a5/session/')
+            page.get_by_label('邮箱', exact=True).fill('Student@example.invalid')
+            page.get_by_label('密码').fill(data['new_password'])
+            with page.expect_response(login_url) as logged, page.expect_response(sessions_url) as listed:
+                page.get_by_role('button', name='登录').click()
+            assert logged.value.status == listed.value.status == 200
+            session_ids.append(logged.value.json()['session_id'])
+
+        caller, target = pages
+        caller_id, target_id = session_ids
+        endpoint = f'{sessions_url}/{target_id}/revoke'
+        revoke_requests = []
+        caller.on('request', lambda request: revoke_requests.append(request.url) if request.url == endpoint else None)
+        caller_cookies = {
+            cookie['name']: sha256(cookie['value'].encode()).hexdigest() for cookie in contexts[0].cookies(origin)
+        }
+        with caller.expect_response(sessions_url) as refreshed:
+            caller.get_by_role('button', name='刷新列表').click()
+        assert refreshed.value.status == 200
+        row = caller.get_by_role('listitem').filter(has_text='其他会话')
+        action = row.get_by_role('button', name='撤销此设备')
+        confirmation = caller.get_by_role('group', name='确认撤销另一设备')
+        action.click()
+        expect(confirmation).to_be_visible()
+        confirmation.get_by_role('button', name='取消撤销').click()
+        expect(confirmation).to_have_count(0)
+        assert revoke_requests == []
+        expect(row.get_by_text('有效', exact=True)).to_be_visible()
+
+        if stale_revision:
+            with transaction() as conn:
+                conn.execute('UPDATE auth_sessions SET revision=revision+1 WHERE id=%s', (target_id,))
+            action.click()
+            with caller.expect_response(endpoint) as rejected, caller.expect_response(sessions_url) as reread:
+                confirmation.get_by_role('button', name='确认撤销').click()
+            assert rejected.value.status == 409
+            assert rejected.value.json()['code'] == 'REVISION_CONFLICT'
+            assert reread.value.status == 200
+            assert next(item for item in reread.value.json()['items'] if item['id'] == target_id)['revision'] == '1'
+            expect(caller.get_by_role('alert')).to_have_text('所选会话状态已更新，请核对后重新确认。')
+            expect(confirmation).to_have_count(0)
+            expect(row.get_by_text('有效', exact=True)).to_be_visible()
+            assert len(revoke_requests) == 1
+            with transaction() as conn:
+                assert conn.execute("""
+                    SELECT count(*) AS n FROM domain_outbox WHERE event_type = 'SessionRevoked'
+                """).fetchone()['n'] == 0
+
+        action.click()
+        with caller.expect_response(endpoint) as confirmed, caller.expect_response(sessions_url) as after:
+            confirmation.get_by_role('button', name='确认撤销').click()
+        assert confirmed.value.status == 200
+        assert confirmed.value.request.post_data_json == {'expected_revision': '1' if stale_revision else '0'}
+        assert confirmed.value.json()['data']['revoked'] is True
+        assert after.value.status == 200
+        assert {item['id']: item['status'] for item in after.value.json()['items']} == {
+            caller_id: 'active', target_id: 'revoked',
+        }
+        assert len(revoke_requests) == (2 if stale_revision else 1)
+        expect(caller.get_by_role('status')).to_have_text('所选设备的会话已撤销。')
+        expect(row.get_by_text('已撤销', exact=True)).to_be_visible()
+        expect(caller.get_by_role('button', name='退出当前会话')).to_be_enabled()
+        assert {
+            cookie['name']: sha256(cookie['value'].encode()).hexdigest() for cookie in contexts[0].cookies(origin)
+        } == caller_cookies
+
+        with target.expect_response(sessions_url) as denied:
+            target.get_by_role('button', name='刷新列表').click()
+        assert denied.value.status == 401
+        expect(target.get_by_role('heading', name='邮箱登录')).to_be_visible()
+        expect(target.get_by_role('list', name='设备会话列表')).to_have_count(0)
+        with transaction() as conn:
+            events = conn.execute("""
+                SELECT aggregate_id FROM domain_outbox WHERE event_type = 'SessionRevoked'
+            """).fetchall()
+            assert [str(event['aggregate_id']) for event in events] == [target_id]
+            roots = conn.execute('SELECT id, status FROM auth_sessions').fetchall()
+            assert {str(row['id']): row['status'] for row in roots} == {
+                caller_id: 'active', target_id: 'revoked',
+            }
+        scenario = 'after a 409 and fresh confirmation' if stale_revision else 'after confirmation'
+        print(f'Chromium {browser.version}: other device revoked {scenario}; current session remained active')
