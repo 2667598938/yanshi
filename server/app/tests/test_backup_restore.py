@@ -1,6 +1,7 @@
 import json
 import zipfile
 import pytest
+from app.models import Attachment
 from app.services.backup import create_backup, verify_and_restore
 
 
@@ -38,3 +39,22 @@ def test_restore_rejects_tampering_and_traversal_without_partial_output(client, 
         archive.writestr('manifest.json', json.dumps({'format': 1, 'files': {}}))
     with pytest.raises(ValueError, match='非法路径'): verify_and_restore(attack, target)
     assert not (tmp_path / 'escape').exists()
+
+
+@pytest.mark.parametrize('local_content', [None, b'truncated'])
+def test_backup_reports_missing_or_truncated_registered_local_objects(client, tmp_path, local_content):
+    settings = client.app.state.settings
+    key = 'mistake/1/00000000000000000000000000000001.jpg'
+    with client.app.state.session_factory.begin() as db:
+        db.add(Attachment(
+            object_key=key, storage_backend='local', uploader_id=1,
+            biz_type='mistake', size_bytes=len(b'complete synthetic image'),
+        ))
+    if local_content is not None:
+        image = settings.image_directory / key
+        image.parent.mkdir(parents=True)
+        image.write_bytes(local_content)
+    backup_dir = tmp_path / 'backups'
+    with pytest.raises(ValueError, match='本地附件'):
+        create_backup(settings, backup_dir)
+    assert not list(backup_dir.glob('yanshi-backup-*.zip'))
