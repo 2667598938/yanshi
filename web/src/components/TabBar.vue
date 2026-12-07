@@ -12,7 +12,7 @@ const active = computed(() => activeNavigation(route))
 </script>
 
 <template>
-  <nav class="tabbar" aria-label="移动端主要功能">
+  <nav class="tabbar" aria-label="移动端主要功能" :style="{ '--tab-count': mobileLinks.length }">
     <router-link
       v-for="link in mobileLinks"
       :key="link.id"
@@ -33,7 +33,8 @@ const active = computed(() => activeNavigation(route))
 </template>
 
 <style scoped>
-.tab-item { position: relative; }
+body .tabbar { grid-template-columns: repeat(var(--tab-count), minmax(0, 1fr)); }
+.tab-item { position: relative; min-width: 0; white-space: nowrap; }
 .tab-item.tab-focus {
   color: var(--faint);
   padding-top: 0;
@@ -43,7 +44,7 @@ const active = computed(() => activeNavigation(route))
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 7px 15px;
+  padding: 7px clamp(8px, 3vw, 15px);
   border-radius: 999px;
   background: var(--primary-grad);
   color: #fff;

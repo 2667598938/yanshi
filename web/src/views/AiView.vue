@@ -2,18 +2,18 @@
 import { ref, reactive, onMounted, onBeforeUnmount, nextTick, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  Sparkles, MessageCircle, Send, Plus, History, Sigma, Cpu,
+  Sparkles, MessageCircle, Send, Plus, History, Cpu,
   PenLine, CalendarClock, RotateCcw, Settings2, Crown, ChevronRight, Square, ArrowDown,
-  Copy, RefreshCw, X, Moon, Sun, Monitor, ArrowLeft, Play, GraduationCap,
+  Copy, RefreshCw, X, Moon, Sun, Monitor, GraduationCap, ChevronDown, Camera, Image, FileText, Mic, Globe,
 } from 'lucide-vue-next'
 import { aiApi, attachmentApi } from '../api'
+import { aiPlatform } from '../api/aiPlatform'
 import { renderMarkdown } from '../utils/markdown'
 import { syncNow, waitForSync } from '../sync/engine'
-import { db, uid, activeAccountId } from '../db'
+import { uid, activeAccountId, localAccountScope } from '../db'
 import BlobImage from '../components/BlobImage.vue'
 import CopyFallback from '../components/CopyFallback.vue'
 import AiAnswer from '../components/AiAnswer.vue'
-import { useAuthStore } from '../stores/auth'
 import { useSubjectsStore } from '../stores/subjects'
 import { useTasksStore } from '../stores/tasks'
 import { useToast } from '../composables/useToast'
@@ -21,7 +21,9 @@ import { askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 
 const router = useRouter()
-const auth = useAuthStore()
+const account = localAccountScope()
+const db = account.db
+const draftSessionKey = 'yanshi:ai-draft-text:' + activeAccountId()
 const subjects = useSubjectsStore()
 const tasksStore = useTasksStore()
 const { toast } = useToast()
@@ -66,6 +68,85 @@ const historyFetched = ref(false)
 let historyGeneration = 0
 const scrollEl = ref(null)
 const fileInput = ref(null)
+const cameraInput = ref(null)
+const documentInput = ref(null)
+const menu = ref(null)
+const modelButton = ref(null)
+const attachmentButton = ref(null)
+const catalog = ref(null)
+const catalogError = ref('')
+const catalogLoading = ref(true)
+let catalogRequest
+const personalApiRetired = ref(false)
+const modelChoices = ref({})
+const modelId = computed(() => modelChoices.value[conversationId.value ?? 'new'] || '')
+const catalogModels = computed(() => catalog.value?.models || [])
+const platform = computed(() => catalog.value?.chat_available === true)
+const supportsLearningOptOut = computed(() => catalog.value?.learning_records_opt_out === true)
+const currentModel = computed(() => catalogModels.value.find(model =>
+  model.id === (modelId.value || catalog.value?.default_model_id)))
+const modelUnavailable = computed(() => platform.value && (!currentModel.value || currentModel.value.available === false))
+const modelLabel = computed(() => modelId.value
+  ? (currentModel.value?.name || '所选模型不可用')
+  : '自动选择')
+const capabilityLabels = { text: '文本', vision: '图片', tools: '工具', reasoning: '推理' }
+const canUseVision = computed(() => !!features.value.vision &&
+  (platform.value ? currentModel.value?.capabilities?.includes('vision') && !modelUnavailable.value : features.value.model_vision))
+const canUseTools = computed(() => !!features.value.tools &&
+  (platform.value ? currentModel.value?.capabilities?.includes('tools') && !modelUnavailable.value : features.value.model_tools))
+const canUseSearch = computed(() => canUseTools.value && features.value.search)
+const useLearningRecords = ref(false)
+const privacyLocked = computed(() => !useLearningRecords.value && (!platform.value || !supportsLearningOptOut.value))
+const privacyMessage = computed(() => platform.value
+  ? '当前服务暂不支持关闭学习记录。开启后可发送。'
+  : '当前可用的个人服务需要学习记录授权。开启后可发送。')
+
+function loadCatalog() {
+  if (catalogRequest) return catalogRequest
+  catalogLoading.value = true
+  catalogError.value = ''
+  catalogRequest = aiPlatform.catalog().then(data => {
+    if (!alive || !account.isCurrent()) return
+    if (data?.personal_api_enabled === false) personalApiRetired.value = true
+    if (!Array.isArray(data?.models) || typeof data.chat_available !== 'boolean') throw new Error('模型目录数据无效')
+    catalog.value = data
+  }).catch(() => {
+    if (!alive || !account.isCurrent()) return
+    // A stale directory cannot establish current authorization.
+    catalog.value = null
+    catalogError.value = '平台模型目录暂不可用'
+  }).finally(() => {
+    catalogRequest = null
+    catalogLoading.value = false
+  })
+  return catalogRequest
+}
+
+function saveModel(id, key = conversationId.value ?? 'new') {
+  modelChoices.value = { ...modelChoices.value, [key]: id }
+  if (account.isCurrent()) db.kv.put({ key: 'ai:model-choices', value: { ...modelChoices.value } }).catch(() => {})
+}
+
+function toggleMenu(name) {
+  menu.value = menu.value === name ? null : name
+  if (menu.value === 'model') loadCatalog()
+}
+function closeMenu(restoreFocus = false) {
+  const button = menu.value === 'model' ? modelButton.value : attachmentButton.value
+  menu.value = null
+  if (restoreFocus) button?.focus()
+}
+function chooseModel(id) {
+  if (sending.value || loadingConversation.value) return
+  if (id && (catalogLoading.value || !platform.value || !catalogModels.value.some(model => model.id === id && model.available !== false))) return
+  saveModel(id)
+  closeMenu(true)
+}
+
+function pickFrom(picker) {
+  closeMenu(true)
+  picker?.click()
+}
 const attachments = ref([])
 const features = ref({ v1_readonly: true, vision: false, tools: false, search: false, model_vision: false, model_tools: false })
 const taskPreview = ref(null)
@@ -74,7 +155,6 @@ const taskSelection = ref([])
 const taskEdits = ref([])
 const contextWarning = ref('')
 const retryingSync = ref(false)
-const showVisualDemo = import.meta.env.DEV && new URLSearchParams(location.search).has('visual_demo')
 const importSubjects = computed(() => {
   const rows = subjects.active || []
   return rows.some(s => s.id === 'other') ? rows : [...rows, { id: 'other', name: '其他' }]
@@ -143,116 +223,53 @@ let alive = true
 let conversationGeneration = 0
 const loadingConversation = ref(false)
 
-// ===== Neural Expressive 状态机 =====
-// idle：进入页面 / 新建对话 / 停止生成 / 生成完成 900ms 后且输入为空
-// listening：输入框获得焦点或输入非空；光谱指针移到输入框
-// thinking：点发送后、第一个流式片段到达前；四星芒形变 + 涟漪 + 粒子（模拟按钮在独立演示页）
-// delivering：收到首个 delta 起直到 done/error；回答卡 ombre 洗扫 + 流式文字
 const visualState = ref('idle')
-const receiving = ref(false)
-const aiWrapEl = ref(null)
-const focusX = ref('50%')
-const focusY = ref('62%')
 const savedTheme = (() => {
-  try { return localStorage.getItem('yanshi:ai-theme') || 'dark' } catch { return 'dark' }
+  try { return localStorage.getItem('yanshi:ai-theme') || 'light' } catch { return 'light' }
 })()
-const theme = ref(['dark', 'light', 'auto'].includes(savedTheme) ? savedTheme : 'dark')
-let idleTimer = null
-let focusFrame = 0
+const theme = ref(['dark', 'light', 'auto'].includes(savedTheme) ? savedTheme : 'light')
 const motionMedia = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-const colorMedia = window.matchMedia?.('(prefers-color-scheme: light)')
+const colorMedia = window.matchMedia?.('(prefers-color-scheme: dark)')
+const systemDark = ref(!!colorMedia?.matches)
+const darkTheme = computed(() => theme.value === 'dark' || (theme.value === 'auto' && systemDark.value))
+function systemThemeChanged(event) { systemDark.value = event.matches }
 const reducedMotion = ref(motionMedia?.matches ?? false)
-const pagePaused = ref(document.hidden)
 const visibleHeight = ref(window.visualViewport?.height || window.innerHeight)
-const bottomGap = ref('calc(68px + env(safe-area-inset-bottom))')
+const viewportTop = ref(window.visualViewport?.offsetTop || 0)
+const keyboardOpen = ref(false)
 function motionChanged(event) { reducedMotion.value = event.matches }
-function visibilityChanged() { pagePaused.value = document.hidden }
 function viewportChanged() {
-  visibleHeight.value = window.visualViewport?.height || window.innerHeight
-  bottomGap.value = window.innerHeight - visibleHeight.value > 140 ? '0px' : 'calc(68px + env(safe-area-inset-bottom))'
-  updateFocusPoint()
+  const viewport = window.visualViewport
+  visibleHeight.value = viewport?.height || window.innerHeight
+  viewportTop.value = viewport?.offsetTop || 0
+  keyboardOpen.value = window.innerHeight - visibleHeight.value > 140
 }
 const stateLabel = computed(() => ({
   idle: '准备好了', listening: '正在输入', thinking: '正在思考', delivering: '正在输出',
-}[visualState.value] || '待提问'))
-const themeLabel = computed(() => ({
-  dark: '深色', light: '浅色', auto: '跟随系统',
-}[theme.value] || '深色'))
+}[visualState.value]))
+const themeLabel = computed(() => ({ dark: '深色', light: '浅色', auto: '跟随系统' }[theme.value]))
 const themeIcon = computed(() => theme.value === 'dark' ? Moon : theme.value === 'light' ? Sun : Monitor)
-function syncAppChrome() {
-  const dark = theme.value === 'dark'
-    || (theme.value === 'auto' && !(window.matchMedia?.('(prefers-color-scheme: light)').matches))
-  document.documentElement.classList.toggle('ai-neural-dark', !!dark)
-}
-watch(theme, syncAppChrome, { immediate: true })
-const greeting = computed(() => {
-  // 不再按设备小时猜“早上/深夜”：浏览器时区和用户所在地不一致时会明显错位。
-  return '今天想先解决什么？'
-})
-
-function raf(cb) {
-  return typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 0)
-}
-function caf(id) {
-  if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id)
-  else if (id) clearTimeout(id)
-}
-function updateFocusPoint() {
-  caf(focusFrame)
-  focusFrame = raf(() => {
-    const wrap = aiWrapEl.value
-    if (!wrap) return
-    const box = wrap.getBoundingClientRect()
-    if (!box.width || !box.height) return
-    let el = null
-    if (visualState.value === 'thinking') el = wrap.querySelector('.thinking-row')
-    else if (visualState.value === 'delivering') el = [...wrap.querySelectorAll('.chat-msg.assistant .bubble')].at(-1)
-    if (!el) el = wrap.querySelector('.composer')
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    const x = ((r.left + r.width / 2 - box.left) / box.width) * 100
-    const y = ((r.top + r.height / 2 - box.top) / box.height) * 100
-    focusX.value = `${Math.max(8, Math.min(92, x)).toFixed(1)}%`
-    focusY.value = `${Math.max(10, Math.min(90, y)).toFixed(1)}%`
-  })
-}
-function scheduleFocus() { updateFocusPoint() }
-function onComposerFocus() {
-  if (sending.value) return
-  visualState.value = 'listening'
-  updateFocusPoint()
-}
-function onComposerBlur() {
-  if (sending.value) return
-  visualState.value = input.value.trim() ? 'listening' : 'idle'
-  updateFocusPoint()
-}
 function cycleTheme() {
-  theme.value = theme.value === 'dark' ? 'light' : theme.value === 'light' ? 'auto' : 'dark'
-  try { localStorage.setItem('yanshi:ai-theme', theme.value) } catch { /* 隐身模式忽略 */ }
-  updateFocusPoint()
+  theme.value = theme.value === 'light' ? 'dark' : theme.value === 'dark' ? 'auto' : 'light'
+  try { localStorage.setItem('yanshi:ai-theme', theme.value) } catch { /* 隐身模式 */ }
 }
-function scheduleIdle() {
-  clearTimeout(idleTimer)
-  idleTimer = setTimeout(() => {
-    if (!alive || sending.value) return
-    visualState.value = input.value.trim() ? 'listening' : 'idle'
-    updateFocusPoint()
-  }, 900)
+function closeOutside(event) {
+  if (menu.value && !event.target.closest?.('.composer-controls')) closeMenu()
 }
+
 onBeforeUnmount(() => {
+  persistDraft()
   alive = false
   conversationGeneration++
   clearTimeout(draftTimer)
-  clearTimeout(idleTimer)
-  caf(focusFrame)
-  window.removeEventListener('resize', scheduleFocus)
+  window.removeEventListener('resize', viewportChanged)
   window.removeEventListener('resize', loadDesktopHistory)
   window.visualViewport?.removeEventListener('resize', viewportChanged)
+  window.visualViewport?.removeEventListener('scroll', viewportChanged)
+  colorMedia?.removeEventListener('change', systemThemeChanged)
   motionMedia?.removeEventListener('change', motionChanged)
-  colorMedia?.removeEventListener('change', syncAppChrome)
-  document.removeEventListener('visibilitychange', visibilityChanged)
-  document.documentElement.classList.remove('ai-neural-dark')
+  document.removeEventListener('pointerdown', closeOutside)
+  recognition?.abort()
   controller?.abort()
 })
 
@@ -263,6 +280,7 @@ async function uploadRow(row) {
     const suffix = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' }[row.blob.type] || 'jpg'
     const file = row.blob instanceof File ? row.blob : new File([row.blob], `ai-input.${suffix}`, { type: row.blob.type || 'image/jpeg' })
     const result = await attachmentApi.uploadImage(file, 'ai')
+    if (!result?.key) throw new Error('上传未返回附件标识，请重试')
     row.key = result.key
   } catch (e) { row.error = e.message || '图片上传失败，可重试' }
   finally { row.uploading = false }
@@ -270,6 +288,7 @@ async function uploadRow(row) {
 async function pickImages(event) {
   const files = Array.from(event.target.files || [])
   event.target.value = ''
+  if (!canUseVision.value || sending.value || !account.isCurrent()) return
   for (const file of files) {
     if (attachments.value.length >= 4) { toast('每次最多4张图片'); break }
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
@@ -278,6 +297,63 @@ async function pickImages(event) {
     attachments.value.push({ id: uid(), key: '', blob: file, uploading: false, error: '' })
   }
   for (const row of attachments.value) if (!row.key) await uploadRow(row)
+}
+
+const readingFile = ref(false)
+async function readDocument(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || readingFile.value || sending.value || !account.isCurrent()) return
+  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > 16000) {
+    toast('请选择 16 KB 以内的 TXT、Markdown 或 CSV 文件')
+    return
+  }
+  const generation = conversationGeneration
+  readingFile.value = true
+  try {
+    const text = (await file.text()).trim()
+    if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+    if (!text || text.includes('\0') || text.includes('\uFFFD')) return toast('请选择含有效 UTF-8 文本的文件')
+    const draft = [input.value.trim(), `文件：${file.name}\n${text}`].filter(Boolean).join('\n\n')
+    if (draft.length > 4000) return toast('文件和草稿合计超过 4,000 字符，请缩短后再添加')
+    input.value = draft
+    nextTick(() => composerEl.value?.focus())
+  } catch { toast('文件读取失败，请重试') }
+  finally { readingFile.value = false }
+}
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+const canDictate = !!SpeechRecognition && 'processLocally' in SpeechRecognition.prototype
+const dictating = ref(false)
+let recognition
+async function dictate() {
+  closeMenu(true)
+  if (dictating.value) return recognition?.stop()
+  if (!canDictate || sending.value) return
+  const generation = conversationGeneration
+  dictating.value = true
+  try {
+    const language = 'zh-CN'
+    const status = await SpeechRecognition.available?.({ langs: [language], processLocally: true })
+    if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+    if (status !== 'available') return toast('此设备的离线中文语音识别不可用')
+    const session = new SpeechRecognition()
+    recognition = session
+    session.lang = language
+    session.processLocally = true
+    session.onresult = (event) => {
+      if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+      const draft = [input.value.trimEnd(), event.results[0][0].transcript].filter(Boolean).join(' ')
+      if (draft.length > 4000) return toast('语音转写与当前草稿合计超过 4,000 字符')
+      input.value = draft
+    }
+    session.onerror = () => { if (alive) toast('语音识别未完成，请检查麦克风权限后重试') }
+    session.onend = () => { recognition = null; dictating.value = false }
+    session.start()
+  } catch {
+    recognition = null
+    toast('无法开始语音识别')
+  } finally { if (!recognition) dictating.value = false }
 }
 
 const welcome = computed(
@@ -333,7 +409,6 @@ function onScroll() {
   const el = scrollEl.value
   if (!el) return
   atBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 64
-  if (visualState.value === 'delivering') scheduleFocus()
 }
 // 停止真实模型生成，保留已输出内容。
 function stopGeneration() {
@@ -345,17 +420,26 @@ async function retry(m) {
   const index = messages.value.indexOf(m)
   const prev = messages.value[index - 1]
   if (index < 0 || !prev || prev.role !== 'user') return toast('未找到对应的问题')
-  toast('保留上次中断的回答，正在追加一次重试')
-  input.value = prev.content
-  attachments.value = (prev.image_keys || []).map((key) => ({ id: uid(), key, blob: null, uploading: false, error: '' }))
-  await send()
+  await send({ content: prev.content, rows: (prev.image_keys || []).map(key => ({ key })) })
+}
+function continueAnswer(reply) {
+  if (messages.value.at(-1) !== reply) return
+  return send({ content: '请从上一条回答中断的位置继续，不要重复已输出的内容。', rows: [] })
+}
+function wasTruncated(event) {
+  return event.truncated === true || ['length', 'max_tokens'].includes(event.finish_reason) ||
+    String(event.message || '').includes('回答达到模型输出上限')
+
 }
 
 // 读取配置失败与"没有权限/没配Key"分开，前者给重试而不是误导去配 Key
 const configError = ref('')
 const configLoading = ref(false)
 const blocked = computed(() => {
+  if (platform.value) return ''
+  if (personalApiRetired.value) return 'platform'
   if (configError.value) return 'error'
+  if (configLoading.value && !keyReady.value) return 'loading'
   if (!access.value) return 'vip'
   if (!keyReady.value) return 'key'
   return ''
@@ -367,18 +451,22 @@ async function loadConfig() {
   configError.value = ''
   try {
     const cfg = await aiApi.enabled()
+    if (!alive || !account.isCurrent()) return
+    if (cfg.personal_api_enabled === false) personalApiRetired.value = true
     enabled.value = cfg.enabled
     features.value = cfg
     keyReady.value = !!cfg.enabled
     // P5：免费用户靠当日免费额度也能对话；额度用完（free_remaining=0 且无
     // VIP/授权）才进 vip 引导，不是一刀切挡在门外。
     access.value = cfg.access !== false || (cfg.free_remaining ?? 0) > 0
-    if (access.value) {
+    if (access.value && !personalApiRetired.value && !platform.value) {
       const k = await aiApi.key()
+      if (!alive || !account.isCurrent()) return
       keyReady.value = !!k.configured || !!cfg.enabled
     }
     refreshUsage()
     const sc = await aiApi.scenes()
+    if (!alive || !account.isCurrent()) return
     if (Array.isArray(sc) && sc.length) {
       const iconMap = {
         general: MessageCircle, kaoyan: Cpu, essay: PenLine,
@@ -393,104 +481,132 @@ async function loadConfig() {
   }
 }
 
-async function send() {
-  const content = input.value.trim() || (attachments.value.length ? '请分析这些题目图片，并讲解思路与易错点。' : '')
-  if (!content || sending.value || loadingConversation.value || blocked.value) return
-  if (!enabled.value) return toast('AI未启用，请先配置Key')
-  if (attachments.value.some((row) => !row.key)) return toast('有图片尚未上传成功，请重试或移除该图片')
-  const selected = [...attachments.value]
-  const imageKeys = selected.map((row) => row.key)
-  input.value = ''; attachments.value = []
-  // thinking：发送后到首个流式片段到达前
+async function send(attempt) {
+  const draftSend = !attempt
+  const selected = attempt?.rows || [...attachments.value]
+  const content = attempt?.content || input.value.trim() || (selected.length ? '请分析这些题目图片，并讲解思路与易错点。' : '')
+  if (!content || sending.value || loadingConversation.value || blocked.value || !account.isCurrent()) return
+  if (privacyLocked.value) return toast(privacyMessage.value)
+  if (catalogLoading.value || modelUnavailable.value || (modelId.value && !platform.value)) {
+    return toast('所选模型暂不可用，请检查模型目录')
+  }
+  if (!platform.value && !enabled.value) return toast('请先配置现有 AI 服务')
+  if (selected.length && !canUseVision.value) return toast('当前模型不可发送图片，请切换模型或移除题图')
+  if (selected.some(row => !row.key)) return toast('有图片尚未上传成功，请重试或移除该图片')
+  const imageKeys = selected.map(row => row.key)
+  const usingPlatform = platform.value
+  const learningRecords = useLearningRecords.value
+  const useLearningOptOut = supportsLearningOptOut.value
+  const selectedModelId = currentModel.value?.id
+  const manualModelId = modelId.value
+  const sendTools = learningRecords && canUseTools.value && useTools.value
+  // The current search agent can also access account tools.
+  const sendSearch = learningRecords && canUseSearch.value && useSearch.value
+  const selectedScene = scene.value
+  closeMenu()
+  if (draftSend) {
+    input.value = ''
+    attachments.value = []
+    persistDraft()
+  }
   visualState.value = 'thinking'
-  receiving.value = false
-  clearTimeout(idleTimer)
   messages.value.push({ role: 'user', content, image_keys: imageKeys })
   sending.value = true
   const reply = reactive({ role: 'assistant', content: '', streaming: true, tools: [], sources: [], failed: false, aborted: false })
   messages.value.push(reply)
   controller = new AbortController()
-  const accountAtSend = activeAccountId()
+  const { signal } = controller
   let completed = false
-  let failed = false
   scrollBottom()
   try {
-    await waitForSync()
-    const synced = await syncNow()
-    contextWarning.value = synced === true ? '' : '学习数据未完整同步，本次回答可能没有包含你刚做的修改。可以重试同步后重新提问。'
-    if (!alive || activeAccountId() !== accountAtSend) return
-    if (!conversationId.value) {
-      const convo = await aiApi.createConversation({ scene: scene.value })
-      if (!alive) return
-      conversationId.value = convo.id
+    contextWarning.value = ''
+    if (learningRecords) {
+      await waitForSync()
+      signal.throwIfAborted()
+      const synced = await syncNow()
+      contextWarning.value = synced === true ? '' : '学习数据未完整同步，本次回答可能没有包含你刚做的修改。可以重试同步后重新提问。'
     }
-    await aiApi.chatStream({ scene: scene.value, content, image_keys: imageKeys,
-      conversation_id: conversationId.value, use_tools: useTools.value, use_search: useSearch.value },
-      (evt) => {
-        if (!alive) return
-        if (evt.type === 'delta') {
-          // delivering：首个 delta 起，回答卡进入洗扫/流式输出状态
-          if (!receiving.value) {
-            receiving.value = true
-            visualState.value = 'delivering'
-            updateFocusPoint()
-          }
-          reply.content += evt.text
-          if (atBottom.value) scrollBottom()
-        } else if (evt.type === 'error') {
-          failed = true
-          reply.failed = true
-          if (evt.message_id) reply.id = evt.message_id
-          reply.content += (reply.content ? '\n\n' : '') + `出错了：${evt.message}`
-        } else if (evt.type === 'done') {
-          completed = true
-          reply.streaming = false
-          Object.assign(reply, { prompt_tokens: evt.prompt_tokens, completion_tokens: evt.completion_tokens,
-            id: evt.message_id, suggested_tasks: evt.suggested_tasks || [], draft_tasks: evt.draft_tasks || [],
-            suggested_focus: evt.suggested_focus || null,
-            task_source: evt.task_source || (evt.suggested_tasks?.length ? 'code_block' : 'none'),
-            latency_ms: evt.latency_ms, tools: evt.tools || [], sources: evt.sources || [] })
-          if (evt.conversation_id) conversationId.value = evt.conversation_id
-          if (evt.title) conversationTitle.value = evt.title
-        }
-      }, { signal: controller.signal })
+    signal.throwIfAborted()
+    if (!alive || !account.isCurrent()) return
+    if (!conversationId.value) {
+      const convo = await aiApi.createConversation({ scene: selectedScene })
+      if (!alive || !account.isCurrent()) return
+      conversationId.value = convo.id
+      if (manualModelId) saveModel(manualModelId, convo.id)
+      if (modelChoices.value.new) saveModel('', 'new')
+    }
+    signal.throwIfAborted()
+    const onEvent = (evt) => {
+      if (!alive || !account.isCurrent() || signal.aborted) return
+      if (evt.type === 'delta') {
+        visualState.value = 'delivering'
+        reply.content += evt.text
+        if (atBottom.value) scrollBottom()
+      } else if (evt.type === 'error') {
+        reply.truncated = wasTruncated(evt)
+        reply.failed = !reply.truncated
+        reply.error = reply.failed ? evt.message : ''
+        if (evt.message_id) reply.id = evt.message_id
+      } else if (evt.type === 'done') {
+        completed = true
+        reply.streaming = false
+        Object.assign(reply, { prompt_tokens: evt.prompt_tokens, completion_tokens: evt.completion_tokens,
+          id: evt.message_id, truncated: wasTruncated(evt), suggested_tasks: evt.suggested_tasks || [],
+          draft_tasks: evt.draft_tasks || [], suggested_focus: evt.suggested_focus || null,
+          task_source: evt.task_source || (evt.suggested_tasks?.length ? 'code_block' : 'none'),
+          latency_ms: evt.latency_ms, tools: evt.tools || [], sources: evt.sources || [] })
+        if (evt.conversation_id) conversationId.value = evt.conversation_id
+        if (evt.title) conversationTitle.value = evt.title
+      }
+    }
+    if (usingPlatform) {
+      await aiPlatform.chatStream({ modelId: selectedModelId, learningRecords, supportsLearningOptOut: useLearningOptOut,
+        scene: selectedScene, content, conversationId: conversationId.value, imageKeys, useTools: sendTools, useSearch: sendSearch },
+      onEvent, { signal })
+    } else {
+      await aiApi.chatStream({ scene: selectedScene, content, image_keys: imageKeys,
+        conversation_id: conversationId.value, use_tools: sendTools, use_search: sendSearch }, onEvent, { signal })
+    }
+    signal.throwIfAborted()
   } catch (e) {
     if (!completed) {
-      // 主动停止与网络失败分开标记，前者不弹错误色
-      if (controller?.signal.aborted || e?.name === 'AbortError') {
-        reply.aborted = true
-        if (!reply.content) reply.content = '已停止生成。'
-      } else {
-        failed = true
+      if (signal.aborted || e?.name === 'AbortError') reply.aborted = true
+      else {
         reply.failed = true
-        reply.content += `\n请求未完成：${e.message}`
+        reply.error = e.message || '请求未完成'
+        if (usingPlatform && (e.status === 403 || e.status === 404 || e.status === 409)) loadCatalog()
       }
     }
   } finally {
     reply.streaming = false
     sending.value = false
-    receiving.value = false
     visualState.value = 'idle'
-    scheduleIdle()
-    updateFocusPoint()
-    refreshUsage()
-    if (failed && alive) {
-      if (!input.value) input.value = content
-      if (!attachments.value.length) attachments.value = selected
+    if (alive && account.isCurrent()) {
+      refreshUsage()
+      if (reply.truncated && reply.id && conversationId.value) {
+        const key = 'ai:truncation:' + conversationId.value
+        db.transaction('rw', db.kv, async () => {
+          const saved = (await db.kv.get(key))?.value || []
+          await db.kv.put({ key, value: [...new Set([...saved, reply.id])] })
+        }).catch(() => {})
+      }
+      if (draftSend && reply.failed && !input.value && !attachments.value.length) {
+        input.value = content
+        attachments.value = selected
+      }
+      if (conversationId.value) {
+        historyFetched.value = false
+        loadDesktopHistory()
+      }
+      if (atBottom.value) scrollBottom()
     }
-    if (completed && alive && activeAccountId() === accountAtSend) {
-      // 生成期间可以编辑下一问，完成当前回答不能把下一问的草稿一起删掉。
-      if (!input.value.trim() && !attachments.value.length) await db.kv.delete('ai:draft')
-      historyFetched.value = false
-      loadDesktopHistory()
-    }
-    if (atBottom.value) scrollBottom()
   }
 }
 
 function newChat(s) {
   if (sending.value) return
-  clearTimeout(idleTimer)
+  closeMenu()
+  recognition?.abort()
   conversationGeneration++; loadingConversation.value = false
   taskPreview.value = null
   if (s) scene.value = s
@@ -499,14 +615,12 @@ function newChat(s) {
   messages.value = []
   showHistory.value = false
   visualState.value = 'idle'
-  receiving.value = false
-  updateFocusPoint()
 }
 function changeScene(s) {
   if (sending.value || loadingConversation.value) return
   scene.value = s
   // P3-c：复盘优先走今日总结工具；工具可用时切到复盘自动勾选，用户可再取消。
-  if (s === 'review' && features.value.tools && features.value.model_tools) useTools.value = true
+  if (s === 'review' && useLearningRecords.value && canUseTools.value) useTools.value = true
 }
 async function retryContextSync() {
   if (retryingSync.value) return
@@ -527,7 +641,7 @@ async function loadHistory(open = true) {
   historyError.value = ''
   try {
     const rows = await aiApi.conversations()
-    if (!alive || generation !== historyGeneration) return
+    if (!alive || !account.isCurrent() || generation !== historyGeneration) return
     if (!Array.isArray(rows)) throw new Error('历史会话数据无效，请重试')
     historyList.value = rows
     historyFetched.value = true
@@ -543,29 +657,34 @@ function loadDesktopHistory() {
 
 async function openConversation(id) {
   if (sending.value) return
+  closeMenu()
+  recognition?.abort()
   const generation = ++conversationGeneration
   loadingConversation.value = true
   taskPreview.value = null
   try {
-    const data = await aiApi.conversation(id)
-    if (!alive || generation !== conversationGeneration) return
+    const [data, localTruncation] = await Promise.all([
+      aiApi.conversation(id),
+      db.kv.get('ai:truncation:' + id).catch(() => null),
+    ])
+    if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
     conversationId.value = data.id
     conversationTitle.value = data.title
     scene.value = data.scene || 'general'
-    messages.value = (data.messages || []).map((m) => ({
-      failed: !!m.failed, aborted: !!m.aborted,
-      task_import:m.task_import || {state:'not_imported'}, id: m.id, suggested_tasks: m.suggested_tasks || [],
-      suggested_focus: m.draft_focus || null,
-      draft_tasks: m.draft_tasks || [], task_source: m.task_source || (m.suggested_tasks?.length ? 'code_block' : 'none'),
-      role: m.role, content: m.content, image_keys: m.image_keys || [], tools: m.tools || [], sources: m.sources || [],
-      prompt_tokens: m.prompt_tokens, completion_tokens: m.completion_tokens,
-      latency_ms: m.latency_ms,
-    }))
+    messages.value = (data.messages || []).map((m) => {
+      const truncated = wasTruncated(m) || (localTruncation?.value || []).includes(m.id)
+      return {
+        failed: !!m.failed && !truncated, aborted: !!m.aborted, truncated,
+        task_import: m.task_import || { state: 'not_imported' }, id: m.id, suggested_tasks: m.suggested_tasks || [],
+        suggested_focus: m.draft_focus || null,
+        draft_tasks: m.draft_tasks || [], task_source: m.task_source || (m.suggested_tasks?.length ? 'code_block' : 'none'),
+        role: m.role, content: m.content, image_keys: m.image_keys || [], tools: m.tools || [], sources: m.sources || [],
+        prompt_tokens: m.prompt_tokens, completion_tokens: m.completion_tokens, latency_ms: m.latency_ms,
+      }
+    })
     showHistory.value = false
     visualState.value = 'idle'
-    receiving.value = false
     scrollBottom()
-    updateFocusPoint()
   } catch (e) {
     if (alive && generation === conversationGeneration) toast(e.message)
   } finally { if (generation === conversationGeneration) loadingConversation.value = false }
@@ -576,6 +695,13 @@ async function removeConversation(id) {
   try {
     await aiApi.deleteConversation(id)
     historyList.value = historyList.value.filter((c) => c.id !== id)
+    if (Object.hasOwn(modelChoices.value, id)) {
+      const choices = { ...modelChoices.value }
+      delete choices[id]
+      modelChoices.value = choices
+      if (account.isCurrent()) db.kv.put({ key: 'ai:model-choices', value: choices }).catch(() => {})
+    }
+    if (account.isCurrent()) db.kv.delete('ai:truncation:' + id).catch(() => {})
     if (conversationId.value === id) newChat()
   } catch (e) {
     toast(e.message)
@@ -589,54 +715,64 @@ function copyAnswer(m) {
 }
 
 onMounted(async () => {
+  colorMedia?.addEventListener('change', systemThemeChanged)
   motionMedia?.addEventListener('change', motionChanged)
-  colorMedia?.addEventListener('change', syncAppChrome)
-  document.addEventListener('visibilitychange', visibilityChanged)
   window.visualViewport?.addEventListener('resize', viewportChanged)
-  viewportChanged()
-  await loadConfig()
-  if (!alive) return
-  loadDesktopHistory()
-  await nextTick()
-  updateFocusPoint()
-  window.addEventListener('resize', scheduleFocus)
+  window.visualViewport?.addEventListener('scroll', viewportChanged)
+  window.addEventListener('resize', viewportChanged)
   window.addEventListener('resize', loadDesktopHistory)
+  document.addEventListener('pointerdown', closeOutside)
+  viewportChanged()
+  loadCatalog().then(() => { if (alive && account.isCurrent()) loadConfig() })
+  loadDesktopHistory()
   try {
-    const draft = await db.kv.get('ai:draft')
-    if (draft?.value) {
-      input.value = draft.value.content || ''
-      attachments.value = (draft.value.images || []).slice(0, 4).map((image) => ({ id: uid(),
+    const [draft, models] = await Promise.all([db.kv.get('ai:draft'), db.kv.get('ai:model-choices')])
+    if (!alive || !account.isCurrent()) return
+    if (models?.value) modelChoices.value = { ...models.value, ...modelChoices.value }
+    if (!draftChanged) {
+      let lastEdit
+      try { lastEdit = sessionStorage.getItem(draftSessionKey) } catch { /* 使用 IndexedDB 草稿 */ }
+      input.value = lastEdit ?? draft?.value?.content ?? ''
+      attachments.value = (draft?.value?.images || []).slice(0, 4).map((image) => ({ id: uid(),
         key: typeof image === 'string' ? image : '', blob: typeof image === 'string' ? null : image,
         uploading: false, error: '' }))
     }
-  } catch {
-    // 草稿读取失败不影响正常对话
-  }
+  } catch { /* 本地数据读取失败不影响正常对话 */ }
 })
 
-// 输入即存草稿（防抖 400ms）：切走再回来不丢已经写了一半的问题
 let draftTimer
-watch(
-  [input, () => attachments.value.map((row) => row.key || row.blob)],
-  ([text, images]) => {
-    clearTimeout(draftTimer)
-    draftTimer = setTimeout(() => {
-      if (!alive) return
-      if (text.trim() || images.length) {
-        db.kv.put({ key: 'ai:draft', value: { content: text, images } }).catch(() => {})
-      } else {
-        db.kv.delete('ai:draft').catch(() => {})
-      }
-    }, 400)
+let draftChanged = false
+function persistDraft() {
+  if (!draftChanged || !account.isCurrent()) return
+  const images = attachments.value.map(row => row.key || row.blob)
+  const content = input.value
+  if (content.trim() || images.length) {
+    db.kv.put({ key: 'ai:draft', value: { content, images } }).catch(() => {})
+  } else {
+    db.kv.delete('ai:draft').catch(() => {})
   }
-)
+}
+watch([input, () => attachments.value.map(row => row.key || row.blob)], () => {
+  draftChanged = true
+  clearTimeout(draftTimer)
+  draftTimer = setTimeout(persistDraft, 400)
+}, { flush: 'sync' })
+watch(input, (value) => {
+  if (account.isCurrent()) {
+    try { sessionStorage.setItem(draftSessionKey, value) } catch { /* 使用 IndexedDB 草稿 */ }
+  }
+}, { flush: 'sync' })
 watch(input, (value) => {
   nextTick(resizeComposer)
-  if (sending.value) return
-  visualState.value = value.trim() ? 'listening' : (document.activeElement === composerEl.value ? 'listening' : 'idle')
-  updateFocusPoint()
+  if (!sending.value) visualState.value = value.trim() || document.activeElement === composerEl.value ? 'listening' : 'idle'
 })
-watch(visualState, () => updateFocusPoint())
+watch(useLearningRecords, (allowed) => {
+  if (!allowed) {
+    useTools.value = false
+    useSearch.value = false
+    contextWarning.value = ''
+  } else if (scene.value === 'review' && canUseTools.value) useTools.value = true
+})
 function previewTasks(message){
  taskSelection.value=message.suggested_tasks.map((_,i)=>i)
  taskEdits.value=message.suggested_tasks.map((task,index)=>{
@@ -679,17 +815,11 @@ async function importTasks(){
 
 <template>
   <div
-    ref="aiWrapEl"
-    class="ai-wrap neural"
-    :class="['theme-' + theme, 'state-' + visualState, { 'has-sheet': showHistory || taskPreview, 'is-empty': !messages.length, 'reduce-motion': reducedMotion, 'is-paused': pagePaused }]"
-    :style="{ '--focus-x': focusX, '--focus-y': focusY, '--ai-visible-height': visibleHeight + 'px', '--ai-bottom-gap': bottomGap }"
+    class="ai-wrap ai-assistant"
+    :data-theme="darkTheme ? 'dark' : 'light'"
+    :class="['theme-' + theme, 'state-' + visualState, { 'keyboard-open': keyboardOpen, 'reduce-motion': reducedMotion }]"
+    :style="{ '--ai-visible-height': visibleHeight + 'px', '--ai-viewport-top': viewportTop + 'px', '--ai-bottom-gap': keyboardOpen ? '0px' : undefined }"
   >
-    <div class="neural-bg" aria-hidden="true">
-      <div class="spectrum-flow"></div>
-      <div class="spectrum-tail"></div>
-      <div class="spectrum-beam"></div>
-      <div class="spectrum-focus"></div>
-    </div>
     <CopyFallback v-model="manualCopy" />
     <aside class="ai-history-panel" aria-label="会话列表">
       <div class="ai-history-heading"><strong>我的对话</strong><button class="icon-btn" title="刷新会话列表" aria-label="刷新会话列表" @click="loadHistory(false)"><History :size="16" /></button></div>
@@ -707,19 +837,17 @@ async function importTasks(){
     <div class="ai-workspace">
     <div class="nav ai-nav">
       <div class="nav-brand">
-        <button type="button" class="nav-back" title="返回今日" @click="router.push('/')"><ArrowLeft :size="18" /></button>
-        <span class="brand-spark" aria-hidden="true"></span>
+        <span class="ai-brand-icon" aria-hidden="true"><Sparkles :size="22" /></span>
         <div class="nav-copy">
-          <div class="nav-title">AI 助教</div>
-          <div class="nav-sub">{{ conversationTitle || '考研专项答疑' }}</div>
+          <h1 class="nav-title">研时 AI</h1>
+          <div class="nav-sub">{{ conversationTitle || '新对话' }}</div>
         </div>
       </div>
       <div class="nav-actions">
-        <button class="icon-btn" title="AI 设置" aria-label="AI 设置" @click="router.push('/ai/settings')"><Settings2 :size="18" /></button>
-        <button class="icon-btn" title="新建对话" aria-label="新建对话" @click="newChat()"><Plus :size="18" /></button>
+        <button v-if="!personalApiRetired" class="icon-btn" title="AI 设置" aria-label="AI 设置" @click="router.push('/ai/settings')"><Settings2 :size="18" /></button>
+        <button class="icon-btn" title="新建对话" aria-label="新建对话" :disabled="sending" @click="newChat()"><Plus :size="18" /></button>
         <button class="icon-btn history-trigger" title="历史对话" aria-label="历史对话" @click="loadHistory()"><History :size="18" /></button>
         <button class="icon-btn" :title="`主题：${themeLabel}（点击切换）`" :aria-label="`切换主题，当前：${themeLabel}`" @click="cycleTheme"><component :is="themeIcon" :size="17" /></button>
-        <a v-if="showVisualDemo" class="icon-btn" href="/previews/ai-neural.html" target="_blank" rel="noopener" title="视觉动效演示" aria-label="打开视觉动效演示"><Play :size="17" /></a>
       </div>
     </div>
 
@@ -740,7 +868,14 @@ async function importTasks(){
 
     <div v-if="contextWarning" class="context-warning" role="status">{{contextWarning}} <button :disabled="retryingSync || sending" @click="retryContextSync">{{retryingSync?'同步中…':'重试同步'}}</button></div>
 
+    <div ref="scrollEl" class="chat-scroll" @scroll.passive="onScroll">
     <div v-if="blocked && !messages.length" class="ai-guide">
+      <p v-if="blocked === 'loading'" role="status">正在连接 AI 服务…</p>
+      <div v-else-if="blocked === 'platform'">
+        <p>平台模型暂不可用</p>
+        <button class="btn btn-outline" :disabled="catalogLoading" @click="loadCatalog">刷新模型目录</button>
+      </div>
+      <template v-else>
       <div class="guide-badge">
         <RefreshCw v-if="blocked === 'error'" :size="26" />
         <Crown v-else :size="26" />
@@ -775,6 +910,7 @@ async function importTasks(){
       <button v-if="blocked === 'vip'" class="guide-link" @click="router.push('/requests')">
         没有邀请码？提交功能申请<ChevronRight :size="15" />
       </button>
+      </template>
     </div>
 
     <div v-if="loadingConversation && !messages.length" class="skeleton-list" role="status">
@@ -785,16 +921,11 @@ async function importTasks(){
       </div>
       <div class="sk-msg mine"><div class="sk-lines"><i class="short"></i></div></div>
     </div>
-    <p v-if="blocked && messages.length" class="msg-usage" style="padding:8px 16px">历史记录可继续查看；免费额度恢复或开通 VIP 后才能发送新消息。</p>
-    <div v-if="!blocked || messages.length" ref="scrollEl" class="chat-scroll" @scroll.passive="onScroll">
-      <div v-if="!messages.length && !blocked" class="chat-empty">
-        <div class="empty-badge"><span class="brand-spark lg" aria-hidden="true"></span></div>
-        <div class="empty-kicker">研时 · NEURAL STUDY</div>
-        <div class="empty-title">{{ greeting }}</div>
-        <div class="empty-desc"><strong>{{ scenes.find((x) => x.key === scene)?.label }}</strong> · {{ welcome }}</div>
-        <a v-if="showVisualDemo" class="empty-demo" href="/previews/ai-neural.html" target="_blank" rel="noopener" title="打开独立动效演示">
-          <Play :size="13" />看动效演示 <span>thinking → delivering</span>
-        </a>
+
+      <div v-if="!messages.length && !blocked && !loadingConversation" class="chat-empty">
+        <span class="ai-brand-icon" aria-hidden="true"><Sparkles :size="27" /></span>
+        <h2 class="empty-title">今天想先解决什么？</h2>
+        <p class="empty-desc">{{ welcome }}</p>
         <div v-if="suggestions.length" class="starter-list">
           <button v-for="text in suggestions" :key="text" class="starter" @click="useSuggestion(text)">
             {{ text }}<ChevronRight :size="13" />
@@ -802,11 +933,11 @@ async function importTasks(){
         </div>
       </div>
       <div v-for="(m, i) in messages" :key="i" class="chat-msg" :class="m.role">
-        <div v-if="m.role === 'assistant'" class="msg-ava"><span class="brand-spark sm" aria-hidden="true"></span></div>
+        <div v-if="m.role === 'assistant'" class="msg-ava" aria-hidden="true"><Sparkles :size="17" /></div>
         <div class="msg-main">
           <div v-if="m.image_keys?.length" class="ai-images"><BlobImage v-for="key in m.image_keys" :key="key" :src="key" alt="题目图片" /></div>
           <div
-            v-if="!m.streaming || m.content"
+            v-if="m.content"
             class="bubble"
             :class="{ answer: m.role === 'assistant', err: m.failed, muted: m.aborted, delivering: m.streaming && visualState === 'delivering' }"
           >
@@ -814,11 +945,13 @@ async function importTasks(){
             <div v-else-if="m.content" class="md" v-html="renderMarkdown(m.content)"></div>
             <span v-if="m.streaming" class="caret">▍</span>
           </div>
-          <div v-if="m.failed || m.aborted" class="msg-usage retry-row">
-            {{ m.aborted ? '已停止生成' : '回复中断，可重试' }}
-            <button class="btn btn-outline btn-sm" :disabled="sending" @click="retry(m)">重试</button>
+          <div v-if="m.failed || m.aborted || m.truncated" class="msg-usage retry-row" role="status">
+            <span>{{ m.truncated ? '回复已达到模型输出上限' : m.aborted ? '已停止生成' : '回复中断，可重试' }}</span>
+            <span v-if="m.error">{{ m.error }}</span>
+            <button v-if="m.truncated && i === messages.length - 1" class="btn btn-outline btn-sm" :disabled="sending || !!blocked" @click="continueAnswer(m)">继续回答</button>
+            <button v-if="m.failed || m.aborted" class="btn btn-outline btn-sm" :disabled="sending || !!blocked" @click="retry(m)">重试</button>
           </div>
-          <button v-if="access && m.id && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="btn btn-outline" @click="previewTasks(m)">一键导入为系统任务</button>
+          <button v-if="(platform || access) && m.id && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="btn btn-outline" @click="previewTasks(m)">一键导入为系统任务</button>
           <div v-if="m.task_source === 'tool' && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="msg-usage">AI 工具已生成 {{ m.suggested_tasks.length }} 项任务草稿，待你预览确认后才导入，未写入任务清单。</div>
           <div v-if="m.id && m.task_import?.state === 'imported'" class="msg-usage">已导入 {{m.task_import.imported_count}} 项任务 <button class="btn btn-outline" :disabled="importing" @click="undoTasks(m)">撤销本次导入</button></div>
           <div v-if="m.task_import?.state === 'undone'" class="msg-usage">已撤销 {{m.task_import.undo?.deleted}} 项；保留 {{m.task_import.undo?.kept?.length}} 项（已修改、完成或删除）</div>
@@ -830,7 +963,7 @@ async function importTasks(){
             </div>
             <div class="msg-usage">只预填科目、方式与时长，不会自动开始计时；开始由你在专注页手动点。</div>
           </div>
-          <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
+          <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.truncated && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
           <div v-if="m.tools?.length" class="msg-usage">已调用：{{ m.tools.map(t => `${t.name}${t.status === 'failed' ? '（失败）' : ''}`).join('、') }}<template v-if="m.tools.some(t => t.name === 'create_tasks' && t.status === 'done')">；任务草稿 {{ m.suggested_tasks?.length || 0 }} 项待确认，未写入任务清单</template></div>
           <details v-if="m.sources?.length" class="ai-sources">
             <summary>参考资料 {{ m.sources.length }} 条</summary>
@@ -849,38 +982,100 @@ async function importTasks(){
         </div>
       </div>
       <div v-if="visualState === 'thinking'" class="thinking-row" role="status">
-        <div class="think-spark"><span class="brand-spark" aria-hidden="true"></span></div>
-        <div class="think-copy">
-          <strong>正在整理思路</strong>
-          <p>结合你的问题与本人已同步学习摘要…</p>
-        </div>
-        <div class="think-ripple" aria-hidden="true"><i></i><i></i></div>
-        <div class="think-particles" aria-hidden="true"><i v-for="n in 6" :key="n"></i></div>
+        <Sparkles :size="18" aria-hidden="true" />正在整理思路…
       </div>
     </div>
 
-    <div v-if="!blocked" class="composer-dock">
-    <details class="ai-options">
-      <summary>本人学习摘要 · 私密对话<span>题图与数据说明</span></summary>
-      <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple style="display:none" @change="pickImages" />
-      <button class="btn btn-outline btn-sm" :disabled="sending || !features.vision" @click="fileInput?.click()">添加题图（最多4张）</button>
-      <label v-if="features.tools"><input v-model="useTools" type="checkbox" :disabled="sending || !features.tools || !features.model_tools" />学习工具（含任务草稿）</label>
-      <label v-if="features.tools"><input v-model="useSearch" type="checkbox" :disabled="sending || !features.search || !features.model_tools" />联网搜索</label>
-      <div v-if="features.tools && !features.search" class="msg-usage">联网搜索未配置，当前不可用；只读学习工具仍可使用。</div>
-      <div class="msg-usage">会向你选择的模型服务商发送你本人的学习数据（任务、错题、专注、科目、专业方向、自习室、动态、资料等），可能省略明细；只读你自己的数据，不读他人或管理员数据，不会操控页面。聊天和密钥仅本人可见。</div>
-      <div v-if="!features.model_vision" class="msg-usage">图片需在AI设置中确认模型支持；也可移除图片仅发送文字。</div>
-      <div v-if="useTools || useSearch" class="msg-usage">工具模式等待完整结果；最多3次模型请求。任务工具只生成待确认草稿，不直接写入任务清单，导入需你手动确认。联网时关键词会发送给搜索服务。</div>
-      <div v-if="scene === 'review' && useTools" class="msg-usage">复盘优先调今日总结工具拿完整数据（今日专注、科目分布、任务完成、错题到期）；工具不可用时回落到账号摘要。</div>
-      <div class="ai-images"><div v-for="row in attachments" :key="row.id">
-        <BlobImage :blob="row.key ? null : row.blob" :src="row.key" alt="待发送题图" />
-        <button :disabled="sending || row.uploading" @click="attachments = attachments.filter(x => x.id !== row.id)">移除</button>
-        <button v-if="!row.key" :disabled="row.uploading" @click="uploadRow(row)">{{ row.uploading ? '上传中' : '上传/重试' }}</button>
-        <small v-if="row.error">{{ row.error }}</small>
-      </div></div>
-    </details>
-    <div v-if="!blocked" class="quick-prefill">
-      <button class="btn btn-outline btn-sm" :aria-expanded="quickPanel === 'focus'" @click="openQuickPanel('focus')">⏱ 前往专注</button>
-      <button class="btn btn-outline btn-sm" :aria-expanded="quickPanel === 'mistake'" @click="openQuickPanel('mistake')">📝 录入错题</button>
+    <div v-if="!atBottom && messages.length" class="jump-row">
+      <button class="btn btn-outline btn-sm jump-btn" @click="scrollBottom"><ArrowDown :size="16" />回到底部</button>
+    </div>
+    <div class="composer-dock">
+      <div v-if="blocked && messages.length && blocked !== 'loading'" class="composer-status">
+        <span>{{ blocked === 'vip' ? '今日免费次数已用完' : blocked === 'error' ? configError : blocked === 'platform' ? '平台模型暂不可用' : '请配置现有 AI 服务以继续对话' }}</span>
+        <button v-if="blocked === 'error'" class="act-btn" @click="loadConfig">重新连接</button>
+        <button v-if="blocked === 'platform'" class="act-btn" :disabled="catalogLoading" @click="loadCatalog">刷新</button>
+        <button v-if="blocked === 'key'" class="act-btn" @click="router.push('/ai/settings')">前往设置</button>
+      </div>
+      <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="pickImages" />
+      <input ref="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden @change="pickImages" />
+      <input ref="documentInput" type="file" accept=".txt,.md,.csv" hidden @change="readDocument" />
+      <div class="ai-options">
+        <label><input v-model="useLearningRecords" type="checkbox" :disabled="sending || !!blocked" />使用我的学习记录</label>
+        <label v-if="features.tools"><input v-model="useTools" type="checkbox" :disabled="sending || !!blocked || !useLearningRecords || !canUseTools" />学习工具</label>
+        <button type="button" class="act-btn search-btn" :aria-pressed="useSearch && canUseSearch"
+          :disabled="sending || !!blocked || !useLearningRecords || !canUseSearch"
+          :title="!canUseSearch ? '联网搜索暂不可用' : !useLearningRecords ? '当前搜索工具需要学习记录授权' : '搜索关键词将发送给搜索服务'"
+          @click="useSearch = !useSearch"><Globe :size="15" />联网搜索</button>
+      </div>
+      <p v-if="!blocked && privacyLocked" id="ai-privacy-status" class="composer-status">{{ privacyMessage }}</p>
+      <p v-else-if="!blocked && useLearningRecords" id="ai-privacy-status" class="composer-status">学习摘要或工具结果将发送给当前 AI 服务。</p>
+      <div v-if="!blocked && (dictating || readingFile)" class="composer-status" role="status">
+        {{ dictating ? '正在离线识别语音…' : '正在读取文件…' }}
+        <button v-if="dictating" type="button" class="act-btn" @click="recognition?.stop()">停止录音</button>
+      </div>
+      <div v-if="attachments.length" class="ai-images pending-images">
+        <div v-for="row in attachments" :key="row.id">
+          <BlobImage :blob="row.key ? null : row.blob" :src="row.key" alt="待发送题图" />
+          <button type="button" class="act-btn" :disabled="sending || row.uploading" @click="attachments = attachments.filter(x => x.id !== row.id)">移除</button>
+          <button v-if="!row.key" type="button" class="act-btn" :disabled="row.uploading" @click="uploadRow(row)">{{ row.uploading ? '上传中' : '上传/重试' }}</button>
+          <small v-if="row.error" role="status">{{ row.error }}</small>
+        </div>
+      </div>
+      <div class="composer">
+        <textarea ref="composerEl" v-model="input" aria-label="向 AI 助教提问"
+          :aria-describedby="!blocked && (privacyLocked || useLearningRecords) ? 'ai-privacy-status' : undefined" placeholder="输入你的问题…" maxlength="4000" rows="1"
+          @focus="!sending && (visualState = 'listening')"
+          @blur="!sending && (visualState = input.trim() ? 'listening' : 'idle')"
+          @keydown="onComposerKeydown" />
+        <div class="composer-controls" @keydown.esc.stop="closeMenu(true)">
+          <button ref="attachmentButton" type="button" class="composer-control attachment-trigger"
+            :aria-expanded="menu === 'attachments'" aria-controls="ai-attachment-menu"
+            :disabled="sending || loadingConversation" @click="toggleMenu('attachments')"><Plus :size="19" />附件</button>
+          <button ref="modelButton" type="button" class="composer-control model-trigger" :aria-expanded="menu === 'model'"
+            aria-controls="ai-model-menu" :aria-label="'当前模型：' + modelLabel" :disabled="sending || loadingConversation" @click="toggleMenu('model')">
+            <span>{{ modelLabel }}</span><ChevronDown :size="16" />
+          </button>
+          <button v-if="sending" type="button" class="send-btn stop" title="停止生成" aria-label="停止生成" @click="stopGeneration">
+            <Square :size="15" fill="currentColor" />
+          </button>
+          <button v-else type="button" class="send-btn" aria-label="发送问题" :aria-busy="loadingConversation"
+            :disabled="!!blocked || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || (!input.trim() && !attachments.length)"
+            @click="send()"><Send :size="18" /></button>
+
+          <div v-if="menu === 'attachments'" id="ai-attachment-menu" class="composer-popover" aria-label="附件选项">
+            <button type="button" class="popover-option" :disabled="!canUseVision || !!blocked" @click="pickFrom(cameraInput)"><Camera :size="17" />拍照</button>
+            <button type="button" class="popover-option" :disabled="!canUseVision || !!blocked" @click="pickFrom(fileInput)"><Image :size="17" />相册</button>
+            <p v-if="!canUseVision" class="msg-usage">当前模型不可使用图片</p>
+            <button type="button" class="popover-option" :disabled="readingFile" @click="pickFrom(documentInput)"><FileText :size="17" />文件 <small>TXT、Markdown、CSV</small></button>
+            <button type="button" class="popover-option" :disabled="!canDictate" @click="dictate"><Mic :size="17" />{{ dictating ? '停止录音' : '语音输入' }}<small v-if="!canDictate">当前浏览器不支持离线识别</small></button>
+          </div>
+          <div v-if="menu === 'model'" id="ai-model-menu" class="composer-popover model-popover" aria-label="模型选项" :aria-busy="catalogLoading">
+            <p v-if="catalogLoading" class="msg-usage" role="status">正在读取授权模型…</p>
+            <div v-else-if="catalogError" class="composer-status"><span>{{ catalogError }}</span><button class="act-btn" @click="loadCatalog">刷新</button></div>
+            <p v-else-if="!platform" class="msg-usage">平台模型调用暂未开放</p>
+            <button type="button" class="popover-option model-option" :aria-pressed="!modelId" @click="chooseModel('')">
+              <strong>自动选择</strong><small>{{ platform ? currentModel && !modelId ? currentModel.name : '使用平台默认模型' : '平台未开放时使用已配置的个人服务' }}</small>
+            </button>
+            <p v-if="!catalogLoading && !catalogError && !catalogModels.length" class="msg-usage">当前没有可选的授权模型</p>
+            <button v-for="model in catalogModels" :key="model.id" type="button" class="popover-option model-option"
+              :disabled="catalogLoading || !platform || model.available === false" :aria-pressed="modelId === model.id" @click="chooseModel(model.id)">
+              <strong>{{ model.name }}</strong>
+              <small>{{ (model.capabilities || []).map(capability => capabilityLabels[capability]).filter(Boolean).join(' · ') }}{{ !platform || model.available === false ? ' · 暂不可用' : '' }}</small>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="composer-meta">
+        <span class="composer-state">{{ stateLabel }}</span><span v-if="usageText">{{ usageText }}</span>
+        <span v-if="modelUnavailable || (modelId && !platform)" role="status">所选模型暂不可用</span>
+        <span v-if="catalog?.chat_available === false && !modelId && !blocked" class="legacy-status">个人服务</span>
+        <span class="composer-shortcut">Enter 发送 · Shift+Enter 换行</span>
+      </div>
+    </div>
+
+    <div v-if="!blocked" class="quick-prefill" aria-label="学习快捷操作">
+      <button class="act-btn" :aria-expanded="quickPanel === 'focus'" @click="openQuickPanel('focus')">前往专注</button>
+      <button class="act-btn" :aria-expanded="quickPanel === 'mistake'" @click="openQuickPanel('mistake')">录入错题</button>
     </div>
     <div v-if="quickPanel === 'focus'" class="quick-panel">
       <div class="sheet-title">前往专注（仅预填，不开始计时）</div>
@@ -905,39 +1100,6 @@ async function importTasks(){
         <button class="btn btn-primary" @click="goMistakePrefill">去错题页确认</button>
       </div>
     </div>
-    <div v-if="!blocked" class="composer-meta">
-      <span class="state-dot" :class="'dot-' + visualState"></span>
-      {{ stateLabel }}
-      <span v-if="usageText" class="meta-spacer"></span>
-      <span v-if="usageText">{{ usageText }}</span>
-      <span class="meta-spacer"></span>
-      <span>Enter 发送 · Shift+Enter 换行</span>
-    </div>
-    <div v-if="!blocked" class="composer">
-      <textarea
-        ref="composerEl"
-        v-model="input"
-        aria-label="向 AI 助教提问"
-        :placeholder="enabled ? '输入你的问题…' : 'AI 未启用'"
-        maxlength="4000"
-        rows="1"
-        @focus="onComposerFocus"
-        @blur="onComposerBlur"
-        @keydown="onComposerKeydown"
-      />
-      <button v-if="sending" class="send-btn stop" title="停止生成" @click="stopGeneration">
-        <Square :size="15" fill="currentColor" />
-      </button>
-      <button v-else class="send-btn" aria-label="发送问题" :aria-busy="loadingConversation" :disabled="sending || loadingConversation || (!input.trim() && !attachments.length)" @click="send">
-        <Send :size="18" />
-      </button>
-    </div>
-    </div>
-
-    <!-- 向上翻看历史时提供回底 -->
-    <button v-if="!atBottom && messages.length" class="jump-btn" @click="scrollBottom">
-      <ArrowDown :size="16" />回到底部
-    </button>
     </div>
 
     <div v-if="taskPreview" class="mask" @click.self="!importing && (taskPreview=null)">
@@ -984,28 +1146,15 @@ async function importTasks(){
           @click="openConversation(c.id)"
         >
           <MessageCircle :size="16" class="hist-ic" />
-          <div class="hist-meta">
-            <div class="hist-title">{{ c.title || '未命名对话' }}</div>
-            <div class="hist-scene">{{ scenes.find((x) => x.key === c.scene)?.label || c.scene }}</div>
-          </div>
-          <button class="hist-del" @click.stop="removeConversation(c.id)"><Sigma :size="15" style="display:none" />×</button>
+          <button type="button" class="hist-meta" :disabled="sending">
+            <span class="hist-title">{{ c.title || '未命名对话' }}</span>
+            <span class="hist-scene">{{ scenes.find((x) => x.key === c.scene)?.label || c.scene }}</span>
+          </button>
+          <button class="hist-del" :disabled="sending" :aria-label="'删除对话：' + (c.title || '未命名对话')" @click.stop="removeConversation(c.id)">×</button>
         </div>
       </div>
     </div>
   </div>
 </template>
 
-<style scoped>
-.context-warning {padding:10px 16px;margin:4px 12px;border-radius:12px;background:var(--ai-panel,rgba(140,130,90,.15));font-size: 14px;line-height:1.7;color:inherit}
-.context-warning button {margin-left:8px;color:inherit;text-decoration:underline;background:transparent;border:0;cursor:pointer}
-.import-task-editor {padding:14px;margin:10px 0}.import-task-editor label {display:block;margin:8px 0;font-size: 14px}
-.import-load {font-size: 14px;line-height:1.7}.import-load strong{color:var(--tomato)}
-.quick-prefill { display: flex; gap: 8px; padding: 0 12px 8px; }
-.quick-panel { margin: 0 12px 10px; padding: 12px; border: 1px solid var(--border, #e5e7eb); border-radius: 12px; background: var(--ai-panel, rgba(140,130,90,.08)); }
-.quick-panel label { display: block; margin: 8px 0; font-size: 14px; }
-.quick-panel .input, .quick-panel .select { width: 100%; margin-top: 4px; }
-.focus-suggest { margin: 8px 0; padding: 12px; border-radius: 12px; border: 1px solid #c7d2fe; background: #eef2ff; }
-.focus-suggest-title { font-size: 14px; font-weight: 700; color: #312e81; }
-.focus-suggest-actions { display: flex; gap: 8px; margin-top: 8px; }
-</style>
 <style src="../assets/styles/ai-neural.css"></style>

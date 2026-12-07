@@ -123,6 +123,13 @@ async function load() {
   loadError.value = ''
   try {
     const cfg = await aiApi.enabled()
+    // The server must revoke legacy API access before advertising the cutover.
+    if (cfg.personal_api_enabled === false) {
+      canUse.value = false
+      status.value = null
+      await router.replace('/ai')
+      return
+    }
     // P5：免费用户靠当日免费额度也能配 Key；额度用完才进引导。
     canUse.value = !!cfg.access || (cfg.free_remaining ?? 0) > 0
     status.value = await aiApi.key()
@@ -239,7 +246,7 @@ onMounted(load)
 <template>
   <div>
     <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button class="back" aria-label="返回" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">AI 设置</div>
     </div>
 

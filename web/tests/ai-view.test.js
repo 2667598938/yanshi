@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import AiView from '../src/views/AiView.vue'
 import { aiApi, attachmentApi } from '../src/api'
+import { aiPlatform } from '../src/api/aiPlatform'
 import { db } from '../src/db'
 import * as syncEngine from '../src/sync/engine'
 import { useSubjectsStore } from '../src/stores/subjects'
@@ -22,8 +23,7 @@ it('切到学习复盘自动勾选学习工具，发送时带 use_tools；工具
  await render()
  await wrapper.findAll('.scene-chip').find(b=>b.text()==='学习复盘').trigger('click')
  expect(wrapper.get('.scene-chip.on').text()).toBe('学习复盘')
- expect(wrapper.findAll('.ai-options input[type="checkbox"]')[0].element.checked).toBe(true)
- expect(wrapper.text()).toContain('复盘优先调今日总结工具')
+ expect(wrapper.findAll('.ai-options input[type="checkbox"]')[1].element.checked).toBe(true)
  await wrapper.get('.composer textarea').setValue('总结我今天学了什么')
  await wrapper.get('.send-btn').trigger('click');await flushPromises()
  expect(aiApi.chatStream.mock.calls[0][0]).toMatchObject({scene:'review',use_tools:true})
@@ -78,9 +78,16 @@ vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.
 vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
 vi.mock('../src/api', () => ({ aiApi: { enabled: vi.fn(), key: vi.fn(), scenes: vi.fn(), createConversation: vi.fn(), chatStream: vi.fn(), importTasks: vi.fn(), undoTasks: vi.fn(), conversations: vi.fn(), conversation: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() } }))
+vi.mock('../src/api/aiPlatform', () => ({ aiPlatform: { catalog: vi.fn(), chatStream: vi.fn() } }))
 let wrapper
 beforeEach(async () => {
   await db.open()
+  localStorage.removeItem('yanshi:ai-theme')
+  sessionStorage.clear()
+  Object.values(aiPlatform).forEach(fn => fn.mockReset())
+  aiPlatform.catalog.mockResolvedValue({ models: [], default_model_id: null, chat_available: false, blocked_code: 40920 })
+  vi.spyOn(syncEngine, 'syncNow').mockResolvedValue(true)
+  vi.spyOn(syncEngine, 'waitForSync').mockResolvedValue(undefined)
   Object.values(aiApi).forEach(fn=>fn.mockReset())
   aiApi.enabled.mockResolvedValue({ enabled: true, access: true, vision: true, tools: true,
     model_vision: true, model_tools: true, search: true })
@@ -89,10 +96,12 @@ beforeEach(async () => {
   aiApi.createConversation.mockResolvedValue({ id: 41 })
   aiApi.conversations.mockResolvedValue([])
 })
-afterEach(async () => { wrapper?.unmount(); await db.delete() })
-async function render() {
+afterEach(async () => { wrapper?.unmount(); wrapper = null; await db.delete(); vi.restoreAllMocks() })
+async function render({ consent = true } = {}) {
   wrapper = mount(AiView, { global: { stubs: { BlobImage: true } } })
   await flushPromises()
+  const consentSwitch = wrapper.find('.ai-options input[type="checkbox"]')
+  if (consent && consentSwitch.exists() && !consentSwitch.element.disabled) await consentSwitch.setValue(true)
 }
 
 it('输入、真实等待、首个delta、停止后，四种视觉状态与业务流程对应', async () => {
@@ -117,7 +126,7 @@ it('输入、真实等待、首个delta、停止后，四种视觉状态与业�
   expect(wrapper.classes()).toContain('state-idle')
 })
 
-it('图标按钮有可访问名称，空态提供文字动效入口且不伪造真实对话', async () => {
+it('图标按钮有可访问名称，聊天空态不展示动效演示', async () => {
   await render()
   expect(wrapper.get('button[title="AI 设置"]').attributes('aria-label')).toBe('AI 设置')
   expect(wrapper.get('button[title="新建对话"]').attributes('aria-label')).toBe('新建对话')
@@ -181,10 +190,11 @@ it('减少动态效果和系统主题改变可即时响应，卸载清理监听'
   motion.matches = true; motion.addEventListener.mock.calls[0][1]({ matches: true }); await flushPromises()
   expect(wrapper.classes()).toContain('reduce-motion')
   const themeButton = wrapper.findAll('.nav-actions button').at(-1)
-  await themeButton.trigger('click'); expect(wrapper.classes()).toContain('theme-light')
+  await themeButton.trigger('click'); expect(wrapper.classes()).toContain('theme-dark')
   await themeButton.trigger('click'); expect(wrapper.classes()).toContain('theme-auto')
   color.matches = true; color.addEventListener.mock.calls[0][1]({ matches: true })
-  expect(document.documentElement.classList.contains('ai-neural-dark')).toBe(false)
+  await flushPromises()
+  expect(wrapper.attributes('data-theme')).toBe('dark')
   wrapper.unmount(); wrapper = null
   expect(listeners.size).toBe(0)
   media.mockRestore()
@@ -234,7 +244,7 @@ it('部分图片上传失败保留所有选择，重试后按原顺序发送；�
   await wrapper.get('.send-btn').trigger('click'); await flushPromises()
   expect(aiApi.chatStream.mock.calls[0][0].image_keys).toEqual(['ai/first.jpg', 'ai/second.jpg'])
   expect(wrapper.get('.composer textarea').element.value).toBe('分析这两题')
-  expect(wrapper.findAll('.ai-options .ai-images > div')).toHaveLength(2)
+  expect(wrapper.findAll('.pending-images > div')).toHaveLength(2)
 })
 
 
@@ -284,11 +294,11 @@ it('权限到期或未配Key仍可打开并阅读本人历史，不能发送新�
  aiApi.enabled.mockResolvedValue({enabled:false,access:false,v1_readonly:true})
  aiApi.conversations.mockResolvedValue([{id:91,title:'本人旧会话'}])
  aiApi.conversation.mockResolvedValue({id:91,title:'本人旧会话',messages:[{id:92,role:'assistant',content:'这是我保存的学习复盘'}]})
- await render();expect(wrapper.find('.composer').exists()).toBe(false)
+ await render();expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
  await wrapper.findAll('.nav-actions .icon-btn')[2].trigger('click');await flushPromises()
  await wrapper.get('.hist-row').trigger('click');await flushPromises()
  expect(wrapper.get('.chat-scroll').text()).toContain('这是我保存的学习复盘')
- expect(wrapper.find('.composer').exists()).toBe(false)
+ expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
  expect(aiApi.chatStream).not.toHaveBeenCalled()
 })
 
@@ -350,7 +360,7 @@ it('配置读取失败时提示重新连接，不误导去配 Key',async()=>{
  expect(wrapper.text()).toContain('AI 服务暂时连不上')
  expect(wrapper.text()).toContain('重新连接')
  expect(wrapper.text()).not.toContain('还差一步：配置你的 API Key')
- expect(wrapper.find('.composer').exists()).toBe(false)
+ expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
  // 网络恢复后重试能回到正常对话
  aiApi.enabled.mockResolvedValue({enabled:true,access:true,v1_readonly:true})
  await wrapper.findAll('button').find(b=>b.text().includes('重新连接')).trigger('click')
@@ -514,4 +524,137 @@ it('AI 建议的专注方案：点立即前往只导航不计时，重复点击�
   await flushPromises()
   expect(mocks.push).toHaveBeenCalledTimes(1)
   expect(mocks.push).toHaveBeenCalledWith({ path: '/focus', query: expect.objectContaining({ subjectId: 'math', mode: 'stopwatch', minutes: '45' }) })
+})
+
+it('通用问答默认拒绝会附加学习摘要的旧链路，明确授权后才发送', async () => {
+  await render({ consent: false })
+  await wrapper.findAll('.scene-chip').find(b => b.text() === '通用问答').trigger('click')
+  const consent = wrapper.get('.ai-options input[type="checkbox"]')
+  expect(consent.element.checked).toBe(false)
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('讲一讲矩阵乘法')
+  await draft.trigger('keydown', { key: 'Enter' })
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+  expect(aiApi.createConversation).not.toHaveBeenCalled()
+  expect(syncEngine.syncNow).not.toHaveBeenCalled()
+  await consent.setValue(true)
+  aiApi.chatStream.mockImplementationOnce(async (_body, cb) => cb({ type: 'done' }))
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(aiApi.chatStream).toHaveBeenCalledOnce()
+})
+
+it('平台计量门关闭时展示真实授权项和能力，禁用手动调用', async () => {
+  aiPlatform.catalog.mockResolvedValue({
+    chat_available: false, blocked_code: 40920, default_model_id: 'm1',
+    models: [{ id: 'm1', name: '测试目录响应', capabilities: ['text', 'vision'] }],
+  })
+  await render({ consent: false })
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  const model = wrapper.findAll('.model-option').at(-1)
+  expect(model.text()).toContain('文本 · 图片 · 暂不可用')
+  expect(model.attributes('disabled')).toBeDefined()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
+
+it('平台目录授权的手动选择按会话保存，自动使用平台默认模型，不读取学习摘要', async () => {
+  aiPlatform.catalog.mockResolvedValue({
+    chat_available: true, learning_records_opt_out: true, default_model_id: 'm1',
+    models: [{ id: 'm1', name: '测试默认项', capabilities: ['text'] },
+      { id: 'm2', name: '测试手动项', capabilities: ['text', 'vision'] }],
+  })
+  aiPlatform.chatStream.mockImplementation(async (_body, cb) => cb({ type: 'done' }))
+  aiApi.conversations.mockResolvedValue([{ id: 41, title: '历史甲' }, { id: 52, title: '历史乙' }])
+  aiApi.conversation.mockImplementation(async id => ({ id, title: String(id), messages: [] }))
+  await render({ consent: false })
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  await wrapper.findAll('.model-option').at(-1).trigger('click')
+  await wrapper.get('.composer textarea').setValue('第一问')
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(aiPlatform.chatStream.mock.calls[0][0]).toMatchObject({
+    modelId: 'm2', learningRecords: false, conversationId: 41, useTools: false, useSearch: false,
+  })
+  expect(syncEngine.syncNow).not.toHaveBeenCalled()
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+  await wrapper.get('button[aria-label="历史对话"]').trigger('click')
+  await flushPromises()
+  await wrapper.findAll('.hist-row')[1].trigger('click')
+  await flushPromises()
+  await vi.waitFor(() => expect(wrapper.get('.model-trigger').text()).toBe('自动选择'))
+  await wrapper.get('.composer textarea').setValue('第二问')
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(aiPlatform.chatStream.mock.calls[1][0]).toMatchObject({ modelId: 'm1', conversationId: 52 })
+  await wrapper.get('button[aria-label="历史对话"]').trigger('click')
+  await flushPromises()
+  await wrapper.findAll('.hist-row')[0].trigger('click')
+  await flushPromises()
+  await vi.waitFor(() => expect(wrapper.get('.model-trigger').text()).toBe('测试手动项'))
+})
+
+it('输出长度不足时保留片段，在同一会话继续，保留下一个问题的草稿', async () => {
+  aiApi.chatStream.mockImplementationOnce(async (_body, cb) => {
+    cb({ type: 'delta', text: '第一步' })
+    cb({ type: 'error', message_id: 10, message: '回答达到模型输出上限，内容未完整生成。' })
+  }).mockImplementationOnce(async (_body, cb) => cb({ type: 'done' }))
+  await render()
+  await wrapper.get('.composer textarea').setValue('请完整推导')
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.retry-row').text()).toContain('回复已达到模型输出上限')
+  expect(wrapper.get('.answer').text()).toContain('第一步')
+  await wrapper.get('.composer textarea').setValue('我另外有个问题')
+  await wrapper.get('.retry-row button').trigger('click')
+  await flushPromises()
+  expect(aiApi.chatStream.mock.calls[1][0]).toMatchObject({ conversation_id: 41, content: expect.stringContaining('中断的位置继续') })
+  expect(wrapper.get('.composer textarea').element.value).toBe('我另外有个问题')
+})
+
+it('文本文件经本地读取后进入可编辑草稿，快速离开也保留草稿', async () => {
+  await render()
+  const fileInput = wrapper.get('input[accept=".txt,.md,.csv"]')
+  Object.defineProperty(fileInput.element, 'files', { configurable: true, value: [new File(['矩阵笔记'], 'note.txt')] })
+  await fileInput.trigger('change')
+  await flushPromises()
+  expect(wrapper.get('.composer textarea').element.value).toContain('矩阵笔记')
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+  await wrapper.get('.composer textarea').setValue('加入草稿')
+  wrapper.unmount()
+  wrapper = null
+  await render({ consent: false })
+  await vi.waitFor(() => expect(wrapper.get('.composer textarea').element.value).toBe('加入草稿'))
+})
+
+it('历史长回答保留公式、表格和代码高亮，逐字内容完整', async () => {
+  const prose = '长回答用来覆盖段落滚动和完整文本展示。'.repeat(100)
+  aiApi.conversations.mockResolvedValue([{ id: 60, title: '历史长问答' }])
+  aiApi.conversation.mockResolvedValue({ id: 60, messages: [{ id: 90, role: 'assistant',
+    content: ['## 矩阵', '$$ Ax = \\lambda x $$', '|科目|内容|\n|---|---|\n|数学|矩阵|', '```python\nreturn "test"\n```', prose].join('\n\n') }] })
+  await render()
+  await wrapper.get('button[aria-label="历史对话"]').trigger('click')
+  await flushPromises()
+  await wrapper.get('.hist-row').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.answer .katex-display').exists()).toBe(true))
+  expect(wrapper.get('.answer .md-table td').text()).toBe('数学')
+  expect(wrapper.get('.answer pre .code-token-keyword').text()).toBe('return')
+  expect(wrapper.get('.answer pre code').text()).toBe('return "test"')
+  expect(wrapper.get('.answer').text()).toContain(prose)
+})
+
+it('服务端撤销个人 API 后目录刷新失败也不会回退到个人服务', async () => {
+  aiPlatform.catalog.mockResolvedValueOnce({ models: [], chat_available: false, personal_api_enabled: false })
+  aiPlatform.catalog.mockRejectedValueOnce(new Error('目录故障'))
+  await render({ consent: false })
+  expect(wrapper.find('button[aria-label="AI 设置"]').exists()).toBe(false)
+  expect(aiApi.key).not.toHaveBeenCalled()
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  await wrapper.get('.composer textarea').setValue('测试授权撤销')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
 })
