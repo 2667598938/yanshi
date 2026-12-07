@@ -5,17 +5,20 @@ import ssl
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import StreamRequestHandler, ThreadingTCPServer
 
 import pytest
+from sqlalchemy import update
 
 from app.config import Settings
 from app.main import create_app
 from app.models import AIConversation, User, UserAIKey
-from app.models.ai import AIPlatformAttempt, AIPlatformConnection
+from app.models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformConnection, AIPlatformStatementEntry
 from app.services import ai_providers
 from app.services.security import hash_password
+from app.time import utcnow
 
 from conftest import login
 
@@ -191,6 +194,51 @@ def test_supplier_statement_matches_by_connection_and_keeps_estimate(platform, u
     audit = data(client.get(ADMIN + '/audit', headers=admin))['items']
     assert sum(entry['action'] == 'supplier.statement' and entry['changes']['after'] == 'amount_difference'
                for entry in audit) == 1
+
+
+@pytest.mark.parametrize('entered_early', [False, True])
+def test_supplier_statement_pause_uses_first_match_utc_day(platform, upstream, entered_early):
+    client, admin, _, _ = platform
+    cfg = connection(client, admin)
+    model = data(client.post(ADMIN + '/models', headers=admin, json={
+        'name': 'UTC boundary fixture', 'connection_id': cfg['id'], 'provider_model_id': 'utc-boundary',
+    }))
+    probe_route = f'{ADMIN}/models/{model["id"]}/probe'
+    statement_route = f'{ADMIN}/connections/{cfg["id"]}/statement-entries'
+    payload = {'statement_ref': 'day-boundary', 'line_ref': '1', 'provider_request_id': 'vendor-test-1',
+               'currency': 'USD', 'amount_minor': 11}
+    yesterday = utcnow().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(minutes=1)
+
+    if entered_early:
+        pending = data(client.post(statement_route, headers=admin, json=payload))
+        assert pending['status'] == 'unmatched'
+        with client.app.state.session_factory.begin() as db:
+            db.get(AIPlatformStatementEntry, pending['id']).created_at = yesterday
+            db.execute(update(AIPlatformAudit).where(AIPlatformAudit.action == 'supplier.statement')
+                       .values(created_at=yesterday))
+
+    enable_probes(client, admin, model['id'], ['text'])
+    observed = data(client.post(probe_route, headers=admin, json={'capability': 'text'}))
+    with client.app.state.session_factory.begin() as db:
+        db.get(AIPlatformAttempt, observed['id']).created_at = yesterday
+
+    matched = data(client.post(statement_route, headers=admin, json=payload))
+    assert matched['status'] == 'amount_difference' and matched['attempt_id'] == observed['id']
+    if entered_early:
+        assert matched['id'] == pending['id']
+    budget = data(client.get(ADMIN + '/overview', headers=admin))['probe_budget']
+    assert budget['attempts'] == 0 and budget['statement_exceeded'] is True
+    assert client.post(probe_route, headers=admin, json={'capability': 'text'}).status_code == 429
+    assert len(upstream[0]) == 1
+
+    with client.app.state.session_factory.begin() as db:
+        db.execute(update(AIPlatformAudit).where(AIPlatformAudit.action == 'supplier.statement')
+                   .values(created_at=yesterday))
+    assert data(client.post(statement_route, headers=admin, json=payload)) == matched
+    budget = data(client.get(ADMIN + '/overview', headers=admin))['probe_budget']
+    assert budget['statement_exceeded'] is False
+    assert client.post(probe_route, headers=admin, json={'capability': 'text'}).status_code == 200
+    assert len(upstream[0]) == 2
 
 
 def test_supplier_statement_unknown_usage_zero_cost_and_ambiguous_request(platform, upstream):
