@@ -194,7 +194,7 @@ Gateway 基于 `a784e757793d46f99984b196154e31d3274e5f25` 增加免费运行的�
 
 | 交付项 | 结果和负责人 |
 | --- | --- |
-| PyMuPDF 与中文 OCR | Codex 1 已锁定 `pymupdf==1.28.2` 的 PyPI SHA-256，镜像加入 Tesseract 及 `chi_sim`、`eng`，默认 `chi_sim+eng`。本地 API 镜像以非 root 在无网络条件下验证文本 PDF 第 1 页及扫描中文识别。Cloud 本地构建使用临时 CA 挂载以保留 TLS 校验。GitHub 容器验收加入同一测试。 |
+| PyMuPDF 与中文 OCR | Codex 1 已锁定 `pymupdf==1.28.2` 的 PyPI SHA-256，镜像加入 Tesseract 及 `chi_sim`、`eng`，默认 `chi_sim+eng`。本地组合 API 镜像以非 root 在无网络条件下验证应用提取文本 PDF 第 1 页及扫描中文识别。Cloud 本地构建使用临时 CA 挂载以保留 TLS 校验。GitHub 容器验收直接验证安装的两个组件，可独立运行在缺少 #134 文档路由的 Gateway 候选上。 |
 | 真实免费账单 | BLOCKED。当前仅有价目参考和合成账单，缺少含供应商请求 ID、实扣金额与币种的真实明细。Owner 或供应商账务管理员提供脱敏明细，Codex 1 对账验收。 |
 | 授权语音 | BLOCKED。缺已授权并可公开验收的 `audio_transcription` 与 `audio_speech` 模型及费用规则。Owner 确认授权，Codex 1 审核模型和计量，Codex 4 验收适配器。 |
 | Brave 搜索 | BLOCKED。验收环境缺服务端 `BRAVE_SEARCH_API_KEY`。由 Owner 或密钥管理员通过受管环境配置，Codex 1 与 Codex 4 接续验收。 |
