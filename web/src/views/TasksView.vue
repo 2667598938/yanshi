@@ -170,7 +170,7 @@ async function remove(id) {
       <div class="section-title">已逾期</div>
       <div class="card">
         <div v-for="t in overdue" :key="t.id" class="task-row">
-          <button class="check" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
+          <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
           <div class="task-body" @click="openEdit(t)">
             <div class="task-title danger">{{ t.title }}</div>
             <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
@@ -186,8 +186,9 @@ async function remove(id) {
               <span class="due overdue-text">{{ dateLabel(t.dueDate) }}</span>
             </div>
           </div>
-          <button class="del" @click="remove(t.id)"><Trash2 :size="15" /></button>
-          <button class="edit" title="为此任务专注" @click="focusTask(t)"><Play :size="15" /></button>
+          <button class="del" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)"><Trash2 :size="15" /></button>
+          <button class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
+          <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)"><Pencil :size="15" /></button>
         </div>
       </div>
     </template>
@@ -197,7 +198,7 @@ async function remove(id) {
     <div class="card">
       <div v-if="!todayTasks.length" class="empty">今天没有任务，新建一个吧</div>
       <div v-for="t in todayTasks" :key="t.id" class="task-row">
-        <button class="check" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
+        <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
         <div class="task-body" @click="openEdit(t)">
           <div class="task-title">{{ t.title }}</div>
           <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
@@ -212,8 +213,8 @@ async function remove(id) {
             </span>
           </div>
         </div>
-        <button class="edit" title="为此任务专注" @click="focusTask(t)"><Play :size="15" /></button>
-        <button class="edit" @click="openEdit(t)"><Pencil :size="15" /></button>
+        <button class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
+        <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)"><Pencil :size="15" /></button>
       </div>
     </div>
 
@@ -222,7 +223,7 @@ async function remove(id) {
       <div class="section-title">其他待办</div>
       <div class="card">
         <div v-for="t in future" :key="t.id" class="task-row">
-          <button class="check" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
+          <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
           <div class="task-body" @click="openEdit(t)">
             <div class="task-title">{{ t.title }}</div>
             <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
@@ -238,8 +239,8 @@ async function remove(id) {
               <span class="due">{{ dateLabel(t.dueDate) }}</span>
             </div>
           </div>
-          <button class="edit" title="为此任务专注" @click="focusTask(t)"><Play :size="15" /></button>
-          <button class="edit" @click="openEdit(t)"><Pencil :size="15" /></button>
+          <button class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
+          <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)"><Pencil :size="15" /></button>
         </div>
       </div>
     </template>
@@ -249,12 +250,12 @@ async function remove(id) {
       <div class="section-title">已完成</div>
       <div class="card">
         <div v-for="t in doneList" :key="t.id" class="task-row done">
-          <button class="check on" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
+          <button class="check on" :aria-label="`重开任务：${t.title}`" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
           <div class="task-body">
             <div class="task-title">{{ t.title }}</div>
             <div class="task-crit">累计投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟</div>
           </div>
-          <button class="del" @click="remove(t.id)"><Trash2 :size="15" /></button>
+          <button class="del" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)"><Trash2 :size="15" /></button>
         </div>
       </div>
     </template>
