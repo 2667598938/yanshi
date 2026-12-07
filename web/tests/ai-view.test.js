@@ -1054,6 +1054,7 @@ it('目录仍在读取时先展示已有服务的额度，等待授权目录期�
 it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
   isolatedCatalog()
   aiApi.enabled.mockResolvedValue({ enabled: false, personal_api_enabled: false, search: true, tools: true })
+  aiApi.usage.mockResolvedValue({ requests: 3, remaining: 2, daily_limit: 5 })
   aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
     onEvent({ type: 'delta', text: '隔离测试回答' })
     onEvent({ type: 'done', message_id: 41, run_id: 'wallet-run',
@@ -1061,7 +1062,8 @@ it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
       receipt: { state: 'succeeded', quote_units: 132, debited_units: 21, input_tokens: 500, output_tokens: 299 } })
   })
   await render({ consent: false })
-  expect(wrapper.text()).toContain('可用 1230')
+  expect(wrapper.text()).toContain('研时额度可用 1230 · 预占 0')
+  expect(wrapper.text()).not.toContain('今日已用 3 次')
   expect(wrapper.get('.search-btn').attributes('disabled')).toBeDefined()
   const consent = wrapper.get('.ai-options input[type=checkbox]')
   expect(consent.attributes('disabled')).toBeDefined()
@@ -1078,8 +1080,23 @@ it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
     modelId: isolatedModel.id, content: '检查隔离钱包', conversationId: 41,
   }))
   expect(aiApi.createConversation).toHaveBeenCalledWith({ scene: 'kaoyan', title: '检查隔离钱包' })
-  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"]').text()).toBe('研时 Token 消耗 21'))
+  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"]').text()).toBe('研时额度消耗 21'))
   expect(wrapper.text()).not.toContain('799 tokens')
+})
+
+it.each([
+  [0, '研时额度消耗 0'],
+  [null, '研时额度待结算'],
+])('隔离钱包收据区分零扣减和待结算', async (debitedUnits, label) => {
+  isolatedCatalog()
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'done', message_id: 41, run_id: 'wallet-run',
+      receipt: { quote_units: 132, debited_units: debitedUnits } })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('核对收据')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"]').text()).toBe(label))
 })
 
 it('断线后重试同一个隔离钱包请求复用请求键与会话，页面仅保留一次问答', async () => {
@@ -1133,7 +1150,7 @@ it('重新打开正在生成的历史消息可刷新到终态，草稿不变并�
   await wrapper.findAll('button').find(button => button.text() === '查看用量收据').trigger('click')
   await flushPromises()
   expect(aiPlatform.receipt).toHaveBeenCalledExactlyOnceWith('history-run')
-  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('研时 Token 消耗 12')
+  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('研时额度消耗 12')
 })
 
 it('刷新前未收到结果时保存原请求，重开历史后恢复同一请求与收据', async () => {
@@ -1173,13 +1190,13 @@ it('刷新前未收到结果时保存原请求，重开历史后恢复同一请�
   expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined()
   await wrapper.findAll('button').find(button => button.text() === '查看用量收据').trigger('click')
   await flushPromises()
-  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('研时 Token 消耗 15')
+  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('研时额度消耗 15')
 })
 
 it.each([
-  [402, 40220, '测试额度不足', '新草稿'],
-  [404, 40421, '测试额度报价不存在', ''],
-  [409, 40923, '测试额度报价已失效', ''],
+  [402, 40220, '研时额度不足', '新草稿'],
+  [404, 40421, '研时额度报价不存在', ''],
+  [409, 40923, '研时额度报价已失效', ''],
 ])('恢复隔离请求明确被拒绝（%i / %i）时释放会话并保留草稿', async (status, code, message, draftText) => {
   isolatedCatalog()
   const session = { id: 41, title: '待恢复的对话', scene: 'general', messages: [] }

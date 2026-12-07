@@ -32,11 +32,12 @@ const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
 const enabled = ref(true)
 const keyReady = ref(false)
 const access = ref(true)
-// P5：今日 AI 用量（今日已用/剩余额度），在 AI 页可见；读不到不阻塞对话。
+const personalApiRetired = ref(false)
+// Legacy per-request quotas apply only while the personal service is available.
 const usage = ref(null)
 const usageText = computed(() => {
   const u = usage.value
-  if (!u) return ''
+  if (!u || personalApiRetired.value) return ''
   if (u.vip_unlimited) return `VIP 不限量 · 今日已用 ${u.requests} 次`
   if (u.daily_limit == null) return `今日已用 ${u.requests} 次`
   return `今日已用 ${u.requests} 次 · 剩余 ${u.remaining} 次`
@@ -93,7 +94,6 @@ const catalog = ref(null)
 const catalogError = ref('')
 const catalogLoading = ref(true)
 let catalogRequest
-const personalApiRetired = ref(false)
 const modelChoices = ref({})
 const modelId = computed(() => modelChoices.value[conversationId.value ?? 'new'] || '')
 const catalogModels = computed(() => catalog.value?.models || [])
@@ -698,9 +698,9 @@ function reconcilePendingWallet() {
 }
 
 const walletRejection = {
-  40220: '测试额度不足，当前请求没有生成回答。',
-  40421: '测试额度报价不存在，请重新发送原问题。',
-  40923: '测试额度报价已失效，请重新发送原问题。',
+  40220: '研时额度不足，当前请求没有生成回答。',
+  40421: '研时额度报价不存在，请重新发送原问题。',
+  40923: '研时额度报价已失效，请重新发送原问题。',
 }
 
 async function recoverWalletRequest() {
@@ -755,7 +755,7 @@ async function send(attempt) {
   if (!content || sending.value || transcribing.value || loadingConversation.value || historyPending.value || blocked.value || !account.isCurrent()) return
   if (walletRecovering.value || (pendingWallet.value && !attempt?.walletRequest)) return toast('请先恢复当前会话的上一条请求')
   if (files.length && !canUseDocuments.value) return toast('当前文档问答不可用，请移除文档或稍后再试')
-  if (walletError.value) return toast('暂时无法确认测试额度，请刷新模型目录')
+  if (walletError.value) return toast('暂时无法确认研时额度，请刷新模型目录')
   if (privacyLocked.value) return toast(privacyMessage.value)
   if (catalogLoading.value || modelUnavailable.value || (modelId.value && !platform.value)) {
     return toast('所选模型暂不可用，请检查模型目录')
@@ -1471,7 +1471,7 @@ async function importTasks(){
           </div>
           <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.truncated && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
           <div v-if="m.receipt" class="msg-usage" aria-label="用量收据">
-            {{ m.receipt.debited_units == null ? '研时 Token 消耗待结算' : '研时 Token 消耗 ' + m.receipt.debited_units }}
+            {{ m.receipt.debited_units == null ? '研时额度待结算' : '研时额度消耗 ' + m.receipt.debited_units }}
           </div>
           <button v-else-if="isolatedText && m.runId && !m.historyActive && !m.streaming" type="button"
             class="act-btn" :disabled="m.receiptLoading" @click="loadReceipt(m)">查看用量收据</button>
@@ -1499,8 +1499,8 @@ async function importTasks(){
         <button type="button" class="act-btn" :disabled="walletRecovering || historyPending || walletError" @click="recoverWalletRequest">恢复请求</button>
       </div>
       <div v-if="wallet?.policy_version === 'isolated-text-v1' || walletError" class="composer-status" role="status">
-        <span v-if="walletError">测试额度暂不可读</span>
-        <span v-else>隔离文本验收 · 可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span>
+        <span v-if="walletError">研时额度暂不可读</span>
+        <span v-else>隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span>
         <button v-if="walletError" class="act-btn" type="button" @click="refreshWallet">刷新额度</button>
       </div>
       <div v-if="blocked && messages.length && blocked !== 'loading'" class="composer-status">

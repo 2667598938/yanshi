@@ -30,7 +30,7 @@ export const aiPlatform = {
       if (error.status === 404 && (error.code == null || (error.code === 40401 && error.message === '资源不存在'))) return null
       throw error
     }
-    if (!quote?.quote_id || quote.model_id !== modelId) throw new Error('测试额度报价无效，请重试')
+    if (!quote?.quote_id || quote.model_id !== modelId) throw new Error('研时额度报价无效，请重试')
     return quote
   },
   receipt: (runId) => http.get(`/ai/runs/${runId}/receipt`),
