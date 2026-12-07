@@ -105,7 +105,7 @@ const walletRecovering = ref(false)
 const walletRecoveryError = ref('')
 let walletRecoveryController
 let walletGeneration = 0
-const isolatedText = computed(() => wallet.value?.policy_version === 'isolated-text-v1' || walletError.value)
+const isolatedText = computed(() => platform.value && (wallet.value?.policy_version === 'isolated-text-v1' || walletError.value))
 const supportsLearningOptOut = computed(() => catalog.value?.learning_records_opt_out === true)
 const automaticModel = computed(() => {
   const ids = [catalog.value?.default_model_id, catalog.value?.fallback_model_id]
@@ -144,8 +144,12 @@ const privacyMessage = computed(() => platform.value
   : '当前可用的个人服务需要学习记录授权。开启后可发送。')
 
 async function refreshWallet() {
-  if (!platform.value) return
   const generation = ++walletGeneration
+  if (!platform.value) {
+    wallet.value = null
+    walletError.value = false
+    return
+  }
   try {
     const summary = await aiPlatform.wallet()
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
@@ -153,7 +157,9 @@ async function refreshWallet() {
     walletError.value = false
   } catch (error) {
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
-    walletError.value = error.status !== 404
+    // An open model catalog can coexist with a disabled wallet during the free rollout.
+    const walletDisabled = !wallet.value && error.status === 409 && error.code === 40920
+    walletError.value = error.status !== 404 && !walletDisabled
     if (!walletError.value) wallet.value = null
   }
 }
@@ -1498,7 +1504,7 @@ async function importTasks(){
         <span>{{ walletRecovering ? '正在恢复上一条请求…' : walletRecoveryError || '上一条请求的结果还未确认' }}</span>
         <button type="button" class="act-btn" :disabled="walletRecovering || historyPending || walletError" @click="recoverWalletRequest">恢复请求</button>
       </div>
-      <div v-if="wallet?.policy_version === 'isolated-text-v1' || walletError" class="composer-status" role="status">
+      <div v-if="isolatedText" class="composer-status" role="status">
         <span v-if="walletError">研时额度暂不可读</span>
         <span v-else>隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span>
         <button v-if="walletError" class="act-btn" type="button" @click="refreshWallet">刷新额度</button>

@@ -785,6 +785,43 @@ function platformFileCatalog(capabilities = ['text']) {
   })
 }
 
+it('目录已开放且钱包明确关闭时，可直接使用授权模型发送', async () => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValueOnce(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'delta', text: '平台模型的回答' })
+    onEvent({ type: 'done', message_id: 73 })
+  })
+
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('免费阶段的普通问答')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeUndefined()
+  expect(wrapper.text()).not.toContain('研时额度暂不可读')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.answer').text()).toBe('平台模型的回答'))
+
+  const [payload] = aiPlatform.chatStream.mock.calls[0]
+  expect(payload).toMatchObject({ modelId: 'platform-model', learningRecords: false })
+  expect(payload).not.toHaveProperty('quoteId')
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  expect(aiApi.key).not.toHaveBeenCalled()
+})
+
+it('钱包查询发生其他冲突时保留草稿并禁用发送', async () => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValueOnce(Object.assign(new Error('钱包状态冲突'), { status: 409, code: 40922 }))
+
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('这条问题应保留')
+  expect(wrapper.text()).toContain('研时额度暂不可读')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  await draft.trigger('keydown', { key: 'Enter' })
+
+  expect(draft.element.value).toBe('这条问题应保留')
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
+
 async function selectFiles(selector, files) {
   const picker = wrapper.get(selector)
   Object.defineProperty(picker.element, 'files', { configurable: true, value: files })
@@ -1037,6 +1074,24 @@ function isolatedCatalog() {
   aiPlatform.wallet.mockResolvedValue({ policy_version: 'isolated-text-v1', available: 1230, reserved: 0 })
   aiPlatform.quote.mockResolvedValue({ quote_id: 'wallet-quote', model_id: isolatedModel.id })
 }
+
+it('已确认开启的钱包失去访问时，保留隔离状态并阻止下一次发送', async () => {
+  isolatedCatalog()
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'done', message_id: 41, run_id: 'wallet-run' })
+  })
+  await render({ consent: false })
+  aiPlatform.wallet.mockRejectedValue(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('已启动的隔离问答')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('研时额度暂不可读'))
+  await draft.setValue('下一条草稿')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  await draft.trigger('keydown', { key: 'Enter' })
+  expect(aiPlatform.chatStream).toHaveBeenCalledOnce()
+  expect(draft.element.value).toBe('下一条草稿')
+})
 
 it('目录仍在读取时先展示已有服务的额度，等待授权目录期间禁止提交', async () => {
   let resolveCatalog
