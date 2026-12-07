@@ -74,6 +74,14 @@ const scrollEl = ref(null)
 const fileInput = ref(null)
 const cameraInput = ref(null)
 const documentInput = ref(null)
+const officeInput = ref(null)
+const audioInput = ref(null)
+const documents = ref([])
+const transcribing = ref(false)
+const documentPending = ref(false)
+const MAX_MEDIA_BYTES = 8 * 1024 * 1024
+const OFFICE_TYPES = /\.(pdf|docx|pptx|xlsx)$/i
+const AUDIO_TYPES = /\.(wav|mp3|webm|m4a|mp4)$/i
 const menu = ref(null)
 const modelButton = ref(null)
 const attachmentButton = ref(null)
@@ -100,7 +108,13 @@ const canUseVision = computed(() => !!features.value.vision &&
   (platform.value ? currentModel.value?.capabilities?.includes('vision') && !modelUnavailable.value : features.value.model_vision))
 const canUseTools = computed(() => !!features.value.tools &&
   (platform.value ? currentModel.value?.capabilities?.includes('tools') && !modelUnavailable.value : features.value.model_tools))
-const canUseSearch = computed(() => canUseTools.value && features.value.search)
+// The integrated backend advertises the privacy behavior for its independent public search.
+const publicSearch = computed(() => platform.value && supportsLearningOptOut.value && features.value.personal_api_enabled === false)
+const canUseSearch = computed(() => features.value.search &&
+  (publicSearch.value ? !modelUnavailable.value : canUseTools.value && useLearningRecords.value))
+const canUseDocuments = computed(() => platform.value && supportsLearningOptOut.value && !modelUnavailable.value)
+const canTranscribe = computed(() => platform.value && !modelUnavailable.value &&
+  currentModel.value?.capabilities?.includes('audio_transcription'))
 const useLearningRecords = ref(false)
 const privacyLocked = computed(() => !useLearningRecords.value && (!platform.value || !supportsLearningOptOut.value))
 const privacyMessage = computed(() => platform.value
@@ -338,12 +352,53 @@ async function readDocument(event) {
     const text = (await file.text()).trim()
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
     if (!text || text.includes('\0') || text.includes('\uFFFD')) return toast('请选择含有效 UTF-8 文本的文件')
-    const draft = [input.value.trim(), `文件：${file.name}\n${text}`].filter(Boolean).join('\n\n')
-    if (draft.length > 4000) return toast('文件和草稿合计超过 4,000 字符，请缩短后再添加')
-    input.value = draft
+    if (!appendDraft(`文件：${file.name}\n${text}`)) return
     nextTick(() => composerEl.value?.focus())
   } catch { toast('文件读取失败，请重试') }
   finally { readingFile.value = false }
+}
+
+function appendDraft(text) {
+  const draft = [input.value.trimEnd(), text].filter(Boolean).join('\n\n')
+  if (draft.length > 4000) {
+    toast('附件转入文字后超过 4,000 字符，请先缩短草稿')
+    return false
+  }
+  input.value = draft
+  return true
+}
+
+function pickDocuments(event) {
+  const files = Array.from(event.target.files || [])
+  event.target.value = ''
+  if (!files.length || !canUseDocuments.value || sending.value || !account.isCurrent()) return
+  if (files.some(file => !file.size || !OFFICE_TYPES.test(file.name))) {
+    return toast('请选择有效的 PDF、Word、PowerPoint 或 Excel 文件')
+  }
+  const next = [...documents.value, ...files.map(file => ({ id: uid(), name: file.name, blob: file }))]
+  if (next.length > 2 || next.reduce((size, document) => size + document.blob.size, 0) > MAX_MEDIA_BYTES) {
+    return toast('每次最多添加 2 个文档，合计不超过 8 MB')
+  }
+  documents.value = next
+}
+
+async function transcribeAudio(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || !canTranscribe.value || transcribing.value || dictating.value || sending.value || !account.isCurrent()) return
+  if (!file.size || file.size > MAX_MEDIA_BYTES || !AUDIO_TYPES.test(file.name)) {
+    return toast('请选择 8 MB 以内的 WAV、MP3、WebM、M4A 或 MP4 音频')
+  }
+  const generation = conversationGeneration
+  transcribing.value = true
+  try {
+    const result = await aiPlatform.transcribe(file, currentModel.value.id)
+    if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+    if (typeof result?.text !== 'string' || !result.text.trim()) return toast('没有识别到可用的音频文字')
+    if (appendDraft(result.text.trim())) nextTick(() => composerEl.value?.focus())
+  } catch (error) {
+    if (alive && account.isCurrent() && generation === conversationGeneration) toast(error.message || '音频转写失败，请重新选择音频')
+  } finally { transcribing.value = false }
 }
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
@@ -353,7 +408,7 @@ let recognition
 async function dictate() {
   closeMenu(true)
   if (dictating.value) return recognition?.stop()
-  if (!canDictate || sending.value) return
+  if (!canDictate || transcribing.value || sending.value) return
   const generation = conversationGeneration
   dictating.value = true
   try {
@@ -458,7 +513,7 @@ async function retry(m) {
   const index = messages.value.indexOf(m)
   const prev = messages.value[index - 1]
   if (index < 0 || !prev || prev.role !== 'user') return toast('未找到对应的问题')
-  await send({ content: prev.content, rows: (prev.image_keys || []).map(key => ({ key })) })
+  await send({ content: prev.content, rows: (prev.image_keys || []).map(key => ({ key })), documents: prev.documents || [] })
 }
 function continueAnswer(reply) {
   if (messages.value.at(-1) !== reply) return
@@ -522,8 +577,11 @@ async function loadConfig() {
 async function send(attempt) {
   const draftSend = !attempt
   const selected = attempt?.rows || [...attachments.value]
-  const content = attempt?.content || input.value.trim() || (selected.length ? '请分析这些题目图片，并讲解思路与易错点。' : '')
-  if (!content || sending.value || loadingConversation.value || blocked.value || !account.isCurrent()) return
+  const files = attempt?.documents || (draftSend ? [...documents.value] : [])
+  const content = attempt?.content || input.value.trim() ||
+    (files.length ? '请概括这些文档的要点。' : selected.length ? '请分析这些题目图片，并讲解思路与易错点。' : '')
+  if (!content || sending.value || transcribing.value || loadingConversation.value || blocked.value || !account.isCurrent()) return
+  if (files.length && !canUseDocuments.value) return toast('当前文档问答不可用，请移除文档或稍后再试')
   if (privacyLocked.value) return toast(privacyMessage.value)
   if (catalogLoading.value || modelUnavailable.value || (modelId.value && !platform.value)) {
     return toast('所选模型暂不可用，请检查模型目录')
@@ -533,24 +591,27 @@ async function send(attempt) {
   if (selected.some(row => !row.key)) return toast('有图片尚未上传成功，请重试或移除该图片')
   const imageKeys = selected.map(row => row.key)
   const usingPlatform = platform.value
-  const learningRecords = useLearningRecords.value
+  const learningRecords = !files.length && useLearningRecords.value
   const useLearningOptOut = supportsLearningOptOut.value
   const selectedModelId = currentModel.value?.id
   const manualModelId = modelId.value
   const sendTools = learningRecords && canUseTools.value && useTools.value
-  // The current search agent can also access account tools.
-  const sendSearch = learningRecords && canUseSearch.value && useSearch.value
+  const independentSearch = publicSearch.value
+  const sendSearch = (independentSearch || learningRecords) && canUseSearch.value && useSearch.value
   const selectedScene = attempt?.scene || scene.value
   scene.value = selectedScene
   closeMenu()
   if (draftSend) {
     input.value = ''
     attachments.value = []
+    documents.value = []
     persistDraft()
   }
   visualState.value = 'thinking'
-  messages.value.push({ role: 'user', content, image_keys: imageKeys })
+  const question = reactive({ role: 'user', content, image_keys: imageKeys, documents: files })
+  messages.value.push(question)
   sending.value = true
+  documentPending.value = !!files.length
   const reply = reactive({ role: 'assistant', content: '', streaming: true, tools: [], sources: [], failed: false, aborted: false })
   messages.value.push(reply)
   controller = new AbortController()
@@ -603,9 +664,19 @@ async function send(attempt) {
       }
     }
     if (usingPlatform) {
-      await aiPlatform.chatStream({ modelId: selectedModelId, learningRecords, supportsLearningOptOut: useLearningOptOut,
-        scene: selectedScene, content, conversationId: conversationId.value, imageKeys, useTools: sendTools, useSearch: sendSearch },
-      onEvent, { signal })
+      const payload = { modelId: selectedModelId, learningRecords, supportsLearningOptOut: useLearningOptOut,
+        scene: selectedScene, content, conversationId: conversationId.value, imageKeys,
+        useTools: sendTools, useSearch: sendSearch, publicSearch: independentSearch }
+      if (files.length) {
+        const result = await aiPlatform.documentChat(payload, files)
+        if (!alive || !account.isCurrent()) return
+        if (typeof result?.reply !== 'string') throw new Error('文档问答未返回有效回答')
+        reply.content = result.reply
+        onEvent({ ...result, type: 'done' })
+        question.documents = files.map(({ id, name }) => ({ id, name }))
+      } else {
+        await aiPlatform.chatStream(payload, onEvent, { signal })
+      }
     } else {
       await aiApi.chatStream({ scene: selectedScene, content, image_keys: imageKeys,
         conversation_id: conversationId.value, use_tools: sendTools, use_search: sendSearch }, onEvent, { signal })
@@ -625,6 +696,7 @@ async function send(attempt) {
     controller = null
     activeRun = null
     stopping.value = false
+    documentPending.value = false
     sending.value = false
     visualState.value = 'idle'
     if (alive && account.isCurrent()) {
@@ -636,9 +708,10 @@ async function send(attempt) {
           await db.kv.put({ key, value: [...new Set([...saved, reply.id])] })
         }).catch(() => {})
       }
-      if (draftSend && reply.failed && !input.value && !attachments.value.length) {
+      if (draftSend && reply.failed && !input.value && !attachments.value.length && !documents.value.length) {
         input.value = content
         attachments.value = selected
+        documents.value = files
       }
       if (conversationId.value) {
         historyFetched.value = false
@@ -816,6 +889,7 @@ onMounted(async () => {
       attachments.value = (draft?.value?.images || []).slice(0, 4).map((image) => ({ id: uid(),
         key: typeof image === 'string' ? image : '', blob: typeof image === 'string' ? null : image,
         uploading: false, error: '' }))
+      documents.value = (draft?.value?.documents || []).slice(0, 2)
     }
   } catch { /* 本地数据读取失败不影响正常对话 */ }
 })
@@ -826,13 +900,14 @@ function persistDraft() {
   if (!draftChanged || !account.isCurrent()) return
   const images = attachments.value.map(row => row.key || row.blob)
   const content = input.value
-  if (content.trim() || images.length) {
-    db.kv.put({ key: 'ai:draft', value: { content, images } }).catch(() => {})
+  const files = documents.value.map(({ id, name, blob }) => ({ id, name, blob }))
+  if (content.trim() || images.length || files.length) {
+    db.kv.put({ key: 'ai:draft', value: { content, images, documents: files } }).catch(() => {})
   } else {
     db.kv.delete('ai:draft').catch(() => {})
   }
 }
-watch([input, () => attachments.value.map(row => row.key || row.blob)], () => {
+watch([input, documents, () => attachments.value.map(row => row.key || row.blob)], () => {
   draftChanged = true
   clearTimeout(draftTimer)
   draftTimer = setTimeout(persistDraft, 400)
@@ -849,7 +924,7 @@ watch(input, (value) => {
 watch(useLearningRecords, (allowed) => {
   if (!allowed) {
     useTools.value = false
-    useSearch.value = false
+    if (!publicSearch.value) useSearch.value = false
     contextWarning.value = ''
   } else if (scene.value === 'review' && canUseTools.value) useTools.value = true
 })
@@ -1015,6 +1090,9 @@ async function importTasks(){
       <div v-for="(m, i) in messages" :key="i" class="chat-msg" :class="m.role">
         <div v-if="m.role === 'assistant'" class="msg-ava" aria-hidden="true"><Sparkles :size="17" /></div>
         <div class="msg-main">
+          <ul v-if="m.documents?.length" class="ai-document-list" aria-label="本次发送的文档">
+            <li v-for="document in m.documents" :key="document.id"><FileText :size="15" />{{ document.name }}</li>
+          </ul>
           <div v-if="m.image_keys?.length" class="ai-images"><BlobImage v-for="key in m.image_keys" :key="key" :src="key" alt="题目图片" /></div>
           <div
             v-if="m.content"
@@ -1079,18 +1157,21 @@ async function importTasks(){
       <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="pickImages" />
       <input ref="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden @change="pickImages" />
       <input ref="documentInput" type="file" accept=".txt,.md,.csv" hidden @change="readDocument" />
+      <input ref="officeInput" type="file" accept=".pdf,.docx,.pptx,.xlsx" multiple hidden @change="pickDocuments" />
+      <input ref="audioInput" type="file" accept=".wav,.mp3,.webm,.m4a,.mp4" hidden @change="transcribeAudio" />
       <div class="ai-options">
-        <label><input v-model="useLearningRecords" type="checkbox" :disabled="sending || !!blocked" />使用我的学习记录</label>
-        <label v-if="features.tools"><input v-model="useTools" type="checkbox" :disabled="sending || !!blocked || !useLearningRecords || !canUseTools" />学习工具</label>
+        <label><input v-model="useLearningRecords" type="checkbox" :disabled="sending || !!blocked || !!documents.length" />使用我的学习记录</label>
+        <label v-if="features.tools"><input v-model="useTools" type="checkbox" :disabled="sending || !!blocked || !!documents.length || !useLearningRecords || !canUseTools" />学习工具</label>
         <button type="button" class="act-btn search-btn" :aria-pressed="useSearch && canUseSearch"
-          :disabled="sending || !!blocked || !useLearningRecords || !canUseSearch"
-          :title="!canUseSearch ? '联网搜索暂不可用' : !useLearningRecords ? '当前搜索工具需要学习记录授权' : '搜索关键词将发送给搜索服务'"
+          :disabled="sending || !!blocked || !canUseSearch"
+          :title="canUseSearch ? '本次问题的搜索关键词会发送给搜索服务' : '联网搜索暂不可用'"
           @click="useSearch = !useSearch"><Globe :size="15" />联网搜索</button>
       </div>
       <p v-if="!blocked && privacyLocked" id="ai-privacy-status" class="composer-status">{{ privacyMessage }}</p>
+      <p v-else-if="!blocked && documents.length" id="ai-privacy-status" class="composer-status">文档仅用于本次问答。再次引用原文时，请重新添加。</p>
       <p v-else-if="!blocked && useLearningRecords" id="ai-privacy-status" class="composer-status">学习摘要或工具结果将发送给当前 AI 服务。</p>
-      <div v-if="!blocked && (dictating || readingFile)" class="composer-status" role="status">
-        {{ dictating ? '正在离线识别语音…' : '正在读取文件…' }}
+      <div v-if="!blocked && (dictating || readingFile || transcribing)" class="composer-status" role="status">
+        {{ transcribing ? '正在转写音频…' : dictating ? '正在离线识别语音…' : '正在读取文件…' }}
         <button v-if="dictating" type="button" class="act-btn" @click="recognition?.stop()">停止录音</button>
       </div>
       <div v-if="attachments.length" class="ai-images pending-images">
@@ -1101,9 +1182,16 @@ async function importTasks(){
           <small v-if="row.error" role="status">{{ row.error }}</small>
         </div>
       </div>
+      <ul v-if="documents.length" class="ai-document-list" aria-label="待发送文档">
+        <li v-for="document in documents" :key="document.id">
+          <FileText :size="15" /><span>{{ document.name }}</span>
+          <button class="act-btn" type="button" :aria-label="'移除文档：' + document.name"
+            :disabled="sending" @click="documents = documents.filter(item => item.id !== document.id)">移除</button>
+        </li>
+      </ul>
       <div class="composer">
         <textarea ref="composerEl" v-model="input" aria-label="向 AI 助教提问"
-          :aria-describedby="!blocked && (privacyLocked || useLearningRecords) ? 'ai-privacy-status' : undefined" placeholder="输入你的问题…" maxlength="4000" rows="1"
+          :aria-describedby="!blocked && (privacyLocked || useLearningRecords || documents.length) ? 'ai-privacy-status' : undefined" placeholder="输入你的问题…" maxlength="4000" rows="1"
           @focus="!sending && (visualState = 'listening')"
           @blur="!sending && (visualState = input.trim() ? 'listening' : 'idle')"
           @keydown="onComposerKeydown" />
@@ -1116,7 +1204,9 @@ async function importTasks(){
             <button type="button" class="popover-option" :disabled="!canUseVision || !!blocked" @click="pickFrom(fileInput)"><Image :size="17" />相册</button>
             <p v-if="!canUseVision" class="msg-usage">当前模型不可使用图片</p>
             <button type="button" class="popover-option" :disabled="readingFile" @click="pickFrom(documentInput)"><FileText :size="17" />文件 <small>TXT、Markdown、CSV</small></button>
-            <button type="button" class="popover-option" :disabled="!canDictate" @click="dictate"><Mic :size="17" />{{ dictating ? '停止录音' : '语音输入' }}<small v-if="!canDictate">当前浏览器不支持离线识别</small></button>
+            <button v-if="canUseDocuments" type="button" class="popover-option" @click="pickFrom(officeInput)"><FileText :size="17" />文档 <small>PDF、Word、PowerPoint、Excel</small></button>
+            <button v-if="canTranscribe" type="button" class="popover-option" :disabled="transcribing || dictating" @click="pickFrom(audioInput)"><Mic :size="17" />上传音频转文字</button>
+            <button type="button" class="popover-option" :disabled="!canDictate || transcribing" @click="dictate"><Mic :size="17" />{{ dictating ? '停止录音' : '语音输入' }}<small v-if="!canDictate">当前浏览器不支持离线识别</small></button>
           </div>
           <button ref="modelButton" type="button" class="composer-control model-trigger" :aria-expanded="menu === 'model'"
             aria-controls="ai-model-menu" :aria-label="'当前模型：' + modelLabel" :disabled="sending || loadingConversation" @click="toggleMenu('model')">
@@ -1136,12 +1226,13 @@ async function importTasks(){
               <small>{{ (model.capabilities || []).map(capability => capabilityLabels[capability]).filter(Boolean).join(' · ') }}{{ !platform || model.available === false ? ' · 暂不可用' : '' }}</small>
             </button>
           </div>
-          <button v-if="sending" type="button" class="send-btn stop" :title="stopping ? '正在停止生成' : '停止生成'"
+          <span v-if="documentPending" class="composer-control" role="status">文档处理中</span>
+          <button v-else-if="sending" type="button" class="send-btn stop" :title="stopping ? '正在停止生成' : '停止生成'"
             :aria-label="stopping ? '正在停止生成' : '停止生成'" :disabled="stopping" @click="stopGeneration">
             <Square :size="15" fill="currentColor" />
           </button>
           <button v-else type="button" class="send-btn" aria-label="发送问题" :aria-busy="loadingConversation"
-            :disabled="!!blocked || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || (!input.trim() && !attachments.length)"
+            :disabled="!!blocked || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || transcribing || (!!documents.length && !canUseDocuments) || (!input.trim() && !attachments.length && !documents.length)"
             @click="send()"><Send :size="18" /></button>
         </div>
       </div>

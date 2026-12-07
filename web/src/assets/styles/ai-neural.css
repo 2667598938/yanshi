@@ -616,3 +616,7 @@ html.ai-neural-dark .desktop-link.active { background:#ffffff0d; color:#c0d3f4; 
   .ai-assistant.keyboard-open .scene-chip { min-height: 25px; }
   .ai-assistant.keyboard-open .composer textarea { max-height: 64px; }
 }
+
+.ai-assistant .ai-document-list { list-style: none; display: flex; flex-wrap: wrap; padding: 0; margin: 4px 0; gap: 6px; }
+.ai-assistant .ai-document-list li { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ai-raised); color: var(--sub); overflow-wrap: anywhere; }
+.ai-assistant .ai-document-list li > svg, .ai-assistant .ai-document-list li > button { flex: none; }

@@ -78,7 +78,7 @@ vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.
 vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
 vi.mock('../src/api', () => ({ aiApi: { enabled: vi.fn(), key: vi.fn(), scenes: vi.fn(), createConversation: vi.fn(), chatStream: vi.fn(), importTasks: vi.fn(), undoTasks: vi.fn(), conversations: vi.fn(), conversation: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() } }))
-vi.mock('../src/api/aiPlatform', () => ({ aiPlatform: { catalog: vi.fn(), chatStream: vi.fn(), cancel: vi.fn() } }))
+vi.mock('../src/api/aiPlatform', () => ({ aiPlatform: { catalog: vi.fn(), chatStream: vi.fn(), cancel: vi.fn(), documentChat: vi.fn(), transcribe: vi.fn() } }))
 let wrapper
 beforeEach(async () => {
   await db.open()
@@ -776,4 +776,110 @@ it('服务端报告结构化截断状态时提供续答，任务转换保留已�
   expect(aiApi.chatStream.mock.calls[1][0]).toMatchObject({ scene: 'plan', content: expect.stringContaining('完整建议') })
   expect(draft.element.value).toBe('我还要写下一条问题')
   expect(wrapper.get('.retry-row button').text()).toBe('继续回答')
+})
+
+function platformFileCatalog(capabilities = ['text']) {
+  aiPlatform.catalog.mockResolvedValue({
+    chat_available: true, personal_api_enabled: false, learning_records_opt_out: true,
+    default_model_id: 'platform-model', models: [{ id: 'platform-model', name: '平台模型', capabilities }],
+  })
+}
+
+async function selectFiles(selector, files) {
+  const picker = wrapper.get(selector)
+  Object.defineProperty(picker.element, 'files', { configurable: true, value: files })
+  await picker.trigger('change')
+  await flushPromises()
+}
+
+it('文档只在发送时使用请求级 multipart 问答，跳过学习摘要并保留真实回复', async () => {
+  platformFileCatalog()
+  vi.spyOn(syncEngine, 'syncNow')
+  aiPlatform.documentChat.mockResolvedValue({
+    reply: '这是文档要点。', message_id: 73, conversation_id: 41, title: '文档问答',
+  })
+  await render()
+  const pdf = new File(['%PDF-1.6'], 'matrix.pdf', { type: 'application/pdf' })
+  await selectFiles('input[accept=".pdf,.docx,.pptx,.xlsx"]', [pdf])
+  expect(wrapper.get('.ai-document-list').text()).toContain('matrix.pdf')
+  expect(aiPlatform.documentChat).not.toHaveBeenCalled()
+  expect(wrapper.get('.ai-options input[type=checkbox]').attributes('disabled')).toBeDefined()
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(aiPlatform.documentChat).toHaveBeenCalledOnce()
+  expect(aiPlatform.documentChat.mock.calls[0][0]).toMatchObject({
+    content: '请概括这些文档的要点。', conversationId: 41, learningRecords: false, useTools: false,
+  })
+  expect(aiPlatform.documentChat.mock.calls[0][1]).toEqual([expect.objectContaining({ name: pdf.name, blob: pdf })])
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(syncEngine.syncNow).not.toHaveBeenCalled()
+  expect(wrapper.get('.answer').text()).toBe('这是文档要点。')
+})
+
+it('平台计量门关闭时选择文档和音频都不会发出请求', async () => {
+  aiPlatform.catalog.mockResolvedValue({
+    chat_available: false, blocked_code: 40920, personal_api_enabled: false, learning_records_opt_out: true,
+    default_model_id: 'platform-model',
+    models: [{ id: 'platform-model', name: '平台模型', capabilities: ['text', 'audio_transcription'] }],
+  })
+  await render({ consent: false })
+  await selectFiles('input[accept=".pdf,.docx,.pptx,.xlsx"]', [new File(['x'], 'sample.pdf')])
+  await selectFiles('input[accept=".wav,.mp3,.webm,.m4a,.mp4"]', [new File(['x'], 'sample.wav')])
+  expect(wrapper.find('.ai-document-list').exists()).toBe(false)
+  expect(aiPlatform.documentChat).not.toHaveBeenCalled()
+  expect(aiPlatform.transcribe).not.toHaveBeenCalled()
+})
+
+it('授权音频模型将服务端转写放入草稿，不自动发送问题', async () => {
+  platformFileCatalog(['text', 'audio_transcription'])
+  aiPlatform.transcribe.mockResolvedValue({ text: '转写文字', run_id: 'audio-run' })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('已有草稿')
+  const recording = new File(['audio'], 'sample.wav', { type: 'audio/wav' })
+  await selectFiles('input[accept=".wav,.mp3,.webm,.m4a,.mp4"]', [recording])
+  expect(aiPlatform.transcribe).toHaveBeenCalledExactlyOnceWith(recording, 'platform-model')
+  expect(wrapper.get('.composer textarea').element.value).toBe('已有草稿\n\n转写文字')
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
+
+it('支持独立公开搜索的平台模型可在学习记录关闭时联网', async () => {
+  platformFileCatalog()
+  aiApi.enabled.mockResolvedValue({ enabled: false, personal_api_enabled: false, search: true, tools: false })
+  aiPlatform.chatStream.mockImplementation(async (_request, onEvent) => onEvent({ type: 'done', message_id: 74 }))
+  await render({ consent: false })
+  const search = wrapper.get('.search-btn')
+  expect(search.attributes('disabled')).toBeUndefined()
+  await search.trigger('click')
+  await wrapper.get('.composer textarea').setValue('查一下官方考试公告')
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(aiPlatform.chatStream.mock.calls[0][0]).toMatchObject({
+    useSearch: true, publicSearch: true, learningRecords: false, useTools: false,
+  })
+  expect(syncEngine.syncNow).not.toHaveBeenCalled()
+})
+
+it('文档和音频适配器生成后端契约要求的 multipart 字段', async () => {
+  const { aiPlatform: client } = await vi.importActual('../src/api/aiPlatform')
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, data: { reply: '摘要' } })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, data: { text: '转写' } })))
+  vi.stubGlobal('fetch', fetch)
+  const doc = new File(['document'], 'notes.docx')
+  await client.documentChat({
+    modelId: 'local-test-id', content: '概括文档', learningRecords: true,
+    supportsLearningOptOut: true, useTools: true, useSearch: true, publicSearch: true,
+  }, [{ name: doc.name, blob: doc }])
+  const [path, options] = fetch.mock.calls[0]
+  expect(path).toBe('/api/v1/ai/chat/documents')
+  expect(options.headers['Content-Type']).toBeUndefined()
+  expect(JSON.parse(options.body.get('chat'))).toMatchObject({
+    model_id: 'local-test-id', use_learning_records: false, use_tools: false, use_search: true,
+  })
+  expect(options.body.getAll('file').map(file => file.name)).toEqual(['notes.docx'])
+  await client.transcribe(new File(['recording'], 'notes.wav'), 'audio-model')
+  const [audioPath, audioOptions] = fetch.mock.calls[1]
+  expect(audioPath).toBe('/api/v1/ai/audio/transcriptions')
+  expect(JSON.parse(audioOptions.body.get('selection'))).toEqual({ model_id: 'audio-model' })
+  expect(audioOptions.body.get('file').name).toBe('notes.wav')
 })
