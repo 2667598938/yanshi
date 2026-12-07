@@ -3499,7 +3499,7 @@
         "验证公网 DNS 与出站套接字绑定，生产独立密钥，40920 发前阻断，迁移保留现有数据。"
       ],
       "candidate_sha": "e3c44870260fbae36085663b79fc280dfb5d0f6a",
-      "next_action": "两家真实供应商目录已验，生成待授权预算。按当前 PR 头复核 CI 与全量回归，保留普通用户 40920。"
+      "next_action": "两家真实供应商目录与管理员合成生成均已通过。核对实际供应商账单，按当前 PR 头复核 CI 与全量回归，保留普通用户 40920。"
     },
     {
       "id": "4C-AI-ADMIN-002",
@@ -3525,7 +3525,7 @@
         "web/src/views/admin-ai/",
         "web/tests/ai-admin-workflow.test.js"
       ],
-      "candidate_sha": "ef7255a675ae13887b484a7b2b61c34a18fbb27b",
+      "candidate_sha": "1e0c720e0bdd13511bb4bccedc1f1d00bde40e15",
       "source_evidence": [
         "https://github.com/2667598938/yanshi/pull/132"
       ],
@@ -3568,7 +3568,7 @@
         "web/tests/ai-responsive.test.js",
         "web/tests/p4-study-together.test.js"
       ],
-      "candidate_sha": "e301914c96a035c5fc2af1d521b435e15481a4e1",
+      "candidate_sha": "3397767287a7d17746bcef566404ff7737340771",
       "source_evidence": [
         "https://github.com/2667598938/yanshi/pull/133"
       ],
