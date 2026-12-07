@@ -132,14 +132,23 @@ async function submitGrant() {
 <template>
   <div>
     <h3>隔离测试钱包</h3>
-    <p class="ai-note">仅适用于已启用隔离钱包的测试环境。额度使用合成单位，正式计费和供应商实付另行核对。</p>
-    <form class="ai-filters" @submit.prevent="searchUser">
-      <label>用户 ID<input v-model.trim="user" inputmode="numeric" pattern="[1-9][0-9]*" required /></label>
-      <button type="submit" class="btn btn-outline btn-sm" :disabled="busy || Boolean(lockedGrant)">查询额度桶</button>
-      <button v-if="selectedUser" type="button" class="btn btn-primary btn-sm" :disabled="busy || (!bucketPage && !lockedGrant)" @click="openGrant">
-        {{ lockedGrant ? '继续发放确认' : '发放测试额度' }}
-      </button>
-    </form>
+    <div class="ai-wallet-lookups">
+      <div class="ai-wallet-card">
+        <form class="ai-filters" @submit.prevent="searchUser">
+          <label>用户 ID<input v-model.trim="user" inputmode="numeric" pattern="[1-9][0-9]*" required placeholder="输入数字 ID" /></label>
+          <button type="submit" class="btn btn-outline btn-sm" :disabled="busy || Boolean(lockedGrant)">查询额度桶</button>
+          <button v-if="selectedUser" type="button" class="btn btn-primary btn-sm" :disabled="busy || (!bucketPage && !lockedGrant)" @click="openGrant">
+            {{ lockedGrant ? '继续发放确认' : '发放测试额度' }}
+          </button>
+        </form>
+      </div>
+      <div class="ai-wallet-card">
+        <form class="ai-filters" @submit.prevent="searchRun">
+          <label>生成记录 ID<input v-model.trim="runId" required placeholder="输入 UUID 对账单次请求" /></label>
+          <button type="submit" class="btn btn-outline btn-sm" :disabled="busy">查询请求账本</button>
+        </form>
+      </div>
+    </div>
     <AiFeedback :busy="busy" :error="grantOpen ? '' : error || refreshError" :success="success" />
     <template v-if="bucketPage">
       <p class="ai-note">当前用户 ID {{ selectedUser }}</p>
@@ -160,11 +169,6 @@ async function submitGrant() {
       <AiPager v-if="page > 1 || bucketPage.next_after_id != null" :page="page" :previous="page > 1" :next="bucketPage.next_after_id != null" :busy="busy" @move="move" />
     </template>
 
-    <div class="ai-section-head ai-subsection"><h3>单次请求对账</h3></div>
-    <form class="ai-filters" @submit.prevent="searchRun">
-      <label>生成记录 ID<input v-model.trim="runId" required /></label>
-      <button type="submit" class="btn btn-outline btn-sm" :disabled="busy">查询请求账本</button>
-    </form>
     <dl v-if="receipt" class="ai-details">
       <dt>生成记录 ID</dt><dd>{{ receipt.run_id }}</dd>
       <dt>用户 ID</dt><dd>{{ receipt.user_id }}</dd>
@@ -177,6 +181,7 @@ async function submitGrant() {
       <dt>供应商实付</dt><dd>{{ receipt.supplier_cost_minor == null ? '待核' : number(receipt.supplier_cost_minor) + '（最小货币单位）' }}</dd>
       <dt>核对结果</dt><dd>{{ receipt.consistent ? '一致' : '有差异' }}</dd>
     </dl>
+    <p class="ai-note ai-footnote">提示：仅适用于启用了隔离钱包的测试环境，使用合成单位对账，不作为正式计费依据。</p>
 
     <AiDialog v-if="grantOpen" title="发放隔离测试额度" :busy="busy" :error="error" @dismiss="closeGrant">
       <form class="ai-form" @submit.prevent="submitGrant">

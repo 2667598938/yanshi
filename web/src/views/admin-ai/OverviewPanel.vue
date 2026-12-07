@@ -107,7 +107,7 @@ const rates = computed(() => {
       <h3>近期调用</h3>
       <button class="ai-link" @click="emit('navigate', 'usage')">查看用量与日志</button>
     </div>
-    <p class="ai-note">统计范围为用量接口返回的最近 {{ observations?.length ?? '—' }} 条观测，最多 25 条。</p>
+    <p class="ai-note ai-footnote">统计范围为用量接口返回的最近 {{ observations?.length ?? '—' }} 条观测，最多 25 条。</p>
     <dl class="ai-metrics">
       <div><dt>请求成功率</dt><dd>{{ rates.success ?? '未提供' }}</dd><small>按已结束的观测统计</small></div>
       <div><dt>平均响应延迟</dt><dd>{{ rates.latency == null ? '未提供' : number(rates.latency) + ' ms' }}</dd><small v-if="observations?.length">{{ rates.latencyCount }} 条有延迟</small></div>
@@ -136,7 +136,6 @@ const rates = computed(() => {
     <p v-if="!models || !connections" class="ai-note">模型配置异常暂无法核查。</p>
 
     <div class="ai-section-head ai-subsection"><h3>近期探测异常</h3></div>
-    <p class="ai-note">范围为最近 25 条观测。按每个模型能力最近一次已结束的探测判断异常。</p>
     <div v-if="probeIncidents.length" class="ai-table-wrap" tabindex="0" aria-label="近期探测异常表格，可横向滚动">
       <table class="ai-table">
         <thead><tr><th scope="col">模型 / 能力</th><th scope="col">结果</th><th scope="col">发生时间（UTC）</th><th scope="col">操作</th></tr></thead>
@@ -158,6 +157,7 @@ const rates = computed(() => {
     </div>
     <p v-else-if="observations" class="ai-empty">{{ observations.length ? '近期观测中未发现探测异常。' : '尚无近期探测记录。' }}</p>
     <p v-else-if="!busy" class="ai-note">探测异常暂无法核查，请刷新后再试。</p>
+    <p class="ai-note ai-footnote">提示：异常范围取最近 25 条观测，按各模型能力最后一次已结束探测判定。</p>
     <AiObservationDialog v-if="detail" :observation="detail" @dismiss="detail = null" />
   </section>
 </template>

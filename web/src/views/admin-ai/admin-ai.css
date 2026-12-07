@@ -12,7 +12,7 @@
   --ad-shadow-hover: 0 22px 48px -14px rgba(79, 70, 229, 0.16), 0 6px 18px -4px rgba(17, 24, 39, 0.05),
     inset 0 1px 0 var(--ad-specular);
   --ad-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  width: min(100%, 1260px);
+  width: min(100%, 1340px);
   margin: 0 auto;
   padding: clamp(16px, 3.6vw, 38px);
   color: var(--ink);
@@ -507,11 +507,24 @@
 
 .ai-metrics dd {
   margin: 6px 0 0;
-  font-size: clamp(18px, 2.2vw, 24px);
+  font-size: clamp(14.5px, 1.5vw, 20px);
   font-weight: 800;
   letter-spacing: -0.02em;
+  line-height: 1.35;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+}
+
+.ai-wallet-lookups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ai-wallet-card .ai-filters {
+  margin: 0;
+  height: 100%;
 }
 
 .ai-metrics dd small {
@@ -719,6 +732,63 @@
 
   .ai-filters label:has(input[type="search"]) {
     grid-column: 1 / -1;
+  }
+
+  .ai-table-wrap {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .ai-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .ai-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .ai-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .ai-table tbody tr {
+    display: grid;
+    gap: 6px;
+    padding: 14px;
+    border: 1px solid var(--ad-border);
+    border-radius: 18px;
+    background: var(--ad-surface);
+    backdrop-filter: blur(22px) saturate(170%);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    box-shadow: var(--ad-shadow);
+  }
+
+  .ai-table th,
+  .ai-table td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(79, 70, 229, 0.06);
+  }
+
+  .ai-table td:last-child {
+    border-bottom: 0;
+    padding-top: 8px;
+    justify-content: flex-start;
   }
 
   .ai-pager {
