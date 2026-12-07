@@ -56,7 +56,7 @@ const signatureDraft = ref('')
 const figureDraft = ref('figure-1')
 const notifications = useNotificationsStore()
 const unread = computed(() => notifications.unread)
-// 新手引导入口常驻（没学完时）：学完后彻底消失，不再保留。
+// 账号设置保留手动打开引导或指引的入口。
 const onboardingHint = computed(() => onboardingEntryHint(auth.user))
 const showOnboardingEntry = computed(() => shouldShowOnboardingEntry(auth.user))
 const uploading = ref(false)
