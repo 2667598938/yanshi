@@ -71,3 +71,39 @@ it('摄像头权限被拒后仍能通过房间留言板发送并看到已保存�
   expect(wrapper.get('.msg').text()).not.toContain('发送中')
   expect(input.element.value).toBe('')
 })
+
+it('留言已保存但刷新失败时仍显示回执，重试刷新不会重复留言', async () => {
+  const room = { id: 4, capacity: 50, my_role: 'member', room_type: 'text_room' }
+  const content = '今晚一起复习'
+  const saved = {
+    id: 42, user_id: 1, mine: true, nickname: '研友', content,
+    created_at: '2026-12-07T08:00:00Z',
+  }
+  const state = { room, joined: true, members: [] }
+  roomApi.get.mockReset()
+    .mockResolvedValueOnce({ ...state, messages: [] })
+    .mockRejectedValueOnce(new Error('网络暂不可用'))
+    .mockResolvedValue({ ...state, messages: [saved] })
+  roomApi.postMessage.mockReset().mockResolvedValue(saved)
+
+  wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  await flushPromises()
+  const input = wrapper.get('.msg-input input')
+  await input.setValue(content)
+  await wrapper.get('button[title="发送留言"]').trigger('click')
+  await flushPromises()
+
+  expect(roomApi.postMessage).toHaveBeenCalledExactlyOnceWith(content, 4)
+  expect(wrapper.get('.sync-bar').text()).toContain('同步失败')
+  expect(wrapper.findAll('.msg')).toHaveLength(1)
+  expect(wrapper.get('.msg').text()).toContain(content)
+  expect(wrapper.get('.msg').text()).not.toContain('发送中')
+  expect(input.element.value).toBe('')
+
+  await wrapper.get('.sync-bar button').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('.sync-bar').exists()).toBe(false)
+  expect(wrapper.findAll('.msg')).toHaveLength(1)
+  expect(wrapper.get('.msg').text()).toContain(content)
+  expect(roomApi.postMessage).toHaveBeenCalledOnce()
+})

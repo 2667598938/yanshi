@@ -350,13 +350,15 @@ async function scrollMsgsBottom() {
 async function sendMessage() {
   const content = msgInput.value.trim()
   if (!content || msgSending.value) return
+  const destination = roomId.value
   const tmp = { tmpId: `tmp-${Date.now()}`, content, nickname: auth.user?.nickname || '我', created_at: new Date().toISOString(), mine: true, pending: true }
   msgInput.value = ''
   pendingMsgs.value.push(tmp)
   msgSending.value = true
   await scrollMsgsBottom()
+  let saved
   try {
-    await roomApi.postMessage(content, roomId.value)
+    saved = await roomApi.postMessage(content, destination)
   } catch (e) {
     pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
     if (!msgInput.value) msgInput.value = content
@@ -366,6 +368,10 @@ async function sendMessage() {
     msgSending.value = false
   }
   pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
+  if (!alive || roomId.value !== destination) return
+  if (saved?.id && !messages.value.some((message) => message.id === saved.id)) {
+    messages.value.push(saved)
+  }
   await fetchRoom()
 }
 
