@@ -88,8 +88,14 @@
     "source": "runtime_mapping",
     "sha": "264e0d7f72963797fc738365f15cb63325646ad1",
     "integration_record": "https://github.com/2667598938/yanshi/pull/120#issuecomment-7468190915",
-    "archive_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468094164",
-    "evidence_scope": "R1-01A 编号指向固定映射的逐项证据，包括其独立复验和实际集成 SHA。历史用例登记不折算为运行通过。"
+    "archive_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468223232",
+    "evidence_scope": "R1-01A 编号指向固定映射的逐项证据，包括其独立复验和实际集成 SHA。历史用例登记不折算为运行通过。",
+    "identity_ci": "https://github.com/2667598938/yanshi/actions/runs/47724164128",
+    "archive": {
+      "url": "https://github.com/2667598938/yanshi/actions/runs/47724164128/artifacts/16018581674",
+      "zip_sha256": "4e3eb7200c6c7895b7e4e62f3b8fa9372a086dcbe2e733eefafbeb755da05a9e",
+      "xml_sha256": "06f768f247d4e0a482188fba81f0c309e952293d06e47c2e527073c4c3d29685"
+    }
   },
   "historical_auth": [
     {
