@@ -431,6 +431,8 @@ html.ai-neural-dark .desktop-link.active { background:#ffffff0d; color:#c0d3f4; 
   line-height: 1.5;
 }
 .ai-assistant .ai-sources a { display: block; overflow-wrap: anywhere; }
+.ai-assistant .ai-receipt-details { overflow-wrap: anywhere; }
+.ai-assistant .ai-receipt-details summary { cursor: pointer; }
 .ai-assistant .retry-row, .ai-assistant .msg-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .ai-assistant .thinking-row {
   display: flex;
