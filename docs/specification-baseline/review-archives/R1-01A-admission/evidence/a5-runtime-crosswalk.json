@@ -1,10 +1,10 @@
 {
-  "task_id": "4C-ID-014",
+  "task_id": "4C-ID-024",
   "author": "Codex 2",
-  "code_base_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
-  "contract_base_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+  "code_base_sha": "2ab3cde398ba6ed9c1afe54e066de7e3b9a94685",
+  "contract_base_sha": "2ab3cde398ba6ed9c1afe54e066de7e3b9a94685",
   "contract_path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/runtime-acceptance.candidate.json",
-  "dispatch": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461349622",
+  "dispatch": "https://github.com/2667598938/yanshi/pull/117#issuecomment-7468081290",
   "scope": "48 项 R1-01A 合成运行验收的证据对账。A5 正式签收、主线合并和发布继续由 #32 独立决定。",
   "status_definitions": {
     "covered": "当前合成合同的对应断言有可定位运行证据；独立审查范围依证据索引。",
@@ -12,17 +12,35 @@
     "not_run": "未定位相应实际运行。",
     "blocked_environment": "缺少获准环境、夹具或外部准入。"
   },
-  "review_boundary": "集成 JUnit 由 Codex 1 独立回读，70 条测试是运行记录。各行引用的独立复跑只适用于索引所列固定候选和场景。专项计数不表示 48 项签收。",
+  "review_boundary": "各行的独立复跑只适用于索引里的固定候选和场景，合入 SHA 独立记录。历史专项和当前集成头 JUnit 是附加运行记录，计数不代表 48 项签收；隔离页面、正式入口与部署分别验收。",
   "integration_checks": {
     "pull_request": "https://github.com/2667598938/yanshi/pull/32",
     "routine_ci": "https://github.com/2667598938/yanshi/actions/runs/47676666324",
-    "routine_result": "success"
+    "routine_result": "success",
+    "current_identity": {
+      "source_sha": "2ab3cde398ba6ed9c1afe54e066de7e3b9a94685",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47723281053",
+      "result": "71 项通过，0 失败、0 错误、0 跳过；Codex 2 下载回读",
+      "archive": {
+        "kind": "public_junit_zip",
+        "url": "https://github.com/2667598938/yanshi/actions/runs/47723281053/artifacts/16018825817",
+        "zip_sha256": "2f2520ddf0aef34edb2d5c026a514676f96f78bf9d8953632aa5d3c802b2eda3",
+        "xml_sha256": "869ba75af67d2f5f9ef6d13b3fce06489876aa7427edcf91a3893b973dd06dff"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "2ab3cde398ba6ed9c1afe54e066de7e3b9a94685",
+        "method": "independent_archive_readback",
+        "record": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468094164"
+      }
+    },
+    "routine_sha": "d955211346589e1f62593af8cd84bf2202e175f3"
   },
   "summary": {
     "total": 48,
     "status_counts": {
-      "covered": 40,
-      "partial": 8,
+      "covered": 44,
+      "partial": 4,
       "not_run": 0,
       "blocked_environment": 0
     }
@@ -185,6 +203,182 @@
         "reviewed_sha": "7dc1d282bee6968c7b6ebdcdbf95afc01dcacc24",
         "method": "independent_rerun",
         "record": "https://github.com/2667598938/yanshi/pull/84#issuecomment-7461244285"
+      }
+    },
+    "challenge_expiry_db": {
+      "source_sha": "96fd13c8fbd1adf3d2d4ebcf56702ed653d35e6c",
+      "command": "python -m pytest -q --tb=line rebuild/r1-01a/tests/test_challenges.py -k expiry_boundary",
+      "environment": "隔离 UTF-8 PostgreSQL，独立锁探针连接",
+      "result": "定向 1 项通过；锁后取时，截止等值 410，快照一致，未签发用途票据",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47680048636",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/93#issuecomment-7461759094",
+        "log_sha256": "975013fcf588bff47cc244eb92a2346564454e9d863aa45a1bb4cff9ef0b7423"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "96fd13c8fbd1adf3d2d4ebcf56702ed653d35e6c",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/93#issuecomment-7461759094"
+      },
+      "integration": {
+        "sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
+        "record": "https://github.com/2667598938/yanshi/pull/93#issuecomment-7461764181"
+      }
+    },
+    "browser_legal_version_switch": {
+      "source_sha": "e9d9ff9a2dedb829bab28d36a85831d584b922bc",
+      "command": "python -m pytest -q -s --tb=line --show-capture=no rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "环回同源 HTTPS，真实 Chromium 156，隔离 UTF-8 PostgreSQL",
+      "result": "完整浏览器 6 项通过；旧版本确认返回 409，浏览器重新读取 v2，无账户、接受记录、会话、回执或事件写入",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47678537708",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461547766",
+        "log_sha256": "9911558d7786d6aec7976120a77607a42f4d11bc07cd6de24eaccaadeed057e8"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "e9d9ff9a2dedb829bab28d36a85831d584b922bc",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461547766"
+      },
+      "integration": {
+        "sha": "44d883b53a9452f945f62aad028d292083530999",
+        "record": "https://github.com/2667598938/yanshi/pull/89#issuecomment-7461552916"
+      }
+    },
+    "browser_registration_page": {
+      "source_sha": "a66a8317911e66956d900a50307af9c1db49fe92",
+      "command": "python -m pytest -q -s --tb=line --show-capture=no rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "环回同源 HTTPS，真实 Chromium 156，隔离 UTF-8 PostgreSQL",
+      "result": "完整浏览器 13 项通过；隔离页面旧协议 409 后展示 v2，清除旧同意并要求重新明确同意",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47717438063",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467212146",
+        "log_sha256": "7682530a633f323bce3fe2bba18a482f8551ff4c5299ed0fc46e17c94ce2d35b"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "a66a8317911e66956d900a50307af9c1db49fe92",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467212146"
+      },
+      "integration": {
+        "sha": "fae5572c5bd63b3fb4ed549fa6941fbe7fe16af9",
+        "record": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467243713"
+      }
+    },
+    "browser_registration_manual_login": {
+      "source_sha": "7c72e24228d7ddd79623b84a266d5e7ab991e6ca",
+      "command": "python -m pytest -q -s --tb=line --show-capture=no rebuild/r1-01a/tests/browser_session_check.py -k 'registration_receipt_links or registration_page_retries_the_same_confirmation'",
+      "environment": "环回同源 HTTPS，真实 Chromium 156，隔离 UTF-8 PostgreSQL",
+      "result": "定向 3 项通过；回执与导航无会话，手动密码登录创建一个会话并读取设备列表；两类回执故障恢复通过",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47723045231",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/117#issuecomment-7468058227",
+        "log_sha256": "f07da9fd7f9de26e271205feee666ae532caff3c51141de52f7db8654afdfdeb"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "7c72e24228d7ddd79623b84a266d5e7ab991e6ca",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/117#issuecomment-7468058227"
+      },
+      "integration": {
+        "sha": "2ab3cde398ba6ed9c1afe54e066de7e3b9a94685",
+        "record": "https://github.com/2667598938/yanshi/pull/117#issuecomment-7468081290"
+      }
+    },
+    "login_denial_distribution": {
+      "source_sha": "54b5e5effa22d480f1cd5fb5fc7082ee2297b1df",
+      "command": "python -m pytest -q -s --tb=line --show-capture=no rebuild/r1-01a/tests/test_login_authority.py",
+      "environment": "应用内 HTTPS origin TestClient、隔离 UTF-8 PostgreSQL，真实 KDF 与原失败预算",
+      "result": "5 项通过。错密码、未知标识、禁用主体各 30 次。三类 p50 为 173.72、168.95、174.38 ms，p95 为 257.19、220.65、211.28 ms。合同无硬延迟阈值。",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47722454057",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/115#issuecomment-7467961422",
+        "log_sha256": "9de3b0f4849db9cd2ebfbf12edd7b2efe8f40b96e1cd8edd7f25f73b9375d386"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "54b5e5effa22d480f1cd5fb5fc7082ee2297b1df",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/115#issuecomment-7467961422"
+      },
+      "integration": {
+        "sha": "6e05a27ba2365778a1b9023e0b251d691de686f9",
+        "record": "https://github.com/2667598938/yanshi/pull/115#issuecomment-7467974513"
+      }
+    },
+    "browser_session_refresh": {
+      "source_sha": "65acd1eccf7a21d454149e46944753e952a1763a",
+      "command": "python -m pytest -q -s --tb=line --show-capture=no rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "环回同源 HTTPS，真实 Chromium 156，隔离 UTF-8 PostgreSQL",
+      "result": "完整浏览器 21 项通过；同会话轮换及绝对期不变，401 或真实上游提交后浏览器丢响应均清理本地状态且不自动重发，密码重登成功",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47721768562",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/112#issuecomment-7467877105",
+        "log_sha256": "567c759619bc324e40c9ae8f7f625c9711d07347ebb628e2efa9216118866357"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "65acd1eccf7a21d454149e46944753e952a1763a",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/112#issuecomment-7467877105"
+      },
+      "integration": {
+        "sha": "4aaf355c8225905078debdc39d19eb04f1843d07",
+        "record": "https://github.com/2667598938/yanshi/pull/112#issuecomment-7467887418"
+      }
+    },
+    "browser_session_revoke_other": {
+      "source_sha": "2b16e24e7b94c6a370fa85d224f1b2ecae69e7fb",
+      "command": "python -m pytest -q -s --tb=line --show-capture=no rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "环回同源 HTTPS，真实 Chromium 156，隔离 UTF-8 PostgreSQL",
+      "result": "完整浏览器 18 项通过；取消无请求，旧 revision 409 后重新确认，仅目标失效并记录一次撤销",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47719802837",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/107#issuecomment-7467565449",
+        "log_sha256": "f5039005ba4a0a920d52bcd59ee953c9e1d66faa61585c049cf0e0b673b8c3ca"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "2b16e24e7b94c6a370fa85d224f1b2ecae69e7fb",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/107#issuecomment-7467565449"
+      },
+      "integration": {
+        "sha": "b0b04fa286fd388d42f563ce076b6c0b21e8e8c6",
+        "record": "https://github.com/2667598938/yanshi/pull/107#issuecomment-7467575977"
+      }
+    },
+    "browser_session_logout_page": {
+      "source_sha": "c864e635fac1a08a54da42b44866ca46a96023c1",
+      "command": "python -m pytest -q -s --tb=line --show-capture=no rebuild/r1-01a/tests/browser_session_check.py",
+      "environment": "环回同源 HTTPS，真实 Chromium 156，隔离 UTF-8 PostgreSQL",
+      "result": "完整浏览器 16 项通过；确认及响应丢失各撤销一次，旧访问和旧幂等键重试 401，另一个会话仍有效",
+      "run": "https://github.com/2667598938/yanshi/actions/runs/47718857050",
+      "archive": {
+        "kind": "recorded_log_digest",
+        "record": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467435860",
+        "log_sha256": "7ebd79e0333e777d90b32eae4d6d4f62f123686a0c2be60e04c8f122817e118a"
+      },
+      "independent_review": {
+        "reviewer": "Codex 1",
+        "reviewed_sha": "c864e635fac1a08a54da42b44866ca46a96023c1",
+        "method": "independent_rerun",
+        "record": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467435860"
+      },
+      "integration": {
+        "sha": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
+        "record": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467446354"
       }
     }
   },
@@ -385,8 +579,8 @@
     {
       "id": "R1-01A-T12",
       "operation": "identity.challenge.verify",
-      "status": "partial",
-      "observed": "恰在截止时间返回 410，没有返回票据。",
+      "status": "covered",
+      "observed": "验证事务锁定挑战后才读取可信时间。正确验证码在截止等值时返回 410 PROOF_EXPIRED，挑战快照一致，数据库用途票据仍为零。",
       "evidence": [
         {
           "execution": "integrated_pg",
@@ -394,15 +588,14 @@
           "junit_names": [
             "test_expiry_boundary"
           ]
+        },
+        {
+          "execution": "challenge_expiry_db",
+          "source_file": "rebuild/r1-01a/tests/test_challenges.py",
+          "case": "test_expiry_boundary"
         }
       ],
-      "gaps": [
-        {
-          "status": "not_run",
-          "owner": "Codex 2",
-          "release_condition": "在截止时刻拒绝后，对专用数据库显式断言未新增用途票据；既有用例已证明 410。"
-        }
-      ]
+      "gaps": []
     },
     {
       "id": "R1-01A-T13",
@@ -610,8 +803,8 @@
     {
       "id": "R1-01A-T22",
       "operation": "identity.registration.confirm",
-      "status": "partial",
-      "observed": "策略版本改变或协议集合不匹配时拒绝，不创建账户。",
+      "status": "covered",
+      "observed": "适用协议切到已发布 v2 后旧确认 409。隔离客户端重新读取 v2，隔离注册页展示 v2 并要求重新明确同意，旧提交未写入账户、接受记录、会话、回执或事件。",
       "evidence": [
         {
           "execution": "integrated_pg",
@@ -626,21 +819,25 @@
           "junit_names": [
             "test_t22_t28_t30_confirmation_rejections_preserve_intent"
           ]
+        },
+        {
+          "execution": "browser_legal_version_switch",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_t22_browser_reloads_legal_documents_after_version_switch"
+        },
+        {
+          "execution": "browser_registration_page",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_registration_page_reads_published_versions_and_requires_fresh_consent"
         }
       ],
-      "gaps": [
-        {
-          "status": "not_run",
-          "owner": "Codex 2",
-          "release_condition": "独立合成浏览器场景实测已发布协议 v1→v2，确认旧版本被拒绝后重新读取并展示当前版本；正式页面仍需 A5 接线。"
-        }
-      ]
+      "gaps": []
     },
     {
       "id": "R1-01A-T23",
       "operation": "identity.registration.confirm",
       "status": "partial",
-      "observed": "完整注册确认仅写一组主体、账号、身份、凭据、同意、回执和事件；确认时没有会话。",
+      "observed": "注册确认只写一组主体、账号、身份、凭据、同意、回执和事件。回执及转到独立登录页均无 Cookie 或会话，导航不传认证数据，手动密码登录才建立一个会话并读取设备列表。",
       "evidence": [
         {
           "execution": "integrated_pg",
@@ -660,6 +857,11 @@
           "execution": "browser_registration",
           "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
           "case": "test_browser_registration_requires_explicit_login"
+        },
+        {
+          "execution": "browser_registration_manual_login",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_registration_receipt_links_to_manual_login"
         }
       ],
       "gaps": [
@@ -814,8 +1016,8 @@
     {
       "id": "R1-01A-T32",
       "operation": "identity.login",
-      "status": "partial",
-      "observed": "未知、错误密码与禁用主体均拒绝，未发会话；已知错误与未知批次计时，受限容量另有成功样本分布。",
+      "status": "covered",
+      "observed": "错误密码、未知标识及禁用主体各 30 次。每次一次实际 KDF，401 问题响应一致，现有凭据保持，无设备、会话或新访问/刷新凭据。保留合成分位数及原失败预算证据。",
       "evidence": [
         {
           "execution": "integrated_pg",
@@ -835,15 +1037,14 @@
           "execution": "bounded_capacity",
           "source_file": "rebuild/r1-01a/tests/run_identity_capacity.sh",
           "case": "成功登录容量与合成拒绝回归"
+        },
+        {
+          "execution": "login_denial_distribution",
+          "source_file": "rebuild/r1-01a/tests/test_login_authority.py",
+          "case": "test_t32_login_denial_distribution"
         }
       ],
-      "gaps": [
-        {
-          "status": "not_run",
-          "owner": "Codex 2",
-          "release_condition": "在获准的同一合成资源条件下补错误密码、未知标识和禁用主体三类等量计时分布；现有容量分位数来自成功请求。"
-        }
-      ]
+      "gaps": []
     },
     {
       "id": "R1-01A-T33",
@@ -906,7 +1107,7 @@
       "id": "R1-01A-T36",
       "operation": "identity.session.refresh",
       "status": "covered",
-      "observed": "同源绑定 CSRF 刷新保留 session，更新凭据，旧根消费且绝对期不延长。",
+      "observed": "同源绑定 CSRF 刷新保留同一会话、轮换访问及刷新凭据，消费旧代际且绝对期限不延长。隔离页面显式刷新后可读设备列表。",
       "evidence": [
         {
           "execution": "integrated_pg",
@@ -914,6 +1115,11 @@
           "junit_names": [
             "test_t31_t36_t37_t46_same_origin_cookie_session"
           ]
+        },
+        {
+          "execution": "browser_session_refresh",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_session_page_refresh_rotates_credentials_without_extending_session"
         }
       ]
     },
@@ -957,8 +1163,8 @@
     {
       "id": "R1-01A-T39",
       "operation": "identity.session.refresh",
-      "status": "partial",
-      "observed": "直接重交已消费的旧刷新凭据被拒绝，新访问凭据不再有效，其他会话仍可用。",
+      "status": "covered",
+      "observed": "服务端固定用例单独验证已消费代际被拒绝、同根访问失效、其他会话仍有效。隔离浏览器另证真实上游已提交后丢失响应或收到 401 均清理本地状态，不自动重发旧凭据，必须重新登录。",
       "evidence": [
         {
           "execution": "integrated_pg",
@@ -966,15 +1172,19 @@
           "junit_names": [
             "test_t37_t38_t39_refresh_generation_and_replay"
           ]
+        },
+        {
+          "execution": "browser_session_refresh",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_session_page_refresh_failure_requires_password_login[lost-response]"
+        },
+        {
+          "execution": "browser_session_refresh",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_session_page_refresh_failure_requires_password_login[denied]"
         }
       ],
-      "gaps": [
-        {
-          "status": "not_run",
-          "owner": "Codex 2",
-          "release_condition": "在独立 Chromium 上模拟真实刷新已提交而浏览器未收到响应及轮换 Cookie，再重试旧代际并核验客户端清除访问状态。"
-        }
-      ]
+      "gaps": []
     },
     {
       "id": "R1-01A-T40",
@@ -1030,7 +1240,7 @@
       "id": "R1-01A-T42",
       "operation": "identity.session.revoke",
       "status": "covered",
-      "observed": "仅目标会话失效、其余设备有效，只有一个撤销事件。",
+      "observed": "确认前取消无请求。确认撤销仅使目标会话失效，当前设备保留 Cookie 并可读设备列表，数据库仅一条撤销事件。",
       "evidence": [
         {
           "execution": "integrated_pg",
@@ -1038,6 +1248,11 @@
           "junit_names": [
             "test_login_refresh_revoke_two_devices"
           ]
+        },
+        {
+          "execution": "browser_session_revoke_other",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_session_page_revokes_other_device_after_confirmation[confirmed]"
         }
       ]
     },
@@ -1045,7 +1260,7 @@
       "id": "R1-01A-T43",
       "operation": "identity.session.revoke",
       "status": "covered",
-      "observed": "跨主体 404、过期 revision 409，无额外撤销或 Cookie 副作用。",
+      "observed": "跨主体 404、旧 revision 409、无额外撤销及 Cookie 副作用。隔离页面遇 409 回读新 revision，用户再次确认后才撤销。",
       "evidence": [
         {
           "execution": "integrated_pg",
@@ -1060,6 +1275,11 @@
           "junit_names": [
             "test_t43_stale_session_revision_has_no_revocation_side_effects"
           ]
+        },
+        {
+          "execution": "browser_session_revoke_other",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_session_page_revokes_other_device_after_confirmation[stale-revision]"
         }
       ]
     },
@@ -1111,7 +1331,7 @@
       "id": "R1-01A-T46",
       "operation": "identity.session.revoke",
       "status": "covered",
-      "observed": "当前会话退出清同名 Cookie，旧访问与同幂等键重复请求均拒绝，其他会话仍可使用。",
+      "observed": "已确认退出清同名 Cookie。丢响应时页面清本地会话，不推断 Cookie 已变更。两条路径都验证旧会话已撤销、原访问与同幂等键重试返回 401，其他会话仍可使用。",
       "evidence": [
         {
           "execution": "integrated_pg",
@@ -1131,6 +1351,16 @@
           "execution": "browser_current_logout",
           "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
           "case": "test_native_browser_session_coordination"
+        },
+        {
+          "execution": "browser_session_logout_page",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_session_page_logs_out_only_the_current_session[confirmed]"
+        },
+        {
+          "execution": "browser_session_logout_page",
+          "source_file": "rebuild/r1-01a/tests/browser_session_check.py",
+          "case": "test_session_page_logs_out_only_the_current_session[lost-response]"
         }
       ]
     },
@@ -1200,13 +1430,13 @@
     {
       "status": "not_run",
       "owner": "Codex 1",
-      "release_condition": "批准 A5 页面及路由写入边界，打通登录、注册、验证码、协议、设备、退出页面，运行实际用户页面。",
-      "record": "https://github.com/2667598938/yanshi/pull/75#issuecomment-7460844549"
+      "release_condition": "隔离注册、回执到手动登录、会话列表、退出、撤销及刷新已有真实 Chromium 证据。正式应用入口仍需 Codex 1 固定已批准的路由与写入范围，建立对应页面并实跑验收。",
+      "record": "https://github.com/2667598938/yanshi/pull/117#issuecomment-7468081290"
     },
     {
       "status": "blocked_environment",
       "owner": "Codex 1",
-      "release_condition": "确定受支持浏览器及版本和无 Web Locks 提示，随后在批准矩阵运行页面。现有证据为 Chromium 的合成客户端。",
+      "release_condition": "确定支持浏览器和版本，以及无 Web Locks 时的产品提示范围，然后在批准矩阵逐项运行。现有 Chromium 缺锁拒绝与同源协调证据只覆盖隔离环境。",
       "record": "https://github.com/2667598938/yanshi/pull/70#issuecomment-7460593458"
     },
     {
@@ -1217,12 +1447,21 @@
     }
   ],
   "next_candidate": {
-    "title": "T22 Chromium 注册协议版本变化后重新读取",
-    "state": "待 Codex 1 分派",
-    "basis": "R1-01A-T22 和 A5 协议读取；复用已审 Chromium、合成邮箱和现有身份客户端。",
-    "base_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
-    "proposed_exclusive_path": "rebuild/r1-01a/tests/browser_session_check.py",
-    "dependencies": "现有 identity_browser TLS 夹具、合成 PostgreSQL 17.12 UTF-8 和已批准协议版本切换规则。",
-    "acceptance": "真实 Chromium 先读取已发布 v1，合成数据库切换适用集合到已发布 v2，旧集合确认被拒绝且无账户或协议接受；实际客户端重新读取并核对 v2。只覆盖客户端和服务切片，正式页面展示单列。"
+    "title": "核对剩余外部验收条件",
+    "state": "待 Codex 1 协调并派工",
+    "base_sha": "2ab3cde398ba6ed9c1afe54e066de7e3b9a94685",
+    "remaining_test_ids": [
+      "R1-01A-T19",
+      "R1-01A-T23",
+      "R1-01A-T41",
+      "R1-01A-T48"
+    ],
+    "basis": "逐项解除条件见对应 gaps；正式入口、浏览器支持矩阵及历史回归见 other_a5_gates。"
+  },
+  "previous_snapshot": {
+    "task_id": "4C-ID-014",
+    "code_base_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+    "contract_base_sha": "d955211346589e1f62593af8cd84bf2202e175f3",
+    "record": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130"
   }
 }
