@@ -5,6 +5,7 @@ import { Star, X } from 'lucide-vue-next'
 const props = defineProps({
   open: { type: Boolean, default: false },
   session: { type: Object, default: null },
+  submitting: { type: Boolean, default: false },
 })
 const emit = defineEmits(['submit', 'skip'])
 
@@ -22,7 +23,7 @@ watch(
 )
 
 function submit() {
-  if (!rating.value) return
+  if (!rating.value || props.submitting) return
   emit('submit', { rating: rating.value, note: note.value.trim() })
 }
 </script>
@@ -62,7 +63,9 @@ function submit() {
         placeholder="一句话卡点或高光（可选）"
         aria-label="一句话卡点或高光"
       />
-      <button class="btn btn-primary btn-block mt12" :disabled="!rating" @click="submit">提交复盘</button>
+      <button class="btn btn-primary btn-block mt12" :disabled="!rating || submitting" @click="submit">
+        {{ submitting ? '提交中…' : '提交复盘' }}
+      </button>
       <button class="btn btn-ghost btn-block mt8" @click="emit('skip')">跳过</button>
     </div>
   </div>

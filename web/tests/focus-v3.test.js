@@ -183,6 +183,65 @@ it('完成记录出现时弹复盘，提交调接口，同一记录只弹一次'
   }
 })
 
+it('复盘在途时只提交一次，明确失败后保留草稿并可重试', async () => {
+  setupSubjects()
+  let rejectAttempt
+  http.post.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectAttempt = reject }))
+  const wrapper = mount(FocusView)
+  try {
+    await openReview(wrapper, 'review-retry')
+    await wrapper.get('button[aria-label="4 星"]').trigger('click')
+    await wrapper.get('.review-note').setValue('卡在第三章')
+    const submit = wrapper.get('.review-sheet .btn-primary')
+    await submit.trigger('click')
+    await submit.trigger('click')
+    expect(http.post).toHaveBeenCalledTimes(1)
+    expect(submit.element.disabled).toBe(true)
+
+    rejectAttempt(new Error('复盘写入被拒绝'))
+    await flushPromises()
+    expect(submit.element.disabled).toBe(false)
+    expect(wrapper.get('button[aria-label="4 星"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('.review-note').element.value).toBe('卡在第三章')
+
+    await submit.trigger('click')
+    await flushPromises()
+    const payload = { session_id: 'review-retry', rating: 4, note: '卡在第三章' }
+    expect(http.post.mock.calls).toEqual([
+      ['/v3/focus-reviews', payload],
+      ['/v3/focus-reviews', payload],
+    ])
+    expect(wrapper.find('.review-sheet').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('旧复盘的成功响应不会关闭后来打开的复盘', async () => {
+  setupSubjects()
+  let confirmOldReview
+  http.post.mockImplementationOnce(() => new Promise(resolve => { confirmOldReview = resolve }))
+  const wrapper = mount(FocusView)
+  try {
+    await openReview(wrapper, 'older-review')
+    await wrapper.get('button[aria-label="3 星"]').trigger('click')
+    await wrapper.get('.review-sheet .btn-primary').trigger('click')
+    await wrapper.get('button[aria-label="跳过复盘"]').trigger('click')
+
+    await openReview(wrapper, 'newer-review')
+    await wrapper.get('button[aria-label="5 星"]').trigger('click')
+    confirmOldReview({})
+    await flushPromises()
+    expect(wrapper.get('.review-sheet .btn-primary').element.disabled).toBe(false)
+    await wrapper.get('.review-sheet .btn-primary').trigger('click')
+    await flushPromises()
+    expect(http.post.mock.calls.map(([, payload]) => payload.session_id)).toEqual(['older-review', 'newer-review'])
+    expect(wrapper.find('.review-sheet').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 it('复盘可跳过，不调接口', async () => {
   setupSubjects()
   const wrapper = mount(FocusView)
