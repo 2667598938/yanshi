@@ -116,9 +116,10 @@ def test_admin_free_ai_policies_are_separate_and_access_controlled(wallet):
     info = data(client.get(ADMIN + '/models', headers=admin))['items'][0]
     user_url = f'{path}/users/{uid}'
     budget = {'currency': 'CNY', 'daily_minor': 50, 'warning_percent': 80, 'paused': False}
-    user_limits = {'daily_requests': 5, 'daily_tokens': 1000, 'paused': True}
+    user_limits = {'daily_tokens': 1000, 'paused': True}
     assert client.put(user_url, headers=member, json=user_limits).status_code == 403
-    assert client.put(user_url, headers=admin, json={**user_limits, 'daily_requests': -1}).status_code == 400
+    assert client.put(user_url, headers=admin, json={**user_limits, 'daily_tokens': -1}).status_code == 400
+    assert client.put(user_url, headers=admin, json={**user_limits, 'daily_requests': 5}).status_code == 400
     assert data(client.get(user_url, headers=admin)) is None
     assert data(client.put(user_url, headers=admin, json=user_limits)) == user_limits
     assert data(client.get(user_url, headers=admin)) == user_limits

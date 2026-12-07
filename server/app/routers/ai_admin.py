@@ -136,7 +136,6 @@ def reconcile_wallet_run(run_id: UUID4, request: Request, db=Depends(get_db)):
 
 class FreeAIUserLimits(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    daily_requests: int = Field(ge=0, le=100_000, strict=True)
     daily_tokens: int = Field(ge=0, le=100_000_000, strict=True)
     paused: bool = False
 
@@ -182,7 +181,10 @@ def save_free_ai_policy(db, actor_id, scope, target, policy):
 @router.get('/free-ai/policies/{scope}/{target}')
 def get_free_ai_policy(scope: Literal['platform', 'users', 'providers', 'models'], target: str,
                        db=Depends(get_db)):
-    return ok(read_free_ai_policy(db, free_ai_policy_key(db, scope, target)))
+    policy = read_free_ai_policy(db, free_ai_policy_key(db, scope, target))
+    if scope == 'users' and policy is not None:
+        return ok(FreeAIUserLimits(daily_tokens=policy['daily_tokens'], paused=policy.get('paused', False)).model_dump())
+    return ok(policy)
 
 
 @router.put('/free-ai/policies/users/{target}')
