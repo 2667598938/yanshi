@@ -32,7 +32,7 @@ class Attachment(Base):
 
 
 class School(Base):
-    """全局院校库（内置 7 校 + 管理员维护）；用户个人梦校关系走同步记录 type=userSchool。"""
+    """共享梦校示例及个人自建、编辑后的梦校资料。"""
     __tablename__ = 'schools'
 
     id = Column(Integer, primary_key=True)
