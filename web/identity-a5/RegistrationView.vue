@@ -204,7 +204,10 @@ onMounted(readLegalDocuments)
     <section class="panel" aria-labelledby="heading">
       <p class="wordmark">研时</p>
       <h1 id="heading">{{ step === 'done' ? '账号已创建' : '创建账号' }}</h1>
-      <p v-if="step === 'done'" role="status">注册成功。请单独登录以使用账号。</p>
+      <template v-if="step === 'done'">
+        <p role="status">注册成功。请单独登录以使用账号。</p>
+        <a class="secondary" href="/identity-a5/session/">前往登录</a>
+      </template>
       <template v-else>
         <p v-if="loadingLegal" role="status">正在读取协议…</p>
         <div v-else-if="legalUnavailable">
