@@ -37,17 +37,26 @@ def registered(service):
 
 def test_t33_otp_login_is_disabled_and_mixed_payload_is_rejected(service, registered):
     registration, _, _, credentials = registered
+    with transaction() as conn:
+        accounts_before = conn.execute('SELECT id, xmin::text AS version FROM accounts').fetchall()
+        intents_before = conn.execute('SELECT id, status FROM registration_intents').fetchall()
+        password_before = conn.execute('SELECT id, revision, xmin::text AS version FROM auth_credentials').fetchall()
     with TestClient(create_app(service[0], registration, ORIGIN), base_url=ORIGIN) as client:
         ticket = {'verification_ticket': 'A' * 43}
         for payload, status, code in [
             (ticket, 503, 'FEATURE_NOT_READY'),
             ({**credentials, **ticket}, 422, 'VALIDATION_FAILED'),
+            ({}, 422, 'VALIDATION_FAILED'),
         ]:
             response = client.post(LOGIN_PATH, headers={'Origin': ORIGIN}, json=payload)
             assert response.status_code == status
             assert response.json()['code'] == code
+            assert response.headers['content-type'] == 'application/problem+json'
             assert not response.headers.get_list('set-cookie')
     with transaction() as conn:
+        assert conn.execute('SELECT id, xmin::text AS version FROM accounts').fetchall() == accounts_before
+        assert conn.execute('SELECT id, status FROM registration_intents').fetchall() == intents_before
+        assert conn.execute('SELECT id, revision, xmin::text AS version FROM auth_credentials').fetchall() == password_before
         for table in ('devices', 'auth_sessions', 'refresh_credentials', 'access_credentials'):
             assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
 

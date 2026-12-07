@@ -4,6 +4,7 @@ from datetime import timedelta
 from queue import Queue
 from threading import Barrier
 
+import pytest
 from fastapi.testclient import TestClient
 
 from test_challenges import issue, service
@@ -116,3 +117,35 @@ def test_t22_t28_t30_confirmation_rejections_preserve_intent(service):
         assert conn.execute('SELECT count(*) AS n FROM accounts').fetchone()['n'] == 0
         assert conn.execute('SELECT status FROM registration_intents').fetchone()['status'] == 'challenge_verified'
         assert conn.execute("SELECT consumed_at FROM purpose_tickets WHERE purpose='registration_confirm'").fetchone()['consumed_at'] is None
+
+
+@pytest.mark.parametrize('ticket, status, code', [
+    (None, 422, 'VALIDATION_FAILED'),
+    ('A' * 43, 401, 'AUTH_REQUIRED'),
+], ids=['missing-ticket', 'unknown-ticket'])
+def test_t18_t28_confirmation_requires_intent_ticket(service, ticket, status, code):
+    registration, intent, payload, _ = confirmation_fixture(service)
+    origin = 'https://yanshi.invalid'
+    path = f"/api/v1/auth/registration-intents/{intent['intent_id']}/confirm"
+    request = {key: value for key, value in payload.items() if key != 'intent_ticket'}
+    if ticket is not None:
+        request['intent_ticket'] = ticket
+    headers = {'Origin': origin, 'Idempotency-Key': 'confirm-without-valid-proof'}
+    with TestClient(create_app(service[0], registration, origin), base_url=origin) as client:
+        response = client.post(path, json=request, headers=headers)
+        assert response.status_code == status
+        assert response.json()['code'] == code
+        assert response.headers['content-type'] == 'application/problem+json'
+        assert 'set-cookie' not in response.headers
+
+    with transaction() as conn:
+        intents = conn.execute('SELECT id::text AS id, status FROM registration_intents').fetchall()
+        assert intents == [{'id': intent['intent_id'], 'status': 'challenge_verified'}]
+        proofs = conn.execute(
+            "SELECT intent_id::text AS intent_id, consumed_at FROM purpose_tickets WHERE purpose='registration_confirm'",
+        ).fetchall()
+        assert proofs == [{'intent_id': intent['intent_id'], 'consumed_at': None}]
+        for table in ('principals', 'accounts', 'auth_identities', 'auth_credentials', 'legal_acceptances',
+                      'devices', 'auth_sessions', 'refresh_credentials', 'access_credentials',
+                      'command_receipts', 'domain_outbox'):
+            assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
