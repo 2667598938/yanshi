@@ -115,3 +115,26 @@ Codex 1 在 Gateway `c85032b6cd895a4c4cb277b9814c8a5968695d2a` 上增加管理�
 - 组合 AI 后端 62 项通过。使用本地 TLS 探测和合成明细覆盖管理员鉴权、未知用量与零成本、费率估算与账单差异，以及重复与冲突。
 - PostgreSQL 16.2 实测迁移 `4baf2091de76`、明细匹配、幂等重放及迁移回退，保留已有探测记录和估算。
 - Codex 2 接续管理员录入及对账状态展示。真实供应商明细、普通用户生产费率与钱包、全量回归仍待验收。生产保持 `40920`。
+
+## Codex 1 接手与四方集成复验
+
+任务 `4C-AI-GATEWAY-001` 从 Gateway `57a4de0a1d7ffe3903eb6a8c4a83b8f410492714` 继续。固定 main 为 `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935`。Gateway 代码候选 `1ce90ab88778b48f864cdbba5d60661c4dc20eed` 先校验登录和计量门，再校验报价与运行参数。计量关闭时，已登录的成员和管理员都收到 `40920`，包括旧客户端缺少模型 ID 的请求。
+
+四方快照使用 [Gateway #131](https://github.com/2667598938/yanshi/pull/131)、后台 `e91dc8492b10c531c5abf19688243e69f3302fac`、用户端 `75b51758831a7b567ffe3b67645edce519dbcada` 和多模态 `c537599f04a5fce11783da28696f549bcdfafe36`。后者删除了旧路由重复注册，原样组合的新报价、预占、重放和收据测试已通过。
+
+| 命令 | 退出码 | 结果 |
+| --- | ---: | --- |
+| Gateway `python -m pytest -q app/tests/test_ai_isolated_wallet.py app/tests/test_ai_platform_gateway.py` | 0 | 30 项通过 |
+| 四方组合运行上述两个文件，以及 `test_ai_multimodal.py`、`test_ai_stream_reliability.py` | 0 | 59 项通过 |
+| 四方组合 `python -m pytest -q --tb=short app/tests` | 1 | 417 项通过，12 项失败 |
+| PostgreSQL 16.16 隔离库 `python -m pytest -q app/tests/test_ai_isolated_wallet.py` | 0 | 12 项通过 |
+| 四方组合 Node 22 `npm test`、`npm run build` | 0 | 644 项通过，构建通过 |
+| 四方组合 SQLite `alembic upgrade head`、`alembic check` | 0 | 全量升级通过，模型与迁移无待生成差异 |
+| 后台只含测试的后续提交 `440ea9ddde0dd064729e48209cbf35204251b748`，`AI_ADMIN_BROWSER=1 npm test -- --run tests/ai-admin-browser.test.js` | 0 | 1280px 浅色和 390px 深色管理员流程通过，供应商使用本地 TLS 夹具 |
+| `python3 -m unittest discover -s tools -p 'test_codex_queue.py' -q` | 0 | 16 项通过 |
+
+最新 390px Chromium 真实联调中，TeleAI 管理探测成功，普通测试账号生成返回 `provider_failed`。跨标签恢复复用原报价、运行和收据，扣减 0，历史未重复。旧版隔离候选的真实成功证据仍保留。
+
+全量的 12 个失败分布在账户 AI、旧内测对话、对话导入、旧 BYOK、旧免费额度和学生工作流用例。旧用例在个人密钥写入失败或正式生成被计量门拒绝后仍读取成功结果。接续时把旧密钥的读取与删除、已有对话的导入与撤销分别改用历史数据夹具，同时保留正式生成和个人密钥写入的拒绝断言。
+
+正式费率与结算继续受门禁约束。真实供应商账单样本、四方全量后端回归和当前候选的独立审查仍未闭合。独立网关审查移交 Codex 2，接手者的实施及自测证据不计作独立审查。
