@@ -94,12 +94,13 @@ const rates = computed(() => {
 
     <div class="ai-section-head ai-subsection"><h3>管理员探测预算（UTC 当日）</h3></div>
     <dl v-if="probeBudget" class="ai-metrics">
-      <div><dt>预算状态</dt><dd>{{ !probeBudget.enabled ? '未启用' : probeBudget.estimate_exceeded ? '已暂停' : '已启用' }}</dd></div>
+      <div><dt>预算状态</dt><dd>{{ !probeBudget.enabled ? '未启用' : (probeBudget.estimate_exceeded || probeBudget.statement_exceeded) ? '已暂停' : '已启用' }}</dd></div>
       <div><dt>探测次数 / 日上限</dt><dd>{{ number(probeBudget.attempts) }} / {{ number(probeBudget.daily_limit) }}</dd></div>
       <div><dt>预留金额 / 日预算</dt><dd>{{ money(probeBudget.reserved_minor, probeBudget.currency) }}</dd><small>日预算 {{ money(probeBudget.daily_budget_minor, probeBudget.currency) }}</small></div>
       <div><dt>最大并发</dt><dd>{{ number(probeBudget.max_concurrency) }}</dd></div>
     </dl>
     <p v-else class="ai-note">探测预算暂未获取。</p>
+    <p v-if="probeBudget?.statement_exceeded" class="ai-error" role="status">今日已匹配账单超过探测预留，后续探测已暂停。</p>
     <p v-if="probeBudget?.estimate_exceeded" class="ai-error" role="status">今日探测估算超过已预留额度，后续探测已暂停。</p>
 
     <div class="ai-section-head ai-subsection">

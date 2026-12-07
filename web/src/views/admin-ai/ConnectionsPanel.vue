@@ -137,6 +137,7 @@ async function discover(item) {
                 <button class="ai-link" :disabled="busy" @click="open('edit', item)">编辑</button>
                 <button class="ai-link" :disabled="busy" @click="open('rotate', item)">轮换密钥</button>
                 <button class="ai-link" :disabled="busy || !item.enabled || !item.key_configured" @click="discover(item)">发现模型</button>
+                <button class="ai-link" :disabled="busy" @click="emit('navigate', 'usage', item.id)">账单</button>
                 <button class="ai-link" :disabled="busy" @click="setEnabled(item)">{{ item.enabled ? '停用' : '启用' }}</button>
               </div></td>
             </tr>

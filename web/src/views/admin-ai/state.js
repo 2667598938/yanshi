@@ -8,6 +8,16 @@ export const observationStatuses = {
   canceled: '已取消', unknown: '结果未知', superseded: '配置已变更',
 }
 
+export const statementStatuses = {
+  matched: '已匹配',
+  matched_no_estimate: '已匹配 · 无估算',
+  amount_difference: '已匹配 · 金额有差异',
+  unmatched: '未匹配',
+  ambiguous: '多个候选请求',
+  currency_mismatch: '币种不符',
+  already_reconciled: '请求已对账',
+}
+
 const probeErrors = {
   attempt_expired: '等待供应商响应超时，结果待核。',
   blocked_address: '供应商地址未通过公网地址校验。',

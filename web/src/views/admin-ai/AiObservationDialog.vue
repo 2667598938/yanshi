@@ -26,6 +26,9 @@ const detailCounts = computed(() => usageDetailFields
       <dt>请求状态</dt><dd>{{ labelFor(observationStatuses, observation.status) }}</dd>
       <template v-if="failure"><dt>故障原因</dt><dd>{{ failure }}</dd></template>
       <dt>供应商成本</dt><dd>{{ money(observation.cost_minor, observation.currency, '待核') }}</dd>
+      <template v-if="observation.statement_entry_id != null">
+        <dt>账单明细 ID</dt><dd>{{ observation.statement_entry_id }}</dd>
+      </template>
       <dt>估算成本</dt><dd>{{ money(observation.estimated_cost_minor, observation.currency) }}</dd>
       <dt>预算预留</dt><dd>{{ money(observation.reserved_cost_minor, observation.reserved_currency) }}</dd>
       <dt>用量质量</dt><dd>{{ observation.usage_quality ?? '未提供' }}</dd>

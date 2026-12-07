@@ -6,7 +6,7 @@ import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
 import { pricingAuditRows } from './supplierPricing'
-import { capabilityLabels, labelFor, matches, modelStatuses, money, number, useRequest } from './state'
+import { capabilityLabels, labelFor, matches, modelStatuses, money, number, statementStatuses, useRequest } from './state'
 
 const actions = {
   'connection.create': '新增渠道',
@@ -18,6 +18,7 @@ const actions = {
   'model.grant': '变更用户授权',
   'model.verification': '更新能力验证',
   'routing.update': '切换模型路由',
+  'supplier.statement': '录入供应商账单',
 }
 const access = { all: '全体用户', restricted: '指定用户' }
 const protocols = { openai_compatible: 'OpenAI 兼容', anthropic: 'Anthropic' }
@@ -47,6 +48,7 @@ const allowed = (value) => value ? '已授权' : '未授权'
 const unset = (value) => value == null ? '未设置' : String(value)
 
 function snapshot(value, kind) {
+  if (kind === 'supplier.statement' && Object.hasOwn(statementStatuses, value)) return [['账单状态', statementStatuses[value]]]
   if (kind === 'model.verification' && Array.isArray(value)) return [['已验证能力', capabilities(value)]]
   if (kind === 'model.grant' && typeof value === 'boolean') return [['用户权限', allowed(value)]]
   if (!value || typeof value !== 'object') return []
@@ -72,6 +74,7 @@ const summary = computed(() => {
   const kind = detail.value?.action
   const fields = [
     ['目标用户 ID', typeof change.user_id === 'number' ? change.user_id : null],
+    ['账单明细 ID', typeof change.statement_entry_id === 'number' ? change.statement_entry_id : null],
     ['观测 ID', typeof change.attempt_id === 'number' ? change.attempt_id : null],
     ['密钥变更', change.key_replaced === true ? '已更换' : null],
     ['需重新验证的模型', Array.isArray(change.invalidated_model_ids) ? number(change.invalidated_model_ids.length) : null],

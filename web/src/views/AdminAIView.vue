@@ -15,10 +15,12 @@ const panels = {
 }
 const active = ref('overview')
 const connectionId = ref('')
+const initialStatementConnection = ref('')
 const selected = computed(() => panels[active.value])
 
 function navigate(panel, connection = '') {
-  connectionId.value = connection
+  connectionId.value = panel === 'models' ? connection : ''
+  initialStatementConnection.value = panel === 'usage' ? connection : ''
   active.value = panel
 }
 </script>
@@ -37,6 +39,6 @@ function navigate(panel, connection = '') {
         {{ panel.label }}
       </button>
     </nav>
-    <component :is="selected.component" :connection-id="connectionId" @navigate="navigate" />
+    <component :is="selected.component" :connection-id="connectionId" :initial-statement-connection="initialStatementConnection" @navigate="navigate" />
   </div>
 </template>

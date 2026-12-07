@@ -548,6 +548,77 @@ describe('AI 管理合同', () => {
     expect(audit).toContain('每额度换算1.00000000 CNY')
   })
 
+  it('按渠道录入零金额账单、保留匹配状态并按游标读取账单', async () => {
+    const path = base + '/connections/conn/statement-entries'
+    const row = {
+      id: 18, statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe',
+      currency: 'CNY', amount_minor: 0, status: 'amount_difference', attempt_id: 41, created_at: observation.created_at,
+    }
+    let saved = false
+    const calls = await render((url, method, body) => {
+      const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname === base + '/connections') return envelope({ items: [item] })
+      if (pathname === base + '/models') return envelope({ items: [draft] })
+      if (pathname === base + '/usage') return envelope({ items: [], next_before_id: null })
+      if (pathname === path && method === 'POST') {
+        expect(body).toEqual({ statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe', currency: 'CNY', amount_minor: 0 })
+        saved = true
+        return envelope(row)
+      }
+      if (pathname === path && method === 'GET') {
+        if (!saved) return envelope({ items: [], next_before_id: null })
+        return envelope(searchParams.get('before_id') === '18'
+          ? { items: [{ ...row, id: 11, status: 'currency_mismatch', attempt_id: null }], next_before_id: null }
+          : { items: [row], next_before_id: 18 })
+      }
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+
+    await click('渠道与密钥')
+    await click('账单')
+    expect(wrapper.text()).toContain('该渠道暂无账单明细')
+    await click('录入账单明细')
+    for (const [name, value] of Object.entries({
+      statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe', statement_currency: 'cny',
+    })) await wrapper.get(`dialog input[name="${name}"]`).setValue(value)
+    await submit()
+    expect(wrapper.get('dialog').text()).toContain('账单金额须为')
+    expect(saved).toBe(false)
+    await wrapper.get('dialog input[name="amount_minor"]').setValue('0')
+    await submit()
+    expect(wrapper.text()).toContain('账单明细 18 已记录')
+    expect(wrapper.get('tbody').text()).toContain('已匹配 · 金额有差异')
+    expect(wrapper.get('tbody').text()).toContain('CNY 0')
+    expect(wrapper.get('tbody').text()).toContain('观测 ID 41')
+    await click('下一页')
+    expect(wrapper.get('tbody').text()).toContain('币种不符')
+    expect(calls).toHaveBeenCalledWith(path + '?limit=25&before_id=18', expect.objectContaining({ method: 'GET' }))
+  })
+
+  it('展示账单已匹配的零费用及超预留暂停，并阻止继续探测', async () => {
+    const fetch = await render((url) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope({ ...overview, probe_budget: { ...probeBudget, statement_exceeded: true } })
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [{ ...draft, supplier_rates: supplierRates, probe_max_cost_minor: 1 }] })
+      if (path === base + '/usage') return envelope({ items: [{ ...observation, cost_minor: 0, statement_entry_id: 18 }], next_before_id: null })
+      throw new Error('Unexpected API request ' + url)
+    })
+    expect(wrapper.text()).toContain('今日已匹配账单超过探测预留')
+    await click('模型与发布')
+    await click('探测')
+    expect(wrapper.get('dialog').text()).toContain('账单超过探测预留')
+    expect(button('开始探测').element.disabled).toBe(true)
+    await submit()
+    expect(fetch.mock.calls.some(([path]) => path.endsWith('/probe'))).toBe(false)
+    await click('取消')
+    await click('用量与日志')
+    expect(wrapper.get('tbody').text()).toContain('CNY 0')
+    await click('详情')
+    expect(wrapper.get('dialog').text()).toContain('账单明细 ID18')
+  })
+
   it('网关未部署时显示失败状态', async () => {
     await render(() => denied('Not found', 404))
     expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')

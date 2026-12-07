@@ -61,6 +61,7 @@ const probeIssue = computed(() => {
   if (!daily) return '暂无法读取探测预算。'
   if (!daily.enabled) return '运维探测预算尚未启用。'
   if (model.supplier_rates.currency !== daily.currency) return '模型费率币种须与运维预算一致。'
+  if (daily.statement_exceeded) return '今日已匹配账单超过探测预留，探测已暂停。'
   if (daily.estimate_exceeded) return '今日探测估算超过已预留额度，探测已暂停。'
   if (daily.attempts >= daily.daily_limit) return '今日探测次数已用完。'
   if (daily.reserved_minor == null) return '今日预留金额暂无法按当前币种核计。'

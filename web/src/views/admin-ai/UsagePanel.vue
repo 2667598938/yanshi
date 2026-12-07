@@ -7,9 +7,11 @@ import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
 import AuditPanel from './AuditPanel.vue'
 import WalletPanel from './WalletPanel.vue'
+import StatementPanel from './StatementPanel.vue'
 import { capabilityLabels, costs, labelFor, matches, money, number, observationStatuses, useRequest } from './state'
 
-const view = ref('usage')
+const props = defineProps({ initialStatementConnection: String })
+const view = ref(props.initialStatementConnection ? 'statements' : 'usage')
 const page = ref(1)
 const cursors = ref([undefined])
 const payload = ref(null)
@@ -74,7 +76,7 @@ function changeSource(next) {
 }
 
 onMounted(() => {
-  load()
+  if (view.value === 'usage') load()
   runModels(async () => { models.value = (await aiAdminApi.models()).items })
 })
 </script>
@@ -90,8 +92,10 @@ onMounted(() => {
       <button class="btn btn-sm" :class="view === 'logs' ? 'btn-primary' : 'btn-outline'" :aria-pressed="view === 'logs'" :disabled="busy" @click="changeSource('logs')">请求日志</button>
       <button class="btn btn-sm" :class="view === 'audit' ? 'btn-primary' : 'btn-outline'" :aria-pressed="view === 'audit'" :disabled="busy" @click="changeSource('audit')">配置审计</button>
       <button class="btn btn-sm" :class="view === 'wallet' ? 'btn-primary' : 'btn-outline'" :aria-pressed="view === 'wallet'" :disabled="busy" @click="changeSource('wallet')">隔离钱包</button>
+      <button class="btn btn-sm" :class="view === 'statements' ? 'btn-primary' : 'btn-outline'" :aria-pressed="view === 'statements'" :disabled="busy" @click="changeSource('statements')">供应商账单</button>
     </div>
-    <AuditPanel v-if="view === 'audit'" />
+    <StatementPanel v-if="view === 'statements'" :initial-connection-id="initialStatementConnection" />
+    <AuditPanel v-else-if="view === 'audit'" />
     <WalletPanel v-else-if="view === 'wallet'" />
     <template v-else>
       <AiFeedback :busy="busy" :error="error" />
