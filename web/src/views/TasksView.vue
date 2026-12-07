@@ -117,9 +117,21 @@ async function save() {
   } catch (e) { toast(e.message || '任务保存失败，请重试') }
   finally { saving.value = false }
 }
+async function toggleTask(task) {
+  const wasDone = task.done
+  try {
+    await tasks.toggle(task.id)
+  } catch {
+    toast(wasDone ? '任务重开失败，请重试' : '任务完成失败，请重试')
+  }
+}
 async function remove(id) {
-  await tasks.remove(id)
-  toast('已删除任务')
+  try {
+    await tasks.remove(id)
+    toast('已删除任务')
+  } catch {
+    toast('任务删除失败，请重试')
+  }
 }
 </script>
 
@@ -158,7 +170,7 @@ async function remove(id) {
       <div class="section-title">已逾期</div>
       <div class="card">
         <div v-for="t in overdue" :key="t.id" class="task-row">
-          <button class="check" @click="tasks.toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
+          <button class="check" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
           <div class="task-body" @click="openEdit(t)">
             <div class="task-title danger">{{ t.title }}</div>
             <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
@@ -185,7 +197,7 @@ async function remove(id) {
     <div class="card">
       <div v-if="!todayTasks.length" class="empty">今天没有任务，新建一个吧</div>
       <div v-for="t in todayTasks" :key="t.id" class="task-row">
-        <button class="check" @click="tasks.toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
+        <button class="check" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
         <div class="task-body" @click="openEdit(t)">
           <div class="task-title">{{ t.title }}</div>
           <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
@@ -210,7 +222,7 @@ async function remove(id) {
       <div class="section-title">其他待办</div>
       <div class="card">
         <div v-for="t in future" :key="t.id" class="task-row">
-          <button class="check" @click="tasks.toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
+          <button class="check" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
           <div class="task-body" @click="openEdit(t)">
             <div class="task-title">{{ t.title }}</div>
             <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
@@ -237,7 +249,7 @@ async function remove(id) {
       <div class="section-title">已完成</div>
       <div class="card">
         <div v-for="t in doneList" :key="t.id" class="task-row done">
-          <button class="check on" @click="tasks.toggle(t.id)"><Check :size="15" :stroke-width="3" /></button>
+          <button class="check on" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
           <div class="task-body">
             <div class="task-title">{{ t.title }}</div>
             <div class="task-crit">累计投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟</div>
