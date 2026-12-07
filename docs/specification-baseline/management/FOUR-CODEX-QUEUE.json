@@ -2813,12 +2813,12 @@
       "depends_on": [
         "4C-ID-019"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "2b16e24e7b94c6a370fa85d224f1b2ecae69e7fb",
+      "reviewed_sha": "2b16e24e7b94c6a370fa85d224f1b2ecae69e7fb",
       "spec_ref": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
       "code_base_ref": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
       "target_branch": "feat/four-codex-identity-revoke-other-session-020",
@@ -2828,13 +2828,24 @@
         "web/identity-session-a5/SessionView.vue",
         "rebuild/r1-01a/tests/browser_session_check.py"
       ],
-      "pr": null,
+      "pr": 107,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467491098",
       "acceptance": [
         "真实 Chromium 和 PostgreSQL 验证仅目标会话失效、原操作会话仍可读取列表、一次撤销事件。",
         "取消确认不发送撤销请求，旧 revision 后回读列表且无额外事件，保留 T46 回归及默认构建边界。"
       ],
-      "next_action": "核对已有工作后接续，提交完整候选 SHA 与实际验收证据。"
+      "next_action": "接续核对 T36/T39，提交隔离刷新候选卡。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/107#issuecomment-7467565449"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/107",
+        "merge_sha": "b0b04fa286fd388d42f563ce076b6c0b21e8e8c6",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47719802837",
+        "readback": "https://github.com/2667598938/yanshi/pull/107#issuecomment-7467575977"
+      }
     },
     {
       "id": "4C-LEARN-031",
@@ -2843,8 +2854,8 @@
       "title": "统计显示未标注的学习类型时长",
       "scope": "按 STAT-D03 与 R0-09，将缺类型和历史失配类型时长归入现有未标注。",
       "depends_on": [],
-      "status": "review",
-      "dev_status": "submitted",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "runtime_status": "passed",
       "candidate_sha": "65bb07b54186c9f917b5f90ec95979cfd7194497",
@@ -2864,11 +2875,82 @@
         "45 分钟有效样例显示未标注 67%、刷题 33%，仅失配记录显示未标注 100%。",
         "保持现有归日、异常过滤、整数显示及源记录和 outbox，定向、全量、生产构建通过。"
       ],
-      "next_action": "独立复验 8 项通过，核对同 SHA CI 后集成。",
+      "next_action": "已接续 4C-LEARN-032。",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "review": "https://github.com/2667598938/yanshi/pull/105#issuecomment-7467505791"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/105",
+        "merge_sha": "b3e3faf7141ef9e35b45b2f0affba6c662b98f9f",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47719400951",
+        "readback": "https://github.com/2667598938/yanshi/pull/105#issuecomment-7467601652"
       }
+    },
+    {
+      "id": "4C-LEARN-032",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "任务页本地写入失败提示与重试",
+      "scope": "按 PLAN-D02 与 R0-05，在完成、重开与删除事务失败时显示重试提示。",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "submitted",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "9794a6367e2f49fa5cba14e10ab31f45b6800ad3",
+      "reviewed_sha": "9794a6367e2f49fa5cba14e10ab31f45b6800ad3",
+      "spec_ref": "09ad5e48cd2a1ab4a316293dc4e950aa65df57eb",
+      "code_base_ref": "09ad5e48cd2a1ab4a316293dc4e950aa65df57eb",
+      "target_branch": "fix/four-codex-tasks-local-write-retry-032",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-tasks-local-write-retry-032",
+      "write_paths": [
+        "web/src/views/TasksView.vue",
+        "web/tests/tasks-write-retry.test.js"
+      ],
+      "pr": 108,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/105#issuecomment-7467580044",
+      "acceptance": [
+        "真实 Dexie 失败时显示对应提示，原任务、今日统计及旧待发保持。",
+        "解除故障后原按钮重试仅更新同一条待发，定向及回归通过。"
+      ],
+      "next_action": "独立复验 9 项通过，等待同 SHA 常规 CI，再核对并集成。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/108#issuecomment-7467636273"
+      }
+    },
+    {
+      "id": "4C-LEARN-033",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "错题删除失败时保留详情",
+      "scope": "按 REV-D10 保留删除失败的错题详情和解析状态，提供原操作重试。",
+      "depends_on": [],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "54316b5ab1eafac80204a9a29b38afb1df06d664",
+      "code_base_ref": "54316b5ab1eafac80204a9a29b38afb1df06d664",
+      "target_branch": "fix/four-codex-mistake-delete-retry-033",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-mistake-delete-retry-033",
+      "write_paths": [
+        "web/src/views/MistakesView.vue",
+        "web/tests/mistake-delete-retry.test.js"
+      ],
+      "pr": null,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/108#issuecomment-7467672302",
+      "acceptance": [
+        "真实待发写入失败时保留错题详情、展开的解析、原记录及旧待发，显示重试提示。",
+        "原操作重试后对应详情和列表项关闭，原待发只更新一条删除变更，定向、全量和构建通过。"
+      ],
+      "next_action": "按固定基线实施并提交完整候选 SHA 及实际测试证据。"
     }
   ],
   "required_workflows_by_pr": {
@@ -2893,10 +2975,10 @@
       },
       {
         "source_pr": 32,
-        "head_sha": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
+        "head_sha": "b0b04fa286fd388d42f563ce076b6c0b21e8e8c6",
         "affected": "V-A1–V-A5 及身份正式集成",
         "owner": "codex-2",
-        "next_action": "隔离当前会话退出已集成。继续 T42 的隔离设备操作，正式入口、Owner、钱包及部署逐项验收。"
+        "next_action": "T42/T43 隔离设备操作已集成。核对 T36/T39 页面刷新，正式入口、Owner、钱包及部署逐项验收。"
       },
       {
         "source": "HIST",
@@ -2913,19 +2995,19 @@
       "source": "main"
     },
     "latest_integration": {
-      "main_sha": "09ad5e48cd2a1ab4a316293dc4e950aa65df57eb",
-      "identity_sha": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
-      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7467467672",
-      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467446354",
-      "identity_artifact_sha": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
+      "main_sha": "54316b5ab1eafac80204a9a29b38afb1df06d664",
+      "identity_sha": "b0b04fa286fd388d42f563ce076b6c0b21e8e8c6",
+      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7467601326",
+      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/107#issuecomment-7467575977",
+      "identity_artifact_sha": "b0b04fa286fd388d42f563ce076b6c0b21e8e8c6",
       "a5_crosswalk_readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130"
     },
     "queue_review": {
-      "pr": 103,
+      "pr": 106,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "864fd528e4d27a54f047bd73c974bc9626756993",
-      "readback": "https://github.com/2667598938/yanshi/pull/103#issuecomment-7467510874"
+      "reviewed_sha": "b40bd3270f30bf0191f7c95e8ba9281d3d418b59",
+      "readback": "https://github.com/2667598938/yanshi/pull/106#issuecomment-7467649719"
     }
   }
 }
