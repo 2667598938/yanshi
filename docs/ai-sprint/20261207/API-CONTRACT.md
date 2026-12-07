@@ -30,7 +30,7 @@
 
 观测含 `id, model_id, capability, status, usage_quality, input_tokens, output_tokens, usage_details, provider_request_id, latency_ms, cost_minor, estimated_cost_minor, currency, reserved_cost_minor, reserved_currency, statement_entry_id, created_at`。用量未知或供应商账单缺失时相应字段为 `null`。供应商成本、原始用量和研时 Token 分开。`usage_details` 保留协议明确返回的缓存和推理计数。成本估算以归一后的输入和输出总量计算，不重复加入细分量。`statement_entry_id` 标明已匹配的管理员账单记录，估算仍保留。探测状态可为 `dispatching`、`succeeded`、`failed`、`truncated`、`canceled`、`unknown`、`superseded`。失败也保留观测，无自动重发。
 
-`POST /admin/ai/connections/{id}/statement-entries` 接受 `{statement_ref, line_ref, provider_request_id, currency, amount_minor}`，支持金额为零。输入来自管理员核对后的脱敏供应商明细，每个请求仅支持一条合并后的扣费行。连接内同账单同明细幂等，重复键内容改变返回 `40924`。按连接和完整供应商请求 ID 唯一匹配已结束的探测。缺失、重复请求 ID、币种冲突和重复对账分别记录为 `unmatched`、`ambiguous`、`currency_mismatch` 和 `already_reconciled`，不产生实际成本。匹配后状态为 `matched`、`matched_no_estimate` 或 `amount_difference`。`GET /admin/ai/connections/{id}/statement-entries` 使用 `before_id` 分页。匹配的账单金额高于探测预留时，按首次成功匹配的 UTC 日设置 `statement_exceeded` 并关闭该日后续探测。探测和账单录入可发生在较早的日期，已匹配账单的幂等重放不会延长暂停。接口不采集用户支付，不调用供应商账单 API。
+`POST /admin/ai/connections/{id}/statement-entries` 接受 `{statement_ref, line_ref, provider_request_id, currency, amount_minor}`，支持金额为零。输入来自管理员核对后的脱敏供应商明细，每个请求仅支持一条合并后的扣费行。连接内同账单同明细幂等，重复键内容改变返回 `40924`。按连接和完整供应商请求 ID 唯一匹配已结束的探测或免费运行。缺失、重复请求 ID、币种冲突和重复对账分别记录为 `unmatched`、`ambiguous`、`currency_mismatch` 和 `already_reconciled`，不产生实际成本。探测匹配后状态为 `matched`、`matched_no_estimate` 或 `amount_difference`，免费运行匹配后为 `matched_no_estimate` 或 `ceiling_exceeded`。`GET /admin/ai/connections/{id}/statement-entries` 使用 `before_id` 分页。探测账单金额高于预留时，按首次成功匹配的 UTC 日设置 `statement_exceeded` 并关闭该日后续探测。探测和账单录入可发生在较早日期，幂等重放不会延长暂停。接口不采集用户支付，不调用供应商账单 API。
 
 管理员启用生成型探测前，运行环境配置 `AI_PROBE_DAILY_LIMIT`、`AI_PROBE_DAILY_BUDGET_MINOR`、`AI_PROBE_CURRENCY` 和可选的 `AI_PROBE_MAX_CONCURRENCY`。预算按 UTC 日累计。运营人员为模型录入 `supplier_rates: {currency, input_minor_per_million, output_minor_per_million}` 和经供应商规则核定的 `probe_max_cost_minor`。费率与当日预算币种一致时才能占用独立运维预算。系统按最大额度保守占用，未知失败继续计预算，估算超过已预留额度时阻止当日后续探测。以上均指供应商成本最小货币单位。生产启动需要独立的 `AI_KEY_ENC_SECRET`。
 
@@ -38,7 +38,7 @@
 
 正式聊天使用目录中的稳定 `model_id`，由服务器解析连接和密钥。当前目录的 `chat_available: false`、`blocked_code: 40920` 表示正式平台聊天尚未开放。普通用户发起正式平台调用应收到 HTTP 409、业务码 `40920`，且无供应商出站。即使账户同时拥有管理员身份，普通用户入口也走同一个门。请求中的 `use_learning_records` 当前默认关闭，目录暂未公布正式执行中的上下文退出能力。供应商原生模型 ID 仅用于后台发现和管理。目录返回 `personal_api_enabled: false` 供客户端移除个人供应商配置入口。旧 `PUT /ai/key` 返回 HTTP 403，旧 `POST /ai/models`、`POST /ai/chat`、`POST /ai/chat/stream` 及 `POST /ai/mistake-extract` 在结算关闭期间返回 HTTP 409 / `40920`。历史读取、历史会话操作和凭据删除保留。
 
-开放前须完成 BILL-D01 / BILL-05–07 / R0-12 的版本化报价、按范围和有效期原子预占钱包桶、唯一计量事件、实际用量结算和释放、不可变账本、收据及对账，并通过真实并发验收。此切片不发布价格、赠额或倍率。Codex 4 负责旧聊天路由和执行层的接线，Codex 1 负责 Gateway、共享后端、管理接口及中央协调。
+收费入口开放前须完成 BILL-D01 / BILL-05–07 / R0-12 的版本化报价、按范围和有效期原子预占钱包桶、唯一计量事件、实际用量结算和释放、不可变账本、收据及对账，并通过真实并发验收。此切片不发布价格、赠额或倍率。Codex 4 负责旧聊天路由和执行层的接线，Codex 1 负责 Gateway、共享后端、管理接口及中央协调。
 
 `POST /ai/quotes` 和 `POST /ai/runs` 先校验登录，再检查隔离钱包是否启用。计量关闭时，已登录客户端提交缺少 `model_id` 的旧版 JSON 请求也会收到 HTTP 409 / `40920`。隔离钱包启用后，按各自的请求体合同校验参数。
 
@@ -53,7 +53,7 @@
 - `POST /ai/quotes` 不预占、不拨出供应商请求。报价绑定用户、模型、文本、有效对话上下文与费率快照，2 分钟内有效。提交 `/ai/runs` 可携带同一 `quote_id`。接受时原子校验并预占，已变化、到期或已由另一个请求兑换的报价返回 `40923`。余额在提交时重新检查。相同请求键的已完成运行仍可重取收据。携带报价的收据含 `quote_id`。隔离环境老客户端可继续省略 `quote_id`。生产环境的 `/ai/quotes` 同样受 `40920` 限制。
 
 - `POST /admin/ai/wallet/grants` 接受 `{user_id, grant_key, units, expires_at, scope?}`，`scope` 为 `general`（默认）或 `local_only`。到期时间须带时区，`grant_key` 在用户内幂等，重用时参数须一致。普通用户以 `GET /ai/wallet` 查询外部文本模型可用和预占数量。外部模型只能使用 `general` 桶，现有隔离额度迁移为 `general`。
-- `GET /admin/ai/wallet/reconciliation?user_id=…&after_id=0&limit=50` 逐桶返回余额快照、从事件重建的余额及 `consistent`。按 `next_after_id` 获取下一页。`GET /admin/ai/wallet/reconciliation/runs/{run_id}` 对比单次预占、核验扣减和未释放额度。`provider_usage_quality` 为 `exact`、`unknown` 或 `not_dispatched`。供应商账单金额在隔离链路中为 `null`，即便 Token 用量已核验。两项接口仅管理员可读取，发现差异时保留原账本与快照。
+- `GET /admin/ai/wallet/reconciliation?user_id=…&after_id=0&limit=50` 逐桶返回余额快照、从事件重建的余额及 `consistent`。按 `next_after_id` 获取下一页。`GET /admin/ai/wallet/reconciliation/runs/{run_id}` 对比单次预占、核验扣减和未释放额度。`provider_usage_quality` 为 `exact`、`unknown` 或 `not_dispatched`。`supplier_cost_minor` 来自已匹配的账单，账单缺失时为 `null`。两项接口仅管理员可读取，发现差异时保留原账本与快照。
 - `POST /ai/runs` 支持请求头 `Idempotency-Key` 或请求体 UUID `request_id`。使用同一键重试同一请求时，完成后重放原结果和收据，运行中返回 HTTP 409。将同一键用于不同请求会返回 HTTP 409。未传键时会创建新请求键。Codex 3 可使用 `request_id` 对接浏览器重试，无需修改通用 SSE 传输。
 - 额度不足返回 HTTP 402 / `40220`，供应商无出站。钱包锁内按额度桶到期顺序预占并创建生成记录，网络调用在事务外执行。成功时持久化消息和收据，以实际输入输出 Token 结算并释放差额，使用真实钱包事务和追加式账本。
 - `POST /ai/messages/{message_id}/cancel` 接受 `{run_id}`。仅消息所有者可取消。取消、失败、暂无可核实用量和无交付中断释放全部预占。若生成与取消竞争，先完成的终态事务生效。到期预约由定期任务回收，过期桶中的释放量直接过期。供应商在取消后仍可能返回结果，已取消的记录不会再次扣减。
@@ -79,7 +79,9 @@ Owner 已确认，普通用户的余额、报价、预占、扣减、释放和�
 
 免费文本的隔离验收显式启用 `AI_ISOLATED_FREE_ENABLED=true`，同时满足现有隔离钱包条件。模型策略额外填写经管理员核对的 `max_request_minor`，覆盖单次文本调用供应商费用上限。平台、渠道和模型预算必须同币种，用户必须有个人 Token 策略。调用前原子预占 UTC 当日用户 Token 和三层成本预算，已核实 Token 结算后返还差额，未发出的调用释放全部。出站后账单未匹配时继续计入保守预算。费用预留不代表供应商实际扣费，免费请求无钱包扣减。任一策略缺失或暂停返回 `40925`；Token 或供应商预算不足分别返回 `42925` 和 `42926`。
 
-`GET /admin/ai/free-ai/usage/{scope}/{target}` 返回当日请求计数、已核实 Token、预留 Token、待账单数量，以及同币种范围的已预留成本和 `warning`。模型预算编辑、管理员用量及隔离行为都不开放生产普通用户请求。
+`GET /admin/ai/free-ai/usage/{scope}/{target}` 返回当日请求计数、已核实 Token、预留 Token、待账单数量，以及同币种范围的未结预留 `held_minor`、已匹配账单 `matched_statement_minor` 和 `warning`。尚无匹配账单时金额为 `null`，已匹配的零金额返回 `0`。预警基于已匹配金额与未结预留的合计。
+
+管理员将免费请求明细录入现有 `/admin/ai/connections/{id}/statement-entries`。供应商响应头的请求 ID 在脱敏校验后关联免费运行，包括用户先取消、响应随后抵达的情况。匹配时跨探测与免费请求检查唯一性，歧义时留待核对。匹配成功返回 `free_run_id`，独立记录在管理员对账接口，普通用户收据不包含供应商请求 ID。已匹配金额替换当日预算预留。高于单次上限时返回 `ceiling_exceeded`，该 UTC 日停止后续免费发送，发出前再验证一次。真实用量缺失仍单独保留待核用量。生产普通用户请求保持 `40920`。
 
 ## 管理员探测概览
 

@@ -164,3 +164,13 @@ Codex 1 在 Gateway `c85032b6cd895a4c4cb277b9814c8a5968695d2a` 上增加管理�
 | SQLite `alembic upgrade head`、`alembic check`，PostgreSQL `24e81b6da207` 迁移 | 退出 0，无待生成差异，PostgreSQL 升降级通过。 |
 
 后台的模型单次成本上限录入及免费用量预警需要 Codex 2 接续。真实免费请求的供应商账单匹配、实际成本上限核验和当前候选独立审查仍待完成。生产普通用户入口保持 `40920`。
+
+## 免费 AI 账单闭环
+
+Gateway 基于 `a784e757793d46f99984b196154e31d3274e5f25` 增加免费运行的供应商账单匹配。匹配金额替换未结成本预留，零金额释放整笔预留，超出单次上限暂停该 UTC 日后续免费调用。用户先取消、供应商响应头后到时，保留请求标识用于管理员对账，用户终态和余额不变。探测与免费运行请求标识重复时保留歧义，待人工核对。
+
+- 组合候选使用 #132 `15d5ccd5c98200d781a68499b6b8de3e6235af9e`、#133 `03b038c77b79047af8409f985ca7e7ccc5807070`、#134 `02ee6f899543773562b55216a15098aa4dbfaeae`、#137 `93f054cbccaddbbc73e1934dd6730f747b21ef2c`，固定 main `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935`。
+- `pytest -n 3 --dist loadfile -q --tb=short app/tests` 退出 0，441 项通过。日志 SHA-256 `93772510dcfd7ae09dac3fee92e1d7433a4f95cbb7737a20f6887f08f16d1c69`。
+- Node `npm test` 657 项通过，1 项浏览器用例按开关默认跳过。显式启用的桌面及手机后台 Chromium 通过，前端构建通过。
+- PostgreSQL 16.2 钱包 24 项通过，`8e2a0d5bf731` 升降级保留旧探测账单。SQLite `alembic upgrade head`、`alembic check` 通过。
+- 本轮使用合成账单和本地 TLS 服务。需要至少一条带供应商请求 ID、金额、币种的真实免费请求明细核对。后台单次成本上限、已匹配金额和超限状态的最终展示及固定候选独立复核仍在验收项内。

@@ -11,7 +11,7 @@ from datetime import timedelta
 from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from ..errors import ApiError
-from ..models.ai import AIPlatformAttempt, AIPlatformStatementEntry, AIUsageDaily
+from ..models.ai import AIFreeReservation, AIPlatformAttempt, AIPlatformStatementEntry, AIUsageDaily
 from ..serializers import iso
 from ..time import utcnow
 from .ai_model_governance import lock_configuration, record_change
@@ -189,6 +189,7 @@ def platform_attempt_view(row, statement=None):
 def statement_entry_view(row):
     return {
         'id': row.id, 'connection_id': row.connection_id, 'attempt_id': row.attempt_id,
+        'free_run_id': row.free_run_id,
         'statement_ref': row.statement_ref, 'line_ref': row.line_ref,
         'provider_request_id': row.provider_request_id, 'currency': row.currency,
         'amount_minor': row.amount_minor, 'status': row.status, 'created_at': iso(row.created_at),
@@ -206,7 +207,7 @@ def record_statement_entry(db, actor_id, connection_id, body):
     fields = body.model_dump()
     if row is not None and any(getattr(row, field) != value for field, value in fields.items()):
         raise ApiError(409, 40924, '该账单行已录入，金额或请求标识不同')
-    if row is not None and row.attempt_id is not None:
+    if row is not None and (row.attempt_id is not None or row.free_run_id is not None):
         db.commit()
         return statement_entry_view(row)
 
@@ -218,8 +219,13 @@ def record_statement_entry(db, actor_id, connection_id, body):
         AIPlatformAttempt.connection_id == connection_id,
         AIPlatformAttempt.provider_request_id == body.provider_request_id,
     ).limit(2)).all()
-    row.status = 'unmatched' if not candidates else 'ambiguous'
-    if len(candidates) == 1:
+    free = db.scalars(select(AIFreeReservation).where(
+        AIFreeReservation.connection_id == connection_id,
+        AIFreeReservation.provider_request_id == body.provider_request_id,
+    ).limit(2)).all()
+    total = len(candidates) + len(free)
+    row.status = 'unmatched' if total <= 1 else 'ambiguous'
+    if total == 1 and candidates:
         attempt = candidates[0]
         if attempt.status == 'dispatching':
             row.status = 'unmatched'
@@ -235,10 +241,24 @@ def record_statement_entry(db, actor_id, connection_id, body):
                 row.status = 'matched_no_estimate'
             else:
                 row.status = 'matched' if attempt.estimated_cost_minor == row.amount_minor else 'amount_difference'
+    if total == 1 and free:
+        reservation = free[0]
+        if reservation.currency != row.currency:
+            row.status = 'currency_mismatch'
+        elif reservation.state == 'awaiting_statement':
+            existing = db.scalar(select(AIPlatformStatementEntry.id).where(
+                AIPlatformStatementEntry.free_run_id == reservation.run_id,
+            ))
+            if existing is not None:
+                row.status = 'already_reconciled'
+            else:
+                row.free_run_id = reservation.run_id
+                row.status = 'ceiling_exceeded' if row.amount_minor > reservation.cost_ceiling_minor else 'matched_no_estimate'
     db.flush()
     if before != row.status:
         record_change(db, actor_id, 'supplier.statement', connection_id, {
             'before': before, 'after': row.status, 'statement_entry_id': row.id, 'attempt_id': row.attempt_id,
+            'free_run_id': row.free_run_id,
         })
     db.commit()
     return statement_entry_view(row)

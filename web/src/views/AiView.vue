@@ -101,6 +101,7 @@ const platform = computed(() => catalog.value?.chat_available === true)
 const wallet = ref(null)
 const walletError = ref(false)
 const walletUnavailable = ref(false)
+const isolatedFree = ref(false)
 const pendingWallet = ref(null)
 const pendingWalletBlocksSend = computed(() => !!pendingWallet.value && !walletUnavailable.value)
 const walletRecovering = ref(false)
@@ -151,6 +152,7 @@ async function refreshWallet() {
     wallet.value = null
     walletError.value = false
     walletUnavailable.value = false
+    isolatedFree.value = false
     return
   }
   try {
@@ -712,6 +714,12 @@ const walletRejection = {
   40923: '研时额度报价已失效，请重新发送原问题。',
 }
 
+const freeAIRejection = {
+  40925: '免费 AI 暂不可用，请稍后重试。',
+  42925: '今日免费 AI 用量已达上限。',
+  42926: '免费 AI 服务暂时达到用量上限，请稍后再试。',
+}
+
 async function recoverWalletRequest() {
   const pending = pendingWallet.value
   if (!pending || !isolatedText.value || walletError.value || walletRecovering.value || sending.value ||
@@ -735,7 +743,7 @@ async function recoverWalletRequest() {
     }
   } catch (error) {
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
-    const rejection = walletRejection[error.code]
+    const rejection = freeAIRejection[error.code] || walletRejection[error.code]
     // The gateway checks for an existing run before validating the quote or reserving credits.
     if (rejection && !pendingWallet.value?.runId) {
       await clearPendingWallet(pending.request)
@@ -876,7 +884,10 @@ async function send(attempt) {
           const quote = await aiPlatform.quote(payload)
           signal.throwIfAborted()
           if (!alive || !account.isCurrent()) return
-          if (quote) payload.quoteId = quote.quote_id
+          if (quote) {
+            payload.quoteId = quote.quote_id
+            isolatedFree.value = quote.policy_version === 'isolated-free-text-v1'
+          }
         }
         await rememberWalletRequest(payload)
         walletRequest = payload
@@ -907,7 +918,7 @@ async function send(attempt) {
       }
       else {
         reply.failed = true
-        const rejection = useWallet ? walletRejection[e.code] : ''
+        const rejection = (usingPlatform && freeAIRejection[e.code]) || (useWallet && walletRejection[e.code])
         reply.error = rejection || e.message || '请求未完成'
         if (walletRequest) {
           if (rejection && !pendingWallet.value?.runId) walletTerminal = true
@@ -1484,7 +1495,8 @@ async function importTasks(){
           </div>
           <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.truncated && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
           <div v-if="m.receipt" class="msg-usage" aria-label="用量收据">
-            {{ m.receipt.debited_units == null ? '研时额度待结算' : '研时额度消耗 ' + m.receipt.debited_units }}
+            <span v-if="m.receipt.billing_mode === 'free'">本次免费</span>
+            <span v-else>{{ m.receipt.debited_units == null ? '研时额度待结算' : '研时额度消耗 ' + m.receipt.debited_units }}</span>
           </div>
           <button v-else-if="isolatedText && m.runId && !m.historyActive && !m.streaming" type="button"
             class="act-btn" :disabled="m.receiptLoading" @click="loadReceipt(m)">查看用量收据</button>
@@ -1516,6 +1528,7 @@ async function importTasks(){
       </p>
       <div v-if="isolatedText" class="composer-status" role="status">
         <span v-if="walletError">研时额度暂不可读</span>
+        <span v-else-if="isolatedFree">隔离免费验收</span>
         <span v-else>隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span>
         <button v-if="walletError" class="act-btn" type="button" @click="refreshWallet">刷新额度</button>
       </div>

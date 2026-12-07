@@ -225,6 +225,89 @@ def test_free_ai_platform_budget_serializes_two_users(wallet, upstream):
     assert len(upstream[0]) == 1
 
 
+def test_free_ai_statement_releases_difference_and_stops_after_overrun(wallet, upstream):
+    client, admin, member, _, _, _, _ = wallet
+    connection_id, _ = enable_free_ai(wallet, token_limit=3000, budget_minor=4)
+    route = f'{ADMIN}/connections/{connection_id}/statement-entries'
+    usage_route = f'{ADMIN}/free-ai/usage/platform/default'
+    payload = {'statement_ref': 'fixture-doc', 'line_ref': 'zero', 'provider_request_id': 'free-zero',
+               'currency': 'USD', 'amount_minor': 0}
+    upstream[2]['request_id'] = 'free-zero'
+    first = events(send(wallet, 'free-zero'))[-1]['receipt']
+    assert send(wallet, 'unbilled-block').json()['code'] == 42926
+    assert client.post(route, headers=member, json=payload).status_code == 403
+    row = data(client.post(route, headers=admin, json=payload))
+    assert row['free_run_id'] == first['run_id'] and row['attempt_id'] is None
+    assert row['status'] == 'matched_no_estimate'
+    assert data(client.post(route, headers=admin, json=payload)) == row
+    usage = data(client.get(usage_route, headers=admin))
+    assert usage['held_minor'] == 0 and usage['matched_statement_minor'] == 0
+    assert usage['awaiting_statement'] == 0 and usage['statement_exceeded'] is False
+    reconcile = data(client.get(f'{ADMIN}/wallet/reconciliation/runs/{first["run_id"]}', headers=admin))
+    assert reconcile['provider_request_id'] == 'free-zero' and reconcile['supplier_cost_minor'] == 0
+    assert reconcile['consistent'] is True and reconcile['debited_units'] == 0
+
+    upstream[2]['request_id'] = 'free-overrun'
+    second = events(send(wallet, 'free-overrun'))[-1]['receipt']
+    extra = {**payload, 'line_ref': 'overrun', 'provider_request_id': 'free-overrun', 'amount_minor': 5}
+    excess = data(client.post(route, headers=admin, json=extra))
+    assert excess['status'] == 'ceiling_exceeded' and excess['free_run_id'] == second['run_id']
+    duplicate = data(client.post(route, headers=admin, json={**extra, 'line_ref': 'duplicate'}))
+    assert duplicate['status'] == 'already_reconciled' and duplicate['free_run_id'] is None
+    usage = data(client.get(usage_route, headers=admin))
+    assert usage['statement_exceeded'] is True and usage['matched_statement_minor'] == 5
+    assert send(wallet, 'after-overrun').json()['code'] == 42926
+    assert len(upstream[0]) == 2 and balance(wallet)['available'] == 0
+
+
+def test_free_ai_statement_rejects_ambiguous_request_reference(wallet, upstream):
+    client, admin, _, _, _, model_id, _ = wallet
+    connection_id, _ = enable_free_ai(wallet, budget_minor=8)
+    upstream[2]['request_id'] = 'shared-reference'
+    events(send(wallet, 'free-shared-id'))
+    data(client.patch(f'{ADMIN}/models/{model_id}', headers=admin, json={
+        'supplier_rates': {'currency': 'USD', 'input_minor_per_million': 1000, 'output_minor_per_million': 1000},
+        'probe_max_cost_minor': 10,
+    }))
+    settings = client.app.state.settings
+    settings.ai_probe_daily_limit = 20
+    settings.ai_probe_daily_budget_minor = 100
+    settings.ai_probe_currency = 'USD'
+    data(client.post(f'{ADMIN}/models/{model_id}/probe', headers=admin, json={'capability': 'text'}))
+    row = data(client.post(f'{ADMIN}/connections/{connection_id}/statement-entries', headers=admin, json={
+        'statement_ref': 'fixture-doc', 'line_ref': 'shared', 'provider_request_id': 'shared-reference',
+        'currency': 'USD', 'amount_minor': 0,
+    }))
+    assert row['status'] == 'ambiguous' and row['free_run_id'] is None and row['attempt_id'] is None
+
+
+def test_free_ai_statement_can_match_late_provider_header_after_cancel(wallet, upstream):
+    client, admin, member, _, _, _, sessions = wallet
+    connection_id, _ = enable_free_ai(wallet)
+    _, _, controls, arrived, resume = upstream
+    controls.update(hold=True, request_id='late-free-reference')
+    with ThreadPoolExecutor(1) as pool:
+        request = pool.submit(send, wallet, 'cancel-free')
+        try:
+            assert arrived.wait(timeout=5)
+            with sessions() as db:
+                run = db.scalar(select(AIWalletRun).where(AIWalletRun.state == 'reserved'))
+                run_id, message_id = run.id, run.message_id
+            result = data(client.post(f'{AI}/messages/{message_id}/cancel', headers=member, json={'run_id': run_id}))
+            assert result['state'] == 'canceled'
+        finally:
+            resume.set()
+        assert events(request.result(timeout=8))[-1]['receipt']['debited_units'] == 0
+    row = data(client.post(f'{ADMIN}/connections/{connection_id}/statement-entries', headers=admin, json={
+        'statement_ref': 'fixture-doc', 'line_ref': 'canceled', 'provider_request_id': 'late-free-reference',
+        'currency': 'USD', 'amount_minor': 1,
+    }))
+    assert row['free_run_id'] == run_id
+    receipt = data(client.get(f'{AI}/runs/{run_id}/receipt', headers=member))
+    assert receipt['state'] == 'canceled' and receipt['debited_units'] == 0
+    assert 'provider_request_id' not in receipt
+
+
 def test_admin_published_credit_rates_lock_each_quote_and_replay(wallet):
     client, admin, member, _, _, model_id, _ = wallet
     grant(wallet, 5000)

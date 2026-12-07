@@ -9,7 +9,7 @@ from sqlalchemy import case, delete, func, select
 from ..database import begin_development_transaction
 from ..errors import ApiError
 from ..models import AIConversation, AIMessage, User
-from ..models.ai import AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletQuote, AIWalletRun
+from ..models.ai import AIFreeReservation, AIPlatformModel, AIPlatformStatementEntry, AIWalletBucket, AIWalletEvent, AIWalletQuote, AIWalletRun
 from ..time import utcnow
 from . import ai_free_budget, ai_model_governance, ai_platform_connections
 
@@ -134,22 +134,31 @@ def reconcile_run(db, run_id):
         func.sum(case((event.kind == 'settle', -event.reserved_delta), else_=0)).label('debited'),
         func.sum(event.reserved_delta).label('outstanding'),
     ).where(event.run_id == run_id).group_by(event.run_id).subquery()
-    row = db.execute(select(AIWalletRun, totals.c.held, totals.c.debited, totals.c.outstanding).outerjoin(
+    row = db.execute(select(AIWalletRun, totals.c.held, totals.c.debited, totals.c.outstanding,
+                            AIFreeReservation, AIPlatformStatementEntry).outerjoin(
         totals, totals.c.run_id == AIWalletRun.id,
+    ).outerjoin(AIFreeReservation, AIFreeReservation.run_id == AIWalletRun.id).outerjoin(
+        AIPlatformStatementEntry, AIPlatformStatementEntry.free_run_id == AIFreeReservation.run_id,
     ).where(AIWalletRun.id == run_id)).one_or_none()
     if row is None:
         raise ApiError(404, 40401, '生成记录不存在')
-    run, held, debited, outstanding = row
+    run, held, debited, outstanding, reservation, statement = row
     expected_outstanding = run.quoted_max if run.state == 'reserved' else 0
     return {
         **receipt(run), 'user_id': run.user_id, 'model_id': run.model_id,
         'provider_usage_quality': (
             'exact' if run.state == 'succeeded' else 'unknown' if run.dispatched_at else 'not_dispatched'
         ),
-        'supplier_cost_minor': None,
+        'supplier_cost_minor': statement.amount_minor if statement else None,
+        **({
+            'provider_request_id': reservation.provider_request_id,
+            'supplier_statement_id': statement.id if statement else None,
+            'supplier_currency': reservation.currency,
+        } if reservation else {}),
         'ledger_held_units': int(held or 0), 'ledger_debited_units': int(debited or 0),
         'ledger_outstanding_units': int(outstanding or 0),
-        'consistent': held == run.quoted_max and debited == run.debited and outstanding == expected_outstanding,
+        'consistent': (held or 0) == run.quoted_max and (debited or 0) == run.debited
+        and (outstanding or 0) == expected_outstanding,
     }
 
 

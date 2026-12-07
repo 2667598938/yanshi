@@ -1,12 +1,13 @@
 """SSE transport for the isolated wallet route."""
 import json
 from contextlib import aclosing
+from functools import partial
 
 import anyio
 from fastapi.responses import StreamingResponse
 
 from ..models import AIMessage
-from . import ai_wallet
+from . import ai_free_budget, ai_wallet
 from .ai_providers import ProviderError
 
 
@@ -47,8 +48,12 @@ def stream_run(sessions, run, provider, call):
                 else:
                     try:
                         model, messages = call
+                        complete = provider.complete_text
+                        if run.policy.get('free_ai'):
+                            remember = partial(ai_free_budget.record_provider_reference, sessions, run_id)
+                            complete = partial(complete, on_request_id=remember)
                         result = await anyio.to_thread.run_sync(
-                            provider.complete_text, model, messages, run.policy['max_output'],
+                            complete, model, messages, run.policy['max_output'],
                             abandon_on_cancel=True,
                         )
                     except ProviderError as error:
