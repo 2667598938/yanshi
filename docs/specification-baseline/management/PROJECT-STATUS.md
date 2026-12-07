@@ -2,10 +2,10 @@
 
 ## 当前交付状态 · 2026-12-07
 
-取样 main 为 `55d067ff31c9794148bec5c34b4511219191a3a3`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `1f9af28ee9cb0cd629e47ac70bfc955a321f8190`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** #32 草稿 `2ab3cde398ba6ed9c1afe54e066de7e3b9a94685` 已集成隔离注册到手动登录及 T32 拒绝分布，当前头专项 71 项已独立回读。Codex 2 接续 A5 证据映射。正式入口、Owner、钱包与部署分项验收。 [集成与派工](https://github.com/2667598938/yanshi/pull/117#issuecomment-7468081290) · [专项归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7468094164)
-- **学习。** 统计 CSV 分类已合入。专注复盘防重独立复验 15 项通过，等待同 SHA CI。 [CSV 集成](https://github.com/2667598938/yanshi/pull/113#issuecomment-7468000952) · [复盘复验](https://github.com/2667598938/yanshi/pull/116#issuecomment-7468020466) · [学习类型短时占比派工](https://github.com/2667598938/yanshi/pull/116#issuecomment-7468064107)
+- **身份。** #32 草稿 `264e0d7f72963797fc738365f15cb63325646ad1` 已集成 A5 映射，48 项合同中 44 项有隔离证据，4 项部分覆盖；集成头专项 71 项通过并回读。Codex 2 继续核对适用历史回归。正式入口、浏览器矩阵、Owner、钱包与部署分项验收。 [集成与派工](https://github.com/2667598938/yanshi/pull/120#issuecomment-7468190915) · [专项归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7468223232)
+- **学习。** 专注复盘防重及学习类型短时占比已合入。任务行操作已通过真实 Chromium 键盘验证和 9 项定向复验，待同 SHA CI。 [占比集成](https://github.com/2667598938/yanshi/pull/118#issuecomment-7468246777) · [任务行复验](https://github.com/2667598938/yanshi/pull/121#issuecomment-7468283606)
 - **协作与 AI。** 房间失联状态修正已通过同 SHA 独立复审和 CI 并合入。房间留言成功回执及旧轮询竞态修复已合入。Codex 4、5 按可用时间支援。#29 发布仍待原 Business 的固定整改候选。 [房间集成](https://github.com/2667598938/yanshi/pull/86#issuecomment-7461749731) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940) · [留言集成](https://github.com/2667598938/yanshi/pull/111#issuecomment-7467981704)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 
