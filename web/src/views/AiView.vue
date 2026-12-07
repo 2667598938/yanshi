@@ -846,11 +846,11 @@ async function send(attempt) {
         walletTerminal = true
         completed = true
         reply.streaming = false
-        Object.assign(reply, { prompt_tokens: evt.prompt_tokens, completion_tokens: evt.completion_tokens,
+        Object.assign(reply, {
           id: evt.message_id, truncated: wasTruncated(evt), suggested_tasks: evt.suggested_tasks || [],
           draft_tasks: evt.draft_tasks || [], suggested_focus: evt.suggested_focus || null,
           task_source: evt.task_source || (evt.suggested_tasks?.length ? 'code_block' : 'none'),
-          latency_ms: evt.latency_ms, tools: evt.tools || [], sources: evt.sources || [] })
+          tools: evt.tools || [], sources: evt.sources || [] })
         if (evt.conversation_id) moveDraftTo(evt.conversation_id)
         if (evt.title) conversationTitle.value = evt.title
       }
@@ -1079,7 +1079,6 @@ function historyMessages(rows, truncatedIds = []) {
       suggested_focus: m.draft_focus || null,
       draft_tasks: m.draft_tasks || [], task_source: m.task_source || (m.suggested_tasks?.length ? 'code_block' : 'none'),
       role: m.role, content: m.content, image_keys: m.image_keys || [], tools: m.tools || [], sources: m.sources || [],
-      prompt_tokens: m.prompt_tokens, completion_tokens: m.completion_tokens, latency_ms: m.latency_ms,
     }
   })
 }
@@ -1472,7 +1471,7 @@ async function importTasks(){
           </div>
           <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.truncated && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
           <div v-if="m.receipt" class="msg-usage" aria-label="用量收据">
-            测试额度扣减 {{ m.receipt.debited_units ?? '待结算' }}，预占 {{ m.receipt.quote_units }}
+            {{ m.receipt.debited_units == null ? '研时 Token 消耗待结算' : '研时 Token 消耗 ' + m.receipt.debited_units }}
           </div>
           <button v-else-if="isolatedText && m.runId && !m.historyActive && !m.streaming" type="button"
             class="act-btn" :disabled="m.receiptLoading" @click="loadReceipt(m)">查看用量收据</button>
@@ -1481,13 +1480,6 @@ async function importTasks(){
             <summary>参考资料 {{ m.sources.length }} 条</summary>
             <a v-for="source in m.sources" :key="source.url" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title || '查看来源' }}</a>
           </details>
-          <div v-if="m.role === 'assistant' && (m.completion_tokens || m.latency_ms)" class="msg-usage">
-            <template v-if="m.prompt_tokens || m.completion_tokens">
-              {{ (m.prompt_tokens || 0) + (m.completion_tokens || 0) }} tokens
-            </template>
-            <template v-if="m.prompt_tokens || m.completion_tokens"> · </template>
-            {{ ((m.latency_ms || 0) / 1000).toFixed(1) }}s
-          </div>
           <div v-if="m.role === 'assistant' && m.content && !m.streaming && !m.failed && !m.aborted" class="msg-actions">
             <button class="act-btn" title="复制 Markdown 原文" @click="copyAnswer(m)"><Copy :size="13" />复制回答</button>
           </div>

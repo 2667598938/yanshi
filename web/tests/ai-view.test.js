@@ -1057,7 +1057,8 @@ it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
   aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
     onEvent({ type: 'delta', text: '隔离测试回答' })
     onEvent({ type: 'done', message_id: 41, run_id: 'wallet-run',
-      receipt: { state: 'succeeded', quote_units: 132, debited_units: 21 } })
+      prompt_tokens: 500, completion_tokens: 299,
+      receipt: { state: 'succeeded', quote_units: 132, debited_units: 21, input_tokens: 500, output_tokens: 299 } })
   })
   await render({ consent: false })
   expect(wrapper.text()).toContain('可用 1230')
@@ -1077,7 +1078,8 @@ it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
     modelId: isolatedModel.id, content: '检查隔离钱包', conversationId: 41,
   }))
   expect(aiApi.createConversation).toHaveBeenCalledWith({ scene: 'kaoyan', title: '检查隔离钱包' })
-  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('测试额度扣减 21'))
+  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"]').text()).toBe('研时 Token 消耗 21'))
+  expect(wrapper.text()).not.toContain('799 tokens')
 })
 
 it('断线后重试同一个隔离钱包请求复用请求键与会话，页面仅保留一次问答', async () => {
@@ -1131,7 +1133,7 @@ it('重新打开正在生成的历史消息可刷新到终态，草稿不变并�
   await wrapper.findAll('button').find(button => button.text() === '查看用量收据').trigger('click')
   await flushPromises()
   expect(aiPlatform.receipt).toHaveBeenCalledExactlyOnceWith('history-run')
-  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('扣减 12')
+  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('研时 Token 消耗 12')
 })
 
 it('刷新前未收到结果时保存原请求，重开历史后恢复同一请求与收据', async () => {
@@ -1171,7 +1173,7 @@ it('刷新前未收到结果时保存原请求，重开历史后恢复同一请�
   expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined()
   await wrapper.findAll('button').find(button => button.text() === '查看用量收据').trigger('click')
   await flushPromises()
-  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('扣减 15')
+  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('研时 Token 消耗 15')
 })
 
 it.each([
