@@ -27,6 +27,20 @@ sudo chmod 0600 /etc/yanshi/server.env
 dc config --quiet
 docker build -f deploy/azure/Dockerfile.api -t "$API_IMAGE" .
 docker build -f deploy/azure/Dockerfile.web -t "$WEB_IMAGE" .
+docker run --rm -i --network none "$API_IMAGE" python - <<'PY'
+import pymupdf
+
+from app.services.ai_documents import extract_document
+
+with pymupdf.open() as text_pdf, pymupdf.open() as scanned_pdf:
+    page = text_pdf.new_page(width=500, height=220)
+    page.insert_text((30, 90), '简体中文测试', fontsize=34, fontname='china-s')
+    text = extract_document('text.pdf', text_pdf.tobytes())
+    assert text[0]['location'] == '第 1 页' and '简体中文测试' in text[0]['text'].replace(' ', ''), text
+    scanned_pdf.new_page(width=500, height=220).insert_image(page.rect, pixmap=page.get_pixmap())
+    scanned = extract_document('scan.pdf', scanned_pdf.tobytes())
+    assert scanned[0]['location'] == '第 1 页' and '简体中文测试' in ''.join(scanned[0]['text'].split()), scanned
+PY
 dc run --rm --no-deps api python -m alembic upgrade head
 dc run --rm --no-deps api python -m alembic check
 initialization=$(dc run --rm --no-deps api python -m app.seed --quiet)
