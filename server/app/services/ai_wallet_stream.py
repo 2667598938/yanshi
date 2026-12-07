@@ -65,6 +65,7 @@ def stream_run(sessions, run, provider, call):
                 yield event('delta', text=content, state='streaming')
                 yield event('done', state='succeeded', reply=content, conversation_id=convo_id,
                             prompt_tokens=outcome.input_tokens, completion_tokens=outcome.output_tokens,
+                            truncated=outcome.reason == 'output_limit',
                             receipt=ai_wallet.receipt(outcome))
             else:
                 yield event('error', state=outcome.state if outcome.state != 'succeeded' else 'interrupted',

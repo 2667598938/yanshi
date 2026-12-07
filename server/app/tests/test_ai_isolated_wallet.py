@@ -150,6 +150,22 @@ def test_wallet_provider_failure_releases_without_delivering(wallet, upstream, c
     assert balance(wallet)['available'] == 500 and balance(wallet)['reserved'] == 0
 
 
+def test_wallet_delivered_truncation_settles_verified_usage_and_survives_replay(wallet, upstream):
+    client, _, member, _, _, _, _ = wallet
+    grant(wallet, 500)
+    upstream[2]['finish_reason'] = 'length'
+    result = events(send(wallet, 'truncated'))[-1]
+    assert result['type'] == 'done' and result['truncated'] is True
+    assert result['receipt']['reason'] == 'output_limit'
+    assert result['receipt']['debited_units'] == 13
+    replay = events(send(wallet, 'truncated'))[-1]
+    assert replay['truncated'] is True and replay['receipt'] == result['receipt']
+    assert len(upstream[0]) == 1
+    history = data(client.get(f'{AI}/conversations/{result["conversation_id"]}', headers=member))['messages']
+    assert history[-1]['truncated'] is True and history[-1]['content'] == result['reply']
+    assert balance(wallet)['available'] == 487 and balance(wallet)['reserved'] == 0
+
+
 def test_wallet_concurrent_reservation_and_cancel_blocks_late_charge(wallet, upstream):
     client, _, member, other, _, _, sessions = wallet
     _, _, controls, arrived, resume = upstream

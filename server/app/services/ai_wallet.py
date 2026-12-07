@@ -99,6 +99,7 @@ def _trace(run, reason=None):
         'reason': TERMINAL_REASONS.get(reason),
         'interrupted': run.state in {'failed', 'interrupted', 'canceled'},
         'aborted': run.state == 'canceled', 'failed': run.state == 'failed',
+        'truncated': reason == 'output_limit',
     }, ensure_ascii=False)
 
 
@@ -212,8 +213,9 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         reason = 'expired'
     elif not convo or convo.request_token != run.id:
         reason = 'interrupted'
+    truncated = False
     if result:
-        content, inputs, outputs = result
+        content, inputs, outputs, truncated = result
         run.input_tokens, run.output_tokens = inputs, outputs
     if not reason:
         if (
@@ -242,10 +244,10 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         'succeeded' if not reason else 'canceled' if reason == 'canceled'
         else 'interrupted' if reason in {'expired', 'interrupted'} else 'failed'
     )
-    run.reason = reason
+    run.reason = 'output_limit' if run.state == 'succeeded' and truncated else reason
     run.finished_at = at
     if message:
-        message.tool_trace = _trace(run, reason)
+        message.tool_trace = _trace(run, run.reason)
         message.prompt_tokens, message.completion_tokens = run.input_tokens, run.output_tokens
         if run.state == 'succeeded':
             message.content = content

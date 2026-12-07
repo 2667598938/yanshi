@@ -290,18 +290,20 @@ class Provider:
         raw, _ = request_json(self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url)
         try:
             if self.anthropic:
-                if raw['stop_reason'] not in {'end_turn', 'stop_sequence', 'max_tokens'}:
+                finish_reason = raw['stop_reason']
+                if finish_reason not in {'end_turn', 'stop_sequence', 'max_tokens'}:
                     raise ProviderError('upstream_incomplete')
                 content = ''.join(item['text'] for item in raw['content'] if item['type'] == 'text')
             else:
                 choice = raw['choices'][0]
-                if choice['finish_reason'] not in {'stop', 'length'}:
+                finish_reason = choice['finish_reason']
+                if finish_reason not in {'stop', 'length'}:
                     raise ProviderError('upstream_incomplete')
                 content = choice['message']['content']
             if not isinstance(content, str) or not content.strip() or self.key in content:
                 raise ProviderError('upstream_protocol_error')
             inputs, outputs, _ = self._usage(raw)
-            return content, inputs, outputs
+            return content, inputs, outputs, finish_reason in {'length', 'max_tokens'}
         except (KeyError, IndexError, TypeError):
             raise ProviderError('upstream_protocol_error') from None
 

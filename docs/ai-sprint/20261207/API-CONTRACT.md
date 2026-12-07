@@ -44,4 +44,4 @@
 - `POST /ai/runs` 支持请求头 `Idempotency-Key` 或请求体 UUID `request_id`。使用同一键重试同一请求时，完成后重放原结果和收据，运行中返回 HTTP 409。将同一键用于不同请求会返回 HTTP 409。未传键时会创建新请求键。Codex 3 可使用 `request_id` 对接浏览器重试，无需修改通用 SSE 传输。
 - 额度不足返回 HTTP 402 / `40220`，供应商无出站。钱包锁内按额度桶到期顺序预占并创建生成记录，网络调用在事务外执行。成功时持久化消息和收据，以实际输入输出 Token 结算并释放差额，使用真实钱包事务和追加式账本。
 - `POST /ai/messages/{message_id}/cancel` 接受 `{run_id}`。仅消息所有者可取消。取消、失败、暂无可核实用量和无交付中断释放全部预占。若生成与取消竞争，先完成的终态事务生效。到期预约由定期任务回收，过期桶中的释放量直接过期。供应商在取消后仍可能返回结果，已取消的记录不会再次扣减。
-- `GET /ai/runs/{run_id}/receipt` 返回 `{run_id, state, reason, quote_units, debited_units, input_tokens, output_tokens, policy_version}`，仅生成记录所属用户可见。隔离 SSE 复用 `status`、`delta`、`done` 与 `error`。供应商结果先完整接收并核对，再将文本以 SSE 返回。隔离范围暂只含普通文本，图片、学习记录、工具和搜索关闭。
+- `GET /ai/runs/{run_id}/receipt` 返回 `{run_id, state, reason, quote_units, debited_units, input_tokens, output_tokens, policy_version}`，仅生成记录所属用户可见。隔离 SSE 复用 `status`、`delta`、`done` 与 `error`。供应商结果先完整接收并核对，再将文本以 SSE 返回。达到输出上限且交付可用内容时，按核验用量结算，收据标记 `reason=output_limit`，`done` 和历史消息含 `truncated=true`。隔离范围暂只含普通文本，图片、学习记录、工具和搜索关闭。
