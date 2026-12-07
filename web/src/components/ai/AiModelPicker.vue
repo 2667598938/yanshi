@@ -193,6 +193,9 @@ onBeforeUnmount(() => {
           :aria-selected="isAutoSelected ? 'true' : 'false'"
           @click="chooseAuto"
         >
+          <span class="ai-model-glyph is-auto" aria-hidden="true">
+            <Sparkles :size="15" />
+          </span>
           <div class="ai-model-main">
             <div class="ai-model-title-row">
               <span class="ai-model-name">{{ autoLabel }}</span>
@@ -201,7 +204,7 @@ onBeforeUnmount(() => {
             <div class="ai-model-desc">{{ autoDescription }}</div>
           </div>
           <span class="ai-model-check" aria-hidden="true">
-            <Check v-if="isAutoSelected" :size="16" />
+            <Check v-if="isAutoSelected" :size="12" :stroke-width="2.6" />
           </span>
         </button>
 
@@ -224,6 +227,9 @@ onBeforeUnmount(() => {
           :disabled="!m.available"
           @click="chooseModel(m)"
         >
+          <span class="ai-model-glyph" aria-hidden="true">
+            <Cpu :size="15" />
+          </span>
           <div class="ai-model-main">
             <div class="ai-model-title-row">
               <span class="ai-model-name">{{ m.name }}</span>
@@ -247,7 +253,7 @@ onBeforeUnmount(() => {
           </div>
 
           <span class="ai-model-check" aria-hidden="true">
-            <Check v-if="!isAutoSelected && modelValue === m.id" :size="16" />
+            <Check v-if="!isAutoSelected && modelValue === m.id" :size="12" :stroke-width="2.6" />
           </span>
         </button>
       </div>

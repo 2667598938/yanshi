@@ -197,26 +197,30 @@ onBeforeUnmount(() => {
         <span v-if="attachmentCount > 0" class="ai-ctrl-popover-meta">{{ attachmentCount }}/{{ maxAttachments }}</span>
       </div>
 
-      <div class="ai-attach-grid" :class="{ 'single-col': availableItems.length <= 2 }">
+      <div class="ai-attach-grid">
         <button
-          v-for="item in availableItems"
+          v-for="(item, idx) in availableItems"
           :key="item.key"
           type="button"
           role="menuitem"
           class="ai-attach-item"
-          :class="{ 'is-active': item.active }"
+          :class="{
+            'is-active': item.active,
+            'has-divider': idx > 0 && item.key === 'search',
+          }"
           :data-capability="item.key"
           :aria-pressed="item.key === 'search' || item.key === 'voice' ? (item.active ? 'true' : 'false') : undefined"
           :disabled="disabled || item.itemDisabled"
           @click="onSelectItem(item)"
         >
           <span class="ai-attach-ic" aria-hidden="true">
-            <component :is="item.icon" :size="16" />
+            <component :is="item.icon" :size="15" />
           </span>
           <span class="ai-attach-copy">
             <span class="ai-attach-label">{{ item.label }}</span>
             <span class="ai-attach-sub">{{ item.sub }}</span>
           </span>
+          <span v-if="item.key === 'search'" class="ai-attach-switch" aria-hidden="true"></span>
           <span v-if="item.stateLabel" class="ai-attach-state">{{ item.stateLabel }}</span>
         </button>
       </div>

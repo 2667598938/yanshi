@@ -261,6 +261,7 @@ describe('ai-controls.css 响应式与双主题', () => {
     expect(popoverStyle.right).toBe('12px')
 
     const gridStyle = getComputedStyle(hostEl.querySelector('.ai-attach-grid'))
-    expect(gridStyle.gridTemplateColumns).toBe('minmax(0, 1fr)')
+    expect(gridStyle.display).toBe('flex')
+    expect(gridStyle.flexDirection).toBe('column')
   })
 })

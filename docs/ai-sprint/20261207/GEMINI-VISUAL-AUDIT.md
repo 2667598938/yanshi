@@ -36,13 +36,13 @@
 5. `web/tests/ai-controls.test.js`
    - 9 项组件与响应式 CSS 单元测试。
 
-### 实机截图自查并已修复的问题（已合入独占文件）
+### 视觉升级与实机截图自查修复（已合入独占文件）
 
-在无头 Edge 1440×900 与 390×844（含模拟软键盘 460px 视口）实机截图中发现并当场修复：
-1. **弹窗重叠**：JS 触发点击另一菜单未经过 `pointerdown` 时可能出现双弹窗同时展开；已在 `AiModelPicker.vue` / `AiAttachmentMenu.vue` 增加 `yanshi:ai-popover-open` 互斥关闭事件及对应单测。
-2. **浮层轻微透底**：原 `--ac-popover-bg` 0.94 透明度下底部的消息状态卡片微弱透出；已提升至 `0.97`（深色 `rgba(26,29,36,0.97)` / 浅色 `rgba(255,255,255,0.97)`）并加强 `blur(28px) saturate(175%)`。
-3. **移动端状态栏留白偏松**：390px 下 `.ai-msg-state-actions` 强制 `width: 100%` 导致“已停止/失败”等短文案下多出一行空白；已改为自然右侧对齐，仅在换行时折行。
-4. **桌面端第 5 项“联网搜索”标题折行**：双列网格下第 5 项宽度不足导致“联网搜 / 索”折行；已设置 `.ai-attach-item:last-child:nth-child(odd) { grid-column: 1 / -1; }` 并限制 `.ai-attach-label { white-space: nowrap; }`。
+结合用户视觉复核反馈与 Antigravity 克制精密光影体系完成组件重塑，并在无头 Edge 1440×900 与 390×844（含模拟软键盘 460px 视口）最新实机截图中验证通过：
+1. **Antigravity 双主题玻璃光影重塑**：深色采用烟熏黑曜石半透底色与顶部高光发丝线（`inset 0 1px 0`），浅色采用陶瓷柔雾玻璃并继承研时蓝紫流光主色；移除列表内多余内框线，改用轻量悬停高亮、32px 圆角图标块与右侧圆形渐变对勾。
+2. **弹窗互斥与防透底加固**：在 `AiModelPicker.vue` / `AiAttachmentMenu.vue` 增加 `yanshi:ai-popover-open` 互斥关闭事件，并将 `--ac-popover-bg` 提升至 `0.985`（深色 `rgba(18, 20, 27, 0.985)` / 浅色 `rgba(255, 255, 255, 0.985)`）配合 `backdrop-filter: blur(32px) saturate(185%)`，实机截图已彻底消除底层状态栏透字。
+3. **附件面板与微开关收敛**：桌面与移动端统一收敛为单列紧凑清单，将 `search`（联网搜索）通过分割线置底并配备微胶囊滑动开关（`.ai-attach-switch`），消除第 5 项折行并降低视觉噪声。
+4. **消息状态轻量化与 390px 对齐**：将状态栏收紧为细长内联提示条，390px 下 `.ai-msg-state-actions` 改为自然右侧对齐，消除短文案下的冗余空行。
 
 ---
 
@@ -116,7 +116,7 @@
 | 验证项 | 命令 | 退出码 | 实际结果 |
 |---|---|---|---|
 | 独占组件与 AI 前端测试集 | `node .\node_modules\vitest\vitest.mjs run --pool=forks tests/ai-controls.test.js tests/ai-view.test.js tests/ai-responsive.test.js tests/ai-answer.test.js tests/ai-models-search.test.js tests/ai-settings-owner.test.js tests/ai-settings-p3d.test.js` | `0` | **7 个文件，64 项测试全部通过**（含 `ai-controls.test.js` 9 项） |
-| 全站前端生产构建 | `npm run build`（基线 + 独占文件） | `0` | Vite 8.3.5 构建通过（40.58s），输出仓库既有的 `api/index.js` 与 `stores/auth.js` 动静态混用提示 |
+| 全站前端生产构建 | `npm run build`（基线 + 独占文件） | `0` | Vite 8.3.5 构建通过（37.43s），输出仓库既有的 `api/index.js` 与 `stores/auth.js` 动静态混用提示 |
 | 独占组件无头浏览器实机截图 | Edge Headless CDP（1440×900 & 390×844，深/浅主题，键盘 460px） | `0` | `mobileOverflow: false`，已人工逐张核对 PNG 截图 |
 | Codex 3 PR #133 (`0edafce8`) 实机截图 | Edge Headless CDP（1440×900 & 390×844，深/浅主题，键盘 460px，模拟 `/api/v1/*`） | `0` | 已捕获全部场景截图，定位上述 8 项具体视觉/交互缺陷 |
 | Codex 2 PR #132 (`ee573ec7`) 实机截图 | Edge Headless CDP（1440×900 浅/深系统主题 & 390×844） | `0` | `adminOverflow390: false`，定位系统深色割裂与移动端首屏密度问题 |
