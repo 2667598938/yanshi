@@ -2559,12 +2559,12 @@
         "4C-ID-015",
         "4C-ID-016"
       ],
-      "status": "fixing",
-      "dev_status": "submitted",
-      "audit_status": "changes_requested",
-      "runtime_status": "failed",
-      "candidate_sha": "88943f1a43320e298b99b1e0d39482b783026c54",
-      "reviewed_sha": "88943f1a43320e298b99b1e0d39482b783026c54",
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "a66a8317911e66956d900a50307af9c1db49fe92",
+      "reviewed_sha": "a66a8317911e66956d900a50307af9c1db49fe92",
       "spec_ref": "f479280ab3f074a8b9e26a565205acca55ef6a04",
       "code_base_ref": "f479280ab3f074a8b9e26a565205acca55ef6a04",
       "target_branch": "feat/four-codex-identity-registration-page-017",
@@ -2582,10 +2582,17 @@
       "acceptance": [
         "使用真实 Vue、Chromium 与隔离 PostgreSQL 核对协议、验证码、意图、注册确认及重试。"
       ],
-      "next_action": "Codex 2 修复 T25 成功响应无法解析时的原确认恢复，交新 SHA 复审。",
+      "next_action": "已接续 4C-ID-018。",
       "review_checkpoint": {
         "reviewer": "codex-1",
-        "review": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467052508"
+        "review": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467212146"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/96",
+        "merge_sha": "fae5572c5bd63b3fb4ed549fa6941fbe7fe16af9",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47717438063",
+        "readback": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467243713"
       }
     },
     {
@@ -2597,12 +2604,12 @@
       "depends_on": [
         "4C-LEARN-026"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "1051eb5f211ab3c7fe510f97f7f299161eccd0e3",
+      "reviewed_sha": "1051eb5f211ab3c7fe510f97f7f299161eccd0e3",
       "spec_ref": "21c80de5b5585b28fe070553f81e7a4534a0b016",
       "code_base_ref": "21c80de5b5585b28fe070553f81e7a4534a0b016",
       "target_branch": "fix/four-codex-stats-week-goal-028",
@@ -2612,12 +2619,172 @@
         "web/src/views/StatsView.vue",
         "web/tests/stats-week-goal.test.js"
       ],
-      "pr": null,
+      "pr": 99,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/97#issuecomment-7467147947",
       "acceptance": [
         "按 STAT-D04/T24 显示实际比例，视觉填充达标后封顶；复核 0%、未达标、达标和 120%。"
       ],
-      "next_action": "交独立复验和实际证据。"
+      "next_action": "已接续 4C-LEARN-029。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/99#issuecomment-7467189243"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/99",
+        "merge_sha": "0abe76ab33c0dc1cbd6a623f0806daf30b93f819",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47717405997",
+        "readback": "https://github.com/2667598938/yanshi/pull/99#issuecomment-7467311600"
+      }
+    },
+    {
+      "id": "4C-ID-018",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "隔离登录和普通会话列表",
+      "scope": "以真实 Chromium 三上下文验证登录、会话隔离、Cookie 属性及公开投影。",
+      "depends_on": [
+        "4C-ID-017"
+      ],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "84a849317c1518833af8ed793fe20364d7ab1444",
+      "reviewed_sha": "84a849317c1518833af8ed793fe20364d7ab1444",
+      "spec_ref": "fae5572c5bd63b3fb4ed549fa6941fbe7fe16af9",
+      "code_base_ref": "fae5572c5bd63b3fb4ed549fa6941fbe7fe16af9",
+      "target_branch": "feat/four-codex-identity-session-page-018",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-session-page-018",
+      "write_paths": [
+        "web/identity-session-a5/SessionView.vue",
+        "web/identity-session-a5/index.html",
+        "web/identity-session-a5/main.js",
+        "web/identity-session-a5/vite.config.js",
+        "rebuild/r1-01a/tests/browser_session_check.py"
+      ],
+      "pr": 101,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/96#issuecomment-7467243713",
+      "acceptance": [
+        "以真实 Chromium 三上下文验证登录、会话隔离、Cookie 属性及公开投影。"
+      ],
+      "next_action": "已接续 4C-ID-019。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/101#issuecomment-7467336687"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/101",
+        "merge_sha": "abaefbc38528eae17a936d53beb8f54eb894f334",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47718299520",
+        "readback": "https://github.com/2667598938/yanshi/pull/101#issuecomment-7467342707"
+      }
+    },
+    {
+      "id": "4C-ID-019",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "T46 隔离页面当前会话退出",
+      "scope": "验证正常退出、同名 Cookie 清理、旧访问拒绝及确认丢失后的本地状态。",
+      "depends_on": [
+        "4C-ID-018"
+      ],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "abaefbc38528eae17a936d53beb8f54eb894f334",
+      "code_base_ref": "abaefbc38528eae17a936d53beb8f54eb894f334",
+      "target_branch": "test/four-codex-identity-session-logout-019",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-session-logout-019",
+      "write_paths": [
+        "web/identity-session-a5/SessionView.vue",
+        "rebuild/r1-01a/tests/browser_session_check.py"
+      ],
+      "pr": null,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/101#issuecomment-7467346519",
+      "acceptance": [
+        "验证正常退出、同名 Cookie 清理、旧访问拒绝及确认丢失后的本地状态。"
+      ],
+      "next_action": "提交完整候选 SHA 和实际验收证据。"
+    },
+    {
+      "id": "4C-LEARN-029",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "首页目标显示实际比例",
+      "scope": "按 STAT-D01/T24 让首页显示真实超额比例，图形与 ARIA 数值封顶。",
+      "depends_on": [],
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "4c1bcaee800b8c3648bee79b8066be9b365a6ff4",
+      "reviewed_sha": "4c1bcaee800b8c3648bee79b8066be9b365a6ff4",
+      "spec_ref": "21c80de5b5585b28fe070553f81e7a4534a0b016",
+      "code_base_ref": "21c80de5b5585b28fe070553f81e7a4534a0b016",
+      "target_branch": "fix/four-codex-home-daily-goal-029",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-home-daily-goal-029",
+      "write_paths": [
+        "web/src/views/HomeView.vue",
+        "web/tests/home-daily-goal.test.js"
+      ],
+      "pr": 100,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/99#issuecomment-7467225658",
+      "acceptance": [
+        "按 STAT-D01/T24 让首页显示真实超额比例，图形与 ARIA 数值封顶。"
+      ],
+      "next_action": "已接续 4C-LEARN-030。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/100#issuecomment-7467282503"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/100",
+        "merge_sha": "c1f85c1e2d2791dfecc45679d53c52714c76bbd4",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47717962111",
+        "readback": "https://github.com/2667598938/yanshi/pull/100#issuecomment-7467367507"
+      }
+    },
+    {
+      "id": "4C-LEARN-030",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "个人名片显示今日实际目标比例",
+      "scope": "按 STAT-D01/T24 验证我的页及账号设置中共享名片的实际百分比和无障碍填充。",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "submitted",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "c35d23e4a461a9c466c9956b86bb1157ed8ba1ba",
+      "reviewed_sha": "c35d23e4a461a9c466c9956b86bb1157ed8ba1ba",
+      "spec_ref": "3986c120b6e036dcc79e5d52789c9c2893e12a4f",
+      "code_base_ref": "3986c120b6e036dcc79e5d52789c9c2893e12a4f",
+      "target_branch": "fix/four-codex-profile-daily-goal-030",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-profile-daily-goal-030",
+      "write_paths": [
+        "web/src/components/ProfileCard.vue",
+        "web/tests/profile-daily-goal.test.js"
+      ],
+      "pr": 102,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/100#issuecomment-7467305901",
+      "acceptance": [
+        "按 STAT-D01/T24 验证我的页及账号设置中共享名片的实际百分比和无障碍填充。"
+      ],
+      "next_action": "已独立复验 6 项，待同 SHA CI。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/102#issuecomment-7467356811"
+      }
     }
   ],
   "required_workflows_by_pr": {
@@ -2642,10 +2809,10 @@
       },
       {
         "source_pr": 32,
-        "head_sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
+        "head_sha": "abaefbc38528eae17a936d53beb8f54eb894f334",
         "affected": "V-A1–V-A5 及身份正式集成",
         "owner": "codex-2",
-        "next_action": "T12 和 T22 隔离切片已集成，继续 A5 正式页面及外部前置。"
+        "next_action": "A5 隔离注册、登录及会话列表已集成。继续 T46，正式入口、Owner、钱包及部署逐项验收。"
       },
       {
         "source": "HIST",
@@ -2662,20 +2829,19 @@
       "source": "main"
     },
     "latest_integration": {
-      "main_sha": "21c80de5b5585b28fe070553f81e7a4534a0b016",
-      "identity_sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
-      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7461789177",
-      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/93#issuecomment-7461764181",
-      "identity_artifact_sha": "f479280ab3f074a8b9e26a565205acca55ef6a04",
+      "main_sha": "c1f85c1e2d2791dfecc45679d53c52714c76bbd4",
+      "identity_sha": "abaefbc38528eae17a936d53beb8f54eb894f334",
+      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7467374793",
+      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/101#issuecomment-7467342707",
+      "identity_artifact_sha": "abaefbc38528eae17a936d53beb8f54eb894f334",
       "a5_crosswalk_readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130"
     },
     "queue_review": {
-      "pr": 94,
+      "pr": 98,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "3e06c838822b0828d718048d59297ac3c5db8e49",
-      "review": "https://github.com/2667598938/yanshi/pull/94#issuecomment-7461834466",
-      "merge_sha": "02faae465cfe45817787bcb207214babd390fc50"
+      "reviewed_sha": "7f8e5000915d7b44842de3c05719a2e673272719",
+      "readback": "https://github.com/2667598938/yanshi/pull/98#issuecomment-7467302331"
     }
   }
 }
