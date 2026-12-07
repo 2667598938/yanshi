@@ -9,6 +9,8 @@
 
 最新候选、运行证据及恢复入口见[串行检查点](../evidence/serial-handoff-20261207/README.md)。身份 #145、矩阵 #146、解散修复 #147 均保留待审草稿。
 
+- 历史录分页 #166 已推送断线恢复整改 `0381e5cb59174fc815f26d2dd4e9c535c0906504`，套卷及二刷明确提示读取失败并支持重试。定向 15 通过，前端全量 697 通过、1 跳过，构建通过。待当前候选 CI、独立复审及父 #165 集成。[验证及接力](https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453)
+
 ## 当前交付状态 · 2026-12-07
 
 取样 main 为 `1f9af28ee9cb0cd629e47ac70bfc955a321f8190`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)

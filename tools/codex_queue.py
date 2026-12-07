@@ -219,8 +219,11 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
         lines.extend([
             f"当前唯一执行者：{writer['executor']}｜{writer['task_id']}｜{writer['target_branch']}",
             f"当前工作目录：{writer['workspace']}",
-            "原并行派工已暂停。以下角色及领取状态保留供历史追溯。",
+            "原并行派工已暂停。任务卡按当前串行领取显示写入范围。",
         ])
+        if owner is None or owner == writer["executor"]:
+            current_action = writer.get("current_action") or "核对当前领取的合同、远端候选及交接记录。"
+            lines.append(f"  当前领取下一动作: {current_action}")
     for role, description in ROLES.items():
         if owner is None or role == owner:
             lines.append(f"{role}: {description}")
@@ -237,7 +240,22 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
         lines.append("  依赖: " + (", ".join(task["depends_on"]) or "无队列内依赖"))
         if unmet:
             lines.append("  等待依赖: " + ", ".join(f"{dep} ({by_id[dep]['status']})" for dep in unmet))
-        if task["status"] == "blocked":
+        claimed = writer is not None and (
+            (owner is None or owner == writer["executor"])
+            and task["id"] == writer["task_id"]
+            and task.get("target_branch") == writer["target_branch"]
+            and task["status"] in {"assigned", "working", "fixing"}
+            and not unmet
+        )
+        historical = writer is not None and not claimed
+        if historical:
+            if task["owner"] == writer["executor"]:
+                lines.append("  交接状态: 当前未领取写入。")
+            elif task["status"] in ACTIVE:
+                lines.append("  交接状态: 原派工已暂停，等待串行领取。")
+            else:
+                lines.append("  交接状态: 保留原任务记录。")
+        elif task["status"] == "blocked":
             lines.append("  执行条件: blocked；先处理任务卡阻断，无关且已满足条件的任务可继续。")
         elif unmet:
             lines.append("  执行条件: 预分配等待中，不得开始依赖性实施。")
@@ -245,11 +263,13 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
             lines.append("  执行条件: 台账标记 done；真实验收须另查证据。")
         else:
             lines.append("  执行条件: 队列内依赖已满足；仍须核验任务合同与外部阻断。")
-        action = task.get("next_action", task.get("next_actions", "按任务卡和总控交接执行"))
-        if isinstance(action, list):
-            action = "；".join(str(item) for item in action)
-        lines.append(f"  下一动作: {action}")
-        lines.append("  可写路径: " + (", ".join(task["write_paths"]) or "无（只读准备）"))
+        if writer is None:
+            action = task.get("next_action", task.get("next_actions", "按任务卡和总控交接执行"))
+            if isinstance(action, list):
+                action = "；".join(str(item) for item in action)
+            lines.append(f"  下一动作: {action}")
+        path_label = "历史范围" if historical else "可写路径"
+        lines.append(f"  {path_label}: " + (", ".join(task["write_paths"]) or "无（只读准备）"))
         if task.get("pr"):
             lines.append(f"  产出 PR（未远端核验）: {task['pr']}")
     return "\n".join(lines)

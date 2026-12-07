@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "OWN-D12",
-    "next_action": "核对发布版本是否可读并补齐部署验证；游客计时入口继续等待合格的跨标签页唯一写入证据。",
+    "next_task_id": "4C-GOV-001",
+    "next_action": "校正 #146 交付矩阵的固定代码父提交；#166 等当前候选复审及 #165 集成。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "project": "Yanshi",
@@ -330,6 +330,21 @@
         "local_status": "8 targeted, isolated backup CLI success and failure preservation passed",
         "audit_status": "pending",
         "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "EXM-D01-R03",
+        "pr": 166,
+        "candidate_sha": "0381e5cb59174fc815f26d2dd4e9c535c0906504",
+        "branch": "feat/paper-score-history-pagination-20261207",
+        "workspace": "/workspace/yanshi-paper-history",
+        "paths": [
+          "web/src/views/PapersView.vue",
+          "web/src/views/RetestView.vue",
+          "web/tests/review-v3.test.js"
+        ],
+        "local_status": "15 targeted passed; 697 frontend passed, 1 skipped; build passed",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"
       }
     ]
   },

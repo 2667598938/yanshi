@@ -16,8 +16,9 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "OWN-D12",
-    "next_action": "核对发布版本是否可读并补齐部署验证；游客计时入口继续等待合格的跨标签页唯一写入证据。",
+    "current_action": "按 #144 独立审查修复历史角色领取提示并提交复审。",
+    "next_task_id": "4C-GOV-001",
+    "next_action": "按 #146 独立审查校正交付矩阵各叠加 PR 的实际代码父提交。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "current_pr": 144
@@ -4228,6 +4229,31 @@
       "external_gates": [
         "#155 独立审查和集成；生产备份与异地/远程对象独立验收。"
       ]
+    },
+    {
+      "id": "EXM-D01-R03",
+      "title": "历史录分页断线恢复",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "15 targeted passed; 697 frontend passed, 1 skipped; build passed",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "55a88772156790dd0934a67e52acb2309d3d9c1b",
+      "candidate_sha": "0381e5cb59174fc815f26d2dd4e9c535c0906504",
+      "target_branch": "feat/paper-score-history-pagination-20261207",
+      "base_branch": "feat/manual-paper-score-retakes-20261207",
+      "workspace": "/workspace/yanshi-paper-history",
+      "pr": 166,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/PapersView.vue",
+        "web/src/views/RetestView.vue",
+        "web/tests/review-v3.test.js"
+      ],
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"],
+      "external_gates": ["候选 SHA 的 CI、独立复审与父 PR #165 集成。"]
     }
   ],
   "required_workflows_by_pr": {
