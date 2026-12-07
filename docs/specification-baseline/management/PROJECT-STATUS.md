@@ -13,6 +13,7 @@
 - 热力图日期详情 #167 保留「未分类」及归档科目，候选 `868cab3ab4351d995baa86da483bf4595a51131d`。定向 9 通过，全量 692 通过、1 跳过，真实 Chromium 两种视口及构建通过。专注原任务 #124 已合入 main，隔离身份负例 #125 已合入身份集成分支并由 #145 继承。[统计候选](https://github.com/2667598938/yanshi/pull/167) · [专注集成](https://github.com/2667598938/yanshi/pull/124#issuecomment-7468461220) · [身份集成](https://github.com/2667598938/yanshi/pull/125#issuecomment-7468395388)
 - 全项目对账 #146 修正 55 行代码父提交。验证覆盖 1,773 个需求编号以及 F5 的 555 个用例和 114 个不变量的结构。逐域运行验收以各候选的证据为准。[矩阵验证](https://github.com/2667598938/yanshi/pull/146#issuecomment-7499546615)
 - 游客专注 #160 在真实双标签并发时可保存两条重叠记录，未产生同步队列，继续阻断游客计时入口。生产发布候选 #164 的容器冒烟通过。公开生产 API 版本端点返回 404，Web 版本路径返回 HTML。读取 `DEPLOY_ENABLED` 返回 403，生产 SHA、镜像 digest 及恢复条件待核。[双标签原始输出](../evidence/serial-handoff-20261207/guest-timer-two-tabs.txt) · [容器 CI](https://github.com/2667598938/yanshi/actions/runs/47881009907)
+- AI 稳定性已继承 #134 的冻结候选及 #141 的组合提交，已按同候选独立意见与 Git 祖先关系回填中央队列。供应商语音、Brave、#29 正式安全与生产开放仍按各自门禁验收。[独立意见](https://github.com/2667598938/yanshi/pull/134#pullrequestreview-6219808916) · [组合 CI](https://github.com/2667598938/yanshi/actions/runs/47805187136)
 
 ## 当前交付状态 · 2026-12-07
 

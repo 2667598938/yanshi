@@ -3649,10 +3649,10 @@
       "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
       "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
       "status": "review",
-      "dev_status": "candidate",
-      "audit_status": "not_run",
-      "reviewed_sha": null,
-      "runtime_status": "integration_pending",
+      "dev_status": "integrated",
+      "audit_status": "partial",
+      "reviewed_sha": "851ec950d2a1b61371b8023888730978b420f871",
+      "runtime_status": "independent combined window: 444 backend and 664 frontend passed; production provider gates open",
       "write_paths": [
         "docs/ai-sprint/20261207/codex4/API-CONTRACT.md",
         "server/app/routers/ai.py",
@@ -3679,19 +3679,30 @@
         "server/app/tests/test_ai_vision_tools.py",
         "server/app/tests/test_model_catalog_current.py"
       ],
-      "candidate_sha": "b3092d5770d3104d107ae7446833b9bd2e0a220b",
+      "candidate_sha": "851ec950d2a1b61371b8023888730978b420f871",
       "source_evidence": [
         "https://github.com/2667598938/yanshi/pull/134",
+        "https://github.com/2667598938/yanshi/pull/134#pullrequestreview-6219808916",
+        "https://github.com/2667598938/yanshi/pull/142#issuecomment-7485271855",
         "docs/ai-sprint/20261207/codex4/API-CONTRACT.md"
       ],
       "external_gates": [
-        "真实供应商执行依赖 Gateway 计量授权。PDF 锁文件及 OCR 系统依赖须单独审查。"
+        "#29 对应正式安全验收及生产开放持续跟踪；语音缺授权模型，Brave 缺服务端凭据。"
       ],
       "acceptance": [
         "普通用户请求与管理员走普通入口均受 40920。历史与取消保持真实会话所有权。",
         "通过 SSE、合成多模态和旧 AI 回归迁移，保留非 AI 测试断言。"
       ],
-      "next_action": "Codex 4 接续已登记的纯 AI 旧回归。混合账户、支付、房间和学习回归由 4C-AI-REGRESSION-005 接续。"
+      "next_action": "保留组合通过的独立审查范围。供应商语音、联网及生产开放按原门禁验收。",
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/134",
+        "merge_sha": "e2b9759e840f07445d11f63749d2d75ed31745df",
+        "combination_pr": "https://github.com/2667598938/yanshi/pull/141",
+        "combination_candidate_sha": "386b2c89fd779251b958c5d0569696d49ef117e0",
+        "combination_ci": "https://github.com/2667598938/yanshi/actions/runs/47805187136",
+        "main_merge_sha": "5cfd338a171e4157d6969f4ec01ed167623ca7e3",
+        "verified_main_sha": "591ad256a69d0e30e276ba58f1b125934fd6bc49"
+      }
     },
     {
       "id": "4C-AI-REGRESSION-005",
