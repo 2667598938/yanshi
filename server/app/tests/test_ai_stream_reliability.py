@@ -1,0 +1,103 @@
+"""Protocol and persistence checks using synthetic data."""
+import asyncio
+from datetime import timedelta
+
+import pytest
+
+from app.models import AIConversation, AIMessage
+from app.routers.ai import checkpoint, msg_dict, run_trace
+from app.services.ai_stream import StreamInterrupted, decode_event, sse_data
+from app.time import utcnow
+from conftest import login
+
+
+def read_wire(wire):
+    async def chunks():
+        for value in wire:
+            yield bytes([value])
+
+    async def collect():
+        return [decode_event(payload) async for payload in sse_data(chunks())]
+
+    return asyncio.run(collect())
+
+
+def test_utf8_crlf_multiline_duplicate_tail_order():
+    event = 'id: 9\r\ndata: {"type":"delta",\r\ndata: "text":"你好"}\r\n\r\n'
+    wire = ': heartbeat\r\n\r\n' + event + event + 'id: 10\r\ndata: {"type":"done"}'
+    assert read_wire(wire.encode()) == [{"type": "delta", "text": "你好"}, {"type": "done"}]
+
+
+@pytest.mark.parametrize("wire", [
+    b'data: {"type":\n\ndata: {"type":"done"}\n\n',
+    b'data: {"text":"\xf0\x9f',
+    b'id: 2\ndata: {}\n\nid: 1\ndata: {}',
+])
+def test_bad_stream_cannot_complete(wire):
+    with pytest.raises(StreamInterrupted):
+        read_wire(wire)
+
+
+def owner_headers(client):
+    login_data = login(client, "admin@test.com", "Admin2028")
+    return {"Authorization": "Bearer " + login_data["access_token"]}
+
+
+@pytest.mark.parametrize("path", ["/chat", "/chat/stream"])
+def test_platform_gate_for_auto_and_manual(client, path):
+    headers = owner_headers(client)
+    for selector in ({}, {"model_mode": "auto"}, {"model_mode": "manual", "model_id": "selected"}):
+        response = client.post("/api/v1/ai" + path, headers=headers, json={"content": "synthetic", **selector})
+        assert (response.status_code, response.json()["code"]) == (409, 40920)
+    assert client.put("/api/v1/ai/key", headers=headers, json={}).status_code == 403
+    response = client.post("/api/v1/ai/models", headers=headers, json={})
+    assert (response.status_code, response.json()["code"]) == (409, 40920)
+
+
+@pytest.mark.parametrize("state", ["succeeded", "truncated", "canceled", "failed", "interrupted"])
+def test_run_checkpoint_terminal_is_persistent_and_immutable(client, state):
+    db_factory = client.app.state.session_factory
+    run_id = "a" * 32
+    with db_factory() as db:
+        convo = AIConversation(user_id=1)
+        db.add(convo)
+        db.flush()
+        msg = AIMessage(conversation_id=convo.id, role="assistant", content="",
+                        tool_trace=run_trace(run_id, "waiting_first_token"))
+        db.add(msg)
+        db.commit()
+        mid, cid = msg.id, convo.id
+        assert msg_dict(msg)["state"] == "waiting_first_token"
+        assert checkpoint(db, mid, run_id, "streaming", "partial") == "streaming"
+        reason = "synthetic terminal reason" if state != "succeeded" else None
+        assert checkpoint(db, mid, run_id, state, "answer", reason=reason) == state
+        assert checkpoint(db, mid, run_id, "failed", "late writer") == state
+    detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=owner_headers(client)).json()["data"]
+    saved = detail["messages"][0]
+    assert (saved["state"], saved["reason"], saved["content"], saved["run_id"]) == (state, reason, "answer", run_id)
+
+
+@pytest.mark.parametrize("expired", [True, False])
+def test_history_recovers_expired_lease_and_explicit_cancel_preserves_partial(client, expired):
+    run_id = "b" * 32
+    with client.app.state.session_factory() as db:
+        expiry = utcnow() + timedelta(minutes=-1 if expired else 1)
+        convo = AIConversation(user_id=1, request_token=run_id, busy_until=expiry)
+        db.add(convo)
+        db.flush()
+        msg = AIMessage(conversation_id=convo.id, role="assistant", content="partial",
+                        tool_trace=run_trace(run_id, "streaming"))
+        db.add(msg)
+        db.commit()
+        mid, cid = msg.id, convo.id
+    headers = owner_headers(client)
+    path = f"/api/v1/ai/conversations/{cid}"
+    state = client.get(path, headers=headers).json()["data"]["messages"][0]["state"]
+    assert state == ("interrupted" if expired else "streaming")
+    response = client.post(f"/api/v1/ai/messages/{mid}/cancel", headers=headers, json={"run_id": run_id})
+    assert response.status_code == 200
+    state = "interrupted" if expired else "canceled"
+    assert response.json()["data"]["state"] == state
+    saved = client.get(path, headers=headers).json()["data"]["messages"][0]
+    assert (saved["state"], saved["content"]) == (state, "partial")
+    assert saved["reason"]

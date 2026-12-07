@@ -128,50 +128,125 @@ export async function streamPost(path, body, onEvent, { signal } = {}) {
     err.status = res.status
     throw err
   }
+  if (!res.headers.get('content-type')?.toLowerCase().startsWith('text/event-stream')) {
+    throw Object.assign(new Error('服务器未返回流式响应'), { state: 'interrupted' })
+  }
   if (!res.body) throw new Error('当前浏览器不支持流式响应')
 
   const reader = res.body.getReader()
-  const decoder = new TextDecoder()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const maxEvent = 1024 * 1024
   let buffer = ''
-  let finished = false
-  const deliver = (event) => {
-    accountGuard(authStore,owner)
-    if (event.type === 'done' || event.type === 'error') finished = true
-    onEvent(event)
+  let fields = []
+  let eventId
+  let eventSize = 0
+  let terminal
+  let runId
+  let sequence = 0
+  const seen = new Set()
+  function interrupted(message) {
+    return Object.assign(new Error(message), { state: 'interrupted', run_id: runId })
   }
+  function dispatch() {
+    const payload = fields.join('\n')
+    const id = eventId
+    fields = []
+    eventId = undefined
+    eventSize = 0
+    if (!payload) return
+
+    let event
+    try {
+      event = JSON.parse(payload)
+    } catch {
+      throw interrupted('流式响应包含不完整或无效的 JSON，请重试')
+    }
+    if (!event || typeof event !== 'object' || typeof event.type !== 'string') {
+      throw interrupted('流式事件格式无效，请重试')
+    }
+
+    if ((event.type === 'delta' && typeof event.text !== 'string') ||
+        (event.type === 'done' && event.state !== undefined && event.state !== 'succeeded')) {
+      throw interrupted('流式事件内容无效，请重试')
+    }
+    const hasRun = event.run_id !== undefined || event.sequence !== undefined
+    if (hasRun && (typeof event.run_id !== 'string' || !event.run_id ||
+        !Number.isSafeInteger(event.sequence) || event.sequence < 1 ||
+        (runId && event.run_id !== runId))) {
+      throw interrupted('流式响应的运行标识无效，请重试')
+    }
+    const identity = hasRun ? event.run_id + ':' + event.sequence : id
+    if (identity !== undefined && seen.has(identity)) return
+    if ((runId && !hasRun) || (hasRun && event.sequence !== sequence + 1) || terminal) {
+      throw interrupted('流式响应的事件顺序无效，请重试')
+    }
+    if (identity !== undefined) {
+      if (seen.size >= 65536) throw interrupted('流式事件过多，请重试')
+      seen.add(identity)
+    }
+    if (hasRun) {
+      runId = event.run_id
+      sequence = event.sequence
+    }
+    accountGuard(authStore, owner)
+    if (event.type === 'done' || event.type === 'error') terminal = event
+    else onEvent(event)
+  }
+  function line(value) {
+    if (!value) {
+      dispatch()
+      return
+    }
+    eventSize += value.length
+    if (eventSize > maxEvent) throw interrupted('流式事件过大，请重试')
+    const separator = value.indexOf(':')
+    const name = separator < 0 ? value : value.slice(0, separator)
+    const field = separator < 0 ? '' : value.slice(separator + 1).replace(/^ /, '')
+    if (name === 'data') fields.push(field)
+    if (name === 'id' && field && !field.includes('\u0000')) eventId = field
+  }
+  function feed(text, final) {
+    buffer += text
+    const limit = !final && buffer.endsWith('\r') ? buffer.length - 1 : buffer.length
+    let offset = 0
+    for (const ending of buffer.slice(0, limit).matchAll(/\r\n|[\r\n]/g)) {
+      line(buffer.slice(offset, ending.index))
+      offset = ending.index + ending[0].length
+    }
+    buffer = buffer.slice(offset)
+    if (eventSize + buffer.length > maxEvent) throw interrupted('流式事件过大，请重试')
+    if (final) {
+      if (buffer) line(buffer)
+      dispatch()
+    }
+  }
+  function decode(value, stream) {
+    try {
+      return decoder.decode(value, { stream })
+    } catch {
+      throw interrupted('流式响应的 UTF-8 编码无效，请重试')
+    }
+  }
+  let atEof = false
   try {
     for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      buffer = buffer.replace(/\r\n/g, '\n')
-      const blocks = buffer.split('\n\n')
-      buffer = blocks.pop() || ''
-      for (const block of blocks) {
-        const line = block.split('\n').find((x) => x.startsWith('data:'))
-        if (!line) continue
-        const payload = line.slice(5).trim()
-        if (!payload) continue
-        let event = null
-        try {
-          event = JSON.parse(payload)
-        } catch {
-          continue // 忽略无法解析的心跳/空事件
-        }
-        deliver(event)
-      }
-    }
-    // 刷新末尾未以空行收尾的事件
-    const tail = buffer.split('\n').find((x) => x.startsWith('data:'))
-    if (tail) {
+      let next
       try {
-        deliver(JSON.parse(tail.slice(5).trim()))
-      } catch {
-        /* 忽略不完整事件 */
+        next = await reader.read()
+      } catch (error) {
+        if (signal?.aborted || error?.name === 'AbortError') throw error
+        throw interrupted('流式连接中断，请重试')
       }
+      if (next.done) break
+      feed(decode(next.value, true), false)
     }
-    if (!finished) throw new Error('连接提前结束，回答尚未完成，请重试')
+    atEof = true
+    feed(decode(undefined, false), true)
+    if (!terminal) throw interrupted('连接提前结束，回答尚未完成，请重试')
+    accountGuard(authStore, owner)
+    onEvent(terminal)
   } finally {
+    if (!atEof) reader.cancel().catch(() => {})
     reader.releaseLock()
   }
 }
