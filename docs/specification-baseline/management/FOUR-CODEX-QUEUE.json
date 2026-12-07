@@ -11,15 +11,16 @@
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
     "task_id": "4C-GOV-001",
-    "scope": "协作迁移与恢复入口，保留原 4C-GOV-001 交付",
-    "workspace": "/workspace/yanshi",
+    "scope": "保存真实远端候选及运行证据，维护中央队列",
+    "workspace": "/workspace/yanshi-governance",
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "next_task_id": "4C-ID-001",
-    "next_action": "按 #32 最后交接从最新 main 集成现有候选，逐项保留验收与旧草稿。",
+    "next_action": "回读 #145 当前 CI 及预演结果，按历史映射核对 T19/T23/T41/T48 和正式身份迁移依赖；可执行独立切片继续推进。",
     "identity_source_pr": 32,
-    "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6"
+    "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
+    "current_pr": 144
   },
   "branch_evidence": {
     "observed_heads": {
@@ -3704,9 +3705,43 @@
       "external_gates": ["合并前与 #131 和 #134 的当前候选组合复验并通过独立审查。"],
       "acceptance": ["原失败的 12 项在网关基线及四方组合通过；四方后端全量通过。"],
       "next_action": "固定 #141 组合同窗口包含 #131、#134 的 test_ai.py 等夹具与 #137 的 9 个范围内文件。后端全量 444 项通过。等待 #137 独立复核，禁止单独合并。"
+    },
+    {
+      "id": "4C-COLLAB-AI-009",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "保护自习室解散确认免受重复触发或陈旧页面影响",
+      "scope": "在现有房间界面为 SOC-D02 增加单次确认、目标绑定和过期页面保护。复用现有房间 API。",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "local_frontend_passed",
+      "pr": 147,
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "c0812b176335ad1abaa647ce66295310c780d90e",
+      "workspace": "/workspace/yanshi-room",
+      "target_branch": "fix/room-dissolve-confirmation-20261207",
+      "write_paths": [
+        "web/src/views/RoomView.vue",
+        "web/tests/room-lifecycle.test.js"
+      ],
+      "acceptance_ids": [
+        "F5-T-SOC-D02-R05",
+        "SOC11-T44"
+      ],
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md",
+        "https://github.com/2667598938/yanshi/pull/147"
+      ],
+      "next_action": "独立复核候选并核对同 SHA CI；F5 和专项仅前端确认部分有候选运行证据。"
     }
   ],
   "required_workflows_by_pr": {
+    "145": [
+      ".github/workflows/r1-identity.yml"
+    ],
     "32": [
       ".github/workflows/r1-identity.yml"
     ],

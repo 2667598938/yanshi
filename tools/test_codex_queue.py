@@ -61,6 +61,12 @@ class QueueTests(unittest.TestCase):
         writer["task_id"] = "missing"
         self.assertIn("single_writer.task_id", "\n".join(codex_queue.validate_queue(queue)))
 
+    def test_serial_pending_review_has_no_reviewer_until_assignment(self):
+        record = task(owner="codex-current", reviewer=None, status="review", audit_status="pending")
+        self.assertEqual(self.errors(record), "")
+        record.update(audit_status="passed", candidate_sha="d" * 40, reviewed_sha="d" * 40)
+        self.assertIn("非法 reviewer 角色", self.errors(record))
+
     def test_duplicate_id_and_self_review_rejected(self):
         self.assertIn("重复任务", self.errors(task(), task()))
         self.assertIn("不能相同", self.errors(task(reviewer="codex-2")))

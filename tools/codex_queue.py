@@ -19,6 +19,7 @@ ROLES = {
     "codex-2": "身份基础端到端实施",
     "codex-3": "学习功能端到端实施",
     "codex-4": "协作与 AI 端到端实施",
+    "codex-current": "单执行者研发",
 }
 STATUSES = {"assigned", "working", "review", "fixing", "blocked", "done"}
 ACTIVE = {"assigned", "working", "review", "fixing"}
@@ -88,7 +89,11 @@ def validate_queue(queue: object) -> list[str]:
         owner, reviewer = task.get("owner"), task.get("reviewer")
         if not isinstance(owner, str) or owner not in ROLES:
             errors.append(f"{task_id}: 非法 owner 角色")
-        if not isinstance(reviewer, str) or reviewer not in ROLES:
+        pending_serial_reviewer = (
+            owner == "codex-current" and reviewer is None
+            and task.get("audit_status") != "passed" and task.get("status") != "done"
+        )
+        if not pending_serial_reviewer and (not isinstance(reviewer, str) or reviewer not in ROLES):
             errors.append(f"{task_id}: 非法 reviewer 角色")
         if owner == reviewer:
             errors.append(f"{task_id}: owner 与 reviewer 不能相同")
@@ -217,7 +222,8 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
     for task in selected:
         lines.append("")
         lines.append(f"{task['id']} [{task['status']}] {task.get('title', '')}")
-        lines.append(f"  负责人: {task['owner']}；审查者: {task['reviewer']}")
+        reviewer = task.get("reviewer") or "待指派"
+        lines.append(f"  负责人: {task['owner']}；审查者: {reviewer}")
         unmet = [dep for dep in task["depends_on"] if not dependency_completed(by_id[dep])]
         lines.append("  依赖: " + (", ".join(task["depends_on"]) or "无队列内依赖"))
         if unmet:

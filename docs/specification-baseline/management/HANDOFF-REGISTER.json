@@ -11,13 +11,13 @@
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
     "task_id": "4C-GOV-001",
-    "scope": "协作迁移与恢复入口，保留原 4C-GOV-001 交付",
-    "workspace": "/workspace/yanshi",
+    "scope": "保存真实远端候选及运行证据，维护中央队列",
+    "workspace": "/workspace/yanshi-governance",
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "next_task_id": "4C-ID-001",
-    "next_action": "按 #32 最后交接从最新 main 集成现有候选，逐项保留验收与旧草稿。",
+    "next_action": "回读 #145 当前 CI 及预演结果，按历史映射核对 T19/T23/T41/T48 和正式身份迁移依赖；可执行独立切片继续推进。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "project": "Yanshi",
@@ -35,15 +35,54 @@
     "production_sha": null,
     "known_blockers": [
       "R-HIST、A00/F0 原技术阻断仍需各自证据",
-      "当前候选独立审查待办",
-      "生产实际 SHA、digest 及可恢复备份待核实"
+      "正式身份入口与旧账号/会话、消费者切换规则未冻结",
+      "#145、#146、#147 的当前候选独立审查待办",
+      "生产实际 SHA、digest 及恢复演练证据待核实"
     ],
     "resume_commands": [
       "git fetch origin --prune",
       "git status --short",
       "git worktree list",
-      "gh pr view 32",
+      "gh pr view 145",
+      "gh pr view 147",
       "python3 tools/codex_queue.py"
+    ],
+    "current_pr": 144,
+    "executor_model": "GPT-6 based Codex",
+    "last_observed_head": "2b4358a9dc8446f1e853e796cdcefeae93bd2d62",
+    "last_observed_remote_sha": "2b4358a9dc8446f1e853e796cdcefeae93bd2d62",
+    "working_tree_at_last_boundary": "clean",
+    "last_verified_candidates": [
+      {
+        "task_id": "4C-ID-001",
+        "candidate_sha": "99766bb7ece0d89c785ee925b0bb822c4ac7fdb8",
+        "pr": 145,
+        "branch": "integration/r1-01a-main-20261207",
+        "workspace": "/workspace/yanshi",
+        "local_status": "73 PG, 8 browser-client, 22 direct Chromium, 2 proxy/rollback passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "4C-GOV-001",
+        "candidate_sha": "5d91ac2a84c423c8641f69bbdb069c11ca45f665",
+        "pr": 146,
+        "branch": "docs/yanshi-delivery-crosswalk-20261207",
+        "workspace": "/workspace/yanshi-crosswalk",
+        "local_status": "834 indexed rows, static verification",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-009",
+        "candidate_sha": "c0812b176335ad1abaa647ce66295310c780d90e",
+        "pr": 147,
+        "branch": "fix/room-dissolve-confirmation-20261207",
+        "workspace": "/workspace/yanshi-room",
+        "local_status": "694 passed, 1 skipped",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      }
     ]
   },
   "handoffs": [
