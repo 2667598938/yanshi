@@ -193,11 +193,11 @@ function next() {
 }
 
 // 选中当天详情
-const selRows = computed(() => rows.value.filter((s) => s.date === selected.value))
+const selRows = computed(() => heatRows.value.filter((s) => s.date === selected.value))
 const selMin = computed(() => Math.round(selRows.value.reduce((a, s) => a + s.actualSec / 60, 0)))
 const selCount = computed(() => selRows.value.length)
 const selDetail = computed(() => {
-  const m = daySubjectDetail(rows.value, selected.value)
+  const m = daySubjectDetail(selRows.value, selected.value)
   return Object.entries(m)
     .map(([id, min]) => ({ subj: subjects.byId[id], min: Math.round(min) }))
     .filter((x) => x.subj)
@@ -460,7 +460,7 @@ function exportCsv() {
                 <span class="dd-subj-min tnum">{{ fmtMinutes(d.min) }}</span>
               </div>
             </div>
-            <div v-else class="dd-empty">这一天没有专注记录</div>
+            <div v-else class="dd-empty">{{ heatSub ? '这一天没有该科目的专注记录' : '这一天没有专注记录' }}</div>
 
             <div v-if="selMistakes.length" class="dd-link" @click="router.push('/mistakes')">
               <NotebookPen :size="13" />当天收录 {{ selMistakes.length }} 道错题
