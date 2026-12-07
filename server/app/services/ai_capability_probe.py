@@ -20,8 +20,11 @@ def probe(db, settings, actor_id, model_id, capability):
     started = time.monotonic()
     outcome, request_id, error = 'failed', None, None
     input_tokens, output_tokens, usage_details = None, None, {}
+    served_model = None
     try:
-        outcome, (input_tokens, output_tokens, usage_details), request_id = provider.probe(provider_model_id, capability)
+        outcome, (input_tokens, output_tokens, usage_details), request_id, served_model = provider.probe(
+            provider_model_id, capability
+        )
     except ProviderError as exc:
         error = str(exc)
     latency_ms = round((time.monotonic() - started) * 1000)
@@ -45,6 +48,7 @@ def probe(db, settings, actor_id, model_id, capability):
     attempt.usage_details = usage_details
     attempt.usage_quality = 'exact' if input_tokens is not None and output_tokens is not None else 'unknown'
     attempt.provider_request_id = request_id
+    attempt.served_model = served_model
     attempt.latency_ms = latency_ms
     rates = attempt.supplier_rates
     if rates and attempt.usage_quality == 'exact':

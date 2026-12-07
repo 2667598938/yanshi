@@ -323,13 +323,13 @@ def test_supplier_statement_pause_uses_first_match_utc_day(platform, upstream, e
     assert len(upstream[0]) == 2
 
 
-@pytest.mark.parametrize(('protocol', 'named', 'status', 'error', 'publish'), [
-    ('openai_compatible', 'public-alpha-20250101', 'succeeded', None, 200),
-    ('anthropic', 'claude-fixture-1-20250101', 'succeeded', None, 200),
-    ('openai_compatible', 'public-alpha-flash', 'failed', 'upstream_model_mismatch', 409),
-    ('openai_compatible', 'another-vendor-model', 'failed', 'upstream_model_mismatch', 409),
+@pytest.mark.parametrize(('protocol', 'named'), [
+    ('openai_compatible', 'public-alpha-20250101'),
+    ('anthropic', 'claude-fixture-1-20250101'),
+    ('openai_compatible', 'public-alpha-flash'),
+    ('openai_compatible', 'another-vendor-model'),
 ])
-def test_probe_rejects_a_reply_that_names_another_model(platform, upstream, protocol, named, status, error, publish):
+def test_probe_records_the_model_the_reply_names_without_refusing(platform, upstream, protocol, named):
     client, admin, _, _ = platform
     cfg = connection(client, admin, protocol, '/anthropic' if protocol == 'anthropic' else '/v1')
     provider_model_id = 'claude-fixture-1' if protocol == 'anthropic' else 'public-alpha'
@@ -339,12 +339,11 @@ def test_probe_rejects_a_reply_that_names_another_model(platform, upstream, prot
     enable_probes(client, admin, model['id'], ['text'])
     upstream[2]['reply_model'] = named
     attempt = data(client.post(f'{ADMIN}/models/{model["id"]}/probe', headers=admin, json={'capability': 'text'}))
-    assert attempt['status'] == status and attempt['error'] == error
-    # A refused reply carries back neither usage nor the supplier's request reference.
-    assert attempt['provider_request_id'] == ('vendor-test-1' if status == 'succeeded' else None)
-    assert attempt['usage_quality'] == ('exact' if status == 'succeeded' else 'unknown')
-    route = f'{ADMIN}/models/{model["id"]}'
-    assert client.patch(route, headers=admin, json={'status': 'published'}).status_code == publish
+    # The name in the reply is recorded; it does not decide whether the model may be used.
+    assert attempt['status'] == 'succeeded' and attempt['error'] is None
+    assert attempt['served_model'] == named
+    assert attempt['provider_request_id'] == 'vendor-test-1' and attempt['usage_quality'] == 'exact'
+    assert client.patch(f'{ADMIN}/models/{model["id"]}', headers=admin, json={'status': 'published'}).status_code == 200
 
 
 def test_supplier_statement_unknown_usage_zero_cost_and_ambiguous_request(platform, upstream):

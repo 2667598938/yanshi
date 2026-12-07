@@ -105,15 +105,17 @@ def main():
         r = httpx.post(f"{BASE}/api/v1/admin/ai/models/{MODEL_ID}/probe", headers=admin, json={"capability": "text"}, timeout=180)
         attempt = (r.json().get("data") or {}) if r.status_code == 200 else {"http": r.status_code, "code": code_of(r)}
         probes.append({"model": candidate, "status": attempt.get("status"), "error": attempt.get("error"),
+                       "served_model": attempt.get("served_model"),
                        "ms": round((time.time() - started) * 1000),
                        "input_tokens": attempt.get("input_tokens"), "output_tokens": attempt.get("output_tokens")})
         print(f"       探测 {candidate} HTTP {r.status_code} {probes[-1]['ms']}ms status={attempt.get('status')} "
-              f"error={attempt.get('error')} tokens={attempt.get('input_tokens')}/{attempt.get('output_tokens')}", flush=True)
+              f"error={attempt.get('error')} 上游返回的模型={attempt.get('served_model')} "
+              f"tokens={attempt.get('input_tokens')}/{attempt.get('output_tokens')}", flush=True)
         if attempt.get("status") == "succeeded":
             chosen = candidate
             break
     record(chosen is not None, "#139 文本能力探测通过",
-           f"通过={chosen} 共探测={len(probes)} 结果={[(p['model'], p['status']) for p in probes]}")
+           f"通过={chosen} 共探测={len(probes)} 结果={[(p['model'], p['status'], p['served_model']) for p in probes]}")
     overview = httpx.get(f"{BASE}/api/v1/admin/ai/overview", headers=admin, timeout=30).json()["data"]
     metrics = overview.get("probe_metrics") or {}
     record(metrics.get("requests", 0) >= 1 and metrics.get("by_status", {}).get("succeeded", 0) >= 1,
@@ -158,6 +160,9 @@ def main():
     if run_id:
         receipt = httpx.get(f"{BASE}/api/v1/ai/runs/{run_id}/receipt", headers=member, timeout=30).json()["data"]
         record(receipt.get("state") == "succeeded", "真实运行收据", f"{json.dumps(receipt, ensure_ascii=False)[:300]}")
+        # 研时记录上游在回复中给出的模型名；它与请求的模型不同时也照常使用。
+        record("served_model" in receipt, "收据记录上游返回的模型",
+               f"请求={chosen} 上游返回={receipt.get('served_model')}")
         if receipt.get("state") != "succeeded":
             # 失败的运行必须不扣额度：收据扣减为 0，钱包保持发放的 800 单位且无预占。
             after = httpx.get(f"{BASE}/api/v1/ai/wallet", headers=member, timeout=30).json()["data"]

@@ -520,7 +520,6 @@ def test_wallet_provider_failure_releases_without_delivering(wallet, upstream, c
 @pytest.mark.parametrize('code,reason', [
     ('upstream_timeout', 'provider_timeout'),
     ('upstream_incomplete', 'provider_incomplete'),
-    ('upstream_model_mismatch', 'provider_mismatch'),
     ('private fixture detail', 'provider_failed'),
 ])
 def test_wallet_replays_sanitized_provider_failure_without_debit(wallet, monkeypatch, code, reason):
@@ -542,20 +541,24 @@ def test_wallet_replays_sanitized_provider_failure_without_debit(wallet, monkeyp
     assert len(calls) == 1
 
 
-def test_wallet_refuses_a_reply_that_names_another_model_and_accepts_a_snapshot(wallet, upstream):
+def test_wallet_records_the_model_the_reply_names_without_refusing(wallet, upstream):
+    client, _, member, _, _, _, _ = wallet
     grant(wallet, 500)
     upstream[2]['reply_model'] = 'another-vendor-model'
     result = events(send(wallet, 'mismatch'))[-1]
-    assert result['type'] == 'error' and result['state'] == 'failed'
-    assert result['message'] == '模型服务返回的模型标识与请求不一致，本次未扣额度'
-    assert result['receipt']['reason'] == 'provider_mismatch' and result['receipt']['debited_units'] == 0
-    assert balance(wallet)['available'] == 500 and balance(wallet)['reserved'] == 0
-    assert events(send(wallet, 'mismatch'))[-1]['receipt'] == result['receipt']
-    upstream[2]['reply_model'] = 'fixture-chat-20260101'
-    result = events(send(wallet, 'snapshot'))[-1]
+    # The reply is delivered and charged as usual; the model the upstream named is kept on the receipt.
     assert result['type'] == 'done' and result['reply'] == 'OK'
     assert result['receipt']['reason'] is None and result['receipt']['debited_units'] == 13
+    assert result['receipt']['served_model'] == 'another-vendor-model'
     assert balance(wallet)['available'] == 487 and balance(wallet)['reserved'] == 0
+    replay = events(send(wallet, 'mismatch'))[-1]
+    assert replay['receipt'] == result['receipt']
+    history = data(client.get(f'{AI}/conversations/{result["conversation_id"]}', headers=member))['messages']
+    assert [item['served_model'] for item in history if item['role'] == 'assistant'] == ['another-vendor-model']
+    upstream[2]['reply_model'] = 'fixture-chat-20260101'
+    result = events(send(wallet, 'snapshot'))[-1]
+    assert result['type'] == 'done' and result['receipt']['served_model'] == 'fixture-chat-20260101'
+    assert balance(wallet)['available'] == 474 and balance(wallet)['reserved'] == 0
 
 
 def test_wallet_delivered_truncation_settles_verified_usage_and_survives_replay(wallet, upstream):

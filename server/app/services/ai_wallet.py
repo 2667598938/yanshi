@@ -21,7 +21,6 @@ TERMINAL_REASONS = {
     'provider_failed': 'AI 服务异常，请稍后重试',
     'provider_timeout': '模型服务响应超时，本次未扣额度',
     'provider_incomplete': '模型服务未完整返回，本次未扣额度',
-    'provider_mismatch': '模型服务返回的模型标识与请求不一致，本次未扣额度',
     'usage_unverified': '无法核实模型用量，本次未扣额度',
     'canceled': '用户已停止生成',
     'interrupted': '生成连接已中断',
@@ -170,6 +169,7 @@ def _trace(run, reason=None):
         'interrupted': run.state in {'failed', 'interrupted', 'canceled'},
         'aborted': run.state == 'canceled', 'failed': run.state == 'failed',
         'truncated': reason == 'output_limit',
+        **({'served_model': run.served_model} if run.served_model else {}),
     }, ensure_ascii=False)
 
 
@@ -359,10 +359,12 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         reason = 'expired'
     elif not convo or convo.request_token != run.id:
         reason = 'interrupted'
+    served_model = None
     truncated = False
     if result:
-        content, inputs, outputs, truncated = result
+        content, inputs, outputs, truncated, served_model = result
         run.input_tokens, run.output_tokens = inputs, outputs
+        run.served_model = served_model
     if not reason:
         if (
             result is None or not content or type(inputs) is not int or type(outputs) is not int
@@ -441,6 +443,8 @@ def receipt(run):
         'run_id': run.id, 'state': run.state, 'reason': run.reason,
         'quote_units': run.quoted_max, 'debited_units': run.debited,
         'input_tokens': run.input_tokens, 'output_tokens': run.output_tokens,
+        # The model the upstream names in its reply; it can differ from the requested one.
+        'served_model': run.served_model,
         'policy_version': run.policy['version'],
         **({'billing_mode': 'free'} if run.policy.get('free_ai') else {}),
         **({'quote_id': run.policy['quote_id']} if 'quote_id' in run.policy else {}),

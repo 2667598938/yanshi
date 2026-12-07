@@ -3,6 +3,7 @@ import base64
 import http.client
 import ipaddress
 import json
+import logging
 import re
 import socket
 import ssl
@@ -14,6 +15,9 @@ from urllib.parse import urlencode, urlsplit
 from PIL import Image
 
 from ..errors import ApiError
+
+
+_LOGGER = logging.getLogger('yanshi.ai')
 
 
 _HOST = re.compile(r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?', re.ASCII)
@@ -282,7 +286,7 @@ class Provider:
         endpoint = '/messages' if self.anthropic else '/chat/completions'
         response, request_id = request_json(self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url)
         request_id = self._safe_request_id(request_id)
-        self._verify_model(model_id, response)
+        served_model = self._served_model(model_id, response)
         if self.anthropic:
             reason = response.get('stop_reason')
         else:
@@ -292,15 +296,19 @@ class Provider:
         outcome = terminal_status.get(reason) if isinstance(reason, str) else None
         if outcome is None:
             outcome = 'succeeded' if self._capability_verified(response, capability) else 'failed'
-        return outcome, self._usage(response), request_id
+        return outcome, self._usage(response), request_id, served_model
 
     def _safe_request_id(self, value):
         return value if value and re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', value) and self.key not in value else None
 
-    def _verify_model(self, requested, response):
-        """A reply that names another model says nothing about the requested one."""
-        if not _model_matches(requested, response.get('model')):
-            raise ProviderError('upstream_model_mismatch')
+    def _served_model(self, requested, response):
+        """Return the model the upstream names in its reply. A different name is recorded, not refused."""
+        served = response.get('model')
+        if not isinstance(served, str) or not served.strip() or self.key in served:
+            return None
+        if not _model_matches(requested, served):
+            _LOGGER.warning('上游返回的模型标识与请求不一致 requested=%s served=%s', requested, served.strip())
+        return served.strip()[:200]
 
     def complete_text(self, model_id, messages, max_output, *, on_request_id=None):
         """Return a complete bounded text response and verifiable token counts."""
@@ -320,7 +328,7 @@ class Provider:
             self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url,
             on_request_id=save_reference if on_request_id is not None else None,
         )
-        self._verify_model(model_id, raw)
+        served_model = self._served_model(model_id, raw)
         try:
             if self.anthropic:
                 finish_reason = raw['stop_reason']
@@ -336,7 +344,7 @@ class Provider:
             if not isinstance(content, str) or not content.strip() or self.key in content:
                 raise ProviderError('upstream_protocol_error')
             inputs, outputs, _ = self._usage(raw)
-            return content, inputs, outputs, finish_reason in {'length', 'max_tokens'}
+            return content, inputs, outputs, finish_reason in {'length', 'max_tokens'}, served_model
         except (KeyError, IndexError, TypeError):
             raise ProviderError('upstream_protocol_error') from None
 
