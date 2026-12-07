@@ -55,7 +55,10 @@ def upstream(tmp_path, monkeypatch):
     seen = []
     sni = []
     arrived, resume = threading.Event(), threading.Event()
-    controls = {'reject': False, 'redirect': False, 'hold': False, 'unknown_usage': False, 'finish_reason': None}
+    controls = {
+        'reject': False, 'redirect': False, 'hold': False, 'unknown_usage': False, 'finish_reason': None,
+        'reject_catalog': False, 'hold_catalog': False, 'empty_catalog': False,
+    }
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -74,8 +77,15 @@ def upstream(tmp_path, monkeypatch):
 
         def do_GET(self):
             seen.append((self.path, dict(self.headers), None))
-            if controls['redirect']:
+            if controls['hold_catalog']:
+                arrived.set()
+                resume.wait(timeout=10)
+            if controls['reject_catalog']:
+                self.reply({'error': {'message': self.headers.get('Authorization')}}, 401, request_id=KEY)
+            elif controls['redirect']:
                 self.reply({}, 302)
+            elif controls['empty_catalog']:
+                self.reply({'data': []})
             elif self.path == '/anthropic/models':
                 self.reply({'data': [{'id': 'claude-fixture-1'}], 'has_more': True, 'last_id': 'claude-fixture-1'})
             elif self.path == '/anthropic/models?after_id=claude-fixture-1':
@@ -152,6 +162,71 @@ def enable_probes(client, admin, model_id, capabilities):
         'supplier_rates': {'currency': 'USD', 'input_minor_per_million': 100000, 'output_minor_per_million': 200000},
         'probe_max_cost_minor': 10,
     }))
+
+
+@pytest.mark.parametrize(('protocol', 'suffix', 'paths', 'catalog_count'), [
+    ('openai_compatible', '/v1', ['/v1/models'], 2),
+    ('openai_compatible', '/v1', ['/v1/models'], 0),
+    ('anthropic', '/anthropic', ['/anthropic/models', '/anthropic/models?after_id=claude-fixture-1'], 2),
+])
+def test_connection_check_reads_catalog_without_creating_models_or_attempts(
+    platform, upstream, protocol, suffix, paths, catalog_count,
+):
+    client, admin, member, _ = platform
+    cfg = connection(client, admin, protocol, suffix)
+    route = f'{ADMIN}/connections/{cfg["id"]}/test'
+    assert client.post(route).status_code == 401
+    assert client.post(route, headers=member).status_code == 403
+    assert upstream[0] == []
+
+    upstream[2]['empty_catalog'] = catalog_count == 0
+    response = client.post(route, headers=admin)
+    assert data(response) == {'connection_id': cfg['id'], 'status': 'reachable', 'catalog_count': catalog_count}
+    assert KEY not in response.text
+    assert [(path, payload) for path, _, payload in upstream[0]] == [(path, None) for path in paths]
+    headers = {key.lower(): value for key, value in upstream[0][0][1].items()}
+    if protocol == 'anthropic':
+        assert headers['x-api-key'] == KEY
+    else:
+        assert headers['authorization'] == f'Bearer {KEY}'
+    assert data(client.get(ADMIN + '/models', headers=admin))['items'] == []
+    assert data(client.get(ADMIN + '/logs', headers=admin))['items'] == []
+    assert data(client.get(ADMIN + '/overview', headers=admin))['probe_budget']['attempts'] == 0
+
+
+def test_connection_check_redacts_supplier_rejection_and_refuses_disabled_or_missing_channels(platform, upstream):
+    client, admin, _, _ = platform
+    cfg = connection(client, admin)
+    route = f'{ADMIN}/connections/{cfg["id"]}/test'
+    assert client.post(ADMIN + '/connections/missing/test', headers=admin).status_code == 404
+    upstream[2]['reject_catalog'] = True
+    response = client.post(route, headers=admin)
+    assert (response.status_code, response.json()['code']) == (502, 50221)
+    assert KEY not in response.text
+
+    data(client.patch(f'{ADMIN}/connections/{cfg["id"]}', headers=admin, json={'enabled': False}))
+    assert client.post(route, headers=admin).status_code == 409
+    assert len(upstream[0]) == 1
+
+
+@pytest.mark.parametrize('provider_rejects', [False, True])
+def test_connection_check_rejects_a_result_for_a_rotated_key(platform, upstream, provider_rejects):
+    client, admin, _, _ = platform
+    cfg = connection(client, admin)
+    route = f'{ADMIN}/connections/{cfg["id"]}'
+    _, _, controls, arrived, resume = upstream
+    controls['hold_catalog'] = True
+    controls['reject_catalog'] = provider_rejects
+    with ThreadPoolExecutor() as pool:
+        future = pool.submit(client.post, route + '/test', headers=admin)
+        try:
+            assert arrived.wait(timeout=5)
+            data(client.post(route + '/rotate', headers=admin, json={'api_key': NEXT_KEY}))
+        finally:
+            resume.set()
+        response = future.result(timeout=5)
+    assert (response.status_code, response.json()['code']) == (409, 40921)
+    assert KEY not in response.text and NEXT_KEY not in response.text
 
 
 def test_supplier_statement_matches_by_connection_and_keeps_estimate(platform, upstream):

@@ -236,6 +236,11 @@ def rotate_connection(connection_id: str, body: AIKeyRotation, request: Request,
     ))
 
 
+@router.post('/connections/{connection_id}/test')
+def test_connection(connection_id: str, request: Request, db=Depends(get_db)):
+    return ok(ai_platform_connections.check_connection(db, request.app.state.settings, connection_id))
+
+
 @router.post('/connections/{connection_id}/discover')
 def discover_models(connection_id: str, request: Request, actor=Depends(get_admin), db=Depends(get_db)):
     return ok({'items': ai_model_registry.discover(db, request.app.state.settings, actor.id, connection_id)})
