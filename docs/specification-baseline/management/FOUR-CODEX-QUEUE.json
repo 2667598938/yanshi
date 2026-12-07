@@ -1,6 +1,6 @@
 {
   "schema_version": "four-codex-queue/1.0",
-  "date": "2026-12-06",
+  "date": "2026-12-07",
   "repository": "2667598938/yanshi",
   "queue_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
   "authorization_record": "AUTH-OWNER-FULL-20261206",
@@ -2691,12 +2691,12 @@
       "depends_on": [
         "4C-ID-018"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "c864e635fac1a08a54da42b44866ca46a96023c1",
+      "reviewed_sha": "c864e635fac1a08a54da42b44866ca46a96023c1",
       "spec_ref": "abaefbc38528eae17a936d53beb8f54eb894f334",
       "code_base_ref": "abaefbc38528eae17a936d53beb8f54eb894f334",
       "target_branch": "test/four-codex-identity-session-logout-019",
@@ -2706,12 +2706,23 @@
         "web/identity-session-a5/SessionView.vue",
         "rebuild/r1-01a/tests/browser_session_check.py"
       ],
-      "pr": null,
+      "pr": 104,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/101#issuecomment-7467346519",
       "acceptance": [
         "验证正常退出、同名 Cookie 清理、旧访问拒绝及确认丢失后的本地状态。"
       ],
-      "next_action": "提交完整候选 SHA 和实际验收证据。"
+      "next_action": "已派发 4C-ID-020。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467435860"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/104",
+        "merge_sha": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
+        "integrated_branch": "business/r1-identity-integration",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47718857050",
+        "readback": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467446354"
+      }
     },
     {
       "id": "4C-LEARN-029",
@@ -2760,8 +2771,8 @@
       "title": "个人名片显示今日实际目标比例",
       "scope": "按 STAT-D01/T24 验证我的页及账号设置中共享名片的实际百分比和无障碍填充。",
       "depends_on": [],
-      "status": "review",
-      "dev_status": "submitted",
+      "status": "done",
+      "dev_status": "integrated",
       "audit_status": "passed",
       "runtime_status": "passed",
       "candidate_sha": "c35d23e4a461a9c466c9956b86bb1157ed8ba1ba",
@@ -2780,10 +2791,83 @@
       "acceptance": [
         "按 STAT-D01/T24 验证我的页及账号设置中共享名片的实际百分比和无障碍填充。"
       ],
-      "next_action": "已独立复验 6 项，待同 SHA CI。",
+      "next_action": "已接续 4C-LEARN-031。",
       "review_checkpoint": {
         "reviewer": "codex-1",
         "review": "https://github.com/2667598938/yanshi/pull/102#issuecomment-7467356811"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/102",
+        "merge_sha": "1d7581bb9f54ff32bf0571149ee2100bd9a6307d",
+        "integrated_branch": "main",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47718495078",
+        "readback": "https://github.com/2667598938/yanshi/pull/102#issuecomment-7467482921"
+      }
+    },
+    {
+      "id": "4C-ID-020",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "隔离会话页撤销另一设备",
+      "scope": "使用既有撤销协议实现 T42 的隔离会话页面操作，并覆盖过期 revision 的页面恢复。",
+      "depends_on": [
+        "4C-ID-019"
+      ],
+      "status": "assigned",
+      "dev_status": "not_started",
+      "audit_status": "not_requested",
+      "runtime_status": "not_run",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "spec_ref": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
+      "code_base_ref": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
+      "target_branch": "feat/four-codex-identity-revoke-other-session-020",
+      "base_branch": "business/r1-identity-integration",
+      "workspace": "/workspace/yanshi-identity-revoke-other-session-020",
+      "write_paths": [
+        "web/identity-session-a5/SessionView.vue",
+        "rebuild/r1-01a/tests/browser_session_check.py"
+      ],
+      "pr": null,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467491098",
+      "acceptance": [
+        "真实 Chromium 和 PostgreSQL 验证仅目标会话失效、原操作会话仍可读取列表、一次撤销事件。",
+        "取消确认不发送撤销请求，旧 revision 后回读列表且无额外事件，保留 T46 回归及默认构建边界。"
+      ],
+      "next_action": "核对已有工作后接续，提交完整候选 SHA 与实际验收证据。"
+    },
+    {
+      "id": "4C-LEARN-031",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "统计显示未标注的学习类型时长",
+      "scope": "按 STAT-D03 与 R0-09，将缺类型和历史失配类型时长归入现有未标注。",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "submitted",
+      "audit_status": "passed",
+      "runtime_status": "passed",
+      "candidate_sha": "65bb07b54186c9f917b5f90ec95979cfd7194497",
+      "reviewed_sha": "65bb07b54186c9f917b5f90ec95979cfd7194497",
+      "spec_ref": "c1f85c1e2d2791dfecc45679d53c52714c76bbd4",
+      "code_base_ref": "c1f85c1e2d2791dfecc45679d53c52714c76bbd4",
+      "target_branch": "fix/four-codex-stats-uncategorized-activity-031",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-uncategorized-activity-031",
+      "write_paths": [
+        "web/src/views/StatsView.vue",
+        "web/tests/stats-activity-share.test.js"
+      ],
+      "pr": 105,
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/102#issuecomment-7467426468",
+      "acceptance": [
+        "45 分钟有效样例显示未标注 67%、刷题 33%，仅失配记录显示未标注 100%。",
+        "保持现有归日、异常过滤、整数显示及源记录和 outbox，定向、全量、生产构建通过。"
+      ],
+      "next_action": "独立复验 8 项通过，核对同 SHA CI 后集成。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "review": "https://github.com/2667598938/yanshi/pull/105#issuecomment-7467505791"
       }
     }
   ],
@@ -2809,10 +2893,10 @@
       },
       {
         "source_pr": 32,
-        "head_sha": "abaefbc38528eae17a936d53beb8f54eb894f334",
+        "head_sha": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
         "affected": "V-A1–V-A5 及身份正式集成",
         "owner": "codex-2",
-        "next_action": "A5 隔离注册、登录及会话列表已集成。继续 T46，正式入口、Owner、钱包及部署逐项验收。"
+        "next_action": "隔离当前会话退出已集成。继续 T42 的隔离设备操作，正式入口、Owner、钱包及部署逐项验收。"
       },
       {
         "source": "HIST",
@@ -2829,19 +2913,19 @@
       "source": "main"
     },
     "latest_integration": {
-      "main_sha": "c1f85c1e2d2791dfecc45679d53c52714c76bbd4",
-      "identity_sha": "abaefbc38528eae17a936d53beb8f54eb894f334",
-      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7467374793",
-      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/101#issuecomment-7467342707",
-      "identity_artifact_sha": "abaefbc38528eae17a936d53beb8f54eb894f334",
+      "main_sha": "09ad5e48cd2a1ab4a316293dc4e950aa65df57eb",
+      "identity_sha": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
+      "identity_artifact_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7467467672",
+      "identity_integration_readback": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467446354",
+      "identity_artifact_sha": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
       "a5_crosswalk_readback": "https://github.com/2667598938/yanshi/pull/87#issuecomment-7461505130"
     },
     "queue_review": {
-      "pr": 98,
+      "pr": 103,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "7f8e5000915d7b44842de3c05719a2e673272719",
-      "readback": "https://github.com/2667598938/yanshi/pull/98#issuecomment-7467302331"
+      "reviewed_sha": "864fd528e4d27a54f047bd73c974bc9626756993",
+      "readback": "https://github.com/2667598938/yanshi/pull/103#issuecomment-7467510874"
     }
   }
 }
