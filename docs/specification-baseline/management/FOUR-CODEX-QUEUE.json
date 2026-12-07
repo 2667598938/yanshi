@@ -72,6 +72,57 @@
         "identity": "codex-2",
         "learning": "codex-3"
       }
+    },
+    "ai_free_merge_window": {
+      "source_order": [
+        [
+          131
+        ],
+        [
+          137
+        ],
+        [
+          134
+        ],
+        [
+          133,
+          132
+        ]
+      ],
+      "preferred_integration_pr": 141,
+      "comparison_pr": 140,
+      "final_target": "main",
+      "atomic_prs": [
+        131,
+        137,
+        134
+      ],
+      "required_test_path": "server/app/tests/test_ai.py",
+      "production_gate": 40920,
+      "deployment_authorized": false,
+      "historical_disposition": {
+        "10": "废弃旧整包；保留历史，房间遗留需求另开单项。",
+        "11": "废弃旧整包；只对当前可复现的缺陷单开。",
+        "29": "退役双通道实施提案，保留审计历史和有效安全验收；未完成独立复核继续追踪。",
+        "30": "重做，按最新 main 重扫，资料整理另开小 PR。",
+        "31": "废弃独立合并路径；保留 A1 结构验证证据，正式集成走身份线。",
+        "32": "重做，按身份任务队列重建候选；替代 PR 建立前保留现有交接。"
+      },
+      "fixed_main_sha": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "merge_gates": [
+        "independent_review_passed_at_pinned_sha",
+        "combined_full_suite_exit_code_zero",
+        "single_alembic_head",
+        "no_paths_outside_authorized_write_paths"
+      ],
+      "independent_reviewers": {
+        "131": "codex-2",
+        "137": "codex-2",
+        "132": "codex-1",
+        "133": "codex-1",
+        "134": "codex-1"
+      },
+      "atomic_test_requirement": "三方改动必须在同一候选提交和全量运行中验证。#134 直接修改 test_ai.py，#131 提供网关和权限实现，#137 提供混合回归适配。任何一方缺席都禁止提交 main。"
     }
   },
   "tasks": [
@@ -3498,8 +3549,8 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json"
       ],
       "external_gates": [
-        "#29 对应的独立审计仍待验。",
-        "钱包、范围桶、预占、结算和收据依赖阻断普通用户正式调用。"
+        "独立审查与固定组合回归。",
+        "正式普通用户入口保持 HTTP 409 / 40920；钱包与收费规则后置。"
       ],
       "source_evidence": [
         "docs/ai-sprint/20261207/API-CONTRACT.md",
@@ -3510,8 +3561,8 @@
         "两协议动态发现、手动注册、能力探测、模型生命周期、默认及备用规则、用量和审计有运行证据。",
         "验证公网 DNS 与出站套接字绑定，生产独立密钥，40920 发前阻断，迁移保留现有数据。"
       ],
-      "candidate_sha": "1ce90ab88778b48f864cdbba5d60661c4dc20eed",
-      "next_action": "免费文本账单匹配、预算差额释放和超限停发已进入隔离候选。接续真实供应商账单样本、后台预警及账单来源展示、当前 SHA 独立审查。生产普通用户入口保留 40920。"
+      "candidate_sha": "fbe6ba7119f5a5b642d418726e6a8e3f152c5866",
+      "next_action": "Codex 2 独立复核当前 SHA，保留失败即停发与生产 40920；通过后进入固定集成窗口。"
     },
     {
       "id": "4C-AI-ADMIN-002",
@@ -3535,9 +3586,10 @@
         "web/src/views/AdminAIView.vue",
         "web/src/api/aiAdmin.js",
         "web/src/views/admin-ai/",
-        "web/tests/ai-admin-workflow.test.js"
+        "web/tests/ai-admin-workflow.test.js",
+        "web/tests/ai-admin-browser.test.js"
       ],
-      "candidate_sha": "1e0c720e0bdd13511bb4bccedc1f1d00bde40e15",
+      "candidate_sha": "15d5ccd5c98200d781a68499b6b8de3e6235af9e",
       "source_evidence": [
         "https://github.com/2667598938/yanshi/pull/132"
       ],
@@ -3548,7 +3600,7 @@
         "管理员可访问并向真实 API 提交管理操作，普通用户不能进入。",
         "预算、已核实账单费用、供应商费率估算及未知用量分别呈现。"
       ],
-      "next_action": "Codex 2 在独立分支接入模型费率草稿和供应商账单明细录入，呈现真实金额来源及待核对项。Codex 1 组合固定候选验证。"
+      "next_action": "Codex 1 独立复核当前 SHA，含新增管理员浏览器测试，固定组合复验。"
     },
     {
       "id": "4C-AI-ASSISTANT-003",
@@ -3580,7 +3632,7 @@
         "web/tests/ai-responsive.test.js",
         "web/tests/p4-study-together.test.js"
       ],
-      "candidate_sha": "3397767287a7d17746bcef566404ff7737340771",
+      "candidate_sha": "7a2470abec9c3d8f5ea96efb2697a3bab6f1d6b3",
       "source_evidence": [
         "https://github.com/2667598938/yanshi/pull/133"
       ],
@@ -3591,7 +3643,7 @@
         "使用平台稳定 ID，账本关闭时不进入旧个人凭据流程。保留历史会话、可读回复和原有非 AI 入口。",
         "仅调整 p4-study-together 中受 AI 导航条目影响的两个断言，保留其余伴学断言。"
       ],
-      "next_action": "Codex 3 接续普通文本隔离钱包页面验收，并对接 request_id 浏览器重试。"
+      "next_action": "Codex 1 独立复核当前 SHA；只在 #131/#137/#134 同一集成窗口之后纳入。"
     },
     {
       "id": "4C-AI-RELIABILITY-004",
@@ -3636,7 +3688,7 @@
         "server/app/tests/test_ai_vision_tools.py",
         "server/app/tests/test_model_catalog_current.py"
       ],
-      "candidate_sha": "b3092d5770d3104d107ae7446833b9bd2e0a220b",
+      "candidate_sha": "851ec950d2a1b61371b8023888730978b420f871",
       "source_evidence": [
         "https://github.com/2667598938/yanshi/pull/134",
         "docs/ai-sprint/20261207/codex4/API-CONTRACT.md"
@@ -3648,7 +3700,7 @@
         "普通用户请求与管理员走普通入口均受 40920。历史与取消保持真实会话所有权。",
         "通过 SSE、合成多模态和旧 AI 回归迁移，保留非 AI 测试断言。"
       ],
-      "next_action": "Codex 4 接续已登记的纯 AI 旧回归。混合账户、支付、房间和学习回归由 4C-AI-REGRESSION-005 接续。"
+      "next_action": "Codex 1 独立复核当前 SHA；禁止单独合入 main，与 #131/#137 同一集成窗口验证。"
     },
     {
       "id": "4C-AI-REGRESSION-005",
@@ -3681,9 +3733,407 @@
         "docs/ai-sprint/20261207/COORDINATION.md",
         "https://github.com/2667598938/yanshi/pull/137"
       ],
-      "external_gates": ["合并前与 #131 和 #134 的当前候选组合复验并通过独立审查。"],
-      "acceptance": ["原失败的 12 项在网关基线及四方组合通过；四方后端全量通过。"],
-      "next_action": "四方固定快照后端 432 项通过；新版价目组合的定向 28 项通过。独立复核 #137，合并窗口同时纳入 #131 和 #134 的旧测试迁移。"
+      "external_gates": [
+        "合并前与 #131 和 #134 的当前候选组合复验并通过独立审查。"
+      ],
+      "acceptance": [
+        "原失败的 12 项在网关基线及四方组合通过；四方后端全量通过。"
+      ],
+      "next_action": "Codex 2 独立复核当前 SHA；保留混合工作流断言，并与 #131/#134 的 test_ai.py 迁移同时进入集成窗口。"
+    },
+    {
+      "id": "4C-AI-UI-006",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "feat(ai-ui): Gemini AI 独占控制组件与视觉独立复核",
+      "scope": "Gemini 实施，Codex 3 负责集成；仅收视觉控件与其测试。",
+      "depends_on": [],
+      "target_branch": "feat/ai-ui-gemini-20261207",
+      "base_branch": "main",
+      "pr": 135,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "review",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "candidate_sha": "489a418a3334c7f58e2208ffdd0ee80a742abaa0",
+      "write_paths": [
+        "docs/ai-sprint/20261207/GEMINI-VISUAL-AUDIT.md",
+        "web/src/assets/styles/ai-controls.css",
+        "web/src/components/ai/AiAttachmentMenu.vue",
+        "web/src/components/ai/AiMessageState.vue",
+        "web/src/components/ai/AiModelPicker.vue",
+        "web/tests/ai-controls.test.js"
+      ],
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/135"
+      ],
+      "acceptance": [
+        "当前 SHA 独立审查通过；固定组合全量退出 0；迁移头唯一；无越界路径。"
+      ],
+      "next_action": "Gemini 实施，Codex 3 负责集成；仅收视觉控件与其测试。",
+      "executor": "gemini"
+    },
+    {
+      "id": "4C-AI-UTC-007",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "AI Gateway 按首次对账 UTC 日暂停超额探测",
+      "scope": "DIRTY；冻结写权限。核对 #141 已带入的等价修复，专题分支不得重复叠加。",
+      "depends_on": [
+        "4C-AI-GATEWAY-001"
+      ],
+      "target_branch": "fix/codex-2-ai-statement-utc-pause-20261207",
+      "base_branch": "feat/ai-gateway-20261207",
+      "pr": 136,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "fbe6ba7119f5a5b642d418726e6a8e3f152c5866",
+      "status": "blocked",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "candidate_sha": "1dab0bce4293c0a6e8efd056b713066a95828526",
+      "write_paths": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "server/app/services/ai_probe_budget.py",
+        "server/app/tests/test_ai_platform_gateway.py"
+      ],
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/136"
+      ],
+      "acceptance": [
+        "当前 SHA 独立审查通过；固定组合全量退出 0；迁移头唯一；无越界路径。"
+      ],
+      "next_action": "DIRTY；冻结写权限。核对 #141 已带入的等价修复，专题分支不得重复叠加。"
+    },
+    {
+      "id": "4C-AI-CONNECTION-008",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "AI Gateway 增加独立的供应商渠道连接测试",
+      "scope": "与网关共享路由和测试，等待网关释放路径后独立审查。",
+      "depends_on": [
+        "4C-AI-GATEWAY-001"
+      ],
+      "target_branch": "feat/codex-2-ai-channel-connection-test-20261207",
+      "base_branch": "feat/ai-gateway-20261207",
+      "pr": 138,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "fbe6ba7119f5a5b642d418726e6a8e3f152c5866",
+      "status": "blocked",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "candidate_sha": "0bd858302966ecb14776824eb04972870b865e50",
+      "write_paths": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "server/app/routers/ai_admin.py",
+        "server/app/services/ai_platform_connections.py",
+        "server/app/tests/test_ai_platform_gateway.py"
+      ],
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/138"
+      ],
+      "acceptance": [
+        "当前 SHA 独立审查通过；固定组合全量退出 0；迁移头唯一；无越界路径。"
+      ],
+      "next_action": "与网关共享路由和测试，等待网关释放路径后独立审查。"
+    },
+    {
+      "id": "4C-AI-METRICS-009",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "AI Gateway 增加管理员探测运行概览统计",
+      "scope": "DIRTY；等网关与连接测试收口后重放并独立审查。",
+      "depends_on": [
+        "4C-AI-GATEWAY-001",
+        "4C-AI-CONNECTION-008"
+      ],
+      "target_branch": "feat/codex-2-ai-probe-metrics-20261207",
+      "base_branch": "feat/ai-gateway-20261207",
+      "pr": 139,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "fbe6ba7119f5a5b642d418726e6a8e3f152c5866",
+      "status": "blocked",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "candidate_sha": "7e6ffb8ef20ee07c30e265a122047f6f23ff381a",
+      "write_paths": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "server/app/routers/ai_admin.py",
+        "server/app/services/ai_usage.py",
+        "server/app/tests/test_ai_platform_gateway.py"
+      ],
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/139"
+      ],
+      "acceptance": [
+        "当前 SHA 独立审查通过；固定组合全量退出 0；迁移头唯一；无越界路径。"
+      ],
+      "next_action": "DIRTY；等网关与连接测试收口后重放并独立审查。"
+    },
+    {
+      "id": "4C-AI-VERIFY-010",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "首批免费 AI 统一集成验收",
+      "scope": "较早集成线和对照证据；房间迁移超出 AI 范围，移除或走独立变更审查。不得与 #141 重复合入。",
+      "depends_on": [
+        "4C-AI-GATEWAY-001",
+        "4C-AI-REGRESSION-005",
+        "4C-AI-RELIABILITY-004",
+        "4C-AI-ASSISTANT-003",
+        "4C-AI-ADMIN-002"
+      ],
+      "target_branch": "integration/codex-2-ai-free-cutover-20261207",
+      "base_branch": "main",
+      "pr": 140,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "blocked",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "candidate_sha": "23669d0e48ebf4c200df9dfdcdce4a67465844b3",
+      "write_paths": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/ai-sprint/20261207/COORDINATION.md",
+        "docs/ai-sprint/20261207/codex4/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "server/alembic/versions/13a53aea731b_ai_user_credit_pricing.py",
+        "server/alembic/versions/24e81b6da207_ai_free_reservations.py",
+        "server/alembic/versions/4baf2091de76_ai_supplier_statement_entries.py",
+        "server/alembic/versions/79bd2bf9eaca_ai_platform_gateway.py",
+        "server/alembic/versions/7d91c2fa864b_ai_wallet_quotes.py",
+        "server/alembic/versions/8e2a0d5bf731_ai_free_statement_matching.py",
+        "server/alembic/versions/a45f72cb8d11_ai_wallet_bucket_scope.py",
+        "server/alembic/versions/d32f84a741e6_ai_isolated_wallet.py",
+        "server/alembic/versions/e18a650e2b47_ai_supplier_pricing_draft.py",
+        "server/alembic/versions/f0a519c7d2b3_ai_attempt_usage_details.py",
+        "server/app/config.py",
+        "server/app/main.py",
+        "server/app/models/ai.py",
+        "server/app/routers/ai.py",
+        "server/app/routers/ai_admin.py",
+        "server/app/schemas/ai.py",
+        "server/app/services/ai.py",
+        "server/app/services/ai_agent.py",
+        "server/app/services/ai_audio.py",
+        "server/app/services/ai_capability_probe.py",
+        "server/app/services/ai_documents.py",
+        "server/app/services/ai_free_budget.py",
+        "server/app/services/ai_gateway.py",
+        "server/app/services/ai_images.py",
+        "server/app/services/ai_key.py",
+        "server/app/services/ai_model_governance.py",
+        "server/app/services/ai_model_registry.py",
+        "server/app/services/ai_platform_connections.py",
+        "server/app/services/ai_probe_budget.py",
+        "server/app/services/ai_providers.py",
+        "server/app/services/ai_search.py",
+        "server/app/services/ai_stream.py",
+        "server/app/services/ai_usage.py",
+        "server/app/services/ai_wallet.py",
+        "server/app/services/ai_wallet_stream.py",
+        "server/app/tests/ai_history_fixtures.py",
+        "server/app/tests/test_account_ai.py",
+        "server/app/tests/test_ai.py",
+        "server/app/tests/test_ai_budget.py",
+        "server/app/tests/test_ai_isolated_wallet.py",
+        "server/app/tests/test_ai_key_update.py",
+        "server/app/tests/test_ai_multimodal.py",
+        "server/app/tests/test_ai_platform_gateway.py",
+        "server/app/tests/test_ai_providers_p3d.py",
+        "server/app/tests/test_ai_stream_reliability.py",
+        "server/app/tests/test_ai_tools_focus.py",
+        "server/app/tests/test_ai_tools_mydata.py",
+        "server/app/tests/test_ai_tools_p3a.py",
+        "server/app/tests/test_ai_tools_p3b.py",
+        "server/app/tests/test_ai_tools_p3c.py",
+        "server/app/tests/test_ai_vision_tools.py",
+        "server/app/tests/test_beta_end_to_end.py",
+        "server/app/tests/test_current_workflows.py",
+        "server/app/tests/test_group_v1.py",
+        "server/app/tests/test_integrity_workflows.py",
+        "server/app/tests/test_model_catalog_current.py",
+        "server/app/tests/test_p5_billing.py",
+        "server/app/tests/test_self_audit.py",
+        "server/app/tests/test_student_workflows.py",
+        "web/src/api/aiAdmin.js",
+        "web/src/api/aiPlatform.js",
+        "web/src/api/http.js",
+        "web/src/assets/styles/ai-neural.css",
+        "web/src/components/AdminNav.vue",
+        "web/src/components/AiAnswer.vue",
+        "web/src/components/DesktopNav.vue",
+        "web/src/components/TabBar.vue",
+        "web/src/router/index.js",
+        "web/src/router/navigation.js",
+        "web/src/views/AdminAIView.vue",
+        "web/src/views/AiSettingsView.vue",
+        "web/src/views/AiView.vue",
+        "web/src/views/admin-ai/AiDialog.vue",
+        "web/src/views/admin-ai/AiFeedback.vue",
+        "web/src/views/admin-ai/AiObservationDialog.vue",
+        "web/src/views/admin-ai/AiPager.vue",
+        "web/src/views/admin-ai/AuditPanel.vue",
+        "web/src/views/admin-ai/ConnectionsPanel.vue",
+        "web/src/views/admin-ai/FreeAIPolicyPanel.vue",
+        "web/src/views/admin-ai/ModelsPanel.vue",
+        "web/src/views/admin-ai/OverviewPanel.vue",
+        "web/src/views/admin-ai/StatementPanel.vue",
+        "web/src/views/admin-ai/SupplierPricingEditor.vue",
+        "web/src/views/admin-ai/UsagePanel.vue",
+        "web/src/views/admin-ai/WalletPanel.vue",
+        "web/src/views/admin-ai/admin-ai.css",
+        "web/src/views/admin-ai/state.js",
+        "web/src/views/admin-ai/supplierPricing.js",
+        "web/tests/ai-admin-browser.test.js",
+        "web/tests/ai-admin-workflow.test.js",
+        "web/tests/ai-platform-routing.test.js",
+        "web/tests/ai-responsive.test.js",
+        "web/tests/ai-stream.test.js",
+        "web/tests/ai-view.test.js",
+        "web/tests/p4-study-together.test.js"
+      ],
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/140"
+      ],
+      "acceptance": [
+        "当前 SHA 独立审查通过；固定组合全量退出 0；迁移头唯一；无越界路径。"
+      ],
+      "next_action": "较早集成线和对照证据；房间迁移超出 AI 范围，移除或走独立变更审查。不得与 #141 重复合入。",
+      "out_of_scope_paths": [
+        "server/alembic/versions/d4f6a8b0c2e4_room_types_and_capacity.py"
+      ]
+    },
+    {
+      "id": "4C-AI-RELEASE-011",
+      "owner": "codex-1",
+      "reviewer": "codex-2",
+      "title": "首批免费 AI 固定集成验收",
+      "scope": "首选固定集成线；当前候选必须完成独立审查、组合全量及迁移验证后才允许提交 main 合并申请。",
+      "depends_on": [
+        "4C-AI-GATEWAY-001",
+        "4C-AI-REGRESSION-005",
+        "4C-AI-RELIABILITY-004",
+        "4C-AI-ASSISTANT-003",
+        "4C-AI-ADMIN-002"
+      ],
+      "target_branch": "integration/ai-free-closure-20261207",
+      "base_branch": "main",
+      "pr": 141,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "blocked",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "candidate_sha": "e2b9759e840f07445d11f63749d2d75ed31745df",
+      "write_paths": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/ai-sprint/20261207/COORDINATION.md",
+        "docs/ai-sprint/20261207/codex4/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "server/alembic/versions/13a53aea731b_ai_user_credit_pricing.py",
+        "server/alembic/versions/24e81b6da207_ai_free_reservations.py",
+        "server/alembic/versions/4baf2091de76_ai_supplier_statement_entries.py",
+        "server/alembic/versions/79bd2bf9eaca_ai_platform_gateway.py",
+        "server/alembic/versions/7d91c2fa864b_ai_wallet_quotes.py",
+        "server/alembic/versions/8e2a0d5bf731_ai_free_statement_matching.py",
+        "server/alembic/versions/a45f72cb8d11_ai_wallet_bucket_scope.py",
+        "server/alembic/versions/d32f84a741e6_ai_isolated_wallet.py",
+        "server/alembic/versions/e18a650e2b47_ai_supplier_pricing_draft.py",
+        "server/alembic/versions/f0a519c7d2b3_ai_attempt_usage_details.py",
+        "server/app/config.py",
+        "server/app/main.py",
+        "server/app/models/ai.py",
+        "server/app/routers/ai.py",
+        "server/app/routers/ai_admin.py",
+        "server/app/schemas/ai.py",
+        "server/app/services/ai.py",
+        "server/app/services/ai_agent.py",
+        "server/app/services/ai_audio.py",
+        "server/app/services/ai_capability_probe.py",
+        "server/app/services/ai_documents.py",
+        "server/app/services/ai_free_budget.py",
+        "server/app/services/ai_gateway.py",
+        "server/app/services/ai_images.py",
+        "server/app/services/ai_key.py",
+        "server/app/services/ai_model_governance.py",
+        "server/app/services/ai_model_registry.py",
+        "server/app/services/ai_platform_connections.py",
+        "server/app/services/ai_probe_budget.py",
+        "server/app/services/ai_providers.py",
+        "server/app/services/ai_search.py",
+        "server/app/services/ai_stream.py",
+        "server/app/services/ai_usage.py",
+        "server/app/services/ai_wallet.py",
+        "server/app/services/ai_wallet_stream.py",
+        "server/app/tests/ai_history_fixtures.py",
+        "server/app/tests/test_account_ai.py",
+        "server/app/tests/test_ai.py",
+        "server/app/tests/test_ai_budget.py",
+        "server/app/tests/test_ai_isolated_wallet.py",
+        "server/app/tests/test_ai_key_update.py",
+        "server/app/tests/test_ai_multimodal.py",
+        "server/app/tests/test_ai_platform_gateway.py",
+        "server/app/tests/test_ai_providers_p3d.py",
+        "server/app/tests/test_ai_stream_reliability.py",
+        "server/app/tests/test_ai_tools_focus.py",
+        "server/app/tests/test_ai_tools_mydata.py",
+        "server/app/tests/test_ai_tools_p3a.py",
+        "server/app/tests/test_ai_tools_p3b.py",
+        "server/app/tests/test_ai_tools_p3c.py",
+        "server/app/tests/test_ai_vision_tools.py",
+        "server/app/tests/test_beta_end_to_end.py",
+        "server/app/tests/test_current_workflows.py",
+        "server/app/tests/test_group_v1.py",
+        "server/app/tests/test_integrity_workflows.py",
+        "server/app/tests/test_model_catalog_current.py",
+        "server/app/tests/test_p5_billing.py",
+        "server/app/tests/test_self_audit.py",
+        "server/app/tests/test_student_workflows.py",
+        "web/src/api/aiAdmin.js",
+        "web/src/api/aiPlatform.js",
+        "web/src/api/http.js",
+        "web/src/assets/styles/ai-neural.css",
+        "web/src/components/AdminNav.vue",
+        "web/src/components/AiAnswer.vue",
+        "web/src/components/DesktopNav.vue",
+        "web/src/components/TabBar.vue",
+        "web/src/router/index.js",
+        "web/src/router/navigation.js",
+        "web/src/views/AdminAIView.vue",
+        "web/src/views/AiSettingsView.vue",
+        "web/src/views/AiView.vue",
+        "web/src/views/admin-ai/AiDialog.vue",
+        "web/src/views/admin-ai/AiFeedback.vue",
+        "web/src/views/admin-ai/AiObservationDialog.vue",
+        "web/src/views/admin-ai/AiPager.vue",
+        "web/src/views/admin-ai/AuditPanel.vue",
+        "web/src/views/admin-ai/ConnectionsPanel.vue",
+        "web/src/views/admin-ai/FreeAIPolicyPanel.vue",
+        "web/src/views/admin-ai/ModelsPanel.vue",
+        "web/src/views/admin-ai/OverviewPanel.vue",
+        "web/src/views/admin-ai/StatementPanel.vue",
+        "web/src/views/admin-ai/SupplierPricingEditor.vue",
+        "web/src/views/admin-ai/UsagePanel.vue",
+        "web/src/views/admin-ai/WalletPanel.vue",
+        "web/src/views/admin-ai/admin-ai.css",
+        "web/src/views/admin-ai/state.js",
+        "web/src/views/admin-ai/supplierPricing.js",
+        "web/tests/ai-admin-browser.test.js",
+        "web/tests/ai-admin-workflow.test.js",
+        "web/tests/ai-platform-routing.test.js",
+        "web/tests/ai-responsive.test.js",
+        "web/tests/ai-stream.test.js",
+        "web/tests/ai-view.test.js",
+        "web/tests/p4-study-together.test.js"
+      ],
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/141"
+      ],
+      "acceptance": [
+        "当前 SHA 独立审查通过；固定组合全量退出 0；迁移头唯一；无越界路径。"
+      ],
+      "next_action": "首选固定集成线；当前候选必须完成独立审查、组合全量及迁移验证后才允许提交 main 合并申请。"
     }
   ],
   "required_workflows_by_pr": {
