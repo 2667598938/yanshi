@@ -77,7 +77,7 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 } }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
 vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
-vi.mock('../src/api', () => ({ aiApi: { enabled: vi.fn(), key: vi.fn(), scenes: vi.fn(), createConversation: vi.fn(), chatStream: vi.fn(), importTasks: vi.fn(), undoTasks: vi.fn(), conversations: vi.fn(), conversation: vi.fn() },
+vi.mock('../src/api', () => ({ aiApi: { enabled: vi.fn(), key: vi.fn(), scenes: vi.fn(), usage: vi.fn(), createConversation: vi.fn(), chatStream: vi.fn(), importTasks: vi.fn(), undoTasks: vi.fn(), conversations: vi.fn(), conversation: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() } }))
 vi.mock('../src/api/aiPlatform', () => ({ aiPlatform: { catalog: vi.fn(), chatStream: vi.fn(), cancel: vi.fn(), documentChat: vi.fn(), transcribe: vi.fn(), wallet: vi.fn(), quote: vi.fn(), receipt: vi.fn() } }))
 let wrapper
@@ -1037,6 +1037,19 @@ function isolatedCatalog() {
   aiPlatform.wallet.mockResolvedValue({ policy_version: 'isolated-text-v1', available: 1230, reserved: 0 })
   aiPlatform.quote.mockResolvedValue({ quote_id: 'wallet-quote', model_id: isolatedModel.id })
 }
+
+it('目录仍在读取时先展示已有服务的额度，等待授权目录期间禁止提交', async () => {
+  let resolveCatalog
+  aiPlatform.catalog.mockImplementationOnce(() => new Promise(resolve => { resolveCatalog = resolve }))
+  aiApi.usage.mockResolvedValue({ requests: 3, remaining: 2, daily_limit: 5 })
+  await render()
+  await wrapper.get('.composer textarea').setValue('目录返回前的问题')
+  expect(wrapper.text()).toContain('今日已用 3 次 · 剩余 2 次')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  expect(aiApi.key).not.toHaveBeenCalled()
+  resolveCatalog({ models: [], chat_available: false })
+  await vi.waitFor(() => expect(wrapper.get('.send-btn').attributes('disabled')).toBeUndefined())
+})
 
 it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
   isolatedCatalog()

@@ -617,10 +617,14 @@ async function loadConfig() {
     // P5：免费用户靠当日免费额度也能对话；额度用完（free_remaining=0 且无
     // VIP/授权）才进 vip 引导，不是一刀切挡在门外。
     access.value = cfg.access !== false || (cfg.free_remaining ?? 0) > 0
-    if (access.value && !personalApiRetired.value && !platform.value) {
-      const k = await aiApi.key()
+    if (access.value && !keyReady.value && !personalApiRetired.value && !platform.value) {
+      if (catalogRequest) await catalogRequest
       if (!alive || !account.isCurrent()) return
-      keyReady.value = !!k.configured || !!cfg.enabled
+      if (!personalApiRetired.value && !platform.value) {
+        const k = await aiApi.key()
+        if (!alive || !account.isCurrent()) return
+        keyReady.value = !!k.configured
+      }
     }
     refreshUsage()
     const sc = await aiApi.scenes()
@@ -1157,7 +1161,8 @@ onMounted(async () => {
   document.addEventListener('pointerdown', closeOutside)
   document.addEventListener('visibilitychange', scheduleHistoryRefresh)
   viewportChanged()
-  loadCatalog().then(() => { if (alive && account.isCurrent()) loadConfig() })
+  loadCatalog()
+  loadConfig()
   loadDesktopHistory()
   try {
     const [draft, models] = await Promise.all([readDraft(null), db.kv.get('ai:model-choices')])
