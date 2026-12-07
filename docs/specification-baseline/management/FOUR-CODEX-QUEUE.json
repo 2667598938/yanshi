@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "PREF-D01",
-    "next_action": "核对本人梦校何时以账号档案为权威并消除跨账号显示；游客显式导入继续跟踪 B09、来源标记、去重与同步合同。",
+    "next_task_id": "ONB-D01-R01",
+    "next_action": "接续游客专注 路线：核对计时所有权、离线写入、焦点与正式账号区隔。游客任务 #159 依赖 #156；正式身份和显式导入保留原门禁。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "current_pr": 144
@@ -4000,6 +4000,105 @@
       "external_gates": [
         "B09；真实记录的来源、选择去重和确认回执仍待。"
       ]
+    },
+    {
+      "id": "PREF-D01",
+      "pr": 157,
+      "candidate_sha": "7192cedb682587079ab9f6fa95d113dfcd50b8df",
+      "target_branch": "fix/account-profile-display-20261207",
+      "workspace": "/workspace/yanshi-profile-display",
+      "title": "只显示本人账号的梦校",
+      "scope": "只显示本人账号的梦校",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "da44937afd630dc0737f2c944b7ba57facf19b37",
+      "status": "blocked",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "STAT-D02-R03"
+      ],
+      "write_paths": [
+        "web/src/components/ProfileCard.vue",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/tests/profile-daily-goal.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "21 targeted, 697 frontend, 1 skipped, manual CI passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "父 #153 独立审核与集成后重定位 PR，核对准确 SHA 的常规 CI。"
+      ],
+      "next_action": "保留已实施候选和运行证据；父候选通过独立审查及集成，重新定位 PR 后继续本候选审查。"
+    },
+    {
+      "id": "AUTH-D04",
+      "pr": 158,
+      "candidate_sha": "92608dc8110a6aaae8ed41aed2f283a52aa89c7f",
+      "target_branch": "fix/register-email-privacy-20261207",
+      "workspace": "/workspace/yanshi-register-email",
+      "title": "验证邮箱之后才提示重复账号",
+      "scope": "验证邮箱之后才提示重复账号",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "server/app/routers/auth.py",
+        "server/app/tests/test_auth.py"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "19 targeted passed; synthetic file mail only",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "正式身份的登录用途票据、真实邮件供应商及首次注册确认另验。"
+      ]
+    },
+    {
+      "id": "ONB-D01-R02",
+      "pr": 159,
+      "candidate_sha": "5a3b3da58e123c012960aea26c2a697b32188a48",
+      "target_branch": "feat/guest-local-tasks-20261207",
+      "workspace": "/workspace/yanshi-guest-tasks",
+      "title": "开放独立的游客本机任务入口",
+      "scope": "开放独立的游客本机任务入口",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "55566242c8f0a00920c5a25beecf3d18261bc33a",
+      "status": "blocked",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "ONB-D01-R03"
+      ],
+      "write_paths": [
+        "web/src/App.vue",
+        "web/src/router/access.js",
+        "web/src/router/index.js",
+        "web/src/stores/auth.js",
+        "web/src/stores/tasks.js",
+        "web/src/sync/account.js",
+        "web/src/views/TasksView.vue",
+        "web/src/views/auth/AuthView.vue",
+        "web/tests/access-gate.test.js",
+        "web/tests/tasks-today-count.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "71 targeted, 697 frontend, 1 skipped, Chromium app journey passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "#156 父切片只依赖不自动迁移的隔离修复。父集成后重定位 PR；主动导入仍按 B09 跟踪。"
+      ],
+      "next_action": "保留已实施候选和运行证据；父候选通过独立审查及集成，重新定位 PR 后继续本候选审查。"
     }
   ],
   "required_workflows_by_pr": {

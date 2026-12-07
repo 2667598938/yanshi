@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "PREF-D01",
-    "next_action": "核对本人梦校何时以账号档案为权威并消除跨账号显示；游客显式导入继续跟踪 B09、来源标记、去重与同步合同。",
+    "next_task_id": "ONB-D01-R01",
+    "next_action": "接续游客专注 路线：核对计时所有权、离线写入、焦点与正式账号区隔。游客任务 #159 依赖 #156；正式身份和显式导入保留原门禁。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "project": "Yanshi",
@@ -47,12 +47,13 @@
       "gh pr view 145",
       "gh pr view 147",
       "python3 tools/codex_queue.py",
-      "gh pr view 156"
+      "gh pr view 156",
+      "gh pr view 159"
     ],
     "current_pr": 144,
     "executor_model": "GPT-6 based Codex",
-    "last_observed_head": "349939370e466d861116fef41dbc16f7ecfcb9ce",
-    "last_observed_remote_sha": "349939370e466d861116fef41dbc16f7ecfcb9ce",
+    "last_observed_head": "72ba486e700c2ef826551765bccad2c472223695",
+    "last_observed_remote_sha": "72ba486e700c2ef826551765bccad2c472223695",
     "working_tree_at_last_boundary": "clean",
     "last_verified_candidates": [
       {
@@ -200,6 +201,57 @@
           "web/tests/mistakes.test.js"
         ],
         "local_status": "67 targeted, 694 frontend passed; 1 frontend skipped; explicit import pending",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "PREF-D01",
+        "pr": 157,
+        "candidate_sha": "7192cedb682587079ab9f6fa95d113dfcd50b8df",
+        "branch": "fix/account-profile-display-20261207",
+        "workspace": "/workspace/yanshi-profile-display",
+        "paths": [
+          "web/src/components/ProfileCard.vue",
+          "web/src/views/SettingsCategoryView.vue",
+          "web/tests/profile-daily-goal.test.js"
+        ],
+        "local_status": "21 targeted, 697 frontend, 1 skipped, manual CI passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "AUTH-D04",
+        "pr": 158,
+        "candidate_sha": "92608dc8110a6aaae8ed41aed2f283a52aa89c7f",
+        "branch": "fix/register-email-privacy-20261207",
+        "workspace": "/workspace/yanshi-register-email",
+        "paths": [
+          "server/app/routers/auth.py",
+          "server/app/tests/test_auth.py"
+        ],
+        "local_status": "19 targeted passed; synthetic file mail only",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D01-R02",
+        "pr": 159,
+        "candidate_sha": "5a3b3da58e123c012960aea26c2a697b32188a48",
+        "branch": "feat/guest-local-tasks-20261207",
+        "workspace": "/workspace/yanshi-guest-tasks",
+        "paths": [
+          "web/src/App.vue",
+          "web/src/router/access.js",
+          "web/src/router/index.js",
+          "web/src/stores/auth.js",
+          "web/src/stores/tasks.js",
+          "web/src/sync/account.js",
+          "web/src/views/TasksView.vue",
+          "web/src/views/auth/AuthView.vue",
+          "web/tests/access-gate.test.js",
+          "web/tests/tasks-today-count.test.js"
+        ],
+        "local_status": "71 targeted, 697 frontend, 1 skipped, Chromium app journey passed",
         "audit_status": "pending",
         "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
       }
