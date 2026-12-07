@@ -3477,6 +3477,7 @@
         "server/app/services/ai_model_governance.py",
         "server/app/services/ai_probe_budget.py",
         "server/app/services/ai_wallet.py",
+        "server/app/services/ai_free_budget.py",
         "server/app/services/ai_wallet_stream.py",
         "server/app/tests/test_ai_isolated_wallet.py",
         "server/alembic/versions/d32f84a741e6_ai_isolated_wallet.py",
@@ -3484,6 +3485,8 @@
         "server/alembic/versions/e18a650e2b47_ai_supplier_pricing_draft.py",
         "server/alembic/versions/7d91c2fa864b_ai_wallet_quotes.py",
         "server/alembic/versions/4baf2091de76_ai_supplier_statement_entries.py",
+        "server/alembic/versions/13a53aea731b_ai_user_credit_pricing.py",
+        "server/alembic/versions/24e81b6da207_ai_free_reservations.py",
         "server/alembic/versions/79bd2bf9eaca_ai_platform_gateway.py",
         "server/alembic/versions/f0a519c7d2b3_ai_attempt_usage_details.py",
         "server/app/tests/test_ai_platform_gateway.py",
@@ -3507,7 +3510,7 @@
         "验证公网 DNS 与出站套接字绑定，生产独立密钥，40920 发前阻断，迁移保留现有数据。"
       ],
       "candidate_sha": "1ce90ab88778b48f864cdbba5d60661c4dc20eed",
-      "next_action": "最新四方组合已验证重复路由移除及隔离钱包合同。继续处理全量后端阻断，收集真实账单样本并完成独立审查。正式费率和结算未开放，普通用户入口保留 40920。"
+      "next_action": "免费文本已在隔离环境接入用户 Token 和平台、渠道、模型预算预占。接续后台单次成本上限与预警展示、真实免费运行账单匹配和当前 SHA 独立审查。生产普通用户入口保留 40920。"
     },
     {
       "id": "4C-AI-ADMIN-002",

@@ -113,6 +113,7 @@ class Settings(BaseSettings):
     ai_egress_proxy_url: str = ""  # Optional deployment-managed HTTP CONNECT proxy
     ai_isolated_wallet_enabled: bool = False
     ai_isolated_wallet_model_id: str = ""
+    ai_isolated_free_enabled: bool = False
     ai_probe_daily_limit: int = Field(default=0, ge=0, le=1000)
     ai_probe_daily_budget_minor: int = Field(default=0, ge=0, le=1_000_000_000)
     ai_probe_currency: str = Field(default="", pattern=r"^([A-Z]{3})?$")

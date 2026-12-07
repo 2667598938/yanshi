@@ -11,7 +11,7 @@ from ..errors import ApiError
 from ..models import AIConversation, AIMessage, User
 from ..models.ai import AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletQuote, AIWalletRun
 from ..time import utcnow
-from . import ai_model_governance, ai_platform_connections
+from . import ai_free_budget, ai_model_governance, ai_platform_connections
 
 
 # This version uses synthetic credits only. It is unreachable in production.
@@ -215,7 +215,10 @@ def _prepare_context(db, user_id, body, at):
     return convo, messages, size
 
 
-def _policy_for_model(model, input_max):
+def _policy_for_model(model, input_max, free=False):
+    if free:
+        return {**POLICY, 'version': 'isolated-free-text-v1', 'input_units': 0, 'output_units': 0,
+                'input_max': input_max, 'free_ai': True}
     published = (model.user_credit_pricing or {}).get('published')
     if published is None:
         # Existing isolated fixture traffic can continue without a configured model price.
@@ -240,7 +243,7 @@ def create_quote(db, user_id, body):
     at = utcnow()
     model = _eligible_model(db, user_id, str(body.model_id))
     _, messages, size = _prepare_context(db, user_id, body, at)
-    policy = _policy_for_model(model, size)
+    policy = _policy_for_model(model, size, db.info['settings'].ai_isolated_free_enabled)
     quote = AIWalletQuote(
         id=str(uuid4()), user_id=user_id, model_id=model.id,
         request_hash=_request_hash(body), context_hash=_context_hash(messages),
@@ -273,11 +276,13 @@ def begin_run(db, user, body, request_key, quote_id=None):
     model = _eligible_model(db, user.id, str(body.model_id))
     at = utcnow()
     convo, messages, size = _prepare_context(db, user.id, body, at)
+    free = db.info['settings'].ai_isolated_free_enabled
     quote = db.get(AIWalletQuote, quote_id) if quote_id else None
     if quote_id:
         if quote is None or quote.user_id != user.id:
             raise ApiError(404, 40421, '报价不存在')
         if (quote.run_id is not None or quote.expires_at <= at or quote.model_id != model.id
+                or bool(quote.policy.get('free_ai')) != free
                 or quote.request_hash != fingerprint or quote.context_hash != _context_hash(messages)):
             raise ApiError(409, 40923, '报价已失效，请重新获取报价')
     connection = ai_platform_connections.get_connection(db, model.connection_id)
@@ -286,7 +291,7 @@ def begin_run(db, user, body, request_key, quote_id=None):
         convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
         db.add(convo)
         db.flush()
-    policy = {**quote.policy, 'quote_id': quote.id} if quote else _policy_for_model(model, size)
+    policy = {**quote.policy, 'quote_id': quote.id} if quote else _policy_for_model(model, size, free)
     run = AIWalletRun(
         id=str(uuid4()), user_id=user.id, model_id=model.id, request_key=request_key,
         request_hash=fingerprint, state='reserved', policy=policy, allocation=[],
@@ -295,7 +300,10 @@ def begin_run(db, user, body, request_key, quote_id=None):
     )
     db.add(run)
     db.flush()
-    run.allocation = _reserve(db, user.id, run.id, run.quoted_max, at)
+    if free:
+        ai_free_budget.reserve(db, run, model.connection_id, at)
+    else:
+        run.allocation = _reserve(db, user.id, run.id, run.quoted_max, at)
     if quote:
         quote.run_id = run.id
     convo.request_token = run.id
@@ -316,6 +324,9 @@ def claim_dispatch(db, user_id, run_id):
     run = db.get(AIWalletRun, run_id, populate_existing=True)
     at = utcnow()
     if run.state != 'reserved' or run.dispatched_at is not None or run.expires_at <= at:
+        db.commit()
+        return None
+    if run.policy.get('free_ai') and not ai_free_budget.can_dispatch(db, run, at):
         db.commit()
         return None
     run.dispatched_at = at
@@ -380,6 +391,8 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         convo.request_token = None
         convo.busy_until = None
         convo.updated_at = at
+    if run.policy.get('free_ai'):
+        ai_free_budget.finish(db, run)
     db.commit()
     return run
 
@@ -419,5 +432,6 @@ def receipt(run):
         'quote_units': run.quoted_max, 'debited_units': run.debited,
         'input_tokens': run.input_tokens, 'output_tokens': run.output_tokens,
         'policy_version': run.policy['version'],
+        **({'billing_mode': 'free'} if run.policy.get('free_ai') else {}),
         **({'quote_id': run.policy['quote_id']} if 'quote_id' in run.policy else {}),
     }

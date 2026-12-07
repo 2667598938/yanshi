@@ -147,3 +147,20 @@ Codex 1 在 Gateway `c85032b6cd895a4c4cb277b9814c8a5968695d2a` 上增加管理�
 - Gateway 发布价目实现 `db83d0032aff8ec28c8564787f5bb87c3afb701a` 后，与 #134、#137 组合复跑隔离钱包及原失败用例，退出 0，28 项通过。此快照只运行定向集。日志 SHA-256 `06724e5cc6622f3bdf776357220cd29b9ca2628ebcc8b83b9fc6812196d2a42c`。
 - 用户侧统一使用「研时额度」。#133 `d4c8b5a3` 仍显示「研时 Token」，待在用户端所属分支对齐新版合同。供应商用量、成本和已核账单独立记录。正式用户计量门保持关闭。
 - #137 保持草稿，独立审查由 Codex 2 承接。#131 独立分支的旧夹具迁移依赖 #134，需在同一集成窗口纳入，并复验最终集成 SHA。
+
+## 免费 AI 隔离运行与五方集成复验
+
+`4C-AI-GATEWAY-001` 的候选从 Gateway `a5d4688943e538c36ca4a709ded8a494376b4cd9` 继续，固定 main `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935`。其余快照为 #132 `15d5ccd5c98200d781a68499b6b8de3e6235af9e`、#133 `84bbf98fd2b4f3d50e8bf7faf45a8a7ab2acc218`、#134 `02ee6f899543773562b55216a15098aa4dbfaeae` 与 #137 `93f054cbccaddbbc73e1934dd6730f747b21ef2c`。五个 PR 改动路径无重叠，96 个文件按 Git blob 核对。
+
+隔离免费文本在出站前原子预占个人 Token 与平台、服务商、模型预算。未出站时释放预占，已核实 Token 替换预留。出站后金额未知保留成本上限并标记待账单。修复 PostgreSQL 策略审计目标长度错误。该运行路径仅能在现有隔离配置下使用 `AI_ISOLATED_FREE_ENABLED=true` 显式启用。
+
+| 检查 | 实际结果 |
+| --- | --- |
+| 五方组合 `python -m pytest -n 3 --dist loadfile -q --tb=short app/tests` | 退出 0，438 项通过。日志 SHA-256 `42b16e4ad05023a164be5ef559218c79d2376e95dc5ae51a9869cb34497933f9`。 |
+| 五方组合 `npm test`、`npm run build` | 退出 0，650 项通过，1 项需显式启用的浏览器用例跳过，构建成功。 |
+| `AI_ADMIN_BROWSER=1 npm test -- --run tests/ai-admin-browser.test.js` | 退出 0，桌面和手机 Chromium 管理流程通过。 |
+| 390px Chromium 普通账号 | 余额 0 仍可免费发送，第二笔因预算耗尽返回 `42926`。供应商为本地 TLS 验收服务。 |
+| PostgreSQL 16.2 `python -m pytest -q --tb=short app/tests/test_ai_isolated_wallet.py` | 退出 0，21 项通过，包含跨用户预算竞态、未知成本保留和暂停释放。 |
+| SQLite `alembic upgrade head`、`alembic check`，PostgreSQL `24e81b6da207` 迁移 | 退出 0，无待生成差异，PostgreSQL 升降级通过。 |
+
+后台的模型单次成本上限录入及免费用量预警需要 Codex 2 接续。真实免费请求的供应商账单匹配、实际成本上限核验和当前候选独立审查仍待完成。生产普通用户入口保持 `40920`。

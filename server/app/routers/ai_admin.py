@@ -19,7 +19,7 @@ from ..schemas.ai import (
 )
 from ..serializers import iso
 from ..time import utcnow
-from ..services import ai_capability_probe, ai_gateway, ai_model_governance, ai_model_registry, ai_platform_connections, ai_probe_budget, ai_usage, ai_wallet, ai_wallet_stream
+from ..services import ai_capability_probe, ai_free_budget, ai_gateway, ai_model_governance, ai_model_registry, ai_platform_connections, ai_probe_budget, ai_usage, ai_wallet, ai_wallet_stream
 
 
 router = APIRouter(prefix='/api/v1/admin/ai', tags=['admin-ai'], dependencies=[Depends(get_admin)])
@@ -146,6 +146,7 @@ class FreeAIBudget(BaseModel):
     daily_minor: int = Field(ge=0, le=1_000_000_000, strict=True)
     warning_percent: int = Field(ge=1, le=100, strict=True)
     paused: bool = False
+    max_request_minor: int | None = Field(default=None, ge=1, le=1_000_000_000, strict=True)
 
 
 def free_ai_policy_key(db, scope, target):
@@ -162,18 +163,15 @@ def free_ai_policy_key(db, scope, target):
     raise ApiError(404, 40421, '免费 AI 策略对象不存在')
 
 
-def read_free_ai_policy(db, key):
-    row = db.get(Config, key, populate_existing=True)
-    return json.loads(row.config_value) if row is not None else None
-
-
 def save_free_ai_policy(db, actor_id, scope, target, policy):
     ai_model_governance.lock_configuration(db)
     key = free_ai_policy_key(db, scope, target)
-    before = read_free_ai_policy(db, key)
-    after = policy.model_dump()
+    before = ai_free_budget.read_policy(db, key)
+    after = policy.model_dump(exclude_none=True)
     db.merge(Config(config_key=key, config_value=json.dumps(after), updated_at=utcnow(), updated_by=actor_id))
-    ai_model_governance.record_change(db, actor_id, 'free_ai.policy.update', key, {'before': before, 'after': after})
+    ai_model_governance.record_change(db, actor_id, 'free_ai.policy.update', key.rsplit(':', 1)[-1], {
+        'scope': scope, 'before': before, 'after': after,
+    })
     db.commit()
     return ok(after)
 
@@ -181,7 +179,7 @@ def save_free_ai_policy(db, actor_id, scope, target, policy):
 @router.get('/free-ai/policies/{scope}/{target}')
 def get_free_ai_policy(scope: Literal['platform', 'users', 'providers', 'models'], target: str,
                        db=Depends(get_db)):
-    policy = read_free_ai_policy(db, free_ai_policy_key(db, scope, target))
+    policy = ai_free_budget.read_policy(db, free_ai_policy_key(db, scope, target))
     if scope == 'users' and policy is not None:
         return ok(FreeAIUserLimits(daily_tokens=policy['daily_tokens'], paused=policy.get('paused', False)).model_dump())
     return ok(policy)
@@ -192,9 +190,17 @@ def put_free_ai_user_limits(target: str, body: FreeAIUserLimits, actor=Depends(g
     return save_free_ai_policy(db, actor.id, 'users', target, body)
 
 
+@router.get('/free-ai/usage/{scope}/{target}')
+def get_free_ai_usage(scope: Literal['platform', 'users', 'providers', 'models'], target: str, db=Depends(get_db)):
+    policy = ai_free_budget.read_policy(db, free_ai_policy_key(db, scope, target))
+    return ok(ai_free_budget.summary(db, scope, target, policy, utcnow()))
+
+
 @router.put('/free-ai/policies/{scope}/{target}')
 def put_free_ai_budget(scope: Literal['platform', 'providers', 'models'], target: str, body: FreeAIBudget,
                        actor=Depends(get_admin), db=Depends(get_db)):
+    if scope != 'models' and body.max_request_minor is not None:
+        raise ApiError(400, 40022, '单次成本上限只能设置在模型策略')
     return save_free_ai_policy(db, actor.id, scope, target, body)
 
 

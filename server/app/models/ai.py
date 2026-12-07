@@ -220,6 +220,26 @@ class AIWalletRun(Base):
     finished_at = Column(DateTime)
 
 
+class AIFreeReservation(Base):
+    __tablename__ = 'ai_free_reservations'
+    __table_args__ = (
+        Index('ix_ai_free_reservations_day_user', 'day', 'user_id'),
+        Index('ix_ai_free_reservations_day_connection', 'day', 'connection_id'),
+        Index('ix_ai_free_reservations_day_model', 'day', 'model_id'),
+    )
+
+    run_id = Column(ForeignKey('ai_wallet_runs.id'), primary_key=True)
+    day = Column(String(10), nullable=False)
+    user_id = Column(ForeignKey('users.id'), nullable=False)
+    connection_id = Column(ForeignKey('ai_platform_connections.id'), nullable=False)
+    model_id = Column(ForeignKey('ai_platform_models.id'), nullable=False)
+    currency = Column(String(3), nullable=False)
+    token_ceiling = Column(Integer, nullable=False)
+    cost_ceiling_minor = Column(BigInteger, nullable=False)
+    actual_tokens = Column(Integer)
+    state = Column(String(24), nullable=False)
+
+
 class AIWalletQuote(Base):
     __tablename__ = 'ai_wallet_quotes'
 

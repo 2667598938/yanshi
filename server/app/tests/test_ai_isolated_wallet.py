@@ -130,6 +130,101 @@ def test_admin_free_ai_policies_are_separate_and_access_controlled(wallet):
     assert client.put(f'{path}/models/missing', headers=admin, json=budget).status_code == 404
 
 
+def enable_free_ai(wallet, *, token_limit=400, budget_minor=8):
+    client, admin, _, _, uid, model_id, _ = wallet
+    model = data(client.get(ADMIN + '/models', headers=admin))['items'][0]
+    connection_id = model['connection_id']
+    path = ADMIN + '/free-ai/policies'
+    budget = {'currency': 'USD', 'daily_minor': budget_minor, 'warning_percent': 80}
+    data(client.put(f'{path}/users/{uid}', headers=admin, json={'daily_tokens': token_limit}))
+    data(client.put(f'{path}/platform/default', headers=admin, json=budget))
+    data(client.put(f'{path}/providers/{connection_id}', headers=admin, json=budget))
+    data(client.put(f'{path}/models/{model_id}', headers=admin, json={**budget, 'max_request_minor': 4}))
+    client.app.state.settings.ai_isolated_free_enabled = True
+    return connection_id, budget
+
+
+def test_free_ai_known_tokens_release_unused_tokens_without_wallet_debit(wallet, upstream):
+    client, admin, member, _, uid, model_id, _ = wallet
+    client.app.state.settings.ai_isolated_free_enabled = True
+    assert send(wallet, 'no-free-policy').json()['code'] == 40925
+    assert upstream[0] == []
+    enable_free_ai(wallet)
+    quote = data(client.post(AI + '/quotes', headers=member, json={'model_id': model_id, 'content': 'ok'}))
+    assert quote['maximum_units'] == 0
+    first = events(send(wallet, 'free-first', quote_id=quote['quote_id']))[-1]['receipt']
+    assert first['billing_mode'] == 'free' and first['debited_units'] == 0
+    second = events(send(wallet, 'free-second'))[-1]['receipt']
+    assert second['debited_units'] == 0
+    assert send(wallet, 'no-more-tokens').json()['code'] == 42925
+    assert len(upstream[0]) == 2 and balance(wallet)['available'] == 0
+    path = ADMIN + '/free-ai/usage'
+    assert client.get(f'{path}/users/{uid}', headers=member).status_code == 403
+    used = data(client.get(f'{path}/users/{uid}', headers=admin))
+    assert used['known_tokens'] == 26 and used['held_tokens'] == 0 and used['requests'] == 2
+    platform = data(client.get(f'{path}/platform/default', headers=admin))
+    assert platform['warning'] is True and platform['held_minor'] == 8 and platform['awaiting_statement'] == 2
+
+
+def test_free_ai_unknown_dispatched_cost_keeps_provider_budget_reserved(wallet, upstream):
+    client, admin, _, _, uid, _, _ = wallet
+    connection_id, budget = enable_free_ai(wallet, token_limit=2000, budget_minor=20)
+    path = ADMIN + '/free-ai/policies'
+    data(client.put(f'{path}/providers/{connection_id}', headers=admin, json={**budget, 'daily_minor': 4}))
+    upstream[2]['unknown_usage'] = True
+    first = events(send(wallet, 'unknown-free-usage'))[-1]['receipt']
+    assert first['reason'] == 'usage_unverified' and first['debited_units'] == 0
+    assert send(wallet, 'provider-budget').json()['code'] == 42926
+    assert len(upstream[0]) == 1
+    usage = data(client.get(f'{ADMIN}/free-ai/usage/users/{uid}', headers=admin))
+    assert usage['known_tokens'] == 0 and usage['held_tokens'] == 386
+
+
+def test_free_ai_pause_after_reservation_prevents_dispatch_and_releases_budget(wallet, upstream):
+    client, admin, _, _, uid, model_id, sessions = wallet
+    _, budget = enable_free_ai(wallet)
+    with sessions() as db:
+        db.info['settings'] = client.app.state.settings
+        run, _, _ = ai_wallet.begin_run(db, db.get(User, uid), AIPlatformChatInput(model_id=model_id, content='ok'), 'pause')
+        run_id = run.id
+    path = ADMIN + '/free-ai/policies/platform/default'
+    data(client.put(path, headers=admin, json={**budget, 'paused': True}))
+    with sessions() as db:
+        assert ai_wallet.claim_dispatch(db, uid, run_id) is None
+        assert ai_wallet.finish(db, uid, run_id, reason='interrupted').debited == 0
+    platform = data(client.get(ADMIN + '/free-ai/usage/platform/default', headers=admin))
+    assert platform['held_minor'] == 0 and platform['held_tokens'] == 0
+    assert upstream[0] == []
+
+
+def test_free_ai_platform_budget_serializes_two_users(wallet, upstream):
+    client, admin, member, other, _, model_id, sessions = wallet
+    enable_free_ai(wallet, token_limit=2000, budget_minor=4)
+    with sessions() as db:
+        other_id = db.scalar(select(User.id).where(User.email == 'wallet-other@example.com'))
+    data(client.put(f'{ADMIN}/models/{model_id}/grants/{other_id}', headers=admin, json={'allowed': True}))
+    data(client.put(f'{ADMIN}/free-ai/policies/users/{other_id}', headers=admin, json={'daily_tokens': 2000}))
+    _, _, controls, arrived, resume = upstream
+    controls['hold'] = True
+    barrier = Barrier(2)
+
+    def submit(headers):
+        barrier.wait(timeout=5)
+        return client.post(AI + '/runs', headers=headers, json={'model_id': model_id, 'content': 'ok'})
+
+    with ThreadPoolExecutor(2) as executor:
+        calls = [executor.submit(submit, headers) for headers in (member, other)]
+        try:
+            assert arrived.wait(timeout=5)
+            done, active = wait(calls, timeout=5, return_when=FIRST_COMPLETED)
+            assert len(done) == len(active) == 1
+            assert next(iter(done)).result().json()['code'] == 42926
+        finally:
+            resume.set()
+        assert events(next(iter(active)).result())[-1]['receipt']['billing_mode'] == 'free'
+    assert len(upstream[0]) == 1
+
+
 def test_admin_published_credit_rates_lock_each_quote_and_replay(wallet):
     client, admin, member, _, _, model_id, _ = wallet
     grant(wallet, 5000)
