@@ -5,8 +5,10 @@ P5：limit 为 None 表示不限量（VIP 包月用户在有效期内），只�
 且声明不会自动扣费；不静默扣费。
 """
 
+from collections import defaultdict
 from datetime import timedelta
-from sqlalchemy import select, update
+
+from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from ..errors import ApiError
 from ..models.ai import AIFreeReservation, AIPlatformAttempt, AIPlatformStatementEntry, AIUsageDaily
@@ -14,6 +16,9 @@ from ..serializers import iso
 from ..time import utcnow
 from .ai_model_governance import lock_configuration, record_change
 from .ai_platform_connections import get_connection
+
+
+PLATFORM_ATTEMPT_TIMEOUT = timedelta(minutes=2)
 
 
 def day_key():
@@ -109,10 +114,64 @@ def summary(db, user_id, limit):
     }
 
 
+def platform_probe_metrics(db, now):
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + timedelta(days=1)
+    attempt = AIPlatformAttempt
+    statement = AIPlatformStatementEntry
+    status = case(
+        (and_(attempt.status == 'dispatching', attempt.created_at <= now - PLATFORM_ATTEMPT_TIMEOUT), 'unknown'),
+        else_=attempt.status,
+    )
+    currency = func.coalesce(statement.currency, attempt.currency)
+    cost = func.coalesce(statement.amount_minor, attempt.cost_minor)
+    cost_known = and_(cost.is_not(None), currency.is_not(None))
+    rows = db.execute(select(
+        status.label('status'), currency.label('currency'), func.count().label('requests'),
+        func.count(attempt.latency_ms).label('latency_samples'),
+        func.coalesce(func.sum(attempt.latency_ms), 0).label('latency_ms'),
+        func.coalesce(func.sum(attempt.input_tokens), 0).label('inputs'),
+        func.coalesce(func.sum(attempt.output_tokens), 0).label('outputs'),
+        func.count().filter(and_(attempt.input_tokens.is_not(None), attempt.output_tokens.is_not(None))).label('usage_samples'),
+        func.count().filter(cost_known).label('cost_samples'),
+        func.coalesce(func.sum(case((cost_known, cost))), 0).label('cost_minor'),
+    ).select_from(attempt).outerjoin(statement, statement.attempt_id == attempt.id).where(
+        attempt.created_at >= start, attempt.created_at < end,
+    ).group_by(status, currency))
+
+    by_status = defaultdict(int)
+    actual_costs = defaultdict(int)
+    terminal = latency_samples = latency_ms = 0
+    inputs = outputs = usage_pending = cost_pending = 0
+    for row in rows:
+        by_status[row.status] += row.requests
+        if row.status == 'dispatching':
+            continue
+        terminal += row.requests
+        latency_samples += row.latency_samples
+        latency_ms += row.latency_ms
+        inputs += row.inputs
+        outputs += row.outputs
+        usage_pending += row.requests - row.usage_samples
+        cost_pending += row.requests - row.cost_samples
+        if row.cost_samples:
+            actual_costs[row.currency] += row.cost_minor
+
+    return {
+        'source': 'admin_probes', 'period_start': iso(start), 'period_end': iso(end),
+        'requests': sum(by_status.values()), 'terminal_requests': terminal, 'by_status': dict(by_status),
+        'success_rate': by_status.get('succeeded', 0) / terminal if terminal else None,
+        'average_latency_ms': latency_ms / latency_samples if latency_samples else None,
+        'latency_samples': latency_samples, 'input_tokens': inputs, 'output_tokens': outputs,
+        'usage_pending': usage_pending, 'cost_pending': cost_pending,
+        'actual_costs': [{'currency': code, 'amount_minor': amount} for code, amount in sorted(actual_costs.items())],
+    }
+
+
 def platform_attempt_view(row, statement=None):
     status = row.status
     error = row.error
-    if status == 'dispatching' and (utcnow() - row.created_at).total_seconds() >= 120:
+    if status == 'dispatching' and utcnow() - row.created_at >= PLATFORM_ATTEMPT_TIMEOUT:
         status, error = 'unknown', 'attempt_expired'
     return {
         'id': row.id, 'model_id': row.model_id, 'connection_id': row.connection_id,

@@ -206,12 +206,14 @@ def put_free_ai_budget(scope: Literal['platform', 'providers', 'models'], target
 
 @router.get('/overview')
 def overview(request: Request, db=Depends(get_db)):
+    now = utcnow()
     return ok({
         'connections': db.scalar(select(func.count()).select_from(AIPlatformConnection)),
         'models': db.scalar(select(func.count()).select_from(AIPlatformModel)),
         'routing': ai_model_governance.routing_view(db.get(AIPlatformRouting, 1)),
         'billing_ready': ai_gateway.BILLING_READY,
-        'probe_budget': ai_probe_budget.daily_budget(db, request.app.state.settings, utcnow()),
+        'probe_budget': ai_probe_budget.daily_budget(db, request.app.state.settings, now),
+        'probe_metrics': ai_usage.platform_probe_metrics(db, now),
     })
 
 
