@@ -160,11 +160,16 @@ class AIPlatformAttempt(Base):
 
 class AIPlatformStatementEntry(Base):
     __tablename__ = 'ai_platform_statement_entries'
-    __table_args__ = (UniqueConstraint('connection_id', 'statement_ref', 'line_ref'),)
+    __table_args__ = (
+        UniqueConstraint('connection_id', 'statement_ref', 'line_ref'),
+        UniqueConstraint('free_run_id', name='uq_ai_statement_free_run'),
+        CheckConstraint('attempt_id IS NULL OR free_run_id IS NULL', name='ck_ai_statement_single_target'),
+    )
 
     id = Column(Integer, primary_key=True)
     connection_id = Column(ForeignKey('ai_platform_connections.id'), nullable=False)
     attempt_id = Column(ForeignKey('ai_platform_attempts.id'), unique=True)
+    free_run_id = Column(ForeignKey('ai_free_reservations.run_id', name='fk_ai_statement_free_run'))
     statement_ref = Column(String(128), nullable=False)
     line_ref = Column(String(128), nullable=False)
     provider_request_id = Column(String(128), nullable=False)
@@ -226,6 +231,7 @@ class AIFreeReservation(Base):
         Index('ix_ai_free_reservations_day_user', 'day', 'user_id'),
         Index('ix_ai_free_reservations_day_connection', 'day', 'connection_id'),
         Index('ix_ai_free_reservations_day_model', 'day', 'model_id'),
+        Index('ix_ai_free_reservations_provider_request', 'connection_id', 'provider_request_id'),
     )
 
     run_id = Column(ForeignKey('ai_wallet_runs.id'), primary_key=True)
@@ -236,6 +242,7 @@ class AIFreeReservation(Base):
     currency = Column(String(3), nullable=False)
     token_ceiling = Column(Integer, nullable=False)
     cost_ceiling_minor = Column(BigInteger, nullable=False)
+    provider_request_id = Column(String(128))
     actual_tokens = Column(Integer)
     state = Column(String(24), nullable=False)
 

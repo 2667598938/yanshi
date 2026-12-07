@@ -61,12 +61,12 @@ def upstream(tmp_path, monkeypatch):
         def log_message(self, *_):
             pass
 
-        def reply(self, payload, code=200, request_id='vendor-test-1'):
+        def reply(self, payload, code=200, request_id=None):
             data = json.dumps(payload).encode()
             self.send_response(code)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(data)))
-            self.send_header('request-id', request_id)
+            self.send_header('request-id', request_id or controls.get('request_id', 'vendor-test-1'))
             if code == 302:
                 self.send_header('Location', f'https://{HOST}/other')
             self.end_headers()

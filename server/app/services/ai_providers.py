@@ -160,7 +160,7 @@ def _deadline_response(sock, *, deadline, **kwargs):
     return http.client.HTTPResponse(_ResponseSocket(sock, deadline), **kwargs)
 
 
-def request_json(base_url, method, suffix, headers, payload=None, *, timeout=_TIMEOUT, proxy_url=""):
+def request_json(base_url, method, suffix, headers, payload=None, *, timeout=_TIMEOUT, proxy_url="", on_request_id=None):
     url = urlsplit(normalize_base_url(base_url))
     deadline = time.monotonic() + timeout
     client = PinnedHTTPSConnection(url.hostname, timeout=timeout, context=ssl.create_default_context(), proxy=_proxy_address(proxy_url))
@@ -169,6 +169,9 @@ def request_json(base_url, method, suffix, headers, payload=None, *, timeout=_TI
         body = json.dumps(payload, ensure_ascii=True).encode() if payload is not None else None
         client.request(method, url.path + suffix, body=body, headers=headers)
         with client.getresponse() as response:
+            request_id = response.getheader('request-id') or response.getheader('x-request-id')
+            if request_id and on_request_id is not None:
+                on_request_id(request_id)
             if response.status != 200:
                 raise ProviderError('upstream_http_error')
             buffer = bytearray()
@@ -182,7 +185,7 @@ def request_json(base_url, method, suffix, headers, payload=None, *, timeout=_TI
             value = json.loads(buffer)
             if not isinstance(value, dict):
                 raise ProviderError('upstream_protocol_error')
-            return value, response.getheader('request-id') or response.getheader('x-request-id')
+            return value, request_id
     except socket.gaierror:
         raise ProviderError('dns_failed') from None
     except TimeoutError:
@@ -262,11 +265,7 @@ class Provider:
         payload = self._probe_payload(model_id, capability)
         endpoint = '/messages' if self.anthropic else '/chat/completions'
         response, request_id = request_json(self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url)
-        if (
-            not request_id or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', request_id)
-            or self.key in request_id
-        ):
-            request_id = None
+        request_id = self._safe_request_id(request_id)
         if self.anthropic:
             reason = response.get('stop_reason')
         else:
@@ -278,7 +277,10 @@ class Provider:
             outcome = 'succeeded' if self._capability_verified(response, capability) else 'failed'
         return outcome, self._usage(response), request_id
 
-    def complete_text(self, model_id, messages, max_output):
+    def _safe_request_id(self, value):
+        return value if value and re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', value) and self.key not in value else None
+
+    def complete_text(self, model_id, messages, max_output, *, on_request_id=None):
         """Return a complete bounded text response and verifiable token counts."""
         payload = {'model': model_id, 'max_tokens': max_output}
         if self.anthropic:
@@ -287,7 +289,15 @@ class Provider:
         else:
             payload['messages'] = messages
         endpoint = '/messages' if self.anthropic else '/chat/completions'
-        raw, _ = request_json(self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url)
+        def save_reference(value):
+            reference = self._safe_request_id(value)
+            if reference:
+                on_request_id(reference)
+
+        raw, _ = request_json(
+            self.base_url, 'POST', endpoint, self.headers, payload, proxy_url=self.proxy_url,
+            on_request_id=save_reference if on_request_id is not None else None,
+        )
         try:
             if self.anthropic:
                 finish_reason = raw['stop_reason']
