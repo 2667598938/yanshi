@@ -100,6 +100,7 @@ export async function streamPost(path, body, onEvent, { signal } = {}) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
       },
       body: JSON.stringify(body),
@@ -127,9 +128,6 @@ export async function streamPost(path, body, onEvent, { signal } = {}) {
     err.code = data?.code
     err.status = res.status
     throw err
-  }
-  if (!res.headers.get('content-type')?.toLowerCase().startsWith('text/event-stream')) {
-    throw Object.assign(new Error('服务器未返回流式响应'), { state: 'interrupted' })
   }
   if (!res.body) throw new Error('当前浏览器不支持流式响应')
 
