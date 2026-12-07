@@ -1,15 +1,19 @@
 """Explicit Chromium integration check, using the dedicated synthetic PostgreSQL fixture."""
 
 from contextlib import contextmanager
+import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 from threading import Thread
 from time import monotonic, sleep
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+import httpx
 from playwright.sync_api import expect, sync_playwright
 from psycopg.types.json import Jsonb
 import pytest
@@ -30,7 +34,8 @@ window.identity = createIdentityClient();
 
 
 @contextmanager
-def identity_browser(challenges, registration, tmp_path, *, registration_dist=None, session_dist=None):
+def identity_upstream(challenges, registration, tmp_path, *, registration_dist=None, session_dist=None,
+                      public_origin=None):
     key, cert = tmp_path / 'key.pem', tmp_path / 'cert.pem'
     subprocess.run([
         'openssl', 'req', '-x509', '-nodes', '-newkey', 'rsa:2048',
@@ -41,7 +46,7 @@ def identity_browser(challenges, registration, tmp_path, *, registration_dist=No
     with socket.socket() as listener:
         listener.bind(('127.0.0.1', 0))
         origin = f'https://127.0.0.1:{listener.getsockname()[1]}'
-        app = create_app(challenges, registration, origin)
+        app = create_app(challenges, registration, public_origin or origin)
         app.get('/')(lambda: HTMLResponse(PAGE))
         app.get('/identity.js')(lambda: FileResponse(CLIENT_MODULE, media_type='text/javascript'))
         if session_dist is not None:
@@ -63,21 +68,33 @@ def identity_browser(challenges, registration, tmp_path, *, registration_dist=No
             app, ssl_keyfile=str(key), ssl_certfile=str(cert), access_log=False, log_level='warning',
         ))
         thread = Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
+
+        def stop():
+            server.should_exit = True
+            thread.join(timeout=5)
+
         thread.start()
         try:
             deadline = monotonic() + 5
             while not server.started and thread.is_alive() and monotonic() < deadline:
                 sleep(0.01)
             assert server.started, 'The synthetic TLS test server did not start'
-            with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(executable_path='/usr/bin/chromium')
-                try:
-                    yield browser, origin
-                finally:
-                    browser.close()
+            yield origin, stop
         finally:
-            server.should_exit = True
-            thread.join(timeout=5)
+            stop()
+
+
+@contextmanager
+def identity_browser(challenges, registration, tmp_path, *, registration_dist=None, session_dist=None):
+    with identity_upstream(
+        challenges, registration, tmp_path, registration_dist=registration_dist, session_dist=session_dist,
+    ) as (origin, _):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path='/usr/bin/chromium')
+            try:
+                yield browser, origin
+            finally:
+                browser.close()
 
 
 def test_native_browser_session_coordination(service, tmp_path):
@@ -1296,6 +1313,339 @@ def sign_in_to_session_page(page, origin, password):
     assert logged.value.status == listed.value.status == 200
     expect(page.get_by_role('heading', name='设备会话')).to_be_visible()
     return logged.value.json()['session_id']
+
+
+NGINX_IMAGE = 'nginx@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284'
+PROXY_FIXTURE = Path(__file__).with_name('fixtures') / 'a5-entry-proxy.nginx.conf'
+PROXY_HOSTS = ('a5-entry.test', 'legacy-control.test')
+LEGACY_EMAIL = 'legacy-control@example.invalid'
+LEGACY_PASSWORD = 'SyntheticControl2026'
+
+
+def wait_for_http(url, *, headers=None, status=200):
+    with httpx.Client(verify=False, trust_env=False, timeout=1) as client:
+        deadline = monotonic() + 12
+        while monotonic() < deadline:
+            try:
+                if client.get(url, headers=headers).status_code == status:
+                    return
+            except httpx.TransportError:
+                pass
+            sleep(0.05)
+    raise AssertionError(f'Expected status {status} from the loopback fixture at {url}')
+
+
+@pytest.fixture
+def entry_proxy_port():
+    if os.environ.get('YANSHI_A5_PROXY_PREVIEW') != '1':
+        pytest.skip('Set YANSHI_A5_PROXY_PREVIEW=1 and load the pinned Nginx image to run proxy checks')
+    subprocess.run(['docker', 'image', 'inspect', NGINX_IMAGE], check=True, stdout=subprocess.DEVNULL)
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        return listener.getsockname()[1]
+
+
+@contextmanager
+def entry_proxy(tmp_path, port, upstream, *, legacy_upstream='http://127.0.0.1:1', legacy_dist=None):
+    subprocess.run([
+        'openssl', 'req', '-x509', '-nodes', '-newkey', 'rsa:2048',
+        '-subj', '/CN=a5-entry.test', '-addext', 'subjectAltName=DNS:a5-entry.test,DNS:legacy-control.test',
+        '-days', '1', '-keyout', str(tmp_path / 'edge.key'), '-out', str(tmp_path / 'edge.pem'),
+    ], check=True, capture_output=True)
+    config = tmp_path / 'nginx.conf'
+    content = (
+        PROXY_FIXTURE.read_text()
+        .replace('__EDGE_PORT__', str(port))
+        .replace('__A5_UPSTREAM__', upstream)
+        .replace('__LEGACY_UPSTREAM__', legacy_upstream)
+    )
+    config.write_text(content)
+    name = 'yanshi-a5-proxy-' + uuid4().hex
+    command = [
+        'docker', 'run', '--rm', '--pull=never', '--name', name, '--network=host',
+        '--user', f'{os.getuid()}:{os.getgid()}', '--tmpfs', '/tmp',
+        '--volume', f'{tmp_path}:/fixture:ro',
+    ]
+    if legacy_dist is not None:
+        command.extend(['--volume', f'{legacy_dist}:/legacy-dist:ro'])
+    command.extend(['--entrypoint', 'nginx', NGINX_IMAGE, '-c', '/fixture/nginx.conf', '-g', 'daemon off;'])
+    loopback_login = f'https://127.0.0.1:{port}/login'
+    host_header = {'Host': PROXY_HOSTS[0]}
+
+    def worker_pids():
+        rows = subprocess.check_output(['docker', 'exec', name, 'ps', '-o', 'pid,args'], text=True)
+        return {row.split()[0] for row in rows.splitlines() if 'nginx: worker process' in row}
+
+    def disable_preview():
+        previous_workers = worker_pids()
+        assert previous_workers, 'The proxy had no active workers before rollback'
+        before, _, tail = content.partition('    # BEGIN A5 PREVIEW')
+        _, _, after = tail.partition('    # END A5 PREVIEW')
+        config.write_text(before + after)
+        reload_command = ['docker', 'exec', name, 'nginx', '-c', '/fixture/nginx.conf']
+        subprocess.run([*reload_command, '-t'], check=True, capture_output=True)
+        subprocess.run([*reload_command, '-s', 'reload'], check=True, capture_output=True)
+        deadline = monotonic() + 8
+        while worker_pids() & previous_workers:
+            assert monotonic() < deadline, 'Pre-rollback proxy workers did not drain'
+            sleep(0.05)
+        wait_for_http(loopback_login, headers=host_header, status=404)
+
+    with (tmp_path / 'nginx.log').open('w') as log:
+        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            wait_for_http(loopback_login, headers=host_header)
+            rules = ', '.join(f'MAP {host} 127.0.0.1' for host in PROXY_HOSTS)
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(
+                    executable_path='/usr/bin/chromium',
+                    args=[f'--host-resolver-rules={rules}', '--no-proxy-server'],
+                )
+                try:
+                    yield browser, disable_preview
+                finally:
+                    browser.close()
+        finally:
+            subprocess.run(['docker', 'rm', '-f', name], capture_output=True, timeout=10)
+            process.wait(timeout=10)
+
+
+def fetch_through_browser(page, path, *, method='GET'):
+    with page.expect_response(lambda r: urlsplit(r.url).path == path and r.request.method == method) as received:
+        page.evaluate("""([path, method]) => {
+            const options = { method, cache: 'no-store' }
+            if (method === 'POST') {
+                options.headers = { 'Content-Type': 'application/json' }
+                options.body = '{}'
+            }
+            return fetch(path, options).then(response => response.status)
+        }""", [path, method])
+    return received.value
+
+
+def test_a5_entry_proxy_registration_login_refresh_and_upstream_failure(
+    service, tmp_path, entry_proxy_port, registration_dist, session_dist,
+):
+    challenges, _, inbox = service
+    policy()
+    origin = f'https://a5-entry.test:{entry_proxy_port}'
+    password = 'a strong synthetic password'
+    email = 'proxy-preview@example.invalid'
+    with identity_upstream(
+        challenges, Registration(challenges), tmp_path, registration_dist=registration_dist,
+        session_dist=session_dist, public_origin=origin,
+    ) as (upstream, stop_upstream), entry_proxy(tmp_path, entry_proxy_port, upstream) as (browser, _):
+        context, page = open_registration_page(browser, origin)
+        direct = context.new_page()
+        assert direct.goto(f'{origin}/login').status == 200
+        expect(direct.get_by_role('heading', name='邮箱登录')).to_be_visible()
+        direct.close()
+        intent_id = verify_email_on_page(page, origin, inbox, email)
+        confirm_url = f'{origin}/api/v1/auth/registration-intents/{intent_id}/confirm'
+        login_url = f'{origin}/api/v1/auth/login'
+        refresh_url = f'{origin}/api/v1/auth/refresh'
+        list_url = f'{origin}/api/v1/me/sessions'
+        page.get_by_role('checkbox', name='我同意用户协议').check()
+        page.get_by_label('设置密码').fill(password)
+        with page.expect_response(confirm_url) as captured:
+            page.get_by_role('button', name='创建账号').click()
+        assert captured.value.status == 200
+        assert captured.value.json()['login_required'] is True
+        assert context.cookies(origin) == []
+        with transaction() as conn:
+            assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
+
+        with page.expect_response(
+            lambda r: r.url.startswith(f'{origin}/identity-a5/session/assets/') and r.request.resource_type == 'script',
+        ) as asset:
+            page.get_by_role('link', name='前往登录').click()
+        assert asset.value.status == 200
+        expect(page).to_have_url(f'{origin}/login')
+        expect(page.get_by_role('heading', name='邮箱登录')).to_be_visible()
+        expect(page.get_by_label('邮箱', exact=True)).to_have_value('')
+        expect(page.get_by_label('密码')).to_have_value('')
+        assert context.cookies(origin) == []
+        with transaction() as conn:
+            assert conn.execute('SELECT count(*) AS n FROM auth_sessions').fetchone()['n'] == 0
+
+        page.get_by_label('邮箱', exact=True).fill(email)
+        page.get_by_label('密码').fill(password)
+        with page.expect_response(login_url) as logged, page.expect_response(list_url) as listed:
+            page.get_by_role('button', name='登录').click()
+        assert logged.value.status == listed.value.status == 200
+        session_id = logged.value.json()['session_id']
+        before = session_cookie_state(context, origin)
+        assert {key: value[1:] for key, value in before.items()} == {
+            '__Host-yanshi-refresh': (True, True, 'Strict', '/'),
+            '__Host-yanshi-csrf': (False, True, 'Strict', '/'),
+        }
+        assert all('domain=' not in header.lower() for header in logged.value.header_values('set-cookie'))
+        rejected = fetch_through_browser(page, '/api/v1/auth/refresh', method='POST')
+        assert rejected.status == 401
+        assert session_cookie_state(context, origin) == before
+        page.reload()
+        with page.expect_response(refresh_url) as refreshed:
+            page.get_by_role('button', name='恢复会话').click()
+        assert refreshed.value.status == 200
+        assert refreshed.value.json()['session_id'] == session_id
+        assert refreshed.value.request.all_headers()['origin'] == origin
+        assert 'x-csrf-token' in refreshed.value.request.all_headers()
+        assert session_cookie_state(context, origin) != before
+        expect(page.get_by_role('heading', name='设备会话')).to_be_visible()
+        for path in ('/identity-a5/session/assets/missing.js', '/api/v1/auth/me', '/api/v1/sync/records', '/sw.js'):
+            blocked = fetch_through_browser(page, path)
+            assert blocked.status == 404
+            assert blocked.headers['cache-control'] == 'no-store'
+
+        revoke_url = f'{list_url}/{session_id}/revoke'
+        with page.expect_response(revoke_url) as revoked:
+            page.get_by_role('button', name='退出当前会话').click()
+        assert revoked.value.status == 200
+        expect(page.get_by_role('heading', name='邮箱登录')).to_be_visible()
+        assert context.cookies(origin) == []
+        with transaction() as conn:
+            assert conn.execute('SELECT status FROM auth_sessions').fetchall() == [{'status': 'revoked'}]
+
+        page.get_by_label('邮箱', exact=True).fill(email)
+        page.get_by_label('密码').fill(password)
+        with page.expect_response(login_url) as second_login:
+            page.get_by_role('button', name='登录').click()
+        assert second_login.value.status == 200
+        second_id = second_login.value.json()['session_id']
+        expect(page.get_by_role('heading', name='设备会话')).to_be_visible()
+        cookies_before_failure = session_cookie_state(context, origin)
+        stop_upstream()
+        with page.expect_response(refresh_url) as failed:
+            page.get_by_role('button', name='刷新当前会话').click()
+        assert failed.value.status == 502
+        assert failed.value.headers['cache-control'] == 'no-store'
+        assert not failed.value.header_values('set-cookie')
+        expect(page.get_by_role('alert')).to_have_text('未收到会话刷新确认，请重新登录。')
+        expect(page.get_by_role('heading', name='邮箱登录')).to_be_visible()
+        assert session_cookie_state(context, origin) == cookies_before_failure
+        with transaction() as conn:
+            roots = conn.execute('SELECT id::text, status FROM auth_sessions').fetchall()
+            assert {row['id']: row['status'] for row in roots} == {session_id: 'revoked', second_id: 'active'}
+        print(f'Nginx {NGINX_IMAGE}, Chromium {browser.version}: /login, registration, CSRF, restore, logout, 404 and 502 passed')
+
+
+LEGACY_CONTROL_APP = """
+from pathlib import Path
+from secrets import token_hex
+import socket
+import sys
+
+import uvicorn
+from app.config import Settings
+from app.database import Base
+from app.main import create_app
+from app.models import User
+from app.services.security import hash_password
+
+descriptor, origin, email, password = sys.argv[1:]
+config = Settings(
+    _env_file=None, environment='test', database_url='sqlite:///legacy.sqlite',
+    jwt_secret=token_hex(48), public_origin=origin, cors_origins=origin,
+    auth_password_only=True, registration_open=False, mail_console=False,
+    image_directory=Path('uploads'), mail_directory=Path('mail'),
+)
+app = create_app(config)
+Base.metadata.create_all(app.state.engine)
+with app.state.session_factory() as connection:
+    connection.add(User(id=17, email=email, password_hash=hash_password(password),
+                        nickname='合成旧账号', role='member', onboarding_state='done'))
+    connection.commit()
+with socket.socket(fileno=int(descriptor)) as listener:
+    uvicorn.Server(uvicorn.Config(app, access_log=False, lifespan='off', log_level='warning')).run(sockets=[listener])
+"""
+
+
+@contextmanager
+def legacy_control_app(tmp_path, python, origin):
+    server_path = Path(__file__).resolve().parents[3] / 'server'
+    with socket.socket() as listener, (tmp_path / 'legacy.log').open('w') as log:
+        listener.bind(('127.0.0.1', 0))
+        listener.listen()
+        descriptor = listener.fileno()
+        upstream = f'http://127.0.0.1:{listener.getsockname()[1]}'
+        process = subprocess.Popen(
+            [python, '-c', LEGACY_CONTROL_APP, str(descriptor), origin, LEGACY_EMAIL, LEGACY_PASSWORD],
+            pass_fds=(descriptor,), cwd=tmp_path, env={'PATH': os.defpath, 'PYTHONPATH': str(server_path)},
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+        listener.close()
+        try:
+            wait_for_http(upstream + '/health')
+            yield upstream
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+
+
+def test_a5_entry_proxy_preserves_legacy_account_during_rollback(service, tmp_path, entry_proxy_port, session_dist):
+    legacy_python = os.environ.get('YANSHI_A5_LEGACY_PYTHON', sys.executable)
+    dependencies = subprocess.run(
+        [legacy_python, '-c', 'import fastapi, jwt, pydantic_settings, sqlalchemy, uvicorn'], capture_output=True,
+    )
+    if dependencies.returncode:
+        pytest.skip('Set YANSHI_A5_LEGACY_PYTHON to the interpreter with locked legacy server dependencies')
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'confirm-proxy-account', kdf)
+    a5_origin = f'https://a5-entry.test:{entry_proxy_port}'
+    legacy_origin = f'https://legacy-control.test:{entry_proxy_port}'
+    legacy_dist = tmp_path / 'legacy-dist'
+    web = Path(__file__).resolve().parents[3] / 'web'
+    build = subprocess.run(
+        ['npm', 'run', 'build', '--', '--outDir', str(legacy_dist)],
+        cwd=web, capture_output=True, text=True,
+    )
+    assert build.returncode == 0, build.stderr
+    with identity_upstream(service[0], registration, tmp_path, session_dist=session_dist,
+                           public_origin=a5_origin) as (a5_upstream, _), legacy_control_app(
+        tmp_path, legacy_python, legacy_origin,
+    ) as legacy_upstream, entry_proxy(
+        tmp_path, entry_proxy_port, a5_upstream, legacy_upstream=legacy_upstream, legacy_dist=legacy_dist,
+    ) as (browser, disable_preview):
+        context = browser.new_context(ignore_https_errors=True)
+        legacy = context.new_page()
+        legacy.goto(f'{legacy_origin}/login')
+        expect(legacy.get_by_role('heading', name='欢迎回来')).to_be_visible()
+        legacy.get_by_label('邮箱', exact=True).fill(LEGACY_EMAIL)
+        legacy.get_by_label('密码', exact=True).fill(LEGACY_PASSWORD)
+        with legacy.expect_response(f'{legacy_origin}/api/v1/auth/login') as captured:
+            legacy.get_by_role('button', name='登录', exact=True).click()
+        assert captured.value.status == 200
+        assert captured.value.json()['data']['user']['id'] == 17
+        legacy.wait_for_function("async () => (await indexedDB.databases()).some(db => db.name === 'yanshi_db_u17')")
+        assert legacy.evaluate("() => JSON.parse(localStorage.getItem('yanshi:session')).id") == 17
+        refresh_path = '/api/v1/auth/refresh'
+        assert {c['name'] for c in context.cookies(legacy_origin + refresh_path)} == {'yanshi_refresh'}
+        assert context.cookies(a5_origin + refresh_path) == []
+
+        preview = context.new_page()
+        sign_in_to_session_page(preview, a5_origin, data['new_password'])
+        assert preview.url == a5_origin + '/login'
+        assert {c['name'] for c in context.cookies(a5_origin + refresh_path)} == {
+            '__Host-yanshi-refresh', '__Host-yanshi-csrf',
+        }
+        assert {c['name'] for c in context.cookies(legacy_origin + refresh_path)} == {'yanshi_refresh'}
+        assert preview.evaluate('async () => localStorage.length === 0 && (await indexedDB.databases()).length === 0')
+        assert fetch_through_browser(preview, '/api/v1/auth/me').status == 404
+        assert fetch_through_browser(legacy, '/api/v1/me/sessions').status == 404
+
+        disable_preview()
+        assert fetch_through_browser(preview, '/login').status == 404
+        with legacy.expect_response(f'{legacy_origin}/api/v1/auth/me') as me:
+            legacy.reload()
+        assert me.value.status == 200
+        assert me.value.json()['data']['id'] == 17
+        assert legacy.evaluate("() => JSON.parse(localStorage.getItem('yanshi:session')).id") == 17
+        assert legacy.evaluate("async () => (await indexedDB.databases()).some(db => db.name === 'yanshi_db_u17')")
+        print(f'Nginx {NGINX_IMAGE}, Chromium {browser.version}: legacy cookie, account partition and proxy rollback passed')
 
 
 def session_cookie_state(context, origin):
