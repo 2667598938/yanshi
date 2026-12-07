@@ -66,6 +66,7 @@ const msgInput = ref('')
 const msgListEl = ref(null)
 const msgSending = ref(false)
 const pendingMsgs = ref([])
+const messageReceipts = new Map()
 const pendingDeletes = ref(new Set())
 const removedMessageIds = ref(new Set())
 const unread = ref(0)
@@ -151,8 +152,17 @@ const rankEmptyText = computed(() => ({
 }[rankTab.value] || '还没有专注记录'))
 
 // 留言增量合并：只有停留在底部才自动跟随，向上翻看时不抢滚动，改为计数提示
-async function applyMessages(list) {
-  list = list.filter(m => !removedMessageIds.value.has(m.id))
+async function applyMessages(list, sourceRoomId) {
+  const snapshotIds = new Set(list.map(message => message.id))
+  const receipts = []
+  for (const [id, receipt] of messageReceipts) {
+    if (receipt.roomId !== sourceRoomId || snapshotIds.has(id)) {
+      messageReceipts.delete(id)
+    } else {
+      receipts.push(receipt.message)
+    }
+  }
+  list = [...list, ...receipts].filter(message => !removedMessageIds.value.has(message.id))
   const el = msgListEl.value
   const stick = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 32
   const known = new Set(messages.value.map((x) => x.id))
@@ -169,8 +179,9 @@ async function applyMessages(list) {
 }
 
 async function pullRoom() {
-  const data = await roomApi.get(roomId.value)
-  if (!alive) return
+  const destination = roomId.value
+  const data = await roomApi.get(destination)
+  if (!alive || roomId.value !== destination) return
   room.value = data.room
   if(route.name==='room' && data.joined!==false)router.replace(`/rooms/${data.room.id}`)
   joined.value = data.joined !== false
@@ -179,7 +190,8 @@ async function pullRoom() {
   loadError.value = ''
   members.value = data.members || []
   ranking.value = data.ranking || { today: [], week: [], all: [] }
-  await applyMessages(data.messages || [])
+  if (!joined.value) messageReceipts.clear()
+  await applyMessages(data.messages || [], data.room.id)
 }
 
 // 轮询与手动刷新共用一次请求：请求期间再触发会标记后补拉一次，不会并发打接口
@@ -235,6 +247,7 @@ async function loadPreview() {
     members.value = []
     ranking.value = { today: [], week: [], all: [] }
     messages.value = []
+    messageReceipts.clear()
   } catch (e) {
     if (!alive) return
     toast(e.message)
@@ -350,13 +363,15 @@ async function scrollMsgsBottom() {
 async function sendMessage() {
   const content = msgInput.value.trim()
   if (!content || msgSending.value) return
+  const destination = roomId.value
   const tmp = { tmpId: `tmp-${Date.now()}`, content, nickname: auth.user?.nickname || '我', created_at: new Date().toISOString(), mine: true, pending: true }
   msgInput.value = ''
   pendingMsgs.value.push(tmp)
   msgSending.value = true
   await scrollMsgsBottom()
+  let saved
   try {
-    await roomApi.postMessage(content, roomId.value)
+    saved = await roomApi.postMessage(content, destination)
   } catch (e) {
     pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
     if (!msgInput.value) msgInput.value = content
@@ -366,6 +381,11 @@ async function sendMessage() {
     msgSending.value = false
   }
   pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
+  if (!alive || roomId.value !== destination) return
+  if (saved?.id && !messages.value.some((message) => message.id === saved.id)) {
+    messageReceipts.set(saved.id, { roomId: room.value?.id ?? destination, message: saved })
+    messages.value.push(saved)
+  }
   await fetchRoom()
 }
 
@@ -376,6 +396,7 @@ async function removeMessage(id) {
   try {
     await roomApi.deleteMessage(id, roomId.value)
     removedMessageIds.value.add(id)
+    messageReceipts.delete(id)
     messages.value = messages.value.filter((m) => m.id !== id)
   } catch (e) {
     toast(e.message)
