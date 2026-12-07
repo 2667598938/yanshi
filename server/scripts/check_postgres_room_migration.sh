@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+socket_dir=$(mktemp -d /tmp/yanshi-postgres-migration.XXXXXX)
+container=''
+cleanup() {
+    if [[ -n "$container" ]]; then
+        docker stop --time 10 "$container" >/dev/null
+        docker rm -v "$container" >/dev/null
+    fi
+    rmdir "$socket_dir"
+}
+trap cleanup EXIT
+
+chmod 1777 "$socket_dir"
+database=yanshi_migrations_synthetic
+container=$(docker run -d --network none --label yanshi.scope=synthetic-migration-ci \
+    -e POSTGRES_USER=fixture -e POSTGRES_DB="$database" -e POSTGRES_HOST_AUTH_METHOD=trust \
+    -v "$socket_dir:/fixture-socket" \
+    postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 \
+    -c unix_socket_directories=/var/run/postgresql,/fixture-socket)
+
+ready=false
+for attempt in {1..30}; do
+    if docker exec "$container" pg_isready -h /fixture-socket -U fixture -d "$database" >/dev/null &&
+       docker exec "$container" sh -c 'test "$(head -1 /var/lib/postgresql/data/postmaster.pid)" = 1'; then
+        ready=true
+        break
+    fi
+    sleep 2
+done
+if [[ "$ready" != true ]]; then
+    docker logs "$container" >&2
+    exit 1
+fi
+
+git rev-parse HEAD
+docker exec "$container" psql -h /fixture-socket -XtA -U fixture -d "$database" -c 'SHOW server_version'
+export YANSHI_TEST_POSTGRES_MIGRATION_URL="postgresql+psycopg://fixture@/$database?host=$socket_dir"
+python -m pytest -q app/tests/postgres_room_migration_check.py "$@"
