@@ -1372,13 +1372,23 @@ def entry_proxy(tmp_path, port, upstream, *, legacy_upstream='http://127.0.0.1:1
     loopback_login = f'https://127.0.0.1:{port}/login'
     host_header = {'Host': PROXY_HOSTS[0]}
 
+    def worker_pids():
+        rows = subprocess.check_output(['docker', 'exec', name, 'ps', '-o', 'pid,args'], text=True)
+        return {row.split()[0] for row in rows.splitlines() if 'nginx: worker process' in row}
+
     def disable_preview():
+        previous_workers = worker_pids()
+        assert previous_workers, 'The proxy had no active workers before rollback'
         before, _, tail = content.partition('    # BEGIN A5 PREVIEW')
         _, _, after = tail.partition('    # END A5 PREVIEW')
         config.write_text(before + after)
         reload_command = ['docker', 'exec', name, 'nginx', '-c', '/fixture/nginx.conf']
         subprocess.run([*reload_command, '-t'], check=True, capture_output=True)
         subprocess.run([*reload_command, '-s', 'reload'], check=True, capture_output=True)
+        deadline = monotonic() + 8
+        while worker_pids() & previous_workers:
+            assert monotonic() < deadline, 'Pre-rollback proxy workers did not drain'
+            sleep(0.05)
         wait_for_http(loopback_login, headers=host_header, status=404)
 
     with (tmp_path / 'nginx.log').open('w') as log:
@@ -1628,10 +1638,6 @@ def test_a5_entry_proxy_preserves_legacy_account_during_rollback(service, tmp_pa
         assert fetch_through_browser(legacy, '/api/v1/me/sessions').status == 404
 
         disable_preview()
-        preview.wait_for_function(
-            "async () => (await fetch('/login', { cache: 'no-store' })).status === 404",
-            polling=100, timeout=8000,
-        )
         assert fetch_through_browser(preview, '/login').status == 404
         with legacy.expect_response(f'{legacy_origin}/api/v1/auth/me') as me:
             legacy.reload()
