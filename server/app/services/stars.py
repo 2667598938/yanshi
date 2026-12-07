@@ -11,8 +11,9 @@
 - task：任务由未完成变为已完成 +5，ref=任务记录 id#新 revision；
   由 services/sync.execute_commands 在 done 0→1 跃迁时发放。
 - checkin：每日打卡 +5，ref=打卡日期；由 v3 打卡端点发放，重复打卡不发。
-- paper：记录一次套卷得分 +5，ref=套卷记录 id；由 v3 套卷端点发放。
 - review：提交一次专注复盘 +2，ref=复盘记录 id；由 v3 复盘端点发放。
+
+旧版 paper 事件仍计入余额；新手工录分不发星光。
 
 兑换不走事件表：余额 = star_events 合计 − redemptions 合计。
 """
@@ -27,7 +28,6 @@ STAR_RULES = {
     "focus": 10,
     "task": 5,
     "checkin": 5,
-    "paper": 5,
     "review": 2,
 }
 

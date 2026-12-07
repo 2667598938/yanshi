@@ -5,7 +5,7 @@ import json
 
 from sqlalchemy import select
 
-from app.models import LearningRecord
+from app.models import LearningRecord, StarEvent, User
 
 from app.tests.test_attachment import register_friend
 from app.tests.test_group_v1 import headers, push
@@ -99,23 +99,41 @@ def test_cloze_crud_and_isolation(client):
 def test_paper_scores_unique_and_filter(client):
     me = headers(client)
     body = {"year": 2025, "subject": "数学", "score": 132, "attempt": 1}
-    assert client.post(f"{BASE}/paper-scores", headers=me, json=body).status_code == 200
+    initial = client.post(f"{BASE}/paper-scores", headers=me, json=body)
+    assert initial.status_code == 200
+    assert initial.json()["data"]["stars_awarded"] == 0
     dup = client.post(f"{BASE}/paper-scores", headers=me, json=body)
     assert dup.status_code == 409
     assert client.post(
         f"{BASE}/paper-scores", headers=me,
         json={"year": 2025, "subject": "数学", "score": 140, "attempt": 2},
     ).status_code == 200
-    assert client.post(
-        f"{BASE}/paper-scores", headers=me,
-        json={"year": 2025, "subject": "数学", "score": 1, "attempt": 3},
-    ).status_code == 400
+    for attempt in (3, 7):
+        reply = client.post(f"{BASE}/paper-scores", headers=me, json={**body, "attempt": attempt})
+        assert reply.status_code == 200, reply.text
+        assert reply.json()["data"]["attempt"] == attempt
+        assert reply.json()["data"]["stars_awarded"] == 0
+    for attempt in (0, 1.5):
+        assert client.post(f"{BASE}/paper-scores", headers=me, json={**body, "attempt": attempt}).status_code == 400
     rows = client.get(
         f"{BASE}/paper-scores", headers=me, params={"year": 2025, "subject": "数学"}
     ).json()["data"]
-    assert [r["attempt"] for r in rows] == [1, 2]
-    # 记一次套卷分发 5 星光（见 test_v3_stars_streak 的余额口径）。
-    assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 10
+    assert [r["attempt"] for r in rows] == [1, 2, 3, 7]
+    assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 0
+
+
+def test_manual_score_does_not_change_credited_historic_starlight(client):
+    me = headers(client)
+    with client.app.state.session_factory.begin() as db:
+        user_id = db.scalar(select(User.id).where(User.email == 'admin@test.com'))
+        db.add(StarEvent(user_id=user_id, source='paper', ref='legacy-paper', amount=5))
+    result = client.post(f"{BASE}/paper-scores", headers=me,
+                         json={"year": 2025, "subject": "数学", "score": 123})
+    assert result.status_code == 200
+    stars = client.get(f"{BASE}/stars", headers=me).json()["data"]
+    assert stars['balance'] == 5
+    assert [(row['source'], row['ref']) for row in stars['events']] == [('paper', 'legacy-paper')]
+    assert 'paper' not in stars['rules']
 
 
 def test_focus_review_validation_and_list(client):
@@ -148,16 +166,16 @@ def test_rewards_redeem_balance(client):
     big = next(r for r in rows if r["cost"] == 300)
     assert client.post(f"{BASE}/rewards/{big['id']}/redeem", headers=me).status_code == 400
     custom = client.post(
-        f"{BASE}/rewards", headers=me, json={"title": "奖励自己一杯果茶", "cost": 10}
+        f"{BASE}/rewards", headers=me, json={"title": "奖励自己一杯果茶", "cost": 5}
     ).json()["data"]
     assert client.post(f"{BASE}/rewards/{custom['id']}/redeem", headers=me).status_code == 400
     client.post(f"{BASE}/checkin", headers=me)  # +5
     client.post(
         f"{BASE}/paper-scores", headers=me,
         json={"year": 2024, "subject": "英语", "score": 75, "attempt": 1},
-    )  # +5
+    )  # 手工录分不发星光
     client.post(f"{BASE}/focus-reviews", headers=me, json={"rating": 5, "note": "高效"})  # +2
-    assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 12
+    assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 7
     redeemed = client.post(f"{BASE}/rewards/{custom['id']}/redeem", headers=me)
     assert redeemed.status_code == 200, redeemed.text
     assert redeemed.json()["data"]["balance"] == 2
@@ -368,6 +386,6 @@ def test_overview_aggregates(client):
         )
         _db.commit()
     got = client.get(f"{BASE}/overview", headers=me).json()["data"]
-    assert got["stars"] == 10  # 打卡 5 + 套卷 5（专注事实是直接写库的，不触发发星光）
+    assert got["stars"] == 5  # 仅打卡发星光，手工录分与直接写入的专注事实均未发放。
     assert got["focus_minutes_today"] == 30
     assert got["streak"] == 1 and got["papers"] == 1 and got["cloze_cards"] == 1

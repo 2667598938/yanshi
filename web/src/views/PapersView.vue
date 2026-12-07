@@ -2,7 +2,7 @@
   <div class="page papers-page">
     <header class="page-head">
       <h1>历年真题套卷</h1>
-      <p class="sub">点击矩阵格子记录得分，同一格一刷 / 二刷分开记，分数曲线只按真实记录画。</p>
+      <p class="sub">选择年份和科目，按刷次保存手工得分。</p>
     </header>
 
     <section class="glass-card">
@@ -13,18 +13,18 @@
         </div>
         <div class="summary-item">
           <span class="summary-label">一刷均分</span>
-          <strong>{{ avgAttempt1 === null ? '暂无记录' : avgAttempt1.toFixed(1) + ' 分' }}</strong>
+          <strong>{{ summaryScore(avgAttempt1) }}</strong>
         </div>
         <div class="summary-item">
           <span class="summary-label">二刷均分</span>
-          <strong>{{ avgAttempt2 === null ? '暂无记录' : avgAttempt2.toFixed(1) + ' 分' }}</strong>
+          <strong>{{ summaryScore(avgAttempt2) }}</strong>
         </div>
         <div class="summary-item">
           <span class="summary-label">全部均分</span>
-          <strong>{{ avgAll === null ? '暂无记录' : avgAll.toFixed(1) + ' 分' }}</strong>
+          <strong>{{ summaryScore(avgAll) }}</strong>
         </div>
       </div>
-      <p class="hint">均分只按真实记录算，没有记录时不显示演示分数。</p>
+      <p v-if="multipleSubjects" class="hint">选择一门科目查看原始得分的均值和趋势。</p>
     </section>
 
     <section class="glass-card">
@@ -32,7 +32,7 @@
         <h2>套卷矩阵</h2>
         <select v-model="filterSubject" aria-label="按科目筛选">
           <option value="">全部科目</option>
-          <option v-for="name in subjectNames" :key="name" :value="name">{{ name }}</option>
+          <option v-for="name in filterSubjects" :key="name" :value="name">{{ name }}</option>
         </select>
       </div>
       <p v-if="loading" class="empty">加载中…</p>
@@ -48,12 +48,13 @@
           <tbody>
             <tr v-for="year in matrixYears" :key="year">
               <th>{{ year }} 年</th>
-              <td v-for="subject in matrixSubjects" :key="subject"
+              <td v-for="subject in matrixSubjects" :key="subject" tabindex="0"
                   :class="{ selected: form.year === year && form.subject === subject }"
-                  @click="pickCell(year, subject)">
-                <span v-if="cellScore(year, subject, 1) !== null" class="score a1">一刷 {{ fmtScore(cellScore(year, subject, 1)) }}</span>
-                <span v-if="cellScore(year, subject, 2) !== null" class="score a2">二刷 {{ fmtScore(cellScore(year, subject, 2)) }}</span>
-                <span v-if="cellScore(year, subject, 1) === null && cellScore(year, subject, 2) === null" class="dash">—</span>
+                  @click="pickCell(year, subject)" @keydown.enter.prevent="pickCell(year, subject)"
+                  @keydown.space.prevent="pickCell(year, subject)">
+                <span v-for="row in cellScores(year, subject)" :key="row.id" class="score"
+                      :style="{ color: attemptColor(row.attempt) }">{{ attemptLabel(row.attempt) }} {{ fmtScore(row.score) }}</span>
+                <span v-if="!cellScores(year, subject).length" class="dash">—</span>
               </td>
             </tr>
           </tbody>
@@ -77,10 +78,7 @@
           <input v-model.number="form.score" type="number" min="0" max="1000" step="0.5" placeholder="例如：120" />
         </label>
         <label class="field"><span>刷次</span>
-          <select v-model.number="form.attempt">
-            <option :value="1">一刷</option>
-            <option :value="2">二刷</option>
-          </select>
+          <input v-model.number="form.attempt" aria-label="刷次" type="number" min="1" :max="maxAttempt" step="1" />
         </label>
       </div>
       <div class="form-actions">
@@ -89,15 +87,16 @@
       <p v-if="error" class="error">{{ error }}</p>
       <ul v-if="records.length" class="record-list">
         <li v-for="row in sortedRecords" :key="row.id">
-          <span>{{ row.year }} 年 · {{ row.subject }} · {{ row.attempt === 1 ? '一刷' : '二刷' }} · {{ fmtScore(row.score) }} 分</span>
+          <span>{{ row.year }} 年 · {{ row.subject }} · {{ attemptLabel(row.attempt) }} · {{ fmtScore(row.score) }} 分</span>
           <button class="btn-danger" :disabled="busy" @click="removeScore(row)">删除重记</button>
         </li>
       </ul>
     </section>
 
     <section class="glass-card">
-      <h2>分数趋势{{ filterSubject ? `（${filterSubject}）` : '（各科当年均分）' }}</h2>
-      <p v-if="!trendSeries[0].points.length && !trendSeries[1].points.length" class="empty">暂无可绘制的趋势数据，先记录得分。</p>
+      <h2>手工录分趋势{{ filterSubject ? `（${filterSubject}）` : '' }}</h2>
+      <p v-if="multipleSubjects" class="empty">选择一门科目查看趋势。</p>
+      <p v-else-if="!trendSeries.length" class="empty">暂无可绘制的趋势数据，先记录得分。</p>
       <svg v-else class="trend" viewBox="0 0 560 220" role="img" aria-label="分数趋势折线图">
         <line x1="40" y1="10" x2="40" y2="190" stroke="#c7d2fe" />
         <line x1="40" y1="190" x2="550" y2="190" stroke="#c7d2fe" />
@@ -111,7 +110,9 @@
         </g>
         <text v-for="x in trendXLabels" :key="x.year" :x="x.x" y="208" text-anchor="middle" class="axis-label">{{ x.year }}</text>
       </svg>
-      <p class="legend"><span class="legend-a1">— 一刷</span> <span class="legend-a2">— 二刷</span></p>
+      <p v-if="trendSeries.length" class="legend">
+        <span v-for="series in trendSeries" :key="series.attempt" :style="{ color: series.color }">— {{ attemptLabel(series.attempt) }}</span>
+      </p>
     </section>
   </div>
 </template>
@@ -131,15 +132,20 @@ const busy = ref(false)
 const error = ref('')
 const filterSubject = ref('')
 const currentYear = new Date().getFullYear()
+const maxAttempt = 2_147_483_647
+const attemptColors = ['#4f46e5', '#059669', '#a16207', '#9d174d', '#0369a1']
 const form = ref({ year: currentYear, subject: '', score: null, attempt: 1 })
 
 const canSubmit = computed(() => form.value.year >= 1900 && form.value.year <= 2100
   && form.value.subject.trim() && form.value.score !== null && form.value.score !== ''
-  && Number(form.value.score) >= 0 && Number(form.value.score) <= 1000)
+  && Number(form.value.score) >= 0 && Number(form.value.score) <= 1000
+  && Number.isInteger(form.value.attempt) && form.value.attempt >= 1 && form.value.attempt <= maxAttempt)
 
 const filteredRecords = computed(() => filterSubject.value
   ? records.value.filter((r) => r.subject === filterSubject.value)
   : records.value)
+const filterSubjects = computed(() => [...new Set([...subjectNames, ...records.value.map(row => row.subject)])].sort())
+const multipleSubjects = computed(() => new Set(filteredRecords.value.map(row => row.subject)).size > 1)
 
 const matrixYears = computed(() => {
   const years = new Set(records.value.map((r) => r.year))
@@ -162,9 +168,20 @@ const avgAttempt1 = computed(() => avgOf(filteredRecords.value.filter((r) => r.a
 const avgAttempt2 = computed(() => avgOf(filteredRecords.value.filter((r) => r.attempt === 2)))
 const avgAll = computed(() => avgOf(filteredRecords.value))
 
-function cellScore(year, subject, attempt) {
-  const row = records.value.find((r) => r.year === year && r.subject === subject && r.attempt === attempt)
-  return row ? Number(row.score) : null
+function summaryScore(score) {
+  if (multipleSubjects.value) return '按科目查看'
+  return score === null ? '暂无记录' : `${score.toFixed(1)} 分`
+}
+
+function cellScores(year, subject) {
+  return records.value.filter(row => row.year === year && row.subject === subject)
+    .sort((a, b) => a.attempt - b.attempt)
+}
+function attemptLabel(attempt) {
+  return ['一刷', '二刷'][attempt - 1] ?? `第 ${attempt} 次`
+}
+function attemptColor(attempt) {
+  return attemptColors[(attempt - 1) % attemptColors.length]
 }
 function fmtScore(score) {
   return Number.isInteger(score) ? String(score) : score.toFixed(1)
@@ -173,8 +190,8 @@ function fmtScore(score) {
 function pickCell(year, subject) {
   form.value.year = year
   form.value.subject = subject
-  // 该格已有的一刷未记二刷时，默认记二刷；否则默认一刷
-  form.value.attempt = cellScore(year, subject, 1) !== null && cellScore(year, subject, 2) === null ? 2 : 1
+  const latest = cellScores(year, subject).at(-1)?.attempt ?? 0
+  form.value.attempt = Math.min(maxAttempt, latest + 1)
 }
 
 // ---- 趋势图：手写 SVG，按年取均分（筛选科目时只取该科目）----
@@ -188,7 +205,7 @@ const trendXLabels = computed(() => {
   if (years.length <= 1) return years.map((y) => ({ year: y, x: 290 }))
   return years.map((y, i) => ({ year: y, x: 40 + (i / (years.length - 1)) * 510 }))
 })
-function seriesFor(attempt, color) {
+function seriesFor(attempt) {
   const years = trendYears.value
   const dots = years.map((year, i) => {
     const rows = filteredRecords.value.filter((r) => r.year === year && r.attempt === attempt)
@@ -196,15 +213,16 @@ function seriesFor(attempt, color) {
     const avg = rows.reduce((s, r) => s + Number(r.score), 0) / rows.length
     const x = years.length <= 1 ? 290 : 40 + (i / (years.length - 1)) * 510
     const y = 190 - (avg / yMax.value) * 180
-    return { x, y, label: `${year} 年${attempt === 1 ? '一刷' : '二刷'}均分 ${avg.toFixed(1)}` }
+    return { x, y, label: `${year} 年 · ${attemptLabel(attempt)} · ${avg.toFixed(1)} 分` }
   }).filter(Boolean)
   return {
-    attempt, color,
+    attempt, color: attemptColor(attempt),
     dots,
     points: dots.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),
   }
 }
-const trendSeries = computed(() => [seriesFor(1, '#4f46e5'), seriesFor(2, '#059669')])
+const trendSeries = computed(() => multipleSubjects.value ? []
+  : [...new Set(filteredRecords.value.map(row => row.attempt))].sort((a, b) => a - b).map(seriesFor))
 
 async function load() {
   loading.value = true
@@ -288,9 +306,7 @@ onMounted(load)
 .matrix td { cursor: pointer; background: #fff; }
 .matrix td:hover { background: #eef2ff; }
 .matrix td.selected { outline: 2px solid #4f46e5; outline-offset: -2px; }
-.score { display: block; white-space: nowrap; }
-.score.a1 { color: #4f46e5; font-weight: 600; }
-.score.a2 { color: #059669; font-weight: 600; }
+.score { display: block; white-space: nowrap; font-weight: 600; }
 .dash { color: #cbd5e1; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .field { display: block; }
@@ -309,6 +325,5 @@ onMounted(load)
 .trend { width: 100%; height: auto; display: block; margin-top: 8px; }
 .axis-label { font-size: 11px; fill: #64748b; }
 .legend { font-size: 13px; color: #475569; margin: 8px 0 0; }
-.legend-a1 { color: #4f46e5; font-weight: 600; margin-right: 16px; }
-.legend-a2 { color: #059669; font-weight: 600; }
+.legend span { display: inline-block; font-weight: 600; margin-right: 16px; }
 </style>
