@@ -8,6 +8,7 @@ const password = ref('')
 const currentSessionId = ref(null)
 const sessions = ref(null)
 const pendingRevocation = ref(null)
+const refreshNeedsLogin = ref(false)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -50,6 +51,7 @@ async function logIn() {
     password.value = ''
     const session = await request
     currentSessionId.value = session.id
+    refreshNeedsLogin.value = false
     email.value = ''
     await loadSessions()
   } catch (failure) {
@@ -75,6 +77,36 @@ async function refreshList() {
   notice.value = ''
   try {
     await loadSessions()
+  } finally {
+    busy.value = false
+  }
+}
+
+async function refreshSession() {
+  if (busy.value || pendingRevocation.value || refreshNeedsLogin.value) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const session = await client.refresh()
+    if (typeof session.id !== 'string' || !session.id) throw new Error('Unconfirmed session refresh')
+    currentSessionId.value = session.id
+    email.value = ''
+    password.value = ''
+    await loadSessions()
+    if (!currentSessionId.value) refreshNeedsLogin.value = true
+    else if (!error.value) notice.value = '会话已刷新。'
+  } catch (failure) {
+    clearLocalSession()
+    password.value = ''
+    refreshNeedsLogin.value = true
+    if (failure.status === 401) {
+      error.value = '会话无法恢复，请重新登录。'
+    } else if (failure.code === 'SESSION_LOCK_UNAVAILABLE') {
+      error.value = '当前浏览器无法协调会话刷新，请使用支持 Web Locks 的浏览器登录。'
+    } else {
+      error.value = '未收到会话刷新确认，请重新登录。'
+    }
   } finally {
     busy.value = false
   }
@@ -150,6 +182,9 @@ async function revokeOtherSession() {
           <label for="password">密码</label>
           <input id="password" v-model="password" type="password" autocomplete="current-password" required>
           <button class="primary" type="submit">{{ busy ? '正在登录…' : '登录' }}</button>
+          <button v-if="!refreshNeedsLogin" class="secondary" type="button" @click="refreshSession">
+            恢复会话
+          </button>
         </fieldset>
       </form>
       <template v-else>
@@ -185,6 +220,9 @@ async function revokeOtherSession() {
         <div class="actions">
           <button class="secondary" type="button" :disabled="busy || !!pendingRevocation" @click="refreshList">
             刷新列表
+          </button>
+          <button class="secondary" type="button" :disabled="busy || !!pendingRevocation" @click="refreshSession">
+            刷新当前会话
           </button>
           <button class="secondary" type="button" :disabled="busy || !!pendingRevocation || !currentSession" @click="logOut">
             退出当前会话

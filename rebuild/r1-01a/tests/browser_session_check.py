@@ -1214,3 +1214,146 @@ def test_session_page_revokes_other_device_after_confirmation(service, tmp_path,
             }
         scenario = 'after a 409 and fresh confirmation' if stale_revision else 'after confirmation'
         print(f'Chromium {browser.version}: other device revoked {scenario}; current session remained active')
+
+
+def sign_in_to_session_page(page, origin, password):
+    page.goto(f'{origin}/identity-a5/session/')
+    page.get_by_label('邮箱', exact=True).fill('Student@example.invalid')
+    page.get_by_label('密码').fill(password)
+    with page.expect_response(f'{origin}/api/v1/auth/login') as logged, page.expect_response(
+        f'{origin}/api/v1/me/sessions',
+    ) as listed:
+        page.get_by_role('button', name='登录').click()
+    assert logged.value.status == listed.value.status == 200
+    expect(page.get_by_role('heading', name='设备会话')).to_be_visible()
+    return logged.value.json()['session_id']
+
+
+def session_cookie_state(context, origin):
+    from hashlib import sha256
+
+    return {
+        cookie['name']: (sha256(cookie['value'].encode()).hexdigest(), cookie['httpOnly'],
+                         cookie['secure'], cookie['sameSite'], cookie['path'])
+        for cookie in context.cookies(origin)
+    }
+
+
+def test_session_page_refresh_rotates_credentials_without_extending_session(service, tmp_path, session_dist):
+    from datetime import timedelta
+
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'session-page-restore-confirm', kdf)
+    with identity_browser(service[0], registration, tmp_path, session_dist=session_dist) as (browser, origin):
+        context = browser.new_context(ignore_https_errors=True)
+        page = context.new_page()
+        session_id = sign_in_to_session_page(page, origin, data['new_password'])
+        refresh_url = f'{origin}/api/v1/auth/refresh'
+        sessions_url = f'{origin}/api/v1/me/sessions'
+        previous_cookies = session_cookie_state(context, origin)
+        refresh_requests = []
+        page.on('request', lambda req: refresh_requests.append(req.url) if req.url == refresh_url else None)
+        with transaction() as conn:
+            original = conn.execute(
+                'SELECT expires_at FROM auth_sessions WHERE id=%s', (session_id,),
+            ).fetchone()['expires_at']
+
+        page.reload()
+        expect(page.get_by_role('heading', name='邮箱登录')).to_be_visible()
+        expect(page.get_by_role('list', name='设备会话列表')).to_have_count(0)
+        assert refresh_requests == []
+        service[1][0] += timedelta(minutes=2)
+        with page.expect_response(refresh_url) as rotated, page.expect_response(sessions_url) as listed:
+            page.get_by_role('button', name='恢复会话').click()
+        assert rotated.value.status == listed.value.status == 200
+        assert rotated.value.json()['session_id'] == session_id
+        assert rotated.value.request.all_headers()['origin'] == origin
+        assert refresh_requests == [refresh_url]
+        expect(page.get_by_role('status')).to_have_text('会话已刷新。')
+        assert [item['id'] for item in listed.value.json()['items']] == [session_id]
+        expect(page.get_by_role('listitem').get_by_text('当前会话')).to_be_visible()
+        assert page.evaluate('() => localStorage.length === 0 && sessionStorage.length === 0')
+
+        current_cookies = session_cookie_state(context, origin)
+        assert set(current_cookies) == set(previous_cookies) == {'__Host-yanshi-refresh', '__Host-yanshi-csrf'}
+        for name, flags in current_cookies.items():
+            assert flags[0] != previous_cookies[name][0]
+            assert flags[1:] == previous_cookies[name][1:]
+        with transaction() as conn:
+            assert conn.execute('SELECT expires_at FROM auth_sessions WHERE id=%s', (session_id,)).fetchone() == {
+                'expires_at': original,
+            }
+            generations = conn.execute("""
+                SELECT parent_id IS NULL AS root, consumed_at IS NOT NULL AS consumed
+                FROM refresh_credentials WHERE session_id=%s ORDER BY root DESC
+            """, (session_id,)).fetchall()
+            assert generations == [{'root': True, 'consumed': True}, {'root': False, 'consumed': False}]
+            assert conn.execute(
+                'SELECT count(*) AS n FROM access_credentials WHERE session_id=%s', (session_id,),
+            ).fetchone()['n'] == 2
+        print(f'Chromium {browser.version}: explicit restore rotated both credentials on the same session and kept its deadline')
+
+
+@pytest.mark.parametrize('fault', ['denied', 'lost-response'])
+def test_session_page_refresh_failure_requires_password_login(service, tmp_path, session_dist, fault):
+    from datetime import timedelta
+    import ssl
+    from urllib.request import Request, urlopen
+
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'session-page-refresh-failure-confirm', kdf)
+    with identity_browser(service[0], registration, tmp_path, session_dist=session_dist) as (browser, origin):
+        context = browser.new_context(ignore_https_errors=True)
+        page = context.new_page()
+        session_id = sign_in_to_session_page(page, origin, data['new_password'])
+        refresh_url = f'{origin}/api/v1/auth/refresh'
+        sessions_url = f'{origin}/api/v1/me/sessions'
+        before = session_cookie_state(context, origin)
+        attempts = []
+        page.on('request', lambda req: attempts.append(req.url) if req.url in (refresh_url, sessions_url) else None)
+        refresh = page.get_by_role('button', name='刷新当前会话')
+        if fault == 'lost-response':
+            upstream_statuses = []
+
+            def omit_response_and_cookies(route):
+                recorded = route.request.all_headers()
+                outgoing = Request(refresh_url, method='POST', data=route.request.post_data_buffer, headers={
+                    header: recorded[header] for header in ('origin', 'cookie', 'x-csrf-token', 'content-type')
+                })
+                # The synthetic loopback certificates are self-signed. This connection owns no browser cookie jar.
+                with urlopen(outgoing, timeout=5, context=ssl._create_unverified_context()) as upstream:
+                    upstream_statuses.append(upstream.status)
+                route.abort()
+
+            page.route(refresh_url, omit_response_and_cookies, times=1)
+            refresh.click()
+            expect(page.get_by_role('alert')).to_have_text('未收到会话刷新确认，请重新登录。')
+            assert upstream_statuses == [200]
+            assert session_cookie_state(context, origin) == before
+            with transaction() as conn:
+                assert conn.execute("""
+                    SELECT count(*) AS n FROM refresh_credentials WHERE session_id=%s AND consumed_at IS NOT NULL
+                """, (session_id,)).fetchone()['n'] == 1
+        else:
+            service[1][0] += timedelta(days=31)
+            with page.expect_response(refresh_url) as rejected:
+                refresh.click()
+            assert rejected.value.status == 401
+            expect(page.get_by_role('alert')).to_have_text('会话无法恢复，请重新登录。')
+
+        expect(page.get_by_role('heading', name='邮箱登录')).to_be_visible()
+        expect(page.get_by_role('list', name='设备会话列表')).to_have_count(0)
+        expect(page.get_by_role('button', name='恢复会话')).to_have_count(0)
+        expect(page.get_by_label('密码', exact=True)).to_have_value('')
+        assert attempts == [refresh_url]
+
+        page.get_by_label('邮箱', exact=True).fill('Student@example.invalid')
+        page.get_by_label('密码', exact=True).fill(data['new_password'])
+        with page.expect_response(f'{origin}/api/v1/auth/login') as logged:
+            page.get_by_role('button', name='登录').click()
+        assert logged.value.status == 200
+        assert logged.value.json()['session_id'] != session_id
+        expect(page.get_by_role('heading', name='设备会话')).to_be_visible()
+        expect(page.get_by_role('button', name='刷新当前会话')).to_be_enabled()
+        assert attempts == [refresh_url, sessions_url]
+        print(f'Chromium {browser.version}: {fault} cleared the page session without retrying; password login recovered')
