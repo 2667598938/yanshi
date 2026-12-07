@@ -177,3 +177,49 @@
 | PR #134 独立审查（当前 0 reviews） | OPEN | codex-1（reviewer） |
 | 真实供应商账单金额、生产钱包并发/PostgreSQL 压测 | BLOCKED | codex-1 |
 | 中文 OCR、PyMuPDF 部署依赖、语音授权、Brave 配置 | BLOCKED | codex-1 + 总控 |
+
+## 2026-12-07 接续验收（第四轮：纳入 #137 后的四方组合）
+
+### 远端快照
+
+| 项 | 完整 SHA | 说明 |
+|---|---|---|
+| main | `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935` | 固定基线 |
+| #131 网关 | `a5d4688943e538c36ca4a709ded8a494376b4cd9` | 新增版本化研时点数定价、免费额度策略、价目发布，移除每日请求上限 |
+| #132 后台 | `15d5ccd5` | 免费额度策略面板与模型价目管理 |
+| #133 用户端 | `84bbf98fd2b4f3d50e8bf7faf45a8a7ab2acc218` | 统一显示研时点数消耗、截断恢复锁修复；CI 后端通过 |
+| #137 混合回归 | `93f054cbccaddbbc73e1934dd6730f747b21ef2c` | Codex 1 迁移 12 项跨模块旧回归，保留历史所有权、用量查询、导入、撤销与中断覆盖 |
+| #134 本卡 | `02ee6f899543773562b55216a15098aa4dbfaeae` | 路由冲突修复与三轮验收记录 |
+| 组合验证树 | `e57e87a78268ad3b55b2279bea32e734a6d55dcf`（本地） | main + #131 `a5d46889` + #137 `93f054cb` + #133 `84bbf98f` + #132 `15d5ccd5` + #134 `02ee6f89`，未推送 |
+
+### 四方组合回归结果
+
+- AI 定向：**70 passed**，7 warnings，119.00s，退出 0。覆盖隔离钱包报价/预占/结算/释放、截断收据、供应商失败原因、免费额度与预算、管理员价目、SSE 生命周期、取消、多模态与协议。
+- 后端全量：`pytest app/tests -q --tb=short`，**434 passed / 0 failed / 0 errors**，19 warnings，894.12s，**退出 0**。日志 SHA-256 `88DEBAA34EDA85E91333C660ED4A2ACA109F3E5DB95F7E44909E9AE6F15CEBE2`。此前两轮的 12 项跨模块失败全部由 #137 关闭。
+- 前端全量：`npx vitest run --maxWorkers=2`，**123 个文件通过 / 1 跳过；650 项通过 / 1 跳过**，500.50s，**退出 0**。唯一跳过项为需外部 Gateway 浏览器环境的 `ai-admin-browser.test.js`。
+- 迁移头唯一：`alembic heads` 输出 `13a53aea731b (head)`，无分叉。
+- 本次组合仍为本地合成环境（SQLite + 合成供应商 + 授权替身），不代表真实供应商账单、PostgreSQL 并发或生产部署验收。
+
+### #137 的范围与审查结论
+
+- 变更仅限 9 个测试文件与 1 个新夹具 `ai_history_fixtures.py`，全部在其队列 `write_paths` 内；未修改网关、计量、模型、迁移或业务实现。
+- 迁移方式：删除个人密钥写入与 BYOK 供应商 mock，历史记录通过 ORM 直接构造；生成路径统一断言 `409 / 40920`；用量查询、额度展示、导入确认、撤销与中断不可导入等断言均保留。逐项核对 `test_p5_billing`、`test_beta_end_to_end`、`test_student_workflows` 的差异，未发现通过删除断言换取通过的情况。
+- 该 PR 基于 #131，`mergeStateStatus=CLEAN`；合并窗口必须同时纳入 #131、#137 与 #134 的 `test_ai.py` 迁移，三方测试迁移互不覆盖。
+
+### 本轮复现命令与退出码
+
+| 命令 | 真实输出 | 退出码 |
+|---|---|---:|
+| 组合树 AI 定向（wallet/gateway/stream/multimodal/protocol） | 70 passed, 7 warnings in 119.00s | 0 |
+| 组合树 `pytest app/tests -q --tb=short` | 434 passed, 19 warnings in 894.12s | 0 |
+| 组合树 `npx vitest run --maxWorkers=2` | 123 passed / 1 skipped files；650 passed / 1 skipped in 500.50s | 0 |
+| 组合树 `python -m alembic heads` | `13a53aea731b (head)` | 0 |
+
+### 剩余阻断与负责人
+
+| 阻断 | 状态 | 负责人 |
+|---|---|---|
+| #131、#137、#133、#134 的独立审查均未开始 | OPEN | 各卡 reviewer |
+| 四个 PR 均为草稿，合并顺序待总控确认 | OPEN | 总控 |
+| 真实供应商账单金额、生产钱包并发与 PostgreSQL 压测 | BLOCKED | codex-1 |
+| 中文 OCR、PyMuPDF 部署依赖、语音授权、Brave 配置 | BLOCKED | codex-1 + 总控 |

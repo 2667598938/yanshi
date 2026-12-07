@@ -14,7 +14,7 @@ from app.config import Settings
 from app.database import Base
 from app.main import create_app
 from app.models import AIMessage, User
-from app.models.ai import AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletQuote, AIWalletRun
+from app.models.ai import AIFreeReservation, AIPlatformAudit, AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletQuote, AIWalletRun
 from app.seed import seed
 from app.services import ai_wallet
 from app.services.ai_providers import Provider, ProviderError
@@ -279,6 +279,36 @@ def test_free_ai_statement_rejects_ambiguous_request_reference(wallet, upstream)
         'currency': 'USD', 'amount_minor': 0,
     }))
     assert row['status'] == 'ambiguous' and row['free_run_id'] is None and row['attempt_id'] is None
+
+
+def test_free_ai_statement_uses_first_match_utc_day_and_never_rearms_on_replay(wallet, upstream):
+    client, admin, _, _, _, model_id, sessions = wallet
+    connection_id, _ = enable_free_ai(wallet, token_limit=3000, budget_minor=20)
+    yesterday = utcnow().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(minutes=1)
+    upstream[2]['request_id'] = 'late-statement'
+    first = events(send(wallet, 'previous-day-run'))[-1]['receipt']
+    with sessions.begin() as db:
+        db.get(AIFreeReservation, first['run_id']).day = yesterday.date().isoformat()
+
+    route = f'{ADMIN}/connections/{connection_id}/statement-entries'
+    usage = f'{ADMIN}/free-ai/usage/models/{model_id}'
+    payload = {'statement_ref': 'fixture-doc', 'line_ref': 'late', 'provider_request_id': 'late-statement',
+               'currency': 'USD', 'amount_minor': 5}
+    bill = data(client.post(route, headers=admin, json=payload))
+    assert bill['status'] == 'ceiling_exceeded'
+    report = data(client.get(usage, headers=admin))
+    assert report['requests'] == 0 and report['statement_exceeded'] is True
+    assert send(wallet, 'after-late-overrun').json()['code'] == 42926
+    assert len(upstream[0]) == 1
+    with sessions.begin() as db:
+        audit = db.scalar(select(AIPlatformAudit).where(AIPlatformAudit.action == 'supplier.statement'))
+        audit.created_at = yesterday
+
+    assert data(client.post(route, headers=admin, json=payload)) == bill
+    assert data(client.get(usage, headers=admin))['statement_exceeded'] is False
+    upstream[2]['request_id'] = 'next-allowed'
+    assert events(send(wallet, 'after-pause-day'))[-1]['receipt']['debited_units'] == 0
+    assert len(upstream[0]) == 2
 
 
 def test_free_ai_statement_can_match_late_provider_header_after_cancel(wallet, upstream):
