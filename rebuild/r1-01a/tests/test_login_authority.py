@@ -1,12 +1,17 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from json import dumps
+from statistics import median, quantiles
 from threading import Event
 from time import perf_counter
+from uuid import UUID
 
 import pytest
+from fastapi.testclient import TestClient
 
 from test_challenges import service
 from test_registration import confirmation_fixture
+from backend.api import create_app
 from backend.challenges import Rejected
 from backend.database import transaction
 from backend.security import KDFBusy, PasswordKDF
@@ -96,6 +101,82 @@ def test_t32_disabled_principal_receives_generic_denial(service):
     with transaction() as conn:
         for table in ('devices', 'auth_sessions', 'access_credentials', 'refresh_credentials'):
             assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
+
+
+def test_t32_login_denial_distribution(service, monkeypatch):
+    registration, intent, data, kdf = confirmation_fixture(service)
+    registration.confirm(intent['intent_id'], data, 'confirm', kdf)
+    challenges, clock, _ = service
+    with transaction() as conn:
+        password_row = conn.execute(
+            "SELECT secret_digest, xmin::text AS version FROM auth_credentials WHERE kind='password'",
+        ).fetchone()
+
+    verify = PasswordKDF.verify
+    calls = []
+
+    def observed_verify(self, digest, password):
+        result = verify(self, digest, password)
+        calls.append((digest == password_row['secret_digest'], result))
+        return result
+
+    monkeypatch.setattr(PasswordKDF, 'verify', observed_verify)
+    origin = 'https://yanshi.invalid'
+    cases = (
+        ('wrong_password', 'Student@example.invalid', 'another synthetic password', (True, False)),
+        ('unknown_identifier', 'unknown@example.invalid', data['new_password'], (False, False)),
+        ('disabled_principal', 'Student@example.invalid', data['new_password'], (True, True)),
+    )
+    samples = {case[0]: [] for case in cases}
+    with TestClient(create_app(challenges, registration, origin), base_url=origin) as client:
+        for round_number in range(30):
+            # Rotate the order and begin a fresh synthetic budget window each round.
+            clock[0] += timedelta(minutes=15)
+            start_index = round_number % len(cases)
+            for label, identifier, password, expected_call in cases[start_index:] + cases[:start_index]:
+                if label != 'unknown_identifier':
+                    status = 'disabled' if label == 'disabled_principal' else 'active'
+                    with transaction() as conn:
+                        conn.execute("UPDATE principals SET status=%s", (status,))
+                calls.clear()
+                start = perf_counter()
+                response = client.post('/api/v1/auth/login', headers={'Origin': origin}, json={
+                    'identifier': identifier, 'password': password,
+                })
+                samples[label].append((perf_counter() - start) * 1000)
+                assert calls == [expected_call]
+                assert response.status_code == 401
+                assert response.headers['content-type'] == 'application/problem+json'
+                assert response.headers['cache-control'] == 'no-store'
+                assert 'set-cookie' not in response.headers
+                assert 'retry-after' not in response.headers
+                body = response.json()
+                assert UUID(body.pop('trace_id')).version == 4
+                assert body == {
+                    'type': 'urn:yanshi:problem:auth_required',
+                    'title': 'AUTH_REQUIRED',
+                    'status': 401,
+                    'code': 'AUTH_REQUIRED',
+                    'retryable': False,
+                }
+
+    with transaction() as conn:
+        assert conn.execute("SELECT xmin::text AS version FROM auth_credentials").fetchall() == [
+            {'version': password_row['version']},
+        ]
+        for table in ('devices', 'auth_sessions', 'access_credentials', 'refresh_credentials'):
+            assert conn.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'] == 0
+
+    summary = {}
+    for label, elapsed in samples.items():
+        percentiles = quantiles(elapsed, n=100, method='inclusive')
+        summary[label] = {
+            'samples': len(elapsed),
+            'p50_ms': round(median(elapsed), 2),
+            'p95_ms': round(percentiles[94], 2),
+            'p99_ms': round(percentiles[98], 2),
+        }
+    print('T32 synthetic HTTP denial latency: ' + dumps(summary, sort_keys=True))
 
 
 def test_t34_credential_change_while_kdf_is_outside_lock(service, monkeypatch):
