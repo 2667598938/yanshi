@@ -1053,13 +1053,13 @@ it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
   expect(consent.element.checked).toBe(false)
   await wrapper.get('.composer textarea').setValue('检查隔离钱包')
   await wrapper.get('.send-btn').trigger('click')
-  await flushPromises()
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledOnce())
   expect(aiPlatform.chatStream.mock.calls[0][0]).toMatchObject({
     requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
     learningRecords: false, imageKeys: [], useSearch: false, useTools: false,
   })
   expect(aiApi.createConversation).toHaveBeenCalledWith({ scene: 'kaoyan', title: '检查隔离钱包' })
-  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('测试额度扣减 21')
+  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('测试额度扣减 21'))
 })
 
 it('断线后重试同一个隔离钱包请求复用请求键与会话，页面仅保留一次问答', async () => {
@@ -1079,8 +1079,9 @@ it('断线后重试同一个隔离钱包请求复用请求键与会话，页面�
   await wrapper.get('.send-btn').trigger('click')
   await flushPromises()
   await draft.setValue('我的下一条草稿')
+  await vi.waitFor(() => expect(wrapper.find('.retry-row button').exists()).toBe(true))
   await wrapper.get('.retry-row button').trigger('click')
-  await flushPromises()
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledTimes(2))
   expect(aiPlatform.chatStream.mock.calls[0][0]).toEqual(aiPlatform.chatStream.mock.calls[1][0])
   expect(wrapper.findAll('.chat-msg.user')).toHaveLength(1)
   expect(wrapper.findAll('.chat-msg.assistant')).toHaveLength(1)
@@ -1112,4 +1113,59 @@ it('重新打开正在生成的历史消息可刷新到终态，草稿不变并�
   await flushPromises()
   expect(aiPlatform.receipt).toHaveBeenCalledExactlyOnceWith('history-run')
   expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('扣减 12')
+})
+
+it('刷新前未收到结果时保存原请求，重开历史后恢复同一请求与收据', async () => {
+  isolatedCatalog()
+  const session = { id: 41, title: '断线后恢复', scene: 'general' }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValueOnce({ ...session, messages: [] })
+    .mockResolvedValueOnce({ ...session, messages: [
+      { id: 6, role: 'user', content: '等待恢复的问题' },
+      { id: 7, role: 'assistant', run_id: 'restored-run', state: 'succeeded', content: '从历史恢复的回答' },
+    ] })
+  aiPlatform.chatStream.mockRejectedValueOnce(new Error('浏览器断线'))
+    .mockImplementationOnce(async (_body, onEvent) => {
+      onEvent({ type: 'delta', text: '从历史恢复的回答' })
+      onEvent({ type: 'done', message_id: 7, run_id: 'restored-run' })
+    })
+  aiPlatform.receipt.mockResolvedValue({ state: 'succeeded', quote_units: 100, debited_units: 15 })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('等待恢复的问题')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(async () => expect((await db.kv.get('ai:pending-wallet:41'))?.value.request.requestId).toBeTruthy())
+  await wrapper.get('.composer textarea').setValue('原会话的下一条草稿')
+  wrapper.unmount()
+  wrapper = null
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  const draft = wrapper.get('.composer textarea')
+  expect(draft.element.value).toBe('原会话的下一条草稿')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  await wrapper.findAll('button').find(button => button.text() === '恢复请求').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.answer').text()).toBe('从历史恢复的回答'))
+  expect(aiPlatform.chatStream.mock.calls[0][0]).toEqual(aiPlatform.chatStream.mock.calls[1][0])
+  expect(wrapper.findAll('.chat-msg.user')).toHaveLength(1)
+  expect(wrapper.findAll('.chat-msg.assistant')).toHaveLength(1)
+  expect(draft.element.value).toBe('原会话的下一条草稿')
+  expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined()
+  await wrapper.findAll('button').find(button => button.text() === '查看用量收据').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('[aria-label="用量收据"]').text()).toContain('扣减 15')
+})
+
+it('历史已有同一钱包请求的终态时清理待恢复记录，不重新出站', async () => {
+  isolatedCatalog()
+  const session = { id: 88, title: '已经结算的会话', scene: 'general' }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue({ ...session,
+    messages: [{ id: 9, role: 'assistant', state: 'succeeded', run_id: 'confirmed-run', content: '已结算的回答' }] })
+  await db.kv.put({ key: 'ai:pending-wallet:88', value: {
+    request: { requestId: 'confirmed-request', conversationId: 88 }, runId: 'confirmed-run',
+  } })
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  await vi.waitFor(async () => expect(await db.kv.get('ai:pending-wallet:88')).toBeUndefined())
+  expect(wrapper.text()).not.toContain('恢复请求')
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
 })

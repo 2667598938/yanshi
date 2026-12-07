@@ -100,6 +100,10 @@ const catalogModels = computed(() => catalog.value?.models || [])
 const platform = computed(() => catalog.value?.chat_available === true)
 const wallet = ref(null)
 const walletError = ref(false)
+const pendingWallet = ref(null)
+const walletRecovering = ref(false)
+const walletRecoveryError = ref('')
+let walletRecoveryController
 let walletGeneration = 0
 const isolatedText = computed(() => wallet.value?.policy_version === 'isolated-text-v1' || walletError.value)
 const supportsLearningOptOut = computed(() => catalog.value?.learning_records_opt_out === true)
@@ -344,6 +348,7 @@ onBeforeUnmount(() => {
   clearTimeout(historyPoll)
   recognition?.abort()
   controller?.abort()
+  walletRecoveryController?.abort()
 })
 
 const uploadsById = new Map()
@@ -553,7 +558,11 @@ async function stopGeneration() {
   stopping.value = true
   try {
     const result = await aiPlatform.cancel(messageId, runId)
-    if (alive && account.isCurrent() && controller === current && result?.state === 'canceled') current.abort()
+    if (alive && account.isCurrent() && controller === current && result?.state === 'canceled') {
+      const pending = pendingWallet.value
+      current.abort()
+      if (pending) await clearPendingWallet(pending.request).catch(() => {})
+    }
   } catch (error) {
     if (alive && account.isCurrent() && controller === current) toast(error.message || '停止生成失败，请重试')
   } finally {
@@ -630,6 +639,90 @@ async function loadConfig() {
   }
 }
 
+function pendingWalletKey(id) {
+  return `ai:pending-wallet:${id}`
+}
+
+async function rememberWalletRequest(request) {
+  const key = pendingWalletKey(request.conversationId)
+  const saved = await db.transaction('rw', db.kv, async () => {
+    account.assertCurrent()
+    const existing = await db.kv.get(key)
+    if (existing) return existing.value
+    const value = { request: { ...request } }
+    await db.kv.put({ key, value })
+    return value
+  })
+  if (alive && account.isCurrent() && conversationId.value === request.conversationId) pendingWallet.value = saved
+  if (saved.request.requestId !== request.requestId) throw new Error('该会话有待恢复的请求')
+}
+
+function updatePendingWalletRun(request, runId) {
+  if (!account.isCurrent()) return
+  const key = pendingWalletKey(request.conversationId)
+  if (pendingWallet.value?.request.requestId === request.requestId) {
+    pendingWallet.value = { request: { ...request }, runId }
+  }
+  db.transaction('rw', db.kv, async () => {
+    const saved = await db.kv.get(key)
+    if (account.isCurrent() && saved?.value?.request.requestId === request.requestId) {
+      await db.kv.put({ key, value: { ...saved.value, runId } })
+    }
+  }).catch(() => {})
+}
+
+async function clearPendingWallet(request) {
+  if (!account.isCurrent()) return
+  const key = pendingWalletKey(request.conversationId)
+  await db.transaction('rw', db.kv, async () => {
+    const saved = await db.kv.get(key)
+    if (account.isCurrent() && saved?.value?.request.requestId === request.requestId) await db.kv.delete(key)
+  })
+  if (alive && account.isCurrent() && pendingWallet.value?.request.requestId === request.requestId) {
+    pendingWallet.value = null
+    walletRecoveryError.value = ''
+  }
+}
+
+function reconcilePendingWallet() {
+  const pending = pendingWallet.value
+  if (!pending?.runId) return
+  const match = messages.value.find(message => message.runId === pending.runId)
+  if (match && !match.historyActive && ['succeeded', 'failed', 'canceled', 'interrupted'].includes(match.state)) {
+    clearPendingWallet(pending.request).catch(() => {})
+  }
+}
+
+async function recoverWalletRequest() {
+  const pending = pendingWallet.value
+  if (!pending || !isolatedText.value || walletError.value || walletRecovering.value || sending.value ||
+    loadingConversation.value || historyPending.value || !account.isCurrent()) return
+  const generation = conversationGeneration
+  walletRecoveryController = new AbortController()
+  walletRecovering.value = true
+  walletRecoveryError.value = ''
+  let terminal = false
+  try {
+    await aiPlatform.chatStream(pending.request, (event) => {
+      if (!alive || !account.isCurrent()) return
+      if (event.type === 'status' && event.run_id) updatePendingWalletRun(pending.request, event.run_id)
+      if (event.type === 'done' || event.type === 'error') terminal = true
+    }, { signal: walletRecoveryController.signal })
+    if (!alive || !account.isCurrent()) return
+    if (terminal) {
+      await clearPendingWallet(pending.request)
+      if (generation === conversationGeneration) await openConversation(pending.request.conversationId)
+      refreshWallet()
+    }
+  } catch (error) {
+    if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+    walletRecoveryError.value = error.message || '恢复请求失败，请稍后重试'
+  } finally {
+    walletRecovering.value = false
+    walletRecoveryController = null
+  }
+}
+
 async function send(attempt) {
   const draftSend = !attempt
   const selected = attempt?.rows || [...attachments.value]
@@ -637,6 +730,7 @@ async function send(attempt) {
   const content = attempt?.content || input.value.trim() ||
     (files.length ? '请概括这些文档的要点。' : selected.length ? '请分析这些题目图片，并讲解思路与易错点。' : '')
   if (!content || sending.value || transcribing.value || loadingConversation.value || historyPending.value || blocked.value || !account.isCurrent()) return
+  if (walletRecovering.value || (pendingWallet.value && !attempt?.walletRequest)) return toast('请先恢复当前会话的上一条请求')
   if (files.length && !canUseDocuments.value) return toast('当前文档问答不可用，请移除文档或稍后再试')
   if (walletError.value) return toast('暂时无法确认测试额度，请刷新模型目录')
   if (privacyLocked.value) return toast(privacyMessage.value)
@@ -677,6 +771,7 @@ async function send(attempt) {
   const { signal } = controller
   let completed = false
   let walletRequest
+  let walletTerminal = false
   let replayedText = false
   scrollBottom()
   try {
@@ -706,7 +801,10 @@ async function send(attempt) {
       if (evt.type === 'status' && evt.message_id && evt.run_id) {
         activeRun = { messageId: evt.message_id, runId: evt.run_id }
         reply.id = evt.message_id
-        if (useWallet) refreshWallet()
+        if (walletRequest) {
+          updatePendingWalletRun(walletRequest, evt.run_id)
+          refreshWallet()
+        }
       } else if (evt.type === 'delta') {
         visualState.value = 'delivering'
         if (attempt?.replayReply && !replayedText) reply.content = ''
@@ -714,12 +812,14 @@ async function send(attempt) {
         reply.content += evt.text
         if (atBottom.value) scrollBottom()
       } else if (evt.type === 'error') {
+        walletTerminal = true
         reply.truncated = wasTruncated(evt)
         reply.aborted = evt.state === 'canceled'
         reply.failed = !reply.truncated && !reply.aborted
         reply.error = reply.failed ? evt.message : ''
         if (evt.message_id) reply.id = evt.message_id
       } else if (evt.type === 'done') {
+        walletTerminal = true
         completed = true
         reply.streaming = false
         Object.assign(reply, { prompt_tokens: evt.prompt_tokens, completion_tokens: evt.completion_tokens,
@@ -737,7 +837,11 @@ async function send(attempt) {
         useTools: sendTools, useSearch: sendSearch, publicSearch: independentSearch,
         ...(useWallet ? { requestId: crypto.randomUUID() } : {}),
       }
-      if (useWallet) walletRequest = payload
+      if (useWallet) {
+        await rememberWalletRequest(payload)
+        walletRequest = payload
+        signal.throwIfAborted()
+      }
       if (files.length) {
         const result = await aiPlatform.documentChat(payload, files)
         if (!alive || !account.isCurrent()) return
@@ -760,11 +864,13 @@ async function send(attempt) {
         reply.failed = true
         reply.error = e.message || '请求未完成'
         if (walletRequest && (!e.status || e.status >= 500 || e.code === 40922)) reply.walletReplay = walletRequest
+        else if (walletRequest && !attempt?.walletRequest) walletTerminal = true
         if (e.code === 40220) reply.error = '测试额度不足，当前请求没有生成回答。'
         if (usingPlatform && (e.status === 403 || e.status === 404 || e.status === 409)) loadCatalog()
       }
     }
   } finally {
+    if (walletRequest && walletTerminal) await clearPendingWallet(walletRequest).catch(() => {})
     reply.streaming = false
     controller = null
     activeRun = null
@@ -813,6 +919,8 @@ async function newChat(s) {
   loadingConversation.value = false
   if (s) scene.value = s
   conversationTitle.value = ''
+  pendingWallet.value = null
+  walletRecoveryError.value = ''
   messages.value = []
   closeHistory()
   visualState.value = 'idle'
@@ -889,9 +997,10 @@ async function openConversation(id) {
   loadingConversation.value = true
   taskPreview.value = null
   try {
-    const [data, localTruncation] = await Promise.all([
+    const [data, localTruncation, savedWallet] = await Promise.all([
       aiApi.conversation(id),
       db.kv.get('ai:truncation:' + id).catch(() => null),
+      db.kv.get(pendingWalletKey(id)).catch(() => null),
     ])
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
     if (id !== conversationId.value) {
@@ -902,6 +1011,9 @@ async function openConversation(id) {
     conversationTitle.value = data.title
     scene.value = data.scene || 'general'
     messages.value = historyMessages(data.messages || [], localTruncation?.value)
+    pendingWallet.value = savedWallet?.value ?? null
+    walletRecoveryError.value = ''
+    reconcilePendingWallet()
     historyRefreshError.value = ''
     closeHistory()
     visualState.value = 'idle'
@@ -951,6 +1063,7 @@ async function refreshHistoryStatus() {
     if (!alive || !account.isCurrent() || generation !== conversationGeneration || id !== conversationId.value) return
     const truncated = messages.value.filter(message => message.truncated).map(message => message.id)
     messages.value = historyMessages(data.messages || [], truncated)
+    reconcilePendingWallet()
     if (!historyPending.value && isolatedText.value) refreshWallet()
     if (atBottom.value) scrollBottom()
   } catch (error) {
@@ -993,6 +1106,7 @@ async function removeConversation(id) {
       if (account.isCurrent()) db.kv.put({ key: 'ai:model-choices', value: choices }).catch(() => {})
     }
     db.kv.delete('ai:truncation:' + id).catch(() => {})
+    db.kv.delete(pendingWalletKey(id)).catch(() => {})
     if (conversationId.value === id) {
       clearTimeout(draftTimer)
       draftChanged = false
@@ -1349,6 +1463,10 @@ async function importTasks(){
       <button class="btn btn-outline btn-sm jump-btn" @click="scrollBottom"><ArrowDown :size="16" />回到底部</button>
     </div>
     <div class="composer-dock">
+      <div v-if="pendingWallet && isolatedText && !sending" class="composer-status" role="status">
+        <span>{{ walletRecovering ? '正在恢复上一条请求…' : walletRecoveryError || '上一条请求的结果还未确认' }}</span>
+        <button type="button" class="act-btn" :disabled="walletRecovering || historyPending || walletError" @click="recoverWalletRequest">恢复请求</button>
+      </div>
       <div v-if="wallet?.policy_version === 'isolated-text-v1' || walletError" class="composer-status" role="status">
         <span v-if="walletError">测试额度暂不可读</span>
         <span v-else>隔离文本验收 · 可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span>
@@ -1438,7 +1556,7 @@ async function importTasks(){
             <Square :size="15" fill="currentColor" />
           </button>
           <button v-else type="button" class="send-btn" aria-label="发送问题" :aria-busy="loadingConversation"
-            :disabled="!!blocked || walletError || historyPending || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || transcribing || (!!documents.length && !canUseDocuments) || (!input.trim() && !attachments.length && !documents.length)"
+            :disabled="!!blocked || walletError || !!pendingWallet || walletRecovering || historyPending || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || transcribing || (!!documents.length && !canUseDocuments) || (!input.trim() && !attachments.length && !documents.length)"
             @click="send()"><Send :size="18" /></button>
         </div>
       </div>
