@@ -42,3 +42,78 @@
 本次发现供应商在截断帧之后才发用量。执行层现将已收到的 token 计数和脱敏请求标识随失败交给计量接口，刷新历史可读取已保存的 token 数。供应商接口验证与正式平台流式验收分别记录。语音、Brave 查询和正式钱包结算仍受阻。Codex 1 的固定组合环境已用英文 Tesseract 识别合成扫描 PDF。中文 OCR 和部署依赖待验证。
 
 纯 AI 定向与迁移回归共 121 项通过。与 Gateway 固定提交 `349cd18b7663a57100f84b745f65fe7a67b6fc4b` 组合运行 60 项通过。测试中的授权替身仅用于执行层和持久化断言，供应商运行证据见上表。
+
+## 2026-12-07 接续验收（第二轮）
+
+### 基线与候选
+
+| 项 | 完整 SHA | 说明 |
+|---|---|---|
+| main | `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935` | 队列固定基线 |
+| #131 网关 | `4ca4f20627c2500a29f2d1e16c3f1c7ad9713716` | 执行代码头 `e3c44870260fbae36085663b79fc280dfb5d0f6a`，最新提交仅补文档 |
+| #133 用户端 | `3397767287a7d17746bcef566404ff7737340771` | 最新头，CI 前端仍 2 项失败 |
+| #134 本卡 | `b3092d5770d3104d107ae7446833b9bd2e0a220b` → `b9e0b9f56e1ac07175a88a9e27ecd867bc766326` | 上一轮交付 → 本轮接续提交 |
+| #132 后台 | `1e0c720e0bdd13511bb4bccedc1f1d00bde40e15` | 本轮未纳入组合，仅记录 |
+| 组合验证树 | `4007aac2479d39e82dbafb90074b727d25ff7c4c` | 本地 main + #131 + #133 + #134(`b9e0b9f5`)，未推送 |
+
+本轮改动仅落在队列 `write_paths` 内：`server/app/routers/ai.py`、`server/app/services/ai_search.py`、`server/app/tests/test_ai_stream_reliability.py`、`server/app/tests/test_ai_multimodal.py` 及本文档。未修改网关、计量、模型、Schema、迁移、用户端组件及混合回归测试文件。
+
+### 网关执行契约核查（#131）
+
+- `server/app/services/ai_gateway.py` 仍为 `BILLING_READY = False`，仅提供 `require_user_settlement()`：抛出 HTTP 409 / `40920`。`authorize_user_call` 在 #131、#132、main、dev 均无定义；`server/app/services` 中不存在 wallet、ledger、settlement 或预占释放模块。
+- 结论：正式调用授权、额度预占、实际用量结算与释放**均未提供**，网关继续关闭。平台执行接入无法开始。
+- 服务器端复验：普通成员（`test_ai.py::test_platform_generation_fails_closed_with_or_without_model`）与管理员（`test_ai_stream_reliability.py::test_admin_ordinary_entry_is_blocked_without_supplier_egress`）走普通入口均为 HTTP 409 / `40920`；管理员用例覆盖 `/chat`、`/chat/stream`、`/runs`，并把 `httpx.AsyncClient` 替换为禁止出站的替身，记录到 0 次供应商调用。
+- 手动固定模型、自动模式回退、失败/截断/取消的真实对账：**BLOCKED**，负责人 codex-1。待网关开放测试环境后按“授权 → 预占 → 首段前定路由 → 原始用量结算/释放”的顺序补验。
+
+### 与 #133 的用户端联合验收
+
+- 事件字段与 #133 消费一致：`status` 携带 `run_id`、`sequence`、`conversation_id`、`message_id`；`delta` 携带 `text`、`streaming`；`done` 携带 `succeeded`；`error` 携带 `reason` 及 `truncated`/`canceled`/`failed`/`interrupted` 的终态区分。
+- 路由缺口已修：此前 `POST /ai/runs`、`GET /ai/catalog` 均未注册，而 #133 固定使用这两个路径。本轮在 `server/app/routers/ai.py` 中让 `/ai/runs` 与 `/ai/chat/stream` 共用同一流式处理器；`/ai/catalog` 转发网关目录并合并 `learning_records_opt_out: true`，网关缺失时返回 `chat_available: false`、`blocked_code: 40920`。这只是路由接线，不绕过计量；网关一旦实现目录路由，Codex 1 可将该处理器迁入网关侧。
+- 本地浏览器复验（**测试替身，非生产供应商、非真实授权**）：普通账号发送合成问题后点击“停止生成”；浏览器网络记录 `POST /api/v1/ai/messages/6/cancel` → 200；数据库消息 `state=canceled`、`reason=用户已停止生成`、`aborted=true`；刷新并重开历史后仍显示“已停止生成 / 重试”。截图见 `evidence/browser-cancel.png`。该运行使用合成供应商与本地授权替身，不能替代真实钱包执行验收。
+- #133 自身：AI 相关 67 项中 65 通过、2 失败（`p5-billing` 仍按旧免费额度/Key 文案断言）；组合前端全量 605 项中 603 通过、2 失败，与 #133 CI 的 2 项失败一致。**未闭合**，负责人 codex-3。刷新恢复、断网中断、截断可见、重试/续答/建议重生成保留草稿与附件由 #133 组件测试覆盖。
+
+### 回归结果
+
+- 本分支后端全量：`pytest app/tests -q --tb=short`，退出码 1，**389 passed / 12 failed / 13 warnings / 592.64s**。
+- 12 项失败全部位于写路径外，均为旧 BYOK、旧计费或旧场景假设：`test_account_ai.py`(1)、`test_beta_end_to_end.py`(1)、`test_current_workflows.py`(1)、`test_group_v1.py`(1)、`test_integrity_workflows.py`(1)、`test_p5_billing.py`(3)、`test_self_audit.py`(1)、`test_student_workflows.py`(3)。本轮未修改这些文件；负责人为总控按账户、计费、房间、学习路径分派。
+- 本分支前端全量：121 个文件、**587 passed**，退出码 0。
+- 组合验证树后端全量：退出码 1，**404 passed / 12 failed / 18 warnings / 651.22s**，失败清单与上项完全相同。
+- 组合验证树前端全量：122 个文件、605 项，**603 passed / 2 failed**（`p5-billing` 旧口径），退出码 1。
+- 组合验证树 AI 定向：gateway、protocol、stream reliability、multimodal、ai、model catalog 共 **66 passed**，退出码 0。
+- 上次全量 CI `47765551659`（head `b3092d5`）：后端测试失败；前端测试、生产构建、Windows 静态检查、Linux 容器验收通过。
+- 独立审查：PR #134 当前 reviews 为 0，未满足队列要求的独立审查；保持草稿。
+
+### 多模态验收
+
+- 文本与视觉沿用固定提交 `b3092d5` 的真实天翼证据（上表 5 次调用，226 输入 / 43 输出 token，实际账单金额未知）。
+- PDF：本地 PyMuPDF 2.2（仅测试环境安装，未写入锁文件）跑通合成 PDF 的页码定位；`deploy/azure/Dockerfile.api` 与 `server/requirements.lock` 均无 PyMuPDF → **部署依赖 BLOCKED**，负责人 codex-1。
+- 中文 OCR：本机无 `tesseract`，镜像未安装 `tesseract-ocr` 与 `chi_sim`，仅有协调环境的 `eng/osd` → **BLOCKED**，负责人 codex-1。
+- 语音：无获准的 `audio_transcription` / `audio_speech` 模型与凭据；适配器仅支持 OpenAI 官方音频端点，未发起供应商出站 → **BLOCKED**，负责人 codex-1（模型与计量）+ 总控（凭据）。
+- 联网：测试环境无 Brave Key，页面显示“联网搜索暂不可用”，搜索入口返回“尚未配置” → **BLOCKED**；正文读取用真实公网请求独立验证，`fetch_public_page('https://example.com/')` 返回 171 字符，无凭据、无供应商调用。
+- 地址过滤：`blocked_address` 已覆盖 IPv4-mapped、site-local、NAT64/Teredo/6to4、link-local、loopback、unspecified；与网关公网选择策略对齐，随组合 66 项通过。
+
+### 复现命令与退出码
+
+| 命令 | 真实输出 | 退出码 |
+|---|---|---:|
+| 本分支 `pytest app/tests/test_ai_stream_reliability.py app/tests/test_ai_multimodal.py -q` | 31 passed | 0 |
+| 本分支 `pytest app/tests -q --tb=short` | 12 failed, 389 passed, 13 warnings in 592.64s | 1 |
+| 本分支 `npx vitest run --pool=threads --maxWorkers=2` | 121 files, 587 tests passed | 0 |
+| 组合树 `pytest app/tests/test_ai_platform_gateway.py test_ai_protocol.py test_ai_stream_reliability.py test_ai_multimodal.py test_ai.py test_model_catalog_current.py -q` | 66 passed | 0 |
+| 组合树 `pytest app/tests -q --tb=short` | 12 failed, 404 passed, 18 warnings in 651.22s | 1 |
+| 组合树 `npx vitest run --pool=threads --maxWorkers=2` | 603 passed, 2 failed | 1 |
+
+### 剩余阻断与负责人
+
+| 阻断 | 状态 | 负责人 |
+|---|---|---|
+| 正式调用授权、额度预占、实际用量结算与释放 | BLOCKED | codex-1 |
+| 真实执行接入与手动/自动/失败/截断/取消对账 | BLOCKED | codex-1 开放后由 codex-4 补验 |
+| #133 `p5-billing` 2 项旧口径与前端 CI | OPEN | codex-3 |
+| 12 项跨模块旧契约测试 | OPEN | 总控逐路径分派 |
+| PR #134 独立审查 | OPEN | codex-1（reviewer） |
+| 中文 OCR 与 Tesseract 语言包 | BLOCKED | codex-1 |
+| PyMuPDF 进入共享锁与镜像 | BLOCKED | codex-1 |
+| 语音模型授权与凭据 | BLOCKED | codex-1 + 总控 |
+| Brave 测试环境配置 | BLOCKED | codex-1 + 总控 |
+| 生产钱包并发、PostgreSQL 与正式账单金额 | BLOCKED | codex-1 |
