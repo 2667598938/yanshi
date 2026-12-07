@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import datetime, timezone
 from typing import Annotated, Literal
@@ -10,6 +11,7 @@ from sqlalchemy import func, select
 
 from ..deps import get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
+from ..models import Config, User
 from ..models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformConnection, AIPlatformModel, AIPlatformRouting, AIPlatformStatementEntry, AIWalletRun
 from ..schemas.ai import (
     AIConnectionCreate, AIConnectionPatch, AIKeyRotation, AIModelCreate, AIModelGrantInput,
@@ -130,6 +132,68 @@ def wallet_reconciliation(
 def reconcile_wallet_run(run_id: UUID4, request: Request, db=Depends(get_db)):
     require_isolated_wallet(request)
     return ok(ai_wallet.reconcile_run(db, str(run_id)))
+
+
+class FreeAIUserLimits(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    daily_requests: int = Field(ge=0, le=100_000, strict=True)
+    daily_tokens: int = Field(ge=0, le=100_000_000, strict=True)
+    paused: bool = False
+
+
+class FreeAIBudget(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    currency: str = Field(pattern=r'^[A-Z]{3}$')
+    daily_minor: int = Field(ge=0, le=1_000_000_000, strict=True)
+    warning_percent: int = Field(ge=1, le=100, strict=True)
+    paused: bool = False
+
+
+def free_ai_policy_key(db, scope, target):
+    if scope == 'platform' and target == 'default':
+        return 'ai_free_limits:platform'
+    if scope == 'users':
+        user_id = int(target) if target.isascii() and target.isdecimal() and len(target) <= 10 else 0
+        if user_id and db.get(User, user_id):
+            return f'ai_free_limits:user:{user_id}'
+    if scope == 'providers' and db.get(AIPlatformConnection, target):
+        return f'ai_free_limits:connection:{target}'
+    if scope == 'models' and db.get(AIPlatformModel, target):
+        return f'ai_free_limits:model:{target}'
+    raise ApiError(404, 40421, '免费 AI 策略对象不存在')
+
+
+def read_free_ai_policy(db, key):
+    row = db.get(Config, key, populate_existing=True)
+    return json.loads(row.config_value) if row is not None else None
+
+
+def save_free_ai_policy(db, actor_id, scope, target, policy):
+    ai_model_governance.lock_configuration(db)
+    key = free_ai_policy_key(db, scope, target)
+    before = read_free_ai_policy(db, key)
+    after = policy.model_dump()
+    db.merge(Config(config_key=key, config_value=json.dumps(after), updated_at=utcnow(), updated_by=actor_id))
+    ai_model_governance.record_change(db, actor_id, 'free_ai.policy.update', key, {'before': before, 'after': after})
+    db.commit()
+    return ok(after)
+
+
+@router.get('/free-ai/policies/{scope}/{target}')
+def get_free_ai_policy(scope: Literal['platform', 'users', 'providers', 'models'], target: str,
+                       db=Depends(get_db)):
+    return ok(read_free_ai_policy(db, free_ai_policy_key(db, scope, target)))
+
+
+@router.put('/free-ai/policies/users/{target}')
+def put_free_ai_user_limits(target: str, body: FreeAIUserLimits, actor=Depends(get_admin), db=Depends(get_db)):
+    return save_free_ai_policy(db, actor.id, 'users', target, body)
+
+
+@router.put('/free-ai/policies/{scope}/{target}')
+def put_free_ai_budget(scope: Literal['platform', 'providers', 'models'], target: str, body: FreeAIBudget,
+                       actor=Depends(get_admin), db=Depends(get_db)):
+    return save_free_ai_policy(db, actor.id, scope, target, body)
 
 
 @router.get('/overview')

@@ -110,6 +110,25 @@ def balance(wallet):
     return data(client.get(AI + '/wallet', headers=member))
 
 
+def test_admin_free_ai_policies_are_separate_and_access_controlled(wallet):
+    client, admin, member, _, uid, model_id, _ = wallet
+    path = ADMIN + '/free-ai/policies'
+    info = data(client.get(ADMIN + '/models', headers=admin))['items'][0]
+    user_url = f'{path}/users/{uid}'
+    budget = {'currency': 'CNY', 'daily_minor': 50, 'warning_percent': 80, 'paused': False}
+    user_limits = {'daily_requests': 5, 'daily_tokens': 1000, 'paused': True}
+    assert client.put(user_url, headers=member, json=user_limits).status_code == 403
+    assert client.put(user_url, headers=admin, json={**user_limits, 'daily_requests': -1}).status_code == 400
+    assert data(client.get(user_url, headers=admin)) is None
+    assert data(client.put(user_url, headers=admin, json=user_limits)) == user_limits
+    assert data(client.get(user_url, headers=admin)) == user_limits
+    targets = [f'{path}/platform/default', f'{path}/providers/{info["connection_id"]}', f'{path}/models/{model_id}']
+    for url in targets:
+        assert data(client.put(url, headers=admin, json=budget)) == budget
+        assert data(client.get(url, headers=admin)) == budget
+    assert client.put(f'{path}/models/missing', headers=admin, json=budget).status_code == 404
+
+
 def test_admin_published_credit_rates_lock_each_quote_and_replay(wallet):
     client, admin, member, _, _, model_id, _ = wallet
     grant(wallet, 5000)
