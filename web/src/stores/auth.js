@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { authApi } from '../api'
-import { afterLogin, afterLogout } from '../sync/account'
+import { afterLogin, afterLogout, waitForGuestActivation } from '../sync/account'
 
 // 只缓存非敏感的展示资料；access token 常驻内存，refresh token 在 httpOnly Cookie
 const SESSION_KEY = 'yanshi:session'
@@ -39,6 +39,7 @@ export const useAuthStore = defineStore('auth', {
       const sync = await import('../sync/engine')
       await sync.pauseSyncForAccountSwitch()
       try {
+        await waitForGuestActivation()
         this.accessToken = access_token
         this.user = user
         this.persist()

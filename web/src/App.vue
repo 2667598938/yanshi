@@ -1,7 +1,7 @@
 <script setup>
 import { watch, ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PUBLIC_PAGES } from './router/access'
+import { GUEST_TASK_PATH, PUBLIC_PAGES } from './router/access'
 import TabBar from './components/TabBar.vue'
 import DesktopNav from './components/DesktopNav.vue'
 import ToastLayer from './components/ToastLayer.vue'
@@ -27,7 +27,7 @@ const app = useAppStore()
 const subjects = useSubjectsStore()
 const route = useRoute()
 const router = useRouter()
-const showDesktopNav = computed(() => auth.isLoggedIn !== false && !auth.isSuperAdmin && !['login', 'disclaimer', 'onboarding'].includes(route.name))
+const showDesktopNav = computed(() => auth.isLoggedIn !== false && !auth.isSuperAdmin && !PUBLIC_PAGES.has(route.path) && route.name !== 'onboarding')
 const auth = useAuthStore()
 const isLearner = computed(() => auth.isLoggedIn && !auth.isSuperAdmin)
 const mayRenderRoute = computed(() => PUBLIC_PAGES.has(route.path) || auth.isLoggedIn !== false)
@@ -120,7 +120,7 @@ watch(
       <div v-if="isLearner && auth.user?.is_private_mode" class="privacy-banner">隐私模式已开启，小组内其他人看不到你的学习数据</div>
       <div v-if="isLearner && timer.remoteLease && !timer.current" class="privacy-banner">另一设备正在主计时：{{timer.remoteLease.label||'专注中'}}，本机仅查看。</div>
       <div v-if="isLearner && timer.leaseLost" class="privacy-banner">本机已失去主计时权限并暂停。<button @click="timer.abort()">结束本机记录并同步检查冲突</button></div>
-      <OfflineBanner />
+      <OfflineBanner v-if="route.path !== GUEST_TASK_PATH" />
       <StudyStatusBar v-if="isLearner" />
     </div>
     <SessionIssues v-if="isLearner" />

@@ -2,7 +2,7 @@
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { it, expect } from 'vitest'
 import { routes } from '../src/router'
-import { authorizeRoute } from '../src/router/access'
+import { authorizeRoute, PUBLIC_PAGES } from '../src/router/access'
 const stub = { template: '<div>页面</div>' }
 function routerFor(auth) {
   const router = createRouter({ history: createMemoryHistory(), routes: routes.map(route => route.redirect ? route : { ...route, component: stub }) })
@@ -10,7 +10,7 @@ function routerFor(auth) {
   return router
 }
 const privateRoutes = routes.flatMap(route => route.children || [route])
-  .filter(route => !['/login', '/disclaimer'].includes(route.path) && !route.redirect)
+  .filter(route => !PUBLIC_PAGES.has(route.path) && !route.redirect)
 it.each(privateRoutes.map(route => [route.path]))('未登录直接输入 %s 也必须回登录页', async path => {
   const router = routerFor({ isLoggedIn: false, isAdmin: false })
   const target = path.replace(':id', '1').replace(':category(learning|content|account|group|data)', 'learning')
@@ -18,10 +18,16 @@ it.each(privateRoutes.map(route => [route.path]))('未登录直接输入 %s 也�
   expect(router.currentRoute.value.path).toBe('/login')
   expect(router.currentRoute.value.query.redirect).toBe(target)
 })
-it.each(['/login', '/disclaimer'])('公共页面 %s 可在未登录时访问', async path => {
+it.each(['/login', '/disclaimer', '/guest/tasks'])('公共页面 %s 可在未登录时访问', async path => {
   const router = routerFor({ isLoggedIn: false })
   await router.push(path)
   expect(router.currentRoute.value.path).toBe(path)
+})
+
+it('正常账号访问游客任务入口时进入自己的任务页', async () => {
+  const router = routerFor({ isLoggedIn: true, isAdmin: false, user: { id: 3, onboarding_state: 'done' } })
+  await router.push('/guest/tasks')
+  expect(router.currentRoute.value.path).toBe('/tasks')
 })
 it('已登录账号可进入学习页，普通成员仍不能进入管理页', async () => {
   const router = routerFor({ isLoggedIn: true, isAdmin: false })

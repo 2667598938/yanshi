@@ -1,6 +1,12 @@
 // 账号切换：切换独立本地库 → 重新载入各 store → 启动/停止同步
 import { activateAccount, initDb, db } from '../db'
 
+let guestActivation = null
+
+export async function waitForGuestActivation() {
+  await guestActivation?.catch(() => {})
+}
+
 export async function afterLogin(userId) {
   const { useAuthStore } = await import('../stores/auth')
   const adminOnly = useAuthStore().isSuperAdmin
@@ -21,7 +27,14 @@ export async function afterLogin(userId) {
   await initSyncForUser()
 }
 
-export async function afterLogout() {
+export function afterLogout() {
+  if (!guestActivation) {
+    guestActivation = reloadGuestAccount().finally(() => { guestActivation = null })
+  }
+  return guestActivation
+}
+
+async function reloadGuestAccount() {
   const { useSchoolsStore } = await import('../stores/schools')
   useSchoolsStore().resetForAccount()
   await activateAccount(null)
