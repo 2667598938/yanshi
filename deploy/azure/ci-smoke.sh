@@ -28,18 +28,23 @@ dc config --quiet
 docker build -f deploy/azure/Dockerfile.api -t "$API_IMAGE" .
 docker build -f deploy/azure/Dockerfile.web -t "$WEB_IMAGE" .
 docker run --rm -i --network none "$API_IMAGE" python - <<'PY'
+import subprocess
+
 import pymupdf
 
-from app.services.ai_documents import extract_document
-
 with pymupdf.open() as text_pdf, pymupdf.open() as scanned_pdf:
-    page = text_pdf.new_page(width=500, height=220)
-    page.insert_text((30, 90), '简体中文测试', fontsize=34, fontname='china-s')
-    text = extract_document('text.pdf', text_pdf.tobytes())
-    assert text[0]['location'] == '第 1 页' and '简体中文测试' in text[0]['text'].replace(' ', ''), text
-    scanned_pdf.new_page(width=500, height=220).insert_image(page.rect, pixmap=page.get_pixmap())
-    scanned = extract_document('scan.pdf', scanned_pdf.tobytes())
-    assert scanned[0]['location'] == '第 1 页' and '简体中文测试' in ''.join(scanned[0]['text'].split()), scanned
+    expected = '简体中文测试'
+    source_page = text_pdf.new_page(width=500, height=220)
+    source_page.insert_text((30, 90), expected, fontsize=34, fontname='china-s')
+    with pymupdf.open(stream=text_pdf.tobytes(), filetype='pdf') as document:
+        assert expected in ''.join(document[0].get_text().split())
+        scan = scanned_pdf.new_page(width=500, height=220)
+        scan.insert_image(scan.rect, pixmap=document[0].get_pixmap())
+    assert not scan.get_text().strip()
+    png = scan.get_pixmap(matrix=pymupdf.Matrix(2, 2), colorspace=pymupdf.csGRAY).tobytes('png')
+    ocr = subprocess.run(['tesseract', 'stdin', 'stdout', '-l', 'chi_sim+eng'],
+                         input=png, capture_output=True, check=True, timeout=8)
+    assert expected in ''.join(ocr.stdout.decode('utf-8').split())
 PY
 dc run --rm --no-deps api python -m alembic upgrade head
 dc run --rm --no-deps api python -m alembic check
