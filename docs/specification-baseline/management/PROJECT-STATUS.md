@@ -2,10 +2,10 @@
 
 ## 当前交付状态 · 2026-12-07
 
-取样 main 为 `09ad5e48cd2a1ab4a316293dc4e950aa65df57eb`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `54316b5ab1eafac80204a9a29b38afb1df06d664`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** #32 草稿 `af98e1b58dee7ab31395108efdcc6c1cda09cf64` 已集成隔离注册、登录、会话列表及当前会话退出。退出独立真实 Chromium 16 项通过，集成头专项 70 项已独立回读。Codex 2 接续 T42。正式入口、Owner、钱包与部署仍需分项验收。 [专项归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7467467672) · [退出集成](https://github.com/2667598938/yanshi/pull/104#issuecomment-7467446354) · [T42 派工](https://github.com/2667598938/yanshi/pull/104#issuecomment-7467491098)
-- **学习。** 周目标、首页今日比例和个人名片今日比例修正已合入。学习类型占比修正已独立复验 8 项，待同 SHA CI。 [名片集成](https://github.com/2667598938/yanshi/pull/102#issuecomment-7467482921) · [统计独立复验](https://github.com/2667598938/yanshi/pull/105#issuecomment-7467505791)
+- **身份。** #32 草稿 `b0b04fa286fd388d42f563ce076b6c0b21e8e8c6` 已集成隔离注册、登录、会话列表、当前退出及撤销另一设备。独立浏览器 18 项和集成头专项产物 70 项通过。Codex 2 核对 T36/T39 页面刷新候选。正式入口、Owner、钱包与部署仍需分项验收。 [集成及下一步](https://github.com/2667598938/yanshi/pull/107#issuecomment-7467575977) · [专项归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7467601326)
+- **学习。** 个人名片比例和统计学习类型归类已合入。任务写入失败提示和重试独立复验 9 项，待同 SHA 常规 CI。 [统计集成](https://github.com/2667598938/yanshi/pull/105#issuecomment-7467601652) · [任务页复验](https://github.com/2667598938/yanshi/pull/108#issuecomment-7467636273)
 - **协作与 AI。** 房间失联状态修正已通过同 SHA 独立复审和 CI 并合入。Codex 4、5 按可用时间支援。#29 发布仍待原 Business 的固定整改候选。 [房间集成](https://github.com/2667598938/yanshi/pull/86#issuecomment-7461749731) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 
