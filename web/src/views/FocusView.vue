@@ -170,6 +170,7 @@ const reviewOpen = ref(false)
 const reviewSession = ref(null)
 const pendingReview = ref(null)
 const reviewedSessionIds = new Set()
+const reviewSubmitting = ref(false)
 function maybeOpenReview(lastFinished) {
   const s = lastFinished?.session
   if (!s?.id || !s.actualSec || reviewedSessionIds.has(s.id)) return
@@ -182,18 +183,21 @@ function maybeOpenReview(lastFinished) {
   reviewOpen.value = true
 }
 async function submitReview({ rating, note }) {
-  if (!reviewSession.value) return
+  const sessionId = reviewSession.value?.id
+  if (!sessionId || reviewSubmitting.value) return
+  reviewSubmitting.value = true
   try {
     await http.post('/v3/focus-reviews', {
-      session_id: reviewSession.value.id,
+      session_id: sessionId,
       rating,
       note,
     })
     toast('复盘已记录')
-    reviewOpen.value = false
-    reviewSession.value = null
+    if (reviewSession.value?.id === sessionId) skipReview()
   } catch (e) {
     toast(e.message || '复盘提交失败，请重试')
+  } finally {
+    reviewSubmitting.value = false
   }
 }
 function skipReview() {
@@ -637,6 +641,7 @@ watch(
     <FocusReviewModal
       :open="reviewOpen"
       :session="reviewSession"
+      :submitting="reviewSubmitting"
       @submit="submitReview"
       @skip="skipReview"
     />
