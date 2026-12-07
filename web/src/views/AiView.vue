@@ -692,7 +692,7 @@ function reconcilePendingWallet() {
   const pending = pendingWallet.value
   if (!pending?.runId) return
   const match = messages.value.find(message => message.runId === pending.runId)
-  if (match && !match.historyActive && ['succeeded', 'failed', 'canceled', 'interrupted'].includes(match.state)) {
+  if (match && !match.historyActive && ['succeeded', 'truncated', 'failed', 'canceled', 'interrupted'].includes(match.state)) {
     clearPendingWallet(pending.request).catch(() => {})
   }
 }
@@ -1068,7 +1068,7 @@ async function openConversation(id) {
 
 function historyMessages(rows, truncatedIds = []) {
   return rows.map((m) => {
-    const truncated = wasTruncated(m) || truncatedIds.includes(m.id)
+    const truncated = m.state === 'truncated' || wasTruncated(m) || truncatedIds.includes(m.id)
     const historyActive = m.role === 'assistant' && ['waiting_first_token', 'streaming', 'reserved'].includes(m.state)
     return {
       state: m.state, historyActive, runId: m.run_id,

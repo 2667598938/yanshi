@@ -1266,12 +1266,12 @@ it('获取隔离报价期间停止时恢复草稿，无待恢复记录或出站�
   expect(await db.kv.get('ai:pending-wallet:41')).toBeUndefined()
 })
 
-it('历史已有同一钱包请求的终态时清理待恢复记录，不重新出站', async () => {
+it.each(['succeeded', 'truncated'])('历史已有同一钱包请求的终态时清理待恢复记录，不重新出站', async (state) => {
   isolatedCatalog()
   const session = { id: 88, title: '已经结算的会话', scene: 'general' }
   aiApi.conversations.mockResolvedValue([session])
   aiApi.conversation.mockResolvedValue({ ...session,
-    messages: [{ id: 9, role: 'assistant', state: 'succeeded', run_id: 'confirmed-run', content: '已结算的回答' }] })
+    messages: [{ id: 9, role: 'assistant', state, run_id: 'confirmed-run', content: '已结算的回答' }] })
   await db.kv.put({ key: 'ai:pending-wallet:88', value: {
     request: { requestId: 'confirmed-request', conversationId: 88 }, runId: 'confirmed-run',
   } })
