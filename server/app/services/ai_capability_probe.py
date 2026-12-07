@@ -19,9 +19,9 @@ def probe(db, settings, actor_id, model_id, capability):
     attempt = ai_probe_budget.reserve(db, settings, actor_id, model, capability)
     started = time.monotonic()
     outcome, request_id, error = 'failed', None, None
-    input_tokens, output_tokens = None, None
+    input_tokens, output_tokens, usage_details = None, None, {}
     try:
-        outcome, (input_tokens, output_tokens), request_id = provider.probe(provider_model_id, capability)
+        outcome, (input_tokens, output_tokens, usage_details), request_id = provider.probe(provider_model_id, capability)
     except ProviderError as exc:
         error = str(exc)
     latency_ms = round((time.monotonic() - started) * 1000)
@@ -42,6 +42,7 @@ def probe(db, settings, actor_id, model_id, capability):
         attempt.status = outcome
     attempt.error = error or ('capability_not_verified' if outcome == 'failed' else None)
     attempt.input_tokens, attempt.output_tokens = input_tokens, output_tokens
+    attempt.usage_details = usage_details
     attempt.usage_quality = 'exact' if input_tokens is not None and output_tokens is not None else 'unknown'
     attempt.provider_request_id = request_id
     attempt.latency_ms = latency_ms

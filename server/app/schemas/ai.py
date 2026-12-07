@@ -1,6 +1,6 @@
 """AI 入参。"""
 from typing import Annotated, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, UUID4, model_validator
 
 Scene = Literal['general', 'kaoyan', 'essay', 'plan', 'review', 'interview']
 Provider = Literal['deepseek', 'moonshot', 'zhipu', 'siliconflow', 'openai', 'custom',
@@ -149,4 +149,11 @@ class AIRoutingInput(PlatformInput):
 
 
 class AIPlatformChatInput(PlatformInput):
-    model_id: Annotated[str, StringConstraints(min_length=1, max_length=36)]
+    model_id: UUID4
+    scene: Scene = 'general'
+    content: str | None = Field(default=None, min_length=1, max_length=4000)
+    conversation_id: int | None = None
+    image_keys: list[str] = Field(default_factory=list, max_length=4)
+    use_tools: bool = False
+    use_search: bool = False
+    use_learning_records: bool = False

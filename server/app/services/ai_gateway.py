@@ -34,4 +34,5 @@ def user_catalog(db, user_id):
         **ai_model_governance.catalog(db, user_id),
         'chat_available': BILLING_READY,
         'blocked_code': BILLING_BLOCKED_CODE,
+        'personal_api_enabled': False,
     }

@@ -3477,6 +3477,7 @@
         "server/app/services/ai_model_governance.py",
         "server/app/services/ai_probe_budget.py",
         "server/alembic/versions/79bd2bf9eaca_ai_platform_gateway.py",
+        "server/alembic/versions/f0a519c7d2b3_ai_attempt_usage_details.py",
         "server/app/tests/test_ai_platform_gateway.py",
         "web/src/router/index.js",
         "web/tests/ai-platform-routing.test.js",
@@ -3524,7 +3525,7 @@
         "web/src/views/admin-ai/",
         "web/tests/ai-admin-workflow.test.js"
       ],
-      "candidate_sha": "bd2c16dd087a199acf2c6fac98726c2e68f8024b",
+      "candidate_sha": "99049c40186e7186f44e41afa9b69a59c212ed03",
       "source_evidence": [
         "https://github.com/2667598938/yanshi/pull/132"
       ],
@@ -3536,6 +3537,95 @@
         "预算、已核实账单费用、供应商费率估算及未知用量分别呈现。"
       ],
       "next_action": "Codex 2 在独立分支跟进最终预算与用量字段，Codex 1 组合固定候选验证。"
+    },
+    {
+      "id": "4C-AI-ASSISTANT-003",
+      "owner": "codex-3",
+      "reviewer": "codex-1",
+      "title": "用户端 AI 助手和一级入口",
+      "scope": "AI 用户端、平台模型选择、历史及聊天交互、移动和桌面 AI 导航。",
+      "depends_on": [],
+      "target_branch": "feat/ai-assistant-codex3",
+      "base_branch": "main",
+      "pr": 133,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "review",
+      "dev_status": "candidate",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "runtime_status": "integration_pending",
+      "write_paths": [
+        "web/src/views/AiView.vue",
+        "web/src/views/AiSettingsView.vue",
+        "web/src/components/AiAnswer.vue",
+        "web/src/router/navigation.js",
+        "web/src/components/TabBar.vue",
+        "web/src/components/DesktopNav.vue",
+        "web/src/assets/styles/ai-neural.css",
+        "web/src/api/aiPlatform.js",
+        "web/tests/ai-view.test.js",
+        "web/tests/ai-responsive.test.js",
+        "web/tests/p4-study-together.test.js"
+      ],
+      "candidate_sha": "e301914c96a035c5fc2af1d521b435e15481a4e1",
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/133"
+      ],
+      "external_gates": [
+        "与 #131 真实目录与权限组合验收。正式聊天受 40920 约束。"
+      ],
+      "acceptance": [
+        "使用平台稳定 ID，账本关闭时不进入旧个人凭据流程。保留历史会话、可读回复和原有非 AI 入口。",
+        "仅调整 p4-study-together 中受 AI 导航条目影响的两个断言，保留其余伴学断言。"
+      ],
+      "next_action": "Codex 3 同步 AI 导航断言并回交固定 SHA。Codex 1 在集成目录验证真实目录和路由。"
+    },
+    {
+      "id": "4C-AI-RELIABILITY-004",
+      "owner": "codex-4",
+      "reviewer": "codex-1",
+      "title": "AI 稳定性和多模态执行",
+      "scope": "旧 AI 路由、更换 BYOK 行为、SSE、取消、对话隔离、图片、文档、音频和联网接口。",
+      "depends_on": [],
+      "target_branch": "fix/ai-reliability-20261207",
+      "base_branch": "main",
+      "pr": 134,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "review",
+      "dev_status": "candidate",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "runtime_status": "integration_pending",
+      "write_paths": [
+        "docs/ai-sprint/20261207/codex4/API-CONTRACT.md",
+        "server/app/routers/ai.py",
+        "server/app/services/ai.py",
+        "server/app/services/ai_agent.py",
+        "server/app/services/ai_audio.py",
+        "server/app/services/ai_documents.py",
+        "server/app/services/ai_images.py",
+        "server/app/services/ai_search.py",
+        "server/app/services/ai_stream.py",
+        "server/app/tests/test_ai_multimodal.py",
+        "server/app/tests/test_ai_stream_reliability.py",
+        "web/src/api/http.js",
+        "web/tests/ai-stream.test.js"
+      ],
+      "candidate_sha": "b10520f2cb59e967f8f5b6a673506da3045c1b37",
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/134",
+        "docs/ai-sprint/20261207/codex4/API-CONTRACT.md"
+      ],
+      "external_gates": [
+        "真实供应商执行依赖 Gateway 计量授权。PDF 锁文件及 OCR 系统依赖须单独审查。"
+      ],
+      "acceptance": [
+        "普通用户请求与管理员走普通入口均受 40920。历史与取消保持真实会话所有权。",
+        "通过 SSE、合成多模态和旧 AI 回归迁移，保留非 AI 测试断言。"
+      ],
+      "next_action": "Codex 4 接续旧 BYOK 回归迁移前先登记具体测试路径。Codex 1 组合候选并保留共享服务写权限。"
     }
   ],
   "required_workflows_by_pr": {

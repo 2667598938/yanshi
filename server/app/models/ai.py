@@ -140,6 +140,7 @@ class AIPlatformAttempt(Base):
     usage_quality = Column(String(12), nullable=False, default='unknown')
     input_tokens = Column(Integer)
     output_tokens = Column(Integer)
+    usage_details = Column(JSON, nullable=False, default=dict, server_default='{}')
     provider_request_id = Column(String(128))
     latency_ms = Column(Integer)
     cost_minor = Column(BigInteger)

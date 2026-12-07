@@ -270,20 +270,35 @@ class Provider:
     def _usage(self, response):
         usage = response.get('usage')
         if not isinstance(usage, dict):
-            return None, None
-        input_key, output_key = ('input_tokens', 'output_tokens') if self.anthropic else ('prompt_tokens', 'completion_tokens')
-        def count(key):
-            value = usage.get(key)
+            return None, None, {}
+
+        def count(container, key):
+            value = container.get(key) if isinstance(container, dict) else None
             return value if type(value) is int and 0 <= value <= 2_000_000_000 else None
-        input_tokens, output_tokens = count(input_key), count(output_key)
-        if self.anthropic and input_tokens is not None:
+
+        if self.anthropic:
+            input_tokens, output_tokens = count(usage, 'input_tokens'), count(usage, 'output_tokens')
+            details = {}
             for field in ('cache_read_input_tokens', 'cache_creation_input_tokens'):
                 if field in usage:
-                    cached = count(field)
-                    if cached is None or input_tokens + cached > 2_000_000_000:
-                        return None, output_tokens
-                    input_tokens += cached
-        return input_tokens, output_tokens
+                    cached = count(usage, field)
+                    if cached is not None:
+                        details[field] = cached
+                    if input_tokens is not None:
+                        if cached is None or input_tokens + cached > 2_000_000_000:
+                            input_tokens = None
+                        else:
+                            input_tokens += cached
+            return input_tokens, output_tokens, details
+
+        details = {
+            'cached_input_tokens': count(usage.get('prompt_tokens_details'), 'cached_tokens'),
+            'reasoning_tokens': count(usage.get('completion_tokens_details'), 'reasoning_tokens'),
+        }
+        return (
+            count(usage, 'prompt_tokens'), count(usage, 'completion_tokens'),
+            {key: value for key, value in details.items() if value is not None},
+        )
 
     def _capability_verified(self, response, capability):
         try:

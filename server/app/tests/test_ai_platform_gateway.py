@@ -101,7 +101,11 @@ def upstream(tmp_path, monkeypatch):
                     message = {'tool_calls': [{'function': {'name': 'record_probe', 'arguments': '{"result":"verified"}'}}]}
                 if 'max_completion_tokens' in payload:
                     message = {'content': '38', 'reasoning_content': 'fixture reasoning'}
-                usage = {} if controls['unknown_usage'] else {'prompt_tokens': 10, 'completion_tokens': 3}
+                usage = {} if controls['unknown_usage'] else {
+                    'prompt_tokens': 10, 'completion_tokens': 3,
+                    'prompt_tokens_details': {'cached_tokens': 2},
+                    'completion_tokens_details': {'reasoning_tokens': 1},
+                }
                 self.reply({'choices': [{'message': message, 'finish_reason': controls['finish_reason']}], 'usage': usage})
 
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
@@ -180,6 +184,7 @@ def test_access_lifecycle_discovery_rotation_and_audit(platform, upstream):
             assert result['status'] == 'succeeded'
             assert result['usage_quality'] == 'exact'
             assert result['input_tokens'] == 10
+            assert result['usage_details'] == {'cached_input_tokens': 2, 'reasoning_tokens': 1}
             assert result['estimated_cost_minor'] == 2
             assert result['cost_minor'] is None
         data(client.patch(f'{ADMIN}/models/{model_id}', headers=admin, json={'status': 'published'}))
@@ -190,6 +195,7 @@ def test_access_lifecycle_discovery_rotation_and_audit(platform, upstream):
     assert [item['id'] for item in catalog['models']] == [b]
     assert catalog['default_model_id'] is None and catalog['fallback_model_id'] == b
     assert catalog['chat_available'] is False and catalog['blocked_code'] == 40920
+    assert catalog['personal_api_enabled'] is False
     data(client.put(f'{ADMIN}/models/{a}/grants/{uid}', headers=admin, json={'allowed': True}))
     assert data(client.get(AI + '/catalog', headers=member))['default_model_id'] == a
     data(client.put(f'{ADMIN}/models/{a}/grants/{uid}', headers=admin, json={'allowed': False}))
@@ -236,7 +242,9 @@ def test_anthropic_pagination_budget_and_no_user_dispatch(platform, upstream):
             assert client.post(probe_path, headers=admin, json={'capability': 'text'}).status_code == 429
         finally:
             resume.set()
-        assert data(first.result(timeout=10))['input_tokens'] == 15
+        observed = data(first.result(timeout=10))
+        assert observed['input_tokens'] == 15
+        assert observed['usage_details'] == {'cache_read_input_tokens': 5}
     assert seen[-1][1]['x-api-key'] == KEY
     settings = client.app.state.settings
     settings.ai_probe_daily_budget_minor = 10
@@ -250,7 +258,10 @@ def test_anthropic_pagination_budget_and_no_user_dispatch(platform, upstream):
     assert data(client.get(f'{AI}/conversations/{conversation["id"]}', headers=member))
     for headers in (member, admin):
         for route in ('/runs', '/chat', '/chat/stream', '/mistake-extract', '/models'):
-            response = client.post(AI + route, headers=headers, json={'model_id': model_id})
+            payload = {'model_id': model_id}
+            if route == '/runs':
+                payload.update(scene='general', content='Synthetic prompt', use_learning_records=False, image_keys=[])
+            response = client.post(AI + route, headers=headers, json=payload)
             assert response.status_code == 409, response.text
             assert response.json()['code'] == 40920
     assert len(seen) == count
@@ -333,8 +344,17 @@ def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, mon
             UserAIKey(user_id=1, base_url='', key_cipher='fixture-ciphertext'),
         ])
         db.commit()
+    command.upgrade(config, '79bd2bf9eaca')
+    with engine.begin() as db:
+        db.execute(text("""INSERT INTO ai_platform_connections (id, name, protocol, base_url, key_cipher, enabled, revision)
+                       VALUES ('fixture', 'fixture', 'openai_compatible', 'https://provider.example.com/v1', 'fixture', 1, 1)"""))
+        db.execute(text("""INSERT INTO ai_platform_attempts (id, connection_id, actor_id, capability, status, usage_quality,
+                       reserved_cost_minor, reserved_currency, created_at)
+                       VALUES (1, 'fixture', 1, 'text', 'succeeded', 'unknown', 1, 'USD', CURRENT_TIMESTAMP)"""))
     command.upgrade(config, 'head')
     assert 'ai_platform_models' in inspect(engine).get_table_names()
+    with engine.connect() as db:
+        assert json.loads(db.scalar(text('SELECT usage_details FROM ai_platform_attempts WHERE id = 1'))) == {}
     command.downgrade(config, previous)
     assert 'ai_platform_models' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
