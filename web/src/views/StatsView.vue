@@ -21,7 +21,7 @@ import {
 import {
   filterSessions, sumMin, dailySeries, weeklySeries, subjectBreakdown,
   buildYearWeeks, buildMonthWeeks, buildWeekDays, monthLabels,
-  daySubjectDetail, firstDate, weekStartKey,
+  firstDate, weekStartKey,
   periodBounds, contentBreakdown, STATS_GLOSSARY,
 } from '../utils/stats'
 import { useAuthStore } from '../stores/auth'
@@ -73,13 +73,14 @@ const lastSevenDays = computed(() => dailySeries(rows.value, addDaysKey(today.va
 const dailyMax = computed(() => Math.max(1, ...lastSevenDays.value.map(day => day.min)))
 
 // ===== 科目占比 =====
-const breakdown = computed(() => {
+function breakdownBySubject(sessions) {
   const byId = subjects.byId
-  const categorizedRows = rows.value.map((row) => (
+  const categorizedRows = sessions.map((row) => (
     row.subjectId && Object.hasOwn(byId, row.subjectId) ? row : { ...row, subjectId: '' }
   ))
   return subjectBreakdown(categorizedRows, subjects)
-})
+}
+const breakdown = computed(() => breakdownBySubject(rows.value))
 
 // ===== 学习类型占比 =====
 const actStats = computed(() => {
@@ -196,13 +197,7 @@ function next() {
 const selRows = computed(() => rows.value.filter((s) => s.date === selected.value))
 const selMin = computed(() => Math.round(selRows.value.reduce((a, s) => a + s.actualSec / 60, 0)))
 const selCount = computed(() => selRows.value.length)
-const selDetail = computed(() => {
-  const m = daySubjectDetail(rows.value, selected.value)
-  return Object.entries(m)
-    .map(([id, min]) => ({ subj: subjects.byId[id], min: Math.round(min) }))
-    .filter((x) => x.subj)
-    .sort((a, b) => b.min - a.min)
-})
+const selDetail = computed(() => breakdownBySubject(selRows.value))
 const selMistakes = computed(() => mistakes.byDate[selected.value] || [])
 const selTasks = computed(() => tasks.list.filter((t) => t.dueDate === selected.value))
 const selTitle = computed(() => {
@@ -454,9 +449,9 @@ function exportCsv() {
               <span class="dd-sum tnum">{{ fmtMinutes(selMin) }} · {{ selCount }} 次专注</span>
             </div>
             <div v-if="selDetail.length" class="dd-subs">
-              <div v-for="d in selDetail" :key="d.subj.id" class="dd-sub">
-                <span class="dot" :style="{ background: d.subj.color }"></span>
-                <span class="dd-subj-name">{{ d.subj.name }}</span>
+              <div v-for="d in selDetail" :key="d.subjectId" class="dd-sub">
+                <span class="dot" :style="{ background: d.color }"></span>
+                <span class="dd-subj-name">{{ d.name }}</span>
                 <span class="dd-subj-min tnum">{{ fmtMinutes(d.min) }}</span>
               </div>
             </div>
