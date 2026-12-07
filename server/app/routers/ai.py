@@ -161,27 +161,8 @@ def enabled(request: Request, user=Depends(get_current_user), db=Depends(get_db)
     )
 
 
-@router.get("/catalog")
-def catalog(user=Depends(get_current_user), db=Depends(get_db)):
-    """Expose the platform catalog contract without opening generation."""
-    module_name = f"{ai_service.__package__}.ai_gateway"
-    try:
-        gateway = import_module(module_name)
-    except ModuleNotFoundError as error:
-        if error.name != module_name:
-            raise
-    else:
-        return ok({**gateway.user_catalog(db, user.id),
-                   "learning_records_opt_out": LEARNING_RECORDS_OPT_OUT})
-    return ok({
-        "models": [],
-        "default_model_id": None,
-        "fallback_model_id": None,
-        "chat_available": False,
-        "blocked_code": 40920,
-        "personal_api_enabled": False,
-        "learning_records_opt_out": LEARNING_RECORDS_OPT_OUT,
-    })
+# `/ai/catalog` 与 `/ai/runs` 由平台网关的 catalog_router（#131）提供。
+# 本路由不再注册同名路径，否则会先于网关注册并遮蔽隔离钱包入口。
 
 
 # ---------------------------------------------------------------- AI Key（VIP）
@@ -612,7 +593,6 @@ class ChatStreamResponse(StreamingResponse):
 
 
 @router.post("/chat/stream")
-@router.post("/runs")
 async def chat_stream(
     body: ChatRequest,
     request: Request,

@@ -81,7 +81,7 @@ def owner_headers(client):
     return {"Authorization": "Bearer " + login_data["access_token"]}
 
 
-@pytest.mark.parametrize("path", ["/chat", "/chat/stream", "/runs"])
+@pytest.mark.parametrize("path", ["/chat", "/chat/stream"])
 def test_platform_gate_for_auto_and_manual(client, path):
     headers = owner_headers(client)
     for selector in ({}, {"model_mode": "auto"}, {"model_mode": "manual", "model_id": "selected"}):
@@ -101,22 +101,12 @@ def test_admin_ordinary_entry_is_blocked_without_supplier_egress(client, monkeyp
 
     monkeypatch.setattr(httpx, "AsyncClient", forbidden)
     headers = owner_headers(client)
-    for path in ("/chat", "/chat/stream", "/runs"):
+    for path in ("/chat", "/chat/stream"):
         response = client.post("/api/v1/ai" + path, headers=headers,
                                json={"content": "synthetic", "model_mode": "manual",
                                      "model_id": "selected"})
         assert (response.status_code, response.json()["code"]) == (409, 40920)
     assert calls == []
-
-
-def test_catalog_exposes_block_and_learning_opt_out(client):
-    response = client.get("/api/v1/ai/catalog", headers=owner_headers(client))
-    assert response.status_code == 200
-    data = response.json()["data"]
-    assert data["models"] == []
-    assert (data["chat_available"], data["blocked_code"]) == (False, 40920)
-    assert data["personal_api_enabled"] is False
-    assert data["learning_records_opt_out"] is True
 
 
 def test_router_declares_learning_records_opt_out_capability():
