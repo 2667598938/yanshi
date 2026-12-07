@@ -65,42 +65,38 @@ def email_code(body: EmailCodeInput, request: Request):
         raise ApiError(403, 40301, "内测期间仅支持账号密码登录，请联系管理员创建账号")
     store = request.app.state.transient
     settings = request.app.state.settings
-    db = request.app.state.session_factory()
-    try:
-        email = body.email
-        # 注册域名限制不应阻止管理员已创建的账号找回密码。
-        if body.scene != "reset":
-            ensure_email_domain(request, email)
-        store.limit("email-minute:" + digest(email), 1, 60)
-        store.limit("email-five-minute:" + digest(email), 3, 300)
-        store.limit("email-day:" + digest(email), 10, 86400)
-        store.limit("email-ip:" + request.client.host, 20, 3600)
+    email = body.email
+    # 注册域名限制不应阻止管理员已创建的账号找回密码。
+    if body.scene != "reset":
+        ensure_email_domain(request, email)
+    store.limit("email-minute:" + digest(email), 1, 60)
+    store.limit("email-five-minute:" + digest(email), 3, 300)
+    store.limit("email-day:" + digest(email), 10, 86400)
+    store.limit("email-ip:" + request.client.host, 20, 3600)
 
-        exists = db.scalar(
-            select(User.id).where(User.email == email, User.status != "deleted")
-        )
-        if body.scene == "register" and exists:
-            raise ApiError(409, 40901, "该邮箱已注册，请直接登录")
-        if body.scene == "reset" and not exists:
-            # 不暴露邮箱是否注册，统一返回成功但不发码
+    # 注册邮箱的归属判断发生在验证码校验之后。
+    if body.scene == "reset":
+        with request.app.state.session_factory() as db:
+            exists = db.scalar(
+                select(User.id).where(User.email == email, User.status != "deleted")
+            )
+        if not exists:
             return ok({"sent": True})
 
-        value = f"{secrets.randbelow(1000000):06}"
-        store.set(f"{body.scene}-code:" + digest(email), digest(value), CODE_TTL)
-        title = {
-            "register": "注册验证码",
-            "reset": "重置密码验证码",
-            "login": "登录验证码",
-        }[body.scene]
-        deliver(
-            settings,
-            email,
-            f"研时 · {title}",
-            f"你的验证码是 {value}，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。",
-        )
-        return ok({"sent": True})
-    finally:
-        db.close()
+    value = f"{secrets.randbelow(1000000):06}"
+    store.set(f"{body.scene}-code:" + digest(email), digest(value), CODE_TTL)
+    title = {
+        "register": "注册验证码",
+        "reset": "重置密码验证码",
+        "login": "登录验证码",
+    }[body.scene]
+    deliver(
+        settings,
+        email,
+        f"研时 · {title}",
+        f"你的验证码是 {value}，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。",
+    )
+    return ok({"sent": True})
 
 
 # ----------------------------- 注册 -----------------------------
@@ -126,7 +122,7 @@ def register(
     if db.scalar(
         select(User.id).where(User.email == body.email, User.status != "deleted")
     ):
-        raise ApiError(409, 40901, "该邮箱已注册")
+        raise ApiError(409, 40901, "该邮箱已注册，请直接登录")
 
     now = clock(request)
     invite = None
@@ -159,7 +155,7 @@ def register(
         db.add(user)
         db.flush()
     except IntegrityError:
-        raise ApiError(409, 40901, "该邮箱已注册") from None
+        raise ApiError(409, 40901, "该邮箱已注册，请直接登录") from None
     # SQLAlchemy 会把 INSERT 时的 None 当作“未提供”，改由列默认值填充
     # （exam_date=''、exam_year=2028），所以这里在 flush 后显式置空；
     # UPDATE 不走列默认值，NULL 才会真正入库，/me 才返回 null、引导守卫才触发。
