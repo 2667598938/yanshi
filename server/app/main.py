@@ -4,12 +4,13 @@ import logging
 from contextlib import suppress
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import BASE_DIR, Settings
 from .database import make_database
 from .errors import install_errors, ok
+from .services import ai_gateway, ai_key
 from .services.persistent_transient import PersistentTransientStore
 from .routers import (
     auth,
@@ -21,6 +22,7 @@ from .routers import (
     attachments,
     schools,
     ai,
+    ai_admin,
     vip,
     error_types,
     oauth,
@@ -81,6 +83,7 @@ async def lifespan(app: FastAPI):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
+    ai_key.validate_production_secret(settings)
     engine, sessions = make_database(settings.database_url)
     app = FastAPI(
         title="研时 API",
@@ -152,7 +155,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(rooms.router)
     app.include_router(attachments.router)
     app.include_router(schools.router)
-    app.include_router(ai.router)
+    app.include_router(ai.router, dependencies=[Depends(ai_gateway.guard_legacy_generation)])
+    app.include_router(ai_admin.catalog_router)
+    app.include_router(ai_admin.router)
     app.include_router(error_types.router)
     app.include_router(vip.router)
     app.include_router(messages.router)

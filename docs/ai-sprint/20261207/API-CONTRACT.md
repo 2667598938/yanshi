@@ -5,26 +5,29 @@
 | 方法与路径 | 请求 | `data` |
 |---|---|---|
 | GET `/ai/catalog` | 当前用户会话 | `{models, default_model_id, fallback_model_id, chat_available, blocked_code}`；模型项 `{id, name, capabilities}` |
-| GET `/admin/ai/overview` | 管理员会话 | `{connections, models, routing, billing_ready}`；两个计数为整数 |
+| GET `/admin/ai/overview` | 管理员会话 | `{connections, models, routing, billing_ready, probe_budget}`；两个计数为整数 |
 | GET `/admin/ai/connections` | 管理员会话 | `{items}` |
 | POST `/admin/ai/connections` | `{name, protocol, base_url, api_key, enabled?}` | 连接对象 |
 | PATCH `/admin/ai/connections/{id}` | `{name?, protocol?, base_url?, enabled?, api_key?}` | 连接对象；更换出站目标或协议时须提交对应凭据 |
 | POST `/admin/ai/connections/{id}/rotate` | `{api_key}` | 连接对象 |
 | POST `/admin/ai/connections/{id}/discover` | 无请求体 | `{items}`；创建草稿，重复发现保留平台 ID 和人工配置 |
 | GET `/admin/ai/models` | 管理员会话 | `{items}` |
-| POST `/admin/ai/models` | `{connection_id, provider_model_id, name, capabilities?}` | 模型对象 |
-| PATCH `/admin/ai/models/{id}` | `{name?, capabilities?, status?, access?}` | 模型对象 |
+| POST `/admin/ai/models` | `{connection_id, provider_model_id, name, capabilities?, supplier_rates?, probe_max_cost_minor?}` | 模型对象 |
+| PATCH `/admin/ai/models/{id}` | `{name?, capabilities?, status?, access?, supplier_rates?, probe_max_cost_minor?}` | 模型对象 |
 | PUT `/admin/ai/models/{id}/grants/{user_id}` | `{allowed}` | `{allowed}` |
 | POST `/admin/ai/models/{id}/probe` | `{capability}` | 调用观测对象；固定合成输入，由管理员主动触发 |
+| POST `/ai/runs` | `{model_id}` | 当前返回 HTTP 409 / `40920` |
 | PUT `/admin/ai/routing` | `{default_model_id, fallback_model_id}`；字段可为 `null` | 路由对象 |
 | GET `/admin/ai/usage` | `model_id?`、`limit?`、`before_id?` | `{items, next_before_id}`，每项为调用观测 |
 | GET `/admin/ai/logs` | `model_id?`、`limit?`、`before_id?` | `{items, next_before_id}`，每项为脱敏调用观测 |
 | GET `/admin/ai/audit` | `limit?`、`before_id?` | `{items, next_before_id}`，每项为配置变更审计 |
 
-连接含 `id, name, protocol, base_url, enabled, key_configured`。首发 `openai_compatible` 和 `anthropic`，配置的 URL 为 API 前缀（通常以 `/v1` 结尾），仅允许 HTTPS 公网主机。供应商 Key 仅出现在管理写操作。模型含 `id, connection_id, provider_model_id, name, capabilities, verified_capabilities, status, access`。能力取值 `text`、`vision`、`tools`、`reasoning`。状态 `draft`、`published`、`unlisted`、`disabled`。访问 `restricted`（默认，需用户授权）或 `all`。发布须有验证通过的文本能力。目录只返回已发布、连接启用且当前用户获准的模型，默认和备用也经相同过滤。下架、停用和权限变更即时影响目录。
+连接含 `id, name, protocol, base_url, enabled, key_configured`。首发 `openai_compatible` 和 `anthropic`，配置的 URL 为 API 前缀（通常以 `/v1` 结尾），仅允许 HTTPS 公网主机。供应商 Key 仅出现在管理写操作。模型含 `id, connection_id, provider_model_id, name, capabilities, verified_capabilities, status, access`。能力取值 `text`、`vision`、`tools`、`reasoning`。状态 `draft`、`published`、`unlisted`、`disabled`。访问 `restricted`（默认，需用户授权）或 `all`。发布须有验证通过的文本能力。目录只返回已发布、连接启用且当前用户获准的模型，默认和备用也经相同过滤。下架、停用和权限变更即时影响目录。轮换凭据清除该连接的已验证能力，已上架模型回到草稿并清除对应路由。模型与连接的编辑记录在配置审计。
 
-观测含 `id, model_id, capability, status, usage_quality, input_tokens, output_tokens, provider_request_id, latency_ms, cost_minor, currency, created_at`。用量未知或供应商响应没有可核实成本时相应字段为 `null`。供应商成本、原始用量和研时 Token 分开。探测失败也保留观测，无自动重发。管理员探测由独立运维限额控制。
+观测含 `id, model_id, capability, status, usage_quality, input_tokens, output_tokens, provider_request_id, latency_ms, cost_minor, estimated_cost_minor, currency, reserved_cost_minor, reserved_currency, created_at`。用量未知或供应商响应没有可核实成本时相应字段为 `null`。供应商成本、原始用量和研时 Token 分开。OpenAI 兼容和 Anthropic 适配器当前依据真实返回的原始用量做观测，费率估算和供应商账单分别留字段，两协议响应缺少已核实账单金额时 `cost_minor` 为 `null`。探测状态可为 `dispatching`、`succeeded`、`failed`、`truncated`、`canceled`、`unknown`、`superseded`。失败也保留观测，无自动重发。
 
-正式聊天使用目录中的稳定 `model_id`，由服务器解析连接和密钥。当前目录的 `chat_available: false`、`blocked_code: 40920` 表示正式平台聊天尚未开放。普通用户发起正式平台调用应收到 HTTP 409、业务码 `40920`，且无供应商出站。即使账户同时拥有管理员身份，普通用户入口也走同一个门。供应商原生模型 ID 仅用于后台发现和管理。
+管理员启用生成型探测前，运行环境配置 `AI_PROBE_DAILY_LIMIT`、`AI_PROBE_DAILY_BUDGET_MINOR`、`AI_PROBE_CURRENCY` 和可选的 `AI_PROBE_MAX_CONCURRENCY`。预算按 UTC 日累计。运营人员为模型录入 `supplier_rates: {currency, input_minor_per_million, output_minor_per_million}` 和经供应商规则核定的 `probe_max_cost_minor`。费率与当日预算币种一致时才能占用独立运维预算。系统按最大额度保守占用，未知失败继续计预算，估算超过已预留额度时阻止当日后续探测。以上均指供应商成本最小货币单位。生产启动需要独立的 `AI_KEY_ENC_SECRET`。
+
+正式聊天使用目录中的稳定 `model_id`，由服务器解析连接和密钥。当前目录的 `chat_available: false`、`blocked_code: 40920` 表示正式平台聊天尚未开放。普通用户发起正式平台调用应收到 HTTP 409、业务码 `40920`，且无供应商出站。即使账户同时拥有管理员身份，普通用户入口也走同一个门。供应商原生模型 ID 仅用于后台发现和管理。旧 `PUT /ai/key` 返回 HTTP 403，旧 `POST /ai/models`、`POST /ai/chat`、`POST /ai/chat/stream` 及 `POST /ai/mistake-extract` 在结算关闭期间返回 HTTP 409 / `40920`。历史读取、历史会话操作和凭据删除保留。
 
 开放前须完成 BILL-D01 / BILL-05–07 / R0-12 的版本化报价、按范围和有效期原子预占钱包桶、唯一计量事件、实际用量结算和释放、不可变账本、收据及对账，并通过真实并发验收。此切片不发布价格、赠额或倍率。Codex 4 负责旧聊天路由和执行层的接线，Codex 1 负责 Gateway、共享后端、管理接口及中央协调。

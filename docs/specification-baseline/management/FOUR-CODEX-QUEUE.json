@@ -3442,6 +3442,100 @@
         "缺失或已完成任务无确认操作，下一次开始仍使用 B，同任务路径与定向回归保持。"
       ],
       "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+    },
+    {
+      "id": "4C-AI-GATEWAY-001",
+      "owner": "codex-1",
+      "reviewer": "codex-3",
+      "title": "首批 AI 平台接入、后台治理与计量安全门",
+      "scope": "供应商、密钥、模型目录、能力探测、权限、用量和成本观测、审计、接口合同及中央协调。",
+      "depends_on": [],
+      "target_branch": "feat/ai-gateway-20261207",
+      "base_branch": "main",
+      "pr": 131,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "review",
+      "dev_status": "candidate",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "runtime_status": "local_pass_external_blocked",
+      "workspace": "/workspace/yanshi",
+      "write_paths": [
+        "server/app/models/ai.py",
+        "server/app/schemas/ai.py",
+        "server/app/config.py",
+        "server/app/main.py",
+        "server/app/services/ai_key.py",
+        "server/app/services/ai_usage.py",
+        "server/app/routers/ai_admin.py",
+        "server/app/services/ai_gateway.py",
+        "server/app/services/ai_providers.py",
+        "server/app/services/ai_platform_connections.py",
+        "server/app/services/ai_model_registry.py",
+        "server/app/services/ai_capability_probe.py",
+        "server/app/services/ai_model_governance.py",
+        "server/app/services/ai_probe_budget.py",
+        "server/alembic/versions/79bd2bf9eaca_ai_platform_gateway.py",
+        "server/app/tests/test_ai_platform_gateway.py",
+        "web/src/router/index.js",
+        "web/tests/ai-platform-routing.test.js",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/ai-sprint/20261207/COORDINATION.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json"
+      ],
+      "external_gates": [
+        "#29 对应的独立审计仍待验。",
+        "钱包、范围桶、预占、结算和收据依赖阻断普通用户正式调用。"
+      ],
+      "source_evidence": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/ai-sprint/20261207/COORDINATION.md"
+      ],
+      "acceptance": [
+        "真实管理员鉴权，普通用户仅见授权模型，不能配置供应商、凭据或 Base URL。",
+        "两协议动态发现、手动注册、能力探测、模型生命周期、默认及备用规则、用量和审计有运行证据。",
+        "验证公网 DNS 与出站套接字绑定，生产独立密钥，40920 发前阻断，迁移保留现有数据。"
+      ],
+      "candidate_sha": null,
+      "next_action": "完成固定候选联调后交未参与编写的 Codex 2 或 3 复核。Codex 4 单独接续旧 AI router/service。"
+    },
+    {
+      "id": "4C-AI-ADMIN-002",
+      "owner": "codex-2",
+      "reviewer": "codex-1",
+      "title": "管理员 AI 后台",
+      "scope": "管理员 AI 概览、连接、模型、权限、用量与日志界面。",
+      "depends_on": [],
+      "target_branch": "feat/codex-2-ai-admin-20261207",
+      "base_branch": "main",
+      "pr": 132,
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "status": "review",
+      "dev_status": "candidate",
+      "audit_status": "not_run",
+      "reviewed_sha": null,
+      "runtime_status": "integration_pending",
+      "write_paths": [
+        "web/src/components/AdminNav.vue",
+        "web/src/views/AdminAIView.vue",
+        "web/src/api/aiAdmin.js",
+        "web/src/views/admin-ai/",
+        "web/tests/ai-admin-workflow.test.js"
+      ],
+      "candidate_sha": "bd2c16dd087a199acf2c6fac98726c2e68f8024b",
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/132"
+      ],
+      "external_gates": [
+        "与 #131 的 `/admin/ai` 路由和真实 API 组合验收。"
+      ],
+      "acceptance": [
+        "管理员可访问并向真实 API 提交管理操作，普通用户不能进入。",
+        "预算、已核实账单费用、供应商费率估算及未知用量分别呈现。"
+      ],
+      "next_action": "Codex 2 在独立分支跟进最终预算与用量字段，Codex 1 组合固定候选验证。"
     }
   ],
   "required_workflows_by_pr": {

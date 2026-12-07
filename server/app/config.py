@@ -108,8 +108,12 @@ class Settings(BaseSettings):
     ai_server_vision: bool = False
     ai_server_tools: bool = False
     brave_search_api_key: str = ""
-    # 用户自填 AI Key 的加密主密钥（AES-256-GCM）；留空时退回 JWT secret 派生
+    # AI Key 加密主密钥。生产启动时必须独立配置。
     ai_key_enc_secret: str = ""
+    ai_probe_daily_limit: int = Field(default=0, ge=0, le=1000)
+    ai_probe_daily_budget_minor: int = Field(default=0, ge=0, le=1_000_000_000)
+    ai_probe_currency: str = Field(default="", pattern=r"^([A-Z]{3})?$")
+    ai_probe_max_concurrency: int = Field(default=1, ge=1, le=10)
 
     @property
     def enabled_features(self):

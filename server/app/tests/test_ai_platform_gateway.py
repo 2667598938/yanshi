@@ -1,0 +1,344 @@
+import json
+import socket
+import ssl
+import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from app.config import Settings
+from app.main import create_app
+from app.models import AIConversation, User, UserAIKey
+from app.models.ai import AIPlatformConnection
+from app.services import ai_providers
+from app.services.security import hash_password
+
+from conftest import login
+
+
+ADMIN = '/api/v1/admin/ai'
+AI = '/api/v1/ai'
+KEY = 'test-provider-secret-value'
+NEXT_KEY = 'test-rotated-secret-value'
+HOST = 'provider.example.com'
+
+
+@pytest.fixture
+def platform(client):
+    settings = client.app.state.settings
+    settings.ai_key_enc_secret = 'fixture-independent-ai-secret-12345678'
+    settings.ai_probe_daily_limit = 20
+    settings.ai_probe_daily_budget_minor = 100
+    settings.ai_probe_currency = 'USD'
+    with client.app.state.session_factory() as db:
+        member = User(email='member@example.com', nickname='member', password_hash=hash_password('Member2028'))
+        db.add(member)
+        db.commit()
+        uid = member.id
+    admin = {'Authorization': 'Bearer ' + login(client, 'admin@test.com', 'Admin2028')['access_token']}
+    member = {'Authorization': 'Bearer ' + login(client, 'member@example.com', 'Member2028')['access_token']}
+    return client, admin, member, uid
+
+
+@pytest.fixture
+def upstream(tmp_path, monkeypatch):
+    cert, key = tmp_path / 'certificate.pem', tmp_path / 'key.pem'
+    subprocess.run([
+        'openssl', 'req', '-x509', '-nodes', '-newkey', 'rsa:2048', '-days', '1',
+        '-keyout', str(key), '-out', str(cert), '-subj', f'/CN={HOST}',
+        '-addext', f'subjectAltName=DNS:{HOST}',
+    ], check=True, capture_output=True)
+    seen = []
+    sni = []
+    arrived, resume = threading.Event(), threading.Event()
+    controls = {'reject': False, 'redirect': False, 'hold': False, 'unknown_usage': False, 'finish_reason': None}
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def reply(self, payload, code=200, request_id='vendor-test-1'):
+            data = json.dumps(payload).encode()
+            self.send_response(code)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('request-id', request_id)
+            if code == 302:
+                self.send_header('Location', f'https://{HOST}/other')
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            seen.append((self.path, dict(self.headers), None))
+            if controls['redirect']:
+                self.reply({}, 302)
+            elif self.path == '/anthropic/models':
+                self.reply({'data': [{'id': 'claude-fixture-1'}], 'has_more': True, 'last_id': 'claude-fixture-1'})
+            elif self.path == '/anthropic/models?after_id=claude-fixture-1':
+                self.reply({'data': [{'id': 'claude-fixture-2'}], 'has_more': False})
+            else:
+                self.reply({'data': [{'id': 'public-alpha'}, {'id': 'public-beta'}]})
+
+        def do_POST(self):
+            payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            seen.append((self.path, dict(self.headers), payload))
+            if controls['hold']:
+                arrived.set()
+                resume.wait(timeout=10)
+            if controls['reject']:
+                self.reply({'error': {'message': self.headers.get('authorization')}}, 400, request_id=KEY)
+            elif self.path == '/anthropic/messages':
+                self.reply({
+                    'content': [{'type': 'text', 'text': 'OK'}],
+                    'usage': {'input_tokens': 10, 'output_tokens': 2, 'cache_read_input_tokens': 5},
+                })
+            else:
+                content = payload['messages'][0]['content']
+                message = {'content': 'red' if isinstance(content, list) else 'OK'}
+                if 'tools' in payload:
+                    message = {'tool_calls': [{'function': {'name': 'record_probe', 'arguments': '{"result":"verified"}'}}]}
+                if 'max_completion_tokens' in payload:
+                    message = {'content': '38', 'reasoning_content': 'fixture reasoning'}
+                usage = {} if controls['unknown_usage'] else {'prompt_tokens': 10, 'completion_tokens': 3}
+                self.reply({'choices': [{'message': message, 'finish_reason': controls['finish_reason']}], 'usage': usage})
+
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_context.load_cert_chain(cert, key)
+    server_context.set_servername_callback(lambda _socket, name, _context: sni.append(name))
+    server.socket = server_context.wrap_socket(server.socket, server_side=True)
+    client_context = ssl.create_default_context(cafile=str(cert))
+    monkeypatch.setattr(ai_providers.ssl, 'create_default_context', lambda: client_context)
+
+    def approved_address(host):
+        assert host == HOST
+        return [(socket.AF_INET, server.server_address)]
+
+    # Only the approved address source is replaced. HTTP, the socket, TLS and hostname verification are real.
+    monkeypatch.setattr(ai_providers, 'public_addresses', approved_address)
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        yield seen, sni, controls, arrived, resume
+    finally:
+        resume.set()
+        server.shutdown()
+        server.server_close()
+        worker.join()
+
+
+def data(response):
+    assert response.status_code == 200, response.text
+    return response.json()['data']
+
+
+def connection(client, headers, protocol='openai_compatible', suffix='/v1'):
+    return data(client.post(ADMIN + '/connections', headers=headers, json={
+        'name': 'Provider', 'protocol': protocol, 'base_url': f'https://{HOST}{suffix}', 'api_key': KEY,
+    }))
+
+
+def enable_probes(client, admin, model_id, capabilities):
+    return data(client.patch(f'{ADMIN}/models/{model_id}', headers=admin, json={
+        'capabilities': capabilities,
+        'supplier_rates': {'currency': 'USD', 'input_minor_per_million': 100000, 'output_minor_per_million': 200000},
+        'probe_max_cost_minor': 10,
+    }))
+
+
+def test_access_lifecycle_discovery_rotation_and_audit(platform, upstream):
+    client, admin, member, uid = platform
+    seen, sni, _, _, _ = upstream
+    assert client.get(ADMIN + '/connections').status_code == 401
+    assert client.get(AI + '/catalog').status_code == 401
+    for method, path in [('get', '/overview'), ('get', '/connections'), ('post', '/connections'),
+                         ('get', '/usage'), ('get', '/logs'), ('get', '/audit')]:
+        assert client.request(method, ADMIN + path, headers=member, json={}).status_code == 403
+    cfg = connection(client, admin)
+    cfg_id = cfg['id']
+    cfg_path = f'{ADMIN}/connections/{cfg_id}'
+    assert KEY not in json.dumps(cfg)
+    with client.app.state.session_factory() as db:
+        assert KEY not in db.get(AIPlatformConnection, cfg_id).key_cipher
+    assert client.patch(cfg_path, headers=admin, json={'base_url': 'https://different.example.com/v1'}).status_code == 400
+    discovered = data(client.post(cfg_path + '/discover', headers=admin))['items']
+    assert [item['provider_model_id'] for item in discovered] == ['public-alpha', 'public-beta']
+    assert data(client.post(cfg_path + '/discover', headers=admin))['items'] == discovered
+    a, b = [item['id'] for item in discovered]
+    assert a != 'public-alpha'
+    manual = {'name': 'External manual', 'connection_id': cfg_id, 'provider_model_id': 'manual-v2'}
+    assert data(client.post(ADMIN + '/models', headers=admin, json=manual))['status'] == 'draft'
+    assert client.post(ADMIN + '/models', headers=admin, json=manual).status_code == 409
+    assert client.patch(f'{ADMIN}/models/{a}', headers=admin, json={'status': 'published'}).status_code == 409
+    enable_probes(client, admin, a, ['text', 'vision', 'tools', 'reasoning'])
+    enable_probes(client, admin, b, ['text'])
+    for model_id, caps in [(a, ['text', 'vision', 'tools', 'reasoning']), (b, ['text'])]:
+        for capability in caps:
+            result = data(client.post(f'{ADMIN}/models/{model_id}/probe', headers=admin, json={'capability': capability}))
+            assert result['status'] == 'succeeded'
+            assert result['usage_quality'] == 'exact'
+            assert result['input_tokens'] == 10
+            assert result['estimated_cost_minor'] == 2
+            assert result['cost_minor'] is None
+        data(client.patch(f'{ADMIN}/models/{model_id}', headers=admin, json={'status': 'published'}))
+    data(client.patch(f'{ADMIN}/models/{b}', headers=admin, json={'access': 'all'}))
+    assert client.put(ADMIN + '/routing', headers=admin, json={'default_model_id': a, 'fallback_model_id': a}).status_code == 400
+    data(client.put(ADMIN + '/routing', headers=admin, json={'default_model_id': a, 'fallback_model_id': b}))
+    catalog = data(client.get(AI + '/catalog', headers=member))
+    assert [item['id'] for item in catalog['models']] == [b]
+    assert catalog['default_model_id'] is None and catalog['fallback_model_id'] == b
+    assert catalog['chat_available'] is False and catalog['blocked_code'] == 40920
+    data(client.put(f'{ADMIN}/models/{a}/grants/{uid}', headers=admin, json={'allowed': True}))
+    assert data(client.get(AI + '/catalog', headers=member))['default_model_id'] == a
+    data(client.put(f'{ADMIN}/models/{a}/grants/{uid}', headers=admin, json={'allowed': False}))
+    assert data(client.get(AI + '/catalog', headers=member))['default_model_id'] is None
+    data(client.patch(f'{ADMIN}/models/{b}', headers=admin, json={'status': 'unlisted'}))
+    assert data(client.get(AI + '/catalog', headers=member))['models'] == []
+    data(client.patch(f'{ADMIN}/models/{b}', headers=admin, json={'status': 'disabled'}))
+    assert client.post(f'{ADMIN}/models/{b}/probe', headers=admin, json={'capability': 'text'}).status_code == 409
+    assert sni and all(name == HOST for name in sni)
+    assert all(event[1]['Host'] == HOST for event in seen)
+    data(client.post(cfg_path + '/rotate', headers=admin, json={'api_key': NEXT_KEY}))
+    data(client.post(cfg_path + '/discover', headers=admin))
+    assert seen[-1][1]['Authorization'] == 'Bearer ' + NEXT_KEY
+    assert all(item['status'] != 'published' for item in data(client.get(ADMIN + '/models', headers=admin))['items'])
+    data(client.patch(cfg_path, headers=admin, json={'enabled': False}))
+    assert client.post(cfg_path + '/discover', headers=admin).status_code == 409
+    overview = data(client.get(ADMIN + '/overview', headers=admin))
+    budget = overview.pop('probe_budget')
+    assert budget['attempts'] == 5 and budget['reserved_minor'] == 50
+    assert overview == {'connections': 1, 'models': 3, 'routing': {'default_model_id': None, 'fallback_model_id': None}, 'billing_ready': False}
+    page = data(client.get(ADMIN + '/usage', headers=admin, params={'limit': 2, 'model_id': a}))
+    assert len(page['items']) == 2 and page['next_before_id']
+    older = data(client.get(ADMIN + '/logs', headers=admin, params={'before_id': page['next_before_id'], 'model_id': a}))
+    assert len(older['items']) == 2
+    history = json.dumps(data(client.get(ADMIN + '/audit', headers=admin)))
+    assert 'connection.rotate' in history and 'model.grant' in history and 'model.verification' in history
+    assert KEY not in history and NEXT_KEY not in history
+
+
+def test_anthropic_pagination_budget_and_no_user_dispatch(platform, upstream):
+    client, admin, member, _ = platform
+    seen, _, controls, arrived, resume = upstream
+    cfg = connection(client, admin, 'anthropic', '/anthropic')
+    discovered = data(client.post(f'{ADMIN}/connections/{cfg["id"]}/discover', headers=admin))['items']
+    assert [model['provider_model_id'] for model in discovered] == ['claude-fixture-1', 'claude-fixture-2']
+    model_id = discovered[0]['id']
+    enable_probes(client, admin, model_id, ['text'])
+    probe_path = f'{ADMIN}/models/{model_id}/probe'
+    controls['hold'] = True
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(client.post, probe_path, headers=admin, json={'capability': 'text'})
+        try:
+            assert arrived.wait(timeout=5)
+            assert client.post(probe_path, headers=admin, json={'capability': 'text'}).status_code == 429
+        finally:
+            resume.set()
+        assert data(first.result(timeout=10))['input_tokens'] == 15
+    assert seen[-1][1]['x-api-key'] == KEY
+    settings = client.app.state.settings
+    settings.ai_probe_daily_budget_minor = 10
+    assert client.post(probe_path, headers=admin, json={'capability': 'text'}).status_code == 429
+    settings.ai_probe_daily_budget_minor = 100
+    settings.ai_probe_daily_limit = 1
+    assert client.post(probe_path, headers=admin, json={'capability': 'text'}).status_code == 429
+    count = len(seen)
+    assert client.put(AI + '/key', headers=member, json={'api_key': KEY, 'provider': 'openai'}).status_code == 403
+    conversation = data(client.post(AI + '/conversations', headers=member, json={'title': 'Existing history', 'scene': 'general'}))
+    assert data(client.get(f'{AI}/conversations/{conversation["id"]}', headers=member))
+    for headers in (member, admin):
+        for route in ('/runs', '/chat', '/chat/stream', '/mistake-extract', '/models'):
+            response = client.post(AI + route, headers=headers, json={'model_id': model_id})
+            assert response.status_code == 409, response.text
+            assert response.json()['code'] == 40920
+    assert len(seen) == count
+
+
+def test_invalid_dns_redirect_and_unknown_usage(platform, upstream):
+    client, admin, _, _ = platform
+    seen, _, controls, _, _ = upstream
+    for url in ('http://provider.example.com', 'https://127.0.0.1/v1', 'https://test.local/v1',
+                f'https://{HOST}@other.example.com/v1', f'https://{HOST}:8443/v1', f'https://{HOST}/../v1',
+                f'https://{HOST}/v1?secret=value'):
+        result = client.post(ADMIN + '/connections', headers=admin, json={
+            'name': 'Unsafe', 'protocol': 'openai_compatible', 'base_url': url, 'api_key': KEY,
+        })
+        assert result.status_code == 400
+        assert KEY not in result.text
+    cfg = connection(client, admin)
+    path = f'{ADMIN}/connections/{cfg["id"]}/discover'
+    controls['redirect'] = True
+    assert client.post(path, headers=admin).status_code == 502
+    assert [event[0] for event in seen] == ['/v1/models']
+    controls['redirect'] = False
+    row = data(client.post(path, headers=admin))['items'][0]
+    enable_probes(client, admin, row['id'], ['text'])
+    path = f'{ADMIN}/models/{row["id"]}/probe'
+    controls['unknown_usage'] = True
+    result = data(client.post(path, headers=admin, json={'capability': 'text'}))
+    assert result['status'] == 'succeeded' and result['usage_quality'] == 'unknown'
+    assert result['estimated_cost_minor'] is None
+    for finish_reason, status in [('length', 'truncated'), ('cancelled', 'canceled')]:
+        controls['finish_reason'] = finish_reason
+        result = data(client.post(path, headers=admin, json={'capability': 'text'}))
+        assert result['status'] == status
+    controls['reject'] = True
+    result = data(client.post(path, headers=admin, json={'capability': 'text'}))
+    assert result['status'] == 'failed'
+    assert result['provider_request_id'] is None
+    assert KEY not in json.dumps(result)
+
+
+@pytest.mark.parametrize('address', ['127.0.0.1', '10.0.0.3', '169.254.0.1', '224.0.0.1', '::1', '::ffff:8.8.8.8'])
+def test_reject_private_or_special_dns_answers(monkeypatch, address):
+    family = socket.AF_INET6 if ':' in address else socket.AF_INET
+    sockaddr = (address, 443, 0, 0) if family == socket.AF_INET6 else (address, 443)
+    monkeypatch.setattr(socket, 'getaddrinfo', lambda *_args, **_kwargs: [
+        (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, '', ('8.8.8.8', 443)),
+        (family, socket.SOCK_STREAM, socket.IPPROTO_TCP, '', sockaddr),
+    ])
+    with pytest.raises(ai_providers.ProviderError, match='blocked_address'):
+        ai_providers.public_addresses(HOST)
+
+
+@pytest.mark.parametrize('secret', ['', 'short', 'shared-jwt-secret-value-long-enough'])
+def test_production_requires_independent_key(secret):
+    with pytest.raises(RuntimeError, match='AI_KEY_ENC_SECRET'):
+        create_app(Settings(environment='production', jwt_secret='shared-jwt-secret-value-long-enough', ai_key_enc_secret=secret))
+
+
+def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.orm import Session
+
+    root = Path(__file__).resolve().parents[2]
+    config = Config(str(root / 'alembic.ini'))
+    config.set_main_option('script_location', str(root / 'alembic'))
+    url = f'sqlite:///{tmp_path / "upgrade.sqlite"}'
+    monkeypatch.setenv('DATABASE_URL', url)
+    previous = '68fa3d9f4664'
+    command.upgrade(config, previous)
+    engine = create_engine(url)
+    with Session(engine) as db:
+        db.add(User(id=1, email='legacy@example.com', nickname='Legacy', password_hash='fixture'))
+        db.flush()
+        db.add_all([
+            AIConversation(id=1, user_id=1, title='Existing history'),
+            UserAIKey(user_id=1, base_url='', key_cipher='fixture-ciphertext'),
+        ])
+        db.commit()
+    command.upgrade(config, 'head')
+    assert 'ai_platform_models' in inspect(engine).get_table_names()
+    command.downgrade(config, previous)
+    assert 'ai_platform_models' not in inspect(engine).get_table_names()
+    command.upgrade(config, 'head')
+    with engine.connect() as db:
+        assert db.scalar(text('SELECT title FROM ai_conversations WHERE id = 1')) == 'Existing history'
+        assert db.scalar(text('SELECT key_cipher FROM user_ai_keys WHERE user_id = 1')) == 'fixture-ciphertext'
+    engine.dispose()

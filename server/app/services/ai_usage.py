@@ -104,3 +104,22 @@ def summary(db, user_id, limit):
             )
         },
     }
+
+
+def platform_attempt_view(row):
+    from ..serializers import iso
+    from ..time import utcnow
+
+    status = row.status
+    error = row.error
+    if status == 'dispatching' and (utcnow() - row.created_at).total_seconds() >= 120:
+        status, error = 'unknown', 'attempt_expired'
+    return {
+        'id': row.id, 'model_id': row.model_id, 'connection_id': row.connection_id,
+        'actor_id': row.actor_id, 'capability': row.capability, 'status': status, 'error': error,
+        'usage_quality': row.usage_quality, 'input_tokens': row.input_tokens, 'output_tokens': row.output_tokens,
+        'provider_request_id': row.provider_request_id, 'latency_ms': row.latency_ms,
+        'cost_minor': row.cost_minor, 'estimated_cost_minor': row.estimated_cost_minor,
+        'reserved_cost_minor': row.reserved_cost_minor, 'reserved_currency': row.reserved_currency,
+        'currency': row.currency, 'created_at': iso(row.created_at),
+    }

@@ -1,5 +1,5 @@
 """AI 会话与消息（v0.3-e）：Key 只在服务端，前端不接触。"""
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from ..database import Base
 from ..time import utcnow
 
@@ -70,3 +70,83 @@ class AIModelCache(Base):
     models_json = Column(Text, nullable=False, default='[]')
     details_json = Column(Text, nullable=False, default='[]', server_default='[]')
     fetched_at = Column(DateTime, nullable=False, default=now)
+
+
+class AIPlatformConnection(Base):
+    __tablename__ = 'ai_platform_connections'
+
+    id = Column(String(36), primary_key=True)
+    name = Column(String(100), nullable=False)
+    protocol = Column(String(24), nullable=False)
+    base_url = Column(String(350), nullable=False)
+    key_cipher = Column(Text, nullable=False)
+    enabled = Column(Boolean, nullable=False)
+    revision = Column(Integer, nullable=False, default=1)
+
+
+class AIPlatformModel(Base):
+    __tablename__ = 'ai_platform_models'
+    __table_args__ = (UniqueConstraint('connection_id', 'provider_model_id'),)
+
+    id = Column(String(36), primary_key=True)
+    connection_id = Column(ForeignKey('ai_platform_connections.id'), nullable=False)
+    provider_model_id = Column(String(200), nullable=False)
+    name = Column(String(100), nullable=False)
+    capabilities = Column(JSON, nullable=False, default=list)
+    verified_capabilities = Column(JSON, nullable=False, default=list)
+    status = Column(String(16), nullable=False, default='draft')
+    access = Column(String(16), nullable=False, default='restricted')
+    supplier_rates = Column(JSON, nullable=True)
+    probe_max_cost_minor = Column(BigInteger)
+    revision = Column(Integer, nullable=False, default=1)
+
+
+class AIPlatformModelGrant(Base):
+    __tablename__ = 'ai_platform_model_grants'
+
+    model_id = Column(ForeignKey('ai_platform_models.id'), primary_key=True)
+    user_id = Column(ForeignKey('users.id'), primary_key=True, index=True)
+
+
+class AIPlatformRouting(Base):
+    __tablename__ = 'ai_platform_routing'
+
+    id = Column(Integer, primary_key=True)
+    default_model_id = Column(ForeignKey('ai_platform_models.id'))
+    fallback_model_id = Column(ForeignKey('ai_platform_models.id'))
+
+
+class AIPlatformAudit(Base):
+    __tablename__ = 'ai_platform_audit'
+
+    id = Column(Integer, primary_key=True)
+    actor_id = Column(Integer, nullable=False)
+    action = Column(String(32), nullable=False)
+    resource_id = Column(String(36), nullable=False)
+    changes = Column(JSON, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+
+
+class AIPlatformAttempt(Base):
+    __tablename__ = 'ai_platform_attempts'
+    __table_args__ = (Index('ix_ai_platform_attempts_created_at', 'created_at'),)
+
+    id = Column(Integer, primary_key=True)
+    connection_id = Column(ForeignKey('ai_platform_connections.id'), nullable=False)
+    model_id = Column(ForeignKey('ai_platform_models.id'), index=True)
+    actor_id = Column(Integer, nullable=False)
+    capability = Column(String(16), nullable=False)
+    status = Column(String(16), nullable=False, default='dispatching')
+    usage_quality = Column(String(12), nullable=False, default='unknown')
+    input_tokens = Column(Integer)
+    output_tokens = Column(Integer)
+    provider_request_id = Column(String(128))
+    latency_ms = Column(Integer)
+    cost_minor = Column(BigInteger)
+    currency = Column(String(3))
+    estimated_cost_minor = Column(BigInteger)
+    supplier_rates = Column(JSON)
+    reserved_cost_minor = Column(BigInteger, nullable=False)
+    reserved_currency = Column(String(3), nullable=False)
+    error = Column(String(32))
+    created_at = Column(DateTime, default=now, nullable=False)

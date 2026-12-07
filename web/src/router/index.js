@@ -2,6 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { authorizeRoute } from './access'
 
+// 管理后台视图由独立分支交付，集成后注册同一管理入口。
+const adminAiView = import.meta.glob('../views/AdminAIView.vue')['../views/AdminAIView.vue']
+
 export const routes = [
   {path:'/group/admission',redirect:'/rooms'},
   {path:'/admin/group',redirect:'/admin'},
@@ -27,7 +30,7 @@ export const routes = [
   { path: '/requests', name: 'requests', component: () => import('../views/RequestsView.vue'), meta: { title: '功能申请', requiresAuth: true, hideTabbar: true, navigation: 'me' } },
   { path: '/error-types', name: 'error-types', component: () => import('../views/ErrorTypesView.vue'), meta: { title: '错误类型', requiresAuth: true, hideTabbar: true } },
   { path: '/disclaimer', name: 'disclaimer', component: () => import('../views/DisclaimerView.vue'), meta: { title: '免责声明', hideTabbar: true } },
-  { path: '/ai/settings', name: 'ai-settings', component: () => import('../views/AiSettingsView.vue'), meta: { title: 'AI 设置', requiresAuth: true, hideTabbar: true } },
+  { path: '/ai/settings', name: 'ai-settings', redirect: '/ai' },
 
   { path: '/messages', name: 'messages', component: () => import('../views/MessagesView.vue'), meta: { title: '消息中心', requiresAuth: true, hideTabbar: true, navigation: 'me' } },
   { path: '/dream-wall', name: 'dream-wall', component: () => import('../views/DreamWallView.vue'), meta: { title: '梦校墙', requiresAuth: true, hideTabbar: true, navigation: 'me' } },
@@ -70,6 +73,10 @@ export const routes = [
   // 登录 / 注册 / 找回（无底部导航）
   { path: '/login', name: 'login', component: () => import('../views/auth/AuthView.vue'), meta: { title: '登录', hideTabbar: true } },
   // 后台管理（仅管理员，页面内二次校验）
+  ...(adminAiView ? [{
+    path: '/admin/ai', name: 'admin-ai', component: adminAiView,
+    meta: { title: 'AI 管理', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  }] : []),
   { path: '/admin', name: 'admin', component: () => import('../views/AdminView.vue'), meta: { title: '后台管理', requiresAuth: true, requiresAdmin: true, hideTabbar: true } },
   { path: '/admin/email-jobs', name: 'email-jobs', component: () => import('../views/EmailJobsView.vue'), meta: { title: '通知邮件任务', requiresAuth: true, requiresAdmin: true, hideTabbar: true } },
 
