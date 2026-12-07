@@ -151,6 +151,28 @@ it('不同科目的手工录分不直接平均，选择一门后显示该科趋�
   expect(wrapper.find('svg.trend').exists()).toBe(true)
 })
 
+it('套卷和二刷视图从下一页恢复历史，保留最早和最后的记录', async () => {
+  const first = { id: 1, year: 2024, subject: '数学', score: 120, attempt: 1 }
+  const second = { id: 201, year: 2024, subject: '数学', score: 135, attempt: 2 }
+  const page = [first, ...Array.from({ length: 199 }, (_, index) => ({
+    id: index + 2, year: 2024, subject: '数学', score: 140, attempt: index + 3,
+  }))]
+  for (const View of [PapersView, RetestView]) {
+    mocks.http.get.mockReset()
+    mocks.http.get.mockResolvedValueOnce(page.map(row => ({ ...row }))).mockResolvedValueOnce([second])
+    wrapper = mount(View)
+    await flushPromises()
+    expect(mocks.http.get.mock.calls).toEqual([
+      ['/v3/paper-scores', { query: { after_id: 0, limit: 200 } }],
+      ['/v3/paper-scores', { query: { after_id: 200, limit: 200 } }],
+    ])
+    expect(wrapper.text()).toContain('135')
+    expect(wrapper.text()).toContain('120')
+    wrapper.unmount()
+    wrapper = null
+  }
+})
+
 // ---- 二刷 / 重测工作台 ----
 it('二刷工作台只列已有一刷的套卷，展示一刷 vs 二刷对比与变化', async () => {
   await mountView(RetestView, paperSeed)

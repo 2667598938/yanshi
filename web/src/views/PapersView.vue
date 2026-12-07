@@ -82,7 +82,7 @@
         </label>
       </div>
       <div class="form-actions">
-        <button class="btn-primary" :disabled="!canSubmit || busy" @click="saveScore">保存得分</button>
+        <button class="btn-primary" :disabled="!canSubmit || busy || loading" @click="saveScore">保存得分</button>
       </div>
       <p v-if="error" class="error">{{ error }}</p>
       <ul v-if="records.length" class="record-list">
@@ -118,8 +118,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { http } from '../api/http'
+import { loadPaperScores } from '../api/paperScores'
 import { useToast } from '../composables/useToast'
 import { DEFAULT_SUBJECTS } from '../data/subjects'
 
@@ -135,6 +136,8 @@ const currentYear = new Date().getFullYear()
 const maxAttempt = 2_147_483_647
 const attemptColors = ['#4f46e5', '#059669', '#a16207', '#9d174d', '#0369a1']
 const form = ref({ year: currentYear, subject: '', score: null, attempt: 1 })
+let viewActive = true
+onBeforeUnmount(() => { viewActive = false })
 
 const canSubmit = computed(() => form.value.year >= 1900 && form.value.year <= 2100
   && form.value.subject.trim() && form.value.score !== null && form.value.score !== ''
@@ -227,7 +230,8 @@ const trendSeries = computed(() => multipleSubjects.value ? []
 async function load() {
   loading.value = true
   try {
-    records.value = await http.get('/v3/paper-scores')
+    const history = await loadPaperScores(() => viewActive)
+    if (history) records.value = history
   } catch (e) {
     error.value = e.message || '加载失败'
   } finally {
@@ -236,7 +240,7 @@ async function load() {
 }
 
 async function saveScore() {
-  if (!canSubmit.value || busy.value) return
+  if (!canSubmit.value || busy.value || loading.value) return
   busy.value = true
   error.value = ''
   try {

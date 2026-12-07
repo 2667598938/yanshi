@@ -59,8 +59,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { http } from '../api/http'
+import { loadPaperScores } from '../api/paperScores'
 import { useToast } from '../composables/useToast'
 
 const { toast } = useToast()
@@ -70,6 +71,8 @@ const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
 const editingKey = ref(null)
+let viewActive = true
+onBeforeUnmount(() => { viewActive = false })
 const retestScore = ref(null)
 
 const groups = computed(() => {
@@ -144,7 +147,8 @@ async function removeRetest(g) {
 async function load() {
   loading.value = true
   try {
-    records.value = await http.get('/v3/paper-scores')
+    const history = await loadPaperScores(() => viewActive)
+    if (history) records.value = history
   } catch (e) {
     error.value = e.message || '加载失败'
   } finally {
