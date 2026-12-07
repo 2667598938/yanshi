@@ -78,6 +78,8 @@ def balance(db, user_id):
 
 
 def _reserve(db, user_id, run_id, maximum, at):
+    if maximum == 0:
+        return []
     rows = db.scalars(
         select(AIWalletBucket).where(
             AIWalletBucket.user_id == user_id, AIWalletBucket.scope == 'general',
@@ -213,8 +215,23 @@ def _prepare_context(db, user_id, body, at):
     return convo, messages, size
 
 
+def _policy_for_model(model, input_max):
+    published = (model.user_credit_pricing or {}).get('published')
+    if published is None:
+        # Existing isolated fixture traffic can continue without a configured model price.
+        return {**POLICY, 'input_max': input_max}
+    return {**published, 'input_max': input_max}
+
+
+def _credit_cost(policy, inputs, outputs):
+    if 'input_units_per_million' in policy:
+        numerator = inputs * policy['input_units_per_million'] + outputs * policy['output_units_per_million']
+        return (numerator + 999_999) // 1_000_000
+    return inputs * policy['input_units'] + outputs * policy['output_units']
+
+
 def _maximum(policy):
-    return policy['input_max'] * policy['input_units'] + policy['max_output'] * policy['output_units']
+    return _credit_cost(policy, policy['input_max'], policy['max_output'])
 
 
 def create_quote(db, user_id, body):
@@ -223,7 +240,7 @@ def create_quote(db, user_id, body):
     at = utcnow()
     model = _eligible_model(db, user_id, str(body.model_id))
     _, messages, size = _prepare_context(db, user_id, body, at)
-    policy = {**POLICY, 'input_max': size}
+    policy = _policy_for_model(model, size)
     quote = AIWalletQuote(
         id=str(uuid4()), user_id=user_id, model_id=model.id,
         request_hash=_request_hash(body), context_hash=_context_hash(messages),
@@ -269,7 +286,7 @@ def begin_run(db, user, body, request_key, quote_id=None):
         convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
         db.add(convo)
         db.flush()
-    policy = {**quote.policy, 'quote_id': quote.id} if quote else {**POLICY, 'input_max': size}
+    policy = {**quote.policy, 'quote_id': quote.id} if quote else _policy_for_model(model, size)
     run = AIWalletRun(
         id=str(uuid4()), user_id=user.id, model_id=model.id, request_key=request_key,
         request_hash=fingerprint, state='reserved', policy=policy, allocation=[],
@@ -332,7 +349,7 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         ):
             reason = 'usage_unverified'
         else:
-            run.debited = inputs * run.policy['input_units'] + outputs * run.policy['output_units']
+            run.debited = _credit_cost(run.policy, inputs, outputs)
 
     remaining = run.debited
     for entry in run.allocation:

@@ -98,6 +98,7 @@ class AIPlatformModel(Base):
     access = Column(String(16), nullable=False, default='restricted')
     supplier_rates = Column(JSON, nullable=True)
     supplier_pricing_draft = Column(JSON(none_as_null=True), nullable=True)
+    user_credit_pricing = Column(JSON(none_as_null=True), nullable=True)
     probe_max_cost_minor = Column(BigInteger)
     revision = Column(Integer, nullable=False, default=1)
 
