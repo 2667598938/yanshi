@@ -11,11 +11,17 @@ const denied = (message, status) => ({ ok: false, status, json: async () => ({ c
 const item = { id: 'conn', name: '服务商 A', protocol: 'openai_compatible', base_url: 'https://api.example.com/v1', enabled: true, key_configured: true }
 const draft = { id: 'model-uuid', connection_id: item.id, provider_model_id: 'example-model', name: '问答模型', status: 'draft', access: 'restricted', capabilities: ['text', 'vision'], verified_capabilities: [] }
 const observation = {
-  id: 41, model_id: draft.id, capability: 'text', status: 'success', usage_quality: 'reported', input_tokens: 12,
-  output_tokens: 7, provider_request_id: 'trace-safe', latency_ms: 150, cost_minor: null, currency: null,
+  id: 41, model_id: draft.id, capability: 'text', status: 'succeeded', usage_quality: 'reported', input_tokens: 12,
+  output_tokens: 7, provider_request_id: 'trace-safe', latency_ms: 150, cost_minor: null, currency: 'CNY',
+  estimated_cost_minor: 1, reserved_cost_minor: 3, reserved_currency: 'CNY',
   created_at: '2026-12-07T06:00:00Z',
 }
-const overview = { connections: 1, models: 1, routing: { default_model_id: null, fallback_model_id: null }, billing_ready: false }
+const supplierRates = { currency: 'CNY', input_minor_per_million: 0, output_minor_per_million: 2 }
+const probeBudget = { enabled: true, attempts: 0, daily_limit: 5, daily_budget_minor: 20, reserved_minor: 0, currency: 'CNY', estimate_exceeded: false, max_concurrency: 2 }
+const overview = {
+  connections: 1, models: 1, billing_ready: false,
+  routing: { default_model_id: null, fallback_model_id: null }, probe_budget: probeBudget,
+}
 let wrapper
 
 function button(label) {
@@ -65,7 +71,7 @@ describe('AI 管理合同', () => {
           return envelope({ ...item, api_key: 'example-secret' })
         case 'POST ' + base + '/connections/conn/discover':
           expect(body).toBeUndefined()
-          model = draft
+          model = { ...draft, capabilities: [] }
           return envelope({ items: [model] })
         case 'GET ' + base + '/models': return envelope({ items: model ? [model] : [] })
         case 'POST ' + base + '/models/model-uuid/probe':
@@ -74,8 +80,15 @@ describe('AI 管理合同', () => {
           model = { ...model, verified_capabilities: ['text'] }
           return envelope(observation)
         case 'PATCH ' + base + '/models/model-uuid':
-          expect(body).toEqual({ status: 'published' })
-          expect(probed).toBe(true)
+          if (body.status) {
+            expect(body).toEqual({ status: 'published' })
+            expect(probed).toBe(true)
+          } else {
+            expect(body).toEqual({
+              name: draft.name, capabilities: draft.capabilities, access: 'restricted',
+              supplier_rates: supplierRates, probe_max_cost_minor: 3,
+            })
+          }
           model = { ...model, ...body }
           return envelope(model)
         case 'GET ' + base + '/usage':
@@ -100,6 +113,16 @@ describe('AI 管理合同', () => {
     await click('前往模型与发布')
     expect(button('发布').element.disabled).toBe(true)
     await click('探测')
+    expect(button('开始探测').element.disabled).toBe(true)
+    expect(wrapper.get('dialog').text()).toContain('先声明要探测的模型能力')
+    await click('编辑能力、费率和探测上限')
+    for (const field of wrapper.findAll('dialog fieldset input').slice(0, 2)) await field.setValue(true)
+    for (const [name, value] of Object.entries({ currency: 'cny', inputRate: '0', outputRate: '2', probeMax: '3' })) {
+      await wrapper.get(`dialog input[name="${name}"]`).setValue(value)
+    }
+    await submit()
+    await click('探测')
+    expect(wrapper.get('dialog').text()).toContain('单次预算预留 CNY 3')
     await click('开始探测')
     expect(wrapper.get('dialog').text()).toContain('探测结果 成功')
     await wrapper.get('dialog .ai-dialog-actions button').trigger('click')
@@ -114,6 +137,9 @@ describe('AI 管理合同', () => {
     await click('请求日志')
     await click('详情')
     expect(wrapper.get('dialog').text()).toContain('trace-safe')
+    expect(wrapper.get('dialog').text()).toContain('供应商成本待核')
+    expect(wrapper.get('dialog').text()).toContain('估算成本CNY 1')
+    expect(wrapper.get('dialog').text()).toContain('预算预留CNY 3')
     expect(fetch).toHaveBeenCalledWith(base + '/logs?limit=25', expect.objectContaining({ method: 'GET' }))
   })
 
@@ -138,6 +164,44 @@ describe('AI 管理合同', () => {
     await wrapper.get('.ai-filters select').setValue(draft.id)
     await flushPromises()
     expect(fetch).toHaveBeenCalledWith(base + '/usage?model_id=model-uuid&limit=25', expect.objectContaining({ method: 'GET' }))
+  })
+
+  it('使用预算快照拦截探测，并允许清除费率和上限', async () => {
+    let model = { ...draft, supplier_rates: supplierRates, probe_max_cost_minor: 3 }
+    let budget = { ...probeBudget, reserved_minor: 18, estimate_exceeded: true }
+    const fetch = await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope({ ...overview, probe_budget: budget })
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [model] })
+      if (method === 'PATCH' && path === base + '/models/model-uuid') {
+        expect(body).toMatchObject({ supplier_rates: null, probe_max_cost_minor: null })
+        model = { ...model, ...body }
+        return envelope(model)
+      }
+      if (path === base + '/usage') return envelope({ items: [observation, { ...observation, id: 42, status: 'dispatching' }] })
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    expect(wrapper.text()).toContain('已暂停')
+    expect(wrapper.text()).toContain('100%')
+    await click('模型与发布')
+    await click('探测')
+    expect(button('开始探测').element.disabled).toBe(true)
+    expect(wrapper.get('dialog').text()).toContain('探测已暂停')
+    budget = { ...budget, estimate_exceeded: false }
+    await click('刷新预算')
+    expect(wrapper.get('dialog').text()).toContain('剩余额度低于')
+    expect(button('开始探测').element.disabled).toBe(true)
+    budget = { ...budget, currency: 'USD', reserved_minor: null }
+    await click('刷新预算')
+    expect(wrapper.get('dialog').text()).toContain('币种须与运维预算一致')
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/probe'), expect.objectContaining({ method: 'POST' }))
+    await click('编辑能力、费率和探测上限')
+    for (const name of ['currency', 'inputRate', 'outputRate', 'probeMax']) {
+      await wrapper.get(`dialog input[name="${name}"]`).setValue('')
+    }
+    await submit()
+    expect(model).toMatchObject({ supplier_rates: null, probe_max_cost_minor: null })
   })
 
   it('网关未部署时显示失败状态', async () => {

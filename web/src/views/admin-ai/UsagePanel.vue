@@ -5,7 +5,7 @@ import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
-import { capabilityLabels, costs, labelFor, matches, number, observationStatuses, useRequest } from './state'
+import { capabilityLabels, costs, labelFor, matches, money, number, observationStatuses, useRequest } from './state'
 
 const view = ref('usage')
 const page = ref(1)
@@ -110,9 +110,12 @@ onMounted(() => {
             <tr v-for="item in rows" :key="item.id">
               <td><time :datetime="item.created_at">{{ item.created_at }}</time></td>
               <td class="ai-break">{{ modelName(item.model_id) }}<small>{{ labelFor(capabilityLabels, item.capability) }}</small></td>
-              <td><span class="ai-chip" :data-active="item.status === 'success'">{{ labelFor(observationStatuses, item.status) }}</span></td>
+              <td><span class="ai-chip" :data-active="item.status === 'succeeded'">{{ labelFor(observationStatuses, item.status) }}</span></td>
               <td>{{ number(item.input_tokens) }} / {{ number(item.output_tokens) }}</td>
-              <td>{{ item.cost_minor == null || !item.currency ? '待核' : item.currency + ' ' + number(item.cost_minor) }}<small v-if="item.cost_minor != null && item.currency">最小货币单位</small></td>
+              <td>
+                {{ money(item.cost_minor, item.currency, '待核') }}
+                <small v-if="item.estimated_cost_minor != null">估算 {{ money(item.estimated_cost_minor, item.currency) }}</small>
+              </td>
               <td>{{ item.latency_ms == null ? '未提供' : number(item.latency_ms) + ' ms' }}</td>
               <td><button class="ai-link" @click="detail = item">详情</button></td>
             </tr>
@@ -147,6 +150,9 @@ onMounted(() => {
         <dt>模型 ID</dt><dd>{{ detail.model_id }}</dd>
         <dt>供应商请求 ID</dt><dd>{{ detail.provider_request_id ?? '未提供' }}</dd>
         <dt>请求状态</dt><dd>{{ labelFor(observationStatuses, detail.status) }}</dd>
+        <dt>供应商成本</dt><dd>{{ money(detail.cost_minor, detail.currency, '待核') }}</dd>
+        <dt>估算成本</dt><dd>{{ money(detail.estimated_cost_minor, detail.currency) }}</dd>
+        <dt>预算预留</dt><dd>{{ money(detail.reserved_cost_minor, detail.reserved_currency) }}</dd>
         <dt>用量质量</dt><dd>{{ detail.usage_quality ?? '未提供' }}</dd>
         <dt>发生时间（UTC）</dt><dd>{{ detail.created_at }}</dd>
       </dl>

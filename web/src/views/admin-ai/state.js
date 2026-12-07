@@ -4,8 +4,8 @@ import { askConfirm } from '../../composables/useConfirm'
 export const capabilityLabels = { text: '文本', vision: '图片', tools: '工具', reasoning: '推理' }
 export const modelStatuses = { draft: '草稿', published: '已发布', unlisted: '已下架', disabled: '已停用' }
 export const observationStatuses = {
-  success: '成功', failed: '失败', failure: '失败', error: '失败',
-  canceled: '已取消', cancelled: '已取消', truncated: '已截断',
+  dispatching: '进行中', succeeded: '成功', failed: '失败', truncated: '已截断',
+  canceled: '已取消', unknown: '结果未知', superseded: '配置已变更',
 }
 
 export function labelFor(labels, value) {
@@ -14,6 +14,10 @@ export function labelFor(labels, value) {
 
 export function number(value) {
   return value == null ? '未提供' : new Intl.NumberFormat('zh-CN').format(value)
+}
+
+export function money(amount, currency, missing = '未提供') {
+  return amount == null || !currency ? missing : `${currency} ${number(amount)}（最小货币单位）`
 }
 
 export function costs(rows) {

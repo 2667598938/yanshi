@@ -5,12 +5,13 @@ import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
-import { capabilityLabels, labelFor, matches, modelStatuses, number, observationStatuses, useLocalPage, useRequest } from './state'
+import { capabilityLabels, labelFor, matches, modelStatuses, money, number, observationStatuses, useLocalPage, useRequest } from './state'
 
 const props = defineProps({ connectionId: String })
 const items = ref(null)
 const connections = ref([])
 const routing = ref(null)
+const budget = ref(null)
 const query = ref('')
 const connection = ref(props.connectionId || '')
 const status = ref('')
@@ -37,11 +38,38 @@ const routeCandidates = computed(() => (items.value ?? []).filter((item) =>
   item.status === 'published' && isTextVerified(item) && connectionMap.value.get(item.connection_id)?.enabled,
 ))
 
+const probeIssue = computed(() => {
+  const model = target.value
+  const daily = budget.value
+  if (dialog.value !== 'probe' || !model) return ''
+  if (model.status === 'disabled' || !connectionMap.value.get(model.connection_id)?.enabled) return '模型或所属渠道已停用。'
+  if (!model.capabilities.length) return '请先声明要探测的模型能力。'
+  if (!model.supplier_rates || model.probe_max_cost_minor == null) return '请先设置供应商费率和单次探测成本上限。'
+  if (!daily) return '暂无法读取探测预算。'
+  if (!daily.enabled) return '运维探测预算尚未启用。'
+  if (model.supplier_rates.currency !== daily.currency) return '模型费率币种须与运维预算一致。'
+  if (daily.estimate_exceeded) return '今日探测估算超过已预留额度，探测已暂停。'
+  if (daily.attempts >= daily.daily_limit) return '今日探测次数已用完。'
+  if (daily.reserved_minor == null) return '今日预留金额暂无法按当前币种核计。'
+  if (daily.reserved_minor + model.probe_max_cost_minor > daily.daily_budget_minor) return '今日剩余额度低于此模型的单次探测上限。'
+  return ''
+})
+
+function setOverview(summary) {
+  routing.value = summary?.routing ?? null
+  budget.value = summary?.probe_budget ?? null
+}
+
+async function refreshBudget() {
+  budget.value = null
+  setOverview(await aiAdminApi.overview())
+}
+
 async function load() {
   const results = await Promise.allSettled([aiAdminApi.models(), aiAdminApi.connections(), aiAdminApi.overview()])
   if (results[0].status === 'fulfilled') items.value = results[0].value.items
   if (results[1].status === 'fulfilled') connections.value = results[1].value.items
-  if (results[2].status === 'fulfilled') routing.value = results[2].value.routing
+  setOverview(results[2].status === 'fulfilled' ? results[2].value : null)
   const failure = results.find((result) => result.status === 'rejected')
   if (failure) throw failure.reason
 }
@@ -73,6 +101,10 @@ function open(mode, item = null) {
     connection_id: item?.connection_id ?? connection.value,
     capabilities: [...(item?.capabilities ?? ['text'])],
     access: item?.access ?? 'restricted',
+    currency: item?.supplier_rates?.currency ?? '',
+    inputRate: item?.supplier_rates?.input_minor_per_million ?? '',
+    outputRate: item?.supplier_rates?.output_minor_per_million ?? '',
+    probeMax: item?.probe_max_cost_minor ?? '',
     userId: '',
     allowed: true,
     capability: item?.capabilities.includes('text') ? 'text' : item?.capabilities[0] ?? '',
@@ -108,12 +140,20 @@ async function save() {
     return
   }
   if (mode === 'probe') {
+    if (probeIssue.value) return
     await run(async () => {
       observation.value = null
-      observation.value = await aiAdminApi.probe(item.id, input.capability)
-      const result = await aiAdminApi.models()
-      items.value = result.items
-      target.value = result.items.find(({ id }) => id === item.id) ?? item
+      try {
+        observation.value = await aiAdminApi.probe(item.id, input.capability)
+      } finally {
+        // A failed probe can still reserve budget or change verified capabilities.
+        const [models, overview] = await Promise.allSettled([aiAdminApi.models(), aiAdminApi.overview()])
+        if (models.status === 'fulfilled') {
+          items.value = models.value.items
+          target.value = models.value.items.find(({ id }) => id === item.id) ?? item
+        }
+        setOverview(overview.status === 'fulfilled' ? overview.value : null)
+      }
     })
     return
   }
@@ -124,7 +164,25 @@ async function save() {
     error.value = '请填写模型名称和供应商模型 ID。'
     return
   }
+  const currency = input.currency.trim().toUpperCase()
+  const rateEntered = currency || input.inputRate !== '' || input.outputRate !== ''
+  const amountValid = (value, minimum) => Number.isInteger(value) && value >= minimum && value <= 1_000_000_000
+  if (rateEntered && (!/^[A-Z]{3}$/.test(currency) || !amountValid(input.inputRate, 0) || !amountValid(input.outputRate, 0))) {
+    error.value = '请填写三个英文字母的币种，并填写 0 至 1,000,000,000 的整数费率。'
+    return
+  }
+  if (input.probeMax !== '' && !amountValid(input.probeMax, 1)) {
+    error.value = '单次探测成本上限须为 1 至 1,000,000,000 的整数。'
+    return
+  }
   const body = { name, capabilities: input.capabilities }
+  if (rateEntered) {
+    body.supplier_rates = { currency, input_minor_per_million: input.inputRate, output_minor_per_million: input.outputRate }
+  } else if (item?.supplier_rates) {
+    body.supplier_rates = null
+  }
+  if (input.probeMax !== '') body.probe_max_cost_minor = input.probeMax
+  else if (item?.probe_max_cost_minor != null) body.probe_max_cost_minor = null
   await run(async () => {
     if (mode === 'create') {
       replace(await aiAdminApi.createModel({ ...body, connection_id: input.connection_id, provider_model_id: providerModelId }))
@@ -162,7 +220,7 @@ async function transition(item, nextStatus) {
       <span>默认模型 <strong>{{ items?.find(({ id }) => id === routing.default_model_id)?.name ?? (routing.default_model_id || '未设置') }}</strong></span>
       <span>备用模型 <strong>{{ items?.find(({ id }) => id === routing.fallback_model_id)?.name ?? (routing.fallback_model_id || '未设置') }}</strong></span>
     </div>
-    <p class="ai-note">发布前须通过文本能力探测。访问范围支持全体用户或按用户授权，会员等级权限尚未开放。</p>
+    <p class="ai-note">发现模型后先配置能力、费率和探测上限，再验证文本能力后发布。访问范围支持全体用户或按用户授权，会员等级权限尚未开放。</p>
     <template v-if="items">
       <div class="ai-filters">
         <label>搜索模型<input v-model="query" type="search" placeholder="名称、模型 ID 或能力" /></label>
@@ -194,7 +252,7 @@ async function transition(item, nextStatus) {
               <td><span class="ai-chip" :data-active="item.status === 'published'">{{ labelFor(modelStatuses, item.status) }}</span><small>{{ item.access === 'all' ? '全体用户' : '按用户授权' }}</small></td>
               <td><div class="ai-actions">
                 <button class="ai-link" :disabled="busy" @click="open('edit', item)">编辑</button>
-                <button class="ai-link" :disabled="busy || !item.capabilities.length" @click="open('probe', item)">探测</button>
+                <button class="ai-link" :disabled="busy" @click="open('probe', item)">探测</button>
                 <button class="ai-link" :disabled="busy || item.access !== 'restricted'" @click="open('grant', item)">用户授权</button>
                 <button v-if="item.status !== 'published'" class="ai-link" :disabled="busy || !isTextVerified(item)" @click="transition(item, 'published')">发布</button>
                 <button v-if="item.status === 'published'" class="ai-link" :disabled="busy" @click="transition(item, 'unlisted')">下架</button>
@@ -229,13 +287,21 @@ async function transition(item, nextStatus) {
           <label>授权操作<select v-model="form.allowed"><option :value="true">允许使用</option><option :value="false">撤销授权</option></select></label>
         </template>
         <template v-else-if="dialog === 'probe'">
-          <p class="ai-note">将使用固定合成输入实际调用「{{ target.name }}」，供应商可能产生费用。</p>
-          <label>探测能力<select v-model="form.capability" required>
+          <p class="ai-note">将使用固定合成输入实际调用「{{ target.name }}」。单次预算预留 {{ money(target.probe_max_cost_minor, target.supplier_rates?.currency) }}。</p>
+          <div class="ai-actions">
+            <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="run(refreshBudget)">刷新预算</button>
+            <button type="button" class="ai-link" :disabled="busy" @click="open('edit', target)">编辑能力、费率和探测上限</button>
+          </div>
+          <p v-if="probeIssue" class="ai-note" role="status">{{ probeIssue }}</p>
+          <label v-if="target.capabilities.length">探测能力<select v-model="form.capability" required>
             <option v-for="capability in target.capabilities" :key="capability" :value="capability">{{ labelFor(capabilityLabels, capability) }}</option>
           </select></label>
           <div v-if="observation" class="ai-notice" role="status">
             <span>探测结果 <strong>{{ labelFor(observationStatuses, observation.status) }}</strong></span>
             <span>延迟 {{ observation.latency_ms == null ? '未提供' : number(observation.latency_ms) + ' ms' }}</span>
+            <span>估算成本 {{ money(observation.estimated_cost_minor, observation.currency) }}</span>
+            <span>预留金额 {{ money(observation.reserved_cost_minor, observation.reserved_currency) }}</span>
+            <span>供应商成本 {{ money(observation.cost_minor, observation.currency, '待核') }}</span>
             <span v-if="observation.provider_request_id" class="ai-break">供应商请求 ID {{ observation.provider_request_id }}</span>
           </div>
         </template>
@@ -254,6 +320,16 @@ async function transition(item, nextStatus) {
               <input v-model="form.capabilities" type="checkbox" :value="value" /> {{ label }}
             </label>
           </fieldset>
+          <details class="ai-rate-config" :open="dialog === 'edit'">
+            <summary>供应商费率与探测上限</summary>
+            <p class="ai-note">金额以最小货币单位填写。费率按每百万 Token 计。清空费率的三个字段可移除费率，清空上限可移除上限。</p>
+            <div class="ai-rate-fields">
+              <label>币种<input v-model.trim="form.currency" name="currency" maxlength="3" placeholder="如 CNY" /></label>
+              <label>输入费率<input v-model.number="form.inputRate" name="inputRate" type="number" inputmode="numeric" min="0" max="1000000000" step="1" /></label>
+              <label>输出费率<input v-model.number="form.outputRate" name="outputRate" type="number" inputmode="numeric" min="0" max="1000000000" step="1" /></label>
+              <label>单次探测成本上限<input v-model.number="form.probeMax" name="probeMax" type="number" inputmode="numeric" min="1" max="1000000000" step="1" /></label>
+            </div>
+          </details>
           <label v-if="dialog === 'edit'">访问范围<select v-model="form.access"><option value="restricted">按用户授权</option><option value="all">全体用户</option></select></label>
         </template>
         <label v-if="requiresConfirmation" class="ai-checkbox">
@@ -261,7 +337,7 @@ async function transition(item, nextStatus) {
         </label>
         <div class="ai-actions ai-dialog-actions">
           <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="close">{{ observation ? '关闭' : '取消' }}</button>
-          <button class="btn btn-primary btn-sm" :disabled="busy">{{ busy ? '正在处理…' : dialog === 'probe' ? '开始探测' : '保存' }}</button>
+          <button class="btn btn-primary btn-sm" :disabled="busy || Boolean(probeIssue)">{{ busy ? '正在处理…' : dialog === 'probe' ? '开始探测' : '保存' }}</button>
         </div>
       </form>
     </AiDialog>
