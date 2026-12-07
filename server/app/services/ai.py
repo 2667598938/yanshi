@@ -22,7 +22,9 @@ from contextlib import aclosing
 
 import httpx
 
-from .ai_stream import OutputTruncated, StreamInterrupted, decode_event, sse_data
+from .ai_stream import (
+    OutputTruncated, StreamInterrupted, decode_event, response_request_id, sse_data, token_observation,
+)
 from ..errors import ApiError
 
 ANTHROPIC_VERSION = "2023-06-01"
@@ -392,22 +394,23 @@ async def call_anthropic(
     try:
         data = resp.json()
         content = _anthropic_text_from_response(data)
-        if not content:
-            raise ValueError()
         usage = data.get("usage") or {}
+        observation = token_observation(
+            {"prompt_tokens": usage.get("input_tokens"), "completion_tokens": usage.get("output_tokens")},
+            response_request_id(resp.headers, api_key), int((time.monotonic() - started) * 1000),
+        )
     except (ValueError, TypeError, AttributeError):
         raise ApiError(502, 50201, "AI 返回内容解析失败") from None
     try:
         _check_anthropic_stop(data.get("stop_reason"))
-    except OutputTruncated:
-        content = _anthropic_text_from_response(data)
-        raise OutputTruncated(content if isinstance(content, str) else "") from None
-    return {
-        "content": content,
-        "prompt_tokens": usage.get("input_tokens"),
-        "completion_tokens": usage.get("output_tokens"),
-        "latency_ms": int((time.monotonic() - started) * 1000),
-    }
+        if not content:
+            raise ApiError(502, 50201, "模型未返回有效回答，请重试")
+    except ApiError as error:
+        if isinstance(error, OutputTruncated):
+            error.content = content
+        error.observation = observation
+        raise
+    return {"content": content, **observation}
 
 
 async def stream_anthropic(
@@ -423,6 +426,7 @@ async def stream_anthropic(
     finished = False
     stop_reason = None
     saw_content = False
+    request_id = None
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(90, connect=15), trust_env=False
@@ -433,6 +437,7 @@ async def stream_anthropic(
                 headers={**_anthropic_headers(api_key), "Accept": "text/event-stream"},
                 json=payload,
             ) as resp:
+                request_id = response_request_id(resp.headers, api_key)
                 if resp.status_code != 200:
                     await resp.aread()
                     raise ApiError(502, 50201, _anthropic_error_hint(resp.status_code))
@@ -460,14 +465,24 @@ async def stream_anthropic(
                         stop_reason = (obj.get("delta") or {}).get("stop_reason") or stop_reason
                     elif obj.get("type") == "message_stop":
                         finished = True
+    except ApiError as error:
+        error.observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+        raise
     except httpx.HTTPError:
-        raise StreamInterrupted("Claude 连接失败，请稍后重试") from None
-    if not finished:
-        raise StreamInterrupted()
-    _check_anthropic_stop(stop_reason)
-    if not saw_content:
-        raise ApiError(502, 50201, "模型未返回有效回答，请重试")
-    yield {"usage": usage or {}, "latency_ms": int((time.monotonic() - started) * 1000)}
+        error = StreamInterrupted("Claude 连接失败，请稍后重试")
+        error.observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+        raise error from None
+    observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+    try:
+        if not finished:
+            raise StreamInterrupted()
+        _check_anthropic_stop(stop_reason)
+        if not saw_content:
+            raise ApiError(502, 50201, "模型未返回有效回答，请重试")
+    except ApiError as error:
+        error.observation = observation
+        raise
+    yield {"usage": usage or {}, **observation}
 
 
 async def call_model(
@@ -538,21 +553,24 @@ async def call_openai(
     try:
         data = resp.json()
         choice = data["choices"][0]
-        content = choice["message"]["content"].strip()
-        usage = data.get("usage") or {}
-    except Exception:
+        content = choice["message"].get("content")
+        content = content.strip() if isinstance(content, str) else ""
+        usage = data.get("usage")
+    except (ValueError, AttributeError, IndexError, KeyError, TypeError):
         raise ApiError(502, 50201, "AI 返回内容解析失败") from None
+    observation = token_observation(
+        usage, response_request_id(resp.headers, api_key), int((time.monotonic() - started) * 1000),
+    )
     try:
         check_finish_reason(choice.get("finish_reason"))
-    except OutputTruncated:
-        content = choice["message"].get("content")
-        raise OutputTruncated(content if isinstance(content, str) else "") from None
-    return {
-        "content": content,
-        "prompt_tokens": usage.get("prompt_tokens"),
-        "completion_tokens": usage.get("completion_tokens"),
-        "latency_ms": int((time.monotonic() - started) * 1000),
-    }
+        if not content:
+            raise ApiError(502, 50201, "模型未返回有效回答，请重试")
+    except ApiError as error:
+        if isinstance(error, OutputTruncated):
+            error.content = content
+        error.observation = observation
+        raise
+    return {"content": content, **observation}
 
 
 async def stream_openai_compat(
@@ -569,6 +587,7 @@ async def stream_openai_compat(
     done_marker = False
     finish_reason = None
     saw_content = False
+    request_id = None
     for attempt in (0, 1):
         body = dict(base_payload)
         if attempt == 0:
@@ -580,6 +599,7 @@ async def stream_openai_compat(
                 async with client.stream(
                     "POST", url, headers=headers, json=body
                 ) as resp:
+                    request_id = response_request_id(resp.headers, api_key)
                     if resp.status_code == 400 and attempt == 0:
                         detail = bytearray()
                         async for piece in resp.aiter_bytes(chunk_size=4096):
@@ -632,14 +652,24 @@ async def stream_openai_compat(
                                 saw_content = True
                                 yield {"delta": delta}
                     break
+        except ApiError as error:
+            error.observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+            raise
         except httpx.HTTPError:
-            raise StreamInterrupted(f"{label}连接失败，请稍后重试") from None
-    if not done_marker and not finish_reason:
-        raise StreamInterrupted()
-    check_finish_reason(finish_reason)
-    if not saw_content:
-        raise ApiError(502, 50201, "模型未返回有效回答，请重试")
-    yield {"usage": usage or {}, "latency_ms": int((time.monotonic() - started) * 1000)}
+            error = StreamInterrupted(f"{label}连接失败，请稍后重试")
+            error.observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+            raise error from None
+    observation = token_observation(usage, request_id, int((time.monotonic() - started) * 1000))
+    try:
+        if not done_marker and not finish_reason:
+            raise StreamInterrupted()
+        check_finish_reason(finish_reason)
+        if not saw_content:
+            raise ApiError(502, 50201, "模型未返回有效回答，请重试")
+    except ApiError as error:
+        error.observation = observation
+        raise
+    yield {"usage": usage or {}, **observation}
 
 
 async def stream_ark(settings, messages):

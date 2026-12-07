@@ -2,10 +2,12 @@
 import asyncio
 from datetime import timedelta
 
+import httpx
 import pytest
 
 from app.models import AIConversation, AIMessage
 from app.routers.ai import checkpoint, msg_dict, run_trace
+from app.services import ai
 from app.services.ai_stream import OutputTruncated, StreamInterrupted, decode_event, sse_data
 from app.time import utcnow
 from conftest import login
@@ -45,6 +47,35 @@ def test_truncated_exception_does_not_expose_partial_text_in_its_message():
     assert "private generated text" not in str(error)
     assert "private generated text" not in repr(error)
 
+
+def test_truncated_provider_response_retains_exact_usage(monkeypatch):
+    # The diagnostic against TeleAI showed that usage arrives after the length frame.
+    wire = (
+        'data: {"choices":[{"delta":{"content":"alpha"}}]}\r\n\r\n'
+        'data: {"choices":[{"delta":{"content":""},"finish_reason":"length"}]}\r\n\r\n'
+        'data: {"choices":[],"usage":{"prompt_tokens":18,"completion_tokens":1}}\r\n\r\n'
+        'data: [DONE]\r\n\r\n'
+    )
+    original_client = httpx.AsyncClient
+    transport = httpx.MockTransport(lambda request: httpx.Response(
+        200, text=wire, headers={"X-Eop-Request-Id": "test-truncated-request"}
+    ))
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original_client(transport=transport, **kwargs))
+
+    async def replay():
+        partial = []
+        with pytest.raises(OutputTruncated) as caught:
+            async for chunk in ai.stream_openai_compat("https://example.com/v1/chat/completions", "fixture-key", {}):
+                partial.append(chunk["delta"])
+        assert partial == ["alpha"]
+        observed = caught.value.observation
+        assert (observed["prompt_tokens"], observed["completion_tokens"], observed["provider_request_id"]) == (
+            18, 1, "test-truncated-request",
+        )
+
+    asyncio.run(replay())
+
+
 def owner_headers(client):
     login_data = login(client, "admin@test.com", "Admin2028")
     return {"Authorization": "Bearer " + login_data["access_token"]}
@@ -77,11 +108,14 @@ def test_run_checkpoint_terminal_is_persistent_and_immutable(client, state):
         assert msg_dict(msg)["state"] == "waiting_first_token"
         assert checkpoint(db, mid, run_id, "streaming", "partial") == "streaming"
         reason = "synthetic terminal reason" if state != "succeeded" else None
-        assert checkpoint(db, mid, run_id, state, "answer", reason=reason) == state
+        observation = {"prompt_tokens": 18, "completion_tokens": 1} if state == "truncated" else None
+        assert checkpoint(db, mid, run_id, state, "answer", reason=reason, result=observation) == state
         assert checkpoint(db, mid, run_id, "failed", "late writer") == state
     detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=owner_headers(client)).json()["data"]
     saved = detail["messages"][0]
     assert (saved["state"], saved["reason"], saved["content"], saved["run_id"]) == (state, reason, "answer", run_id)
+    if state == "truncated":
+        assert (saved["prompt_tokens"], saved["completion_tokens"]) == (18, 1)
 
 
 @pytest.mark.parametrize("expired", [True, False])

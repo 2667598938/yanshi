@@ -25,6 +25,24 @@ class OutputTruncated(ApiError):
         self.args = (self.message,)
 
 
+def response_request_id(headers, api_key):
+    for name in ("request-id", "x-request-id", "x-eop-request-id", "trace-id"):
+        value = headers.get(name)
+        if value and api_key not in value and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", value):
+            return value
+    return None
+
+
+def token_observation(usage, request_id=None, latency_ms=None):
+    usage = usage if isinstance(usage, dict) else {}
+    value = {key: usage.get(key) for key in ("prompt_tokens", "completion_tokens")}
+    return {
+        **{key: count if type(count) is int and count >= 0 else None for key, count in value.items()},
+        "provider_request_id": request_id,
+        "latency_ms": latency_ms,
+    }
+
+
 async def sse_data(chunks):
     decoder = codecs.getincrementaldecoder("utf-8-sig")(errors="strict")
     buffer, fields, event_id, previous_id = "", [], None, None

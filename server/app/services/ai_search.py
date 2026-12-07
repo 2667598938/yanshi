@@ -51,7 +51,10 @@ async def fetch_public_page(url):
         async with asyncio.timeout(8):
             records = await asyncio.get_running_loop().getaddrinfo(host, 443, type=socket.SOCK_STREAM)
             addresses = list(dict.fromkeys(ipaddress.ip_address(record[4][0]) for record in records))
-            if not addresses or any(not (address.is_global and not address.is_multicast) for address in addresses):
+            if not addresses or any(
+                not address.is_global or address.is_multicast or getattr(address, 'is_site_local', False)
+                for address in addresses
+            ):
                 return ''
             # Pin the HTTP connection to the checked address and keep normal hostname TLS verification.
             address = next((address for address in addresses if address.version == 4), addresses[0])

@@ -11,17 +11,7 @@ import pytest
 from app.config import Settings
 from app.errors import ApiError
 from app.services import ai_agent
-from app.tests.conftest import login
-from app.tests.test_ai import friend  # noqa: F401  (复用 VIP + BYOK 的 friend fixture)
-from app.tests.test_community import h
-from app.tests.test_ai import ADMIN
-
-
-def save_key(client, headers, tools=False):
-    result = client.put('/api/v1/ai/key', headers=headers, json={'provider': 'deepseek',
-        'model': 'test-model', 'api_key': 'secret-test-key-12345',
-        'supports_images': False, 'supports_tools': tools})
-    assert result.status_code == 200, result.text
+from app.tests.test_ai import authorize_test_model, friend
 
 
 def tool_call(call_id, name, arguments):
@@ -53,22 +43,20 @@ def sse_events(body):
 
 
 def test_enabled_reports_real_values(client, friend):
-    save_key(client, friend, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     client.app.state.settings.brave_search_api_key = ''
     data = client.get('/api/v1/ai/enabled', headers=friend).json()['data']
     assert data['tools'] is True
     assert data['v1_readonly'] is False
-    assert data['model_tools'] is True
+    assert data['model_tools'] is False
+    assert data['chat_available'] is False
     assert data['search'] is False  # 无 Brave Key：搜索不开
     client.app.state.settings.brave_search_api_key = 'mock-brave-key'
     assert client.get('/api/v1/ai/enabled', headers=friend).json()['data']['search'] is True
-    save_key(client, friend, tools=False)
-    assert client.get('/api/v1/ai/enabled', headers=friend).json()['data']['model_tools'] is False
 
 
 def test_use_tools_no_longer_403_and_executes_readonly_tools(client, friend, monkeypatch):
-    save_key(client, friend, tools=True)
+    reservations = authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     client.app.state.settings.brave_search_api_key = ''
     captured = fake_model_step(monkeypatch, [[
@@ -77,7 +65,7 @@ def test_use_tools_no_longer_403_and_executes_readonly_tools(client, friend, mon
     ]], final='现在是北京时间，近7天专注0秒。')
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
     result = client.post('/api/v1/ai/chat', headers=friend,
-        json={'content': '现在几点？我最近学了多少？', 'conversation_id': cid, 'use_tools': True})
+        json={'content': '现在几点？我最近学了多少？', 'conversation_id': cid, 'use_tools': True, 'use_learning_records': True})
     assert result.status_code == 200, result.text
     data = result.json()['data']
     assert data['reply'] == '现在是北京时间，近7天专注0秒。'
@@ -91,18 +79,19 @@ def test_use_tools_no_longer_403_and_executes_readonly_tools(client, friend, mon
     # tool_trace 落库：重读会话能看到工具调用记录
     messages = client.get(f'/api/v1/ai/conversations/{cid}', headers=friend).json()['data']['messages']
     assert [t['name'] for t in messages[-1]['tools']] == ['current_time', 'learning_summary']
-    assert client.get('/api/v1/ai/usage', headers=friend).json()['data']['requests'] == 1
+    assert len(reservations) == 1
+    assert next(iter(reservations.values()))[0] == 'succeeded'
 
 
 def test_chat_stream_with_tools_executes_tools(client, friend, monkeypatch):
-    save_key(client, friend, tools=True)
+    authorize_test_model(monkeypatch, tools=True)
     client.app.state.settings.ai_tools_enabled = True
     fake_model_step(monkeypatch, [[tool_call('c1', 'current_time', {})]],
                     final='现在是北京时间。')
     cid = client.post('/api/v1/ai/conversations', headers=friend, json={}).json()['data']['id']
     with client.stream('POST', '/api/v1/ai/chat/stream', headers=friend,
                        json={'content': '现在几点？', 'conversation_id': cid,
-                             'use_tools': True}) as r:
+                             'use_tools': True, 'use_learning_records': True}) as r:
         assert r.status_code == 200, r.text
         assert r.headers['content-type'].startswith('text/event-stream')
         body = ''.join(r.iter_text())
@@ -117,45 +106,53 @@ def test_chat_stream_with_tools_executes_tools(client, friend, monkeypatch):
     assert [t['name'] for t in messages[-1]['tools']] == ['current_time']
 
 
-def test_use_search_without_brave_key_rejected_and_explained(client, friend):
-    save_key(client, friend, tools=True)
+def test_use_search_without_brave_key_rejected_and_explained(client, friend, monkeypatch):
+    authorize_test_model(monkeypatch)
     client.app.state.settings.ai_tools_enabled = True
     client.app.state.settings.brave_search_api_key = ''
     assert client.get('/api/v1/ai/enabled', headers=friend).json()['data']['search'] is False
     result = client.post('/api/v1/ai/chat', headers=friend,
                          json={'content': '搜一下考研时间', 'use_search': True})
-    assert result.status_code == 400, result.text
+    assert result.status_code == 503, result.text
     assert '搜索' in result.json()['message']
     assert client.get('/api/v1/ai/usage', headers=friend).json()['data']['requests'] == 0
 
 
-def test_use_search_with_brave_key_runs_search_web(client, friend, monkeypatch):
-    save_key(client, friend, tools=True)
-    client.app.state.settings.ai_tools_enabled = True
-    client.app.state.settings.brave_search_api_key = 'mock-brave-key'
+def test_search_uses_current_question_and_only_cites_fetched_pages(client, friend, monkeypatch):
+    authorize_test_model(monkeypatch)
+    client.app.state.settings.brave_search_api_key = 'synthetic-brave-config'
 
-    async def fake_search(settings, query):
-        assert query == '考研时间'
-        return {'results': [{'title': 'official', 'url': 'https://example.com/exam',
-                             'snippet': 'time'}],
-                'notice': '公开网页搜索摘要可能过时；请核对原文。'}
+    async def search(settings, query):
+        assert query == '搜一下考研时间'
+        return {'results': [
+            {'title': 'official', 'url': 'https://example.com/exam', 'snippet': 'time'},
+            {'title': 'unavailable', 'url': 'https://example.com/no-page', 'snippet': 'old'},
+        ]}
 
-    monkeypatch.setattr('app.services.ai_agent.search_web', fake_search)
-    fake_model_step(monkeypatch, [[tool_call('c1', 'search_web', {'query': '考研时间'})]],
-                    final='据 example.com，考试时间见原文。')
+    async def fetch(url):
+        return '公开网页包含考试日期。' if url.endswith('/exam') else ''
+
+    async def answer(base, key, model, messages, max_tokens):
+        prompt = repr(messages)
+        assert '公开网页包含考试日期。' in prompt
+        assert 'https://example.com/no-page' not in prompt
+        assert '本人账号数据摘要' not in prompt
+        return {'content': '据公开网页，考试日期见原文。'}
+
+    monkeypatch.setattr('app.services.ai_search.search_web', search)
+    monkeypatch.setattr('app.services.ai_search.fetch_public_page', fetch)
+    monkeypatch.setattr('app.services.ai.call_openai', answer)
     result = client.post('/api/v1/ai/chat', headers=friend,
                          json={'content': '搜一下考研时间', 'use_search': True})
     assert result.status_code == 200, result.text
-    data = result.json()['data']
-    assert [t['name'] for t in data['tools']] == ['search_web']
-    assert data['sources'] == [{'title': 'official', 'url': 'https://example.com/exam'}]
+    assert result.json()['data']['sources'] == [{'title': 'official', 'url': 'https://example.com/exam'}]
 
 
-def test_tools_require_model_supports_tools(client, friend):
-    save_key(client, friend, tools=False)
+def test_tools_require_model_supports_tools(client, friend, monkeypatch):
+    authorize_test_model(monkeypatch, tools=False)
     client.app.state.settings.ai_tools_enabled = True
     result = client.post('/api/v1/ai/chat', headers=friend,
-                         json={'content': '现在几点？', 'use_tools': True})
+                         json={'content': '现在几点？', 'use_tools': True, 'use_learning_records': True})
     assert result.status_code == 400, result.text
     assert '工具' in result.json()['message']
 
