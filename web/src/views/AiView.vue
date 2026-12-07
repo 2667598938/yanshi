@@ -1507,7 +1507,7 @@ async function importTasks(){
         <span>{{ walletRecovering ? '正在恢复上一条请求…' : walletRecoveryError || '上一条请求的结果还未确认' }}</span>
         <button type="button" class="act-btn" :disabled="walletRecovering || historyPending || walletError" @click="recoverWalletRequest">恢复请求</button>
       </div>
-      <p v-else-if="pendingWallet && platform && walletUnavailable && !sending" class="composer-status" role="status">
+      <p v-else-if="pendingWallet && platform && walletUnavailable && !historyPending && !sending" class="composer-status" role="status">
         上一条隔离请求尚未确认，免费问答可继续。
       </p>
       <div v-if="isolatedText" class="composer-status" role="status">

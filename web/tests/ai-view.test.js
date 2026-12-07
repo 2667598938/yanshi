@@ -849,11 +849,16 @@ it('钱包关闭时仍等待服务端记录的进行中回答', async () => {
   ] }
   aiApi.conversations.mockResolvedValue([session])
   aiApi.conversation.mockResolvedValue(session)
+  await db.kv.put({ key: 'ai:pending-wallet:41', value: {
+    request: { requestId: 'active-request', conversationId: session.id, quoteId: 'active-quote', content: '正在回答的问题' },
+    runId: 'active-run',
+  } })
 
   await render({ consent: false })
   await openHistoryItem(session.title)
   await wrapper.get('.composer textarea').setValue('等待中的草稿')
   expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  expect(wrapper.text()).not.toContain('免费问答可继续')
   expect(aiPlatform.chatStream).not.toHaveBeenCalled()
 })
 
