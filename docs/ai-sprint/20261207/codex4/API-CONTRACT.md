@@ -223,3 +223,69 @@
 | 四个 PR 均为草稿，合并顺序待总控确认 | OPEN | 总控 |
 | 真实供应商账单金额、生产钱包并发与 PostgreSQL 压测 | BLOCKED | codex-1 |
 | 中文 OCR、PyMuPDF 部署依赖、语音授权、Brave 配置 | BLOCKED | codex-1 + 总控 |
+
+## 2026-12-07 接续验收（第五轮：后端收尾分支与前后端联调）
+
+所有者授权接管全部后端收尾（前端界面不在本轮范围）。本轮**未修改任何产品代码**：后端全量与联调均未发现需要修复的后端缺陷，新增内容仅为本节与 `integration/` 目录下两个联调脚本。
+
+### 分支与执行环境
+
+- 收尾分支 `fix/ai-backend-closure-20261207`，本轮验证时的头为 `dba9dcd`。合并链：#141 `386b2c89` → #138 `0bd85830` → #139 `481716a1` → 统一前端 `feat/ai-ui-unified-20261207` `d079b6fe`；相对 main `5035e8b4` 共 91 个提交。
+- 用 `git merge-base --is-ancestor <sha> HEAD` 逐一确认，分支已包含 #131 `c1873a87`、#132 `15d5ccd5`、#133 `7a2470ab`、#134 `851ec950`、#137 `93f054cb`、#138、#139、#141 与统一前端。
+- 执行环境为云主机（本地电脑离线后迁移，收尾分支在云主机按同一合并链重建）：Python 3.12.11、Node 22.23.4；后端依赖按 `requirements.lock` 安装（FastAPI 0.159.1、PyMuPDF 1.28.2），前端依赖 `npm ci` 安装 110 个包。
+
+### 本轮命令、真实输出与退出码
+
+| 命令 | 真实输出 | 退出码 |
+|---|---|---:|
+| `pytest app/tests -q --tb=short`（server/） | 451 passed, 19 warnings in 685.63s | 0 |
+| `npx vitest run --maxWorkers=2`（web/） | 124 个文件通过 / 1 跳过；692 passed / 1 skipped in 655.68s | 0 |
+| `npm run build`（web/） | built in 4.76s | 0 |
+| `python docs/ai-sprint/20261207/codex4/integration/check.py` | 联调 60/60 通过 | 0 |
+
+日志 SHA-256 前 16 位：后端全量 `BEF22443223E1FA0`，前端全量 `3FCF4309BAE00BE4`，前端构建 `92C82C4B1B6548AB`，联调 `39F409BF73BC6105`。日志保存在执行机的 `evidence/` 目录，未入库。
+
+后端用例数由上一轮组合的 434 增至 451，来自 #138 与 #139 新增用例；前端由 650 增至 692，来自统一前端新增用例。
+
+### 前后端联调方法与证据标注
+
+- `integration/harness.py` 启动后端（127.0.0.1:8000），`npx vite --host 127.0.0.1 --port 27341 --strictPort` 启动前端，`integration/check.py` 的全部业务请求都经 Vite 代理发出，与浏览器同源路径一致。
+- **证据标注：合成上游，非真实供应商验收。** 启动脚本只在最底层替换网络出口 `ai_providers.request_json`，路由、授权、计量、钱包、SSE 传输均为真实产品代码；40920 门禁未被放开。真实供应商出站为 0。
+- 隔离验收模型按配置的 `AI_ISOLATED_WALLET_MODEL_ID` 直接落库（与隔离钱包测试夹具做法一致），因为该 id 在注册接口中随机生成，无法通过接口指定。其余步骤全部走真实接口。
+- 合成上游调用记录共 6 次：`GET /models` 1 次、`POST /chat/completions` 5 次，均为合成替换，不是真实出站。
+
+### 联调结果（60/60）
+
+| 链路 | 结果 |
+|---|---|
+| 接口契约 | 前端 `web/src/api` 引用的 33 个 AI 接口路径全部存在于后端路由表 |
+| 40920 门禁 | 旧版 `/ai/chat/stream` 返回 409 / 40920；普通入口写入本人密钥返回 403 / 40321；未授权模型被拒；拦截期间上游出站 0 → 0 |
+| #138 连接检查 | `POST /admin/ai/connections/{id}/test` 返回 `status=reachable`、`catalog_count=2`；连接列表不回显密钥 |
+| #139 探测指标 | 默认未配置探测日限额时返回 429 / 42921；探测成功后 `/admin/ai/overview` 的 `probe_metrics` 为 `requests=1`、`by_status.succeeded=1` |
+| 上架规则 | 未通过文本探测前上架返回 409 / 40921；探测通过后上架成功 |
+| 报价与钱包流 | 报价成功；额度为 0 时运行返回 402 / 40220 且不出站；发放 800 单位后 `/ai/runs` 经代理返回 `status → delta → done`，首帧 0.072s |
+| 计量 | 收据 `debited_units=18`（输入 12 + 输出 6），钱包 800 → 782，与策略 `input_units=1, output_units=1` 一致 |
+| 幂等 | 同一 `Idempotency-Key` 重放返回同一 `run_id`，钱包保持 782 |
+| 取消闭环 | 上游延迟 5 秒、流保持打开时取消成功；第二次取消返回同一终态；流以 `state=canceled` 收尾；等待迟到返回后钱包仍为 782、`reserved=0`；收据 `debited_units=0`；管理员对账可查 |
+| 取消后续聊 | 在同一会话立即继续对话返回 200 |
+| 免费额度 | 未配置策略时返回 409 / 40925；配置平台、连接、模型、用户四级策略后运行成功，钱包保持不变，管理端 `requests=1` |
+| 权限 | 普通成员访问管理接口返回 403 |
+
+### 联调中核实为设计行为的项（均非缺陷）
+
+| 现象 | 结论 | 依据 |
+|---|---|---|
+| `/ai/messages/{id}/cancel` 在 `ai.py` 与 `ai_admin.py` 各有定义 | 不冲突 | 钱包取消路由仅在隔离钱包就绪时注册且排在前面；旧版生成入口被 `require_user_settlement` 无条件拦截（409 / 40920），真实部署中的运行均为钱包运行 |
+| 使用不可解析的合成域名创建连接被拒 | 防内网访问校验按真实 DNS 执行 | 返回 400 / 40021「供应商地址必须是公网 HTTPS API 地址」；联调改用文档保留域名 `example.com`，仅做 DNS 校验 |
+| 探测返回 429 | 探测会产生真实费用，默认关闭 | 需同时配置 `AI_PROBE_DAILY_LIMIT`、`AI_PROBE_DAILY_BUDGET_MINOR`、`AI_PROBE_CURRENCY` |
+
+### 遗留项与负责人
+
+| 事项 | 状态 | 负责人 |
+|---|---|---|
+| 成员端 `GET /ai/usage` 的 `requests/remaining` 沿用旧版每日计数，不反映隔离钱包与免费运行；免费用量目前只在管理端 `free-ai/usage` 可见。服务端限额拦截正确，无资损风险，是否调整成员端口径需产品确认 | OPEN | 产品 + Gemini |
+| `web/public/previews/ai-neural.html` 已提交版本相对其源文件过期（`npm run build` 的前置步骤会重新生成，不影响构建产物） | OPEN | Gemini |
+| 队列状态未同步：#134 的 `candidate_sha` 仍为 `b3092d57…`（实际头 `851ec950`）；`4C-ID-026` 已由 PR #125 合并但队列仍为 `assigned` | OPEN | 总控 |
+| #131、#132、#133、#134、#137 的独立审查均未开始；最终合并顺序待确认 | OPEN | 各卡 reviewer + 总控 |
+| PyMuPDF 与中文 OCR 的镜像依赖 | 已解除 | `pymupdf==1.28.2` 已入 `requirements.lock`；`Dockerfile.api` 已含 `tesseract-ocr-chi-sim`，阿里云编排使用同一镜像。未做生产部署验证 |
+| 真实供应商账单、生产钱包并发与 PostgreSQL 压测、语音授权模型、Brave Key | BLOCKED | codex-1 + 总控 |
