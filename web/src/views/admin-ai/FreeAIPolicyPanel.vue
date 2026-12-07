@@ -20,9 +20,9 @@ async function load() {
   reset()
   await run(async () => {
     const configured = await aiAdminApi.freeAIPolicy(scope.value, selectedTarget.value)
-    form.value = configured ?? (isUser.value
-      ? { daily_requests: '', daily_tokens: '', paused: false }
-      : { currency: '', daily_minor: '', warning_percent: '', paused: false })
+    form.value = isUser.value
+      ? { daily_tokens: configured?.daily_tokens ?? '', paused: configured?.paused ?? false }
+      : configured ?? { currency: '', daily_minor: '', warning_percent: '', paused: false }
   })
 }
 
@@ -55,7 +55,6 @@ async function save() {
     </form>
     <form v-if="form" class="ai-form" @submit.prevent="save">
       <template v-if="isUser">
-        <label>每日调用次数<input v-model.number="form.daily_requests" type="number" min="0" max="100000" required :disabled="busy" /></label>
         <label>每日 Token 限额<input v-model.number="form.daily_tokens" type="number" min="0" max="100000000" required :disabled="busy" /></label>
       </template>
       <template v-else>

@@ -57,6 +57,31 @@ afterEach(() => {
 })
 
 describe('AI 管理合同', () => {
+  it('用户免费策略只编辑 Token 限额和暂停状态', async () => {
+    const path = base + '/free-ai/policies/users/17'
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === path && method === 'GET') return envelope({ daily_tokens: 300, daily_requests: 5, paused: false })
+      if (url === path && method === 'PUT') {
+        expect(body).toEqual({ daily_tokens: 900, paused: false })
+        return envelope(body)
+      }
+      throw new Error('Unexpected request: ' + url)
+    })
+    await click('免费额度与预算')
+    const load = wrapper.get('form')
+    await load.get('select').setValue('users')
+    await load.get('input').setValue('17')
+    await load.trigger('submit')
+    await flushPromises()
+    const edit = wrapper.findAll('form')[1]
+    expect(edit.text()).not.toContain('每日调用次数')
+    await edit.get('input[type="number"]').setValue('900')
+    await edit.trigger('submit')
+    await flushPromises()
+    expect(fetch.mock.calls.filter(([url]) => url === path)).toHaveLength(2)
+  })
+
   it('在后台独立保存平台免费 AI 预算', async () => {
     const path = base + '/free-ai/policies/platform/default'
     const budget = { currency: 'CNY', daily_minor: 150, warning_percent: 80, paused: true }
