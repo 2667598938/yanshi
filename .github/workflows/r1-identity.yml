@@ -6,6 +6,11 @@ on:
       - '.github/workflows/r1-identity.yml'
       - 'docs/specification-baseline/review-archives/R1-01A-admission/contracts/**'
   workflow_dispatch:
+    inputs:
+      a5_proxy_preview:
+        description: Run the opt-in A5 loopback proxy and legacy control checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,7 +18,7 @@ permissions:
 jobs:
   isolated-postgres:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.a5_proxy_preview) && 25 || 12 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
@@ -59,6 +64,42 @@ jobs:
         run: |
           python rebuild/r1-01a/tools/migrate.py down
           python rebuild/r1-01a/tools/migrate.py up
+      - name: Set up Node for the opt-in proxy preview
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.a5_proxy_preview }}
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6, Node 24; verified 2026-10-29
+        with:
+          node-version: '22'
+      - name: Install the opt-in preview dependencies
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.a5_proxy_preview }}
+        run: |
+          set -euo pipefail
+          npm ci --prefix web
+          python -m venv "$RUNNER_TEMP/a5-legacy"
+          "$RUNNER_TEMP/a5-legacy/bin/python" -m pip install -r server/requirements.txt
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+          chromium=$(python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as playwright:
+              print(playwright.chromium.executable_path)
+          PY
+          )
+          test -x "$chromium"
+          sudo ln -sfn "$chromium" /usr/bin/chromium
+      - name: Run the opt-in proxy preview
+        id: proxy_preview
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.a5_proxy_preview }}
+        env:
+          YANSHI_A5_LEGACY_PYTHON: ${{ runner.temp }}/a5-legacy/bin/python
+        run: bash rebuild/r1-01a/tools/a5_proxy_preview.sh "$RUNNER_TEMP/a5-proxy-preview.json"
+      - name: Retain only the synthetic proxy preview summary
+        if: ${{ !cancelled() && (steps.proxy_preview.outcome == 'success' || steps.proxy_preview.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r1-identity-a5-proxy-preview-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a5-proxy-preview.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Remove the disposable instance
         if: always()
         run: docker rm -fv yanshi-a1-pg-local
