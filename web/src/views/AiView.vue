@@ -65,6 +65,10 @@ const showHistory = ref(false)
 const historyTrigger = ref(null)
 const historyCloseButton = ref(null)
 const historyRemovalConfirm = ref(false)
+const historyRefreshing = ref(false)
+const historyRefreshError = ref('')
+const historyPending = computed(() => messages.value.some(message => message.historyActive))
+let historyPoll
 const historyList = ref([])
 const historyLoading = ref(false)
 const historyError = ref('')
@@ -94,6 +98,10 @@ const modelChoices = ref({})
 const modelId = computed(() => modelChoices.value[conversationId.value ?? 'new'] || '')
 const catalogModels = computed(() => catalog.value?.models || [])
 const platform = computed(() => catalog.value?.chat_available === true)
+const wallet = ref(null)
+const walletError = ref(false)
+let walletGeneration = 0
+const isolatedText = computed(() => wallet.value?.policy_version === 'isolated-text-v1' || walletError.value)
 const supportsLearningOptOut = computed(() => catalog.value?.learning_records_opt_out === true)
 const automaticModel = computed(() => {
   const ids = [catalog.value?.default_model_id, catalog.value?.fallback_model_id]
@@ -114,22 +122,37 @@ const modelLabel = computed(() => modelId.value
   ? (currentModel.value?.name || '所选模型不可用')
   : '自动选择')
 const capabilityLabels = { text: '文本', vision: '图片', tools: '工具', reasoning: '推理' }
-const canUseVision = computed(() => !!features.value.vision &&
+const canUseVision = computed(() => !isolatedText.value && !!features.value.vision &&
   (platform.value ? currentModel.value?.capabilities?.includes('vision') && !modelUnavailable.value : features.value.model_vision))
-const canUseTools = computed(() => !!features.value.tools &&
+const canUseTools = computed(() => !isolatedText.value && !!features.value.tools &&
   (platform.value ? currentModel.value?.capabilities?.includes('tools') && !modelUnavailable.value : features.value.model_tools))
 // The integrated backend advertises the privacy behavior for its independent public search.
-const publicSearch = computed(() => platform.value && supportsLearningOptOut.value && features.value.personal_api_enabled === false)
+const publicSearch = computed(() => !isolatedText.value && platform.value && supportsLearningOptOut.value && features.value.personal_api_enabled === false)
 const canUseSearch = computed(() => features.value.search &&
   (publicSearch.value ? !modelUnavailable.value : canUseTools.value && useLearningRecords.value))
-const canUseDocuments = computed(() => platform.value && supportsLearningOptOut.value && !modelUnavailable.value)
-const canTranscribe = computed(() => platform.value && !modelUnavailable.value &&
+const canUseDocuments = computed(() => !isolatedText.value && platform.value && supportsLearningOptOut.value && !modelUnavailable.value)
+const canTranscribe = computed(() => !isolatedText.value && platform.value && !modelUnavailable.value &&
   currentModel.value?.capabilities?.includes('audio_transcription'))
 const useLearningRecords = ref(false)
-const privacyLocked = computed(() => !useLearningRecords.value && (!platform.value || !supportsLearningOptOut.value))
+const privacyLocked = computed(() => !isolatedText.value && !useLearningRecords.value && (!platform.value || !supportsLearningOptOut.value))
 const privacyMessage = computed(() => platform.value
   ? '当前服务暂不支持关闭学习记录。开启后可发送。'
   : '当前可用的个人服务需要学习记录授权。开启后可发送。')
+
+async function refreshWallet() {
+  if (!platform.value) return
+  const generation = ++walletGeneration
+  try {
+    const summary = await aiPlatform.wallet()
+    if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
+    wallet.value = summary
+    walletError.value = false
+  } catch (error) {
+    if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
+    walletError.value = error.status !== 404
+    if (!walletError.value) wallet.value = null
+  }
+}
 
 function loadCatalog() {
   if (catalogRequest) return catalogRequest
@@ -143,6 +166,7 @@ function loadCatalog() {
       personalApiRetired.value = true
     }
     catalog.value = data
+    return refreshWallet()
   }).catch(() => {
     if (!alive || !account.isCurrent()) return
     // A stale directory cannot establish current authorization.
@@ -316,6 +340,8 @@ onBeforeUnmount(() => {
   colorMedia?.removeEventListener('change', systemThemeChanged)
   motionMedia?.removeEventListener('change', motionChanged)
   document.removeEventListener('pointerdown', closeOutside)
+  document.removeEventListener('visibilitychange', scheduleHistoryRefresh)
+  clearTimeout(historyPoll)
   recognition?.abort()
   controller?.abort()
 })
@@ -537,6 +563,9 @@ async function stopGeneration() {
 // Retry appends a new attempt, matching persistent history after reload.
 async function retry(m) {
   if (sending.value) return
+  if (m.walletReplay && isolatedText.value) {
+    return send({ content: m.walletReplay.content, rows: [], walletRequest: m.walletReplay, replayReply: m })
+  }
   const index = messages.value.indexOf(m)
   const prev = messages.value[index - 1]
   if (index < 0 || !prev || prev.role !== 'user') return toast('未找到对应的问题')
@@ -607,8 +636,9 @@ async function send(attempt) {
   const files = attempt?.documents || (draftSend ? [...documents.value] : [])
   const content = attempt?.content || input.value.trim() ||
     (files.length ? '请概括这些文档的要点。' : selected.length ? '请分析这些题目图片，并讲解思路与易错点。' : '')
-  if (!content || sending.value || transcribing.value || loadingConversation.value || blocked.value || !account.isCurrent()) return
+  if (!content || sending.value || transcribing.value || loadingConversation.value || historyPending.value || blocked.value || !account.isCurrent()) return
   if (files.length && !canUseDocuments.value) return toast('当前文档问答不可用，请移除文档或稍后再试')
+  if (walletError.value) return toast('暂时无法确认测试额度，请刷新模型目录')
   if (privacyLocked.value) return toast(privacyMessage.value)
   if (catalogLoading.value || modelUnavailable.value || (modelId.value && !platform.value)) {
     return toast('所选模型暂不可用，请检查模型目录')
@@ -618,14 +648,15 @@ async function send(attempt) {
   if (selected.some(row => !row.key)) return toast('有图片尚未上传成功，请重试或移除该图片')
   const imageKeys = selected.map(row => row.key)
   const usingPlatform = platform.value
-  const learningRecords = !files.length && useLearningRecords.value
+  const useWallet = isolatedText.value
+  const learningRecords = !useWallet && !files.length && useLearningRecords.value
   const useLearningOptOut = supportsLearningOptOut.value
   const selectedModelId = currentModel.value?.id
   const manualModelId = modelId.value
   const sendTools = learningRecords && canUseTools.value && useTools.value
   const independentSearch = publicSearch.value
   const sendSearch = (independentSearch || learningRecords) && canUseSearch.value && useSearch.value
-  const selectedScene = attempt?.scene || scene.value
+  const selectedScene = attempt?.walletRequest?.scene || attempt?.scene || scene.value
   scene.value = selectedScene
   closeMenu()
   if (draftSend) {
@@ -636,14 +667,17 @@ async function send(attempt) {
   }
   visualState.value = 'thinking'
   const question = reactive({ role: 'user', content, image_keys: imageKeys, documents: files })
-  messages.value.push(question)
+  if (!attempt?.replayReply) messages.value.push(question)
   sending.value = true
   documentPending.value = !!files.length
-  const reply = reactive({ role: 'assistant', content: '', streaming: true, tools: [], sources: [], failed: false, aborted: false })
-  messages.value.push(reply)
+  const reply = attempt?.replayReply || reactive({ role: 'assistant', content: '', tools: [], sources: [] })
+  Object.assign(reply, { streaming: true, failed: false, aborted: false, error: '', walletReplay: null })
+  if (!attempt?.replayReply) messages.value.push(reply)
   controller = new AbortController()
   const { signal } = controller
   let completed = false
+  let walletRequest
+  let replayedText = false
   scrollBottom()
   try {
     contextWarning.value = ''
@@ -656,20 +690,27 @@ async function send(attempt) {
     signal.throwIfAborted()
     if (!alive || !account.isCurrent()) return
     if (!conversationId.value) {
-      const convo = await aiApi.createConversation({ scene: selectedScene })
+      const title = useWallet ? Array.from(content.trim()).slice(0, 20).join('') : ''
+      const convo = await aiApi.createConversation({ scene: selectedScene, ...(title ? { title } : {}) })
       if (!alive || !account.isCurrent()) return
       moveDraftTo(convo.id)
+      if (title) conversationTitle.value = convo.title || title
       if (manualModelId) saveModel(manualModelId, convo.id)
       if (modelChoices.value.new) saveModel('', 'new')
     }
     signal.throwIfAborted()
     const onEvent = (evt) => {
       if (!alive || !account.isCurrent() || signal.aborted) return
+      if (evt.run_id) reply.runId = evt.run_id
+      if (evt.receipt) reply.receipt = evt.receipt
       if (evt.type === 'status' && evt.message_id && evt.run_id) {
         activeRun = { messageId: evt.message_id, runId: evt.run_id }
         reply.id = evt.message_id
+        if (useWallet) refreshWallet()
       } else if (evt.type === 'delta') {
         visualState.value = 'delivering'
+        if (attempt?.replayReply && !replayedText) reply.content = ''
+        replayedText = true
         reply.content += evt.text
         if (atBottom.value) scrollBottom()
       } else if (evt.type === 'error') {
@@ -691,9 +732,12 @@ async function send(attempt) {
       }
     }
     if (usingPlatform) {
-      const payload = { modelId: selectedModelId, learningRecords, supportsLearningOptOut: useLearningOptOut,
+      const payload = attempt?.walletRequest || { modelId: selectedModelId, learningRecords, supportsLearningOptOut: useLearningOptOut,
         scene: selectedScene, content, conversationId: conversationId.value, imageKeys,
-        useTools: sendTools, useSearch: sendSearch, publicSearch: independentSearch }
+        useTools: sendTools, useSearch: sendSearch, publicSearch: independentSearch,
+        ...(useWallet ? { requestId: crypto.randomUUID() } : {}),
+      }
+      if (useWallet) walletRequest = payload
       if (files.length) {
         const result = await aiPlatform.documentChat(payload, files)
         if (!alive || !account.isCurrent()) return
@@ -715,6 +759,8 @@ async function send(attempt) {
       else {
         reply.failed = true
         reply.error = e.message || '请求未完成'
+        if (walletRequest && (!e.status || e.status >= 500 || e.code === 40922)) reply.walletReplay = walletRequest
+        if (e.code === 40220) reply.error = '测试额度不足，当前请求没有生成回答。'
         if (usingPlatform && (e.status === 403 || e.status === 404 || e.status === 409)) loadCatalog()
       }
     }
@@ -728,6 +774,7 @@ async function send(attempt) {
     visualState.value = 'idle'
     if (alive && account.isCurrent()) {
       refreshUsage()
+      if (useWallet) refreshWallet()
       if (reply.truncated && reply.id && conversationId.value) {
         const key = 'ai:truncation:' + conversationId.value
         db.transaction('rw', db.kv, async () => {
@@ -755,6 +802,8 @@ async function newChat(s) {
   recognition?.abort()
   const generation = ++conversationGeneration
   taskPreview.value = null
+  historyRefreshError.value = ''
+  clearTimeout(historyPoll)
   if (conversationId.value !== null) {
     loadingConversation.value = true
     const draft = await readDraft(null)
@@ -852,24 +901,76 @@ async function openConversation(id) {
     }
     conversationTitle.value = data.title
     scene.value = data.scene || 'general'
-    messages.value = (data.messages || []).map((m) => {
-      const truncated = wasTruncated(m) || (localTruncation?.value || []).includes(m.id)
-      return {
-        failed: !truncated && (m.failed || m.state === 'failed' || m.state === 'interrupted'),
-        aborted: !!m.aborted || m.state === 'canceled', truncated,
-        task_import: m.task_import || { state: 'not_imported' }, id: m.id, suggested_tasks: m.suggested_tasks || [],
-        suggested_focus: m.draft_focus || null,
-        draft_tasks: m.draft_tasks || [], task_source: m.task_source || (m.suggested_tasks?.length ? 'code_block' : 'none'),
-        role: m.role, content: m.content, image_keys: m.image_keys || [], tools: m.tools || [], sources: m.sources || [],
-        prompt_tokens: m.prompt_tokens, completion_tokens: m.completion_tokens, latency_ms: m.latency_ms,
-      }
-    })
+    messages.value = historyMessages(data.messages || [], localTruncation?.value)
+    historyRefreshError.value = ''
     closeHistory()
     visualState.value = 'idle'
     scrollBottom()
   } catch (e) {
     if (alive && generation === conversationGeneration) toast(e.message)
-  } finally { if (generation === conversationGeneration) loadingConversation.value = false }
+  } finally {
+    if (generation === conversationGeneration) {
+      loadingConversation.value = false
+      scheduleHistoryRefresh()
+    }
+  }
+}
+
+function historyMessages(rows, truncatedIds = []) {
+  return rows.map((m) => {
+    const truncated = wasTruncated(m) || truncatedIds.includes(m.id)
+    const historyActive = m.role === 'assistant' && ['waiting_first_token', 'streaming', 'reserved'].includes(m.state)
+    return {
+      state: m.state, historyActive, runId: m.run_id,
+      failed: !truncated && (m.failed || m.state === 'failed' || m.state === 'interrupted'),
+      aborted: !!m.aborted || m.state === 'canceled', truncated,
+      error: m.failed || m.state === 'interrupted' ? m.reason : '',
+      task_import: m.task_import || { state: 'not_imported' }, id: m.id, suggested_tasks: m.suggested_tasks || [],
+      suggested_focus: m.draft_focus || null,
+      draft_tasks: m.draft_tasks || [], task_source: m.task_source || (m.suggested_tasks?.length ? 'code_block' : 'none'),
+      role: m.role, content: m.content, image_keys: m.image_keys || [], tools: m.tools || [], sources: m.sources || [],
+      prompt_tokens: m.prompt_tokens, completion_tokens: m.completion_tokens, latency_ms: m.latency_ms,
+    }
+  })
+}
+
+function scheduleHistoryRefresh() {
+  clearTimeout(historyPoll)
+  if (alive && !document.hidden && !loadingConversation.value && historyPending.value) {
+    historyPoll = setTimeout(refreshHistoryStatus, 3000)
+  }
+}
+async function refreshHistoryStatus() {
+  if (historyRefreshing.value || sending.value || loadingConversation.value || !historyPending.value || !account.isCurrent()) return
+  const id = conversationId.value
+  const generation = conversationGeneration
+  historyRefreshing.value = true
+  historyRefreshError.value = ''
+  try {
+    const data = await aiApi.conversation(id)
+    if (!alive || !account.isCurrent() || generation !== conversationGeneration || id !== conversationId.value) return
+    const truncated = messages.value.filter(message => message.truncated).map(message => message.id)
+    messages.value = historyMessages(data.messages || [], truncated)
+    if (!historyPending.value && isolatedText.value) refreshWallet()
+    if (atBottom.value) scrollBottom()
+  } catch (error) {
+    if (!alive || generation !== conversationGeneration) return
+    historyRefreshError.value = error.message || '暂时无法读取生成状态'
+  } finally {
+    historyRefreshing.value = false
+    scheduleHistoryRefresh()
+  }
+}
+
+async function loadReceipt(message) {
+  if (!message.runId || message.receiptLoading || !account.isCurrent()) return
+  message.receiptLoading = true
+  try {
+    const receipt = await aiPlatform.receipt(message.runId)
+    if (alive && account.isCurrent()) message.receipt = receipt
+  } catch (error) {
+    if (alive && account.isCurrent()) toast(error.message || '收据暂不可用')
+  } finally { message.receiptLoading = false }
 }
 
 async function removeConversation(id) {
@@ -917,6 +1018,7 @@ onMounted(async () => {
   window.addEventListener('resize', viewportChanged)
   window.addEventListener('resize', loadDesktopHistory)
   document.addEventListener('pointerdown', closeOutside)
+  document.addEventListener('visibilitychange', scheduleHistoryRefresh)
   viewportChanged()
   loadCatalog().then(() => { if (alive && account.isCurrent()) loadConfig() })
   loadDesktopHistory()
@@ -1192,6 +1294,11 @@ async function importTasks(){
             <div v-else-if="m.content" class="md" v-html="renderMarkdown(m.content)"></div>
             <span v-if="m.streaming" class="caret">▍</span>
           </div>
+          <div v-if="m.historyActive" class="msg-usage retry-row" role="status">
+            <span>{{ m.state === 'streaming' ? '该会话仍在生成' : '等待模型返回' }}</span>
+            <span v-if="historyRefreshError">{{ historyRefreshError }}</span>
+            <button type="button" class="btn btn-outline btn-sm" :disabled="historyRefreshing" @click="refreshHistoryStatus">刷新状态</button>
+          </div>
           <div v-if="m.failed || m.aborted || m.truncated" class="msg-usage retry-row" role="status">
             <span>{{ m.truncated ? '回复已达到模型输出上限' : m.aborted ? '已停止生成' : '回复中断，可重试' }}</span>
             <span v-if="m.error">{{ m.error }}</span>
@@ -1211,6 +1318,11 @@ async function importTasks(){
             <div class="msg-usage">只预填科目、方式与时长，不会自动开始计时；开始由你在专注页手动点。</div>
           </div>
           <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.truncated && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
+          <div v-if="m.receipt" class="msg-usage" aria-label="用量收据">
+            测试额度扣减 {{ m.receipt.debited_units ?? '待结算' }}，预占 {{ m.receipt.quote_units }}
+          </div>
+          <button v-else-if="isolatedText && m.runId && !m.historyActive && !m.streaming" type="button"
+            class="act-btn" :disabled="m.receiptLoading" @click="loadReceipt(m)">查看用量收据</button>
           <div v-if="m.tools?.length" class="msg-usage">已调用：{{ m.tools.map(t => `${t.name}${t.status === 'failed' ? '（失败）' : ''}`).join('、') }}<template v-if="m.tools.some(t => t.name === 'create_tasks' && t.status === 'done')">；任务草稿 {{ m.suggested_tasks?.length || 0 }} 项待确认，未写入任务清单</template></div>
           <details v-if="m.sources?.length" class="ai-sources">
             <summary>参考资料 {{ m.sources.length }} 条</summary>
@@ -1237,6 +1349,11 @@ async function importTasks(){
       <button class="btn btn-outline btn-sm jump-btn" @click="scrollBottom"><ArrowDown :size="16" />回到底部</button>
     </div>
     <div class="composer-dock">
+      <div v-if="wallet?.policy_version === 'isolated-text-v1' || walletError" class="composer-status" role="status">
+        <span v-if="walletError">测试额度暂不可读</span>
+        <span v-else>隔离文本验收 · 可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span>
+        <button v-if="walletError" class="act-btn" type="button" @click="refreshWallet">刷新额度</button>
+      </div>
       <div v-if="blocked && messages.length && blocked !== 'loading'" class="composer-status">
         <span>{{ blocked === 'vip' ? '今日免费次数已用完' : blocked === 'error' ? configError : blocked === 'platform' ? platformStatus : '请配置现有 AI 服务以继续对话' }}</span>
         <button v-if="blocked === 'error'" class="act-btn" @click="loadConfig">重新连接</button>
@@ -1249,7 +1366,7 @@ async function importTasks(){
       <input ref="officeInput" type="file" accept=".pdf,.docx,.pptx,.xlsx" multiple hidden @change="pickDocuments" />
       <input ref="audioInput" type="file" accept=".wav,.mp3,.webm,.m4a,.mp4" hidden @change="transcribeAudio" />
       <div class="ai-options">
-        <label><input v-model="useLearningRecords" type="checkbox" :disabled="sending || !!blocked || !!documents.length" />使用我的学习记录</label>
+        <label><input type="checkbox" :checked="!isolatedText && useLearningRecords" :disabled="isolatedText || sending || !!blocked || !!documents.length" @change="useLearningRecords = $event.target.checked" />使用我的学习记录</label>
         <label v-if="features.tools"><input v-model="useTools" type="checkbox" :disabled="sending || !!blocked || !!documents.length || !useLearningRecords || !canUseTools" />学习工具</label>
         <button type="button" class="act-btn search-btn" :aria-pressed="useSearch && canUseSearch"
           :disabled="sending || !!blocked || !canUseSearch"
@@ -1258,7 +1375,7 @@ async function importTasks(){
       </div>
       <p v-if="!blocked && privacyLocked" id="ai-privacy-status" class="composer-status">{{ privacyMessage }}</p>
       <p v-else-if="!blocked && documents.length" id="ai-privacy-status" class="composer-status">文档仅用于本次问答。再次引用原文时，请重新添加。</p>
-      <p v-else-if="!blocked && useLearningRecords" id="ai-privacy-status" class="composer-status">学习摘要或工具结果将发送给当前 AI 服务。</p>
+      <p v-else-if="!blocked && !isolatedText && useLearningRecords" id="ai-privacy-status" class="composer-status">学习摘要或工具结果将发送给当前 AI 服务。</p>
       <div v-if="!blocked && (dictating || readingFile || transcribing)" class="composer-status" role="status">
         {{ transcribing ? '正在转写音频…' : dictating ? '正在离线识别语音…' : '正在读取文件…' }}
         <button v-if="dictating" type="button" class="act-btn" @click="recognition?.stop()">停止录音</button>
@@ -1321,7 +1438,7 @@ async function importTasks(){
             <Square :size="15" fill="currentColor" />
           </button>
           <button v-else type="button" class="send-btn" aria-label="发送问题" :aria-busy="loadingConversation"
-            :disabled="!!blocked || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || transcribing || (!!documents.length && !canUseDocuments) || (!input.trim() && !attachments.length && !documents.length)"
+            :disabled="!!blocked || walletError || historyPending || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || transcribing || (!!documents.length && !canUseDocuments) || (!input.trim() && !attachments.length && !documents.length)"
             @click="send()"><Send :size="18" /></button>
         </div>
       </div>
