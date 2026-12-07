@@ -14,7 +14,7 @@ import { useTasksStore } from '../stores/tasks'
 import { useMistakesStore } from '../stores/mistakes'
 import { useAppStore } from '../stores/app'
 import { useClockStore } from '../stores/clock'
-import { ACTIVITIES } from '../data/subjects'
+import { ACTIVITIES, ACTIVITY_MAP } from '../data/subjects'
 import {
   fmtMinutes, todayKey, addDaysKey, diffDayKeys, mdLabel,
 } from '../utils/date'
@@ -85,7 +85,7 @@ const breakdown = computed(() => {
 const actStats = computed(() => {
   const m = {}
   rows.value.forEach((s) => {
-    const k = s.activityType || '_none'
+    const k = Object.hasOwn(ACTIVITY_MAP, s.activityType) ? s.activityType : '_none'
     m[k] = (m[k] || 0) + s.actualSec / 60
   })
   const total = Object.values(m).reduce((a, b) => a + b, 0)
