@@ -182,3 +182,19 @@ Gateway 基于 `a784e757793d46f99984b196154e31d3274e5f25` 增加免费运行的�
 - 跨日暂停以首次成功匹配账单的 UTC 日为准。请求所属日期继续用于金额汇总。录入时间及幂等重放都不会延长暂停。
 - 3 条日期回归在修复前失败，修复后通过。独立 PostgreSQL 16.2 探测实例验证首次匹配和重放行为。SQLite 迁移一致性校验通过。
 - 真实免费账单、后台金额及超限展示和独立复核仍待验收。`40920` 和生产发布约束继续保持。
+
+## 固定候选复核和部署依赖
+
+固定 main `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935`。入口来源 #131 `fbe6ba7119f5a5b642d418726e6a8e3f152c5866`、#132 `15d5ccd5c98200d781a68499b6b8de3e6235af9e`、#133 `7a2470abec9c3d8f5ea96efb2697a3bab6f1d6b3`、#134 `851ec950d2a1b61371b8023888730978b420f871`、#137 `93f054cbccaddbbc73e1934dd6730f747b21ef2c`。本人重新验证 #141 `e2b9759e840f07445d11f63749d2d75ed31745df` 的 99 个变更文件。
+
+- #131 固定 SHA 的 GitHub 后端 CI 退出 1，332 通过、6 失败、78 夹具错误。旧个人密钥与旧生成契约由 #134 的纯 AI 夹具和 #137 的跨模块迁移同窗口切换。#137 实际为 8 个修改的测试文件及 1 个新增夹具，9 个文件均在写入范围。组合包含 #134 `server/app/tests/test_ai.py`，`python -m pytest -n 3 --dist loadfile -q --tb=short app/tests` 退出 0、444 通过。生产计量门及个人密钥写入拒绝的断言保留。
+- 按 #131 CI 日志逐条比对 84 个报错测试节点，原有 26 个旧契约用例名称已随迁移调整。所有受影响文件在组合候选仍被收集，后端全量未跳过用例。
+- `npm test` 退出 0、664 通过，另行启动 `AI_ADMIN_BROWSER=1 npm test -- --run tests/ai-admin-browser.test.js` 退出 0，桌面及手机管理员流程通过。普通账号 390px 本地 Chromium 断线只重放原报价和请求键，扣减一次。随后取消，预占归零、余额不变。本轮使用本地 TLS，不涉及真实凭据。
+- #132 需补模型 `max_request_minor`、免费运行的 `free_run_id`、`ceiling_exceeded` 和已核对金额与未结预留的分别展示。#133 普通报价、断线和取消流程通过固定组合。#134 SSE 持久终态、幂等取消和特殊地址校验通过固定组合。#131 和 #137 由独立审查人复核。
+
+| 交付项 | 结果和负责人 |
+| --- | --- |
+| PyMuPDF 与中文 OCR | Codex 1 已锁定 `pymupdf==1.28.2` 的 PyPI SHA-256，镜像加入 Tesseract 及 `chi_sim`、`eng`，默认 `chi_sim+eng`。本地 API 镜像以非 root 在无网络条件下验证文本 PDF 第 1 页及扫描中文识别。Cloud 本地构建使用临时 CA 挂载以保留 TLS 校验。GitHub 容器验收加入同一测试。 |
+| 真实免费账单 | BLOCKED。当前仅有价目参考和合成账单，缺少含供应商请求 ID、实扣金额与币种的真实明细。Owner 或供应商账务管理员提供脱敏明细，Codex 1 对账验收。 |
+| 授权语音 | BLOCKED。缺已授权并可公开验收的 `audio_transcription` 与 `audio_speech` 模型及费用规则。Owner 确认授权，Codex 1 审核模型和计量，Codex 4 验收适配器。 |
+| Brave 搜索 | BLOCKED。验收环境缺服务端 `BRAVE_SEARCH_API_KEY`。由 Owner 或密钥管理员通过受管环境配置，Codex 1 与 Codex 4 接续验收。 |
