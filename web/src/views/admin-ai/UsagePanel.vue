@@ -17,6 +17,15 @@ const search = ref('')
 const status = ref('')
 const pendingOnly = ref(false)
 const detail = ref(null)
+const usageDetailFields = [
+  ['cached_input_tokens', '缓存输入 Token'],
+  ['cache_read_input_tokens', '读取缓存 Token'],
+  ['cache_creation_input_tokens', '创建缓存 Token'],
+  ['reasoning_tokens', '推理 Token'],
+]
+const detailCounts = computed(() => usageDetailFields
+  .map(([key, label]) => ({ key, label, value: detail.value?.usage_details?.[key] }))
+  .filter(({ value }) => Number.isInteger(value) && value >= 0))
 const { busy, error, run } = useRequest()
 const { error: modelError, run: runModels } = useRequest()
 const modelNames = computed(() => new Map(models.value.map(({ id, name }) => [id, name])))
@@ -154,8 +163,12 @@ onMounted(() => {
         <dt>估算成本</dt><dd>{{ money(detail.estimated_cost_minor, detail.currency) }}</dd>
         <dt>预算预留</dt><dd>{{ money(detail.reserved_cost_minor, detail.reserved_currency) }}</dd>
         <dt>用量质量</dt><dd>{{ detail.usage_quality ?? '未提供' }}</dd>
+        <template v-for="{ key, label, value } in detailCounts" :key="key">
+          <dt>{{ label }}</dt><dd>{{ number(value) }}</dd>
+        </template>
         <dt>发生时间（UTC）</dt><dd>{{ detail.created_at }}</dd>
       </dl>
+      <p v-if="detailCounts.length" class="ai-note">缓存和推理计数是输入、输出用量的细分。</p>
     </AiDialog>
   </section>
 </template>

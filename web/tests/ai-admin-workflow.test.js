@@ -14,6 +14,7 @@ const observation = {
   id: 41, model_id: draft.id, capability: 'text', status: 'succeeded', usage_quality: 'reported', input_tokens: 12,
   output_tokens: 7, provider_request_id: 'trace-safe', latency_ms: 150, cost_minor: null, currency: 'CNY',
   estimated_cost_minor: 1, reserved_cost_minor: 3, reserved_currency: 'CNY',
+  usage_details: { cached_input_tokens: 0, reasoning_tokens: 2 },
   created_at: '2026-12-07T06:00:00Z',
 }
 const supplierRates = { currency: 'CNY', input_minor_per_million: 0, output_minor_per_million: 2 }
@@ -140,6 +141,9 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('dialog').text()).toContain('供应商成本待核')
     expect(wrapper.get('dialog').text()).toContain('估算成本CNY 1')
     expect(wrapper.get('dialog').text()).toContain('预算预留CNY 3')
+    expect(wrapper.get('dialog').text()).toContain('缓存输入 Token0')
+    expect(wrapper.get('dialog').text()).toContain('推理 Token2')
+    expect(wrapper.get('dialog').text()).not.toContain('创建缓存 Token')
     expect(fetch).toHaveBeenCalledWith(base + '/logs?limit=25', expect.objectContaining({ method: 'GET' }))
   })
 
