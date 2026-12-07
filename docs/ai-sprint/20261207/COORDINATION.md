@@ -92,3 +92,10 @@ Codex 1 在 Gateway `2d95c13ea3d1bd9699c673f21c3bbb8312a0748f` 上增加通用�
 - `python -m pytest app/tests/test_ai_isolated_wallet.py app/tests/test_ai_platform_gateway.py app/tests/test_ai_stream_reliability.py app/tests/test_ai_multimodal.py app/tests/test_ai_protocol.py -q` 退出 0，56 项通过。包括非管理员拒绝、余额不符告警、费用未知、范围隔离、以及有历史余额及事件数据的 SQLite 迁移。
 - PostgreSQL 16.2 隔离 schema 执行 `python -m pytest app/tests/test_ai_isolated_wallet.py -q` 退出 0，9 项通过。以已存在额度桶及事件分别升级与降级 `a45f72cb8d11`，退出 0，额度与事件匹配。
 - 独立报价、生产费率、真实供应商账单映射、人工差异处理及全量合并回归仍在后续范围。生产保留 `40920`。
+
+## 管理员可配置的供应商价目
+
+Codex 1 在 Gateway `4a08af45bfdd35b5946ee022f0c78037238a745a` 上交付模型费率草稿字段。管理员可保存币种或站内额度、按量或按次价格、分档条件、不同缓存价格、分组倍率和来源。修改与清除进入模型审计。附件价目不预置为默认模型价格。探测仍使用现有供应商费率及预算，生产收费继续由 `40920` 阻断。
+
+- 组合 AI 后端 57 项通过，覆盖管理员权限、保留旧费率、保存与清除、按次校验、草稿审计和 SQLite 迁移。PostgreSQL 16.2 升级与降级 `e18a650e2b47` 保留旧探测费率。
+- 后台表单和审计交互由 Codex 2 在 #132 接入，接口见 [模型费率合同](API-CONTRACT.md)。既有模型编辑可录入输入、输出和探测预算。新增草稿尚待浏览器验收。

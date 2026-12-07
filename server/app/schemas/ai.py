@@ -77,6 +77,8 @@ Capability = Literal['text', 'vision', 'tools', 'reasoning']
 Capabilities = Annotated[list[Capability], Field(max_length=4)]
 ModelStatus = Literal['draft', 'published', 'unlisted', 'disabled']
 ModelAccess = Literal['restricted', 'all']
+CurrencyCode = Annotated[str, StringConstraints(pattern=r'^[A-Z]{3}$')]
+PriceDecimal = Annotated[str, StringConstraints(pattern=r'^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,8})?$')]
 
 
 class PlatformInput(BaseModel):
@@ -86,7 +88,8 @@ class PlatformInput(BaseModel):
 class PlatformPatch(PlatformInput):
     @model_validator(mode='after')
     def validate_fields(self):
-        if not self.model_fields_set or any(getattr(self, field) is None for field in self.model_fields_set - {'supplier_rates', 'probe_max_cost_minor'}):
+        nullable = {'supplier_rates', 'probe_max_cost_minor', 'supplier_pricing_draft'}
+        if not self.model_fields_set or any(getattr(self, field) is None for field in self.model_fields_set - nullable):
             raise ValueError('必须提供有效的变更字段')
         return self
 
@@ -112,9 +115,49 @@ class AIKeyRotation(PlatformInput):
 
 
 class AISupplierRates(PlatformInput):
-    currency: Annotated[str, StringConstraints(pattern=r'^[A-Z]{3}$')]
+    currency: CurrencyCode
     input_minor_per_million: int = Field(ge=0, le=1_000_000_000, strict=True)
     output_minor_per_million: int = Field(ge=0, le=1_000_000_000, strict=True)
+
+
+class AIPricingTier(PlatformInput):
+    condition: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
+    input: PriceDecimal | None = None
+    output: PriceDecimal | None = None
+    cache_read: PriceDecimal | None = None
+    cache_write: PriceDecimal | None = None
+    cache_write_1h: PriceDecimal | None = None
+    per_request: PriceDecimal | None = None
+
+
+class AICreditConversion(PlatformInput):
+    currency: CurrencyCode
+    currency_per_credit: PriceDecimal
+
+
+class AISupplierPricingDraft(PlatformInput):
+    basis: Literal['per_million_tokens', 'per_request']
+    unit: CurrencyCode | Literal['platform_credit']
+    tiers: Annotated[list[AIPricingTier], Field(min_length=1, max_length=12)]
+    group: PlatformName | None = None
+    group_multiplier: PriceDecimal | None = None
+    credit_conversion: AICreditConversion | None = None
+    source: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=350)] | None = None
+
+    @model_validator(mode='after')
+    def validate_prices(self):
+        if self.unit != 'platform_credit' and self.credit_conversion is not None:
+            raise ValueError('仅站内额度价格可填写充值换算')
+        conditions = {tier.condition for tier in self.tiers}
+        if len(self.tiers) > 1 and (None in conditions or len(conditions) != len(self.tiers)):
+            raise ValueError('多档费率必须明确且分别填写适用条件')
+        for tier in self.tiers:
+            token_rates = (tier.input, tier.output, tier.cache_read, tier.cache_write, tier.cache_write_1h)
+            if self.basis == 'per_request' and (tier.per_request is None or any(rate is not None for rate in token_rates)):
+                raise ValueError('按次费率必须填写每次价格')
+            if self.basis == 'per_million_tokens' and (tier.input is None or tier.output is None or tier.per_request is not None):
+                raise ValueError('按 Token 费率必须填写输入和输出价格')
+        return self
 
 
 class AIModelCreate(PlatformInput):
@@ -123,6 +166,7 @@ class AIModelCreate(PlatformInput):
     name: PlatformName
     capabilities: Capabilities = Field(default_factory=list)
     supplier_rates: AISupplierRates | None = None
+    supplier_pricing_draft: AISupplierPricingDraft | None = None
     probe_max_cost_minor: int | None = Field(default=None, ge=1, le=1_000_000_000, strict=True)
 
 
@@ -132,6 +176,7 @@ class AIModelPatch(PlatformPatch):
     status: ModelStatus | None = None
     access: ModelAccess | None = None
     supplier_rates: AISupplierRates | None = None
+    supplier_pricing_draft: AISupplierPricingDraft | None = None
     probe_max_cost_minor: int | None = Field(default=None, ge=1, le=1_000_000_000, strict=True)
 
 

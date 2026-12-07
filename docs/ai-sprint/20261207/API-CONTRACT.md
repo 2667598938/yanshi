@@ -12,8 +12,8 @@
 | POST `/admin/ai/connections/{id}/rotate` | `{api_key}` | 连接对象 |
 | POST `/admin/ai/connections/{id}/discover` | 无请求体 | `{items}`；创建草稿，重复发现保留平台 ID 和人工配置 |
 | GET `/admin/ai/models` | 管理员会话 | `{items}` |
-| POST `/admin/ai/models` | `{connection_id, provider_model_id, name, capabilities?, supplier_rates?, probe_max_cost_minor?}` | 模型对象 |
-| PATCH `/admin/ai/models/{id}` | `{name?, capabilities?, status?, access?, supplier_rates?, probe_max_cost_minor?}` | 模型对象 |
+| POST `/admin/ai/models` | `{connection_id, provider_model_id, name, capabilities?, supplier_rates?, supplier_pricing_draft?, probe_max_cost_minor?}` | 模型对象 |
+| PATCH `/admin/ai/models/{id}` | `{name?, capabilities?, status?, access?, supplier_rates?, supplier_pricing_draft?, probe_max_cost_minor?}` | 模型对象 |
 | PUT `/admin/ai/models/{id}/grants/{user_id}` | `{allowed}` | `{allowed}` |
 | POST `/admin/ai/models/{id}/probe` | `{capability}` | 调用观测对象；固定合成输入，由管理员主动触发 |
 | POST `/ai/runs` | `{model_id, request_id?, scene?, content, conversation_id?}` | 启用隔离钱包时返回 SSE，其他环境返回 HTTP 409 / `40920` |
@@ -27,6 +27,8 @@
 观测含 `id, model_id, capability, status, usage_quality, input_tokens, output_tokens, usage_details, provider_request_id, latency_ms, cost_minor, estimated_cost_minor, currency, reserved_cost_minor, reserved_currency, created_at`。用量未知或供应商响应没有可核实成本时相应字段为 `null`。供应商成本、原始用量和研时 Token 分开。`usage_details` 保留协议明确返回的缓存和推理计数。成本估算以归一后的输入和输出总量计算，不重复加入细分量。OpenAI 兼容和 Anthropic 适配器当前依据真实返回的原始用量做观测，费率估算和供应商账单分别留字段，两协议响应缺少已核实账单金额时 `cost_minor` 为 `null`。探测状态可为 `dispatching`、`succeeded`、`failed`、`truncated`、`canceled`、`unknown`、`superseded`。失败也保留观测，无自动重发。
 
 管理员启用生成型探测前，运行环境配置 `AI_PROBE_DAILY_LIMIT`、`AI_PROBE_DAILY_BUDGET_MINOR`、`AI_PROBE_CURRENCY` 和可选的 `AI_PROBE_MAX_CONCURRENCY`。预算按 UTC 日累计。运营人员为模型录入 `supplier_rates: {currency, input_minor_per_million, output_minor_per_million}` 和经供应商规则核定的 `probe_max_cost_minor`。费率与当日预算币种一致时才能占用独立运维预算。系统按最大额度保守占用，未知失败继续计预算，估算超过已预留额度时阻止当日后续探测。以上均指供应商成本最小货币单位。生产启动需要独立的 `AI_KEY_ENC_SECRET`。
+
+模型的 `supplier_pricing_draft` 供管理员录入候选价目。省略字段时原值保留，发送 `null` 可清除。修改前后写入模型审计。`basis` 为 `per_million_tokens` 或 `per_request`，`unit` 为币种三字母代码或 `platform_credit`。`tiers` 接受 1 到 12 条，多档需分别填写不同的 `condition`。按量档填写 `input`、`output`，可填 `cache_read`、`cache_write`、`cache_write_1h`。按次档填写 `per_request`。可选填 `group`、`group_multiplier`、`source`。站内额度可以同时填写 `credit_conversion: {currency, currency_per_credit}`。价格、换算值和倍率都使用非负十进制字符串，保留最多八位小数。模型列表返回保存的草稿。探测仍读取已配置的 `supplier_rates`。正式收费须走后续报价和结算准入。
 
 正式聊天使用目录中的稳定 `model_id`，由服务器解析连接和密钥。当前目录的 `chat_available: false`、`blocked_code: 40920` 表示正式平台聊天尚未开放。普通用户发起正式平台调用应收到 HTTP 409、业务码 `40920`，且无供应商出站。即使账户同时拥有管理员身份，普通用户入口也走同一个门。请求中的 `use_learning_records` 当前默认关闭，目录暂未公布正式执行中的上下文退出能力。供应商原生模型 ID 仅用于后台发现和管理。目录返回 `personal_api_enabled: false` 供客户端移除个人供应商配置入口。旧 `PUT /ai/key` 返回 HTTP 403，旧 `POST /ai/models`、`POST /ai/chat`、`POST /ai/chat/stream` 及 `POST /ai/mistake-extract` 在结算关闭期间返回 HTTP 409 / `40920`。历史读取、历史会话操作和凭据删除保留。
 

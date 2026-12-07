@@ -15,6 +15,7 @@ def model_view(row):
         'id': row.id, 'connection_id': row.connection_id, 'provider_model_id': row.provider_model_id,
         'name': row.name, 'capabilities': row.capabilities, 'verified_capabilities': row.verified_capabilities,
         'status': row.status, 'access': row.access, 'supplier_rates': row.supplier_rates,
+        'supplier_pricing_draft': row.supplier_pricing_draft,
         'probe_max_cost_minor': row.probe_max_cost_minor,
     }
 
@@ -89,7 +90,8 @@ def update(db, actor_id, model_id, body):
             raise ApiError(409, 40921, '只能上架已启用连接中的模型')
     if row.status != 'published':
         remove_route(routing, row.id)
-    row.revision += 1
+    if fields.keys() != {'supplier_pricing_draft'}:
+        row.revision += 1
     view = model_view(row)
     record_change(db, actor_id, 'model.update', row.id, {
         'before': before, 'after': view, 'routing_before': routes_before, 'routing_after': routing_view(routing),

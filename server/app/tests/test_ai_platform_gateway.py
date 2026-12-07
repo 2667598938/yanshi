@@ -154,6 +154,45 @@ def enable_probes(client, admin, model_id, capabilities):
     }))
 
 
+def test_admin_supplier_pricing_draft_is_editable_and_separate_from_probe_rates(platform, upstream):
+    client, admin, member, _ = platform
+    cfg = connection(client, admin)
+    model = data(client.post(ADMIN + '/models', headers=admin, json={
+        'name': 'Price fixture', 'connection_id': cfg['id'], 'provider_model_id': 'price-fixture',
+    }))
+    assert model['supplier_pricing_draft'] is None
+    model_id = model['id']
+    route = f'{ADMIN}/models/{model_id}'
+    active = enable_probes(client, admin, model_id, ['text'])['supplier_rates']
+    draft = {
+        'basis': 'per_million_tokens', 'unit': 'platform_credit', 'group': 'fixture-group',
+        'credit_conversion': {'currency': 'CNY', 'currency_per_credit': '0.99991234'},
+        'group_multiplier': '0.6', 'source': 'synthetic price evidence',
+        'tiers': [
+            {'condition': 'short input', 'input': '0.5000', 'output': '4', 'cache_read': '0.0250'},
+            {'condition': 'long input', 'input': '1.2500', 'output': '8', 'cache_write_1h': '0.12500001'},
+        ],
+    }
+    assert client.patch(route, headers=member, json={'supplier_pricing_draft': draft}).status_code == 403
+    saved = data(client.patch(route, headers=admin, json={'supplier_pricing_draft': draft}))
+    assert saved['supplier_pricing_draft']['tiers'][1]['cache_write_1h'] == '0.12500001'
+    assert saved['supplier_pricing_draft']['credit_conversion'] == draft['credit_conversion']
+    assert saved['supplier_rates'] == active
+    assert data(client.patch(route, headers=admin, json={'name': 'Renamed'}))['supplier_pricing_draft'] == saved['supplier_pricing_draft']
+    attempt = data(client.post(route + '/probe', headers=admin, json={'capability': 'text'}))
+    assert attempt['estimated_cost_minor'] == 2 and attempt['cost_minor'] is None
+    per_request = {'basis': 'per_request', 'unit': 'CNY', 'tiers': [{'per_request': '0.1250'}]}
+    invalid = {**per_request, 'tiers': [{'per_request': '0.1250', 'input': '2'}]}
+    assert client.patch(route, headers=admin, json={'supplier_pricing_draft': invalid}).status_code == 400
+    assert data(client.patch(route, headers=admin, json={
+        'supplier_pricing_draft': per_request,
+    }))['supplier_pricing_draft']['tiers'][0]['per_request'] == '0.1250'
+    audit = data(client.get(ADMIN + '/audit', headers=admin))['items'][0]
+    assert audit['changes']['before']['supplier_pricing_draft'] == saved['supplier_pricing_draft']
+    assert audit['changes']['after']['supplier_pricing_draft']['basis'] == 'per_request'
+    assert data(client.patch(route, headers=admin, json={'supplier_pricing_draft': None}))['supplier_pricing_draft'] is None
+
+
 def test_access_lifecycle_discovery_rotation_and_audit(platform, upstream):
     client, admin, member, uid = platform
     seen, sni, _, _, _ = upstream
@@ -353,6 +392,12 @@ def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, mon
         db.execute(text("""INSERT INTO ai_platform_attempts (id, connection_id, actor_id, capability, status, usage_quality,
                        reserved_cost_minor, reserved_currency, created_at)
                        VALUES (1, 'fixture', 1, 'text', 'succeeded', 'unknown', 1, 'USD', CURRENT_TIMESTAMP)"""))
+        db.execute(text("""INSERT INTO ai_platform_models (id, connection_id, provider_model_id, name, capabilities,
+                       verified_capabilities, status, access, supplier_rates, revision)
+                       VALUES ('prior-model', 'fixture', 'prior-provider-model', 'Prior model', '[]', '[]',
+                       'draft', 'restricted', :rates, 1)"""), {'rates': json.dumps({
+            'currency': 'CNY', 'input_minor_per_million': 50, 'output_minor_per_million': 100,
+        })})
     command.upgrade(config, 'd32f84a741e6')
     with engine.begin() as db:
         db.execute(text("""INSERT INTO ai_wallet_buckets (id, user_id, grant_key, available, reserved, expires_at)
@@ -365,6 +410,8 @@ def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, mon
         assert json.loads(db.scalar(text('SELECT usage_details FROM ai_platform_attempts WHERE id = 1'))) == {}
         assert db.execute(text('SELECT scope, available FROM ai_wallet_buckets WHERE id = 1')).one() == ('general', 17)
         assert db.scalar(text('SELECT available_delta FROM ai_wallet_events WHERE bucket_id = 1')) == 17
+        rates, draft = db.execute(text('SELECT supplier_rates, supplier_pricing_draft FROM ai_platform_models')).one()
+        assert json.loads(rates)['input_minor_per_million'] == 50 and draft is None
     command.downgrade(config, previous)
     assert 'ai_platform_models' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
