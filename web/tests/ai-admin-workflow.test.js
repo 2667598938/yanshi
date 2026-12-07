@@ -353,6 +353,38 @@ describe('AI 管理合同', () => {
     expect(wrapper.text()).toContain('用户授权已撤销')
   })
 
+  it('在概览展示各模型能力的最近异常并打开对应观测', async () => {
+    const visionFailure = { ...observation, id: 45, capability: 'vision', status: 'failed', provider_request_id: 'vision-trace', error: 'upstream_http_error' }
+    let recent = [
+      { ...observation, id: 46, capability: 'vision', status: 'dispatching' },
+      visionFailure,
+      { ...observation, id: 44, capability: 'vision', status: 'unknown', error: 'attempt_expired' },
+      { ...observation, id: 43, status: 'succeeded' },
+      { ...observation, id: 42, status: 'truncated' },
+    ]
+    await render((url) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [draft] })
+      if (path === base + '/usage') return envelope({ items: recent, next_before_id: null })
+      throw new Error('Unexpected API request ' + url)
+    })
+    const incidents = wrapper.get('[aria-label^=近期探测异常表格]')
+    expect(incidents.findAll('tbody tr')).toHaveLength(1)
+    expect(incidents.text()).toContain('图片')
+    expect(incidents.text()).toContain('供应商拒绝请求')
+    expect(incidents.text()).not.toContain('已截断')
+    await click('请求详情')
+    expect(wrapper.get('dialog').text()).toContain('vision-trace')
+    expect(wrapper.get('dialog').text()).toContain('观测 ID45')
+    await wrapper.get('dialog button[aria-label="关闭"]').trigger('click')
+    recent = [{ ...visionFailure, id: 47, status: 'succeeded', error: null }, ...recent]
+    await click('刷新')
+    expect(wrapper.text()).toContain('近期观测中未发现探测异常')
+    expect(wrapper.find('[aria-label^=近期探测异常表格]').exists()).toBe(false)
+  })
+
   it('网关未部署时显示失败状态', async () => {
     await render(() => denied('Not found', 404))
     expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')

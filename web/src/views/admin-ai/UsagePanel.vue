@@ -2,11 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { RefreshCw } from 'lucide-vue-next'
 import { aiAdminApi } from '../../api/aiAdmin'
-import AiDialog from './AiDialog.vue'
+import AiObservationDialog from './AiObservationDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
 import AuditPanel from './AuditPanel.vue'
-import { capabilityLabels, costs, labelFor, matches, money, number, observationStatuses, probeFailure, useRequest } from './state'
+import { capabilityLabels, costs, labelFor, matches, money, number, observationStatuses, useRequest } from './state'
 
 const view = ref('usage')
 const page = ref(1)
@@ -18,16 +18,6 @@ const search = ref('')
 const status = ref('')
 const pendingOnly = ref(false)
 const detail = ref(null)
-const failure = computed(() => detail.value ? probeFailure(detail.value) : '')
-const usageDetailFields = [
-  ['cached_input_tokens', '缓存输入 Token'],
-  ['cache_read_input_tokens', '读取缓存 Token'],
-  ['cache_creation_input_tokens', '创建缓存 Token'],
-  ['reasoning_tokens', '推理 Token'],
-]
-const detailCounts = computed(() => usageDetailFields
-  .map(([key, label]) => ({ key, label, value: detail.value?.usage_details?.[key] }))
-  .filter(({ value }) => Number.isInteger(value) && value >= 0))
 const { busy, error, run } = useRequest()
 const { error: modelError, run: runModels } = useRequest()
 const modelNames = computed(() => new Map(models.value.map(({ id, name }) => [id, name])))
@@ -158,24 +148,7 @@ onMounted(() => {
           </div>
         </details>
       </template>
-      <AiDialog v-if="detail" title="请求详情" @dismiss="detail = null">
-        <dl class="ai-details">
-          <dt>观测 ID</dt><dd>{{ detail.id }}</dd>
-          <dt>模型 ID</dt><dd>{{ detail.model_id }}</dd>
-          <dt>供应商请求 ID</dt><dd>{{ detail.provider_request_id ?? '未提供' }}</dd>
-          <dt>请求状态</dt><dd>{{ labelFor(observationStatuses, detail.status) }}</dd>
-          <template v-if="failure"><dt>故障原因</dt><dd>{{ failure }}</dd></template>
-          <dt>供应商成本</dt><dd>{{ money(detail.cost_minor, detail.currency, '待核') }}</dd>
-          <dt>估算成本</dt><dd>{{ money(detail.estimated_cost_minor, detail.currency) }}</dd>
-          <dt>预算预留</dt><dd>{{ money(detail.reserved_cost_minor, detail.reserved_currency) }}</dd>
-          <dt>用量质量</dt><dd>{{ detail.usage_quality ?? '未提供' }}</dd>
-          <template v-for="{ key, label, value } in detailCounts" :key="key">
-            <dt>{{ label }}</dt><dd>{{ number(value) }}</dd>
-          </template>
-          <dt>发生时间（UTC）</dt><dd>{{ detail.created_at }}</dd>
-        </dl>
-        <p v-if="detailCounts.length" class="ai-note">缓存和推理计数是输入、输出用量的细分。</p>
-      </AiDialog>
+      <AiObservationDialog v-if="detail" :observation="detail" @dismiss="detail = null" />
     </template>
   </section>
 </template>

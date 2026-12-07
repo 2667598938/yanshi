@@ -3,7 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { RefreshCw } from 'lucide-vue-next'
 import { aiAdminApi } from '../../api/aiAdmin'
 import AiFeedback from './AiFeedback.vue'
-import { costs, errorMessage, money, number, useRequest } from './state'
+import AiObservationDialog from './AiObservationDialog.vue'
+import { capabilityLabels, costs, errorMessage, labelFor, money, number, observationStatuses, probeFailure, useRequest } from './state'
 
 const emit = defineEmits(['navigate'])
 const summary = ref(null)
@@ -11,6 +12,7 @@ const models = ref(null)
 const connections = ref(null)
 const observations = ref(null)
 const warnings = ref([])
+const detail = ref(null)
 const { busy, error, run } = useRequest()
 
 async function load() {
@@ -39,6 +41,22 @@ const available = computed(() => models.value && connections.value
 const alerts = computed(() => (models.value ?? []).filter((model) => model.status === 'published' && (
   (!model.capabilities.includes('text') || !model.verified_capabilities.includes('text')) || (connections.value && !channelById.value.get(model.connection_id)?.enabled)
 )))
+const modelNameById = computed(() => new Map((models.value ?? []).map(({ id, name }) => [id, name])))
+const abnormalStatuses = new Set(['failed', 'truncated', 'unknown'])
+const probeIncidents = computed(() => {
+  const seen = new Set()
+  const incidents = []
+  // The usage cursor orders attempts by descending ID, with the most recent first.
+  for (const entry of observations.value ?? []) {
+    if (entry.status === 'dispatching') continue
+    const key = JSON.stringify([entry.model_id, entry.capability])
+    if (seen.has(key)) continue
+    seen.add(key)
+    if (abnormalStatuses.has(entry.status)) incidents.push(entry)
+  }
+  return incidents
+})
+
 const probeBudget = computed(() => summary.value?.probe_budget)
 const rates = computed(() => {
   const rows = observations.value ?? []
@@ -115,5 +133,30 @@ const rates = computed(() => {
     </ul>
     <p v-if="models && connections && !alerts.length" class="ai-note">已发布模型未发现渠道或文本验证配置异常。</p>
     <p v-if="!models || !connections" class="ai-note">模型配置异常暂无法核查。</p>
+
+    <div class="ai-section-head ai-subsection"><h3>近期探测异常</h3></div>
+    <p class="ai-note">范围为最近 25 条观测。按每个模型能力最近一次已结束的探测判断异常。</p>
+    <div v-if="probeIncidents.length" class="ai-table-wrap" tabindex="0" aria-label="近期探测异常表格，可横向滚动">
+      <table class="ai-table">
+        <thead><tr><th scope="col">模型 / 能力</th><th scope="col">结果</th><th scope="col">发生时间（UTC）</th><th scope="col">操作</th></tr></thead>
+        <tbody>
+          <tr v-for="entry in probeIncidents" :key="entry.id">
+            <td class="ai-break">
+              <strong>{{ modelNameById.get(entry.model_id) ?? entry.model_id }}</strong>
+              <small>{{ labelFor(capabilityLabels, entry.capability) }}</small>
+            </td>
+            <td>
+              <span class="ai-chip">{{ labelFor(observationStatuses, entry.status) }}</span>
+              <small v-if="probeFailure(entry)">{{ probeFailure(entry) }}</small>
+            </td>
+            <td><time :datetime="entry.created_at">{{ entry.created_at }}</time></td>
+            <td><button class="ai-link" @click="detail = entry">请求详情</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p v-else-if="observations" class="ai-empty">{{ observations.length ? '近期观测中未发现探测异常。' : '尚无近期探测记录。' }}</p>
+    <p v-else-if="!busy" class="ai-note">探测异常暂无法核查，请刷新后再试。</p>
+    <AiObservationDialog v-if="detail" :observation="detail" @dismiss="detail = null" />
   </section>
 </template>
