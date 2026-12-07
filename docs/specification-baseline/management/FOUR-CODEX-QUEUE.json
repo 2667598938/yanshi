@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "ONB-D01-R01",
-    "next_action": "接续游客专注 路线：核对计时所有权、离线写入、焦点与正式账号区隔。游客任务 #159 依赖 #156；正式身份和显式导入保留原门禁。",
+    "next_task_id": "OWN-D12",
+    "next_action": "核对发布版本是否可读并补齐部署验证；游客计时入口继续等待合格的跨标签页唯一写入证据。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "current_pr": 144
@@ -3753,18 +3753,23 @@
       "status": "review",
       "dev_status": "implemented",
       "audit_status": "pending",
-      "runtime_status": "local_partial_pass",
+      "runtime_status": "PostgreSQL 17 migration fixture and standard CI passed",
       "pr": 148,
-      "candidate_sha": "e933f0ffee81524cf366a56ae51d928d213e90e5",
+      "candidate_sha": "c99b898be696320e259dc9e5322a4c076b9d0427",
       "workspace": "/workspace/yanshi-pg-migration",
       "target_branch": "fix/postgres-room-capacity-migration-20261207",
       "write_paths": [
-        "server/alembic/versions/d4f6a8b0c2e4_room_types_and_capacity.py"
+        "server/alembic/versions/d4f6a8b0c2e4_room_types_and_capacity.py",
+        ".github/workflows/postgres-migrations.yml",
+        "server/app/tests/postgres_room_migration_check.py",
+        "server/requirements-postgresql-ci.lock",
+        "server/scripts/check_postgres_room_migration.sh"
       ],
       "source_evidence": [
         "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
       ],
-      "next_action": "回读同 SHA CI，执行独立复核并按适用闸门交付。"
+      "next_action": "常规 CI 和 PostgreSQL 制品已回读，待固定候选独立复核和相应发布闸门。",
+      "supersedes_candidate_sha": "e933f0ffee81524cf366a56ae51d928d213e90e5"
     },
     {
       "id": "STAT-D02",
@@ -4099,6 +4104,130 @@
         "#156 父切片只依赖不自动迁移的隔离修复。父集成后重定位 PR；主动导入仍按 B09 跟踪。"
       ],
       "next_action": "保留已实施候选和运行证据；父候选通过独立审查及集成，重新定位 PR 后继续本候选审查。"
+    },
+    {
+      "id": "ONB-D01-R01",
+      "pr": 160,
+      "candidate_sha": "89e5cb6b3f2ae95fc6218fce946ff240b5185f82",
+      "target_branch": "fix/guest-focus-record-isolation-20261207",
+      "workspace": "/workspace/yanshi-guest-focus",
+      "title": "隔离游客专注结算和同步队列",
+      "scope": "隔离游客专注结算和同步队列",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "55566242c8f0a00920c5a25beecf3d18261bc33a",
+      "status": "blocked",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "ONB-D01-R03"
+      ],
+      "write_paths": [
+        "web/src/stores/timer.js",
+        "web/tests/focus-finish-recovery.test.js",
+        "web/tests/timer-lease.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "19 targeted, 697 frontend, 1 skipped, manual CI passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "#156 独立审查与集成；计时入口仍缺跨标签页唯一写入验证。"
+      ]
+    },
+    {
+      "id": "CAT-D01",
+      "pr": 161,
+      "candidate_sha": "d381bc1756d949225450524d1cb577cb1712e608",
+      "target_branch": "fix/dream-school-read-projection-20261207",
+      "workspace": "/workspace/yanshi-catalog-projection",
+      "title": "按本人覆盖和隐藏登记读取共享梦校示例",
+      "scope": "按本人覆盖和隐藏登记读取共享梦校示例",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "server/app/models/attachment.py",
+        "server/app/routers/schools.py",
+        "server/app/services/attachments.py",
+        "server/app/services/schools.py",
+        "server/app/tests/test_schools.py"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "17 school, attachment and deployment tests passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "全国招生目录、字段级证据、正式发布及独立审查另验。"
+      ]
+    },
+    {
+      "id": "CAT-A04",
+      "pr": 162,
+      "candidate_sha": "daef986ca8da14e6faec8d44c3dec262c89d0e06",
+      "target_branch": "fix/personal-school-choice-snapshot-20261207",
+      "workspace": "/workspace/yanshi-school-choices",
+      "title": "本人梦校选项遵守目录及离线空缓存",
+      "scope": "本人梦校选项遵守目录及离线空缓存",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/stores/schools.js",
+        "web/tests/school-catalog.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "20 targeted, 694 frontend passed, 1 skipped",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "候选独立审查和正式发布待验。"
+      ]
+    },
+    {
+      "id": "OWN-D13-R03",
+      "pr": 163,
+      "candidate_sha": "8f1b0b0a0731402e8fec9a17139b9ac4e47af60c",
+      "target_branch": "fix/release-restore-verification-20261207",
+      "workspace": "/workspace/yanshi-release-restore",
+      "title": "发布迁移前检验同一归档可恢复",
+      "scope": "发布迁移前检验同一归档可恢复",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "da5649a7e91603c370663172fd170120c9694392",
+      "status": "blocked",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "OWN-D13"
+      ],
+      "write_paths": [
+        "deploy/azure/README.md",
+        "deploy/azure/ci-smoke.sh",
+        "deploy/azure/deploy.sh",
+        "server/app/services/backup.py",
+        "server/app/tests/test_backup_restore.py",
+        "server/scripts/backup.py"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "8 targeted, isolated backup CLI success and failure preservation passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "#155 独立审查和集成；生产备份与异地/远程对象独立验收。"
+      ]
     }
   ],
   "required_workflows_by_pr": {

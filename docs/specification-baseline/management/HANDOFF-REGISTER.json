@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "ONB-D01-R01",
-    "next_action": "接续游客专注 路线：核对计时所有权、离线写入、焦点与正式账号区隔。游客任务 #159 依赖 #156；正式身份和显式导入保留原门禁。",
+    "next_task_id": "OWN-D12",
+    "next_action": "核对发布版本是否可读并补齐部署验证；游客计时入口继续等待合格的跨标签页唯一写入证据。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "project": "Yanshi",
@@ -48,12 +48,14 @@
       "gh pr view 147",
       "python3 tools/codex_queue.py",
       "gh pr view 156",
-      "gh pr view 159"
+      "gh pr view 159",
+      "gh pr view 148",
+      "gh pr view 163"
     ],
     "current_pr": 144,
     "executor_model": "GPT-6 based Codex",
-    "last_observed_head": "72ba486e700c2ef826551765bccad2c472223695",
-    "last_observed_remote_sha": "72ba486e700c2ef826551765bccad2c472223695",
+    "last_observed_head": "878b324811bc2d2504021e64660b2e469fba82c7",
+    "last_observed_remote_sha": "878b324811bc2d2504021e64660b2e469fba82c7",
     "working_tree_at_last_boundary": "clean",
     "last_verified_candidates": [
       {
@@ -252,6 +254,80 @@
           "web/tests/tasks-today-count.test.js"
         ],
         "local_status": "71 targeted, 697 frontend, 1 skipped, Chromium app journey passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ENG-D12",
+        "pr": 148,
+        "candidate_sha": "c99b898be696320e259dc9e5322a4c076b9d0427",
+        "branch": "fix/postgres-room-capacity-migration-20261207",
+        "workspace": "/workspace/yanshi-pg-migration",
+        "local_status": "PostgreSQL 17 and standard CI passed; GitHub proof archive verified",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D01-R01",
+        "pr": 160,
+        "candidate_sha": "89e5cb6b3f2ae95fc6218fce946ff240b5185f82",
+        "branch": "fix/guest-focus-record-isolation-20261207",
+        "workspace": "/workspace/yanshi-guest-focus",
+        "paths": [
+          "web/src/stores/timer.js",
+          "web/tests/focus-finish-recovery.test.js",
+          "web/tests/timer-lease.test.js"
+        ],
+        "local_status": "19 targeted, 697 frontend, 1 skipped, manual CI passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "CAT-D01",
+        "pr": 161,
+        "candidate_sha": "d381bc1756d949225450524d1cb577cb1712e608",
+        "branch": "fix/dream-school-read-projection-20261207",
+        "workspace": "/workspace/yanshi-catalog-projection",
+        "paths": [
+          "server/app/models/attachment.py",
+          "server/app/routers/schools.py",
+          "server/app/services/attachments.py",
+          "server/app/services/schools.py",
+          "server/app/tests/test_schools.py"
+        ],
+        "local_status": "17 school, attachment and deployment tests passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "CAT-A04",
+        "pr": 162,
+        "candidate_sha": "daef986ca8da14e6faec8d44c3dec262c89d0e06",
+        "branch": "fix/personal-school-choice-snapshot-20261207",
+        "workspace": "/workspace/yanshi-school-choices",
+        "paths": [
+          "web/src/stores/schools.js",
+          "web/tests/school-catalog.test.js"
+        ],
+        "local_status": "20 targeted, 694 frontend passed, 1 skipped",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "OWN-D13-R03",
+        "pr": 163,
+        "candidate_sha": "8f1b0b0a0731402e8fec9a17139b9ac4e47af60c",
+        "branch": "fix/release-restore-verification-20261207",
+        "workspace": "/workspace/yanshi-release-restore",
+        "paths": [
+          "deploy/azure/README.md",
+          "deploy/azure/ci-smoke.sh",
+          "deploy/azure/deploy.sh",
+          "server/app/services/backup.py",
+          "server/app/tests/test_backup_restore.py",
+          "server/scripts/backup.py"
+        ],
+        "local_status": "8 targeted, isolated backup CLI success and failure preservation passed",
         "audit_status": "pending",
         "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
       }
