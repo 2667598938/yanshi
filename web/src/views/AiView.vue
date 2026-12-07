@@ -100,7 +100,9 @@ const catalogModels = computed(() => catalog.value?.models || [])
 const platform = computed(() => catalog.value?.chat_available === true)
 const wallet = ref(null)
 const walletError = ref(false)
+const walletUnavailable = ref(false)
 const pendingWallet = ref(null)
+const pendingWalletBlocksSend = computed(() => !!pendingWallet.value && !walletUnavailable.value)
 const walletRecovering = ref(false)
 const walletRecoveryError = ref('')
 let walletRecoveryController
@@ -148,6 +150,7 @@ async function refreshWallet() {
   if (!platform.value) {
     wallet.value = null
     walletError.value = false
+    walletUnavailable.value = false
     return
   }
   try {
@@ -155,12 +158,12 @@ async function refreshWallet() {
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
     wallet.value = summary
     walletError.value = false
+    walletUnavailable.value = false
   } catch (error) {
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
     // An open model catalog can coexist with a disabled wallet during the free rollout.
-    const walletDisabled = !wallet.value && error.status === 409 && error.code === 40920
-    walletError.value = error.status !== 404 && !walletDisabled
-    if (!walletError.value) wallet.value = null
+    walletUnavailable.value = !wallet.value && (error.status === 404 || (error.status === 409 && error.code === 40920))
+    walletError.value = !walletUnavailable.value
   }
 }
 
@@ -567,7 +570,7 @@ async function stopGeneration() {
     if (alive && account.isCurrent() && controller === current && result?.state === 'canceled') {
       const pending = pendingWallet.value
       current.abort()
-      if (pending) await clearPendingWallet(pending.request).catch(() => {})
+      if (pending?.runId === runId) await clearPendingWallet(pending.request).catch(() => {})
     }
   } catch (error) {
     if (alive && account.isCurrent() && controller === current) toast(error.message || '停止生成失败，请重试')
@@ -759,7 +762,7 @@ async function send(attempt) {
   const content = attempt?.content || input.value.trim() ||
     (files.length ? '请概括这些文档的要点。' : selected.length ? '请分析这些题目图片，并讲解思路与易错点。' : '')
   if (!content || sending.value || transcribing.value || loadingConversation.value || historyPending.value || blocked.value || !account.isCurrent()) return
-  if (walletRecovering.value || (pendingWallet.value && !attempt?.walletRequest)) return toast('请先恢复当前会话的上一条请求')
+  if (walletRecovering.value || (pendingWalletBlocksSend.value && !attempt?.walletRequest)) return toast('请先恢复当前会话的上一条请求')
   if (files.length && !canUseDocuments.value) return toast('当前文档问答不可用，请移除文档或稍后再试')
   if (walletError.value) return toast('暂时无法确认研时额度，请刷新模型目录')
   if (privacyLocked.value) return toast(privacyMessage.value)
@@ -1504,6 +1507,9 @@ async function importTasks(){
         <span>{{ walletRecovering ? '正在恢复上一条请求…' : walletRecoveryError || '上一条请求的结果还未确认' }}</span>
         <button type="button" class="act-btn" :disabled="walletRecovering || historyPending || walletError" @click="recoverWalletRequest">恢复请求</button>
       </div>
+      <p v-else-if="pendingWallet && platform && walletUnavailable && !sending" class="composer-status" role="status">
+        上一条隔离请求尚未确认，免费问答可继续。
+      </p>
       <div v-if="isolatedText" class="composer-status" role="status">
         <span v-if="walletError">研时额度暂不可读</span>
         <span v-else>隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span>
@@ -1593,7 +1599,7 @@ async function importTasks(){
             <Square :size="15" fill="currentColor" />
           </button>
           <button v-else type="button" class="send-btn" aria-label="发送问题" :aria-busy="loadingConversation"
-            :disabled="!!blocked || walletError || !!pendingWallet || walletRecovering || historyPending || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || transcribing || (!!documents.length && !canUseDocuments) || (!input.trim() && !attachments.length && !documents.length)"
+            :disabled="!!blocked || walletError || pendingWalletBlocksSend || walletRecovering || historyPending || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || transcribing || (!!documents.length && !canUseDocuments) || (!input.trim() && !attachments.length && !documents.length)"
             @click="send()"><Send :size="18" /></button>
         </div>
       </div>

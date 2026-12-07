@@ -807,6 +807,56 @@ it('目录已开放且钱包明确关闭时，可直接使用授权模型发送'
   expect(aiApi.key).not.toHaveBeenCalled()
 })
 
+it('免费模式可继续历史会话，停止新回答保留旧隔离请求', async () => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValue(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  const session = { id: 41, title: '切换前的对话', scene: 'general', messages: [] }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue(session)
+  const pending = {
+    request: { requestId: 'old-request', conversationId: session.id, quoteId: 'old-quote', content: '旧问题' },
+    runId: 'old-run',
+  }
+  await db.kv.put({ key: 'ai:pending-wallet:41', value: pending })
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent, { signal }) => {
+    onEvent({ type: 'status', state: 'streaming', message_id: 15, run_id: 'new-run' })
+    await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))
+  })
+  aiPlatform.cancel.mockResolvedValueOnce({ state: 'canceled' })
+
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('新的免费问题')
+  expect(wrapper.text()).toContain('上一条隔离请求尚未确认，免费问答可继续')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeUndefined()
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledOnce())
+  expect(aiPlatform.chatStream.mock.calls[0][0]).toMatchObject({ conversationId: 41, content: '新的免费问题' })
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  await wrapper.get('button[aria-label="停止生成"]').trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('button[aria-label="发送问题"]').exists()).toBe(true))
+
+  expect(aiPlatform.cancel).toHaveBeenCalledExactlyOnceWith(15, 'new-run')
+  expect((await db.kv.get('ai:pending-wallet:41')).value).toEqual(pending)
+})
+
+it('钱包关闭时仍等待服务端记录的进行中回答', async () => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValue(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  const session = { id: 41, title: '正在处理的对话', scene: 'general', messages: [
+    { id: 12, role: 'assistant', state: 'streaming', run_id: 'active-run', content: '已接收的片段' },
+  ] }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue(session)
+
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  await wrapper.get('.composer textarea').setValue('等待中的草稿')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
+
 it('钱包查询发生其他冲突时保留草稿并禁用发送', async () => {
   platformFileCatalog()
   aiPlatform.wallet.mockRejectedValueOnce(Object.assign(new Error('钱包状态冲突'), { status: 409, code: 40922 }))
