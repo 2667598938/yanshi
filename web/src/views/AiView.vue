@@ -23,7 +23,7 @@ import { useClipboard } from '../composables/useClipboard'
 const router = useRouter()
 const account = localAccountScope()
 const db = account.db
-const draftSessionKey = 'yanshi:ai-draft-text:' + activeAccountId()
+const draftSessionPrefix = 'yanshi:ai-draft-text:' + activeAccountId()
 const subjects = useSubjectsStore()
 const tasksStore = useTasksStore()
 const { toast } = useToast()
@@ -95,8 +95,18 @@ const modelId = computed(() => modelChoices.value[conversationId.value ?? 'new']
 const catalogModels = computed(() => catalog.value?.models || [])
 const platform = computed(() => catalog.value?.chat_available === true)
 const supportsLearningOptOut = computed(() => catalog.value?.learning_records_opt_out === true)
-const currentModel = computed(() => catalogModels.value.find(model =>
-  model.id === (modelId.value || catalog.value?.default_model_id)))
+const automaticModel = computed(() => {
+  const ids = [catalog.value?.default_model_id, catalog.value?.fallback_model_id]
+  for (const id of ids) {
+    if (!id) continue
+    const model = catalogModels.value.find(item => item.id === id && item.available !== false)
+    if (model) return model
+  }
+  return null
+})
+const currentModel = computed(() => modelId.value
+  ? catalogModels.value.find(model => model.id === modelId.value)
+  : automaticModel.value)
 const modelUnavailable = computed(() => platform.value && (!currentModel.value || currentModel.value.available === false))
 const platformStatus = computed(() => catalog.value?.blocked_code === 40920
   ? '平台模型计量与结算尚未启用' : '平台模型暂不可用')
@@ -310,8 +320,11 @@ onBeforeUnmount(() => {
   controller?.abort()
 })
 
+const uploadsById = new Map()
 async function uploadRow(row) {
   if (!alive || !account.isCurrent() || row.key || row.uploading) return
+  const upload = { conversation: conversationId.value, row }
+  uploadsById.set(row.id, upload)
   row.uploading = true; row.error = ''
   try {
     const suffix = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' }[row.blob.type] || 'jpg'
@@ -320,8 +333,22 @@ async function uploadRow(row) {
     if (!alive || !account.isCurrent()) return
     if (!result?.key) throw new Error('上传未返回附件标识，请重试')
     row.key = result.key
+    row.blob = null
+    if (!attachments.value.some(item => item.id === row.id)) {
+      const key = draftKey(upload.conversation)
+      await db.transaction('rw', db.kv, async () => {
+        const saved = await db.kv.get(key)
+        if (!account.isCurrent() || !saved?.value?.images?.some(image => image?.id === row.id)) return
+        const images = saved.value.images.map(image => image?.id === row.id
+          ? { id: row.id, key: row.key, blob: null } : image)
+        await db.kv.put({ key, value: { ...saved.value, images } })
+      }).catch(() => {})
+    }
   } catch (e) { row.error = e.message || '图片上传失败，可重试' }
-  finally { row.uploading = false }
+  finally {
+    row.uploading = false
+    uploadsById.delete(row.id)
+  }
 }
 async function pickImages(event) {
   const files = Array.from(event.target.files || [])
@@ -334,7 +361,7 @@ async function pickImages(event) {
     }
     attachments.value.push({ id: uid(), key: '', blob: file, uploading: false, error: '' })
   }
-  for (const row of attachments.value) if (!row.key) await uploadRow(row)
+  await Promise.all(attachments.value.map(row => uploadRow(row)))
 }
 
 const readingFile = ref(false)
@@ -631,7 +658,7 @@ async function send(attempt) {
     if (!conversationId.value) {
       const convo = await aiApi.createConversation({ scene: selectedScene })
       if (!alive || !account.isCurrent()) return
-      conversationId.value = convo.id
+      moveDraftTo(convo.id)
       if (manualModelId) saveModel(manualModelId, convo.id)
       if (modelChoices.value.new) saveModel('', 'new')
     }
@@ -659,7 +686,7 @@ async function send(attempt) {
           draft_tasks: evt.draft_tasks || [], suggested_focus: evt.suggested_focus || null,
           task_source: evt.task_source || (evt.suggested_tasks?.length ? 'code_block' : 'none'),
           latency_ms: evt.latency_ms, tools: evt.tools || [], sources: evt.sources || [] })
-        if (evt.conversation_id) conversationId.value = evt.conversation_id
+        if (evt.conversation_id) moveDraftTo(evt.conversation_id)
         if (evt.title) conversationTitle.value = evt.title
       }
     }
@@ -722,14 +749,20 @@ async function send(attempt) {
   }
 }
 
-function newChat(s) {
+async function newChat(s) {
   if (sending.value) return
   closeMenu()
   recognition?.abort()
-  conversationGeneration++; loadingConversation.value = false
+  const generation = ++conversationGeneration
   taskPreview.value = null
+  if (conversationId.value !== null) {
+    loadingConversation.value = true
+    const draft = await readDraft(null)
+    if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+    switchDraft(null, draft)
+  }
+  loadingConversation.value = false
   if (s) scene.value = s
-  conversationId.value = null
   conversationTitle.value = ''
   messages.value = []
   closeHistory()
@@ -812,7 +845,11 @@ async function openConversation(id) {
       db.kv.get('ai:truncation:' + id).catch(() => null),
     ])
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
-    conversationId.value = data.id
+    if (id !== conversationId.value) {
+      const draft = await readDraft(id)
+      if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+      switchDraft(data.id, draft)
+    }
     conversationTitle.value = data.title
     scene.value = data.scene || 'general'
     messages.value = (data.messages || []).map((m) => {
@@ -854,8 +891,13 @@ async function removeConversation(id) {
       modelChoices.value = choices
       if (account.isCurrent()) db.kv.put({ key: 'ai:model-choices', value: choices }).catch(() => {})
     }
-    if (account.isCurrent()) db.kv.delete('ai:truncation:' + id).catch(() => {})
-    if (conversationId.value === id) newChat()
+    db.kv.delete('ai:truncation:' + id).catch(() => {})
+    if (conversationId.value === id) {
+      clearTimeout(draftTimer)
+      draftChanged = false
+      newChat()
+    }
+    deleteDraft(id)
   } catch (e) {
     toast(e.message)
   }
@@ -879,43 +921,90 @@ onMounted(async () => {
   loadCatalog().then(() => { if (alive && account.isCurrent()) loadConfig() })
   loadDesktopHistory()
   try {
-    const [draft, models] = await Promise.all([db.kv.get('ai:draft'), db.kv.get('ai:model-choices')])
+    const [draft, models] = await Promise.all([readDraft(null), db.kv.get('ai:model-choices')])
     if (!alive || !account.isCurrent()) return
     if (models?.value) modelChoices.value = { ...models.value, ...modelChoices.value }
-    if (!draftChanged) {
-      let lastEdit
-      try { lastEdit = sessionStorage.getItem(draftSessionKey) } catch { /* 使用 IndexedDB 草稿 */ }
-      input.value = lastEdit ?? draft?.value?.content ?? ''
-      attachments.value = (draft?.value?.images || []).slice(0, 4).map((image) => ({ id: uid(),
-        key: typeof image === 'string' ? image : '', blob: typeof image === 'string' ? null : image,
-        uploading: false, error: '' }))
-      documents.value = (draft?.value?.documents || []).slice(0, 2)
-    }
+    if (!draftChanged && conversationId.value === null) applyDraft(draft)
   } catch { /* 本地数据读取失败不影响正常对话 */ }
 })
 
 let draftTimer
 let draftChanged = false
+let applyingDraft = false
+
+function draftKey(id) {
+  return id === null ? 'ai:draft' : `ai:draft:${id}`
+}
+function draftTextKey(id) {
+  return id === null ? draftSessionPrefix : `${draftSessionPrefix}:${id}`
+}
+async function readDraft(id) {
+  const saved = (await db.kv.get(draftKey(id)).catch(() => null))?.value
+  let text
+  try { text = sessionStorage.getItem(draftTextKey(id)) } catch { /* 使用 IndexedDB 草稿 */ }
+  return { ...saved, content: text ?? saved?.content ?? '' }
+}
+function applyDraft(draft) {
+  applyingDraft = true
+  input.value = draft?.content ?? ''
+  attachments.value = (draft?.images || []).slice(0, 4).map(image => {
+    if (image?.id) return uploadsById.get(image.id)?.row || { ...image, uploading: false, error: '' }
+    return {
+      id: uid(), key: typeof image === 'string' ? image : '', blob: typeof image === 'string' ? null : image,
+      uploading: false, error: '',
+    }
+  })
+  documents.value = (draft?.documents || []).slice(0, 2)
+  applyingDraft = false
+}
+function deleteDraft(id) {
+  try { sessionStorage.removeItem(draftTextKey(id)) } catch { /* 无可用的会话存储 */ }
+  db.kv.delete(draftKey(id)).catch(() => {})
+}
+function storeDraftText() {
+  try { sessionStorage.setItem(draftTextKey(conversationId.value), input.value) } catch { /* 使用 IndexedDB 草稿 */ }
+}
 function persistDraft() {
+  clearTimeout(draftTimer)
   if (!draftChanged || !account.isCurrent()) return
-  const images = attachments.value.map(row => row.key || row.blob)
+  draftChanged = false
+  const images = attachments.value.map(({ id, key, blob }) => ({ id, key, blob }))
   const content = input.value
   const files = documents.value.map(({ id, name, blob }) => ({ id, name, blob }))
+  const key = draftKey(conversationId.value)
   if (content.trim() || images.length || files.length) {
-    db.kv.put({ key: 'ai:draft', value: { content, images, documents: files } }).catch(() => {})
+    db.kv.put({ key, value: { content, images, documents: files } }).catch(() => {})
   } else {
-    db.kv.delete('ai:draft').catch(() => {})
+    db.kv.delete(key).catch(() => {})
   }
 }
+function switchDraft(id, draft) {
+  persistDraft()
+  conversationId.value = id
+  applyDraft(draft)
+}
+function moveDraftTo(id) {
+  const previous = conversationId.value
+  if (id === previous || !account.isCurrent()) return
+  conversationId.value = id
+  for (const row of attachments.value) {
+    const upload = uploadsById.get(row.id)
+    if (upload) upload.conversation = id
+  }
+  // A first send can create its conversation after the user has started typing the next message.
+  storeDraftText()
+  draftChanged = true
+  persistDraft()
+  deleteDraft(previous)
+}
 watch([input, documents, () => attachments.value.map(row => row.key || row.blob)], () => {
+  if (applyingDraft) return
   draftChanged = true
   clearTimeout(draftTimer)
   draftTimer = setTimeout(persistDraft, 400)
 }, { flush: 'sync' })
-watch(input, (value) => {
-  if (account.isCurrent()) {
-    try { sessionStorage.setItem(draftSessionKey, value) } catch { /* 使用 IndexedDB 草稿 */ }
-  }
+watch(input, () => {
+  if (!applyingDraft && account.isCurrent()) storeDraftText()
 }, { flush: 'sync' })
 watch(input, (value) => {
   nextTick(resizeComposer)
@@ -1191,7 +1280,7 @@ async function importTasks(){
       </ul>
       <div class="composer">
         <textarea ref="composerEl" v-model="input" aria-label="向 AI 助教提问"
-          :aria-describedby="!blocked && (privacyLocked || useLearningRecords || documents.length) ? 'ai-privacy-status' : undefined" placeholder="输入你的问题…" maxlength="4000" rows="1"
+          :aria-describedby="!blocked && (privacyLocked || useLearningRecords || documents.length) ? 'ai-privacy-status' : undefined" placeholder="输入你的问题…" maxlength="4000" rows="1" :readonly="loadingConversation"
           @focus="!sending && (visualState = 'listening')"
           @blur="!sending && (visualState = input.trim() ? 'listening' : 'idle')"
           @keydown="onComposerKeydown" />
@@ -1217,7 +1306,7 @@ async function importTasks(){
             <div v-else-if="catalogError" class="composer-status"><span>{{ catalogError }}</span><button class="act-btn" @click="refreshModelCatalog">刷新</button></div>
             <p v-else-if="!platform" class="msg-usage">平台模型调用暂未开放</p>
             <button type="button" class="popover-option model-option" :aria-pressed="!modelId" @click="chooseModel('')">
-              <strong>自动选择</strong><small>{{ platform ? currentModel && !modelId ? currentModel.name : '使用平台默认模型' : personalApiRetired ? platformStatus : '使用已配置的个人服务' }}</small>
+              <strong>自动选择</strong><small>{{ platform ? automaticModel?.name || '平台暂无可用的默认或备用模型' : personalApiRetired ? platformStatus : '使用已配置的个人服务' }}</small>
             </button>
             <p v-if="!catalogLoading && !catalogError && !catalogModels.length" class="msg-usage">当前没有可选的授权模型</p>
             <button v-for="model in catalogModels" :key="model.id" type="button" class="popover-option model-option"

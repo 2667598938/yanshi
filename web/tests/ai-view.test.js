@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { File as NodeFile } from 'node:buffer'
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import AiView from '../src/views/AiView.vue'
@@ -391,11 +392,10 @@ it('生成结束不抢历史滚动位置，也不删除用户已经输入的下�
   scroll.element.scrollTop = 100
   await scroll.trigger('scroll')
   await wrapper.get('.composer textarea').setValue('我正在写下一题')
-  await db.kv.put({ key: 'ai:draft', value: { content: '我正在写下一题', images: [] } })
   callback({ type: 'done', message_id: 125 })
   finish(); await flushPromises()
   expect(scroll.element.scrollTop).toBe(100)
-  expect((await db.kv.get('ai:draft'))?.value.content).toBe('我正在写下一题')
+  await vi.waitFor(async () => expect((await db.kv.get('ai:draft:41'))?.value.content).toBe('我正在写下一题'))
   expect(wrapper.get('.composer textarea').element.value).toBe('我正在写下一题')
 })
 
@@ -882,4 +882,150 @@ it('文档和音频适配器生成后端契约要求的 multipart 字段', async
   expect(audioPath).toBe('/api/v1/ai/audio/transcriptions')
   expect(JSON.parse(audioOptions.body.get('selection'))).toEqual({ model_id: 'audio-model' })
   expect(audioOptions.body.get('file').name).toBe('notes.wav')
+})
+
+async function openHistoryItem(label) {
+  await wrapper.get('button[aria-label="历史对话"]').trigger('click')
+  await flushPromises()
+  const buttons = wrapper.findAll('.hist-meta')
+  await buttons.find(button => button.text().includes(label)).trigger('click')
+  await vi.waitFor(() => expect(wrapper.get('.nav-sub').text()).toBe(label))
+}
+
+it('历史会话各自保存草稿，新对话读取原来的默认草稿', async () => {
+  const sessions = [{ id: 70, title: '会话甲' }, { id: 71, title: '会话乙' }]
+  aiApi.conversations.mockResolvedValue(sessions)
+  aiApi.conversation.mockImplementation(async id => ({ ...sessions.find(item => item.id === id), messages: [] }))
+  await db.kv.put({ key: 'ai:draft', value: { content: '旧版保存的新对话草稿', images: [] } })
+  await render()
+  const composer = wrapper.get('.composer textarea')
+  await vi.waitFor(() => expect(composer.element.value).toBe('旧版保存的新对话草稿'))
+  await openHistoryItem('会话甲')
+  expect(composer.element.value).toBe('')
+  await composer.setValue('甲的问题，尚未发送')
+  await openHistoryItem('会话乙')
+  expect(composer.element.value).toBe('')
+  await composer.setValue('乙的问题，尚未发送')
+  await openHistoryItem('会话甲')
+  expect(composer.element.value).toBe('甲的问题，尚未发送')
+  await wrapper.get('.nav-actions button[aria-label="新建对话"]').trigger('click')
+  await vi.waitFor(() => expect(composer.element.value).toBe('旧版保存的新对话草稿'))
+
+  wrapper.unmount()
+  wrapper = null
+  sessionStorage.clear()
+  await render()
+  await openHistoryItem('会话乙')
+  expect(wrapper.get('.composer textarea').element.value).toBe('乙的问题，尚未发送')
+})
+
+it('首次创建会话期间写下的下一条草稿随新会话保存，默认草稿槽被清空', async () => {
+  let create
+  aiApi.createConversation.mockImplementationOnce(() => new Promise(resolve => { create = resolve }))
+  aiApi.chatStream.mockImplementation(async (_request, onEvent) => onEvent({ type: 'done', message_id: 53 }))
+  await render()
+  const composer = wrapper.get('.composer textarea')
+  await composer.setValue('要发送的第一问')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(create).toBeTypeOf('function'))
+  await composer.setValue('创建会话时写下的下一问')
+  create({ id: 41 })
+  await flushPromises()
+  await vi.waitFor(async () => {
+    expect((await db.kv.get('ai:draft:41'))?.value.content).toBe('创建会话时写下的下一问')
+    expect(await db.kv.get('ai:draft')).toBeUndefined()
+  })
+  await wrapper.get('.nav-actions button[aria-label="新建对话"]').trigger('click')
+  await vi.waitFor(() => expect(composer.element.value).toBe(''))
+})
+
+it('先点甲后点乙时只恢复最后选中会话的草稿', async () => {
+  const sessions = [{ id: 72, title: '会话甲' }, { id: 73, title: '会话乙' }]
+  aiApi.conversations.mockResolvedValue(sessions)
+  const resolveHistory = new Map()
+  aiApi.conversation.mockImplementation(id => new Promise(resolve => resolveHistory.set(id, resolve)))
+  await db.kv.bulkPut([
+    { key: 'ai:draft:72', value: { content: '甲的草稿' } },
+    { key: 'ai:draft:73', value: { content: '乙的草稿' } },
+  ])
+  await render()
+  await wrapper.get('button[aria-label="历史对话"]').trigger('click')
+  await flushPromises()
+  const options = wrapper.findAll('.hist-meta')
+  await options[0].trigger('click')
+  await options[1].trigger('click')
+  resolveHistory.get(73)({ ...sessions[1], messages: [] })
+  await vi.waitFor(() => expect(wrapper.get('.composer textarea').element.value).toBe('乙的草稿'))
+  resolveHistory.get(72)({ ...sessions[0], messages: [] })
+  await flushPromises()
+  expect(wrapper.get('.nav-sub').text()).toBe('会话乙')
+  expect(wrapper.get('.composer textarea').element.value).toBe('乙的草稿')
+})
+
+it('切换会话期间完成的图片上传只更新原草稿，重新打开后不重复上传', async () => {
+  const sessions = [{ id: 80, title: '带图的会话' }, { id: 81, title: '另一会话' }]
+  aiApi.conversations.mockResolvedValue(sessions)
+  aiApi.conversation.mockImplementation(async id => ({ ...sessions.find(item => item.id === id), messages: [] }))
+  let completeUpload
+  attachmentApi.uploadImage.mockImplementationOnce(() => new Promise(resolve => { completeUpload = resolve }))
+  await render()
+  await openHistoryItem('带图的会话')
+  await selectFiles('input[accept="image/jpeg,image/png,image/webp"]:not([capture])', [
+    new NodeFile(['image bytes'], 'queued.png', { type: 'image/png' }),
+  ])
+  expect(wrapper.text()).toContain('上传中')
+  await openHistoryItem('另一会话')
+  expect(wrapper.find('.pending-images').exists()).toBe(false)
+  completeUpload({ key: 'images/completed-upload.png' })
+  await vi.waitFor(async () => expect((await db.kv.get('ai:draft:80'))?.value.images[0].key).toBe('images/completed-upload.png'))
+  await openHistoryItem('带图的会话')
+  expect(wrapper.find('.pending-images').exists()).toBe(true)
+  expect(wrapper.text()).not.toContain('上传/重试')
+  expect(attachmentApi.uploadImage).toHaveBeenCalledOnce()
+  expect(await db.kv.get('ai:draft:81')).toBeUndefined()
+})
+
+it('自动选择仅在默认模型不可用时使用目录授权的备用模型', async () => {
+  aiPlatform.catalog.mockResolvedValue({
+    chat_available: true, personal_api_enabled: false, learning_records_opt_out: true,
+    default_model_id: 'paused-default', fallback_model_id: 'authorized-backup',
+    models: [
+      { id: 'paused-default', name: '暂停的默认模型', available: false, capabilities: ['text'] },
+      { id: 'authorized-backup', name: '授权备用模型', capabilities: ['text'] },
+    ],
+  })
+  aiPlatform.chatStream.mockImplementation(async (_body, onEvent) => onEvent({ type: 'done', message_id: 25 }))
+  await render({ consent: false })
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  const automaticOption = wrapper.findAll('.model-option').find(option => option.text().includes('自动选择'))
+  expect(automaticOption.text()).toContain('授权备用模型')
+  await automaticOption.trigger('click')
+  await wrapper.get('.composer textarea').setValue('合成测试问题')
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(aiPlatform.chatStream.mock.calls[0][0]).toMatchObject({ modelId: 'authorized-backup' })
+})
+
+it('手动模型从授权目录消失后保留不可用状态，需用户切回自动选择', async () => {
+  const defaultModel = { id: 'authorized-default', name: '授权默认模型', capabilities: ['text'] }
+  const catalog = {
+    chat_available: true, personal_api_enabled: false, learning_records_opt_out: true,
+    default_model_id: defaultModel.id, fallback_model_id: defaultModel.id,
+    models: [defaultModel, { id: 'restricted', name: '手动模型', capabilities: ['text'] }],
+  }
+  aiPlatform.catalog.mockResolvedValue(catalog)
+  await render({ consent: false })
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  await wrapper.findAll('.model-option').find(option => option.text().includes('手动模型')).trigger('click')
+  aiPlatform.catalog.mockResolvedValue({ ...catalog, models: [defaultModel] })
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  await wrapper.get('.composer textarea').setValue('授权变更后待发送')
+  await wrapper.get('.composer textarea').trigger('keydown', { key: 'Enter' })
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  await wrapper.findAll('.model-option').find(option => option.text().includes('自动选择')).trigger('click')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeUndefined()
 })
