@@ -1,0 +1,88 @@
+# 研时 AI Gateway 首批接口合同
+
+基线 `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935`。路由以下省略 `/api/v1`。成功使用既有 `{code: 0, data: …}` 信封，错误使用既有 API 错误信封。管理路由采用仓库现有管理员认证；目录采用普通会话认证。时间为 UTC，模型 ID 为平台生成的稳定 UUID 字符串。
+
+| 方法与路径 | 请求 | `data` |
+|---|---|---|
+| GET `/ai/catalog` | 当前用户会话 | `{models, default_model_id, fallback_model_id, chat_available, blocked_code, personal_api_enabled}`；模型项 `{id, name, capabilities}` |
+| GET `/admin/ai/overview` | 管理员会话 | `{connections, models, routing, billing_ready, probe_budget, probe_metrics}`；连接数与模型数为整数 |
+| GET `/admin/ai/connections` | 管理员会话 | `{items}` |
+| POST `/admin/ai/connections` | `{name, protocol, base_url, api_key, enabled?}` | 连接对象 |
+| PATCH `/admin/ai/connections/{id}` | `{name?, protocol?, base_url?, enabled?, api_key?}` | 连接对象；更换出站目标或协议时须提交对应凭据 |
+| POST `/admin/ai/connections/{id}/rotate` | `{api_key}` | 连接对象 |
+| POST `/admin/ai/connections/{id}/test` | 无请求体 | `{connection_id, status: "reachable", catalog_count}` |
+| POST `/admin/ai/connections/{id}/discover` | 无请求体 | `{items}`；创建草稿，重复发现保留平台 ID 和人工配置 |
+| GET `/admin/ai/models` | 管理员会话 | `{items}` |
+| POST `/admin/ai/models` | `{connection_id, provider_model_id, name, capabilities?, supplier_rates?, supplier_pricing_draft?, probe_max_cost_minor?}` | 模型对象 |
+| PATCH `/admin/ai/models/{id}` | `{name?, capabilities?, status?, access?, supplier_rates?, supplier_pricing_draft?, probe_max_cost_minor?}` | 模型对象 |
+| PUT `/admin/ai/models/{id}/grants/{user_id}` | `{allowed}` | `{allowed}` |
+| POST `/admin/ai/models/{id}/probe` | `{capability}` | 调用观测对象；固定合成输入，由管理员主动触发 |
+| POST `/ai/quotes` | `{model_id, scene?, content, conversation_id?}` | 隔离报价 `{quote_id, model_id, expires_at, maximum_units, available_units, policy_version}` |
+| POST `/ai/runs` | `{model_id, request_id?, quote_id?, scene?, content, conversation_id?}` | 启用隔离钱包时返回 SSE，其他环境返回 HTTP 409 / `40920` |
+| PUT `/admin/ai/routing` | `{default_model_id, fallback_model_id}`；字段可为 `null` | 路由对象 |
+| GET `/admin/ai/usage` | `model_id?`、`limit?`、`before_id?` | `{items, next_before_id}`，每项为调用观测 |
+| GET `/admin/ai/logs` | `model_id?`、`limit?`、`before_id?` | `{items, next_before_id}`，每项为脱敏调用观测 |
+| GET `/admin/ai/audit` | `limit?`、`before_id?` | `{items, next_before_id}`，每项为配置变更审计 |
+
+连接含 `id, name, protocol, base_url, enabled, key_configured`。首发 `openai_compatible` 和 `anthropic`，配置的 URL 为 API 前缀（通常以 `/v1` 结尾），仅允许 HTTPS 公网主机。供应商 Key 仅出现在管理写操作。模型含 `id, connection_id, provider_model_id, name, capabilities, verified_capabilities, status, access`。能力取值 `text`、`vision`、`tools`、`reasoning`。状态 `draft`、`published`、`unlisted`、`disabled`。访问 `restricted`（默认，需用户授权）或 `all`。发布须有验证通过的文本能力。目录只返回已发布、连接启用且当前用户获准的模型，默认和备用也经相同过滤。下架、停用和权限变更即时影响目录。轮换凭据清除该连接的已验证能力，已上架模型回到草稿并清除对应路由。模型与连接的编辑记录在配置审计。
+
+连接测试使用保存的协议、地址和服务端凭据读取供应商模型目录。`reachable` 表示目录可读取，合法空目录返回 `catalog_count: 0`。实际生成权限、模型能力和额度由后续探测验证。测试无模型写入、生成调用或探测预算预占。停用或测试期间变更配置返回 HTTP 409 / `40921`，目录无法读取返回 HTTP 502 / `50221`。响应只包含状态和目录数量，不包含上游错误原文和凭据。
+
+观测含 `id, model_id, capability, status, usage_quality, input_tokens, output_tokens, usage_details, provider_request_id, latency_ms, cost_minor, estimated_cost_minor, currency, reserved_cost_minor, reserved_currency, statement_entry_id, created_at`。用量未知或供应商账单缺失时相应字段为 `null`。供应商成本、原始用量和研时 Token 分开。`usage_details` 保留协议明确返回的缓存和推理计数。成本估算以归一后的输入和输出总量计算，不重复加入细分量。`statement_entry_id` 标明已匹配的管理员账单记录，估算仍保留。探测状态可为 `dispatching`、`succeeded`、`failed`、`truncated`、`canceled`、`unknown`、`superseded`。失败也保留观测，无自动重发。
+
+`POST /admin/ai/connections/{id}/statement-entries` 接受 `{statement_ref, line_ref, provider_request_id, currency, amount_minor}`，支持金额为零。输入来自管理员核对后的脱敏供应商明细，每个请求仅支持一条合并后的扣费行。连接内同账单同明细幂等，重复键内容改变返回 `40924`。按连接和完整供应商请求 ID 唯一匹配已结束的探测或免费运行。缺失、重复请求 ID、币种冲突和重复对账分别记录为 `unmatched`、`ambiguous`、`currency_mismatch` 和 `already_reconciled`，不产生实际成本。探测匹配后状态为 `matched`、`matched_no_estimate` 或 `amount_difference`，免费运行匹配后为 `matched_no_estimate` 或 `ceiling_exceeded`。`GET /admin/ai/connections/{id}/statement-entries` 使用 `before_id` 分页。匹配的账单金额高于探测预留时，按首次成功匹配的 UTC 日设置 `statement_exceeded`，关闭该日后续探测。较早的探测或录入日期与幂等重放不改变暂停日期。接口不采集用户支付，不调用供应商账单 API。
+
+管理员启用生成型探测前，运行环境配置 `AI_PROBE_DAILY_LIMIT`、`AI_PROBE_DAILY_BUDGET_MINOR`、`AI_PROBE_CURRENCY` 和可选的 `AI_PROBE_MAX_CONCURRENCY`。预算按 UTC 日累计。运营人员为模型录入 `supplier_rates: {currency, input_minor_per_million, output_minor_per_million}` 和经供应商规则核定的 `probe_max_cost_minor`。费率与当日预算币种一致时才能占用独立运维预算。系统按最大额度保守占用，未知失败继续计预算，估算超过已预留额度时阻止当日后续探测。以上均指供应商成本最小货币单位。生产启动需要独立的 `AI_KEY_ENC_SECRET`。
+
+模型的 `supplier_pricing_draft` 供管理员录入候选价目。省略字段时原值保留，发送 `null` 可清除。修改前后写入模型审计。`basis` 为 `per_million_tokens` 或 `per_request`，`unit` 为币种三字母代码或 `platform_credit`。`tiers` 接受 1 到 12 条，多档需分别填写不同的 `condition`。按量档填写 `input`、`output`，可填 `cache_read`、`cache_write`、`cache_write_1h`。按次档填写 `per_request`。可选填 `group`、`group_multiplier`、`source`。站内额度可以同时填写 `credit_conversion: {currency, currency_per_credit}`。价格、换算值和倍率都使用非负十进制字符串，保留最多八位小数。模型列表返回保存的草稿。探测仍读取已配置的 `supplier_rates`。正式收费须走后续报价和结算准入。
+
+正式聊天使用目录中的稳定 `model_id`，由服务器解析连接和密钥。当前目录的 `chat_available: false`、`blocked_code: 40920` 表示正式平台聊天尚未开放。普通用户发起正式平台调用应收到 HTTP 409、业务码 `40920`，且无供应商出站。即使账户同时拥有管理员身份，普通用户入口也走同一个门。请求中的 `use_learning_records` 当前默认关闭，目录暂未公布正式执行中的上下文退出能力。供应商原生模型 ID 仅用于后台发现和管理。目录返回 `personal_api_enabled: false` 供客户端移除个人供应商配置入口。旧 `PUT /ai/key` 返回 HTTP 403，旧 `POST /ai/models`、`POST /ai/chat`、`POST /ai/chat/stream` 及 `POST /ai/mistake-extract` 在结算关闭期间返回 HTTP 409 / `40920`。历史读取、历史会话操作和凭据删除保留。
+
+开放前须完成 BILL-D01 / BILL-05–07 / R0-12 的版本化报价、按范围和有效期原子预占钱包桶、唯一计量事件、实际用量结算和释放、不可变账本、收据及对账，并通过真实并发验收。此切片不发布价格、赠额或倍率。Codex 4 负责旧聊天路由和执行层的接线，Codex 1 负责 Gateway、共享后端、管理接口及中央协调。
+
+`POST /ai/quotes` 和 `POST /ai/runs` 先校验登录，再检查隔离钱包是否启用。计量关闭时，已登录客户端提交缺少 `model_id` 的旧版 JSON 请求也会收到 HTTP 409 / `40920`。隔离钱包启用后，按各自的请求体合同校验参数。
+
+## 部署出站
+
+默认使用固定公网 IP 的直接连接。只能经受信任的部署 HTTP CONNECT 代理访问外网时，可由运维设置 `AI_EGRESS_PROXY_URL`。供应商配置无法指定代理。Gateway 校验全部 DNS 结果后，仅将所选的数字 IP 与 443 端口发送到 CONNECT，随后以原始供应商域名执行 TLS 主机名和证书校验。供应商 Key 在 TLS 握手完成后才进入供应商请求。代理配置留空时不读取通用代理环境变量。
+
+## 普通文本隔离钱包
+
+仅在 `ENVIRONMENT=test`、`AI_ISOLATED_WALLET_ENABLED=true` 和 `AI_ISOLATED_WALLET_MODEL_ID` 同时配置时启用。启动前执行 `alembic upgrade head`。测试模型需要已上架、连接启用、通过文本探测并向普通测试用户授权。测试额度由管理员发放，使用独立测试库和测试账号。隔离费率 `isolated-text-v1` 为每输入及输出 Token 消耗 1 单位合成额度。该配置不生成支付记录或用户账单。
+
+- `POST /ai/quotes` 不预占、不拨出供应商请求。报价绑定用户、模型、文本、有效对话上下文与费率快照，2 分钟内有效。提交 `/ai/runs` 可携带同一 `quote_id`。接受时原子校验并预占，已变化、到期或已由另一个请求兑换的报价返回 `40923`。余额在提交时重新检查。相同请求键的已完成运行仍可重取收据。携带报价的收据含 `quote_id`。隔离环境老客户端可继续省略 `quote_id`。生产环境的 `/ai/quotes` 同样受 `40920` 限制。
+
+- `POST /admin/ai/wallet/grants` 接受 `{user_id, grant_key, units, expires_at, scope?}`，`scope` 为 `general`（默认）或 `local_only`。到期时间须带时区，`grant_key` 在用户内幂等，重用时参数须一致。普通用户以 `GET /ai/wallet` 查询外部文本模型可用和预占数量。外部模型只能使用 `general` 桶，现有隔离额度迁移为 `general`。
+- `GET /admin/ai/wallet/reconciliation?user_id=…&after_id=0&limit=50` 逐桶返回余额快照、从事件重建的余额及 `consistent`。按 `next_after_id` 获取下一页。`GET /admin/ai/wallet/reconciliation/runs/{run_id}` 对比单次预占、核验扣减和未释放额度。`provider_usage_quality` 为 `exact`、`unknown` 或 `not_dispatched`。`supplier_cost_minor` 来自已匹配的账单，账单缺失时为 `null`。两项接口仅管理员可读取，发现差异时保留原账本与快照。
+- `POST /ai/runs` 支持请求头 `Idempotency-Key` 或请求体 UUID `request_id`。使用同一键重试同一请求时，完成后重放原结果和收据，运行中返回 HTTP 409。将同一键用于不同请求会返回 HTTP 409。未传键时会创建新请求键。Codex 3 可使用 `request_id` 对接浏览器重试，无需修改通用 SSE 传输。
+- 额度不足返回 HTTP 402 / `40220`，供应商无出站。钱包锁内按额度桶到期顺序预占并创建生成记录，网络调用在事务外执行。成功时持久化消息和收据，以实际输入输出 Token 结算并释放差额，使用真实钱包事务和追加式账本。
+- `POST /ai/messages/{message_id}/cancel` 接受 `{run_id}`。仅消息所有者可取消。取消、失败、暂无可核实用量和无交付中断释放全部预占。若生成与取消竞争，先完成的终态事务生效。到期预约由定期任务回收，过期桶中的释放量直接过期。供应商在取消后仍可能返回结果，已取消的记录不会再次扣减。
+- `GET /ai/runs/{run_id}/receipt` 返回 `{run_id, state, reason, quote_units, debited_units, input_tokens, output_tokens, policy_version}`，仅生成记录所属用户可见。隔离 SSE 复用 `status`、`delta`、`done` 与 `error`。供应商结果先完整接收并核对，再将文本以 SSE 返回。达到输出上限且交付可用内容时，按核验用量结算，收据标记 `reason=output_limit`，`done` 和历史消息含 `truncated=true`。隔离范围暂只含普通文本，图片、学习记录、工具和搜索关闭。
+
+## 正式用户计量单位与价目版本
+
+Owner 已确认，普通用户的余额、报价、预占、扣减、释放和收据统一使用「研时额度」。供应商原始用量、供应商估算成本及已核账单独立记录。隔离钱包的固定测试额度仅用于测试环境。
+
+- 管理员按平台模型维护输入和输出额度费率、最大输出量及生效时间。供应商成本价和用户额度价分别配置。价目先保存草稿，再显式发布。已发布版本不可编辑，调价通过发布新版本生效。
+- 新请求使用当前生效版本。报价保存价目版本及计算字段，在报价有效期内沿用原价。实际结算基于原报价和已核实用量，释放多余预占。重放返回同一运行及收据。没有生效价目时，正式入口保持关闭。
+- 账本存整数额度，计算使用精确值。正式启用前验证预占、结算、失败释放、幂等和账本并发。首发费率由管理员录入。供应商账单样本用于核对成本，价目配置开发可先推进。
+ 
+## 第一阶段发布范围（Owner 已确认）
+
+首批为免费 AI。用户无需个人 Key、充值或购买套餐，使用管理员授权模型。个人钱包、收费价目、会员权益、充值、套餐和订单属于后续阶段，不作为首批放行条件。
+
+管理员策略 API 为 /admin/ai/free-ai/policies/{scope}/{target}。用户策略包含每日 Token 上限与暂停。平台、渠道和模型策略分别记录日预算、币种、预警百分比及暂停。平台目标固定为 default。策略编辑会记录审计。
+
+正式发送前须将这些策略接入跨进程原子预占。请求必须同时满足用户 Token 限制、平台／渠道／模型预算和启停状态。预占覆盖调用可能消耗的上限，实际用量确认后释放差额。无法核实供应商费用时保留待核记录，不能把估算当成账单。后台需要显示按用户的使用量、已核对成本及达到预警阈值的范围。配置接口交付期间，普通用户生成入口保持关闭，直到这些运行约束通过验收。
+
+免费 AI 不设每日调用次数上限。调用次数可用于后台统计。网关仍应执行每日 Token 限额、成本预算、暂停和短时防滥用保护。
+
+免费文本的隔离验收显式启用 `AI_ISOLATED_FREE_ENABLED=true`，同时满足现有隔离钱包条件。模型策略额外填写经管理员核对的 `max_request_minor`，覆盖单次文本调用供应商费用上限。平台、渠道和模型预算必须同币种，用户必须有个人 Token 策略。调用前原子预占 UTC 当日用户 Token 和三层成本预算，已核实 Token 结算后返还差额，未发出的调用释放全部。出站后账单未匹配时继续计入保守预算。费用预留不代表供应商实际扣费，免费请求无钱包扣减。任一策略缺失或暂停返回 `40925`；Token 或供应商预算不足分别返回 `42925` 和 `42926`。
+
+`GET /admin/ai/free-ai/usage/{scope}/{target}` 返回当日请求计数、已核实 Token、预留 Token、待账单数量，以及同币种范围的未结预留 `held_minor`、已匹配账单 `matched_statement_minor` 和 `warning`。尚无匹配账单时金额为 `null`，已匹配的零金额返回 `0`。预警基于已匹配金额与未结预留的合计。
+
+管理员将免费请求明细录入现有 `/admin/ai/connections/{id}/statement-entries`。供应商响应头的请求 ID 在脱敏校验后关联免费运行，包括用户先取消、响应随后抵达的情况。匹配时跨探测与免费请求检查唯一性，歧义时留待核对。匹配成功返回 `free_run_id`，独立记录在管理员对账接口，普通用户收据不包含供应商请求 ID。已匹配金额替换运行所属 UTC 日的预算预留。高于单次上限时返回 `ceiling_exceeded`，在首次成功匹配的 UTC 日停止后续免费发送，发出前再验证一次。幂等重放不延长暂停。真实用量缺失仍单独保留待核用量。生产普通用户请求保持 `40920`。
+
+## 管理员探测概览
+
+概览的 `probe_metrics.source` 为 `admin_probes`。统计按探测创建时间覆盖 UTC 当日，含 `period_start`，不含 `period_end`。`requests` 和 `by_status` 包含进行中的探测，达到两分钟的 `dispatching` 按 `unknown` 归类，和调用记录一致。`terminal_requests` 统计除进行中以外的探测，`success_rate` 为成功数除以终态数，没有终态时返回 `null`。`average_latency_ms` 和 `latency_samples` 仅使用有实测延迟的终态。`input_tokens`、`output_tokens` 各自累加终态中已知的值，`usage_pending` 统计任一 Token 值未知的终态。`actual_costs` 按币种返回 `{currency, amount_minor}`，使用匹配的账单金额或探测中已记录的实际成本，零金额计入，估算金额单独保留在调用记录。`cost_pending` 为缺少已核实成本或币种的终态数。

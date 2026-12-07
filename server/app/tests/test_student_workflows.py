@@ -1,18 +1,18 @@
-"""Regressions from a student's daily workflow; synthetic data and mock AI only."""
+"""Regressions from a student's daily workflow using synthetic records."""
+import asyncio
 import json
 from datetime import timedelta, timezone
 import httpx
 import pytest
+from app.errors import ApiError
 from app.services import ai
 from app.services.ai_context import account_context
 from app.models import LearningRecord
+from app.tests.ai_history_fixtures import historical_reply, history_owner
 from app.tests.test_ai import friend
 from app.tests.test_current_workflows import admin, me
 from app.tests.test_group_v1 import push
 from app.time import utcnow
-
-REAL_STREAM = ai.stream_openai
-
 
 def test_pauses_excluded_from_room_display_and_background_keeps_co_study(client, friend):
     ah, uid = admin(client), me(client, friend)
@@ -33,22 +33,36 @@ def test_pauses_excluded_from_room_display_and_background_keeps_co_study(client,
 
 
 @pytest.mark.parametrize('reason',['length','content_filter'])
-def test_upstream_noncompletion_is_saved_as_interrupted_not_importable(client,friend,monkeypatch,reason):
-    partial='计划尚未结束\n```yanshi_tasks\n{"tasks":[{"title":"高数训练"'
+def test_upstream_noncompletion_and_historical_partial_reply(client, history_owner, monkeypatch, reason):
+    partial = '计划尚未结束\n```yanshi_tasks\n{"tasks":[{"title":"高数训练","estimated_min":30}]}\n```'
+
     def handler(request):
-        data='data: '+json.dumps({'choices':[{'delta':{'content':partial}}]},ensure_ascii=False)+'\n\n'
-        data+='data: '+json.dumps({'choices':[{'delta':{},'finish_reason':reason}]})+'\n\n'
-        return httpx.Response(200,text=data+'data: [DONE]\n\n')
-    original=httpx.AsyncClient
-    monkeypatch.setattr(httpx,'AsyncClient',lambda **kw:original(transport=httpx.MockTransport(handler),**kw))
-    monkeypatch.setattr(ai,'stream_openai',REAL_STREAM)
-    cid=client.post('/api/v1/ai/conversations',headers=friend,json={}).json()['data']['id']
-    response=client.post('/api/v1/ai/chat/stream',headers=friend,json={'conversation_id':cid,'content':'生成计划'})
-    events=[json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
-    assert events[-1]['type']=='error' and not any(e['type']=='done' for e in events)
-    message=client.get(f'/api/v1/ai/conversations/{cid}',headers=friend).json()['data']['messages'][-1]
-    assert message['interrupted'] and message['failed'] and message['content']==partial
-    assert message['suggested_tasks']==[]
+        frames = [
+            json.dumps({'choices': [{'delta': {'content': partial}}]}, ensure_ascii=False),
+            json.dumps({'choices': [{'delta': {}, 'finish_reason': reason}]}),
+            '[DONE]',
+        ]
+        return httpx.Response(200, text=''.join(f'data: {frame}\n\n' for frame in frames))
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(httpx, 'AsyncClient', lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs))
+    chunks = []
+
+    async def read_stream():
+        async for chunk in ai.stream_openai('https://example.com/v1', 'synthetic-key', 'fixture', []):
+            chunks.append(chunk)
+
+    with pytest.raises(ApiError) as error:
+        asyncio.run(read_stream())
+    assert (error.value.status, error.value.code) == (502, 50202)
+    assert chunks == [{'delta': partial}]
+
+    cid, mid = historical_reply(client, history_owner, partial, trace={'interrupted': True, 'failed': True})
+    message = client.get(f'/api/v1/ai/conversations/{cid}', headers=history_owner).json()['data']['messages'][-1]
+    assert message['interrupted'] and message['failed'] and message['content'] == partial
+    assert message['suggested_tasks'] == []
+    response = client.post(f'/api/v1/ai/messages/{mid}/import-tasks', headers=history_owner, json={'confirmed': True})
+    assert response.status_code == 400 and '中断' in response.json()['message']
 
 
 def test_summary_preserves_today_amid_overdue_backlog_with_hard_byte_bound(client,friend):
@@ -67,24 +81,22 @@ def test_summary_preserves_today_amid_overdue_backlog_with_hard_byte_bound(clien
     assert len(json.dumps(result,ensure_ascii=False,separators=(',',':')).encode())<=1040
 
 
-def test_import_maps_own_subjects_applies_confirmed_edits_and_rejects_changed_replay(client,friend,monkeypatch):
-    push(client,friend,[{'id':'my-math','type':'subject','name':'数学二','archived':0}])
+def test_import_maps_own_subjects_applies_confirmed_edits_and_rejects_changed_replay(client,history_owner):
+    push(client,history_owner,[{'id':'my-math','type':'subject','name':'数学二','archived':0}])
     tasks=[{'title':'数学训练','subject_id':'数学二','estimated_min':30},
            {'title':'其他训练','subject_id':'not-my-subject','estimated_min':20}]
-    async def answer(*args):return {'content':'```yanshi_tasks\n'+json.dumps({'tasks':tasks},ensure_ascii=False)+'\n```'}
-    monkeypatch.setattr(ai,'call_openai',answer)
-    cid=client.post('/api/v1/ai/conversations',headers=friend,json={'scene':'kaoyan'}).json()['data']['id']
-    reply=client.post('/api/v1/ai/chat',headers=friend,json={'conversation_id':cid,'scene':'plan','content':'明日计划'}).json()['data']
-    saved=client.get(f'/api/v1/ai/conversations/{cid}',headers=friend).json()['data']
+    content = '```yanshi_tasks\n' + json.dumps({'tasks':tasks}, ensure_ascii=False) + '\n```'
+    cid, mid = historical_reply(client, history_owner, content, scene='plan')
+    saved=client.get(f'/api/v1/ai/conversations/{cid}',headers=history_owner).json()['data']
     assert saved['scene']=='plan'
-    path=f'/api/v1/ai/messages/{reply["message_id"]}/import-tasks'
+    path=f'/api/v1/ai/messages/{mid}/import-tasks'
     payload={'confirmed':True,'selected':[0,1],'edits':[{'index':0,'title':'修正后的训练','subject_id':'数学二','estimated_min':40,'due_date':'2030-01-01','accept_criteria':'独立完成10题'}]}
-    result=client.post(path,headers=friend,json=payload)
+    result=client.post(path,headers=history_owner,json=payload)
     assert result.status_code==200,result.text
-    assert client.post(path,headers=friend,json=payload).json()['data']==result.json()['data']
+    assert client.post(path,headers=history_owner,json=payload).json()['data']==result.json()['data']
     changed={**payload,'edits':[{**payload['edits'][0],'title':'不应二次修改'}]}
-    assert client.post(path,headers=friend,json=changed).status_code==409
+    assert client.post(path,headers=history_owner,json=changed).status_code==409
     with client.app.state.session_factory() as db:
-        rows=[json.loads(db.get(LearningRecord,(me(client,friend),rid)).body) for rid in result.json()['data']['task_ids']]
+        rows=[json.loads(db.get(LearningRecord,(me(client,history_owner),rid)).body) for rid in result.json()['data']['task_ids']]
     assert rows[0]['subjectId']=='my-math' and rows[0]['title']=='修正后的训练' and rows[0]['estimatedMin']==40
     assert rows[1]['subjectId']=='other'

@@ -2,6 +2,7 @@ import json, uuid
 from datetime import timedelta
 from sqlalchemy import select
 from app.tests.test_ai import friend as friend
+from app.tests.ai_history_fixtures import historical_reply, history_owner
 from app.tests.conftest import login
 from app.tests.test_group_v1 import push
 from app.models import LearningRecord, Audit, RoomPresence, DevicePresence
@@ -106,72 +107,43 @@ def test_presence_privacy_and_expiry(client, friend):
     assert member(client, ah, uid)["isOnline"] is False
 
 
-def message(client, friend, monkeypatch):
-    async def fake(settings, messages):
-        return (
-            "```json\n"
-            + json.dumps(
-                {
-                    "tasks": [
-                        {
-                            "title": f"任务{i}",
-                            "estimate_min": 30,
-                            "acceptance": "完成练习",
-                        }
-                        for i in range(4)
-                    ]
-                },
-                ensure_ascii=False,
-            )
-            + "\n```"
-        )
-
-    monkeypatch.setattr("app.services.ai.call_ark", fake)
-    cid = client.post("/api/v1/ai/conversations", headers=friend, json={}).json()[
-        "data"
-    ]["id"]
-    data = client.post(
-        "/api/v1/ai/chat",
-        headers=friend,
-        json={"conversation_id": cid, "content": "生成明日任务"},
-    ).json()["data"]
-    assert len(data["suggested_tasks"]) == 4
-    return data["message_id"], cid
-
-
-def test_ai_selected_import_receipt_and_safe_undo(client, friend, monkeypatch):
-    mid, cid = message(client, friend, monkeypatch)
+def test_ai_selected_import_receipt_and_safe_undo(client, history_owner):
+    tasks = [{"title": f"任务{i}", "estimate_min": 30, "acceptance": "完成练习"} for i in range(4)]
+    content = "```json\n" + json.dumps({"tasks": tasks}, ensure_ascii=False) + "\n```"
+    cid, mid = historical_reply(client, history_owner, content)
+    history = client.get(f"/api/v1/ai/conversations/{cid}", headers=history_owner).json()["data"]
+    assert len(history["messages"][-1]["suggested_tasks"]) == 4
     path = f"/api/v1/ai/messages/{mid}"
     result = client.post(
         path + "/import-tasks",
-        headers=friend,
+        headers=history_owner,
         json={"confirmed": True, "selected": [0, 1, 2]},
     ).json()["data"]
     assert result["imported_count"] == 3
     again = client.post(
         path + "/import-tasks",
-        headers=friend,
+        headers=history_owner,
         json={"confirmed": True, "selected": [0, 1, 2]},
     )
     assert again.json()["data"] == result
     assert (
         client.post(
             path + "/import-tasks",
-            headers=friend,
+            headers=history_owner,
             json={"confirmed": True, "selected": [3]},
         ).status_code
         == 409
     )
-    uid = me(client, friend)
+    uid = me(client, history_owner)
     for i, patch in [(1, {"title": "人工修改"}), (2, {"done": 1})]:
-        records = client.get("/api/v1/sync/records", headers=friend).json()["data"][
+        records = client.get("/api/v1/sync/records", headers=history_owner).json()["data"][
             "records"
         ]
         row = next(x for x in records if x["id"] == f"ai-task-{mid}-{i}")
         body = {**row["record"], **patch}
         r = client.post(
             "/api/v1/sync/commands",
-            headers=friend,
+            headers=history_owner,
             json={
                 "operationId": str(uuid.uuid4()),
                 "changes": [
@@ -184,17 +156,17 @@ def test_ai_selected_import_receipt_and_safe_undo(client, friend, monkeypatch):
             },
         )
         assert r.status_code == 200, r.text
-    undo = client.post(path + "/undo-tasks", headers=friend, json={"confirmed": True})
+    undo = client.post(path + "/undo-tasks", headers=history_owner, json={"confirmed": True})
     assert undo.status_code == 200, undo.text
     result = undo.json()["data"]
     assert result["undo"]["deleted"] == 1 and len(result["undo"]["kept"]) == 2
     assert (
         client.post(
-            path + "/undo-tasks", headers=friend, json={"confirmed": True}
+            path + "/undo-tasks", headers=history_owner, json={"confirmed": True}
         ).json()["data"]
         == result
     )
-    detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=friend).json()[
+    detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=history_owner).json()[
         "data"
     ]["messages"][-1]
     assert detail["task_import"]["state"] == "undone"

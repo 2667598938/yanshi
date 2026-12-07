@@ -242,9 +242,7 @@ def test_overlap_resolution_needs_confirmation_and_unchanged_versions(client):
     assert not client.get("/api/v1/timer/conflicts", headers=h).json()["data"]["groups"]
 
 
-def test_strict_byok_ignores_platform_key_and_keeps_private_history(
-    client, monkeypatch
-):
+def test_closed_platform_ignores_environment_key_and_keeps_history_readable(client):
     h = headers(client)
     client.app.state.settings.volc_api_key = "must-not-be-used"
     client.put(
@@ -253,12 +251,8 @@ def test_strict_byok_ignores_platform_key_and_keeps_private_history(
         json={"vip_action": "grant", "vip_days": 30, "note": "owner test"},
     )
     assert not client.get("/api/v1/ai/enabled", headers=h).json()["data"]["enabled"]
-    assert (
-        client.post(
-            "/api/v1/ai/chat", headers=h, json={"content": "不应使用平台Key"}
-        ).status_code
-        == 400
-    )
+    response = client.post("/api/v1/ai/chat", headers=h, json={"content": "不应使用平台Key"})
+    assert (response.status_code, response.json()["code"]) == (409, 40920)
     assert client.get("/api/v1/ai/conversations", headers=h).status_code == 200
 
 

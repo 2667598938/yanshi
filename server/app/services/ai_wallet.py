@@ -1,0 +1,450 @@
+"""Durable quota reservations for isolated text runs."""
+import hashlib
+import json
+from datetime import timedelta
+from uuid import uuid4
+
+from sqlalchemy import case, delete, func, select
+
+from ..database import begin_development_transaction
+from ..errors import ApiError
+from ..models import AIConversation, AIMessage, User
+from ..models.ai import AIFreeReservation, AIPlatformModel, AIPlatformStatementEntry, AIWalletBucket, AIWalletEvent, AIWalletQuote, AIWalletRun
+from ..time import utcnow
+from . import ai_free_budget, ai_model_governance, ai_platform_connections
+
+
+# This version uses synthetic credits only. It is unreachable in production.
+POLICY = {'version': 'isolated-text-v1', 'input_units': 1, 'output_units': 1, 'max_output': 256}
+QUOTE_LIFETIME = timedelta(minutes=2)
+TERMINAL_REASONS = {
+    'provider_failed': 'AI 服务异常，请稍后重试',
+    'provider_timeout': '模型服务响应超时，本次未扣额度',
+    'provider_incomplete': '模型服务未完整返回，本次未扣额度',
+    'usage_unverified': '无法核实模型用量，本次未扣额度',
+    'canceled': '用户已停止生成',
+    'interrupted': '生成连接已中断',
+    'expired': '生成超时，已释放预占额度',
+}
+
+
+def lock_wallet(db, user_id):
+    begin_development_transaction(db)
+    if db.scalar(select(User.id).where(User.id == user_id).with_for_update()) is None:
+        raise ApiError(404, 40401, '用户不存在')
+
+
+def _event(db, bucket, actor, kind, available, reserved, run_id=None):
+    db.add(AIWalletEvent(
+        bucket_id=bucket.id, run_id=run_id, actor_id=actor, kind=kind,
+        available_delta=available, reserved_delta=reserved,
+    ))
+
+
+def grant(db, user_id, admin_id, key, units, expires_at, *, scope='general'):
+    lock_wallet(db, user_id)
+    bucket = db.scalar(select(AIWalletBucket).where(
+        AIWalletBucket.user_id == user_id, AIWalletBucket.grant_key == key,
+    ))
+    if bucket is not None:
+        entry = db.scalar(select(AIWalletEvent).where(
+            AIWalletEvent.bucket_id == bucket.id, AIWalletEvent.kind == 'grant',
+        ))
+        if entry.available_delta != units or bucket.expires_at != expires_at or bucket.scope != scope:
+            raise ApiError(409, 40922, '额度发放键已用于另一笔操作')
+    else:
+        if expires_at <= utcnow():
+            raise ApiError(400, 40022, '额度桶必须在未来到期')
+        bucket = AIWalletBucket(
+            user_id=user_id, grant_key=key, scope=scope, available=units, reserved=0, expires_at=expires_at,
+        )
+        db.add(bucket)
+        db.flush()
+        _event(db, bucket, admin_id, 'grant', units, 0)
+    db.commit()
+    return bucket.id
+
+
+def balance(db, user_id):
+    now = utcnow()
+    rows = db.scalars(select(AIWalletBucket).where(
+        AIWalletBucket.user_id == user_id, AIWalletBucket.scope == 'general',
+    )).all()
+    return {
+        'available': sum(row.available for row in rows if row.expires_at > now),
+        'reserved': sum(row.reserved for row in rows),
+        'policy_version': POLICY['version'],
+    }
+
+
+def _reserve(db, user_id, run_id, maximum, at):
+    if maximum == 0:
+        return []
+    rows = db.scalars(
+        select(AIWalletBucket).where(
+            AIWalletBucket.user_id == user_id, AIWalletBucket.scope == 'general',
+            AIWalletBucket.expires_at > at, AIWalletBucket.available > 0,
+        ).order_by(AIWalletBucket.expires_at, AIWalletBucket.id),
+    ).all()
+    if sum(row.available for row in rows) < maximum:
+        raise ApiError(402, 40220, '测试额度不足')
+    remaining, allocation = maximum, []
+    for bucket in rows:
+        amount = min(bucket.available, remaining)
+        bucket.available -= amount
+        bucket.reserved += amount
+        _event(db, bucket, user_id, 'reserve', -amount, amount, run_id)
+        allocation.append({'bucket_id': bucket.id, 'units': amount})
+        remaining -= amount
+        if not remaining:
+            break
+    return allocation
+
+
+def reconcile_buckets(db, user_id, after_id, limit):
+    # Read snapshots and event totals in one statement so concurrent settlement cannot cause false drift.
+    page = select(
+        AIWalletBucket.id, AIWalletBucket.scope, AIWalletBucket.available, AIWalletBucket.reserved,
+    ).where(
+        AIWalletBucket.user_id == user_id, AIWalletBucket.id > after_id,
+    ).order_by(AIWalletBucket.id).limit(limit + 1).cte()
+    rows = db.execute(select(
+        page.c.id, page.c.scope, page.c.available, page.c.reserved,
+        func.count(AIWalletEvent.id).label('event_count'),
+        func.coalesce(func.sum(AIWalletEvent.available_delta), 0).label('ledger_available'),
+        func.coalesce(func.sum(AIWalletEvent.reserved_delta), 0).label('ledger_reserved'),
+    ).outerjoin(AIWalletEvent, AIWalletEvent.bucket_id == page.c.id).group_by(
+        page.c.id, page.c.scope, page.c.available, page.c.reserved,
+    ).order_by(page.c.id)).all()
+    items = [{
+        'bucket_id': row.id, 'scope': row.scope,
+        'available': row.available, 'reserved': row.reserved,
+        'ledger_available': int(row.ledger_available), 'ledger_reserved': int(row.ledger_reserved),
+        'consistent': bool(row.event_count and row.available == row.ledger_available
+                           and row.reserved == row.ledger_reserved),
+    } for row in rows[:limit]]
+    return {'items': items, 'next_after_id': items[-1]['bucket_id'] if len(rows) > limit else None}
+
+
+def reconcile_run(db, run_id):
+    event = AIWalletEvent
+    totals = select(
+        event.run_id,
+        func.sum(case((event.kind == 'reserve', event.reserved_delta), else_=0)).label('held'),
+        func.sum(case((event.kind == 'settle', -event.reserved_delta), else_=0)).label('debited'),
+        func.sum(event.reserved_delta).label('outstanding'),
+    ).where(event.run_id == run_id).group_by(event.run_id).subquery()
+    row = db.execute(select(AIWalletRun, totals.c.held, totals.c.debited, totals.c.outstanding,
+                            AIFreeReservation, AIPlatformStatementEntry).outerjoin(
+        totals, totals.c.run_id == AIWalletRun.id,
+    ).outerjoin(AIFreeReservation, AIFreeReservation.run_id == AIWalletRun.id).outerjoin(
+        AIPlatformStatementEntry, AIPlatformStatementEntry.free_run_id == AIFreeReservation.run_id,
+    ).where(AIWalletRun.id == run_id)).one_or_none()
+    if row is None:
+        raise ApiError(404, 40401, '生成记录不存在')
+    run, held, debited, outstanding, reservation, statement = row
+    expected_outstanding = run.quoted_max if run.state == 'reserved' else 0
+    return {
+        **receipt(run), 'user_id': run.user_id, 'model_id': run.model_id,
+        'provider_usage_quality': (
+            'exact' if run.state == 'succeeded' else 'unknown' if run.dispatched_at else 'not_dispatched'
+        ),
+        'supplier_cost_minor': statement.amount_minor if statement else None,
+        **({
+            'provider_request_id': reservation.provider_request_id,
+            'supplier_statement_id': statement.id if statement else None,
+            'supplier_currency': reservation.currency,
+        } if reservation else {}),
+        'ledger_held_units': int(held or 0), 'ledger_debited_units': int(debited or 0),
+        'ledger_outstanding_units': int(outstanding or 0),
+        'consistent': (held or 0) == run.quoted_max and (debited or 0) == run.debited
+        and (outstanding or 0) == expected_outstanding,
+    }
+
+
+def _trace(run, reason=None):
+    return json.dumps({
+        'run_id': run.id, 'state': 'waiting_first_token' if run.state == 'reserved' else run.state,
+        'reason': TERMINAL_REASONS.get(reason),
+        'interrupted': run.state in {'failed', 'interrupted', 'canceled'},
+        'aborted': run.state == 'canceled', 'failed': run.state == 'failed',
+        'truncated': reason == 'output_limit',
+        **({'served_model': run.served_model} if run.served_model else {}),
+    }, ensure_ascii=False)
+
+
+def _validate_text(body):
+    if not body.content or not body.content.strip():
+        raise ApiError(400, 40022, '请输入消息')
+    if body.image_keys or body.use_tools or body.use_search or body.use_learning_records:
+        raise ApiError(400, 40022, '隔离验收仅支持普通文本')
+
+
+def _request_hash(body):
+    return hashlib.sha256(body.model_dump_json(exclude={'request_id', 'quote_id'}).encode()).hexdigest()
+
+
+def _context_hash(messages):
+    return hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode()).hexdigest()
+
+def _eligible_model(db, user_id, model_id):
+    # Any model the administrator has published and this user may use can carry a conversation.
+    eligible = ai_model_governance.catalog(db, user_id)['models']
+    if not any(item['id'] == model_id and 'text' in item['capabilities'] for item in eligible):
+        raise ApiError(403, 40321, '该模型当前未发布或未授权')
+    return db.get(AIPlatformModel, model_id)
+
+
+def _prepare_context(db, user_id, body, at):
+    convo, history = None, []
+    if body.conversation_id is not None:
+        convo = db.get(AIConversation, body.conversation_id)
+        if convo is None or convo.user_id != user_id:
+            raise ApiError(404, 40401, '对话不存在')
+        if convo.busy_until and convo.busy_until > at:
+            raise ApiError(409, 40901, '该对话仍在生成回答')
+        history = list(db.scalars(select(AIMessage).where(
+            AIMessage.conversation_id == convo.id,
+        ).order_by(AIMessage.id.desc()).limit(8)))
+    messages = [{'role': 'user', 'content': body.content}]
+    size = len(body.content.encode()) + 128
+    # Bound replayed context and conservatively quote UTF-8 bytes plus framing.
+    for row in history:
+        if row.role not in {'user', 'assistant'} or not row.content or row.image_keys not in ('[]', None):
+            break
+        if row.role == 'assistant':
+            trace = json.loads(row.tool_trace or '{}')
+            if trace.get('state') != 'succeeded':
+                break
+        size += len(row.content.encode()) + 64
+        if size > 16384:
+            size -= len(row.content.encode()) + 64
+            break
+        messages.insert(0, {'role': row.role, 'content': row.content})
+    return convo, messages, size
+
+
+def _policy_for_model(model, input_max, free=False):
+    if free:
+        return {**POLICY, 'version': 'isolated-free-text-v1', 'input_units': 0, 'output_units': 0,
+                'input_max': input_max, 'free_ai': True}
+    published = (model.user_credit_pricing or {}).get('published')
+    if published is None:
+        # Existing isolated fixture traffic can continue without a configured model price.
+        return {**POLICY, 'input_max': input_max}
+    return {**published, 'input_max': input_max}
+
+
+def _credit_cost(policy, inputs, outputs):
+    if 'input_units_per_million' in policy:
+        numerator = inputs * policy['input_units_per_million'] + outputs * policy['output_units_per_million']
+        return (numerator + 999_999) // 1_000_000
+    return inputs * policy['input_units'] + outputs * policy['output_units']
+
+
+def _maximum(policy):
+    return _credit_cost(policy, policy['input_max'], policy['max_output'])
+
+
+def create_quote(db, user_id, body):
+    _validate_text(body)
+    lock_wallet(db, user_id)
+    at = utcnow()
+    model = _eligible_model(db, user_id, str(body.model_id))
+    _, messages, size = _prepare_context(db, user_id, body, at)
+    policy = _policy_for_model(model, size, db.info['settings'].ai_isolated_free_enabled)
+    quote = AIWalletQuote(
+        id=str(uuid4()), user_id=user_id, model_id=model.id,
+        request_hash=_request_hash(body), context_hash=_context_hash(messages),
+        policy=policy, units=_maximum(policy), expires_at=at + QUOTE_LIFETIME,
+    )
+    available = balance(db, user_id)['available']
+    db.add(quote)
+    db.commit()
+    return {
+        'quote_id': quote.id, 'model_id': model.id, 'expires_at': quote.expires_at.isoformat() + 'Z',
+        'maximum_units': quote.units, 'available_units': available, 'policy_version': policy['version'],
+    }
+
+
+def begin_run(db, user, body, request_key, quote_id=None):
+    _validate_text(body)
+    lock_wallet(db, user.id)
+    fingerprint = _request_hash(body)
+    previous = db.scalar(select(AIWalletRun).where(
+        AIWalletRun.user_id == user.id, AIWalletRun.request_key == request_key,
+    ))
+    if previous is not None:
+        if previous.request_hash != fingerprint or (quote_id and quote_id != previous.policy.get('quote_id')):
+            raise ApiError(409, 40922, '请求键已用于另一条消息或报价')
+        if previous.state == 'reserved':
+            raise ApiError(409, 40922, '该请求正在处理，请勿重复提交')
+        db.commit()
+        return previous, None, None
+
+    model = _eligible_model(db, user.id, str(body.model_id))
+    at = utcnow()
+    convo, messages, size = _prepare_context(db, user.id, body, at)
+    free = db.info['settings'].ai_isolated_free_enabled
+    quote = db.get(AIWalletQuote, quote_id) if quote_id else None
+    if quote_id:
+        if quote is None or quote.user_id != user.id:
+            raise ApiError(404, 40421, '报价不存在')
+        if (quote.run_id is not None or quote.expires_at <= at or quote.model_id != model.id
+                or bool(quote.policy.get('free_ai')) != free
+                or quote.request_hash != fingerprint or quote.context_hash != _context_hash(messages)):
+            raise ApiError(409, 40923, '报价已失效，请重新获取报价')
+    connection = ai_platform_connections.get_connection(db, model.connection_id)
+    provider = ai_platform_connections.open_provider(connection, db.info['settings'])
+    if convo is None:
+        convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
+        db.add(convo)
+        db.flush()
+    policy = {**quote.policy, 'quote_id': quote.id} if quote else _policy_for_model(model, size, free)
+    run = AIWalletRun(
+        id=str(uuid4()), user_id=user.id, model_id=model.id, request_key=request_key,
+        request_hash=fingerprint, state='reserved', policy=policy, allocation=[],
+        quoted_max=quote.units if quote else _maximum(policy),
+        expires_at=at + timedelta(seconds=60),
+    )
+    db.add(run)
+    db.flush()
+    if free:
+        ai_free_budget.reserve(db, run, model.connection_id, at)
+    else:
+        run.allocation = _reserve(db, user.id, run.id, run.quoted_max, at)
+    if quote:
+        quote.run_id = run.id
+    convo.request_token = run.id
+    convo.busy_until = run.expires_at
+    convo.updated_at = at
+    db.add(AIMessage(conversation_id=convo.id, role='user', content=body.content))
+    db.flush()
+    reply = AIMessage(conversation_id=convo.id, role='assistant', content='', tool_trace=_trace(run))
+    db.add(reply)
+    db.flush()
+    run.message_id = reply.id
+    db.commit()
+    return run, provider, (model.provider_model_id, messages)
+
+
+def claim_dispatch(db, user_id, run_id):
+    lock_wallet(db, user_id)
+    run = db.get(AIWalletRun, run_id, populate_existing=True)
+    at = utcnow()
+    if run.state != 'reserved' or run.dispatched_at is not None or run.expires_at <= at:
+        db.commit()
+        return None
+    if run.policy.get('free_ai') and not ai_free_budget.can_dispatch(db, run, at):
+        db.commit()
+        return None
+    run.dispatched_at = at
+    db.commit()
+    return run
+
+
+def finish(db, user_id, run_id, *, reason=None, result=None):
+    lock_wallet(db, user_id)
+    run = db.get(AIWalletRun, run_id, populate_existing=True)
+    if run is None or run.user_id != user_id:
+        raise ApiError(404, 40401, '生成记录不存在')
+    if run.state != 'reserved' or (reason == 'expired' and run.expires_at > utcnow()):
+        db.commit()
+        return run
+    at = utcnow()
+    message = db.get(AIMessage, run.message_id) if run.message_id else None
+    convo = db.get(AIConversation, message.conversation_id) if message else None
+    if run.expires_at <= at:
+        reason = 'expired'
+    elif not convo or convo.request_token != run.id:
+        reason = 'interrupted'
+    served_model = None
+    truncated = False
+    if result:
+        content, inputs, outputs, truncated, served_model = result
+        run.input_tokens, run.output_tokens = inputs, outputs
+        run.served_model = served_model
+    if not reason:
+        if (
+            result is None or not content or type(inputs) is not int or type(outputs) is not int
+            or not 0 <= inputs <= run.policy['input_max'] or not 0 <= outputs <= run.policy['max_output']
+        ):
+            reason = 'usage_unverified'
+        else:
+            run.debited = _credit_cost(run.policy, inputs, outputs)
+
+    remaining = run.debited
+    for entry in run.allocation:
+        bucket = db.get(AIWalletBucket, entry['bucket_id'])
+        allocated = entry['units']
+        debit = min(remaining, allocated)
+        if debit:
+            _event(db, bucket, user_id, 'settle', 0, -debit, run.id)
+        refund = allocated - debit
+        if refund:
+            restored = refund if bucket.expires_at > at else 0
+            bucket.available += restored
+            _event(db, bucket, user_id, 'release' if restored else 'expire', restored, -refund, run.id)
+        bucket.reserved -= allocated
+        remaining -= debit
+    run.state = (
+        'succeeded' if not reason else 'canceled' if reason == 'canceled'
+        else 'interrupted' if reason in {'expired', 'interrupted'} else 'failed'
+    )
+    run.reason = 'output_limit' if run.state == 'succeeded' and truncated else reason
+    run.finished_at = at
+    if message:
+        message.tool_trace = _trace(run, run.reason)
+        message.prompt_tokens, message.completion_tokens = run.input_tokens, run.output_tokens
+        if run.state == 'succeeded':
+            message.content = content
+    if convo and convo.request_token == run.id:
+        convo.request_token = None
+        convo.busy_until = None
+        convo.updated_at = at
+    if run.policy.get('free_ai'):
+        ai_free_budget.finish(db, run)
+    db.commit()
+    return run
+
+
+def sweep_expired(sessions):
+    with sessions() as db:
+        now = utcnow()
+        runs = db.execute(select(AIWalletRun.user_id, AIWalletRun.id).where(
+            AIWalletRun.state == 'reserved', AIWalletRun.expires_at <= now,
+        ).limit(100)).all()
+        users = db.scalars(select(AIWalletBucket.user_id).where(
+            AIWalletBucket.expires_at <= now, AIWalletBucket.available > 0,
+        ).distinct().limit(100)).all()
+        stale = db.scalars(select(AIWalletQuote.id).where(
+            AIWalletQuote.run_id.is_(None), AIWalletQuote.expires_at <= now - timedelta(days=1),
+        ).limit(100)).all()
+    if stale:
+        with sessions.begin() as db:
+            db.execute(delete(AIWalletQuote).where(AIWalletQuote.id.in_(stale), AIWalletQuote.run_id.is_(None)))
+    for user_id, run_id in runs:
+        with sessions() as db:
+            finish(db, user_id, run_id, reason='expired')
+    for user_id in users:
+        with sessions() as db:
+            lock_wallet(db, user_id)
+            for bucket in db.scalars(select(AIWalletBucket).where(
+                AIWalletBucket.user_id == user_id, AIWalletBucket.expires_at <= now, AIWalletBucket.available > 0,
+            )):
+                _event(db, bucket, user_id, 'expire', -bucket.available, 0)
+                bucket.available = 0
+            db.commit()
+
+
+def receipt(run):
+    return {
+        'run_id': run.id, 'state': run.state, 'reason': run.reason,
+        'quote_units': run.quoted_max, 'debited_units': run.debited,
+        'input_tokens': run.input_tokens, 'output_tokens': run.output_tokens,
+        # The model the upstream names in its reply; it can differ from the requested one.
+        'served_model': run.served_model,
+        'policy_version': run.policy['version'],
+        **({'billing_mode': 'free'} if run.policy.get('free_ai') else {}),
+        **({'quote_id': run.policy['quote_id']} if 'quote_id' in run.policy else {}),
+    }

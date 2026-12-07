@@ -1,0 +1,39 @@
+import { http } from './http'
+
+const base = '/admin/ai'
+const connection = (id) => `${base}/connections/${encodeURIComponent(id)}`
+const model = (id) => `${base}/models/${encodeURIComponent(id)}`
+
+function safeConnection({ id, name, protocol, base_url, enabled, key_configured }) {
+  return { id, name, protocol, base_url, enabled, key_configured }
+}
+
+export const aiAdminApi = {
+  freeAIPolicy: (scope, target) => http.get(base + '/free-ai/policies/' + scope + '/' + encodeURIComponent(target)),
+  freeAIUsage: (scope, target) => http.get(base + '/free-ai/usage/' + scope + '/' + encodeURIComponent(target)),
+  saveFreeAIPolicy: (scope, target, body) =>
+    http.put(base + '/free-ai/policies/' + scope + '/' + encodeURIComponent(target), body),
+  overview: () => http.get(`${base}/overview`),
+  connections: () => http.get(`${base}/connections`).then(({ items }) => ({ items: items.map(safeConnection) })),
+  createConnection: (body) => http.post(`${base}/connections`, body).then(safeConnection),
+  updateConnection: (id, body) => http.patch(connection(id), body).then(safeConnection),
+  rotateKey: (id, apiKey) => http.post(`${connection(id)}/rotate`, { api_key: apiKey }).then(safeConnection),
+  testConnection: (id) => http.post(`${connection(id)}/test`),
+  discover: (id) => http.post(`${connection(id)}/discover`),
+  statementEntries: (id, { limit, before_id } = {}) => http.get(`${connection(id)}/statement-entries`, { query: { limit, before_id } }),
+  recordStatementEntry: (id, body) => http.post(`${connection(id)}/statement-entries`, body),
+  models: () => http.get(`${base}/models`),
+  createModel: (body) => http.post(`${base}/models`, body),
+  updateModel: (id, body) => http.patch(model(id), body),
+  saveUserCreditDraft: (id, body) => http.put(`${model(id)}/user-credit-pricing/draft`, body),
+  publishUserCreditPrice: (id, version) => http.post(`${model(id)}/user-credit-pricing/publish`, { version }),
+  grant: (id, userId, allowed) => http.put(`${model(id)}/grants/${encodeURIComponent(userId)}`, { allowed }),
+  probe: (id, capability) => http.post(`${model(id)}/probe`, { capability }),
+  updateRouting: (body) => http.put(`${base}/routing`, body),
+  usage: ({ model_id, limit, before_id } = {}) => http.get(`${base}/usage`, { query: { model_id, limit, before_id } }),
+  grantWallet: (body) => http.post(`${base}/wallet/grants`, body),
+  walletBuckets: ({ user_id, after_id, limit }) => http.get(`${base}/wallet/reconciliation`, { query: { user_id, after_id, limit } }),
+  walletRun: (id) => http.get(`${base}/wallet/reconciliation/runs/${encodeURIComponent(id)}`),
+  audit: ({ limit, before_id } = {}) => http.get(`${base}/audit`, { query: { limit, before_id } }),
+  logs: ({ model_id, limit, before_id } = {}) => http.get(`${base}/logs`, { query: { model_id, limit, before_id } }),
+}
