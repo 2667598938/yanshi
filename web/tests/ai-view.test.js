@@ -78,7 +78,7 @@ vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.
 vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
 vi.mock('../src/api', () => ({ aiApi: { enabled: vi.fn(), key: vi.fn(), scenes: vi.fn(), createConversation: vi.fn(), chatStream: vi.fn(), importTasks: vi.fn(), undoTasks: vi.fn(), conversations: vi.fn(), conversation: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() } }))
-vi.mock('../src/api/aiPlatform', () => ({ aiPlatform: { catalog: vi.fn(), chatStream: vi.fn() } }))
+vi.mock('../src/api/aiPlatform', () => ({ aiPlatform: { catalog: vi.fn(), chatStream: vi.fn(), cancel: vi.fn() } }))
 let wrapper
 beforeEach(async () => {
   await db.open()
@@ -691,4 +691,89 @@ it('平台适配器未确认关闭学习记录时不会发出请求', async () =
   await expect(client.chatStream({ modelId: 'known', learningRecords: false }, vi.fn()))
     .rejects.toThrow('当前服务无法关闭学习记录')
   expect(fetch).not.toHaveBeenCalled()
+})
+
+it('键盘关闭附件和模型菜单时恢复各自触发器焦点，菜单关闭时 Escape 不抢焦点', async () => {
+  wrapper = mount(AiView, { attachTo: document.body })
+  await flushPromises()
+  for (const [selector, id] of [['.attachment-trigger', 'ai-attachment-menu'], ['.model-trigger', 'ai-model-menu']]) {
+    const trigger = wrapper.get(selector)
+    await trigger.trigger('click')
+    const firstOption = wrapper.get('#' + id + ' button:not([disabled])')
+    firstOption.element.focus()
+    expect(trigger.element.nextElementSibling.id).toBe(id)
+    await firstOption.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('#' + id).exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+  }
+  const composer = wrapper.get('.composer textarea')
+  composer.element.focus()
+  await composer.trigger('keydown', { key: 'Escape' })
+  expect(document.activeElement).toBe(composer.element)
+})
+
+it('历史抽屉打开后获得焦点，Tab 在抽屉内循环，Escape 返回触发器', async () => {
+  aiApi.conversations.mockResolvedValue([{ id: 87, title: '键盘访问历史', scene: 'general' }])
+  wrapper = mount(AiView, { attachTo: document.body })
+  await flushPromises()
+  const trigger = wrapper.get('button[aria-label="历史对话"]')
+  await trigger.trigger('click')
+  await flushPromises()
+  const dialog = wrapper.get('[role="dialog"][aria-labelledby="ai-history-title"]')
+  const close = dialog.get('button[aria-label="关闭历史对话"]')
+  const last = dialog.get('button[aria-label="删除对话：键盘访问历史"]')
+  expect(document.activeElement).toBe(close.element)
+  await close.trigger('keydown', { key: 'Tab', shiftKey: true })
+  expect(document.activeElement).toBe(last.element)
+  await last.trigger('keydown', { key: 'Tab' })
+  expect(document.activeElement).toBe(close.element)
+  await close.trigger('keydown', { key: 'Escape' })
+  expect(wrapper.find('#ai-history-dialog').exists()).toBe(false)
+  expect(document.activeElement).toBe(trigger.element)
+})
+
+it('已有运行标识时先等待服务端确认取消，再关闭 SSE 并保留已生成内容', async () => {
+  let signal
+  aiApi.chatStream.mockImplementationOnce(async (_body, onEvent, options) => {
+    signal = options.signal
+    onEvent({ type: 'status', state: 'waiting_first_token', message_id: 72, run_id: 'run-72' })
+    onEvent({ type: 'delta', text: '已生成的推导' })
+    await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))
+  })
+  let confirmCancellation
+  aiPlatform.cancel.mockImplementationOnce(() => new Promise(resolve => { confirmCancellation = resolve }))
+  await render()
+  await wrapper.get('.composer textarea').setValue('说明推导')
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  await wrapper.get('.send-btn.stop').trigger('click')
+  expect(aiPlatform.cancel).toHaveBeenCalledExactlyOnceWith(72, 'run-72')
+  expect(signal.aborted).toBe(false)
+  expect(wrapper.get('.send-btn.stop').attributes('disabled')).toBeDefined()
+  confirmCancellation({ state: 'canceled', message_id: 72, run_id: 'run-72' })
+  await flushPromises()
+  expect(signal.aborted).toBe(true)
+  expect(wrapper.get('.answer').text()).toBe('已生成的推导')
+  expect(wrapper.get('.retry-row').text()).toContain('已停止生成')
+})
+
+it('服务端报告结构化截断状态时提供续答，任务转换保留已有草稿', async () => {
+  aiApi.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'delta', text: '完整建议' })
+    onEvent({ type: 'done', message_id: 72 })
+  }).mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'delta', text: '部分任务' })
+    onEvent({ type: 'error', state: 'truncated', message: '文本未写完', message_id: 73 })
+  })
+  await render()
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('给我建议')
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  await draft.setValue('我还要写下一条问题')
+  await wrapper.findAll('button').find(button => button.text() === '将建议转为练习任务').trigger('click')
+  await flushPromises()
+  expect(aiApi.chatStream.mock.calls[1][0]).toMatchObject({ scene: 'plan', content: expect.stringContaining('完整建议') })
+  expect(draft.element.value).toBe('我还要写下一条问题')
+  expect(wrapper.get('.retry-row button').text()).toBe('继续回答')
 })

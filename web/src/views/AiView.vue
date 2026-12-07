@@ -60,7 +60,11 @@ const conversationTitle = ref('')
 const messages = ref([])
 const input = ref('')
 const sending = ref(false)
+const stopping = ref(false)
 const showHistory = ref(false)
+const historyTrigger = ref(null)
+const historyCloseButton = ref(null)
+const historyRemovalConfirm = ref(false)
 const historyList = ref([])
 const historyLoading = ref(false)
 const historyError = ref('')
@@ -136,10 +140,23 @@ function toggleMenu(name) {
   menu.value = menu.value === name ? null : name
   if (menu.value === 'model') loadCatalog()
 }
+function refreshModelCatalog() {
+  modelButton.value?.focus({ preventScroll: true })
+  loadCatalog()
+}
 function closeMenu(restoreFocus = false) {
+  if (!menu.value) return
   const button = menu.value === 'model' ? modelButton.value : attachmentButton.value
   menu.value = null
-  if (restoreFocus) button?.focus()
+  if (restoreFocus) button?.focus({ preventScroll: true })
+}
+function onComposerControlsKeydown(event) {
+  if (event.key !== 'Escape' || !menu.value) return
+  event.stopPropagation()
+  closeMenu(true)
+}
+function onComposerControlsFocusout(event) {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeMenu()
 }
 function chooseModel(id) {
   if (sending.value || loadingConversation.value) return
@@ -224,6 +241,7 @@ function goMistakePrefill() {
 const useTools = ref(false)
 const useSearch = ref(false)
 let controller
+let activeRun
 let alive = true
 let conversationGeneration = 0
 const loadingConversation = ref(false)
@@ -416,9 +434,23 @@ function onScroll() {
   if (!el) return
   atBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 64
 }
-// 停止真实模型生成，保留已输出内容。
-function stopGeneration() {
-  controller?.abort()
+async function stopGeneration() {
+  const current = controller
+  if (!current || stopping.value || !account.isCurrent()) return
+  if (!activeRun) {
+    current.abort()
+    return
+  }
+  const { messageId, runId } = activeRun
+  stopping.value = true
+  try {
+    const result = await aiPlatform.cancel(messageId, runId)
+    if (alive && account.isCurrent() && controller === current && result?.state === 'canceled') current.abort()
+  } catch (error) {
+    if (alive && account.isCurrent() && controller === current) toast(error.message || '停止生成失败，请重试')
+  } finally {
+    if (controller === current) stopping.value = false
+  }
 }
 // Retry appends a new attempt, matching persistent history after reload.
 async function retry(m) {
@@ -433,7 +465,7 @@ function continueAnswer(reply) {
   return send({ content: '请从上一条回答中断的位置继续，不要重复已输出的内容。', rows: [] })
 }
 function wasTruncated(event) {
-  return event.truncated === true || ['length', 'max_tokens'].includes(event.finish_reason) ||
+  return event.state === 'truncated' || event.truncated === true || ['length', 'max_tokens'].includes(event.finish_reason) ||
     String(event.message || '').includes('回答达到模型输出上限')
 
 }
@@ -508,7 +540,8 @@ async function send(attempt) {
   const sendTools = learningRecords && canUseTools.value && useTools.value
   // The current search agent can also access account tools.
   const sendSearch = learningRecords && canUseSearch.value && useSearch.value
-  const selectedScene = scene.value
+  const selectedScene = attempt?.scene || scene.value
+  scene.value = selectedScene
   closeMenu()
   if (draftSend) {
     input.value = ''
@@ -544,13 +577,17 @@ async function send(attempt) {
     signal.throwIfAborted()
     const onEvent = (evt) => {
       if (!alive || !account.isCurrent() || signal.aborted) return
-      if (evt.type === 'delta') {
+      if (evt.type === 'status' && evt.message_id && evt.run_id) {
+        activeRun = { messageId: evt.message_id, runId: evt.run_id }
+        reply.id = evt.message_id
+      } else if (evt.type === 'delta') {
         visualState.value = 'delivering'
         reply.content += evt.text
         if (atBottom.value) scrollBottom()
       } else if (evt.type === 'error') {
         reply.truncated = wasTruncated(evt)
-        reply.failed = !reply.truncated
+        reply.aborted = evt.state === 'canceled'
+        reply.failed = !reply.truncated && !reply.aborted
         reply.error = reply.failed ? evt.message : ''
         if (evt.message_id) reply.id = evt.message_id
       } else if (evt.type === 'done') {
@@ -585,6 +622,9 @@ async function send(attempt) {
     }
   } finally {
     reply.streaming = false
+    controller = null
+    activeRun = null
+    stopping.value = false
     sending.value = false
     visualState.value = 'idle'
     if (alive && account.isCurrent()) {
@@ -619,7 +659,7 @@ function newChat(s) {
   conversationId.value = null
   conversationTitle.value = ''
   messages.value = []
-  showHistory.value = false
+  closeHistory()
   visualState.value = 'idle'
 }
 function changeScene(s) {
@@ -639,8 +679,33 @@ async function retryContextSync() {
   } finally { retryingSync.value = false }
 }
 
+function closeHistory() {
+  if (!showHistory.value) return
+  showHistory.value = false
+  nextTick(() => historyTrigger.value?.focus({ preventScroll: true }))
+}
+function onHistoryKeydown(event) {
+  if (historyRemovalConfirm.value) return
+  if (event.key === 'Escape') {
+    event.stopPropagation()
+    closeHistory()
+  }
+  if (event.key !== 'Tab') return
+  const buttons = event.currentTarget.querySelectorAll('button:not([disabled])')
+  const first = buttons[0]
+  const last = buttons[buttons.length - 1]
+  if (event.shiftKey ? event.target !== first : event.target !== last) return
+  event.preventDefault()
+  const next = event.shiftKey ? last : first
+  next?.focus({ preventScroll: true })
+}
+
 async function loadHistory(open = true) {
-  if (open === true) showHistory.value = true
+  if (open === true && !showHistory.value) {
+    closeMenu()
+    showHistory.value = true
+    nextTick(() => historyCloseButton.value?.focus({ preventScroll: true }))
+  }
   if (historyLoading.value) return
   const generation = ++historyGeneration
   historyLoading.value = true
@@ -680,7 +745,8 @@ async function openConversation(id) {
     messages.value = (data.messages || []).map((m) => {
       const truncated = wasTruncated(m) || (localTruncation?.value || []).includes(m.id)
       return {
-        failed: !!m.failed && !truncated, aborted: !!m.aborted, truncated,
+        failed: !truncated && (m.failed || m.state === 'failed' || m.state === 'interrupted'),
+        aborted: !!m.aborted || m.state === 'canceled', truncated,
         task_import: m.task_import || { state: 'not_imported' }, id: m.id, suggested_tasks: m.suggested_tasks || [],
         suggested_focus: m.draft_focus || null,
         draft_tasks: m.draft_tasks || [], task_source: m.task_source || (m.suggested_tasks?.length ? 'code_block' : 'none'),
@@ -688,7 +754,7 @@ async function openConversation(id) {
         prompt_tokens: m.prompt_tokens, completion_tokens: m.completion_tokens, latency_ms: m.latency_ms,
       }
     })
-    showHistory.value = false
+    closeHistory()
     visualState.value = 'idle'
     scrollBottom()
   } catch (e) {
@@ -697,9 +763,17 @@ async function openConversation(id) {
 }
 
 async function removeConversation(id) {
-  if (!(await askConfirm('删除这条对话记录？删除后无法恢复。'))) return
+  if (historyRemovalConfirm.value) return
+  historyRemovalConfirm.value = true
+  let confirmed
+  try {
+    confirmed = await askConfirm('删除这条对话记录？删除后无法恢复。')
+  } finally { historyRemovalConfirm.value = false }
+  if (!confirmed || !alive || !account.isCurrent()) return
   try {
     await aiApi.deleteConversation(id)
+    if (!alive || !account.isCurrent()) return
+    nextTick(() => historyCloseButton.value?.focus({ preventScroll: true }))
     historyList.value = historyList.value.filter((c) => c.id !== id)
     if (Object.hasOwn(modelChoices.value, id)) {
       const choices = { ...modelChoices.value }
@@ -793,10 +867,9 @@ async function undoTasks(message){
  try{message.task_import=await aiApi.undoTasks(message.id);await waitForSync();await syncNow();toast(`已撤销${message.task_import.undo.deleted}项，保留${message.task_import.undo.kept.length}项（已修改、完成或删除）`)}
  catch(e){toast(e.message)}finally{importing.value=false}
 }
-function regenerateTasks(message){
- if(sending.value)return
- scene.value='plan';input.value='请把上面的建议转换为可导入的任务清单，直接输出yanshi_tasks JSON代码块，字段title、accept_criteria、estimated_min、subject_id、due_date；未设日期可留空。不要只说等待我确认。参考内容：'+message.content.slice(0,2000)
- send()
+function regenerateTasks(message) {
+  const instructions = '请把上面的建议转换为可导入的任务清单，直接输出 yanshi_tasks JSON 代码块，字段为 title、accept_criteria、estimated_min、subject_id、due_date。未设日期可留空。参考内容：'
+  return send({ scene: 'plan', content: instructions + message.content.slice(0, 2000), rows: [] })
 }
 async function importTasks(){
  if(!taskPreview.value || importing.value || !taskSelection.value.length)return
@@ -827,7 +900,7 @@ async function importTasks(){
     :style="{ '--ai-visible-height': visibleHeight + 'px', '--ai-viewport-top': viewportTop + 'px', '--ai-bottom-gap': keyboardOpen ? '0px' : undefined }"
   >
     <CopyFallback v-model="manualCopy" />
-    <aside class="ai-history-panel" aria-label="会话列表">
+    <aside class="ai-history-panel" aria-label="会话列表" :inert="showHistory">
       <div class="ai-history-heading"><strong>我的对话</strong><button class="icon-btn" title="刷新会话列表" aria-label="刷新会话列表" @click="loadHistory(false)"><History :size="16" /></button></div>
       <button class="btn btn-outline btn-block" :disabled="sending" @click="newChat()"><Plus :size="16" />新建对话</button>
       <p v-if="historyLoading" role="status">正在读取…</p>
@@ -840,7 +913,7 @@ async function importTasks(){
       <p class="msg-usage">聊天记录仅本人可见</p>
     </aside>
 
-    <div class="ai-workspace">
+    <div class="ai-workspace" :inert="showHistory">
     <div class="nav ai-nav">
       <div class="nav-brand">
         <span class="ai-brand-icon" aria-hidden="true"><Sparkles :size="22" /></span>
@@ -852,7 +925,8 @@ async function importTasks(){
       <div class="nav-actions">
         <button v-if="!personalApiRetired" class="icon-btn" title="AI 设置" aria-label="AI 设置" @click="router.push('/ai/settings')"><Settings2 :size="18" /></button>
         <button class="icon-btn" title="新建对话" aria-label="新建对话" :disabled="sending" @click="newChat()"><Plus :size="18" /></button>
-        <button class="icon-btn history-trigger" title="历史对话" aria-label="历史对话" @click="loadHistory()"><History :size="18" /></button>
+        <button ref="historyTrigger" class="icon-btn history-trigger" title="历史对话" aria-label="历史对话"
+          aria-controls="ai-history-dialog" :aria-expanded="showHistory" @click="loadHistory()"><History :size="18" /></button>
         <button class="icon-btn" :title="`主题：${themeLabel}（点击切换）`" :aria-label="`切换主题，当前：${themeLabel}`" @click="cycleTheme"><component :is="themeIcon" :size="17" /></button>
       </div>
     </div>
@@ -1033,21 +1107,10 @@ async function importTasks(){
           @focus="!sending && (visualState = 'listening')"
           @blur="!sending && (visualState = input.trim() ? 'listening' : 'idle')"
           @keydown="onComposerKeydown" />
-        <div class="composer-controls" @keydown.esc.stop="closeMenu(true)">
+        <div class="composer-controls" @keydown="onComposerControlsKeydown" @focusout="onComposerControlsFocusout">
           <button ref="attachmentButton" type="button" class="composer-control attachment-trigger"
             :aria-expanded="menu === 'attachments'" aria-controls="ai-attachment-menu"
             :disabled="sending || loadingConversation" @click="toggleMenu('attachments')"><Plus :size="19" />附件</button>
-          <button ref="modelButton" type="button" class="composer-control model-trigger" :aria-expanded="menu === 'model'"
-            aria-controls="ai-model-menu" :aria-label="'当前模型：' + modelLabel" :disabled="sending || loadingConversation" @click="toggleMenu('model')">
-            <span>{{ modelLabel }}</span><ChevronDown :size="16" />
-          </button>
-          <button v-if="sending" type="button" class="send-btn stop" title="停止生成" aria-label="停止生成" @click="stopGeneration">
-            <Square :size="15" fill="currentColor" />
-          </button>
-          <button v-else type="button" class="send-btn" aria-label="发送问题" :aria-busy="loadingConversation"
-            :disabled="!!blocked || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || (!input.trim() && !attachments.length)"
-            @click="send()"><Send :size="18" /></button>
-
           <div v-if="menu === 'attachments'" id="ai-attachment-menu" class="composer-popover" aria-label="附件选项">
             <button type="button" class="popover-option" :disabled="!canUseVision || !!blocked" @click="pickFrom(cameraInput)"><Camera :size="17" />拍照</button>
             <button type="button" class="popover-option" :disabled="!canUseVision || !!blocked" @click="pickFrom(fileInput)"><Image :size="17" />相册</button>
@@ -1055,9 +1118,13 @@ async function importTasks(){
             <button type="button" class="popover-option" :disabled="readingFile" @click="pickFrom(documentInput)"><FileText :size="17" />文件 <small>TXT、Markdown、CSV</small></button>
             <button type="button" class="popover-option" :disabled="!canDictate" @click="dictate"><Mic :size="17" />{{ dictating ? '停止录音' : '语音输入' }}<small v-if="!canDictate">当前浏览器不支持离线识别</small></button>
           </div>
+          <button ref="modelButton" type="button" class="composer-control model-trigger" :aria-expanded="menu === 'model'"
+            aria-controls="ai-model-menu" :aria-label="'当前模型：' + modelLabel" :disabled="sending || loadingConversation" @click="toggleMenu('model')">
+            <span>{{ modelLabel }}</span><ChevronDown :size="16" />
+          </button>
           <div v-if="menu === 'model'" id="ai-model-menu" class="composer-popover model-popover" aria-label="模型选项" :aria-busy="catalogLoading">
             <p v-if="catalogLoading" class="msg-usage" role="status">正在读取授权模型…</p>
-            <div v-else-if="catalogError" class="composer-status"><span>{{ catalogError }}</span><button class="act-btn" @click="loadCatalog">刷新</button></div>
+            <div v-else-if="catalogError" class="composer-status"><span>{{ catalogError }}</span><button class="act-btn" @click="refreshModelCatalog">刷新</button></div>
             <p v-else-if="!platform" class="msg-usage">平台模型调用暂未开放</p>
             <button type="button" class="popover-option model-option" :aria-pressed="!modelId" @click="chooseModel('')">
               <strong>自动选择</strong><small>{{ platform ? currentModel && !modelId ? currentModel.name : '使用平台默认模型' : personalApiRetired ? platformStatus : '使用已配置的个人服务' }}</small>
@@ -1069,6 +1136,13 @@ async function importTasks(){
               <small>{{ (model.capabilities || []).map(capability => capabilityLabels[capability]).filter(Boolean).join(' · ') }}{{ !platform || model.available === false ? ' · 暂不可用' : '' }}</small>
             </button>
           </div>
+          <button v-if="sending" type="button" class="send-btn stop" :title="stopping ? '正在停止生成' : '停止生成'"
+            :aria-label="stopping ? '正在停止生成' : '停止生成'" :disabled="stopping" @click="stopGeneration">
+            <Square :size="15" fill="currentColor" />
+          </button>
+          <button v-else type="button" class="send-btn" aria-label="发送问题" :aria-busy="loadingConversation"
+            :disabled="!!blocked || privacyLocked || catalogLoading || modelUnavailable || (!!modelId && !platform) || loadingConversation || dictating || readingFile || (!input.trim() && !attachments.length)"
+            @click="send()"><Send :size="18" /></button>
         </div>
       </div>
       <div class="composer-meta">
@@ -1129,11 +1203,12 @@ async function importTasks(){
       </div>
     </div>
     <!-- 历史会话 -->
-    <div v-if="showHistory" class="mask" @click.self="showHistory = false">
-      <div class="sheet hist-sheet">
+    <div v-if="showHistory" class="mask" @click.self="closeHistory">
+      <div id="ai-history-dialog" class="sheet hist-sheet" role="dialog" :aria-modal="!historyRemovalConfirm"
+        aria-labelledby="ai-history-title" @keydown="onHistoryKeydown">
         <div class="sheet-head">
-          <div class="sheet-title">历史对话</div>
-          <button type="button" class="sheet-close" aria-label="关闭历史对话" @click="showHistory = false"><X :size="18" /></button>
+          <h2 id="ai-history-title" class="sheet-title">历史对话</h2>
+          <button ref="historyCloseButton" type="button" class="sheet-close" aria-label="关闭历史对话" @click="closeHistory"><X :size="18" /></button>
         </div>
         <div v-if="historyLoading" class="hist-loading" role="status">
           <span class="sr-only">正在读取历史对话，请稍候…</span>
@@ -1152,7 +1227,7 @@ async function importTasks(){
           @click="openConversation(c.id)"
         >
           <MessageCircle :size="16" class="hist-ic" />
-          <button type="button" class="hist-meta" :disabled="sending">
+          <button type="button" class="hist-meta" :disabled="sending" :aria-current="c.id === conversationId ? 'true' : undefined">
             <span class="hist-title">{{ c.title || '未命名对话' }}</span>
             <span class="hist-scene">{{ scenes.find((x) => x.key === c.scene)?.label || c.scene }}</span>
           </button>

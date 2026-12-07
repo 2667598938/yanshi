@@ -552,6 +552,7 @@ html.ai-neural-dark .desktop-link.active { background:#ffffff0d; color:#c0d3f4; 
 .ai-assistant .pending-images > div > :is(img, small) { grid-column: 1 / -1; }
 .ai-assistant :is(.sheet, .input, .select) { background: var(--ai-raised); color: var(--ink); }
 .ai-assistant .sheet-head, .ai-assistant .ai-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ai-assistant .hist-sheet .sheet-title { margin: 0; }
 .ai-assistant .hist-sheet { max-height: min(75dvh, calc(var(--ai-visible-height) * .8)); overflow: auto; }
 .ai-assistant .hist-row, .ai-assistant .ai-history-entry { display: flex; align-items: center; gap: 8px; padding: 5px; border-radius: var(--radius-sm); }
 .ai-assistant :is(.hist-row, .ai-history-entry).on { background: var(--ai-selected); }
