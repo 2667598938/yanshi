@@ -12,6 +12,7 @@ export const statementStatuses = {
   matched: '已匹配',
   matched_no_estimate: '已匹配 · 无估算',
   amount_difference: '已匹配 · 金额有差异',
+  ceiling_exceeded: '已匹配 · 超出单次成本上限',
   unmatched: '未匹配',
   ambiguous: '多个候选请求',
   currency_mismatch: '币种不符',

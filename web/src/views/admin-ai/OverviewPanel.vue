@@ -58,6 +58,15 @@ const probeIncidents = computed(() => {
 })
 
 const probeBudget = computed(() => summary.value?.probe_budget)
+const probeMetrics = computed(() => summary.value?.probe_metrics)
+const probeSuccessLabel = computed(() => {
+  const rate = probeMetrics.value?.success_rate
+  return rate == null ? null : new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(rate)
+})
+const probeStatusEntries = computed(() => {
+  const map = probeMetrics.value?.by_status
+  return map ? Object.entries(map).filter(([, count]) => count > 0) : []
+})
 const rates = computed(() => {
   const rows = observations.value ?? []
   const completed = rows.filter(({ status }) => status !== 'dispatching')
@@ -103,11 +112,40 @@ const rates = computed(() => {
     <p v-if="probeBudget?.statement_exceeded" class="ai-error" role="status">今日已匹配账单超过探测预留，后续探测已暂停。</p>
     <p v-if="probeBudget?.estimate_exceeded" class="ai-error" role="status">今日探测估算超过已预留额度，后续探测已暂停。</p>
 
+    <div v-if="probeMetrics" class="ai-subsection">
+      <div class="ai-section-head"><h3>管理员探测运行统计（UTC 当日）</h3></div>
+      <dl class="ai-metrics">
+        <div>
+          <dt>今日探测总数 / 终态</dt>
+          <dd>{{ number(probeMetrics.requests) }} / {{ number(probeMetrics.terminal_requests) }}</dd>
+          <small v-if="probeStatusEntries.length" class="ai-chips" style="margin-top:6px">
+            <span v-for="[st, cnt] in probeStatusEntries" :key="st" class="ai-chip" :data-active="st === 'succeeded'">{{ labelFor(observationStatuses, st) }} {{ number(cnt) }}</span>
+          </small>
+        </div>
+        <div>
+          <dt>探测成功率</dt>
+          <dd>{{ probeSuccessLabel ?? '待定' }}</dd>
+          <div v-if="probeMetrics.success_rate != null" class="ai-quota-meter"><span class="ai-quota-fill" :style="{ width: Math.round(probeMetrics.success_rate * 100) + '%' }"></span></div>
+        </div>
+        <div>
+          <dt>平均实测延迟</dt>
+          <dd>{{ probeMetrics.average_latency_ms == null ? '未提供' : number(probeMetrics.average_latency_ms) + ' ms' }}</dd>
+          <small>{{ number(probeMetrics.latency_samples) }} 条实测样本</small>
+        </div>
+        <div>
+          <dt>探测用量 / 实际成本</dt>
+          <dd>{{ number((probeMetrics.input_tokens ?? 0) + (probeMetrics.output_tokens ?? 0)) }} <small>Token</small></dd>
+          <small v-for="c in probeMetrics.actual_costs || []" :key="c.currency">{{ c.currency }} {{ number(c.amount_minor) }}（实际）</small>
+          <small v-if="probeMetrics.cost_pending">{{ probeMetrics.cost_pending }} 条待核账</small>
+        </div>
+      </dl>
+    </div>
+
     <div class="ai-section-head ai-subsection">
       <h3>近期调用</h3>
       <button class="ai-link" @click="emit('navigate', 'usage')">查看用量与日志</button>
     </div>
-    <p class="ai-note">统计范围为用量接口返回的最近 {{ observations?.length ?? '—' }} 条观测，最多 25 条。</p>
+    <p class="ai-note ai-footnote">统计范围为用量接口返回的最近 {{ observations?.length ?? '—' }} 条观测，最多 25 条。</p>
     <dl class="ai-metrics">
       <div><dt>请求成功率</dt><dd>{{ rates.success ?? '未提供' }}</dd><small>按已结束的观测统计</small></div>
       <div><dt>平均响应延迟</dt><dd>{{ rates.latency == null ? '未提供' : number(rates.latency) + ' ms' }}</dd><small v-if="observations?.length">{{ rates.latencyCount }} 条有延迟</small></div>
@@ -136,7 +174,6 @@ const rates = computed(() => {
     <p v-if="!models || !connections" class="ai-note">模型配置异常暂无法核查。</p>
 
     <div class="ai-section-head ai-subsection"><h3>近期探测异常</h3></div>
-    <p class="ai-note">范围为最近 25 条观测。按每个模型能力最近一次已结束的探测判断异常。</p>
     <div v-if="probeIncidents.length" class="ai-table-wrap" tabindex="0" aria-label="近期探测异常表格，可横向滚动">
       <table class="ai-table">
         <thead><tr><th scope="col">模型 / 能力</th><th scope="col">结果</th><th scope="col">发生时间（UTC）</th><th scope="col">操作</th></tr></thead>
@@ -158,6 +195,7 @@ const rates = computed(() => {
     </div>
     <p v-else-if="observations" class="ai-empty">{{ observations.length ? '近期观测中未发现探测异常。' : '尚无近期探测记录。' }}</p>
     <p v-else-if="!busy" class="ai-note">探测异常暂无法核查，请刷新后再试。</p>
+    <p class="ai-note ai-footnote">提示：异常范围取最近 25 条观测，按各模型能力最后一次已结束探测判定。</p>
     <AiObservationDialog v-if="detail" :observation="detail" @dismiss="detail = null" />
   </section>
 </template>

@@ -39,15 +39,17 @@ it.each([390, 430])('%ipx 手机宽度下场景条换行而不是隐藏最后一
   expect(bar.overflowX).not.toBe('auto')
 })
 
-it.each([390, 960, 1440])('%ipx 聊天工作区使用可收缩的输入栏，阅读内容在本地滚动', (width) => {
+it.each([390, 960, 1280, 1440])('%ipx 聊天工作区使用可收缩的输入栏，阅读内容在本地滚动', (width) => {
   renderSceneBar(width)
   host.className = 'ai-wrap ai-assistant'
   host.innerHTML = '<div class="ai-workspace"><div class="scene-bar"></div><div class="chat-scroll"></div>' +
     '<div class="composer-controls"><button>附件</button><button>自动选择</button><button>发送</button></div>' +
-    '<div class="md"><div class="md-table"></div><div class="katex-display"></div><pre></pre></div></div>'
+    '<div class="md"><div class="md-table"></div><div class="katex-display"></div><pre></pre></div>' +
+    '<details class="ai-receipt-details"><summary>供应商明细</summary></details></div>'
   expect(getComputedStyle(host.querySelector('.scene-bar')).flexWrap).toBe('wrap')
   expect(getComputedStyle(host.querySelector('.composer-controls')).gridTemplateColumns).toBe('auto minmax(0, 1fr) auto')
   expect(getComputedStyle(host.querySelector('.chat-scroll')).overflow).toBe('auto')
+  expect(getComputedStyle(host.querySelector('.ai-receipt-details')).overflowWrap).toBe('anywhere')
   for (const element of host.querySelector('.md').children) expect(getComputedStyle(element).overflowX).toBe('auto')
 })
 

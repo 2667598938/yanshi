@@ -313,7 +313,6 @@ async function transition(item, nextStatus) {
       <span>备用模型 <strong>{{ items?.find(({ id }) => id === routing.fallback_model_id)?.name ?? (routing.fallback_model_id || '未设置') }}</strong></span>
     </div>
     <p v-else-if="items && !busy" class="ai-note">默认与备用路由暂无法读取，请刷新。</p>
-    <p class="ai-note">发现模型后先配置能力、费率和探测上限，再验证文本能力后发布。访问范围支持全体用户或按用户授权，会员等级权限尚未开放。</p>
     <template v-if="items">
       <div class="ai-filters">
         <label>搜索模型<input v-model="query" type="search" placeholder="名称、模型 ID 或能力" /></label>
@@ -360,25 +359,31 @@ async function transition(item, nextStatus) {
       <p v-else class="ai-empty">{{ items.length ? '没有符合条件的模型。' : '尚无模型。请先发现目录或手动添加。' }}</p>
       <AiPager v-if="totalPages > 1" :page="currentPage" :pages="totalPages" :previous="currentPage > 1" :next="currentPage < totalPages" @move="move" />
     </template>
+    <p class="ai-note ai-footnote">提示：发现模型后先配置能力、费率与探测上限，通过文本验证即可发布。访问范围支持全体用户或按用户授权。</p>
 
     <AiDialog v-if="creditTarget" title="研时 Token 价目" :busy="busy" :error="error" @dismiss="closeCreditPricing">
-      <p>{{ creditTarget.name }}</p>
-      <p v-if="creditTarget.user_credit_pricing?.published">
-        当前费率（输入 / 输出，每百万供应商 Token）
-        {{ creditTarget.user_credit_pricing.published.input_units_per_million }} /
-        {{ creditTarget.user_credit_pricing.published.output_units_per_million }}
-      </p>
+      <div class="ai-notice" style="width: 100%; margin-top: 12px;">
+        <strong>{{ creditTarget.name }}</strong>
+        <span v-if="creditTarget.user_credit_pricing?.published">
+          生效费率（输入/输出 每百万 Token）：{{ creditTarget.user_credit_pricing.published.input_units_per_million }} / {{ creditTarget.user_credit_pricing.published.output_units_per_million }}
+        </span>
+        <span v-else>尚未发布正式价目</span>
+      </div>
       <form class="ai-form" @submit.prevent="saveCreditPricing">
-        <label v-for="[key, label, min, max] in creditFields" :key="key">
-          {{ label }}
-          <input v-model.number="creditForm[key]" type="number" :min="min" :max="max" step="1" required :disabled="busy"
-            @input="creditConfirmed = false" />
-        </label>
-        <button type="submit" class="btn btn-outline" :disabled="busy">保存草稿</button>
-        <label v-if="savedCreditDraft">
+        <div class="ai-rate-fields">
+          <label v-for="[key, label, min, max] in creditFields" :key="key">
+            {{ label }}
+            <input v-model.number="creditForm[key]" type="number" :min="min" :max="max" step="1" required :disabled="busy"
+              @input="creditConfirmed = false" />
+          </label>
+        </div>
+        <label v-if="savedCreditDraft" class="ai-checkbox ai-pause-toggle">
           <input v-model="creditConfirmed" type="checkbox" :disabled="busy" /> 确认新报价立即采用该版本
         </label>
-        <button type="button" class="btn" :disabled="busy || !savedCreditDraft || !creditConfirmed" @click="publishCreditPricing">发布价目</button>
+        <div class="ai-actions ai-dialog-actions">
+          <button type="submit" class="btn btn-outline btn-sm" :disabled="busy">保存草稿</button>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="busy || !savedCreditDraft || !creditConfirmed" @click="publishCreditPricing">发布价目</button>
+        </div>
       </form>
     </AiDialog>
     <SupplierPricingEditor v-if="pricingTarget" :model="pricingTarget" :busy="busy" :error="error" @dismiss="closePricing" @save="savePricing" />

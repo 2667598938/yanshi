@@ -5,6 +5,7 @@ import {
   Sparkles, MessageCircle, Send, Plus, History, Cpu,
   PenLine, CalendarClock, RotateCcw, Settings2, Crown, ChevronRight, Square, ArrowDown,
   Copy, RefreshCw, X, Moon, Sun, Monitor, GraduationCap, ChevronDown, Camera, Image, FileText, Mic, Globe,
+  Check, AlertTriangle, Scissors, PauseCircle, CornerDownRight,
 } from 'lucide-vue-next'
 import { aiApi, attachmentApi } from '../api'
 import { aiPlatform } from '../api/aiPlatform'
@@ -61,7 +62,6 @@ const conversationTitle = ref('')
 const messages = ref([])
 const input = ref('')
 const sending = ref(false)
-const stopping = ref(false)
 const showHistory = ref(false)
 const historyTrigger = ref(null)
 const historyCloseButton = ref(null)
@@ -106,6 +106,7 @@ const pendingWallet = ref(null)
 const pendingWalletBlocksSend = computed(() => !!pendingWallet.value && !walletUnavailable.value)
 const walletRecovering = ref(false)
 const walletRecoveryError = ref('')
+const recoveredQuoteRetry = ref(null)
 let walletRecoveryController
 let walletGeneration = 0
 const isolatedText = computed(() => platform.value && (wallet.value?.policy_version === 'isolated-text-v1' || walletError.value))
@@ -305,6 +306,7 @@ const useTools = ref(false)
 const useSearch = ref(false)
 let controller
 let activeRun
+let activeWalletRequestId
 let alive = true
 let conversationGeneration = 0
 const loadingConversation = ref(false)
@@ -318,6 +320,10 @@ const motionMedia = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 const colorMedia = window.matchMedia?.('(prefers-color-scheme: dark)')
 const systemDark = ref(!!colorMedia?.matches)
 const darkTheme = computed(() => theme.value === 'dark' || (theme.value === 'auto' && systemDark.value))
+function syncAppChrome(isDark) {
+  document.documentElement.classList.toggle('ai-neural-dark', Boolean(isDark))
+}
+watch(darkTheme, syncAppChrome, { immediate: true })
 function systemThemeChanged(event) { systemDark.value = event.matches }
 const reducedMotion = ref(motionMedia?.matches ?? false)
 const visibleHeight = ref(window.visualViewport?.height || window.innerHeight)
@@ -345,6 +351,7 @@ function closeOutside(event) {
 
 onBeforeUnmount(() => {
   persistDraft()
+  document.documentElement.classList.remove('ai-neural-dark')
   alive = false
   conversationGeneration++
   clearTimeout(draftTimer)
@@ -558,33 +565,42 @@ function onScroll() {
   if (!el) return
   atBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 64
 }
-async function stopGeneration() {
-  const current = controller
-  if (!current || stopping.value || !account.isCurrent()) return
-  if (!activeRun) {
-    current.abort()
+function stopGeneration() {
+  if (!controller || !account.isCurrent()) return
+  const run = activeRun
+  controller.abort()
+  if (!run) {
+    const pending = pendingWallet.value
+    if (pending && pending.request.requestId === activeWalletRequestId) rememberStopBeforeRun(pending).catch(() => {})
     return
   }
-  const { messageId, runId } = activeRun
-  stopping.value = true
+  if (conversationId.value) {
+    const key = 'ai:stopped:' + conversationId.value
+    db.transaction('rw', db.kv, async () => {
+      account.assertCurrent()
+      const saved = (await db.kv.get(key))?.value || []
+      await db.kv.put({ key, value: [...new Set([...saved, run.messageId])] })
+    }).catch(() => {})
+  }
+  cancelRun(run)
+}
+
+async function cancelRun({ messageId, runId }) {
+  const pending = pendingWallet.value
   try {
     const result = await aiPlatform.cancel(messageId, runId)
-    if (alive && account.isCurrent() && controller === current && result?.state === 'canceled') {
-      const pending = pendingWallet.value
-      current.abort()
-      if (pending?.runId === runId) await clearPendingWallet(pending.request).catch(() => {})
+    if (account.isCurrent() && result?.state === 'canceled' && pending?.runId === runId) {
+      await clearPendingWallet(pending.request)
     }
-  } catch (error) {
-    if (alive && account.isCurrent() && controller === current) toast(error.message || '停止生成失败，请重试')
-  } finally {
-    if (controller === current) stopping.value = false
+  } catch {
+    if (alive && account.isCurrent()) toast('已停止读取，服务端停止状态暂未确认。')
   }
 }
 // Retry appends a new attempt, matching persistent history after reload.
 async function retry(m) {
-  if (sending.value) return
+  if (sending.value || historyPending.value) return
   if (m.walletReplay && isolatedText.value) {
-    return send({ content: m.walletReplay.content, rows: [], walletRequest: m.walletReplay, replayReply: m })
+    return send({ content: m.walletReplay.content, rows: [], walletRequest: m.walletReplay, replayReply: m, requote: m.walletRequote })
   }
   const index = messages.value.indexOf(m)
   const prev = messages.value[index - 1]
@@ -598,7 +614,6 @@ function continueAnswer(reply) {
 function wasTruncated(event) {
   return event.state === 'truncated' || event.truncated === true || ['length', 'max_tokens'].includes(event.finish_reason) ||
     String(event.message || '').includes('回答达到模型输出上限')
-
 }
 
 // 读取配置失败与"没有权限/没配Key"分开，前者给重试而不是误导去配 Key
@@ -686,6 +701,19 @@ function updatePendingWalletRun(request, runId) {
   }).catch(() => {})
 }
 
+async function rememberStopBeforeRun(pending) {
+  const key = pendingWalletKey(pending.request.conversationId)
+  if (pendingWallet.value?.request.requestId === pending.request.requestId) {
+    pendingWallet.value = { ...pendingWallet.value, stopRequested: true }
+  }
+  await db.transaction('rw', db.kv, async () => {
+    const saved = await db.kv.get(key)
+    if (account.isCurrent() && saved?.value?.request.requestId === pending.request.requestId) {
+      await db.kv.put({ key, value: { ...saved.value, stopRequested: true } })
+    }
+  })
+}
+
 async function clearPendingWallet(request) {
   if (!account.isCurrent()) return
   const key = pendingWalletKey(request.conversationId)
@@ -703,7 +731,7 @@ function reconcilePendingWallet() {
   const pending = pendingWallet.value
   if (!pending?.runId) return
   const match = messages.value.find(message => message.runId === pending.runId)
-  if (match && !match.historyActive && ['succeeded', 'truncated', 'failed', 'canceled', 'interrupted'].includes(match.state)) {
+  if (match && !match.historyActive && (match.truncated || ['succeeded', 'truncated', 'failed', 'canceled', 'interrupted'].includes(match.state))) {
     clearPendingWallet(pending.request).catch(() => {})
   }
 }
@@ -711,7 +739,7 @@ function reconcilePendingWallet() {
 const walletRejection = {
   40220: '研时额度不足，当前请求没有生成回答。',
   40421: '研时额度报价不存在，请重新发送原问题。',
-  40923: '研时额度报价已失效，请重新发送原问题。',
+  40923: '研时额度报价已失效（有效期两分钟，或会话上下文已变化），请重新获取报价后重试。',
 }
 
 const freeAIRejection = {
@@ -748,6 +776,7 @@ async function recoverWalletRequest() {
     if (rejection && !pendingWallet.value?.runId) {
       await clearPendingWallet(pending.request)
       if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
+      if (error.code === 40923 || error.code === 40421) recoveredQuoteRetry.value = pending.request
       if (!input.value && !attachments.value.length && !documents.value.length) {
         input.value = pending.request.content
         persistDraft()
@@ -791,7 +820,12 @@ async function send(attempt) {
   const sendTools = learningRecords && canUseTools.value && useTools.value
   const independentSearch = publicSearch.value
   const sendSearch = (independentSearch || learningRecords) && canUseSearch.value && useSearch.value
-  const selectedScene = attempt?.walletRequest?.scene || attempt?.scene || scene.value
+  const recovered = recoveredQuoteRetry.value
+  const reuseRecovered = draftSend && useWallet && recovered?.conversationId === conversationId.value &&
+    recovered.content === content && recovered.modelId === selectedModelId && recovered.scene === scene.value
+  const quoteRetry = attempt?.requote || reuseRecovered
+  const replayRequest = attempt?.walletRequest || (reuseRecovered ? recovered : null)
+  const selectedScene = replayRequest?.scene || attempt?.scene || scene.value
   scene.value = selectedScene
   closeMenu()
   if (draftSend) {
@@ -806,7 +840,7 @@ async function send(attempt) {
   sending.value = true
   documentPending.value = !!files.length
   const reply = attempt?.replayReply || reactive({ role: 'assistant', content: '', tools: [], sources: [] })
-  Object.assign(reply, { streaming: true, failed: false, aborted: false, error: '', walletReplay: null })
+  Object.assign(reply, { streaming: true, failed: false, aborted: false, error: '', walletReplay: null, walletRequote: false })
   if (!attempt?.replayReply) messages.value.push(reply)
   controller = new AbortController()
   const { signal } = controller
@@ -874,25 +908,34 @@ async function send(attempt) {
       }
     }
     if (usingPlatform) {
-      const payload = attempt?.walletRequest || { modelId: selectedModelId, learningRecords, supportsLearningOptOut: useLearningOptOut,
+      const payload = replayRequest ? {
+        ...replayRequest, imageKeys: [...(replayRequest.imageKeys || [])],
+      } : { modelId: selectedModelId, learningRecords, supportsLearningOptOut: useLearningOptOut,
         scene: selectedScene, content, conversationId: conversationId.value, imageKeys,
         useTools: sendTools, useSearch: sendSearch, publicSearch: independentSearch,
         ...(useWallet ? { requestId: crypto.randomUUID() } : {}),
       }
       if (useWallet) {
-        if (!attempt?.walletRequest) {
+        if (quoteRetry || !replayRequest) {
+          walletRequest = payload
+          delete payload.quoteId
           const quote = await aiPlatform.quote(payload)
           signal.throwIfAborted()
           if (!alive || !account.isCurrent()) return
           if (quote) {
+            if (Date.parse(quote.expires_at) <= Date.now()) {
+              throw Object.assign(new Error(walletRejection[40923]), { status: 409, code: 40923 })
+            }
             payload.quoteId = quote.quote_id
             isolatedFree.value = quote.policy_version === 'isolated-free-text-v1'
           }
         }
         await rememberWalletRequest(payload)
         walletRequest = payload
+        if (reuseRecovered) recoveredQuoteRetry.value = null
         signal.throwIfAborted()
       }
+      activeWalletRequestId = walletRequest?.requestId
       requestDispatched = true
       if (files.length) {
         const result = await aiPlatform.documentChat(payload, files)
@@ -914,16 +957,27 @@ async function send(attempt) {
     if (!completed) {
       if (signal.aborted || e?.name === 'AbortError') {
         reply.aborted = true
-        if (walletRequest && !requestDispatched && !attempt?.walletRequest) walletTerminal = true
+        if (walletRequest && !requestDispatched && (!replayRequest || quoteRetry)) walletTerminal = true
+        const pending = pendingWallet.value
+        if (requestDispatched && walletRequest && pending?.request.requestId === walletRequest.requestId &&
+            pending.stopRequested && !pending.runId) reply.walletReplay = walletRequest
       }
       else {
         reply.failed = true
         const rejection = (usingPlatform && freeAIRejection[e.code]) || (useWallet && walletRejection[e.code])
         reply.error = rejection || e.message || '请求未完成'
         if (walletRequest) {
-          if (rejection && !pendingWallet.value?.runId) walletTerminal = true
-          else if (attempt?.walletRequest || !e.status || e.status >= 500 || e.code === 40922) reply.walletReplay = walletRequest
-          else walletTerminal = true
+          if (rejection && !pendingWallet.value?.runId) {
+            walletTerminal = true
+            if ([40421, 40923].includes(e.code)) {
+              reply.walletReplay = walletRequest
+              reply.walletRequote = true
+            }
+          } else if (!requestDispatched || replayRequest || !e.status || e.status >= 500 || e.code === 40922) {
+            reply.walletReplay = walletRequest
+            reply.walletRequote = !requestDispatched
+            if (!requestDispatched) walletTerminal = true
+          } else walletTerminal = true
         }
         if (usingPlatform && (e.status === 403 || e.status === 404 || e.status === 409)) loadCatalog()
       }
@@ -933,7 +987,7 @@ async function send(attempt) {
     reply.streaming = false
     controller = null
     activeRun = null
-    stopping.value = false
+    activeWalletRequestId = null
     documentPending.value = false
     sending.value = false
     visualState.value = 'idle'
@@ -1059,10 +1113,11 @@ async function openConversation(id) {
   loadingConversation.value = true
   taskPreview.value = null
   try {
-    const [data, localTruncation, savedWallet] = await Promise.all([
+    const [data, localTruncation, savedWallet, localStops] = await Promise.all([
       aiApi.conversation(id),
       db.kv.get('ai:truncation:' + id).catch(() => null),
       db.kv.get(pendingWalletKey(id)).catch(() => null),
+      db.kv.get('ai:stopped:' + id).catch(() => null),
     ])
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
     if (id !== conversationId.value) {
@@ -1072,8 +1127,11 @@ async function openConversation(id) {
     }
     conversationTitle.value = data.title
     scene.value = data.scene || 'general'
-    messages.value = historyMessages(data.messages || [], localTruncation?.value)
+    messages.value = historyMessages(data.messages || [], localTruncation?.value, localStops?.value)
     pendingWallet.value = savedWallet?.value ?? null
+    for (const message of messages.value) {
+      if (message.aborted && message.historyActive && message.runId) cancelRun({ messageId: message.id, runId: message.runId })
+    }
     walletRecoveryError.value = ''
     reconcilePendingWallet()
     historyRefreshError.value = ''
@@ -1090,15 +1148,16 @@ async function openConversation(id) {
   }
 }
 
-function historyMessages(rows, truncatedIds = []) {
+function historyMessages(rows, truncatedIds = [], stoppedIds = []) {
   return rows.map((m) => {
-    const truncated = m.state === 'truncated' || wasTruncated(m) || truncatedIds.includes(m.id)
+    const aborted = !!m.aborted || m.state === 'canceled' || stoppedIds.includes(m.id)
+    const truncated = !aborted && (wasTruncated(m) || truncatedIds.includes(m.id))
     const historyActive = m.role === 'assistant' && ['waiting_first_token', 'streaming', 'reserved'].includes(m.state)
     return {
       state: m.state, historyActive, runId: m.run_id,
-      failed: !truncated && (m.failed || m.state === 'failed' || m.state === 'interrupted'),
-      aborted: !!m.aborted || m.state === 'canceled', truncated,
-      error: m.failed || m.state === 'interrupted' ? m.reason : '',
+      failed: !aborted && !truncated && (m.failed || m.state === 'failed' || m.state === 'interrupted'),
+      aborted, truncated,
+      error: !aborted && (m.failed || m.state === 'interrupted') ? m.reason : '',
       task_import: m.task_import || { state: 'not_imported' }, id: m.id, suggested_tasks: m.suggested_tasks || [],
       suggested_focus: m.draft_focus || null,
       draft_tasks: m.draft_tasks || [], task_source: m.task_source || (m.suggested_tasks?.length ? 'code_block' : 'none'),
@@ -1123,7 +1182,8 @@ async function refreshHistoryStatus() {
     const data = await aiApi.conversation(id)
     if (!alive || !account.isCurrent() || generation !== conversationGeneration || id !== conversationId.value) return
     const truncated = messages.value.filter(message => message.truncated).map(message => message.id)
-    messages.value = historyMessages(data.messages || [], truncated)
+    const stopped = messages.value.filter(message => message.aborted).map(message => message.id)
+    messages.value = historyMessages(data.messages || [], truncated, stopped)
     reconcilePendingWallet()
     if (!historyPending.value && isolatedText.value) refreshWallet()
     if (atBottom.value) scrollBottom()
@@ -1167,6 +1227,7 @@ async function removeConversation(id) {
       if (account.isCurrent()) db.kv.put({ key: 'ai:model-choices', value: choices }).catch(() => {})
     }
     db.kv.delete('ai:truncation:' + id).catch(() => {})
+    db.kv.delete('ai:stopped:' + id).catch(() => {})
     db.kv.delete(pendingWalletKey(id)).catch(() => {})
     if (conversationId.value === id) {
       clearTimeout(draftTimer)
@@ -1445,12 +1506,21 @@ async function importTasks(){
     </div>
 
       <div v-if="!messages.length && !blocked && !loadingConversation" class="chat-empty">
-        <span class="ai-brand-icon" aria-hidden="true"><Sparkles :size="27" /></span>
+        <div class="empty-hero-ring" aria-hidden="true">
+          <span class="ai-brand-icon"><Sparkles :size="27" /></span>
+        </div>
         <h2 class="empty-title">今天想先解决什么？</h2>
         <p class="empty-desc">{{ welcome }}</p>
+        <div v-if="platform" class="empty-capabilities" aria-label="当前可用能力">
+          <span class="empty-cap-chip">文本精讲</span>
+          <span v-if="canUseVision" class="empty-cap-chip">图题识读</span>
+          <span v-if="canUseDocuments" class="empty-cap-chip">PDF/文档解析</span>
+          <span v-if="canUseSearch" class="empty-cap-chip">联网检索</span>
+          <span v-if="canTranscribe" class="empty-cap-chip">音频转写</span>
+        </div>
         <div v-if="suggestions.length" class="starter-list">
           <button v-for="text in suggestions" :key="text" class="starter" @click="useSuggestion(text)">
-            {{ text }}<ChevronRight :size="13" />
+            <span>{{ text }}</span><ChevronRight :size="14" class="starter-arrow" />
           </button>
         </div>
       </div>
@@ -1470,22 +1540,35 @@ async function importTasks(){
             <div v-else-if="m.content" class="md" v-html="renderMarkdown(m.content)"></div>
             <span v-if="m.streaming" class="caret">▍</span>
           </div>
-          <div v-if="m.historyActive" class="msg-usage retry-row" role="status">
+          <div v-if="m.historyActive && !m.aborted" class="msg-usage retry-row" role="status">
             <span>{{ m.state === 'streaming' ? '该会话仍在生成' : '等待模型返回' }}</span>
             <span v-if="historyRefreshError">{{ historyRefreshError }}</span>
             <button type="button" class="btn btn-outline btn-sm" :disabled="historyRefreshing" @click="refreshHistoryStatus">刷新状态</button>
           </div>
-          <div v-if="m.failed || m.aborted || m.truncated" class="msg-usage retry-row" role="status">
-            <span>{{ m.truncated ? '回复已达到模型输出上限' : m.aborted ? '已停止生成' : '回复中断，可重试' }}</span>
-            <span v-if="m.error">{{ m.error }}</span>
-            <button v-if="m.truncated && i === messages.length - 1" class="btn btn-outline btn-sm" :disabled="sending || !!blocked" @click="continueAnswer(m)">继续回答</button>
-            <button v-if="m.failed || m.aborted" class="btn btn-outline btn-sm" :disabled="sending || !!blocked" @click="retry(m)">重试</button>
+          <div
+            v-if="m.failed || m.aborted || m.truncated"
+            class="msg-usage retry-row"
+            :class="m.truncated ? 'is-truncated' : m.aborted ? 'is-stopped' : 'is-failed'"
+            :role="m.failed ? 'alert' : 'status'"
+          >
+            <span class="retry-row-main">
+              <Scissors v-if="m.truncated" :size="14" class="retry-state-icon" aria-hidden="true" />
+              <PauseCircle v-else-if="m.aborted" :size="14" class="retry-state-icon" aria-hidden="true" />
+              <AlertTriangle v-else :size="14" class="retry-state-icon" aria-hidden="true" />
+              <strong class="retry-state-title">{{ m.truncated ? '回复已达到模型输出上限' : m.aborted ? '已停止生成' : '回复中断，可重试' }}</strong>
+              <span v-if="m.error" class="retry-state-detail">{{ m.error }}</span>
+            </span>
+            <span class="retry-row-actions">
+              <button v-if="m.truncated && i === messages.length - 1" class="btn btn-outline btn-sm retry-continue-btn" :disabled="sending || historyPending || pendingWalletBlocksSend || !!blocked" @click="continueAnswer(m)">继续回答</button>
+              <button v-else-if="m.aborted && i === messages.length - 1" class="btn btn-outline btn-sm retry-continue-btn" :disabled="sending || historyPending || (pendingWalletBlocksSend && !m.walletReplay) || !!blocked" @click="continueAnswer(m)">继续回答</button>
+              <button v-if="m.failed || m.aborted" class="btn btn-outline btn-sm" :disabled="sending || historyPending || (pendingWalletBlocksSend && !m.walletReplay) || !!blocked" @click="retry(m)">重试</button>
+            </span>
           </div>
-          <button v-if="(platform || access) && m.id && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="btn btn-outline" @click="previewTasks(m)">一键导入为系统任务</button>
-          <div v-if="m.task_source === 'tool' && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="msg-usage">AI 工具已生成 {{ m.suggested_tasks.length }} 项任务草稿，待你预览确认后才导入，未写入任务清单。</div>
+          <button v-if="(platform || access) && m.id && m.suggested_tasks?.length && !m.streaming && !m.aborted && (!m.task_import || m.task_import.state==='not_imported')" class="btn btn-outline" @click="previewTasks(m)">一键导入为系统任务</button>
+          <div v-if="m.task_source === 'tool' && m.suggested_tasks?.length && !m.streaming && !m.aborted && (!m.task_import || m.task_import.state==='not_imported')" class="msg-usage">AI 工具已生成 {{ m.suggested_tasks.length }} 项任务草稿，待你预览确认后才导入，未写入任务清单。</div>
           <div v-if="m.id && m.task_import?.state === 'imported'" class="msg-usage">已导入 {{m.task_import.imported_count}} 项任务 <button class="btn btn-outline" :disabled="importing" @click="undoTasks(m)">撤销本次导入</button></div>
           <div v-if="m.task_import?.state === 'undone'" class="msg-usage">已撤销 {{m.task_import.undo?.deleted}} 项；保留 {{m.task_import.undo?.kept?.length}} 项（已修改、完成或删除）</div>
-          <div v-if="m.suggested_focus && !m.streaming && !m.focusDismissed" class="focus-suggest">
+          <div v-if="m.suggested_focus && !m.streaming && !m.aborted && !m.focusDismissed" class="focus-suggest">
             <div class="focus-suggest-title">⏱ 确认开启专注：{{ m.suggested_focus.subject }} · {{ m.suggested_focus.duration_min }} 分钟<template v-if="m.suggested_focus.mode === 'stopwatch'">（正向计时）</template><template v-if="m.suggested_focus.content"> · {{ m.suggested_focus.content }}</template></div>
             <div class="focus-suggest-actions">
               <button class="btn btn-primary btn-sm" :disabled="focusNavBusy" @click="goFocusPrefill(m.suggested_focus)">立即前往专注</button>
@@ -1494,9 +1577,17 @@ async function importTasks(){
             <div class="msg-usage">只预填科目、方式与时长，不会自动开始计时；开始由你在专注页手动点。</div>
           </div>
           <div v-if="!blocked && m.id && m.role==='assistant' && !m.streaming && !m.failed && !m.aborted && !m.truncated && !m.suggested_tasks?.length" class="msg-usage"><button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">将建议转为练习任务</button></div>
-          <div v-if="m.receipt" class="msg-usage" aria-label="用量收据">
-            <span v-if="m.receipt.billing_mode === 'free'">本次免费</span>
-            <span v-else>{{ m.receipt.debited_units == null ? '研时额度待结算' : '研时额度消耗 ' + m.receipt.debited_units }}</span>
+          <div v-if="m.receipt" class="msg-usage receipt-card" aria-label="用量收据">
+            <span class="receipt-badge" :class="{ free: m.receipt.billing_mode === 'free' }">
+              <span v-if="m.receipt.billing_mode === 'free'">本次免费</span>
+              <span v-else>{{ m.receipt.debited_units == null ? '研时额度待结算' : '研时额度消耗 ' + m.receipt.debited_units }}</span>
+            </span>
+            <details class="ai-receipt-details">
+              <summary>供应商明细</summary>
+              <div>供应商用量：输入 {{ m.receipt.input_tokens ?? '未报告' }}，输出 {{ m.receipt.output_tokens ?? '未报告' }} Token</div>
+              <div>供应商成本：未提供</div>
+              <div>已核账单：未提供</div>
+            </details>
           </div>
           <button v-else-if="isolatedText && m.runId && !m.historyActive && !m.streaming" type="button"
             class="act-btn" :disabled="m.receiptLoading" @click="loadReceipt(m)">查看用量收据</button>
@@ -1519,14 +1610,15 @@ async function importTasks(){
       <button class="btn btn-outline btn-sm jump-btn" @click="scrollBottom"><ArrowDown :size="16" />回到底部</button>
     </div>
     <div class="composer-dock">
-      <div v-if="pendingWallet && isolatedText && !sending" class="composer-status" role="status">
-        <span>{{ walletRecovering ? '正在恢复上一条请求…' : walletRecoveryError || '上一条请求的结果还未确认' }}</span>
-        <button type="button" class="act-btn" :disabled="walletRecovering || historyPending || walletError" @click="recoverWalletRequest">恢复请求</button>
+      <div v-if="pendingWallet && isolatedText && !sending" class="composer-status wallet-recovery" role="status">
+        <span>{{ walletRecovering ? '正在恢复上一条请求…' : walletRecoveryError || (pendingWallet.stopRequested ? '已停止生成，服务端状态未确认' : '上一条请求的结果还未确认') }}</span>
+        <button type="button" class="act-btn" :disabled="walletRecovering || historyPending || walletError" @click="recoverWalletRequest">{{ pendingWallet.stopRequested ? '重试' : '恢复请求' }}</button>
       </div>
       <p v-else-if="pendingWallet && platform && walletUnavailable && !historyPending && !sending" class="composer-status" role="status">
         上一条隔离请求尚未确认，免费问答可继续。
       </p>
-      <div v-if="isolatedText" class="composer-status" role="status">
+      <div v-if="isolatedText" class="composer-status telemetry-pill" role="status">
+        <span class="telemetry-dot" :class="{ error: walletError, free: isolatedFree }" aria-hidden="true"></span>
         <span v-if="walletError">研时额度暂不可读</span>
         <span v-else-if="isolatedFree">隔离免费验收</span>
         <span v-else>隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span>
@@ -1584,35 +1676,71 @@ async function importTasks(){
             :aria-expanded="menu === 'attachments'" aria-controls="ai-attachment-menu"
             :disabled="sending || loadingConversation" @click="toggleMenu('attachments')"><Plus :size="19" />附件</button>
           <div v-if="menu === 'attachments'" id="ai-attachment-menu" class="composer-popover" aria-label="附件选项">
-            <button type="button" class="popover-option" :disabled="!canUseVision || !!blocked" @click="pickFrom(cameraInput)"><Camera :size="17" />拍照</button>
-            <button type="button" class="popover-option" :disabled="!canUseVision || !!blocked" @click="pickFrom(fileInput)"><Image :size="17" />相册</button>
-            <p v-if="!canUseVision" class="msg-usage">当前模型不可使用图片</p>
-            <button type="button" class="popover-option" :disabled="readingFile" @click="pickFrom(documentInput)"><FileText :size="17" />文件 <small>TXT、Markdown、CSV</small></button>
-            <button v-if="canUseDocuments" type="button" class="popover-option" @click="pickFrom(officeInput)"><FileText :size="17" />文档 <small>PDF、Word、PowerPoint、Excel</small></button>
-            <button v-if="canTranscribe" type="button" class="popover-option" :disabled="transcribing || dictating" @click="pickFrom(audioInput)"><Mic :size="17" />上传音频转文字</button>
-            <button type="button" class="popover-option" :disabled="!canDictate || transcribing" @click="dictate"><Mic :size="17" />{{ dictating ? '停止录音' : '语音输入' }}<small v-if="!canDictate">当前浏览器不支持离线识别</small></button>
+            <div class="popover-head"><span>输入与附件</span></div>
+            <button v-if="canUseVision && !blocked" type="button" class="popover-option" @click="pickFrom(cameraInput)">
+              <span class="popover-icon-tile"><Camera :size="16" /></span>
+              <span class="popover-copy"><strong>拍照</strong><small>拍摄题目或笔记</small></span>
+            </button>
+            <button v-if="canUseVision && !blocked" type="button" class="popover-option" @click="pickFrom(fileInput)">
+              <span class="popover-icon-tile"><Image :size="16" /></span>
+              <span class="popover-copy"><strong>相册</strong><small>选择本地图片</small></span>
+            </button>
+            <button type="button" class="popover-option" :disabled="readingFile" @click="pickFrom(documentInput)">
+              <span class="popover-icon-tile"><FileText :size="16" /></span>
+              <span class="popover-copy"><strong>文件</strong><small>TXT、Markdown、CSV</small></span>
+            </button>
+            <button v-if="canUseDocuments" type="button" class="popover-option" @click="pickFrom(officeInput)">
+              <span class="popover-icon-tile"><FileText :size="16" /></span>
+              <span class="popover-copy"><strong>文档</strong><small>PDF、Word、PPT、Excel</small></span>
+            </button>
+            <button v-if="canTranscribe" type="button" class="popover-option" :disabled="transcribing || dictating" @click="pickFrom(audioInput)">
+              <span class="popover-icon-tile"><Mic :size="16" /></span>
+              <span class="popover-copy"><strong>上传音频转文字</strong><small>语音转写题目内容</small></span>
+            </button>
+            <button v-if="canDictate" type="button" class="popover-option" :disabled="transcribing" @click="dictate">
+              <span class="popover-icon-tile"><Mic :size="16" /></span>
+              <span class="popover-copy"><strong>{{ dictating ? '停止录音' : '语音输入' }}</strong><small>实时语音转文字</small></span>
+            </button>
+            <button v-if="canUseSearch" type="button" class="popover-option popover-search-toggle" :class="{ active: useSearch }" :disabled="sending || !!blocked" @click="useSearch = !useSearch">
+              <span class="popover-icon-tile"><Globe :size="16" /></span>
+              <span class="popover-copy"><strong>联网搜索</strong><small>检索公开资料辅助回答</small></span>
+              <span class="mini-switch" :class="{ on: useSearch }" aria-hidden="true"><span class="mini-switch-knob"></span></span>
+            </button>
           </div>
           <button ref="modelButton" type="button" class="composer-control model-trigger" :aria-expanded="menu === 'model'"
             aria-controls="ai-model-menu" :aria-label="'当前模型：' + modelLabel" :disabled="sending || loadingConversation" @click="toggleMenu('model')">
             <span>{{ modelLabel }}</span><ChevronDown :size="16" />
           </button>
           <div v-if="menu === 'model'" id="ai-model-menu" class="composer-popover model-popover" aria-label="模型选项" :aria-busy="catalogLoading">
+            <div class="popover-head">
+              <span>已授权模型</span>
+              <span v-if="catalogModels.length" class="popover-count">{{ catalogModels.filter(m => m.available !== false).length }} / {{ catalogModels.length }}</span>
+            </div>
             <p v-if="catalogLoading" class="msg-usage" role="status">正在读取授权模型…</p>
             <div v-else-if="catalogError" class="composer-status"><span>{{ catalogError }}</span><button class="act-btn" @click="refreshModelCatalog">刷新</button></div>
             <p v-else-if="!platform" class="msg-usage">平台模型调用暂未开放</p>
             <button type="button" class="popover-option model-option" :aria-pressed="!modelId" @click="chooseModel('')">
-              <strong>自动选择</strong><small>{{ platform ? automaticModel?.name || '平台暂无可用的默认或备用模型' : personalApiRetired ? platformStatus : '使用已配置的个人服务' }}</small>
+              <span class="popover-icon-tile is-auto"><Sparkles :size="16" /></span>
+              <span class="popover-copy">
+                <strong>自动选择</strong>
+                <small>{{ platform ? automaticModel?.name || '平台暂无可用的默认或备用模型' : personalApiRetired ? platformStatus : '使用已配置的个人服务' }}</small>
+              </span>
+              <span class="model-check" :class="{ checked: !modelId }" aria-hidden="true"><Check v-if="!modelId" :size="12" :stroke-width="2.8" /></span>
             </button>
             <p v-if="!catalogLoading && !catalogError && !catalogModels.length" class="msg-usage">当前没有可选的授权模型</p>
             <button v-for="model in catalogModels" :key="model.id" type="button" class="popover-option model-option"
               :disabled="catalogLoading || !platform || model.available === false" :aria-pressed="modelId === model.id" @click="chooseModel(model.id)">
-              <strong>{{ model.name }}</strong>
-              <small>{{ (model.capabilities || []).map(capability => capabilityLabels[capability]).filter(Boolean).join(' · ') }}{{ !platform || model.available === false ? ' · 暂不可用' : '' }}</small>
+              <span class="popover-icon-tile"><Cpu :size="16" /></span>
+              <span class="popover-copy">
+                <strong>{{ model.name }}</strong>
+                <small>{{ (model.capabilities || []).map(capability => capabilityLabels[capability]).filter(Boolean).join(' · ') }}{{ !platform || model.available === false ? ` · ${model.unavailable_reason || '暂不可用'}` : '' }}</small>
+              </span>
+              <span class="model-check" :class="{ checked: modelId === model.id }" aria-hidden="true"><Check v-if="modelId === model.id" :size="12" :stroke-width="2.8" /></span>
             </button>
           </div>
           <span v-if="documentPending" class="composer-control" role="status">文档处理中</span>
-          <button v-else-if="sending" type="button" class="send-btn stop" :title="stopping ? '正在停止生成' : '停止生成'"
-            :aria-label="stopping ? '正在停止生成' : '停止生成'" :disabled="stopping" @click="stopGeneration">
+          <button v-else-if="sending" type="button" class="send-btn stop" title="停止生成"
+            aria-label="停止生成" @click="stopGeneration">
             <Square :size="15" fill="currentColor" />
           </button>
           <button v-else type="button" class="send-btn" aria-label="发送问题" :aria-busy="loadingConversation"
