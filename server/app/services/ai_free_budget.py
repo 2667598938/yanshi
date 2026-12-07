@@ -1,12 +1,13 @@
 """Isolated free AI limits. Supplier budgets remain reserved until billing is known."""
 
 import json
+from datetime import timedelta
 
 from sqlalchemy import case, func, select
 
 from ..errors import ApiError
 from ..models import Config
-from ..models.ai import AIFreeReservation, AIPlatformStatementEntry
+from ..models.ai import AIFreeReservation, AIPlatformAudit, AIPlatformStatementEntry
 from .ai_model_governance import lock_configuration
 
 
@@ -27,11 +28,20 @@ def _policies(db, user_id, connection_id, model_id):
     return user, budgets
 
 
-def _overrun(db, day):
-    return db.scalar(select(AIFreeReservation.run_id).join(
-        AIPlatformStatementEntry, AIPlatformStatementEntry.free_run_id == AIFreeReservation.run_id,
-    ).where(AIFreeReservation.day == day,
-            AIPlatformStatementEntry.amount_minor > AIFreeReservation.cost_ceiling_minor).limit(1)) is not None
+def _overrun(db, at, *filters):
+    start = at.replace(hour=0, minute=0, second=0, microsecond=0)
+    audit = AIPlatformAudit
+    bill = AIPlatformStatementEntry
+    entry = AIFreeReservation
+    # The first successful match is audited once even if the call or original import was earlier.
+    return db.scalar(select(audit.id).join(
+        bill, bill.id == audit.changes['statement_entry_id'].as_integer(),
+    ).join(entry, entry.run_id == bill.free_run_id).where(
+        audit.action == 'supplier.statement', audit.created_at >= start,
+        audit.created_at < start + timedelta(days=1),
+        audit.changes['free_run_id'].as_string() == entry.run_id,
+        bill.amount_minor > entry.cost_ceiling_minor, *filters,
+    ).limit(1)) is not None
 
 
 def reserve(db, run, connection_id, at):
@@ -44,7 +54,7 @@ def reserve(db, run, connection_id, at):
         raise ApiError(409, 40925, '免费 AI 需要同币种预算和已核对的单次成本上限')
 
     day = at.date().isoformat()
-    if _overrun(db, day):
+    if _overrun(db, at):
         raise ApiError(429, 42926, '免费 AI 账单已超过预留，今日调用暂停')
     entry = AIFreeReservation
     active = (entry.day == day, entry.state != 'released')
@@ -79,7 +89,7 @@ def can_dispatch(db, run, at):
         _policies(db, run.user_id, entry.connection_id, run.model_id)
     except ApiError:
         return False
-    return not _overrun(db, entry.day)
+    return not _overrun(db, at)
 
 
 def record_provider_reference(sessions, run_id, reference):
@@ -128,18 +138,16 @@ def summary(db, scope, target, policy, at):
         func.count(bill.id).label('matched_statements'),
         func.count().filter(entry.state == 'awaiting_statement', bill.id.is_(None)).label('awaiting_statement'),
         func.count().filter(entry.state != 'released', entry.currency != currency).label('currency_mismatches'),
-        func.count().filter(bill.amount_minor > entry.cost_ceiling_minor).label('overruns'),
     ).select_from(entry).outerjoin(bill, bill.free_run_id == entry.run_id).where(entry.day == day)
-    if scope_filter is not None:
-        statement = statement.where(scope_filter == (int(target) if scope == 'users' else target))
-    row = db.execute(statement).one()
+    filters = () if scope_filter is None else (scope_filter == (int(target) if scope == 'users' else target),)
+    row = db.execute(statement.where(*filters)).one()
     comparable = currency is not None and not row.currency_mismatches
     return {
         'day': day, 'requests': row.requests, 'known_tokens': int(row.known_tokens),
         'held_tokens': int(row.held_tokens), 'awaiting_statement': row.awaiting_statement,
         'held_minor': int(row.held_minor) if comparable else None, 'currency': currency,
         'matched_statement_minor': int(row.actual_minor) if comparable and row.matched_statements else None,
-        'statement_exceeded': bool(row.overruns),
+        'statement_exceeded': _overrun(db, at, *filters),
         'warning': ((row.held_minor + row.actual_minor) * 100 >= policy['daily_minor'] * policy['warning_percent'])
         if comparable else None,
     }

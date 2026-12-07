@@ -27,7 +27,7 @@
 
 观测含 `id, model_id, capability, status, usage_quality, input_tokens, output_tokens, usage_details, provider_request_id, latency_ms, cost_minor, estimated_cost_minor, currency, reserved_cost_minor, reserved_currency, statement_entry_id, created_at`。用量未知或供应商账单缺失时相应字段为 `null`。供应商成本、原始用量和研时 Token 分开。`usage_details` 保留协议明确返回的缓存和推理计数。成本估算以归一后的输入和输出总量计算，不重复加入细分量。`statement_entry_id` 标明已匹配的管理员账单记录，估算仍保留。探测状态可为 `dispatching`、`succeeded`、`failed`、`truncated`、`canceled`、`unknown`、`superseded`。失败也保留观测，无自动重发。
 
-`POST /admin/ai/connections/{id}/statement-entries` 接受 `{statement_ref, line_ref, provider_request_id, currency, amount_minor}`，支持金额为零。输入来自管理员核对后的脱敏供应商明细，每个请求仅支持一条合并后的扣费行。连接内同账单同明细幂等，重复键内容改变返回 `40924`。按连接和完整供应商请求 ID 唯一匹配已结束的探测或免费运行。缺失、重复请求 ID、币种冲突和重复对账分别记录为 `unmatched`、`ambiguous`、`currency_mismatch` 和 `already_reconciled`，不产生实际成本。探测匹配后状态为 `matched`、`matched_no_estimate` 或 `amount_difference`，免费运行匹配后为 `matched_no_estimate` 或 `ceiling_exceeded`。`GET /admin/ai/connections/{id}/statement-entries` 使用 `before_id` 分页。匹配的账单金额高于探测预留时，当日 `statement_exceeded` 关闭后续探测。接口不采集用户支付，不调用供应商账单 API。
+`POST /admin/ai/connections/{id}/statement-entries` 接受 `{statement_ref, line_ref, provider_request_id, currency, amount_minor}`，支持金额为零。输入来自管理员核对后的脱敏供应商明细，每个请求仅支持一条合并后的扣费行。连接内同账单同明细幂等，重复键内容改变返回 `40924`。按连接和完整供应商请求 ID 唯一匹配已结束的探测或免费运行。缺失、重复请求 ID、币种冲突和重复对账分别记录为 `unmatched`、`ambiguous`、`currency_mismatch` 和 `already_reconciled`，不产生实际成本。探测匹配后状态为 `matched`、`matched_no_estimate` 或 `amount_difference`，免费运行匹配后为 `matched_no_estimate` 或 `ceiling_exceeded`。`GET /admin/ai/connections/{id}/statement-entries` 使用 `before_id` 分页。匹配的账单金额高于探测预留时，按首次成功匹配的 UTC 日设置 `statement_exceeded`，关闭该日后续探测。较早的探测或录入日期与幂等重放不改变暂停日期。接口不采集用户支付，不调用供应商账单 API。
 
 管理员启用生成型探测前，运行环境配置 `AI_PROBE_DAILY_LIMIT`、`AI_PROBE_DAILY_BUDGET_MINOR`、`AI_PROBE_CURRENCY` 和可选的 `AI_PROBE_MAX_CONCURRENCY`。预算按 UTC 日累计。运营人员为模型录入 `supplier_rates: {currency, input_minor_per_million, output_minor_per_million}` 和经供应商规则核定的 `probe_max_cost_minor`。费率与当日预算币种一致时才能占用独立运维预算。系统按最大额度保守占用，未知失败继续计预算，估算超过已预留额度时阻止当日后续探测。以上均指供应商成本最小货币单位。生产启动需要独立的 `AI_KEY_ENC_SECRET`。
 
@@ -78,4 +78,4 @@ Owner 已确认，普通用户的余额、报价、预占、扣减、释放和�
 
 `GET /admin/ai/free-ai/usage/{scope}/{target}` 返回当日请求计数、已核实 Token、预留 Token、待账单数量，以及同币种范围的未结预留 `held_minor`、已匹配账单 `matched_statement_minor` 和 `warning`。尚无匹配账单时金额为 `null`，已匹配的零金额返回 `0`。预警基于已匹配金额与未结预留的合计。
 
-管理员将免费请求明细录入现有 `/admin/ai/connections/{id}/statement-entries`。供应商响应头的请求 ID 在脱敏校验后关联免费运行，包括用户先取消、响应随后抵达的情况。匹配时跨探测与免费请求检查唯一性，歧义时留待核对。匹配成功返回 `free_run_id`，独立记录在管理员对账接口，普通用户收据不包含供应商请求 ID。已匹配金额替换当日预算预留。高于单次上限时返回 `ceiling_exceeded`，该 UTC 日停止后续免费发送，发出前再验证一次。真实用量缺失仍单独保留待核用量。生产普通用户请求保持 `40920`。
+管理员将免费请求明细录入现有 `/admin/ai/connections/{id}/statement-entries`。供应商响应头的请求 ID 在脱敏校验后关联免费运行，包括用户先取消、响应随后抵达的情况。匹配时跨探测与免费请求检查唯一性，歧义时留待核对。匹配成功返回 `free_run_id`，独立记录在管理员对账接口，普通用户收据不包含供应商请求 ID。已匹配金额替换运行所属 UTC 日的预算预留。高于单次上限时返回 `ceiling_exceeded`，在首次成功匹配的 UTC 日停止后续免费发送，发出前再验证一次。幂等重放不延长暂停。真实用量缺失仍单独保留待核用量。生产普通用户请求保持 `40920`。
