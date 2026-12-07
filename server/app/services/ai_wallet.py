@@ -188,8 +188,7 @@ def _context_hash(messages):
     return hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode()).hexdigest()
 
 def _eligible_model(db, user_id, model_id):
-    if model_id != db.info['settings'].ai_isolated_wallet_model_id:
-        raise ApiError(403, 40321, '该模型未加入隔离验收')
+    # Any model the administrator has published and this user may use can carry a conversation.
     eligible = ai_model_governance.catalog(db, user_id)['models']
     if not any(item['id'] == model_id and 'text' in item['capabilities'] for item in eligible):
         raise ApiError(403, 40321, '该模型当前未发布或未授权')

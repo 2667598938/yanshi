@@ -111,7 +111,9 @@ class Settings(BaseSettings):
     # AI Key 加密主密钥。生产启动时必须独立配置。
     ai_key_enc_secret: str = ""
     ai_egress_proxy_url: str = ""  # Optional deployment-managed HTTP CONNECT proxy
+    # 对话计量开关。开启后，后台已上架并授权的文本模型都可以由用户选择；未上架或未授权的模型不能使用。
     ai_isolated_wallet_enabled: bool = False
+    # 可选。用户目录的默认模型；未配置或该模型不可用时，依次取后台设置的默认模型、目录中的第一个模型。
     ai_isolated_wallet_model_id: str = ""
     ai_isolated_free_enabled: bool = False
     ai_probe_daily_limit: int = Field(default=0, ge=0, le=1000)
@@ -121,7 +123,8 @@ class Settings(BaseSettings):
 
     @property
     def ai_isolated_wallet_ready(self) -> bool:
-        return self.environment == "test" and self.ai_isolated_wallet_enabled and bool(self.ai_isolated_wallet_model_id)
+        # 所有者确认正式环境同样开放对话：只看开关，不再限定环境或某一个指定的模型。
+        return self.ai_isolated_wallet_enabled
 
     @property
     def enabled_features(self):

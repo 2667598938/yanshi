@@ -34,10 +34,13 @@ def user_catalog(db, user_id):
     settings = db.info['settings']
     ready = settings.ai_isolated_wallet_ready
     if ready:
-        models = [item for item in result['models']
-                  if item['id'] == settings.ai_isolated_wallet_model_id and 'text' in item['capabilities']]
-        result.update(models=[{**item, 'capabilities': ['text']} for item in models],
-                      default_model_id=models[0]['id'] if models else None, fallback_model_id=None)
+        # The wallet carries plain text only. Every model the administrator has published and the user may use
+        # is listed, and the user picks one. An unpublished or unauthorised model never reaches this list.
+        models = [{**item, 'capabilities': ['text']} for item in result['models'] if 'text' in item['capabilities']]
+        ids = [item['id'] for item in models]
+        default = next((value for value in (result['default_model_id'], settings.ai_isolated_wallet_model_id)
+                        if value in ids), ids[0] if ids else None)
+        result.update(models=models, default_model_id=default, fallback_model_id=None)
     return {
         **result,
         'chat_available': ready and bool(result['models']),

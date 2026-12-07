@@ -413,15 +413,23 @@ def test_wallet_quote_rejects_expiration_and_context_change_before_dispatch(wall
     assert len(upstream[0]) == 1 and balance(wallet)['reserved'] == 0
 
 
-def test_wallet_quote_and_run_keep_production_billing_gate(wallet, upstream):
+def test_wallet_quote_and_run_follow_the_switch_in_every_environment(wallet, upstream):
     client, admin, member, _, _, model_id, _ = wallet
-    client.app.state.settings.environment = 'production'
-    for path in ['/quotes', '/runs']:
-        for body in ({'model_id': model_id, 'content': 'gate'}, {'content': '旧客户端自动选择'}):
-            for headers in [member, admin]:
-                response = client.post(AI + path, headers=headers, json=body)
-                assert (response.status_code, response.json()['code']) == (409, 40920)
-        assert client.post(AI + path, json={'content': 'gate'}).status_code == 401
+    # 所有者确认正式环境同样开放对话：是否开放只由对话计量开关决定，与环境无关。
+    for environment in ('test', 'production'):
+        client.app.state.settings.environment = environment
+        client.app.state.settings.ai_isolated_wallet_enabled = False
+        for path in ['/quotes', '/runs']:
+            for body in ({'model_id': model_id, 'content': 'gate'}, {'content': '旧客户端自动选择'}):
+                for headers in [member, admin]:
+                    response = client.post(AI + path, headers=headers, json=body)
+                    assert (response.status_code, response.json()['code']) == (409, 40920)
+            assert client.post(AI + path, json={'content': 'gate'}).status_code == 401
+        client.app.state.settings.ai_isolated_wallet_enabled = True
+        # 开关开启后，未登录仍然被拒绝；已登录用户可以正常取得报价。
+        assert client.post(AI + '/quotes', json={'model_id': model_id, 'content': 'gate'}).status_code == 401
+        quote = data(client.post(AI + '/quotes', headers=member, json={'model_id': model_id, 'content': 'gate'}))
+        assert quote['model_id'] == model_id and quote['quote_id']
     assert upstream[0] == []
 
 
@@ -636,6 +644,65 @@ def test_wallet_sweeper_recovers_expired_reservation_and_bucket(wallet, upstream
     assert upstream[0] == []
 
 
-def test_isolated_wallet_configuration_never_enables_production():
-    assert Settings(environment='production', ai_isolated_wallet_enabled=True,
-                    ai_isolated_wallet_model_id=str(uuid4())).ai_isolated_wallet_ready is False
+def test_isolated_wallet_follows_its_switch_in_every_environment():
+    # 所有者确认正式环境同样开放对话：开关开启即可用，不依赖环境，也不依赖某一个指定的模型。
+    for environment in ('test', 'production'):
+        on = Settings(environment=environment, ai_isolated_wallet_enabled=True)
+        assert on.ai_isolated_wallet_ready is True
+        assert Settings(environment=environment, ai_isolated_wallet_enabled=False).ai_isolated_wallet_ready is False
+
+
+def test_user_chooses_among_open_models_and_each_debits_its_own_price(wallet, upstream):
+    client, admin, member, other, _, first, sessions = wallet
+    priced_id, closed_id = str(uuid4()), str(uuid4())
+    with sessions() as db:
+        connection_id = db.get(AIPlatformModel, first).connection_id
+        db.add_all([
+            AIPlatformModel(id=priced_id, connection_id=connection_id, provider_model_id='fixture-chat-priced',
+                            name='Priced model', capabilities=['text'], verified_capabilities=['text'],
+                            status='published', access='all'),
+            AIPlatformModel(id=closed_id, connection_id=connection_id, provider_model_id='fixture-chat-closed',
+                            name='Closed model', capabilities=['text'], verified_capabilities=['text'],
+                            status='draft', access='all'),
+        ])
+        db.commit()
+    # 管理员给第二个模型单独定价：每百万输入 2 个单位，输出不计费。
+    path = f'{ADMIN}/models/{priced_id}/user-credit-pricing'
+    version = data(client.put(path + '/draft', headers=admin, json={
+        'input_units_per_million': 2_000_000, 'output_units_per_million': 0, 'max_output': 256}))['draft']['version']
+    data(client.post(path + '/publish', headers=admin, json={'version': version}))
+    # 每个输入 token 扣 2 个单位，带上下文时需要预占 600 多个单位，因此发放 5000。
+    grant(wallet, 5000)
+
+    catalog = data(client.get(AI + '/catalog', headers=member))
+    # 后台已上架的模型都向用户开放；未上架的模型不出现在目录里。
+    assert sorted(item['id'] for item in catalog['models']) == sorted([first, priced_id])
+    assert all(item['capabilities'] == ['text'] for item in catalog['models'])
+    assert catalog['chat_available'] is True and catalog['blocked_code'] is None
+    assert catalog['default_model_id'] == first
+
+    def post(headers, model_id, key, **fields):
+        return client.post(AI + '/runs', headers={**headers, 'Idempotency-Key': key},
+                           json={'model_id': model_id, 'content': 'ok', **fields})
+
+    priced = events(post(member, priced_id, 'priced'))[-1]['receipt']
+    assert priced['debited_units'] == 2 * priced['input_tokens']
+    # 没有单独定价的模型按默认标准扣额度：输入与输出各 1 个单位。
+    plain_turn = events(post(member, first, 'plain'))[-1]
+    assert plain_turn['receipt']['debited_units'] == (
+        plain_turn['receipt']['input_tokens'] + plain_turn['receipt']['output_tokens'])
+    # 同一个对话里可以换用另一个模型。
+    switched = events(post(member, priced_id, 'switched', conversation_id=plain_turn['conversation_id']))[-1]['receipt']
+    assert switched['debited_units'] == 2 * switched['input_tokens']
+    with sessions() as db:
+        used = db.scalar(select(AIWalletRun.model_id).where(AIWalletRun.request_key == 'switched'))
+        assert used == priced_id
+    # 未上架的模型不能使用；已上架但未授权给该用户的模型同样不能使用。
+    assert post(member, closed_id, 'closed').status_code == 403
+    assert [item['id'] for item in data(client.get(AI + '/catalog', headers=other))['models']] == [priced_id]
+    assert post(other, first, 'not-granted').status_code == 403
+    debited = priced['debited_units'] + plain_turn['receipt']['debited_units'] + switched['debited_units']
+    assert balance(wallet)['available'] == 5000 - debited and balance(wallet)['reserved'] == 0
+    # 管理员在后台设置的默认模型优先于配置文件里的默认模型。
+    data(client.put(ADMIN + '/routing', headers=admin, json={'default_model_id': priced_id, 'fallback_model_id': None}))
+    assert data(client.get(AI + '/catalog', headers=member))['default_model_id'] == priced_id
