@@ -1,6 +1,6 @@
 import Dexie from 'dexie'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db, activateAccount, activeAccountId } from '../src/db'
+import { db, activateAccount, activeAccountId, LEGACY_SESS_KEY, MIGRATE_FLAG } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
 import { authApi, syncApi } from '../src/api'
 import { enqueueRecord, syncNow, resetSyncRuntime } from '../src/sync/engine'
@@ -52,4 +52,39 @@ it.each(['login', 'logout'])('%s 等待旧同步批次结束，再切换凭证�
   await activateAccount(31)
   expect((await db.tasks.get('a-pending')).title).toBe('A 的未同步任务')
   expect(await db.outbox.where('recordId').equals('a-pending').count()).toBe(1)
+})
+
+it('游客登录后，未确认导入的任务仍只在游客库中', async () => {
+  const auth = useAuthStore()
+  await activateAccount(null)
+  auth.user = null
+  auth.accessToken = ''
+  const guestTask = { id: 'guest-task', title: '游客设备上的任务' }
+  await db.tasks.put(guestTask)
+
+  await auth.login('b@example.invalid', 'fixture-password')
+  expect(activeAccountId()).toBe(32)
+  expect(await db.tasks.get(guestTask.id)).toBeUndefined()
+  expect(await db.outbox.where('recordId').equals(guestTask.id).count()).toBe(0)
+
+  await activateAccount(null)
+  expect(await db.tasks.get(guestTask.id)).toEqual(guestTask)
+})
+
+it('账号启动时不迁移无账号归属的旧本地计时，退出后仍可在游客库中读取', async () => {
+  const auth = useAuthStore()
+  const legacySession = { id: 'legacy-timer', status: 'done', actualSec: 900, date: '2020-01-01' }
+  localStorage.removeItem(MIGRATE_FLAG)
+  localStorage.setItem(LEGACY_SESS_KEY, JSON.stringify([legacySession]))
+  try {
+    await auth.login('b@example.invalid', 'fixture-password')
+    expect(await db.sessions.get(legacySession.id)).toBeUndefined()
+    expect(localStorage.getItem(MIGRATE_FLAG)).toBeNull()
+
+    await auth.logout()
+    expect(await db.sessions.get(legacySession.id)).toMatchObject({ actualSec: 900 })
+  } finally {
+    localStorage.removeItem(LEGACY_SESS_KEY)
+    localStorage.removeItem(MIGRATE_FLAG)
+  }
 })

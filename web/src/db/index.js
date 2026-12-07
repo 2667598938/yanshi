@@ -95,7 +95,7 @@ async function migrateGuestData(guest, target) {
   return migrated
 }
 
-// 登录/登出/启动时切换账号数据源；首次登录把游客数据迁移进该账号库
+// 登录、登出和启动时切换账号数据源。复制游客数据需要显式传入选项。
 export async function activateAccount(userId, { migrateGuest = false } = {}) {
   const nextId = userId ? Number(userId) : null
   if (nextId === accountId) {
@@ -146,10 +146,10 @@ export function activeAccountId() {
 }
 
 // 首次启动：写入默认科目
-async function seedSubjects() {
-  const count = await db.subjects.count()
+async function seedSubjects(target) {
+  const count = await target.subjects.count()
   if (count === 0) {
-    await db.subjects.bulkAdd(
+    await target.subjects.bulkAdd(
       DEFAULT_SUBJECTS.map((s, i) => ({
         id: s.id,
         name: s.name,
@@ -165,14 +165,14 @@ async function seedSubjects() {
   }
 }
 
-// 一次性迁移旧 localStorage 番茄记录
-async function migrateLegacy() {
+// 旧 localStorage 番茄记录没有账号归属，只在游客库内迁移。
+async function migrateLegacy(guest) {
   if (localStorage.getItem(MIGRATE_FLAG)) return
   try {
     const raw = localStorage.getItem(LEGACY_SESS_KEY)
     const old = raw ? JSON.parse(raw) : []
     if (Array.isArray(old) && old.length) {
-      const validIds = new Set((await db.subjects.toArray()).map((s) => s.id))
+      const validIds = new Set((await guest.subjects.toArray()).map((s) => s.id))
       const rows = old
         .filter((x) => x.status === 'done')
         .map((x) => ({
@@ -189,7 +189,7 @@ async function migrateLegacy() {
           note: x.note || '',
           createdAt: x.endedAt ?? Date.now(),
         }))
-      if (rows.length) await db.sessions.bulkPut(rows)
+      if (rows.length) await guest.sessions.bulkPut(rows)
     }
   } catch (e) {
     console.warn('旧数据迁移失败', e)
@@ -198,6 +198,7 @@ async function migrateLegacy() {
 }
 
 export async function initDb() {
-  await seedSubjects()
-  await migrateLegacy()
+  const target = currentDb
+  await seedSubjects(target)
+  if (target === currentDb && accountId === null) await migrateLegacy(target)
 }

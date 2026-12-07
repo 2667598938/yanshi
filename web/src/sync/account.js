@@ -6,7 +6,7 @@ export async function afterLogin(userId) {
   const adminOnly = useAuthStore().isSuperAdmin
   const { useSchoolsStore } = await import('../stores/schools')
   useSchoolsStore().resetForAccount()
-  await activateAccount(userId, { migrateGuest: !adminOnly })
+  await activateAccount(userId)
   if (adminOnly) {
     const { useTimerStore } = await import('../stores/timer')
     useTimerStore().resetForAccount()
