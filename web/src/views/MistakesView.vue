@@ -23,6 +23,7 @@ const filterSub = ref('')
 const detail = ref(null)
 const showAnswer = ref(false)
 const reviewBusy = ref(false)
+const deleteBusy = ref(false)
 const aiImageChoice = ref(null)
 const selectedAiImages = ref([])
 const search = ref('')
@@ -119,11 +120,18 @@ async function forget() {
   toast(next ? `已回退一个节点，${next}后再复习` : '已回退一个复习节点')
 }
 async function remove() {
-  if (!detail.value) return
+  if (!detail.value || deleteBusy.value) return
   const id = detail.value.id
-  detail.value = null
-  await mistakes.remove(id)
-  toast('已删除')
+  deleteBusy.value = true
+  try {
+    await mistakes.remove(id)
+    if (detail.value?.id === id) detail.value = null
+    toast('已删除')
+  } catch {
+    toast('错题删除失败，请重试')
+  } finally {
+    deleteBusy.value = false
+  }
 }
 </script>
 
@@ -288,7 +296,7 @@ async function remove() {
         <button class="ra-btn" @click="router.push({ path: '/mistake/edit', query: { id: detail.id } }); detail = null">
           <Pencil :size="15" />编辑
         </button>
-        <button class="ra-btn danger" @click="remove">
+        <button class="ra-btn danger" :disabled="deleteBusy" @click="remove">
           <Trash2 :size="15" />删除
         </button>
       </div>
