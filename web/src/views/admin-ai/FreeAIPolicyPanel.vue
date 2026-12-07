@@ -6,7 +6,8 @@ import AiFeedback from './AiFeedback.vue'
 import { errorMessage, money, number, useRequest } from './state'
 
 const scopes = [
-  { value: 'platform', label: '平台默认' },
+  { value: 'platform', label: '平台预算' },
+  { value: 'user-default', label: '用户默认额度' },
   { value: 'users', label: '指定用户' },
   { value: 'providers', label: '供应商渠道' },
   { value: 'models', label: '指定模型' },
@@ -18,21 +19,28 @@ const savedPolicy = ref(null)
 const usage = ref(null)
 const usageError = ref('')
 const { busy, error, success, clear, run } = useRequest()
-const isUser = computed(() => scope.value === 'users')
+const isDefaultUser = computed(() => scope.value === 'user-default')
+const isUser = computed(() => scope.value === 'users' || isDefaultUser.value)
+const policyScope = computed(() => isDefaultUser.value ? 'users' : scope.value)
 const isModel = computed(() => scope.value === 'models')
-const selectedTarget = computed(() => scope.value === 'platform' ? 'default' : target.value.trim())
+const fixedTarget = computed(() => scope.value === 'platform' || isDefaultUser.value)
+const selectedTarget = computed(() => fixedTarget.value ? 'default' : target.value.trim())
 const consumedTokens = computed(() => (usage.value?.known_tokens ?? 0) + (usage.value?.held_tokens ?? 0))
-const remainingTokens = computed(() => isUser.value && usage.value && Number.isInteger(savedPolicy.value?.daily_tokens)
-  ? Math.max(0, savedPolicy.value.daily_tokens - consumedTokens.value) : null)
+const userLimits = computed(() => usage.value?.user_limits ?? savedPolicy.value)
+const remainingTokens = computed(() => isUser.value && usage.value && Number.isInteger(userLimits.value?.daily_tokens)
+  ? Math.max(0, userLimits.value.daily_tokens - consumedTokens.value) : null)
+const remainingRequests = computed(() => isUser.value && Number.isInteger(usage.value?.active_requests)
+    && Number.isInteger(userLimits.value?.daily_requests)
+  ? Math.max(0, userLimits.value.daily_requests - usage.value.active_requests) : null)
 const tokenWarning = computed(() => remainingTokens.value != null
-  && consumedTokens.value * 100 >= savedPolicy.value.daily_tokens * 80)
+  && consumedTokens.value * 100 >= userLimits.value.daily_tokens * 80)
 
 const quotaPercent = computed(() => {
-  if (!usage.value || !savedPolicy.value) return 0
-  if (isUser.value && savedPolicy.value.daily_tokens > 0) {
-    return Math.min(100, Math.round((consumedTokens.value / savedPolicy.value.daily_tokens) * 100))
+  if (!usage.value) return 0
+  if (isUser.value && userLimits.value?.daily_tokens > 0) {
+    return Math.min(100, Math.round((consumedTokens.value / userLimits.value.daily_tokens) * 100))
   }
-  if (!isUser.value && savedPolicy.value.daily_minor > 0) {
+  if (!isUser.value && savedPolicy.value?.daily_minor > 0) {
     const used = (usage.value.matched_statement_minor ?? 0) + (usage.value.held_minor ?? 0)
     return Math.min(100, Math.round((used / savedPolicy.value.daily_minor) * 100))
   }
@@ -40,7 +48,8 @@ const quotaPercent = computed(() => {
 })
 
 const quotaTone = computed(() => {
-  if (usage.value?.statement_exceeded || form.value?.paused || remainingTokens.value === 0) return 'danger'
+  if (usage.value?.statement_exceeded || form.value?.paused || userLimits.value?.paused
+      || remainingTokens.value === 0 || remainingRequests.value === 0) return 'danger'
   if (usage.value?.warning || tokenWarning.value || quotaPercent.value >= 80) return 'warn'
   return 'ok'
 })
@@ -61,8 +70,9 @@ function selectScope(next) {
 
 async function readUsage() {
   usageError.value = ''
+  if (isDefaultUser.value) return
   try {
-    usage.value = await aiAdminApi.freeAIUsage(scope.value, selectedTarget.value)
+    usage.value = await aiAdminApi.freeAIUsage(policyScope.value, selectedTarget.value)
   } catch (cause) {
     usage.value = null
     usageError.value = `免费用量读取失败。${errorMessage(cause)}`
@@ -72,10 +82,14 @@ async function readUsage() {
 async function load() {
   reset()
   await run(async () => {
-    const configured = await aiAdminApi.freeAIPolicy(scope.value, selectedTarget.value)
+    const configured = await aiAdminApi.freeAIPolicy(policyScope.value, selectedTarget.value)
     savedPolicy.value = configured
     if (isUser.value) {
-      form.value = { daily_tokens: configured?.daily_tokens ?? '', paused: configured?.paused ?? false }
+      form.value = {
+        daily_tokens: configured?.daily_tokens ?? '',
+        daily_requests: configured?.daily_requests ?? '',
+        paused: configured?.paused ?? false,
+      }
     } else {
       form.value = {
         currency: configured?.currency ?? '', daily_minor: configured?.daily_minor ?? '',
@@ -94,7 +108,9 @@ async function save() {
     return
   }
   await run(async () => {
-    const updated = await aiAdminApi.saveFreeAIPolicy(scope.value, selectedTarget.value, form.value)
+    const payload = { ...form.value }
+    if (isUser.value && payload.daily_requests === '') delete payload.daily_requests
+    const updated = await aiAdminApi.saveFreeAIPolicy(policyScope.value, selectedTarget.value, payload)
     savedPolicy.value = updated
     form.value = { ...form.value, ...updated }
     await readUsage()
@@ -125,19 +141,20 @@ async function save() {
       <label>策略范围
         <select v-model="scope" :disabled="busy" @change="reset">
           <option value="platform">平台</option>
+          <option value="user-default">用户默认额度</option>
           <option value="users">用户</option>
           <option value="providers">供应商渠道</option>
           <option value="models">模型</option>
         </select>
       </label>
-      <label v-if="scope !== 'platform'">对象 ID
+      <label v-if="!fixedTarget">对象 ID
         <input v-model="target" required :disabled="busy" placeholder="输入对应数字/UUID 标识" @input="reset" />
       </label>
       <button type="submit" class="btn btn-primary btn-sm" :disabled="busy">读取策略</button>
     </form>
 
     <div v-if="form" class="ai-split-grid">
-      <section aria-label="免费用量" class="ai-glass-card">
+      <section v-if="!isDefaultUser" aria-label="免费用量" class="ai-glass-card">
         <div class="ai-section-head">
           <h3><Coins :size="16" aria-hidden="true" /> 免费用量</h3>
           <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="run(readUsage)">
@@ -171,6 +188,9 @@ async function save() {
             <dt>已核实 Token</dt><dd>{{ number(usage.known_tokens) }}</dd>
             <dt>预留 Token</dt><dd>{{ number(usage.held_tokens) }}</dd>
             <template v-if="remainingTokens != null"><dt>可用 Token</dt><dd>{{ number(remainingTokens) }}</dd></template>
+            <template v-if="remainingRequests != null">
+              <dt>剩余调用次数</dt><dd>{{ number(remainingRequests) }}</dd>
+            </template>
             <dt>待匹配账单</dt><dd>{{ number(usage.awaiting_statement) }}</dd>
             <template v-if="!isUser">
               <dt>已匹配实际金额</dt><dd>{{ money(usage.matched_statement_minor, usage.currency, '待核') }}</dd>
@@ -189,6 +209,16 @@ async function save() {
             <template v-if="isUser">
               <label>每日 Token 限额
                 <input v-model.number="form.daily_tokens" type="number" min="0" max="100000000" required :disabled="busy" />
+              </label>
+              <label>每日调用次数
+                <input
+                  v-model.number="form.daily_requests"
+                  type="number"
+                  min="0"
+                  max="100000000"
+                  :placeholder="isDefaultUser ? '可选' : '留空沿用默认次数'"
+                  :disabled="busy"
+                />
               </label>
             </template>
             <template v-else>
