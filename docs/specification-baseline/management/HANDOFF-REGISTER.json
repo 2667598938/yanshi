@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "4C-AI-GATEWAY-001",
-    "next_action": "核对首期免费 AI 全局默认和每日次数的现有实现与授权，优先完成额度接续，保持独立发布门禁。",
+    "next_task_id": "PREF-D01",
+    "next_action": "核对本人梦校何时以账号档案为权威并消除跨账号显示；游客显式导入继续跟踪 B09、来源标记、去重与同步合同。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "project": "Yanshi",
@@ -36,7 +36,7 @@
     "known_blockers": [
       "R-HIST、A00/F0 原技术阻断仍需各自证据",
       "正式身份入口与旧账号/会话、消费者切换规则未冻结",
-      "#145、#146、#147 的当前候选独立审查待办",
+      "当前新增候选待独立审查；#130 原候选已有本执行者只读独立复验。",
       "生产实际 SHA、digest 及恢复演练证据待核实",
       "GitHub 连接对 DEPLOY_ENABLED 当前值返回 403；main 未实际强制分支规则。"
     ],
@@ -46,12 +46,13 @@
       "git worktree list",
       "gh pr view 145",
       "gh pr view 147",
-      "python3 tools/codex_queue.py"
+      "python3 tools/codex_queue.py",
+      "gh pr view 156"
     ],
     "current_pr": 144,
     "executor_model": "GPT-6 based Codex",
-    "last_observed_head": "9c8158a96e6ae83bfe51bf0b612e7026daf537e9",
-    "last_observed_remote_sha": "9c8158a96e6ae83bfe51bf0b612e7026daf537e9",
+    "last_observed_head": "349939370e466d861116fef41dbc16f7ecfcb9ce",
+    "last_observed_remote_sha": "349939370e466d861116fef41dbc16f7ecfcb9ce",
     "working_tree_at_last_boundary": "clean",
     "last_verified_candidates": [
       {
@@ -149,6 +150,56 @@
         "branch": "fix/study-goal-unknown-20261207",
         "workspace": "/workspace/yanshi-goals",
         "local_status": "16 targeted, 696 frontend passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "AI-D10",
+        "pr": 154,
+        "candidate_sha": "e386292f15e3a61a9b1e4ce62814c08c3f495e6f",
+        "branch": "feat/free-ai-daily-quotas-20261207",
+        "workspace": "/workspace/yanshi-ai-quotas",
+        "paths": [
+          "docs/ai-sprint/20261207/API-CONTRACT.md",
+          "server/app/routers/ai_admin.py",
+          "server/app/services/ai_free_budget.py",
+          "server/app/tests/test_ai_free_quota_postgres.py",
+          "server/app/tests/test_ai_isolated_wallet.py",
+          "web/src/views/admin-ai/FreeAIPolicyPanel.vue",
+          "web/tests/ai-admin-workflow.test.js"
+        ],
+        "local_status": "59 backend, 1 PostgreSQL, 693 frontend passed; 1 frontend skipped",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "OWN-D13",
+        "pr": 155,
+        "candidate_sha": "da5649a7e91603c370663172fd170120c9694392",
+        "branch": "fix/backup-local-attachment-verification-20261207",
+        "workspace": "/workspace/yanshi-backup",
+        "paths": [
+          "deploy/azure/README.md",
+          "server/app/services/backup.py",
+          "server/app/tests/test_backup_restore.py"
+        ],
+        "local_status": "7 targeted and full isolated SQLite WAL CLI backup and restore passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D01-R03",
+        "pr": 156,
+        "candidate_sha": "55566242c8f0a00920c5a25beecf3d18261bc33a",
+        "branch": "fix/guest-data-consent-20261207",
+        "workspace": "/workspace/yanshi-guest-consent",
+        "paths": [
+          "web/src/db/index.js",
+          "web/src/sync/account.js",
+          "web/tests/auth-switch.test.js",
+          "web/tests/mistakes.test.js"
+        ],
+        "local_status": "67 targeted, 694 frontend passed; 1 frontend skipped; explicit import pending",
         "audit_status": "pending",
         "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
       }

@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "4C-AI-GATEWAY-001",
-    "next_action": "接续首期免费 AI 全局默认和每日次数；身份 #145 保持正式入口及外部依赖复核。",
+    "next_task_id": "PREF-D01",
+    "next_action": "核对本人梦校何时以账号档案为权威并消除跨账号显示；游客显式导入继续跟踪 B09、来源标记、去重与同步合同。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "current_pr": 144
@@ -3702,8 +3702,12 @@
         "docs/ai-sprint/20261207/COORDINATION.md",
         "https://github.com/2667598938/yanshi/pull/137"
       ],
-      "external_gates": ["合并前与 #131 和 #134 的当前候选组合复验并通过独立审查。"],
-      "acceptance": ["原失败的 12 项在网关基线及四方组合通过；四方后端全量通过。"],
+      "external_gates": [
+        "合并前与 #131 和 #134 的当前候选组合复验并通过独立审查。"
+      ],
+      "acceptance": [
+        "原失败的 12 项在网关基线及四方组合通过；四方后端全量通过。"
+      ],
       "next_action": "固定 #141 组合同窗口包含 #131、#134 的 test_ai.py 等夹具与 #137 的 9 个范围内文件。后端全量 444 项通过。等待 #137 独立复核，禁止单独合并。"
     },
     {
@@ -3903,6 +3907,98 @@
       "runtime_status": "16 targeted, 696 frontend passed",
       "source_evidence": [
         "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ]
+    },
+    {
+      "id": "AI-D10",
+      "pr": 154,
+      "candidate_sha": "e386292f15e3a61a9b1e4ce62814c08c3f495e6f",
+      "target_branch": "feat/free-ai-daily-quotas-20261207",
+      "workspace": "/workspace/yanshi-ai-quotas",
+      "title": "配置首期免费 AI 的默认及个人每日调用限制",
+      "scope": "配置首期免费 AI 的默认及个人每日调用限制",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "server/app/routers/ai_admin.py",
+        "server/app/services/ai_free_budget.py",
+        "server/app/tests/test_ai_free_quota_postgres.py",
+        "server/app/tests/test_ai_isolated_wallet.py",
+        "web/src/views/admin-ai/FreeAIPolicyPanel.vue",
+        "web/tests/ai-admin-workflow.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "59 backend, 1 PostgreSQL, 693 frontend passed; 1 frontend skipped",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "真实供应商、正式审查和生产策略核对仍按原门禁；空库初始化使用 #148。"
+      ]
+    },
+    {
+      "id": "OWN-D13",
+      "pr": 155,
+      "candidate_sha": "da5649a7e91603c370663172fd170120c9694392",
+      "target_branch": "fix/backup-local-attachment-verification-20261207",
+      "workspace": "/workspace/yanshi-backup",
+      "title": "备份核验本地登记附件完整性",
+      "scope": "备份核验本地登记附件完整性",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "deploy/azure/README.md",
+        "server/app/services/backup.py",
+        "server/app/tests/test_backup_restore.py"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "7 targeted and full isolated SQLite WAL CLI backup and restore passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "真实生产恢复及远程对象分开验收。"
+      ]
+    },
+    {
+      "id": "ONB-D01-R03",
+      "pr": 156,
+      "candidate_sha": "55566242c8f0a00920c5a25beecf3d18261bc33a",
+      "target_branch": "fix/guest-data-consent-20261207",
+      "workspace": "/workspace/yanshi-guest-consent",
+      "title": "登录保留游客本地数据并停止自动导入",
+      "scope": "登录保留游客本地数据并停止自动导入",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/db/index.js",
+        "web/src/sync/account.js",
+        "web/tests/auth-switch.test.js",
+        "web/tests/mistakes.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "67 targeted, 694 frontend passed; 1 frontend skipped; explicit import pending",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "B09；真实记录的来源、选择去重和确认回执仍待。"
       ]
     }
   ],
