@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Display and statically validate the four-Codex queue; no GitHub mutations."""
+"""Display and statically validate the Yanshi queue."""
 
 from __future__ import annotations
 
@@ -122,6 +122,25 @@ def validate_queue(queue: object) -> list[str]:
         values = task.get("depends_on")
         return [v for v in values if isinstance(v, str)] if isinstance(values, list) else []
 
+    if "single_writer" in queue:
+        writer = queue["single_writer"]
+        if not isinstance(writer, dict):
+            errors.append("single_writer 必须是对象")
+        else:
+            if writer.get("mode") != "serial":
+                errors.append("single_writer.mode 必须为 serial")
+            if writer.get("previous_dispatch") != "suspended_by_owner":
+                errors.append("single_writer 必须记录原并行派工已暂停")
+            if (not isinstance(writer.get("task_id"), str)
+                    or writer["task_id"] not in by_id):
+                errors.append("single_writer.task_id 必须关联现有任务")
+            for field in ("executor", "workspace", "target_branch"):
+                if not isinstance(writer.get(field), str) or not writer[field].strip():
+                    errors.append(f"single_writer.{field} 必须为非空字符串")
+            for field in ("spec_ref", "code_base_ref"):
+                if not valid_sha(writer.get(field)):
+                    errors.append(f"single_writer.{field} 必须是完整 40 位 Git SHA")
+
     for task in valid_tasks:
         task_id = task["id"]
         for dependency in dependencies(task):
@@ -180,7 +199,14 @@ def validate_queue(queue: object) -> list[str]:
 
 def display_queue(queue: dict, owner: str | None = None) -> str:
     by_id = {task["id"]: task for task in queue["tasks"]}
-    lines = ["四 Codex 任务队列（静态卡片）"]
+    writer = queue.get("single_writer")
+    lines = ["研时任务队列（静态卡片）"]
+    if writer is not None:
+        lines.extend([
+            f"当前唯一执行者：{writer['executor']}｜{writer['task_id']}｜{writer['target_branch']}",
+            f"当前工作目录：{writer['workspace']}",
+            "原并行派工已暂停。以下角色及领取状态保留供历史追溯。",
+        ])
     for role, description in ROLES.items():
         if owner is None or role == owner:
             lines.append(f"{role}: {description}")

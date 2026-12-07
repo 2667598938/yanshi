@@ -5,6 +5,47 @@
   "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
   "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "serial_cutover": {
+    "mode": "serial",
+    "executor": "codex-current",
+    "previous_dispatch": "suspended_by_owner",
+    "external_session_stop_verification": "unknown",
+    "task_id": "4C-GOV-001",
+    "scope": "协作迁移与恢复入口，保留原 4C-GOV-001 交付",
+    "workspace": "/workspace/yanshi",
+    "target_branch": "docs/single-agent-cutover-20261207",
+    "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "next_task_id": "4C-ID-001",
+    "next_action": "按 #32 最后交接从最新 main 集成现有候选，逐项保留验收与旧草稿。",
+    "identity_source_pr": 32,
+    "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
+    "project": "Yanshi",
+    "executor_tools": [
+      "Codex",
+      "Cloud shell",
+      "Git",
+      "GitHub CLI"
+    ],
+    "observed_remote_main": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "checkout_changes_at_intake": [],
+    "legacy_agent_external_worktrees": "无法从本环境检查；保留远端引用和原 PR",
+    "local_verification": "见迁移 PR 的固定提交测试记录",
+    "audit_status": "pending",
+    "production_sha": null,
+    "known_blockers": [
+      "R-HIST、A00/F0 原技术阻断仍需各自证据",
+      "当前候选独立审查待办",
+      "生产实际 SHA、digest 及可恢复备份待核实"
+    ],
+    "resume_commands": [
+      "git fetch origin --prune",
+      "git status --short",
+      "git worktree list",
+      "gh pr view 32",
+      "python3 tools/codex_queue.py"
+    ]
+  },
   "handoffs": [
     {
       "id": "H-A",

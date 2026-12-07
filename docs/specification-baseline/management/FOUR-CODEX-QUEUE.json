@@ -3,8 +3,24 @@
   "date": "2026-12-07",
   "repository": "2667598938/yanshi",
   "queue_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-  "authorization_record": "AUTH-OWNER-FULL-20261206",
-  "purpose": "四个Codex各自可领取的具体首轮任务。先核对已有成果；新阶段缺合同/技术准入时只做准备，不重复从零开发。",
+  "authorization_record": "AUTH-OWNER-SINGLE-20261207",
+  "purpose": "当前单执行者由 single_writer 登记。任务卡与旧派工字段保留原编号、归属和历史证据。",
+  "single_writer": {
+    "mode": "serial",
+    "executor": "codex-current",
+    "previous_dispatch": "suspended_by_owner",
+    "external_session_stop_verification": "unknown",
+    "task_id": "4C-GOV-001",
+    "scope": "协作迁移与恢复入口，保留原 4C-GOV-001 交付",
+    "workspace": "/workspace/yanshi",
+    "target_branch": "docs/single-agent-cutover-20261207",
+    "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "next_task_id": "4C-ID-001",
+    "next_action": "按 #32 最后交接从最新 main 集成现有候选，逐项保留验收与旧草稿。",
+    "identity_source_pr": 32,
+    "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6"
+  },
   "branch_evidence": {
     "observed_heads": {
       "main": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",

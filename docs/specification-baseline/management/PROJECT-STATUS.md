@@ -1,5 +1,12 @@
 # 项目状态 C2
 
+## 单执行者接手 · 2026-12-07
+
+检出 main `591ad256a69d0e30e276ba58f1b125934fd6bc49`，工作树干净。历史角色停止项目写入的指令已登记，外部会话实际状态待核实。保留旧分支、草稿和记录。当前状态见[中央队列](FOUR-CODEX-QUEUE.json)和[交接台账](HANDOFF-REGISTER.json)。
+
+- #32 仍是草稿，候选 `70a64119dbf37a047831b2db5c02a12313c6acc6` 的身份专项保留 73 项通过与独立制品回读。按最后交接基于最新 main 建立替代候选，完整的 48 项正式验收仍须逐条核对。[身份证据和接手要求](https://github.com/2667598938/yanshi/pull/32#issuecomment-7471888420)
+- main 常规 CI 通过。镜像发布运行的部署作业跳过。生产首页返回 HTTP 200，运行 SHA、digest 和备份恢复状态待核。[主线 CI](https://github.com/2667598938/yanshi/actions/runs/47841304307) · [镜像运行](https://github.com/2667598938/yanshi/actions/runs/47843033172)
+
 ## 当前交付状态 · 2026-12-07
 
 取样 main 为 `1f9af28ee9cb0cd629e47ac70bfc955a321f8190`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)

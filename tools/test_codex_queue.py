@@ -41,6 +41,26 @@ class QueueTests(unittest.TestCase):
     def test_parallel_independent_tasks_are_valid(self):
         self.assertEqual(self.errors(task(), task("B", "codex-3")), "")
 
+    def test_serial_claim_preserves_historical_assignment(self):
+        writer = {
+            "mode": "serial",
+            "previous_dispatch": "suspended_by_owner",
+            "task_id": "A",
+            "executor": "codex-current",
+            "workspace": "/workspace/yanshi",
+            "target_branch": "docs/cutover",
+            "spec_ref": "a" * 40,
+            "code_base_ref": "b" * 40,
+        }
+        queue = {"tasks": [task()], "single_writer": writer}
+        self.assertEqual(codex_queue.validate_queue(queue), [])
+        rendered = codex_queue.display_queue(queue, owner="codex-2")
+        self.assertIn("当前唯一执行者：codex-current｜A｜docs/cutover", rendered)
+        self.assertIn("原并行派工已暂停", rendered)
+        self.assertIn("负责人: codex-2", rendered)
+        writer["task_id"] = "missing"
+        self.assertIn("single_writer.task_id", "\n".join(codex_queue.validate_queue(queue)))
+
     def test_duplicate_id_and_self_review_rejected(self):
         self.assertIn("重复任务", self.errors(task(), task()))
         self.assertIn("不能相同", self.errors(task(reviewer="codex-2")))
