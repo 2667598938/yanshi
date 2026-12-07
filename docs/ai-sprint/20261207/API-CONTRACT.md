@@ -10,6 +10,7 @@
 | POST `/admin/ai/connections` | `{name, protocol, base_url, api_key, enabled?}` | 连接对象 |
 | PATCH `/admin/ai/connections/{id}` | `{name?, protocol?, base_url?, enabled?, api_key?}` | 连接对象；更换出站目标或协议时须提交对应凭据 |
 | POST `/admin/ai/connections/{id}/rotate` | `{api_key}` | 连接对象 |
+| POST `/admin/ai/connections/{id}/test` | 无请求体 | `{connection_id, status: "reachable", catalog_count}` |
 | POST `/admin/ai/connections/{id}/discover` | 无请求体 | `{items}`；创建草稿，重复发现保留平台 ID 和人工配置 |
 | GET `/admin/ai/models` | 管理员会话 | `{items}` |
 | POST `/admin/ai/models` | `{connection_id, provider_model_id, name, capabilities?, supplier_rates?, supplier_pricing_draft?, probe_max_cost_minor?}` | 模型对象 |
@@ -24,6 +25,8 @@
 | GET `/admin/ai/audit` | `limit?`、`before_id?` | `{items, next_before_id}`，每项为配置变更审计 |
 
 连接含 `id, name, protocol, base_url, enabled, key_configured`。首发 `openai_compatible` 和 `anthropic`，配置的 URL 为 API 前缀（通常以 `/v1` 结尾），仅允许 HTTPS 公网主机。供应商 Key 仅出现在管理写操作。模型含 `id, connection_id, provider_model_id, name, capabilities, verified_capabilities, status, access`。能力取值 `text`、`vision`、`tools`、`reasoning`。状态 `draft`、`published`、`unlisted`、`disabled`。访问 `restricted`（默认，需用户授权）或 `all`。发布须有验证通过的文本能力。目录只返回已发布、连接启用且当前用户获准的模型，默认和备用也经相同过滤。下架、停用和权限变更即时影响目录。轮换凭据清除该连接的已验证能力，已上架模型回到草稿并清除对应路由。模型与连接的编辑记录在配置审计。
+
+连接测试使用保存的协议、地址和服务端凭据读取供应商模型目录。`reachable` 表示目录可读取，合法空目录返回 `catalog_count: 0`。实际生成权限、模型能力和额度由后续探测验证。测试无模型写入、生成调用或探测预算预占。停用或测试期间变更配置返回 HTTP 409 / `40921`，目录无法读取返回 HTTP 502 / `50221`。响应只包含状态和目录数量，不包含上游错误原文和凭据。
 
 观测含 `id, model_id, capability, status, usage_quality, input_tokens, output_tokens, usage_details, provider_request_id, latency_ms, cost_minor, estimated_cost_minor, currency, reserved_cost_minor, reserved_currency, statement_entry_id, created_at`。用量未知或供应商账单缺失时相应字段为 `null`。供应商成本、原始用量和研时 Token 分开。`usage_details` 保留协议明确返回的缓存和推理计数。成本估算以归一后的输入和输出总量计算，不重复加入细分量。`statement_entry_id` 标明已匹配的管理员账单记录，估算仍保留。探测状态可为 `dispatching`、`succeeded`、`failed`、`truncated`、`canceled`、`unknown`、`superseded`。失败也保留观测，无自动重发。
 

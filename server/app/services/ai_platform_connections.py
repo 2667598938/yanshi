@@ -7,7 +7,7 @@ from ..errors import ApiError
 from ..models.ai import AIPlatformConnection, AIPlatformModel
 from . import ai_key
 from .ai_model_governance import lock_configuration, record_change, remove_route, routing_view
-from .ai_providers import Provider, normalize_base_url
+from .ai_providers import Provider, ProviderError, normalize_base_url
 
 
 def get_connection(db, connection_id):
@@ -44,6 +44,23 @@ def open_provider(row, settings):
     except (InvalidTag, ValueError):
         raise ApiError(503, 50321, '供应商凭据无法读取') from None
     return Provider(row.protocol, row.base_url, key, proxy_url=settings.ai_egress_proxy_url)
+
+
+def check_connection(db, settings, connection_id):
+    connection = get_connection(db, connection_id)
+    provider = open_provider(connection, settings)
+    revision = connection.revision
+    db.rollback()
+    try:
+        catalog_count = len(provider.discover())
+    except ProviderError:
+        catalog_count = None
+    connection = get_connection(db, connection_id)
+    if not connection.enabled or connection.revision != revision:
+        raise ApiError(409, 40921, '连接配置已变更，请重试')
+    if catalog_count is None:
+        raise ApiError(502, 50221, '供应商连接测试失败')
+    return {'connection_id': connection_id, 'status': 'reachable', 'catalog_count': catalog_count}
 
 
 def create(db, settings, actor_id, body):
