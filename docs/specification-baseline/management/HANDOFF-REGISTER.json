@@ -45,8 +45,8 @@
     "audit_status"
   ],
   "current_checkpoint": {
-    "date": "2026-12-06",
-    "main_sha": "c1f85c1e2d2791dfecc45679d53c52714c76bbd4",
+    "date": "2026-12-07",
+    "main_sha": "09ad5e48cd2a1ab4a316293dc4e950aa65df57eb",
     "authorization": "AUTH-OWNER-FULL-20261206",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
@@ -55,10 +55,10 @@
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,
-        "head_sha": "abaefbc38528eae17a936d53beb8f54eb894f334",
+        "head_sha": "af98e1b58dee7ab31395108efdcc6c1cda09cf64",
         "state": "draft_acceptance_open",
-        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7467374793",
-        "next_action": "A5 隔离会话入口已集成；继续 T46。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7467467672",
+        "next_action": "隔离当前会话退出已集成，继续 T42 和正式身份验收。"
       },
       {
         "task_id": "4C-COLLAB-AI-001",
@@ -270,9 +270,11 @@
       {
         "task_id": "4C-ID-019",
         "role": "codex-2",
-        "state": "assigned",
-        "next_action": "提交完整候选 SHA 和实际验收证据。",
-        "evidence": "https://github.com/2667598938/yanshi/pull/101#issuecomment-7467346519"
+        "state": "integrated",
+        "next_action": "已派发 4C-ID-020。",
+        "evidence": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467446354",
+        "pr": 104,
+        "head_sha": "c864e635fac1a08a54da42b44866ca46a96023c1"
       },
       {
         "task_id": "4C-LEARN-029",
@@ -286,19 +288,35 @@
       {
         "task_id": "4C-LEARN-030",
         "role": "codex-3",
-        "state": "review",
-        "next_action": "已独立复验 6 项，待同 SHA CI。",
-        "evidence": "https://github.com/2667598938/yanshi/pull/102#issuecomment-7467356811",
+        "state": "integrated",
+        "next_action": "已接续 4C-LEARN-031。",
+        "evidence": "https://github.com/2667598938/yanshi/pull/102#issuecomment-7467482921",
         "pr": 102,
         "head_sha": "c35d23e4a461a9c466c9956b86bb1157ed8ba1ba"
+      },
+      {
+        "task_id": "4C-ID-020",
+        "role": "codex-2",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/104#issuecomment-7467491098",
+        "next_action": "核对已有工作后接续，提交完整候选 SHA 与实际验收证据。"
+      },
+      {
+        "task_id": "4C-LEARN-031",
+        "role": "codex-3",
+        "state": "review",
+        "evidence": "https://github.com/2667598938/yanshi/pull/105#issuecomment-7467505791",
+        "next_action": "独立复验 8 项通过，核对同 SHA CI 后集成。",
+        "pr": 105,
+        "head_sha": "65bb07b54186c9f917b5f90ec95979cfd7194497"
       }
     ],
     "queue_review": {
-      "pr": 98,
+      "pr": 103,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "7f8e5000915d7b44842de3c05719a2e673272719",
-      "readback": "https://github.com/2667598938/yanshi/pull/98#issuecomment-7467302331"
+      "reviewed_sha": "864fd528e4d27a54f047bd73c974bc9626756993",
+      "readback": "https://github.com/2667598938/yanshi/pull/103#issuecomment-7467510874"
     },
     "execution_roles": {
       "primary": [
