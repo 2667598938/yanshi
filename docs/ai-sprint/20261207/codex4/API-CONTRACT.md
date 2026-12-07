@@ -117,3 +117,63 @@
 | 语音模型授权与凭据 | BLOCKED | codex-1 + 总控 |
 | Brave 测试环境配置 | BLOCKED | codex-1 + 总控 |
 | 生产钱包并发、PostgreSQL 与正式账单金额 | BLOCKED | codex-1 |
+
+## 2026-12-07 接续验收（第三轮：钱包路由接入与冲突修复）
+
+### 远端快照
+
+| 项 | 完整 SHA | 说明 |
+|---|---|---|
+| main | `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935` | 固定基线 |
+| #131 网关 | `dd13956d862eb57fe874e5faa46dd765744e08ce` | 代码头 `1ce90ab88778b48f864cdbba5d60661c4dc20eed`，新增隔离钱包、报价、截断收据、额度分桶、账单对账及入口门顺序修复 |
+| #132 后台 | `440ea9ddde0dd064729e48209cbf35204251b748` | 供应商账单对账面板与 Chromium 管理流程测试 |
+| #133 用户端 | `75b51758831a7b567ffe3b67645edce519dbcada` | 接入钱包、报价、重连持久化、文档/音频合同；CI 全绿 |
+| #134 本卡 | `c537599f04a5fce11783da28696f549bcdfafe36` | 本轮移除重复平台路由；上一轮代码 `b9e0b9f5`、文档 `c48fefa5` |
+| 组合验证树 | `75d6c834`（本地） | main + #131 `dd13956d` + #132 `440ea9dd` + #133 `75b51758` + #134 `c537599f`，未推送 |
+
+### 新发现：本卡临时路由遮蔽了网关钱包入口
+
+- #131 在 `server/app/routers/ai_admin.py` 的 `catalog_router` 注册 `GET /api/v1/ai/catalog`、`POST /api/v1/ai/quotes`、`POST /api/v1/ai/runs`、`GET /api/v1/ai/wallet`、`GET /api/v1/ai/runs/{run_id}/receipt`；`main.py` 将 `catalog_router` 排在 `ai.router` 之后。
+- 第二轮为补 #133 缺口，在 `server/app/routers/ai.py` 临时注册了 `/ai/catalog` 与 `/ai/runs`。FastAPI 按注册顺序匹配，本卡的两个同名路由先命中，导致 #131 的钱包入口在组合树中永远不可达。
+- 复现（组合头 `f756aea7`，含 #131 `57a4de0a` 与本卡 `c48fefa5`）：`test_ai_isolated_wallet.py` **9 项失败**，全部返回 `409 / 40920`，其余 58 项通过。失败覆盖报价单次使用、过期/上下文变化、预占与幂等结算、额度桶、管理员对账、供应商失败、截断结算、并发取消。
+- 修复提交 `c537599f04a5fce11783da28696f549bcdfafe36`：删除 `/ai/catalog` 处理函数与 `/ai/runs` 堆叠装饰器，仅保留旧 `/chat`、`/chat/stream` 的 40920 门禁；保留 `LEARNING_RECORDS_OPT_OUT = True` 能力常量；相应删除本卡测试中的 `/runs` 参数与 catalog 断言，避免继续宣称本卡拥有平台路由。
+- 修复后同一组合定向 **65 passed**（wallet、gateway、SSE、multimodal、protocol），退出 0；#131 自身钱包测试全部恢复。路由所有权回到 Codex 1，未修改网关、Schema、迁移或计量实现。
+
+### 最新组合回归
+
+- 后端全量：`pytest app/tests -q --tb=short`，退出 1，**417 passed / 12 failed / 0 errors / 19 warnings / 896.04s**。日志 SHA-256 `23DFEC942A45641695BD355E71500CB226A00B4A6332BFF104A14E6C85A3C293`。
+- 前端全量：`npx vitest run --maxWorkers=2`，退出 0，**123 个文件通过 / 1 跳过；644 项通过 / 1 跳过**，耗时 602.66s。日志 SHA-256 `AD4FF1A2211DFC9DAACB0B15EAE3561FE890373AA698B318A3ED00FB36738091`。跳过项为 `ai-admin-browser.test.js`（需外部 Gateway 浏览器环境，仓库默认跳过）；`p5-billing` 的 5 项旧文案断言已被 #133 最新头修复。
+- 12 项后端失败与第二轮完全相同，全部在本卡 `write_paths` 之外：`test_account_ai.py`(1)、`test_beta_end_to_end.py`(1)、`test_current_workflows.py`(1)、`test_group_v1.py`(1)、`test_integrity_workflows.py`(1)、`test_p5_billing.py`(3)、`test_self_audit.py`(1)、`test_student_workflows.py`(3)。根因仍是旧 BYOK 成功路径、旧免费额度/Key 文案、无结算直接生成和旧场景假设，需总控按账户、支付、房间、学习路径分派。
+
+### #131 CI 的 78 个设置错误与退役 BYOK
+
+- #131 最新头 CI（run `47785900958`）仍为 **6 failed / 317 passed / 78 errors**，退出 1；78 个错误发生在测试夹具阶段，统一为 `PUT /api/v1/ai/key` 返回 `40321`。
+- 根因不是钱包逻辑：main 的 `server/app/tests/test_ai.py::friend` 夹具仍写入 `isolated-byok-test-key` 并 mock BYOK；#131 新增的 `guard_legacy_generation` 按退役合同拒绝该写入，于是所有复用该夹具的旧 AI 与混合场景测试在 setup 阶段报错。
+- 本卡已在 `b9e0b9f5` 中迁移该夹具：删除 BYOK Key 写入与 `call_openai`/`stream_openai` mock，改为 `authorize_test_model()` 注入平台授权替身，并保留原断言。组合树因此从 78 个设置错误降为 **0 errors**，剩余 6 类旧账户/计费失败与 #131 CI 一致。
+- 合并顺序要求：若 #131 先合入 main，本卡的 `test_ai.py` 迁移必须在同一合并窗口生效，否则旧夹具会再次触发 78 个 40321；由 Codex 1 在合并审查中确认，不能用本卡修改网关守卫来规避退役合同。
+
+### 执行与多模态状态
+
+- `/ai/runs`、`/ai/quotes`、`/ai/catalog`、`/ai/wallet` 现由 #131 网关路由提供；本卡只保留旧聊天入口的 40920 门禁。隔离钱包仅在 `environment=test`、`ai_isolated_wallet_enabled=true` 且配置单模型时可用；生产 `BILLING_READY=False`，普通用户继续 40920。
+- 本轮 65 项定向包含报价 → 预占 → 供应商实际 Token 结算/释放 → 收据 → 取消/截断/供应商失败路径，使用合成供应商，**不等同于真实供应商账单或生产钱包并发验收**；真实账单金额仍 BLOCKED，负责人 codex-1。
+- 中文 OCR、Tesseract 语言包、PyMuPDF 入锁/镜像、语音模型授权、Brave 配置与生产钱包并发均维持上一轮 BLOCKED 状态，未在本轮扩大范围。
+
+### 本轮复现命令与退出码
+
+| 命令 | 真实输出 | 退出码 |
+|---|---|---:|
+| 组合树 `pytest app/tests/test_ai_isolated_wallet.py test_ai_platform_gateway.py test_ai_stream_reliability.py test_ai_multimodal.py test_ai_protocol.py -q` | 65 passed, 7 warnings in 95.82s | 0 |
+| 组合树 `pytest app/tests -q --tb=short` | 12 failed, 417 passed, 19 warnings in 896.04s | 1 |
+| 组合树 `npx vitest run --maxWorkers=2` | 123 passed / 1 skipped files；644 passed / 1 skipped tests in 602.66s | 0 |
+| 本分支 `pytest app/tests/test_ai_stream_reliability.py test_ai_multimodal.py test_ai_protocol.py -q` | 35 passed in 24.90s | 0 |
+| 本分支 PR CI（head `c537599f`） | 12 failed, 386 passed, 1 skipped in 410.60s | 1 |
+
+### 本轮阻断与负责人
+
+| 阻断 | 状态 | 负责人 |
+|---|---|---|
+| #131 最新 CI 的 78 个旧夹具设置错误与 6 项旧账户/计费失败 | OPEN | codex-1 合并前接入 #134 的 `test_ai.py` 迁移 |
+| 12 项跨模块旧契约测试 | OPEN | 总控逐路径分派 |
+| PR #134 独立审查（当前 0 reviews） | OPEN | codex-1（reviewer） |
+| 真实供应商账单金额、生产钱包并发/PostgreSQL 压测 | BLOCKED | codex-1 |
+| 中文 OCR、PyMuPDF 部署依赖、语音授权、Brave 配置 | BLOCKED | codex-1 + 总控 |
