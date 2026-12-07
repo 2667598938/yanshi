@@ -6,17 +6,18 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { activateAccount, activeAccountId, db } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
 import { useTimerStore } from '../src/stores/timer'
+import DesktopNav from '../src/components/DesktopNav.vue'
 import HomeView from '../src/views/HomeView.vue'
 
 const userId = 733
 const today = '2026-12-06'
 let wrapper
 
-async function openHome() {
+async function openHome(goalMinutes = 60) {
   wrapper?.unmount()
   const pinia = createPinia()
   setActivePinia(pinia)
-  useAuthStore(pinia).user = { id: userId, daily_goal_min: 60 }
+  useAuthStore(pinia).user = { id: userId, daily_goal_min: goalMinutes }
   await useTimerStore(pinia).load()
 
   const router = createRouter({
@@ -27,7 +28,7 @@ async function openHome() {
     ],
   })
   await router.push('/')
-  wrapper = mount(RouterView, {
+  wrapper = mount({ components: { DesktopNav, RouterView }, template: '<DesktopNav /><RouterView />' }, {
     global: { plugins: [pinia, router], stubs: { SchoolHero: true, TimeNodesHome: true } },
   })
   await flushPromises()
@@ -35,12 +36,15 @@ async function openHome() {
 
 function expectDailyGoal(rate, fill) {
   expect(wrapper.get('.goal-card').text()).toContain(`(${rate}%)`)
-  const track = wrapper.get('[role="progressbar"][aria-label="今日目标完成进度"]')
+  const track = wrapper.get('.goal-card [role="progressbar"][aria-label="今日目标完成进度"]')
   expect(track.attributes('aria-valuemin')).toBe('0')
   expect(track.attributes('aria-valuemax')).toBe('100')
   expect(track.attributes('aria-valuenow')).toBe(String(fill))
   expect(track.get('span').element.style.width).toBe(`${fill}%`)
   if (rate > 100) expect(track.attributes('aria-valuetext')).toBe(`${rate}%`)
+  const sidebar = wrapper.get('.desktop-progress-card')
+  expect(sidebar.get('strong').text()).toBe(`${rate}%`)
+  expect(sidebar.get('[role="progressbar"]').attributes('aria-valuenow')).toBe(String(fill))
 }
 
 afterEach(async () => {
@@ -51,6 +55,21 @@ afterEach(async () => {
     await activateAccount(null)
   }
   vi.useRealTimers()
+})
+
+it.each([
+  { goal: null, label: '目标待设置' },
+  { goal: 0, label: '休息日' },
+])('首页区分 $label，不制造进度百分比', async ({ goal, label }) => {
+  await activateAccount(userId)
+  await openHome(goal)
+
+  const card = wrapper.get('.goal-card')
+  expect(card.text()).toContain(label)
+  expect(card.find('[role="progressbar"]').exists()).toBe(false)
+  const sidebar = wrapper.get('.desktop-progress-card')
+  expect(sidebar.text()).toContain(label)
+  expect(sidebar.find('[role="progressbar"]').exists()).toBe(false)
 })
 
 it.each([

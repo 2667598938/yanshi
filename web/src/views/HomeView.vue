@@ -8,6 +8,7 @@ import { http } from '../api/http'
 import { useTimerStore } from '../stores/timer'
 import { useTasksStore } from '../stores/tasks'
 import { useMistakesStore } from '../stores/mistakes'
+import { goalCompletionPercent, useDailyGoalMinutes } from '../composables/useStudyGoal'
 import { useAppStore } from '../stores/app'
 import { useAuthStore } from '../stores/auth'
 import { useClockStore } from '../stores/clock'
@@ -25,10 +26,10 @@ const editingExam=ref(false),examDraft=ref(''),savingExam=ref(false)
 function startEditExam(){examDraft.value=examDate.value;editingExam.value=true}
 function validExamDate(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');if(!m)return false;const d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[3]}
 async function saveExam(){if(savingExam.value)return;if(!validExamDate(examDraft.value)){toast('日期格式不对，请选一个有效日期');return}savingExam.value=true;try{await profile.save({exam_date:examDraft.value});editingExam.value=false;toast('考试日期已更新')}catch(e){toast(e.message||'保存失败，请重试')}finally{savingExam.value=false}}
-const goal=computed(()=>Math.max(1,Number(auth.user?.daily_goal_min || app.dailyGoalMin || 300)))
+const goal = useDailyGoalMinutes()
 // P2：错题到期提醒置顶在首页（站内提醒，不做浏览器推送）。
 const dueCount=computed(()=>mistakes.dueReview.length)
-const goalRate = computed(() => Math.round(timer.todayMin / goal.value * 100))
+const goalRate = computed(() => goalCompletionPercent(timer.todayMin, goal.value))
 const goalFill = computed(() => Math.min(100, Math.max(0, goalRate.value)))
 const periods = [
   { id: 'morning', label: '上午' },
@@ -201,8 +202,13 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
    <router-link class="due-stat" to="/mistakes"><strong class="tnum">{{ dueCount }}</strong><span>到期复习</span></router-link>
   </section>
   <section class="goal-card" aria-label="今日目标">
-   <div><strong>今日目标</strong><span>{{(timer.todayMin/60).toFixed(1)}} / {{goal/60}} 小时 ({{ goalRate }}%)</span></div>
+   <div>
+    <strong>今日目标</strong>
+    <span v-if="goalRate !== null">{{ (timer.todayMin / 60).toFixed(1) }} / {{ goal / 60 }} 小时 ({{ goalRate }}%)</span>
+    <span v-else>{{ goal === 0 ? '休息日' : '目标待设置' }}</span>
+   </div>
    <div
+    v-if="goalRate !== null"
     class="goal-track"
     role="progressbar"
     aria-label="今日目标完成进度"
