@@ -38,6 +38,31 @@ it('断网时保留内置院校作为兜底，不暴露相册字段', async () =
   expect(store.choices.every((row) => !('album_keys' in row))).toBe(true)
 })
 
+it('取得本人目录后，已隐藏的内置院校不在选择列表重新出现', async () => {
+  schoolApi.list.mockResolvedValueOnce([{ key: 'tsinghua', name: '清华大学', short: '清华', logo_key: '' }])
+  const store = useSchoolsStore()
+  await store.load()
+  expect(store.choices.map(row => row.key)).toEqual(['tsinghua'])
+  expect(store.choices[0].logo).toBeTruthy()
+
+  await store.updateCatalog([])
+  expect(store.choices).toEqual([])
+})
+
+it('断网时信任本人缓存的空目录，重连后按服务端目录恢复选择列表', async () => {
+  db.kv.get.mockResolvedValue({ value: [] })
+  schoolApi.list.mockRejectedValueOnce(new Error('offline'))
+  const store = useSchoolsStore()
+  await store.load()
+  expect(store.choices).toEqual([])
+  expect(store.loaded).toBe(false)
+
+  schoolApi.list.mockResolvedValueOnce([{ key: 'private-university', name: '自定义目标' }])
+  await store.load()
+  expect(store.choices.map(row => row.key)).toEqual(['private-university'])
+  expect(store.loaded).toBe(true)
+})
+
 it('内置目录扩充到十二所，新增五所标照片待补、校徽与纹章占位齐全', async () => {
   schoolApi.list.mockRejectedValue(new Error('offline'))
   const store = useSchoolsStore()
