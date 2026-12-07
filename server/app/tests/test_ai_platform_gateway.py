@@ -302,7 +302,7 @@ def test_invalid_dns_redirect_and_unknown_usage(platform, upstream):
     assert KEY not in json.dumps(result)
 
 
-@pytest.mark.parametrize('address', ['127.0.0.1', '10.0.0.3', '169.254.0.1', '224.0.0.1', '::1', '::ffff:8.8.8.8'])
+@pytest.mark.parametrize('address', ['127.0.0.1', '10.0.0.3', '169.254.0.1', '224.0.0.1', '::1', 'fec0::1', '::ffff:8.8.8.8'])
 def test_reject_private_or_special_dns_answers(monkeypatch, address):
     family = socket.AF_INET6 if ':' in address else socket.AF_INET
     sockaddr = (address, 443, 0, 0) if family == socket.AF_INET6 else (address, 443)

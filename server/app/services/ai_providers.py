@@ -57,7 +57,7 @@ def public_addresses(host):
             not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback
             or ip.is_link_local or ip.is_unspecified
             or (ip.version == 6 and (
-                ip.ipv4_mapped is not None or address[3] != 0 or any(ip in net for net in _SPECIAL_V6)
+                ip.is_site_local or ip.ipv4_mapped is not None or address[3] != 0 or any(ip in net for net in _SPECIAL_V6)
             ))
         ):
             raise ProviderError('blocked_address')
