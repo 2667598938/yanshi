@@ -6,7 +6,7 @@ import pytest
 
 from app.models import AIConversation, AIMessage
 from app.routers.ai import checkpoint, msg_dict, run_trace
-from app.services.ai_stream import StreamInterrupted, decode_event, sse_data
+from app.services.ai_stream import OutputTruncated, StreamInterrupted, decode_event, sse_data
 from app.time import utcnow
 from conftest import login
 
@@ -37,6 +37,13 @@ def test_bad_stream_cannot_complete(wire):
     with pytest.raises(StreamInterrupted):
         read_wire(wire)
 
+
+
+def test_truncated_exception_does_not_expose_partial_text_in_its_message():
+    error = OutputTruncated("private generated text")
+    assert error.content == "private generated text"
+    assert "private generated text" not in str(error)
+    assert "private generated text" not in repr(error)
 
 def owner_headers(client):
     login_data = login(client, "admin@test.com", "Admin2028")

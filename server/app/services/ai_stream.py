@@ -22,6 +22,7 @@ class OutputTruncated(ApiError):
     def __init__(self, content=""):
         super().__init__(502, 50202, "回答达到模型输出上限，内容未完整生成。请缩短问题或分步生成计划后重试")
         self.content = content
+        self.args = (self.message,)
 
 
 async def sse_data(chunks):

@@ -18,6 +18,7 @@ OpenAI 兼容实现（服务端火山方舟 Key），不再另写一套 HTTP 逻
 
 import json
 import time
+from contextlib import aclosing
 
 import httpx
 
@@ -484,11 +485,9 @@ async def stream_model(
     max_tokens: int = 1200,
 ):
     """按服务商协议分发流式对话（与 stream_openai 同形）。"""
-    if _uses_anthropic(provider):
-        async for chunk in stream_anthropic(base_url, api_key, model, messages, max_tokens):
-            yield chunk
-    else:
-        async for chunk in stream_openai(base_url, api_key, model, messages, max_tokens):
+    stream = stream_anthropic if _uses_anthropic(provider) else stream_openai
+    async with aclosing(stream(base_url, api_key, model, messages, max_tokens)) as response:
+        async for chunk in response:
             yield chunk
 
 
@@ -671,10 +670,11 @@ async def stream_openai(
         "temperature": 0.3,
         "max_tokens": max_tokens,
     }
-    async for chunk in stream_openai_compat(
+    async with aclosing(stream_openai_compat(
         base_url.rstrip("/") + "/chat/completions", api_key, payload
-    ):
-        yield chunk
+    )) as response:
+        async for chunk in response:
+            yield chunk
 
 
 class ModelCatalog(list):
