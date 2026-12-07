@@ -1234,6 +1234,43 @@ it.each([
   await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"]').text()).toBe(label))
 })
 
+it('隔离免费报价和收据明确标记免费，隐藏钱包余额及供应商用量', async () => {
+  isolatedCatalog()
+  aiPlatform.quote.mockResolvedValueOnce({
+    quote_id: 'free-quote', model_id: isolatedModel.id, policy_version: 'isolated-free-text-v1',
+  })
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'done', message_id: 41, run_id: 'free-run',
+      receipt: { billing_mode: 'free', debited_units: 0, input_tokens: 500, output_tokens: 299 } })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('检查免费收据')
+  await wrapper.get('.send-btn').trigger('click')
+
+  await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"]').text()).toBe('本次免费'))
+  expect(wrapper.text()).toContain('隔离免费验收')
+  expect(wrapper.text()).not.toContain('研时额度可用')
+  expect(wrapper.text()).not.toContain('799')
+})
+
+it.each([
+  [409, 40925, '免费 AI 暂不可用'],
+  [429, 42925, '今日免费 AI 用量已达上限'],
+  [429, 42926, '免费 AI 服务暂时达到用量上限'],
+])('免费网关拒绝请求（%i / %i）时说明原因并保留草稿', async (status, code, message) => {
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValueOnce(Object.assign(new Error('隔离钱包未启用'), { status: 409, code: 40920 }))
+  aiPlatform.chatStream.mockRejectedValueOnce(Object.assign(new Error('服务拒绝请求'), { status, code }))
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('待继续的问题')
+  await wrapper.get('.send-btn').trigger('click')
+
+  await vi.waitFor(() => expect(wrapper.get('.retry-row').text()).toContain(message))
+  expect(draft.element.value).toBe('待继续的问题')
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+})
+
 it('断线后重试同一个隔离钱包请求复用请求键与会话，页面仅保留一次问答', async () => {
   isolatedCatalog()
   aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
@@ -1332,6 +1369,9 @@ it.each([
   [402, 40220, '研时额度不足', '新草稿'],
   [404, 40421, '研时额度报价不存在', ''],
   [409, 40923, '研时额度报价已失效', ''],
+  [409, 40925, '免费 AI 暂不可用', '新草稿'],
+  [429, 42925, '今日免费 AI 用量已达上限', ''],
+  [429, 42926, '免费 AI 服务暂时达到用量上限', ''],
 ])('恢复隔离请求明确被拒绝（%i / %i）时释放会话并保留草稿', async (status, code, message, draftText) => {
   isolatedCatalog()
   const session = { id: 41, title: '待恢复的对话', scene: 'general', messages: [] }
