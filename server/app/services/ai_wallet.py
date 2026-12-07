@@ -4,18 +4,19 @@ import json
 from datetime import timedelta
 from uuid import uuid4
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, delete, func, select
 
 from ..database import begin_development_transaction
 from ..errors import ApiError
 from ..models import AIConversation, AIMessage, User
-from ..models.ai import AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletRun
+from ..models.ai import AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletQuote, AIWalletRun
 from ..time import utcnow
 from . import ai_model_governance, ai_platform_connections
 
 
 # This version uses synthetic credits only. It is unreachable in production.
 POLICY = {'version': 'isolated-text-v1', 'input_units': 1, 'output_units': 1, 'max_output': 256}
+QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
     'provider_failed': 'AI 服务异常，请稍后重试',
     'usage_unverified': '无法核实模型用量，本次未扣额度',
@@ -158,51 +159,40 @@ def _trace(run, reason=None):
     }, ensure_ascii=False)
 
 
-def begin_run(db, user, body, request_key):
-    settings = db.info['settings']
+def _validate_text(body):
     if not body.content or not body.content.strip():
         raise ApiError(400, 40022, '请输入消息')
     if body.image_keys or body.use_tools or body.use_search or body.use_learning_records:
         raise ApiError(400, 40022, '隔离验收仅支持普通文本')
-    lock_wallet(db, user.id)
-    fingerprint = hashlib.sha256(body.model_dump_json(exclude={'request_id'}).encode()).hexdigest()
-    previous = db.scalar(select(AIWalletRun).where(
-        AIWalletRun.user_id == user.id, AIWalletRun.request_key == request_key,
-    ))
-    if previous is not None:
-        if previous.request_hash != fingerprint:
-            raise ApiError(409, 40922, '请求键已用于另一条消息')
-        if previous.state == 'reserved':
-            raise ApiError(409, 40922, '该请求正在处理，请勿重复提交')
-        db.commit()
-        return previous, None, None
 
-    model_id = str(body.model_id)
-    if model_id != settings.ai_isolated_wallet_model_id:
+
+def _request_hash(body):
+    return hashlib.sha256(body.model_dump_json(exclude={'request_id', 'quote_id'}).encode()).hexdigest()
+
+
+def _context_hash(messages):
+    return hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode()).hexdigest()
+
+def _eligible_model(db, user_id, model_id):
+    if model_id != db.info['settings'].ai_isolated_wallet_model_id:
         raise ApiError(403, 40321, '该模型未加入隔离验收')
-    eligible = ai_model_governance.catalog(db, user.id)['models']
+    eligible = ai_model_governance.catalog(db, user_id)['models']
     if not any(item['id'] == model_id and 'text' in item['capabilities'] for item in eligible):
         raise ApiError(403, 40321, '该模型当前未发布或未授权')
-    model = db.get(AIPlatformModel, model_id)
-    connection = ai_platform_connections.get_connection(db, model.connection_id)
-    provider = ai_platform_connections.open_provider(connection, settings)
+    return db.get(AIPlatformModel, model_id)
 
-    at = utcnow()
+
+def _prepare_context(db, user_id, body, at):
+    convo, history = None, []
     if body.conversation_id is not None:
         convo = db.get(AIConversation, body.conversation_id)
-        if convo is None or convo.user_id != user.id:
+        if convo is None or convo.user_id != user_id:
             raise ApiError(404, 40401, '对话不存在')
         if convo.busy_until and convo.busy_until > at:
             raise ApiError(409, 40901, '该对话仍在生成回答')
         history = list(db.scalars(select(AIMessage).where(
             AIMessage.conversation_id == convo.id,
         ).order_by(AIMessage.id.desc()).limit(8)))
-    else:
-        convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
-        db.add(convo)
-        db.flush()
-        history = []
-
     messages = [{'role': 'user', 'content': body.content}]
     size = len(body.content.encode()) + 128
     # Bound replayed context and conservatively quote UTF-8 bytes plus framing.
@@ -218,16 +208,77 @@ def begin_run(db, user, body, request_key):
             size -= len(row.content.encode()) + 64
             break
         messages.insert(0, {'role': row.role, 'content': row.content})
+    return convo, messages, size
+
+
+def _maximum(policy):
+    return policy['input_max'] * policy['input_units'] + policy['max_output'] * policy['output_units']
+
+
+def create_quote(db, user_id, body):
+    _validate_text(body)
+    lock_wallet(db, user_id)
+    at = utcnow()
+    model = _eligible_model(db, user_id, str(body.model_id))
+    _, messages, size = _prepare_context(db, user_id, body, at)
     policy = {**POLICY, 'input_max': size}
+    quote = AIWalletQuote(
+        id=str(uuid4()), user_id=user_id, model_id=model.id,
+        request_hash=_request_hash(body), context_hash=_context_hash(messages),
+        policy=policy, units=_maximum(policy), expires_at=at + QUOTE_LIFETIME,
+    )
+    available = balance(db, user_id)['available']
+    db.add(quote)
+    db.commit()
+    return {
+        'quote_id': quote.id, 'model_id': model.id, 'expires_at': quote.expires_at.isoformat() + 'Z',
+        'maximum_units': quote.units, 'available_units': available, 'policy_version': policy['version'],
+    }
+
+
+def begin_run(db, user, body, request_key, quote_id=None):
+    _validate_text(body)
+    lock_wallet(db, user.id)
+    fingerprint = _request_hash(body)
+    previous = db.scalar(select(AIWalletRun).where(
+        AIWalletRun.user_id == user.id, AIWalletRun.request_key == request_key,
+    ))
+    if previous is not None:
+        if previous.request_hash != fingerprint or (quote_id and quote_id != previous.policy.get('quote_id')):
+            raise ApiError(409, 40922, '请求键已用于另一条消息或报价')
+        if previous.state == 'reserved':
+            raise ApiError(409, 40922, '该请求正在处理，请勿重复提交')
+        db.commit()
+        return previous, None, None
+
+    model = _eligible_model(db, user.id, str(body.model_id))
+    at = utcnow()
+    convo, messages, size = _prepare_context(db, user.id, body, at)
+    quote = db.get(AIWalletQuote, quote_id) if quote_id else None
+    if quote_id:
+        if quote is None or quote.user_id != user.id:
+            raise ApiError(404, 40421, '报价不存在')
+        if (quote.run_id is not None or quote.expires_at <= at or quote.model_id != model.id
+                or quote.request_hash != fingerprint or quote.context_hash != _context_hash(messages)):
+            raise ApiError(409, 40923, '报价已失效，请重新获取报价')
+    connection = ai_platform_connections.get_connection(db, model.connection_id)
+    provider = ai_platform_connections.open_provider(connection, db.info['settings'])
+    if convo is None:
+        convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
+        db.add(convo)
+        db.flush()
+    policy = {**quote.policy, 'quote_id': quote.id} if quote else {**POLICY, 'input_max': size}
     run = AIWalletRun(
         id=str(uuid4()), user_id=user.id, model_id=model.id, request_key=request_key,
         request_hash=fingerprint, state='reserved', policy=policy, allocation=[],
-        quoted_max=size * policy['input_units'] + policy['max_output'] * policy['output_units'],
+        quoted_max=quote.units if quote else _maximum(policy),
         expires_at=at + timedelta(seconds=60),
     )
     db.add(run)
     db.flush()
     run.allocation = _reserve(db, user.id, run.id, run.quoted_max, at)
+    if quote:
+        quote.run_id = run.id
     convo.request_token = run.id
     convo.busy_until = run.expires_at
     convo.updated_at = at
@@ -323,6 +374,12 @@ def sweep_expired(sessions):
         users = db.scalars(select(AIWalletBucket.user_id).where(
             AIWalletBucket.expires_at <= now, AIWalletBucket.available > 0,
         ).distinct().limit(100)).all()
+        stale = db.scalars(select(AIWalletQuote.id).where(
+            AIWalletQuote.run_id.is_(None), AIWalletQuote.expires_at <= now - timedelta(days=1),
+        ).limit(100)).all()
+    if stale:
+        with sessions.begin() as db:
+            db.execute(delete(AIWalletQuote).where(AIWalletQuote.id.in_(stale), AIWalletQuote.run_id.is_(None)))
     for user_id, run_id in runs:
         with sessions() as db:
             finish(db, user_id, run_id, reason='expired')
@@ -343,4 +400,5 @@ def receipt(run):
         'quote_units': run.quoted_max, 'debited_units': run.debited,
         'input_tokens': run.input_tokens, 'output_tokens': run.output_tokens,
         'policy_version': run.policy['version'],
+        **({'quote_id': run.policy['quote_id']} if 'quote_id' in run.policy else {}),
     }

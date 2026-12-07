@@ -13,8 +13,8 @@ from sqlalchemy.engine import make_url
 from app.config import Settings
 from app.database import Base
 from app.main import create_app
-from app.models import User
-from app.models.ai import AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletRun
+from app.models import AIMessage, User
+from app.models.ai import AIPlatformModel, AIWalletBucket, AIWalletEvent, AIWalletQuote, AIWalletRun
 from app.seed import seed
 from app.services import ai_wallet
 from app.services.security import hash_password
@@ -107,6 +107,55 @@ def events(response):
 def balance(wallet):
     client, _, member, _, _, _, _ = wallet
     return data(client.get(AI + '/wallet', headers=member))
+
+
+def test_wallet_quote_is_single_use_and_locks_policy_across_price_change(wallet, upstream, monkeypatch):
+    client, _, member, other, _, model_id, sessions = wallet
+    grant(wallet, 10)
+    body = {'model_id': model_id, 'content': 'quote me'}
+    assert client.post(AI + '/quotes', headers=other, json=body).status_code == 403
+    quote = data(client.post(AI + '/quotes', headers=member, json=body))
+    assert quote['maximum_units'] == 392 and quote['available_units'] == 10
+    assert balance(wallet)['reserved'] == 0 and upstream[0] == []
+    quote_id = quote['quote_id']
+    assert send(wallet, 'quoted', body['content'], quote_id=quote_id).status_code == 402
+    grant(wallet, 790, 'fund-after-quote')
+    assert send(wallet, 'different-content', 'same size', quote_id=quote_id).status_code == 409
+    assert upstream[0] == []
+    monkeypatch.setattr(ai_wallet, 'POLICY', {**ai_wallet.POLICY, 'version': 'test-next', 'output_units': 2})
+    receipt = events(send(wallet, 'quoted', body['content'], quote_id=quote_id))[-1]['receipt']
+    assert receipt['quote_id'] == quote_id and receipt['policy_version'] == 'isolated-text-v1'
+    assert receipt['quote_units'] == 392 and receipt['debited_units'] == 13
+    assert events(send(wallet, 'quoted', body['content'], quote_id=quote_id))[-1]['receipt'] == receipt
+    assert send(wallet, 'new-request', body['content'], quote_id=quote_id).status_code == 409
+    with sessions() as db:
+        assert db.get(AIWalletQuote, quote_id).run_id == receipt['run_id']
+    assert len(upstream[0]) == 1
+
+
+def test_wallet_quote_rejects_expiration_and_context_change_before_dispatch(wallet, upstream):
+    client, _, member, _, _, model_id, sessions = wallet
+    grant(wallet, 800)
+    first = events(send(wallet, 'context-first'))[-1]
+    convo_id = first['conversation_id']
+    body = {'model_id': model_id, 'content': 'next', 'conversation_id': convo_id}
+    stale = data(client.post(AI + '/quotes', headers=member, json=body))['quote_id']
+    with sessions.begin() as db:
+        db.get(AIMessage, first['message_id']).content = 'NO'  # Change meaning without changing history size.
+    assert send(wallet, 'stale-context', 'next', conversation_id=convo_id, quote_id=stale).status_code == 409
+    expired = data(client.post(AI + '/quotes', headers=member, json=body))['quote_id']
+    with sessions.begin() as db:
+        db.get(AIWalletQuote, expired).expires_at = utcnow() - timedelta(seconds=1)
+    assert send(wallet, 'stale-time', 'next', conversation_id=convo_id, quote_id=expired).status_code == 409
+    assert len(upstream[0]) == 1 and balance(wallet)['reserved'] == 0
+
+
+def test_wallet_quote_keeps_production_billing_gate(wallet, upstream):
+    client, _, member, _, _, model_id, _ = wallet
+    client.app.state.settings.environment = 'production'
+    response = client.post(AI + '/quotes', headers=member, json={'model_id': model_id, 'content': 'gate'})
+    assert response.status_code == 409 and response.json()['code'] == 40920
+    assert upstream[0] == []
 
 
 def test_wallet_reserve_actual_usage_release_and_idempotent_replay(wallet, upstream):

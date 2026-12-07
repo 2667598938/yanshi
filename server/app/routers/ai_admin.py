@@ -13,7 +13,7 @@ from ..errors import ApiError, ok
 from ..models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformConnection, AIPlatformModel, AIPlatformRouting, AIWalletRun
 from ..schemas.ai import (
     AIConnectionCreate, AIConnectionPatch, AIKeyRotation, AIModelCreate, AIModelGrantInput,
-    AIModelPatch, AIPlatformChatInput, AIProbeInput, AIRoutingInput,
+    AIModelPatch, AIPlatformChatInput, AIProbeInput, AIRoutingInput, AIWalletRunInput,
 )
 from ..serializers import iso
 from ..time import utcnow
@@ -51,9 +51,16 @@ class WalletCancel(BaseModel):
     run_id: UUID4
 
 
+@catalog_router.post('/quotes')
+def create_wallet_quote(body: AIPlatformChatInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)):
+    require_isolated_wallet(request)
+    request.app.state.transient.limit(f'ai-wallet-quote:{user.id}', 20, 60)
+    return ok(ai_wallet.create_quote(db, user.id, body))
+
+
 @catalog_router.post('/runs')
 def create_platform_run(
-    body: AIPlatformChatInput, request: Request, user=Depends(get_current_user), db=Depends(get_db),
+    body: AIWalletRunInput, request: Request, user=Depends(get_current_user), db=Depends(get_db),
     idempotency_key: Annotated[str | None, Header()] = None,
 ):
     require_isolated_wallet(request)
@@ -64,7 +71,9 @@ def create_platform_run(
         raise ApiError(400, 40022, '请求键不一致')
     request.app.state.transient.limit(f'ai-wallet-run:{user.id}', 20, 60)
     try:
-        run, provider, call = ai_wallet.begin_run(db, user, body, idempotency_key or body_key or str(uuid4()))
+        run, provider, call = ai_wallet.begin_run(
+            db, user, body, idempotency_key or body_key or str(uuid4()), str(body.quote_id) if body.quote_id else None,
+        )
     except Exception:
         db.rollback()
         raise

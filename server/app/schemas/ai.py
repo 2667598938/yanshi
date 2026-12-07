@@ -203,3 +203,7 @@ class AIPlatformChatInput(PlatformInput):
     use_tools: bool = False
     use_search: bool = False
     use_learning_records: bool = False
+
+
+class AIWalletRunInput(AIPlatformChatInput):
+    quote_id: UUID4 | None = None

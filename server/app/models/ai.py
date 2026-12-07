@@ -199,6 +199,20 @@ class AIWalletRun(Base):
     finished_at = Column(DateTime)
 
 
+class AIWalletQuote(Base):
+    __tablename__ = 'ai_wallet_quotes'
+
+    id = Column(String(36), primary_key=True)
+    user_id = Column(ForeignKey('users.id'), nullable=False)
+    model_id = Column(ForeignKey('ai_platform_models.id'), nullable=False)
+    run_id = Column(ForeignKey('ai_wallet_runs.id'), unique=True)
+    request_hash = Column(String(64), nullable=False)
+    context_hash = Column(String(64), nullable=False)
+    policy = Column(JSON, nullable=False)
+    units = Column(BigInteger, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+
+
 class AIWalletEvent(Base):
     __tablename__ = 'ai_wallet_events'
     __table_args__ = (UniqueConstraint('run_id', 'bucket_id', 'kind'),)

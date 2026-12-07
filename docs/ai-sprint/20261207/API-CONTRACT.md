@@ -16,7 +16,8 @@
 | PATCH `/admin/ai/models/{id}` | `{name?, capabilities?, status?, access?, supplier_rates?, supplier_pricing_draft?, probe_max_cost_minor?}` | 模型对象 |
 | PUT `/admin/ai/models/{id}/grants/{user_id}` | `{allowed}` | `{allowed}` |
 | POST `/admin/ai/models/{id}/probe` | `{capability}` | 调用观测对象；固定合成输入，由管理员主动触发 |
-| POST `/ai/runs` | `{model_id, request_id?, scene?, content, conversation_id?}` | 启用隔离钱包时返回 SSE，其他环境返回 HTTP 409 / `40920` |
+| POST `/ai/quotes` | `{model_id, scene?, content, conversation_id?}` | 隔离报价 `{quote_id, model_id, expires_at, maximum_units, available_units, policy_version}` |
+| POST `/ai/runs` | `{model_id, request_id?, quote_id?, scene?, content, conversation_id?}` | 启用隔离钱包时返回 SSE，其他环境返回 HTTP 409 / `40920` |
 | PUT `/admin/ai/routing` | `{default_model_id, fallback_model_id}`；字段可为 `null` | 路由对象 |
 | GET `/admin/ai/usage` | `model_id?`、`limit?`、`before_id?` | `{items, next_before_id}`，每项为调用观测 |
 | GET `/admin/ai/logs` | `model_id?`、`limit?`、`before_id?` | `{items, next_before_id}`，每项为脱敏调用观测 |
@@ -41,6 +42,8 @@
 ## 普通文本隔离钱包
 
 仅在 `ENVIRONMENT=test`、`AI_ISOLATED_WALLET_ENABLED=true` 和 `AI_ISOLATED_WALLET_MODEL_ID` 同时配置时启用。启动前执行 `alembic upgrade head`。测试模型需要已上架、连接启用、通过文本探测并向普通测试用户授权。测试额度由管理员发放，使用独立测试库和测试账号。隔离费率 `isolated-text-v1` 为每输入及输出 Token 消耗 1 单位合成额度。该配置不生成支付记录或用户账单。
+
+- `POST /ai/quotes` 不预占、不拨出供应商请求。报价绑定用户、模型、文本、有效对话上下文与费率快照，2 分钟内有效。提交 `/ai/runs` 可携带同一 `quote_id`。接受时原子校验并预占，已变化、到期或已由另一个请求兑换的报价返回 `40923`。余额在提交时重新检查。相同请求键的已完成运行仍可重取收据。携带报价的收据含 `quote_id`。隔离环境老客户端可继续省略 `quote_id`。生产环境的 `/ai/quotes` 同样受 `40920` 限制。
 
 - `POST /admin/ai/wallet/grants` 接受 `{user_id, grant_key, units, expires_at, scope?}`，`scope` 为 `general`（默认）或 `local_only`。到期时间须带时区，`grant_key` 在用户内幂等，重用时参数须一致。普通用户以 `GET /ai/wallet` 查询外部文本模型可用和预占数量。外部模型只能使用 `general` 桶，现有隔离额度迁移为 `general`。
 - `GET /admin/ai/wallet/reconciliation?user_id=…&after_id=0&limit=50` 逐桶返回余额快照、从事件重建的余额及 `consistent`。按 `next_after_id` 获取下一页。`GET /admin/ai/wallet/reconciliation/runs/{run_id}` 对比单次预占、核验扣减和未释放额度。`provider_usage_quality` 为 `exact`、`unknown` 或 `not_dispatched`。供应商账单金额在隔离链路中为 `null`，即便 Token 用量已核验。两项接口仅管理员可读取，发现差异时保留原账本与快照。
