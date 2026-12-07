@@ -39,6 +39,16 @@ const routeCandidates = computed(() => (items.value ?? []).filter((item) =>
   item.status === 'published' && isTextVerified(item) && connectionMap.value.get(item.connection_id)?.enabled,
 ))
 
+const routingIssue = computed(() => {
+  if (dialog.value !== 'routing') return ''
+  const { default_model_id, fallback_model_id } = form.value
+  if (default_model_id && default_model_id === fallback_model_id) return '默认模型和备用模型必须不同。'
+  if ([default_model_id, fallback_model_id].some((id) => id && !routeCandidates.value.some((model) => model.id === id))) {
+    return '请选择已发布、已验证文本且所属渠道启用的模型，或清除不可用的配置。'
+  }
+  return ''
+})
+
 const probeIssue = computed(() => {
   const model = target.value
   const daily = budget.value
@@ -126,6 +136,7 @@ async function save() {
   const mode = dialog.value
   const item = target.value
   if (mode === 'routing') {
+    if (routingIssue.value) return
     const body = { default_model_id: input.default_model_id || null, fallback_model_id: input.fallback_model_id || null }
     await run(async () => {
       routing.value = await aiAdminApi.updateRouting(body)
@@ -134,8 +145,13 @@ async function save() {
     return
   }
   if (mode === 'grant') {
+    const userId = input.userId.trim()
+    if (!/^[1-9]\d*$/.test(userId) || !Number.isSafeInteger(Number(userId))) {
+      error.value = '请输入有效的数字用户 ID。'
+      return
+    }
     await run(async () => {
-      await aiAdminApi.grant(item.id, input.userId.trim(), input.allowed)
+      await aiAdminApi.grant(item.id, userId, input.allowed)
       close()
     }, { message: input.allowed ? '用户授权已保存。' : '用户授权已撤销。' })
     return
@@ -196,10 +212,17 @@ async function save() {
 
 async function transition(item, nextStatus) {
   const action = { published: '发布', unlisted: '下架', disabled: '停用' }[nextStatus]
+  const affectsRouting = nextStatus !== 'published'
+    && [routing.value?.default_model_id, routing.value?.fallback_model_id].includes(item.id)
   await run(async () => {
     replace(await aiAdminApi.updateModel(item.id, { status: nextStatus }))
+    if (affectsRouting) {
+      routing.value = null
+      const overview = await aiAdminApi.overview().catch(() => null)
+      if (overview) setOverview(overview)
+    }
   }, {
-    confirm: `确认${action}「${item.name}」？此操作会改变用户目录中的可用性。`,
+    confirm: `确认${action}「${item.name}」？此操作会改变用户目录中的可用性。${affectsRouting ? '关联的默认或备用路由会被清除。' : ''}`,
     danger: nextStatus !== 'published',
     message: `模型已${action}。`,
   })
@@ -221,6 +244,7 @@ async function transition(item, nextStatus) {
       <span>默认模型 <strong>{{ items?.find(({ id }) => id === routing.default_model_id)?.name ?? (routing.default_model_id || '未设置') }}</strong></span>
       <span>备用模型 <strong>{{ items?.find(({ id }) => id === routing.fallback_model_id)?.name ?? (routing.fallback_model_id || '未设置') }}</strong></span>
     </div>
+    <p v-else-if="items && !busy" class="ai-note">默认与备用路由暂无法读取，请刷新。</p>
     <p class="ai-note">发现模型后先配置能力、费率和探测上限，再验证文本能力后发布。访问范围支持全体用户或按用户授权，会员等级权限尚未开放。</p>
     <template v-if="items">
       <div class="ai-filters">
@@ -272,7 +296,7 @@ async function transition(item, nextStatus) {
         <template v-if="dialog === 'routing'">
           <label v-for="[key, label] in [['default_model_id', '默认模型'], ['fallback_model_id', '备用模型']]" :key="key">
             {{ label }}
-            <select v-model="form[key]">
+            <select v-model="form[key]" :name="key">
               <option value="">未设置</option>
               <option v-if="form[key] && !routeCandidates.some(({ id }) => id === form[key])" :value="form[key]">
                 当前模型不可用 · {{ items?.find(({ id }) => id === form[key])?.name ?? form[key] }}
@@ -280,11 +304,12 @@ async function transition(item, nextStatus) {
               <option v-for="candidate in routeCandidates" :key="candidate.id" :value="candidate.id">{{ candidate.name }}</option>
             </select>
           </label>
-          <p class="ai-note">可选模型须已发布、通过文本探测且所属渠道已启用。</p>
+          <p class="ai-note">可选模型须已发布、通过文本探测且所属渠道已启用。用户仍需拥有访问权限。</p>
+          <p v-if="routingIssue" class="ai-note" role="status">{{ routingIssue }}</p>
         </template>
         <template v-else-if="dialog === 'grant'">
           <p class="ai-note">{{ target.name }}</p>
-          <label>用户 ID<input v-model.trim="form.userId" required /></label>
+          <label>用户 ID<input v-model.trim="form.userId" inputmode="numeric" pattern="[1-9][0-9]*" required /></label>
           <label>授权操作<select v-model="form.allowed"><option :value="true">允许使用</option><option :value="false">撤销授权</option></select></label>
         </template>
         <template v-else-if="dialog === 'probe'">
@@ -339,7 +364,7 @@ async function transition(item, nextStatus) {
         </label>
         <div class="ai-actions ai-dialog-actions">
           <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="close">{{ observation ? '关闭' : '取消' }}</button>
-          <button class="btn btn-primary btn-sm" :disabled="busy || Boolean(probeIssue)">{{ busy ? '正在处理…' : dialog === 'probe' ? '开始探测' : '保存' }}</button>
+          <button class="btn btn-primary btn-sm" :disabled="busy || Boolean(probeIssue) || Boolean(routingIssue)">{{ busy ? '正在处理…' : dialog === 'probe' ? '开始探测' : '保存' }}</button>
         </div>
       </form>
     </AiDialog>

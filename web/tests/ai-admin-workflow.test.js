@@ -282,6 +282,77 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('tbody').text()).toContain('轮换密钥')
   })
 
+  it('校验路由并在下架后读取后端清理的默认模型', async () => {
+    let model = { ...draft, status: 'published', verified_capabilities: ['text'] }
+    let routes = { default_model_id: null, fallback_model_id: null }
+    const fetch = await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope({ ...overview, routing: routes })
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [model] })
+      if (method === 'PUT' && path === base + '/routing') {
+        expect(body).toEqual({ default_model_id: draft.id, fallback_model_id: null })
+        routes = body
+        return envelope(routes)
+      }
+      if (method === 'PATCH' && path === base + '/models/model-uuid') {
+        expect(body).toEqual({ status: 'unlisted' })
+        model = { ...model, status: body.status }
+        routes = { ...routes, default_model_id: null }
+        return envelope(model)
+      }
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    await click('模型与发布')
+    await click('默认与备用')
+    await wrapper.get('select[name=default_model_id]').setValue(draft.id)
+    await wrapper.get('select[name=fallback_model_id]').setValue(draft.id)
+    expect(wrapper.get('dialog').text()).toContain('默认模型和备用模型必须不同')
+    expect(button('保存').element.disabled).toBe(true)
+    await submit()
+    expect(fetch.mock.calls.some(([path, options]) => path === base + '/routing' && options.method === 'PUT')).toBe(false)
+    await wrapper.get('select[name=fallback_model_id]').setValue('')
+    await submit()
+    expect(wrapper.get('.ai-notice').text()).toContain('默认模型 问答模型')
+    await click('下架')
+    expect(model.status).toBe('published')
+    confirmOk()
+    await flushPromises()
+    expect(wrapper.text()).toContain('模型已下架')
+    expect(wrapper.get('.ai-notice').text()).toContain('默认模型 未设置')
+    expect(fetch.mock.calls.filter(([path]) => path === base + '/overview')).toHaveLength(3)
+  })
+
+  it('校验用户 ID 并让撤销授权经过确认', async () => {
+    const fetch = await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections') return envelope({ items: [item] })
+      if (path === base + '/models') return envelope({ items: [draft] })
+      if (method === 'PUT' && path === base + '/models/model-uuid/grants/42') return envelope({ allowed: body.allowed })
+      throw new Error('Unexpected API request ' + method + ' ' + url)
+    })
+    const grantRequests = () => fetch.mock.calls.filter(([path]) => path.includes('/grants/'))
+    await click('模型与发布')
+    await click('用户授权')
+    await wrapper.get('dialog input[inputmode=numeric]').setValue('7e2')
+    await submit()
+    expect(wrapper.get('dialog').text()).toContain('请输入有效的数字用户 ID')
+    expect(grantRequests()).toHaveLength(0)
+    await wrapper.get('dialog input[inputmode=numeric]').setValue('42')
+    await submit()
+    expect(wrapper.text()).toContain('用户授权已保存')
+    await click('用户授权')
+    await wrapper.get('dialog input[inputmode=numeric]').setValue('42')
+    await wrapper.get('dialog select').setValue('false')
+    await submit()
+    expect(grantRequests()).toHaveLength(1)
+    await wrapper.get('dialog input[type=checkbox]').setValue(true)
+    await submit()
+    expect(grantRequests().map(([, options]) => JSON.parse(options.body))).toEqual([{ allowed: true }, { allowed: false }])
+    expect(wrapper.text()).toContain('用户授权已撤销')
+  })
+
   it('网关未部署时显示失败状态', async () => {
     await render(() => denied('Not found', 404))
     expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')
