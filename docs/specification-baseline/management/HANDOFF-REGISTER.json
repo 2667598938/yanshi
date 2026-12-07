@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "4C-ID-001",
-    "next_action": "回读 #145 当前 CI 及预演结果，按历史映射核对 T19/T23/T41/T48 和正式身份迁移依赖；可执行独立切片继续推进。",
+    "next_task_id": "4C-AI-GATEWAY-001",
+    "next_action": "核对首期免费 AI 全局默认和每日次数的现有实现与授权，优先完成额度接续，保持独立发布门禁。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "project": "Yanshi",
@@ -50,8 +50,8 @@
     ],
     "current_pr": 144,
     "executor_model": "GPT-6 based Codex",
-    "last_observed_head": "1761a822f8a2ac9c2952fda6035b033d82f92c14",
-    "last_observed_remote_sha": "1761a822f8a2ac9c2952fda6035b033d82f92c14",
+    "last_observed_head": "9c8158a96e6ae83bfe51bf0b612e7026daf537e9",
+    "last_observed_remote_sha": "9c8158a96e6ae83bfe51bf0b612e7026daf537e9",
     "working_tree_at_last_boundary": "clean",
     "last_verified_candidates": [
       {
@@ -66,7 +66,7 @@
       },
       {
         "task_id": "4C-GOV-001",
-        "candidate_sha": "ef40a495853cead8ea776b05581d2603a5207cf6",
+        "candidate_sha": "39f3c3e876333035c4153382ce25d64cf9aee10b",
         "pr": 146,
         "branch": "docs/yanshi-delivery-crosswalk-20261207",
         "workspace": "/workspace/yanshi-crosswalk",
@@ -109,6 +109,46 @@
           "server/app/tests/test_room.py"
         ],
         "local_status": "30 backend tests passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D02",
+        "pr": 150,
+        "candidate_sha": "5e26c5b2fac18a6228ba6047bc1460cd3172ee34",
+        "branch": "fix/onboarding-retain-help-20261207",
+        "workspace": "/workspace/yanshi-onboarding",
+        "local_status": "61 targeted, 693 frontend, CI passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D03",
+        "pr": 151,
+        "candidate_sha": "f49fceea4462de5c6de270a5c29db95bc4cc07cd",
+        "branch": "fix/onboarding-optional-goals-20261207",
+        "workspace": "/workspace/yanshi-onboarding-optional",
+        "local_status": "62 targeted passed; PR stacked on #150",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D03-R04",
+        "pr": 152,
+        "candidate_sha": "ea8d0fb10041976261a9556ebd01e14302d1b059",
+        "branch": "fix/account-exam-countdown-20261207",
+        "workspace": "/workspace/yanshi-countdown",
+        "local_status": "13 targeted, 695 frontend passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "STAT-D02-R03",
+        "pr": 153,
+        "candidate_sha": "da44937afd630dc0737f2c944b7ba57facf19b37",
+        "branch": "fix/study-goal-unknown-20261207",
+        "workspace": "/workspace/yanshi-goals",
+        "local_status": "16 targeted, 696 frontend passed",
         "audit_status": "pending",
         "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
       }

@@ -30,3 +30,13 @@
 - 同一规范的 R1-01A 归档结构验证需要 `jsonschema[format]==4.26.0`。仅安装 `jsonschema` 时日期格式负例失败，加装格式校验依赖后 21 个正向形状与 74 个负向用例通过。归档文件未改。
 - 镜像工作流记录的主线 API digest 为 `sha256:fc4333e697a347d33c6012712bc6ea5ea63a68c4f10692e5a062963db1bc8c66`，Web digest 为 `sha256:185a6780833b217fb00dc9b20269bf63ec7f77447770ec1a360c815fbebf95e4`。生产是否使用这些制品仍未知。读取当前自动部署变量时 GitHub 集成返回 403，无法据上一次跳过推断此时仍关闭。
 - GitHub 分支 API 显示 `main` 的 `protected=false` 且没有所需检查或有效规则。A00-05 历史精确目标为隔离底座分支，仍须单独验证 PR 工作流、实际检查强制和可用审查路径。R-HIST 在全部现有远端 refs 可达对象中未发现原 ZIP 对应大小或路径，未找到可核验的处置文件。原件位置与摘要仍按 [#18](https://github.com/2667598938/yanshi/issues/18#issuecomment-7460536357) 追踪。
+
+## 引导与统计接力
+
+- [#150](https://github.com/2667598938/yanshi/pull/150) `5e26c5b2fac18a6228ba6047bc1460cd3172ee34`，已完成用户可从账号设置进入只读指引。定向 61 通过，前端全量 693 通过、1 跳过，CI 已通过。
+- [#151](https://github.com/2667598938/yanshi/pull/151) `f49fceea4462de5c6de270a5c29db95bc4cc07cd`，作为 #150 的子切片逐项略过未知考试日期和梦校，定向 62 通过。[固定分支手动 CI](https://github.com/2667598938/yanshi/actions/runs/47865884313)。父候选满足集成条件后重新定位 PR base，并以当前 SHA 的正式 PR 检查作为合并证据。
+- [#152](https://github.com/2667598938/yanshi/pull/152) `ea8d0fb10041976261a9556ebd01e14302d1b059`，首页、梦校墙及校园相册读取个人日期，缺失状态无伪造倒计时。定向 13 通过，前端全量 695 通过、1 跳过。已回填到矩阵 [#146](https://github.com/2667598938/yanshi/pull/146) 的 `39f3c3e876333035c4153382ce25d64cf9aee10b`。
+- [#153](https://github.com/2667598938/yanshi/pull/153) `da44937afd630dc0737f2c944b7ba57facf19b37`，主页、桌面导航、名片和周统计区分未知目标、休息日与有效目标，名片按未取整分钟计算进度。定向 16 通过，前端全量 696 通过、1 跳过。#150 至 #153 当前候选均待独立审查。
+- 此前 Codex 1 实施的退出房间 [#130](https://github.com/2667598938/yanshi/pull/130#issuecomment-7488390505) 已完成只读独立复验。候选与最新 main 的组合各 9 项通过，作用范围为已有退房防重及计时分离。保留原 PR，核实自动部署开关和适用合并门禁后处理。
+- A00-05 的精确隔离底座分支 `rebuild/r1-00-foundation` 当前 `b0d6890084e7aafdd37fdee7c362078150bdc97a`，GitHub 分支 API 返回 `protected=false`、required checks 为空。待核对 PR 触发工作流与独立审核账号。
+- AI 分支祖先验证确认 #137、#138、#139 已进入 main。#140 的旧 UTC 账单修复由 `fbe6ba7119f5a5b642d418726e6a8e3f152c5866` 覆盖，PostgreSQL 迁移补丁已提取到 #148。保留在途历史并继续实现已批准的每日调用和全局默认免费额度。

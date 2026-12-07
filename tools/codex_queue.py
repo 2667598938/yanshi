@@ -175,6 +175,15 @@ def validate_queue(queue: object) -> list[str]:
     for task_id in by_id:
         visit(task_id)
 
+    writer = queue.get("single_writer")
+    if isinstance(writer, dict) and writer.get("mode") == "serial":
+        for task in valid_tasks:
+            if (task.get("owner") == "codex-current"
+                    and task.get("status") in ("working", "fixing")
+                    and task["id"] != writer.get("task_id")):
+                errors.append(f"{task['id']}: 串行模式只允许当前领取任务处于写入状态")
+        return errors
+
     active = [task for task in valid_tasks if isinstance(task.get("status"), str) and task["status"] in ACTIVE]
     owners: dict[str, str] = {}
     for task in active:

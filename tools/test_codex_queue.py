@@ -58,6 +58,10 @@ class QueueTests(unittest.TestCase):
         self.assertIn("当前唯一执行者：codex-current｜A｜docs/cutover", rendered)
         self.assertIn("原并行派工已暂停", rendered)
         self.assertIn("负责人: codex-2", rendered)
+        queue["tasks"].append(task("B", "codex-current", status="review", write_paths=["evidence/A/"]))
+        self.assertEqual(codex_queue.validate_queue(queue), [])
+        queue["tasks"][1]["status"] = "working"
+        self.assertIn("串行模式只允许当前领取任务", "\n".join(codex_queue.validate_queue(queue)))
         writer["task_id"] = "missing"
         self.assertIn("single_writer.task_id", "\n".join(codex_queue.validate_queue(queue)))
 

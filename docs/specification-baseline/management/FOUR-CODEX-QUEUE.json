@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "4C-ID-001",
-    "next_action": "回读 #145 当前 CI 及预演结果，按历史映射核对 T19/T23/T41/T48 和正式身份迁移依赖；可执行独立切片继续推进。",
+    "next_task_id": "4C-AI-GATEWAY-001",
+    "next_action": "接续首期免费 AI 全局默认和每日次数；身份 #145 保持正式入口及外部依赖复核。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "current_pr": 144
@@ -3786,6 +3786,124 @@
         "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
       ],
       "next_action": "回读同 SHA CI，执行独立复核并按适用闸门交付。"
+    },
+    {
+      "id": "ONB-D02",
+      "pr": 150,
+      "candidate_sha": "5e26c5b2fac18a6228ba6047bc1460cd3172ee34",
+      "target_branch": "fix/onboarding-retain-help-20261207",
+      "workspace": "/workspace/yanshi-onboarding",
+      "title": "保留已完成用户的使用指引",
+      "scope": "保留已完成用户的使用指引",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/OnboardingView.vue",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/src/utils/onboarding.js",
+        "web/tests/onboarding-view.test.js",
+        "web/tests/settings-onboarding-entry.test.js",
+        "web/tests/onboarding.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "61 targeted, 693 frontend, CI passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ]
+    },
+    {
+      "id": "ONB-D03",
+      "pr": 151,
+      "candidate_sha": "f49fceea4462de5c6de270a5c29db95bc4cc07cd",
+      "target_branch": "fix/onboarding-optional-goals-20261207",
+      "workspace": "/workspace/yanshi-onboarding-optional",
+      "title": "逐项略过未知日期和梦校",
+      "scope": "逐项略过未知日期和梦校",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "5e26c5b2fac18a6228ba6047bc1460cd3172ee34",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/OnboardingView.vue",
+        "web/tests/onboarding-view.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "62 targeted passed; PR stacked on #150",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "#150 父候选通过审查和集成前不得合并；再核对准确 SHA 的常规 PR CI。"
+      ]
+    },
+    {
+      "id": "ONB-D03-R04",
+      "pr": 152,
+      "candidate_sha": "ea8d0fb10041976261a9556ebd01e14302d1b059",
+      "target_branch": "fix/account-exam-countdown-20261207",
+      "workspace": "/workspace/yanshi-countdown",
+      "title": "统一个人初试倒计时",
+      "scope": "统一个人初试倒计时",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/composables/useExamCountdown.js",
+        "web/src/components/SchoolHero.vue",
+        "web/src/views/HomeView.vue",
+        "web/src/views/DreamWallView.vue",
+        "web/tests/home-view.test.js",
+        "web/tests/school-hero.test.js",
+        "web/tests/dream-wall.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "13 targeted, 695 frontend passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ]
+    },
+    {
+      "id": "STAT-D02-R03",
+      "pr": 153,
+      "candidate_sha": "da44937afd630dc0737f2c944b7ba57facf19b37",
+      "target_branch": "fix/study-goal-unknown-20261207",
+      "workspace": "/workspace/yanshi-goals",
+      "title": "区分学习目标缺失和休息日",
+      "scope": "区分学习目标缺失和休息日",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/composables/useStudyGoal.js",
+        "web/src/components/DesktopNav.vue",
+        "web/src/components/ProfileCard.vue",
+        "web/src/views/HomeView.vue",
+        "web/src/views/StatsView.vue",
+        "web/tests/home-daily-goal.test.js",
+        "web/tests/profile-daily-goal.test.js",
+        "web/tests/stats-week-goal.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "16 targeted, 696 frontend passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ]
     }
   ],
   "required_workflows_by_pr": {
