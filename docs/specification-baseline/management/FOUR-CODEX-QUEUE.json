@@ -16,9 +16,9 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "current_action": "按 #144 独立审查修复历史角色领取提示并提交复审。",
-    "next_task_id": "4C-GOV-001",
-    "next_action": "按 #146 独立审查校正交付矩阵各叠加 PR 的实际代码父提交。",
+    "current_action": "回读本轮候选、CI、独立审查和阻断证据。",
+    "next_task_id": "4C-COLLAB-AI-008",
+    "next_action": "先核实 DEPLOY_ENABLED 或生产发布前置条件，再接续已独立复验的 #130 集成。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "current_pr": 144
@@ -3408,12 +3408,12 @@
       "depends_on": [
         "4C-ID-024"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "14 independent tests and isolated PostgreSQL CI passed",
+      "candidate_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424",
+      "reviewed_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424",
       "spec_ref": "264e0d7f72963797fc738365f15cb63325646ad1",
       "code_base_ref": "264e0d7f72963797fc738365f15cb63325646ad1",
       "target_branch": "test/four-codex-identity-http-input-negative-026",
@@ -3423,13 +3423,23 @@
         "rebuild/r1-01a/tests/test_confirm_http.py",
         "rebuild/r1-01a/tests/test_session_acceptance.py"
       ],
-      "pr": null,
+      "pr": 125,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468328467",
       "acceptance": [
         "按批准合同校验 HTTP 拒绝及原意图、账号、凭据、设备与会话无额外写入。",
         "使用真实隔离 PostgreSQL 和同源 HTTP，定向、身份回归与候选专项通过。"
       ],
-      "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+      "next_action": "已合入身份隔离集成分支，并随原 #32 历史候选进入 #145。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "reviewed_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424",
+        "review": "https://github.com/2667598938/yanshi/pull/125#issuecomment-7468384862"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/125",
+        "merge_sha": "ad8774e968dcdcb721bb1689906a5eaea4a67c78",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47725401656"
+      }
     },
     {
       "id": "4C-LEARN-038",
@@ -3438,12 +3448,12 @@
       "title": "切换任务入口后确认实际专注原任务",
       "scope": "按 FOCUS-D07 / PLAN-D09 在成功结果中提供原专注任务的显式确认。",
       "depends_on": [],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "18 independent tests and candidate CI passed",
+      "candidate_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad",
+      "reviewed_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad",
       "spec_ref": "1f9af28ee9cb0cd629e47ac70bfc955a321f8190",
       "code_base_ref": "1f9af28ee9cb0cd629e47ac70bfc955a321f8190",
       "target_branch": "fix/four-codex-focus-original-task-confirm-038",
@@ -3453,13 +3463,24 @@
         "web/src/views/FocusView.vue",
         "web/tests/task-focus-local-roundtrip.test.js"
       ],
-      "pr": null,
+      "pr": 124,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468318015",
       "acceptance": [
         "由 A 开始专注后切 B，保存会话仍归 A，只有显式点击才完成 A，B 与已保存时长保持。",
         "缺失或已完成任务无确认操作，下一次开始仍使用 B，同任务路径与定向回归保持。"
       ],
-      "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+      "next_action": "已合入 main，续接 4C-LEARN-039。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "reviewed_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad",
+        "review": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468372502"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/124",
+        "merge_sha": "c92a88b8885a241c8ea1981ee695f40368617f68",
+        "verified_main_sha": "c92a88b8885a241c8ea1981ee695f40368617f68",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47725362693"
+      }
     },
     {
       "id": "4C-AI-GATEWAY-001",
@@ -4134,7 +4155,7 @@
         "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
       ],
       "external_gates": [
-        "#156 独立审查与集成；计时入口仍缺跨标签页唯一写入验证。"
+        "#156 独立审查与集成；Chromium 实测两个游客标签均开始并保存相互重叠的计时，入口仍受单写闸门阻断。"
       ]
     },
     {
@@ -4254,6 +4275,83 @@
       ],
       "source_evidence": ["https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"],
       "external_gates": ["候选 SHA 的 CI、独立复审与父 PR #165 集成。"]
+    },
+    {
+      "id": "4C-LEARN-039",
+      "title": "统计热力图当日详情保留未分类专注",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "9 targeted passed; 692 frontend passed, 1 skipped; Chromium at two viewport sizes and build passed",
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "868cab3ab4351d995baa86da483bf4595a51131d",
+      "target_branch": "fix/four-codex-stats-day-uncategorized-039",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-day-uncategorized-039",
+      "pr": 167,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/StatsView.vue",
+        "web/tests/stats-subject-share.test.js"
+      ],
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468503874",
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/167"],
+      "external_gates": ["当前候选 CI 及独立复审。"]
+    },
+    {
+      "id": "OWN-D12",
+      "title": "读回 API 与 Web 运行镜像的构建版本",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "candidate CI and Linux container release smoke passed",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "63422af5ef4101d60ff7db64495bdb3098816e6f",
+      "target_branch": "feat/release-build-provenance-20261207",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-release-provenance",
+      "pr": 164,
+      "depends_on": [],
+      "write_paths": [
+        ".github/workflows/release-azure.yml",
+        "deploy/azure/",
+        "server/app/main.py",
+        "server/app/tests/test_deployment_compatibility.py",
+        "web/build/offline.js",
+        "web/tests/offline-pages.test.js"
+      ],
+      "source_evidence": ["https://github.com/2667598938/yanshi/actions/runs/47881009907"],
+      "external_gates": ["独立审查；生产版本端点未返回有效版本，与主机 SHA、digest 及恢复证据待核。"]
+    },
+    {
+      "id": "4C-COLLAB-AI-008",
+      "title": "房间退出防重候选集成",
+      "owner": "codex-1",
+      "reviewer": "codex-current",
+      "status": "blocked",
+      "dev_status": "implemented",
+      "audit_status": "passed",
+      "runtime_status": "9 independent tests passed at candidate and current main combination; candidate CI passed",
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "candidate_sha": "d9ea304a1fc0a07f7ef009cf1953e90f0b0343a3",
+      "reviewed_sha": "d9ea304a1fc0a07f7ef009cf1953e90f0b0343a3",
+      "target_branch": "fix/four-codex-room-leave-duplicate-008",
+      "base_branch": "main",
+      "pr": 130,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/RoomView.vue",
+        "web/tests/room-lifecycle.test.js"
+      ],
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/130#issuecomment-7488390505"],
+      "external_gates": ["main CI 成功可触发发布流程。读取 DEPLOY_ENABLED 返回 403，部署安全条件待核。"]
     }
   ],
   "required_workflows_by_pr": {

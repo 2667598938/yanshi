@@ -20,6 +20,10 @@
 
 本目录文件摘要见 [SHA256SUMS](SHA256SUMS.txt)。以上是本执行者验证和 CI 制品回读，新增候选需独立审查。身份正式入口、真实外部渠道、生产旧数据及发布准备沿原门禁继续。Cloud 未观察到其他本地写入者；其他会话状态仍未核实。
 
+## 游客专注双标签阻断复现
+
+固定候选 #160 `89e5cb6b3f2ae95fc6218fce946ff240b5185f82`，Python 3.12.14、Chromium 156.0.8078.79。候选目录以锁定依赖运行 `npm run dev --prefix web -- --host 127.0.0.1 --port 27341 --strictPort`。执行[探针](guest-timer-two-tabs.py)时，在同一全新 Chromium 上下文打开两个标签，调用候选的实际 Pinia 计时和 IndexedDB 结算，两个标签均开始并保存 2 秒记录，两个区间重叠；同步队列为 0。单写验收失败，退出 1。探针通过本机装载测试入口调用计时 store，正式游客路由尚未验收。见[原始输出](guest-timer-two-tabs.txt)。
+
 公开生产检查 `/`、`/health`、`/health/ready` 均 HTTP 200。镜像发布工作流构建成功，部署作业跳过，生产实际 SHA 与 digest 尚无主机证据。[镜像运行](https://github.com/2667598938/yanshi/actions/runs/47843033172)
 
 ## 下一检查点

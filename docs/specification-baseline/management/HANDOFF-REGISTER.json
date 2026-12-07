@@ -16,8 +16,8 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "next_task_id": "4C-GOV-001",
-    "next_action": "校正 #146 交付矩阵的固定代码父提交；#166 等当前候选复审及 #165 集成。",
+    "next_task_id": "4C-COLLAB-AI-008",
+    "next_action": "核实自动部署开关或备份恢复、迁移和回滚证据后，复查并处理 #130 集成；先跟踪 #144、#146、#166、#167 当前候选 CI 与独立复审。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "project": "Yanshi",
@@ -54,8 +54,8 @@
     ],
     "current_pr": 144,
     "executor_model": "GPT-6 based Codex",
-    "last_observed_head": "878b324811bc2d2504021e64660b2e469fba82c7",
-    "last_observed_remote_sha": "878b324811bc2d2504021e64660b2e469fba82c7",
+    "last_observed_head": "6f57bf79ab3c8ff767f81b2bba001e1014c89f5f",
+    "last_observed_remote_sha": "6f57bf79ab3c8ff767f81b2bba001e1014c89f5f",
     "working_tree_at_last_boundary": "clean",
     "last_verified_candidates": [
       {
@@ -345,6 +345,35 @@
         "local_status": "15 targeted passed; 697 frontend passed, 1 skipped; build passed",
         "audit_status": "pending",
         "evidence": "https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"
+      },
+      {
+        "task_id": "4C-GOV-001",
+        "pr": 146,
+        "candidate_sha": "b830090b5f66492b2fa16ae03f1de08297f49c67",
+        "branch": "docs/yanshi-delivery-crosswalk-20261207",
+        "local_status": "1773 unique IDs, 70 candidate rows checked against Git; F5 structure passed",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/146#issuecomment-7499546615"
+      },
+      {
+        "task_id": "4C-LEARN-039",
+        "pr": 167,
+        "candidate_sha": "868cab3ab4351d995baa86da483bf4595a51131d",
+        "branch": "fix/four-codex-stats-day-uncategorized-039",
+        "workspace": "/workspace/yanshi-stats-day-uncategorized-039",
+        "paths": ["web/src/views/StatsView.vue", "web/tests/stats-subject-share.test.js"],
+        "local_status": "9 targeted passed; 692 frontend passed, 1 skipped; Chromium at two viewport sizes and build passed",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/167"
+      },
+      {
+        "task_id": "ONB-D01-R01",
+        "pr": 160,
+        "candidate_sha": "89e5cb6b3f2ae95fc6218fce946ff240b5185f82",
+        "branch": "fix/guest-focus-record-isolation-20261207",
+        "local_status": "dual-tab Chromium probe failed single-writer check; outbox remained empty",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/guest-timer-two-tabs.txt"
       }
     ]
   },
