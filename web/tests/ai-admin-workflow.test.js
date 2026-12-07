@@ -57,6 +57,37 @@ afterEach(() => {
 })
 
 describe('AI 管理合同', () => {
+  it('管理员单独保存并确认发布研时 Token 价目', async () => {
+    const rates = { input_units_per_million: 100000, output_units_per_million: 300000, max_output: 256 }
+    const version = 'draft-version'
+    const path = base + '/models/model-uuid/user-credit-pricing'
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === base + '/connections') return envelope({ items: [item] })
+      if (url === base + '/models') return envelope({ items: [{ ...draft, user_credit_pricing: null }] })
+      if (url === path + '/draft' && method === 'PUT') {
+        expect(body).toEqual(rates)
+        return envelope({ draft: { ...rates, version } })
+      }
+      if (url === path + '/publish' && method === 'POST') {
+        expect(body).toEqual({ version })
+        return envelope({ draft: null, published: { ...rates, version } })
+      }
+      throw new Error('Unexpected request: ' + url)
+    })
+    await click('模型与发布')
+    await click('研时 Token 价目')
+    expect(button('发布价目').attributes('disabled')).toBeDefined()
+    const inputs = wrapper.findAll('dialog input[type="number"]')
+    for (const [index, value] of Object.values(rates).entries()) await inputs[index].setValue(String(value))
+    await submit()
+    expect(button('发布价目').attributes('disabled')).toBeDefined()
+    await wrapper.get('dialog input[type="checkbox"]').setValue(true)
+    await click('发布价目')
+    expect(fetch.mock.calls.filter(([url]) => url === path + '/publish')).toHaveLength(1)
+    expect(wrapper.find('dialog').exists()).toBe(false)
+  })
+
   it('按 API 合同保存密钥、发现模型、探测后发布并显示用量', async () => {
     let connectionSaved = false
     let model = null

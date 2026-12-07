@@ -20,6 +20,19 @@ const dialog = ref('')
 const form = ref(null)
 const target = ref(null)
 const pricingTarget = ref(null)
+const creditTarget = ref(null)
+const creditForm = ref({})
+const creditConfirmed = ref(false)
+const creditFields = [
+  ['input_units_per_million', '每百万供应商输入 Token 消耗的研时 Token', 0, 1000000000],
+  ['output_units_per_million', '每百万供应商输出 Token 消耗的研时 Token', 0, 1000000000],
+  ['max_output', '单次最大输出 Token', 1, 4096],
+]
+const savedCreditDraft = computed(() => {
+  const draft = creditTarget.value?.user_credit_pricing?.draft
+  return draft && creditFields.every(([key]) => draft[key] === creditForm.value[key]) ? draft : null
+})
+
 const observation = ref(null)
 const failure = computed(() => observation.value ? probeFailure(observation.value) : '')
 const { busy, error, success, clear, run } = useRequest()
@@ -231,6 +244,40 @@ async function savePricing(draft) {
   }, { message: draft ? '供应商价目草稿已保存。' : '供应商价目草稿已清除。' })
 }
 
+function openCreditPricing(item) {
+  clear()
+  creditConfirmed.value = false
+  creditTarget.value = item
+  const pricing = item.user_credit_pricing
+  const existing = pricing?.draft ?? pricing?.published ?? {}
+  creditForm.value = Object.fromEntries(creditFields.map(([key]) => [key, existing[key] ?? '']))
+}
+
+function closeCreditPricing() {
+  creditTarget.value = null
+  clear()
+}
+
+async function saveCreditPricing() {
+  const item = creditTarget.value
+  await run(async () => {
+    const user_credit_pricing = await aiAdminApi.saveUserCreditDraft(item.id, creditForm.value)
+    creditTarget.value = { ...item, user_credit_pricing }
+    replace(creditTarget.value)
+    creditConfirmed.value = false
+  }, { message: '研时 Token 价目草稿已保存。' })
+}
+
+async function publishCreditPricing() {
+  const item = creditTarget.value
+  if (!savedCreditDraft.value || !creditConfirmed.value) return
+  await run(async () => {
+    const user_credit_pricing = await aiAdminApi.publishUserCreditPrice(item.id, savedCreditDraft.value.version)
+    replace({ ...item, user_credit_pricing })
+    closeCreditPricing()
+  }, { message: '研时 Token 价目已发布。' })
+}
+
 async function transition(item, nextStatus) {
   const action = { published: '发布', unlisted: '下架', disabled: '停用' }[nextStatus]
   const affectsRouting = nextStatus !== 'published'
@@ -260,7 +307,7 @@ async function transition(item, nextStatus) {
         <button class="btn btn-primary btn-sm" :disabled="busy || !connections.length" @click="open('create')"><Plus :size="16" /> 手动添加</button>
       </div>
     </div>
-    <AiFeedback :busy="busy" :error="dialog || pricingTarget ? '' : error" :success="success" />
+    <AiFeedback :busy="busy" :error="dialog || pricingTarget || creditTarget ? '' : error" :success="success" />
     <div v-if="routing" class="ai-notice">
       <span>默认模型 <strong>{{ items?.find(({ id }) => id === routing.default_model_id)?.name ?? (routing.default_model_id || '未设置') }}</strong></span>
       <span>备用模型 <strong>{{ items?.find(({ id }) => id === routing.fallback_model_id)?.name ?? (routing.fallback_model_id || '未设置') }}</strong></span>
@@ -299,6 +346,7 @@ async function transition(item, nextStatus) {
               <td><div class="ai-actions">
                 <button class="ai-link" :disabled="busy" @click="open('edit', item)">编辑</button>
                 <button class="ai-link" :disabled="busy" @click="open('probe', item)">探测</button>
+                <button v-if="Object.hasOwn(item, 'user_credit_pricing')" class="ai-link" :disabled="busy" @click="openCreditPricing(item)">研时 Token 价目</button>
                 <button v-if="Object.hasOwn(item, 'supplier_pricing_draft')" class="ai-link" :disabled="busy" @click="openPricing(item)">价目草稿</button>
                 <button class="ai-link" :disabled="busy || item.access !== 'restricted'" @click="open('grant', item)">用户授权</button>
                 <button v-if="item.status !== 'published'" class="ai-link" :disabled="busy || !isTextVerified(item)" @click="transition(item, 'published')">发布</button>
@@ -313,6 +361,26 @@ async function transition(item, nextStatus) {
       <AiPager v-if="totalPages > 1" :page="currentPage" :pages="totalPages" :previous="currentPage > 1" :next="currentPage < totalPages" @move="move" />
     </template>
 
+    <AiDialog v-if="creditTarget" title="研时 Token 价目" :busy="busy" :error="error" @dismiss="closeCreditPricing">
+      <p>{{ creditTarget.name }}</p>
+      <p v-if="creditTarget.user_credit_pricing?.published">
+        当前费率（输入 / 输出，每百万供应商 Token）
+        {{ creditTarget.user_credit_pricing.published.input_units_per_million }} /
+        {{ creditTarget.user_credit_pricing.published.output_units_per_million }}
+      </p>
+      <form class="ai-form" @submit.prevent="saveCreditPricing">
+        <label v-for="[key, label, min, max] in creditFields" :key="key">
+          {{ label }}
+          <input v-model.number="creditForm[key]" type="number" :min="min" :max="max" step="1" required :disabled="busy"
+            @input="creditConfirmed = false" />
+        </label>
+        <button type="submit" class="btn btn-outline" :disabled="busy">保存草稿</button>
+        <label v-if="savedCreditDraft">
+          <input v-model="creditConfirmed" type="checkbox" :disabled="busy" /> 确认新报价立即采用该版本
+        </label>
+        <button type="button" class="btn" :disabled="busy || !savedCreditDraft || !creditConfirmed" @click="publishCreditPricing">发布价目</button>
+      </form>
+    </AiDialog>
     <SupplierPricingEditor v-if="pricingTarget" :model="pricingTarget" :busy="busy" :error="error" @dismiss="closePricing" @save="savePricing" />
     <AiDialog v-if="dialog" :title="{ create: '手动添加模型', edit: '编辑模型', probe: '模型探测', grant: '用户授权', routing: '默认与备用模型' }[dialog]" :busy="busy" :error="error" @dismiss="close">
       <form class="ai-form" @submit.prevent="save">
