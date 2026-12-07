@@ -9,6 +9,12 @@ FROM nginx:stable-alpine
 COPY deploy/azure/nginx-container.conf /etc/nginx/nginx.conf
 COPY deploy/azure/security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /build/dist/ /usr/share/nginx/html/
+ARG SOURCE_REVISION=""
+RUN if [ -n "$SOURCE_REVISION" ]; then \
+      test "${#SOURCE_REVISION}" -eq 40 && case "$SOURCE_REVISION" in *[!0-9a-f]*) exit 1 ;; esac && \
+      printf '{"source_sha":"%s"}\n' "$SOURCE_REVISION"; \
+    else printf '{"source_sha":null}\n'; fi > /usr/share/nginx/html/version.json
+LABEL org.opencontainers.image.revision="$SOURCE_REVISION"
 USER 101:101
 EXPOSE 8080
 ENTRYPOINT ["nginx"]

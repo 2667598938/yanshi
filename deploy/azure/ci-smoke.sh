@@ -25,8 +25,9 @@ MAIL_CONSOLE=false
 ENV
 sudo chmod 0600 /etc/yanshi/server.env
 dc config --quiet
-docker build -f deploy/azure/Dockerfile.api -t "$API_IMAGE" .
-docker build -f deploy/azure/Dockerfile.web -t "$WEB_IMAGE" .
+source_revision=$(git rev-parse HEAD)
+docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/azure/Dockerfile.api -t "$API_IMAGE" .
+docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/azure/Dockerfile.web -t "$WEB_IMAGE" .
 docker run --rm -i --network none "$API_IMAGE" python - <<'PY'
 import subprocess
 
@@ -53,6 +54,11 @@ initialization=$(dc run --rm --no-deps api python -m app.seed --quiet)
 dc run --rm --no-deps web -t
 dc up -d --wait --wait-timeout 120
 curl --fail --silent http://127.0.0.1:18080/health/ready
+for version_path in /health/version /version.json; do
+  curl --fail --silent -D /tmp/yanshi-version-headers "http://127.0.0.1:18080$version_path" \
+    | python3 -c 'import json, sys; assert json.load(sys.stdin) == {"source_sha": sys.argv[1]}' "$source_revision"
+  grep -qi 'Cache-Control: no-store' /tmp/yanshi-version-headers
+done
 curl --fail --silent -D /tmp/yanshi-headers http://127.0.0.1:18080/rooms/1 -o /tmp/yanshi-index
 grep -qi 'X-Content-Type-Options: nosniff' /tmp/yanshi-headers
 grep -qi 'X-Frame-Options: DENY' /tmp/yanshi-headers

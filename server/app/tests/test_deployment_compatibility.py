@@ -5,12 +5,28 @@ import pytest
 from cryptography.exceptions import InvalidTag
 from sqlalchemy import select
 
+from app import main
 from app.models import Attachment
 from app.services import ai_key, ai_images
 from app.services.image_storage import ImageStorage
 from app.tests.conftest import login
 from app.tests.test_attachment import upload, ah, ADMIN
 from app.time import utcnow
+
+
+def test_api_reports_only_a_valid_embedded_build_revision(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(main, 'BASE_DIR', tmp_path)
+    path = tmp_path / '.release-revision'
+    response = client.get('/health/version')
+    assert response.status_code == 200
+    assert response.json() == {'source_sha': None}
+    assert response.headers['cache-control'] == 'no-store'
+
+    path.write_text('fixture-non-revision\n', encoding='ascii')
+    assert client.get('/health/version').json() == {'source_sha': None}
+    revision = '0123456789abcdef0123456789abcdef01234567'
+    path.write_text(revision + '\n', encoding='ascii')
+    assert client.get('/health/version').json() == {'source_sha': revision}
 
 
 def test_cryptography_upgrade_reads_46_0_3_ciphertext_and_keeps_aad_boundary():
