@@ -70,6 +70,15 @@ it('梦校墙上有倒计时，和首页同一天数', async () => {
   expect(wrapper.get('.wh-countdown').text()).toContain('2026-11-06')
 })
 
+it('已选梦校但日期未知时，梦校墙提示待设置且不展示倒计时', async () => {
+  useAuthStore().user.exam_date = ''
+  await render()
+  const countdown = wrapper.get('.wh-countdown')
+  expect(countdown.text()).toBe('初试日期未设置')
+  expect(countdown.find('strong').exists()).toBe(false)
+  expect(wrapper.get('.wh-meta').text()).toContain('复旦大学')
+})
+
 it('梦校卡片标出我的梦校；点开梦校相册自动轮播，点开别的学校不自动轮播', async () => {
   await render()
   const fudanCard = wrapper.findAll('.school-card').find((c) => c.text().includes('复旦大学'))

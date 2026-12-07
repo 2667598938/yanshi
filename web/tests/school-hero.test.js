@@ -102,6 +102,13 @@ it('梦校只有一张图时静态展示，不强行轮播', async () => {
   expect(wrapper.get('.hero-bg').attributes('src')).toBe('fu-1')
 })
 
+it('初试日期未知时仍展示梦校相册，不显示默认初试倒计时', async () => {
+  setUser({ id: 1, target_school: 'fudan', exam_date: null })
+  await render()
+  expect(wrapper.get('.hero-bg').attributes('src')).toBe('fu-1')
+  expect(wrapper.find('.hero-count-main').exists()).toBe(false)
+})
+
 it('没选梦校时可直接选择并确认，保存到本人资料', async () => {
   setUser({ id: 1, target_school: '', exam_date: '2027-12-25' })
   await render()

@@ -5,9 +5,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { diffDayKeys } from '../src/utils/date'
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn() }))
+const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), user: null }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }), useRoute: () => ({ query: {} }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1, nickname: '研友', exam_date: '2026-11-06' } }) }))
+vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: mocks.user }) }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 
@@ -20,6 +20,7 @@ let pinia
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
+  mocks.user = { id: 1, nickname: '研友', exam_date: '2026-11-06' }
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
   vi.setSystemTime(new Date('2026-10-29T15:59:59Z'))
   const clock = useClockStore()
@@ -58,4 +59,16 @@ it('改日期输入非法值时不保存', async () => {
   await wrapper.get('.exam-save-btn').trigger('click')
   await flushPromises()
   expect(mocks.save).not.toHaveBeenCalled()
+})
+
+it('账号日期未知时只显示设置入口，输入框不会预填默认日期', async () => {
+  mocks.user.exam_date = null
+  await render()
+  const strip = wrapper.get('.exam-strip')
+  expect(strip.text()).toContain('初试日期未设置')
+  expect(strip.find('strong').exists()).toBe(false)
+  expect(wrapper.get('.exam-edit-btn').text()).toBe('设置')
+
+  await wrapper.get('.exam-edit-btn').trigger('click')
+  expect(wrapper.get('.exam-date-input').element.value).toBe('')
 })
