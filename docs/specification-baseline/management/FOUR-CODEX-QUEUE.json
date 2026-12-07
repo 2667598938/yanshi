@@ -3655,9 +3655,10 @@
       "depends_on": [],
       "target_branch": "fix/ai-platform-legacy-regressions",
       "base_branch": "feat/ai-gateway-20261207",
+      "pr": 137,
       "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
       "code_base_ref": "2bb4f00cb68a6708c17eb9594bb2c68779ecac92",
-      "status": "working",
+      "status": "review",
       "audit_status": "not_run",
       "candidate_sha": "93f054cbccaddbbc73e1934dd6730f747b21ef2c",
       "reviewed_sha": null,
@@ -3672,10 +3673,13 @@
         "server/app/tests/test_self_audit.py",
         "server/app/tests/test_student_workflows.py"
       ],
-      "source_evidence": ["docs/ai-sprint/20261207/COORDINATION.md"],
+      "source_evidence": [
+        "docs/ai-sprint/20261207/COORDINATION.md",
+        "https://github.com/2667598938/yanshi/pull/137"
+      ],
       "external_gates": ["合并前与 #131 和 #134 的当前候选组合复验并通过独立审查。"],
       "acceptance": ["原失败的 12 项在网关基线及四方组合通过；四方后端全量通过。"],
-      "next_action": "完成四方全量回归，提交测试专用 PR 并交独立复核。"
+      "next_action": "四方固定快照后端 432 项通过；新版价目组合的定向 28 项通过。独立复核 #137，合并窗口同时纳入 #131 和 #134 的旧测试迁移。"
     }
   ],
   "required_workflows_by_pr": {
