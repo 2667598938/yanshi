@@ -39,6 +39,8 @@ function navigate(panel, connection = '') {
         {{ panel.label }}
       </button>
     </nav>
-    <component :is="selected.component" :connection-id="connectionId" :initial-statement-connection="initialStatementConnection" @navigate="navigate" />
+    <Transition name="ai-tab-fade" mode="out-in">
+      <component :is="selected.component" :key="active" :connection-id="connectionId" :initial-statement-connection="initialStatementConnection" @navigate="navigate" />
+    </Transition>
   </div>
 </template>

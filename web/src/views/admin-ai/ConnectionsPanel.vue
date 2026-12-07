@@ -114,7 +114,6 @@ async function discover(item) {
       </div>
     </div>
     <AiFeedback :busy="busy" :error="dialog ? '' : error" :success="success" />
-    <p class="ai-note">发现模型会使用已保存的密钥访问供应商目录。独立的连接测试、删除和归档尚未开放。</p>
     <div v-if="discovered" class="ai-notice">
       本次发现返回 {{ discovered.count }} 个模型。
       <button class="ai-link" @click="emit('navigate', 'models', discovered.id)">前往模型与发布</button>
@@ -147,6 +146,7 @@ async function discover(item) {
       <p v-else class="ai-empty">{{ items.length ? '没有符合条件的渠道。' : '尚未配置服务商。' }}</p>
       <AiPager v-if="totalPages > 1" :page="currentPage" :pages="totalPages" :previous="currentPage > 1" :next="currentPage < totalPages" @move="move" />
     </template>
+    <p class="ai-note ai-footnote">提示：发现模型会使用已保存密钥请求供应商目录；密钥只保存在服务端。</p>
 
     <AiDialog v-if="dialog" :title="{ create: '添加服务商', edit: '编辑服务商', rotate: '轮换密钥' }[dialog]" :busy="busy" :error="error" @dismiss="close">
       <form class="ai-form" @submit.prevent="save">

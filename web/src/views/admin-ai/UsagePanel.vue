@@ -100,7 +100,6 @@ onMounted(() => {
     <template v-else>
       <AiFeedback :busy="busy" :error="error" />
       <p v-if="modelError" class="ai-note">模型目录加载失败，记录仍显示原始模型 ID。</p>
-      <p class="ai-note">当前观测接口未提供用户标识、内部追踪 ID 或错误正文。请求详情显示已提供的供应商请求 ID 和脱敏故障归因。</p>
       <div class="ai-filters">
         <label>模型<select v-model="modelId" :disabled="busy" @change="changeSource(view)">
           <option value="">全部模型</option><option v-for="item in models" :key="item.id" :value="item.id">{{ item.name }}</option>
@@ -156,6 +155,7 @@ onMounted(() => {
         </details>
       </template>
       <AiObservationDialog v-if="detail" :observation="detail" @dismiss="detail = null" />
+      <p class="ai-note ai-footnote">提示：观测详情仅展示脱敏故障归因与供应商请求 ID。</p>
     </template>
   </section>
 </template>

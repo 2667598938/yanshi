@@ -117,7 +117,6 @@ async function save() {
         <button class="btn btn-primary btn-sm" :disabled="busy || !selected" @click="open"><Plus :size="16" /> 录入账单明细</button>
       </div>
     </div>
-    <p class="ai-note">录入已核对的脱敏账单。每个供应商请求对应一条合并后的扣费行；账单编号和行编号相同时，重试须使用原内容。</p>
     <AiFeedback :busy="busy" :error="form ? '' : error || listWarning" />
     <p v-if="submitted" class="ai-notice" role="status">
       账单明细 {{ submitted.id }} 已记录 · {{ labelFor(statementStatuses, submitted.status) }}
@@ -157,6 +156,7 @@ async function save() {
       <p v-else class="ai-empty">{{ records.items.length ? '当前页没有符合条件的记录。' : '该渠道暂无账单明细。' }}</p>
       <AiPager v-if="page > 1 || records.next_before_id != null" :page="page" :previous="page > 1" :next="records.next_before_id != null" :busy="busy" @move="(step) => refresh(page + step)" />
     </template>
+    <p class="ai-note ai-footnote">提示：每个供应商请求对应一条合并扣费行，相同编号重试需保持原内容。</p>
 
     <AiDialog v-if="form" title="录入供应商账单" :busy="busy" :error="error" @dismiss="close">
       <form class="ai-form" @submit.prevent="save">

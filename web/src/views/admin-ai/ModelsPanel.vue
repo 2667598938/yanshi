@@ -266,7 +266,6 @@ async function transition(item, nextStatus) {
       <span>备用模型 <strong>{{ items?.find(({ id }) => id === routing.fallback_model_id)?.name ?? (routing.fallback_model_id || '未设置') }}</strong></span>
     </div>
     <p v-else-if="items && !busy" class="ai-note">默认与备用路由暂无法读取，请刷新。</p>
-    <p class="ai-note">发现模型后先配置能力、费率和探测上限，再验证文本能力后发布。访问范围支持全体用户或按用户授权，会员等级权限尚未开放。</p>
     <template v-if="items">
       <div class="ai-filters">
         <label>搜索模型<input v-model="query" type="search" placeholder="名称、模型 ID 或能力" /></label>
@@ -312,6 +311,7 @@ async function transition(item, nextStatus) {
       <p v-else class="ai-empty">{{ items.length ? '没有符合条件的模型。' : '尚无模型。请先发现目录或手动添加。' }}</p>
       <AiPager v-if="totalPages > 1" :page="currentPage" :pages="totalPages" :previous="currentPage > 1" :next="currentPage < totalPages" @move="move" />
     </template>
+    <p class="ai-note ai-footnote">提示：发现模型后先配置能力、费率与探测上限，通过文本验证即可发布。访问范围支持全体用户或按用户授权。</p>
 
     <SupplierPricingEditor v-if="pricingTarget" :model="pricingTarget" :busy="busy" :error="error" @dismiss="closePricing" @save="savePricing" />
     <AiDialog v-if="dialog" :title="{ create: '手动添加模型', edit: '编辑模型', probe: '模型探测', grant: '用户授权', routing: '默认与备用模型' }[dialog]" :busy="busy" :error="error" @dismiss="close">

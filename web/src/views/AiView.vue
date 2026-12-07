@@ -5,6 +5,7 @@ import {
   Sparkles, MessageCircle, Send, Plus, History, Cpu,
   PenLine, CalendarClock, RotateCcw, Settings2, Crown, ChevronRight, Square, ArrowDown,
   Copy, RefreshCw, X, Moon, Sun, Monitor, GraduationCap, ChevronDown, Camera, Image, FileText, Mic, Globe,
+  Check, AlertTriangle, Scissors, PauseCircle, CornerDownRight,
 } from 'lucide-vue-next'
 import { aiApi, attachmentApi } from '../api'
 import { aiPlatform } from '../api/aiPlatform'
@@ -307,6 +308,10 @@ const motionMedia = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 const colorMedia = window.matchMedia?.('(prefers-color-scheme: dark)')
 const systemDark = ref(!!colorMedia?.matches)
 const darkTheme = computed(() => theme.value === 'dark' || (theme.value === 'auto' && systemDark.value))
+function syncAppChrome(isDark) {
+  document.documentElement.classList.toggle('ai-neural-dark', Boolean(isDark))
+}
+watch(darkTheme, syncAppChrome, { immediate: true })
 function systemThemeChanged(event) { systemDark.value = event.matches }
 const reducedMotion = ref(motionMedia?.matches ?? false)
 const visibleHeight = ref(window.visualViewport?.height || window.innerHeight)
@@ -334,6 +339,7 @@ function closeOutside(event) {
 
 onBeforeUnmount(() => {
   persistDraft()
+  document.documentElement.classList.remove('ai-neural-dark')
   alive = false
   conversationGeneration++
   clearTimeout(draftTimer)
@@ -1452,11 +1458,24 @@ async function importTasks(){
             <span v-if="historyRefreshError">{{ historyRefreshError }}</span>
             <button type="button" class="btn btn-outline btn-sm" :disabled="historyRefreshing" @click="refreshHistoryStatus">刷新状态</button>
           </div>
-          <div v-if="m.failed || m.aborted || m.truncated" class="msg-usage retry-row" role="status">
-            <span>{{ m.truncated ? '回复已达到模型输出上限' : m.aborted ? '已停止生成' : '回复中断，可重试' }}</span>
-            <span v-if="m.error">{{ m.error }}</span>
-            <button v-if="m.truncated && i === messages.length - 1" class="btn btn-outline btn-sm" :disabled="sending || !!blocked" @click="continueAnswer(m)">继续回答</button>
-            <button v-if="m.failed || m.aborted" class="btn btn-outline btn-sm" :disabled="sending || !!blocked" @click="retry(m)">重试</button>
+          <div
+            v-if="m.failed || m.aborted || m.truncated"
+            class="msg-usage retry-row"
+            :class="m.truncated ? 'is-truncated' : m.aborted ? 'is-stopped' : 'is-failed'"
+            :role="m.failed ? 'alert' : 'status'"
+          >
+            <span class="retry-row-main">
+              <Scissors v-if="m.truncated" :size="14" class="retry-state-icon" aria-hidden="true" />
+              <PauseCircle v-else-if="m.aborted" :size="14" class="retry-state-icon" aria-hidden="true" />
+              <AlertTriangle v-else :size="14" class="retry-state-icon" aria-hidden="true" />
+              <strong class="retry-state-title">{{ m.truncated ? '回复已达到模型输出上限' : m.aborted ? '已停止生成' : '回复中断，可重试' }}</strong>
+              <span v-if="m.error" class="retry-state-detail">{{ m.error }}</span>
+            </span>
+            <span class="retry-row-actions">
+              <button v-if="m.truncated && i === messages.length - 1" class="btn btn-outline btn-sm retry-continue-btn" :disabled="sending || !!blocked" @click="continueAnswer(m)">继续回答</button>
+              <button v-else-if="m.aborted && i === messages.length - 1" class="btn btn-outline btn-sm retry-continue-btn" :disabled="sending || !!blocked" @click="continueAnswer(m)">继续回答</button>
+              <button v-if="m.failed || m.aborted" class="btn btn-outline btn-sm" :disabled="sending || !!blocked" @click="retry(m)">重试</button>
+            </span>
           </div>
           <button v-if="(platform || access) && m.id && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="btn btn-outline" @click="previewTasks(m)">一键导入为系统任务</button>
           <div v-if="m.task_source === 'tool' && m.suggested_tasks?.length && !m.streaming && (!m.task_import || m.task_import.state==='not_imported')" class="msg-usage">AI 工具已生成 {{ m.suggested_tasks.length }} 项任务草稿，待你预览确认后才导入，未写入任务清单。</div>
@@ -1563,30 +1582,66 @@ async function importTasks(){
             :aria-expanded="menu === 'attachments'" aria-controls="ai-attachment-menu"
             :disabled="sending || loadingConversation" @click="toggleMenu('attachments')"><Plus :size="19" />附件</button>
           <div v-if="menu === 'attachments'" id="ai-attachment-menu" class="composer-popover" aria-label="附件选项">
-            <button type="button" class="popover-option" :disabled="!canUseVision || !!blocked" @click="pickFrom(cameraInput)"><Camera :size="17" />拍照</button>
-            <button type="button" class="popover-option" :disabled="!canUseVision || !!blocked" @click="pickFrom(fileInput)"><Image :size="17" />相册</button>
-            <p v-if="!canUseVision" class="msg-usage">当前模型不可使用图片</p>
-            <button type="button" class="popover-option" :disabled="readingFile" @click="pickFrom(documentInput)"><FileText :size="17" />文件 <small>TXT、Markdown、CSV</small></button>
-            <button v-if="canUseDocuments" type="button" class="popover-option" @click="pickFrom(officeInput)"><FileText :size="17" />文档 <small>PDF、Word、PowerPoint、Excel</small></button>
-            <button v-if="canTranscribe" type="button" class="popover-option" :disabled="transcribing || dictating" @click="pickFrom(audioInput)"><Mic :size="17" />上传音频转文字</button>
-            <button type="button" class="popover-option" :disabled="!canDictate || transcribing" @click="dictate"><Mic :size="17" />{{ dictating ? '停止录音' : '语音输入' }}<small v-if="!canDictate">当前浏览器不支持离线识别</small></button>
+            <div class="popover-head"><span>输入与附件</span></div>
+            <button v-if="canUseVision && !blocked" type="button" class="popover-option" @click="pickFrom(cameraInput)">
+              <span class="popover-icon-tile"><Camera :size="16" /></span>
+              <span class="popover-copy"><strong>拍照</strong><small>拍摄题目或笔记</small></span>
+            </button>
+            <button v-if="canUseVision && !blocked" type="button" class="popover-option" @click="pickFrom(fileInput)">
+              <span class="popover-icon-tile"><Image :size="16" /></span>
+              <span class="popover-copy"><strong>相册</strong><small>选择本地图片</small></span>
+            </button>
+            <button type="button" class="popover-option" :disabled="readingFile" @click="pickFrom(documentInput)">
+              <span class="popover-icon-tile"><FileText :size="16" /></span>
+              <span class="popover-copy"><strong>文件</strong><small>TXT、Markdown、CSV</small></span>
+            </button>
+            <button v-if="canUseDocuments" type="button" class="popover-option" @click="pickFrom(officeInput)">
+              <span class="popover-icon-tile"><FileText :size="16" /></span>
+              <span class="popover-copy"><strong>文档</strong><small>PDF、Word、PPT、Excel</small></span>
+            </button>
+            <button v-if="canTranscribe" type="button" class="popover-option" :disabled="transcribing || dictating" @click="pickFrom(audioInput)">
+              <span class="popover-icon-tile"><Mic :size="16" /></span>
+              <span class="popover-copy"><strong>上传音频转文字</strong><small>语音转写题目内容</small></span>
+            </button>
+            <button v-if="canDictate" type="button" class="popover-option" :disabled="transcribing" @click="dictate">
+              <span class="popover-icon-tile"><Mic :size="16" /></span>
+              <span class="popover-copy"><strong>{{ dictating ? '停止录音' : '语音输入' }}</strong><small>实时语音转文字</small></span>
+            </button>
+            <button v-if="canUseSearch" type="button" class="popover-option popover-search-toggle" :class="{ active: useSearch }" :disabled="sending || !!blocked" @click="useSearch = !useSearch">
+              <span class="popover-icon-tile"><Globe :size="16" /></span>
+              <span class="popover-copy"><strong>联网搜索</strong><small>检索公开资料辅助回答</small></span>
+              <span class="mini-switch" :class="{ on: useSearch }" aria-hidden="true"><span class="mini-switch-knob"></span></span>
+            </button>
           </div>
           <button ref="modelButton" type="button" class="composer-control model-trigger" :aria-expanded="menu === 'model'"
             aria-controls="ai-model-menu" :aria-label="'当前模型：' + modelLabel" :disabled="sending || loadingConversation" @click="toggleMenu('model')">
             <span>{{ modelLabel }}</span><ChevronDown :size="16" />
           </button>
           <div v-if="menu === 'model'" id="ai-model-menu" class="composer-popover model-popover" aria-label="模型选项" :aria-busy="catalogLoading">
+            <div class="popover-head">
+              <span>已授权模型</span>
+              <span v-if="catalogModels.length" class="popover-count">{{ catalogModels.filter(m => m.available !== false).length }} / {{ catalogModels.length }}</span>
+            </div>
             <p v-if="catalogLoading" class="msg-usage" role="status">正在读取授权模型…</p>
             <div v-else-if="catalogError" class="composer-status"><span>{{ catalogError }}</span><button class="act-btn" @click="refreshModelCatalog">刷新</button></div>
             <p v-else-if="!platform" class="msg-usage">平台模型调用暂未开放</p>
             <button type="button" class="popover-option model-option" :aria-pressed="!modelId" @click="chooseModel('')">
-              <strong>自动选择</strong><small>{{ platform ? automaticModel?.name || '平台暂无可用的默认或备用模型' : personalApiRetired ? platformStatus : '使用已配置的个人服务' }}</small>
+              <span class="popover-icon-tile is-auto"><Sparkles :size="16" /></span>
+              <span class="popover-copy">
+                <strong>自动选择</strong>
+                <small>{{ platform ? automaticModel?.name || '平台暂无可用的默认或备用模型' : personalApiRetired ? platformStatus : '使用已配置的个人服务' }}</small>
+              </span>
+              <span class="model-check" :class="{ checked: !modelId }" aria-hidden="true"><Check v-if="!modelId" :size="12" :stroke-width="2.8" /></span>
             </button>
             <p v-if="!catalogLoading && !catalogError && !catalogModels.length" class="msg-usage">当前没有可选的授权模型</p>
             <button v-for="model in catalogModels" :key="model.id" type="button" class="popover-option model-option"
               :disabled="catalogLoading || !platform || model.available === false" :aria-pressed="modelId === model.id" @click="chooseModel(model.id)">
-              <strong>{{ model.name }}</strong>
-              <small>{{ (model.capabilities || []).map(capability => capabilityLabels[capability]).filter(Boolean).join(' · ') }}{{ !platform || model.available === false ? ' · 暂不可用' : '' }}</small>
+              <span class="popover-icon-tile"><Cpu :size="16" /></span>
+              <span class="popover-copy">
+                <strong>{{ model.name }}</strong>
+                <small>{{ (model.capabilities || []).map(capability => capabilityLabels[capability]).filter(Boolean).join(' · ') }}{{ !platform || model.available === false ? ` · ${model.unavailable_reason || '暂不可用'}` : '' }}</small>
+              </span>
+              <span class="model-check" :class="{ checked: modelId === model.id }" aria-hidden="true"><Check v-if="modelId === model.id" :size="12" :stroke-width="2.8" /></span>
             </button>
           </div>
           <span v-if="documentPending" class="composer-control" role="status">文档处理中</span>
