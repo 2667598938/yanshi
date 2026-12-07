@@ -5,7 +5,7 @@
       <p class="sub">已有一刷记录的套卷在这里进入二刷，对比两次分数，看进步。</p>
     </header>
 
-    <section class="glass-card">
+    <section v-if="historyStatus === 'ready'" class="glass-card">
       <div class="summary-row">
         <div class="summary-item">
           <span class="summary-label">已有一刷</span>
@@ -24,7 +24,11 @@
     </section>
 
     <section class="glass-card">
-      <p v-if="loading" class="empty">加载中…</p>
+      <p v-if="historyStatus === 'loading'" class="empty" role="status">加载中…</p>
+      <div v-else-if="historyStatus === 'failed'">
+        <p class="error" role="alert">历史得分加载失败。</p>
+        <button class="btn-primary" @click="load">重试加载</button>
+      </div>
       <p v-else-if="!groups.length" class="empty">还没有一刷记录，先去「真题套卷」记一套一刷分数。</p>
       <ul v-else class="retest-list">
         <li v-for="g in groups" :key="g.key" class="retest-item">
@@ -67,7 +71,7 @@ import { useToast } from '../composables/useToast'
 const { toast } = useToast()
 
 const records = ref([])
-const loading = ref(false)
+const historyStatus = ref('loading')
 const busy = ref(false)
 const error = ref('')
 const editingKey = ref(null)
@@ -113,7 +117,7 @@ function startRetest(g) {
 }
 
 async function saveRetest(g) {
-  if (retestScore.value === null || retestScore.value === '' || busy.value) return
+  if (retestScore.value === null || retestScore.value === '' || busy.value || historyStatus.value !== 'ready') return
   busy.value = true
   error.value = ''
   try {
@@ -132,6 +136,7 @@ async function saveRetest(g) {
 }
 
 async function removeRetest(g) {
+  if (busy.value || historyStatus.value !== 'ready') return
   busy.value = true
   try {
     await http.del(`/v3/paper-scores/${g.second.id}`)
@@ -145,14 +150,14 @@ async function removeRetest(g) {
 }
 
 async function load() {
-  loading.value = true
+  historyStatus.value = 'loading'
   try {
     const history = await loadPaperScores(() => viewActive)
-    if (history) records.value = history
-  } catch (e) {
-    error.value = e.message || '加载失败'
-  } finally {
-    loading.value = false
+    if (!history) return
+    records.value = history
+    historyStatus.value = 'ready'
+  } catch {
+    if (viewActive) historyStatus.value = 'failed'
   }
 }
 
