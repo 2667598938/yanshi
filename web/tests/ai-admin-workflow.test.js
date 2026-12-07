@@ -57,6 +57,33 @@ afterEach(() => {
 })
 
 describe('AI 管理合同', () => {
+  it('在后台独立保存平台免费 AI 预算', async () => {
+    const path = base + '/free-ai/policies/platform/default'
+    const budget = { currency: 'CNY', daily_minor: 150, warning_percent: 80, paused: true }
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === path && method === 'GET') return envelope(null)
+      if (url === path && method === 'PUT') {
+        expect(body).toEqual(budget)
+        return envelope(budget)
+      }
+      throw new Error('Unexpected request: ' + url)
+    })
+    await click('免费额度与预算')
+    await wrapper.findAll('form')[0].trigger('submit')
+    await flushPromises()
+    const edit = wrapper.findAll('form')[1]
+    await edit.get('input[type="text"], input[pattern]').setValue('CNY')
+    const [daily, threshold] = edit.findAll('input[type="number"]')
+    await daily.setValue('150')
+    await threshold.setValue('80')
+    await edit.get('input[type="checkbox"]').setValue(true)
+    await edit.trigger('submit')
+    await flushPromises()
+    expect(fetch.mock.calls.filter(([url]) => url === path)).toHaveLength(2)
+    expect(wrapper.text()).toContain('免费 AI 策略已保存')
+  })
+
   it('管理员单独保存并确认发布研时 Token 价目', async () => {
     const rates = { input_units_per_million: 100000, output_units_per_million: 300000, max_output: 256 }
     const version = 'draft-version'

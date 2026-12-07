@@ -9,6 +9,9 @@ function safeConnection({ id, name, protocol, base_url, enabled, key_configured 
 }
 
 export const aiAdminApi = {
+  freeAIPolicy: (scope, target) => http.get(base + '/free-ai/policies/' + scope + '/' + encodeURIComponent(target)),
+  saveFreeAIPolicy: (scope, target, body) =>
+    http.put(base + '/free-ai/policies/' + scope + '/' + encodeURIComponent(target), body),
   overview: () => http.get(`${base}/overview`),
   connections: () => http.get(`${base}/connections`).then(({ items }) => ({ items: items.map(safeConnection) })),
   createConnection: (body) => http.post(`${base}/connections`, body).then(safeConnection),
