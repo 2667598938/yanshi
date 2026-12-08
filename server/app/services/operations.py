@@ -17,6 +17,7 @@ from ..models import CommerceProduct, User
 from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
 from ..time import utcnow
+from . import coupon
 from .billing import is_vip
 from .commerce import payment_mode, product_payload
 
@@ -187,6 +188,9 @@ def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
         "source": row.source,
         "amount_cents": row.amount_cents,
         "amount_cny": f"{row.amount_cents / 100:.2f}",
+        "original_amount_cents": row.amount_cents + row.discount_cents,
+        "discount_cents": row.discount_cents,
+        "coupon_code": row.coupon_code,
         "currency": row.currency,
         "product": row.product_snapshot,
         "contacts": row.contact_snapshot or [],
@@ -239,7 +243,7 @@ def _purchase_limit_ok(db, product, user):
     return int(count or 0) < product.purchase_limit_per_user
 
 
-def create_manual_order(db, settings, user, sku, idempotency_key, note=""):
+def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupon_code=""):
     mode = payment_mode(db, settings)
     if mode != "manual":
         raise ApiError(403, 40301, "人工购买当前未开放")
@@ -261,20 +265,29 @@ def create_manual_order(db, settings, user, sku, idempotency_key, note=""):
     placement = "vip" if product.kind == "membership" else "token"
     contacts = visible_contacts(db, user, placement)
     snapshot = product_payload(product)
+    discount = 0
+    locked_coupon = None
+    if coupon_code:
+        locked_coupon, discount = coupon.quote(db, user, coupon_code, product.price_cents)
     row = CommerceManualOrder(
         order_no=manual_order_no(),
         user_id=user.id,
         product_id=product.id,
         product_snapshot=snapshot,
-        amount_cents=product.price_cents,
+        amount_cents=product.price_cents - discount,
         currency=product.currency,
         status="awaiting_contact",
         source="manual",
         idempotency_key=idempotency_key,
         contact_snapshot=contacts,
         buyer_note=note,
+        coupon_id=locked_coupon.id if locked_coupon else None,
+        coupon_code=locked_coupon.code if locked_coupon else "",
+        discount_cents=discount,
     )
     db.add(row)
+    if locked_coupon is not None:
+        coupon.lock(db, locked_coupon, row.order_no, coupon.MANUAL_LOCK_MINUTES)
     db.commit()
     db.refresh(row)
     return row
@@ -328,6 +341,7 @@ def cancel_manual_order(db, user, order_no):
         raise ApiError(409, 40901, "当前状态不能取消")
     order.status = "cancelled"
     order.cancelled_at = utcnow()
+    coupon.release(db, order.order_no)
     db.commit()
     return order
 
@@ -411,6 +425,7 @@ def _fulfill_manual(db, order):
         )
     else:
         raise ApiError(500, 50001, "商品类型配置错误")
+    coupon.consume(db, order.order_no)
     if order.source == "manual" and order.amount_cents > 0:
         db.add(
             CommerceManualLedger(
@@ -447,12 +462,14 @@ def admin_transition(db, admin, order_no, action, note=""):
         order.reviewer_id = admin.id
         order.review_note = note or "审核驳回"
         order.cancelled_at = utcnow()
+        coupon.release(db, order.order_no)
     elif action == "close":
         if order.status in {"fulfilled", "refunded"}:
             raise ApiError(409, 40901, "已履约订单不能直接关闭")
         order.status = "closed"
         order.cancelled_at = utcnow()
         order.review_note = note
+        coupon.release(db, order.order_no)
     elif action == "refund":
         _refund_manual(db, admin, order, note)
     else:

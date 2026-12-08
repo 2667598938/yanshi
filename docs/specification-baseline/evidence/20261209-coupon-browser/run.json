@@ -1,0 +1,12 @@
+{
+  "user": "coupon-viewer-96758958@test.com",
+  "coupon": "YSC91E827044A",
+  "selected": "YSC91E827044A",
+  "order_url": "http://127.0.0.1:27341/manual-orders/MO20261208BDFC5C01",
+  "discounted_amount_visible": true,
+  "discount_detail_visible": true,
+  "order_no": "MO20261208BDFC5C01",
+  "coupon_used": "used",
+  "fulfilled_visible": true,
+  "passed": true
+}

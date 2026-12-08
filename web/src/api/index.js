@@ -183,11 +183,12 @@ export const operationApi = {
 
 export const commerceApi = {
   products: () => http.get('/commerce/products', { auth: false }),
-  createManualOrder: (sku, idempotencyKey, note = '') =>
+  createManualOrder: (sku, idempotencyKey, note = '', couponCode = '') =>
     http.post('/commerce/manual-orders', {
       sku,
       idempotency_key: idempotencyKey,
       note,
+      coupon_code: couponCode,
     }),
   manualOrders: () => http.get('/commerce/manual-orders'),
   manualOrder: (orderNo) => http.get(`/commerce/manual-orders/${orderNo}`),
@@ -195,8 +196,13 @@ export const commerceApi = {
   submitManualProof: (orderNo, proofKeys, note = '') =>
     http.post(`/commerce/manual-orders/${orderNo}/proof`, { proof_keys: proofKeys, note }),
   cancelManualOrder: (orderNo) => http.post(`/commerce/manual-orders/${orderNo}/cancel`, {}),
-  createOrder: (sku, idempotencyKey) =>
-    http.post('/commerce/orders', { sku, idempotency_key: idempotencyKey }),
+  createOrder: (sku, idempotencyKey, couponCode = '') =>
+    http.post('/commerce/orders', {
+      sku,
+      idempotency_key: idempotencyKey,
+      coupon_code: couponCode,
+    }),
+  cancelOrder: (orderNo) => http.post(`/commerce/orders/${orderNo}/cancel`, {}),
   orders: () => http.get('/commerce/orders'),
   order: (orderNo) => http.get(`/commerce/orders/${orderNo}`),
   pay: (orderNo, provider = 'sandbox') =>

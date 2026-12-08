@@ -46,7 +46,13 @@ def create_manual_order(
     db=Depends(get_db),
 ):
     row = operations.create_manual_order(
-        db, request.app.state.settings, user, body.sku, body.idempotency_key, body.note
+        db,
+        request.app.state.settings,
+        user,
+        body.sku,
+        body.idempotency_key,
+        body.note,
+        body.coupon_code,
     )
     audit(db, request, "commerce.manual.create", user.id, detail=row.order_no)
     return ok(operations.manual_order_payload(row, db, proof_urls=_proof_urls(db, row.proof_keys)))

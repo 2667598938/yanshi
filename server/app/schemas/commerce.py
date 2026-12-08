@@ -10,6 +10,7 @@ from .account import Strict
 class CreateOrderInput(Strict):
     sku: str = Field(min_length=1, max_length=48)
     idempotency_key: str = Field(min_length=8, max_length=64)
+    coupon_code: str = Field(default="", max_length=32)
 
 
 class StartPaymentInput(Strict):

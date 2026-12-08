@@ -12,7 +12,7 @@ import {
   ReceiptText,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
-import { commerceApi, vipApi } from '../api'
+import { commerceApi, marketingApi, vipApi } from '../api'
 import OperationContacts from '../components/OperationContacts.vue'
 import { fmtDate } from '../utils/time'
 import { useToast } from '../composables/useToast'
@@ -31,6 +31,18 @@ const commerce = ref({
 })
 const loading = ref(true)
 const buying = ref('')
+const couponCode = ref('')
+const coupons = ref([])
+const activeDiscountCoupons = computed(() =>
+  coupons.value.filter((item) => item.kind === 'discount' && item.status === 'active'),
+)
+
+function couponDiscountText(coupon) {
+  const value = coupon.value || {}
+  return `减免 ${Number(value.percent_off || 0)}%${
+    value.max_discount_cents ? `，最高 ¥${(value.max_discount_cents / 100).toFixed(2)}` : ''
+  }`
+}
 const membershipPlans = computed(() => {
   const items = commerce.value.items.filter((item) => item.kind === 'membership')
   if (items.length) {
@@ -48,10 +60,10 @@ async function buy(plan) {
   try {
     const key = globalThis.crypto?.randomUUID?.() || `buy-${Date.now()}-${plan.sku}`
     if (commerce.value.manual_purchasable) {
-      const order = await commerceApi.createManualOrder(plan.sku, key)
+      const order = await commerceApi.createManualOrder(plan.sku, key, '', couponCode.value)
       router.push(`/manual-orders/${order.order_no}`)
     } else {
-      const order = await commerceApi.createOrder(plan.sku, key)
+      const order = await commerceApi.createOrder(plan.sku, key, couponCode.value)
       router.push(`/orders/${order.order_no}`)
     }
   } catch (e) {
@@ -84,6 +96,13 @@ async function load() {
     status.value = await vipApi.status()
     plans.value = await vipApi.plans()
     commerce.value = await commerceApi.products()
+    if (auth.user) {
+      try {
+        coupons.value = await marketingApi.coupons()
+      } catch {
+        coupons.value = []
+      }
+    }
     if (auth.user && status.value) {
       auth.setUser({
         ...auth.user,
@@ -141,6 +160,32 @@ onMounted(load)
             功能申请<ChevronRight :size="15" />
           </button>
         </div>
+      </div>
+
+      <div
+        v-if="auth.user && (commerce.purchasable || commerce.manual_purchasable)"
+        class="card coupon-box"
+      >
+        <div class="coupon-head">
+          <span><Ticket :size="17" /> 折扣券</span>
+          <small>下单锁定，取消订单释放，履约后核销</small>
+        </div>
+        <div class="coupon-input-row">
+          <input v-model="couponCode" maxlength="32" placeholder="输入折扣券代码（可不填）" />
+          <span v-if="couponCode" class="coupon-picked">已选 {{ couponCode }}</span>
+        </div>
+        <div v-if="activeDiscountCoupons.length" class="coupon-chips">
+          <button
+            v-for="coupon in activeDiscountCoupons"
+            :key="coupon.code"
+            type="button"
+            :class="{ active: couponCode === coupon.code }"
+            @click="couponCode = coupon.code"
+          >
+            {{ coupon.code }} · {{ couponDiscountText(coupon) }}
+          </button>
+        </div>
+        <p v-else class="coupon-empty">暂无可用折扣券，可在活动中心领取。</p>
       </div>
 
       <!-- 套餐：月/季/年三档，默认定价；暂未接支付网关，只展示 -->
@@ -285,6 +330,67 @@ onMounted(load)
 }
 .plan-card {
   padding: 4px 16px;
+}
+.coupon-box {
+  margin-bottom: 14px;
+  display: grid;
+  gap: 9px;
+}
+.coupon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.coupon-head span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 750;
+}
+.coupon-head small,
+.coupon-empty {
+  color: var(--faint);
+  font-size: 12px;
+}
+.coupon-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.coupon-input-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+}
+.coupon-picked {
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.coupon-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.coupon-chips button {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.coupon-chips button.active {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 .buy-btn {
   border: none;

@@ -40,7 +40,12 @@ def create_order(
     body: CreateOrderInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
 ):
     row = commerce.create_order(
-        db, request.app.state.settings, user, body.sku, body.idempotency_key
+        db,
+        request.app.state.settings,
+        user,
+        body.sku,
+        body.idempotency_key,
+        body.coupon_code,
     )
     audit(db, request, "commerce.order.create", user.id, detail=row.order_no)
     db.commit()
@@ -58,6 +63,19 @@ def order_detail(order_no: str, user=Depends(get_current_user), db=Depends(get_d
     if row.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
     return ok(commerce.order_payload(row, include_payments=True, db=db))
+
+
+@router.post("/commerce/orders/{order_no}/cancel")
+def cancel_order(
+    order_no: str,
+    request: Request,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    row = commerce.cancel_order(db, request.app.state.settings, user, order_no)
+    audit(db, request, "commerce.order.cancel", user.id, detail=order_no)
+    db.commit()
+    return ok(commerce.order_payload(row))
 
 
 @router.post("/commerce/orders/{order_no}/pay")

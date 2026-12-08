@@ -156,6 +156,13 @@ onMounted(load)
           <div class="row">
             <span class="label">金额</span><span class="amount">{{ fmt(order.amount_cents) }}</span>
           </div>
+          <div v-if="order.discount_cents" class="row">
+            <span class="label">折扣券</span>
+            <span class="amount"
+              >{{ order.coupon_code }} · 原价 {{ fmt(order.original_amount_cents) }}，抵扣
+              {{ fmt(order.discount_cents) }}</span
+            >
+          </div>
           <div class="row">
             <span class="label">状态</span>
             <span class="status" :class="order.status">{{

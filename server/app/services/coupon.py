@@ -1,0 +1,121 @@
+"""折扣券报价、锁定、释放与核销。
+
+优惠券在创建订单时锁定，支付/人工确认履约后核销；订单取消或超时释放。
+所有状态迁移都以数据库条件更新完成，避免并发重复使用同一张券。
+"""
+
+from datetime import timedelta
+
+from sqlalchemy import update
+from sqlalchemy.orm import Session
+
+from ..errors import ApiError
+from ..models.marketing import MarketingCoupon
+from ..time import utcnow
+
+ONLINE_LOCK_MINUTES = 30
+MANUAL_LOCK_MINUTES = 60 * 24 * 7
+
+
+def _coupon_value(row):
+    value = dict(row.value or {})
+    try:
+        percent = int(value.get("percent_off") or 0)
+        minimum = int(value.get("min_amount_cents") or 0)
+        maximum = int(value.get("max_discount_cents") or 0)
+    except (TypeError, ValueError) as exc:
+        raise ApiError(500, 50001, "折扣券配置无效") from exc
+    if percent <= 0 or percent > 90:
+        raise ApiError(500, 50001, "折扣券减免比例必须在 1%-90% 之间")
+    if minimum < 0 or maximum < 0:
+        raise ApiError(500, 50001, "折扣券金额配置无效")
+    return percent, minimum, maximum
+
+
+def quote(db: Session, user, code, amount_cents):
+    """校验归属/状态/有效期并算出抵扣分；不修改优惠券状态。"""
+    code = (code or "").strip().upper()
+    if not code:
+        return None, 0
+    row = (
+        db.query(MarketingCoupon)
+        .filter(
+            MarketingCoupon.user_id == user.id,
+            MarketingCoupon.code == code,
+        )
+        .one_or_none()
+    )
+    if row is None:
+        raise ApiError(404, 40401, "优惠券不存在或不属于当前账号")
+    if row.kind != "discount":
+        raise ApiError(409, 40903, "该优惠券不是折扣券，请在活动中心兑换")
+    if row.status != "active":
+        raise ApiError(409, 40904, "优惠券已被使用、锁定或已失效")
+    if row.expires_at and row.expires_at <= utcnow():
+        raise ApiError(409, 40905, "优惠券已过期")
+    percent, minimum, maximum = _coupon_value(row)
+    if amount_cents < minimum:
+        raise ApiError(409, 40906, "订单金额未达到该优惠券的使用门槛")
+    discount = amount_cents * percent // 100
+    if maximum:
+        discount = min(discount, maximum)
+    discount = max(0, min(discount, amount_cents))
+    if discount <= 0:
+        raise ApiError(409, 40907, "该订单没有可抵扣金额")
+    return row, discount
+
+
+def lock(db: Session, coupon: MarketingCoupon, order_no: str, minutes: int):
+    """把 active 券原子地锁到订单；并发失败返回 409。"""
+    now = utcnow()
+    until = now + timedelta(minutes=minutes)
+    result = db.execute(
+        update(MarketingCoupon)
+        .where(
+            MarketingCoupon.id == coupon.id,
+            MarketingCoupon.status == "active",
+        )
+        .values(
+            status="locked",
+            locked_at=now,
+            locked_until=until,
+            locked_ref=order_no,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        raise ApiError(409, 40904, "优惠券已被其他订单占用，请更换优惠券")
+    db.flush()
+
+
+def release(db: Session, order_no: str):
+    """订单取消/关闭时释放该订单锁定的券。"""
+    db.execute(
+        update(MarketingCoupon)
+        .where(
+            MarketingCoupon.status == "locked",
+            MarketingCoupon.locked_ref == order_no,
+        )
+        .values(status="active", locked_at=None, locked_until=None, locked_ref=None)
+        .execution_options(synchronize_session=False)
+    )
+
+
+def consume(db: Session, order_no: str):
+    """履约时把锁定券核销；没有锁定券时静默。"""
+    now = utcnow()
+    db.execute(
+        update(MarketingCoupon)
+        .where(
+            MarketingCoupon.status == "locked",
+            MarketingCoupon.locked_ref == order_no,
+        )
+        .values(
+            status="used",
+            used_at=now,
+            locked_at=None,
+            locked_until=None,
+            locked_ref=None,
+        )
+        .execution_options(synchronize_session=False)
+    )

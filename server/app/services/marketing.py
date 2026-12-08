@@ -143,6 +143,9 @@ def coupon_payload(row):
         "status": row.status,
         "expires_at": row.expires_at.isoformat() if row.expires_at else None,
         "used_at": row.used_at.isoformat() if row.used_at else None,
+        "locked_at": row.locked_at.isoformat() if row.locked_at else None,
+        "locked_until": row.locked_until.isoformat() if row.locked_until else None,
+        "locked_ref": row.locked_ref,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
 
@@ -293,6 +296,14 @@ def _validate_reward(reward_type, reward_value):
             raise ApiError(400, 40004, "会员优惠券必须填写正的天数")
         if kind == "token_units" and int(value.get("units") or 0) <= 0:
             raise ApiError(400, 40004, "Token 优惠券必须填写正的数量")
+        if kind == "discount":
+            percent = int(value.get("percent_off") or 0)
+            if percent <= 0 or percent > 90:
+                raise ApiError(400, 40004, "折扣券减免比例必须在 1%-90% 之间")
+            if int(value.get("min_amount_cents") or 0) < 0:
+                raise ApiError(400, 40004, "折扣券最低消费不能为负")
+            if int(value.get("max_discount_cents") or 0) < 0:
+                raise ApiError(400, 40004, "折扣券最高抵扣不能为负")
     if reward_type == "feature" and not str(value.get("feature") or "").strip():
         raise ApiError(400, 40006, "功能权益必须填写标识")
 

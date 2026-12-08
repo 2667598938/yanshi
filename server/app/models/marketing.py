@@ -135,7 +135,8 @@ class MarketingCoupon(Base):
     __table_args__ = (
         UniqueConstraint("code", name="uq_marketing_coupon_code"),
         CheckConstraint(
-            "status IN ('active','used','revoked','expired')", name="ck_marketing_coupon_status"
+            "status IN ('active','locked','used','revoked','expired')",
+            name="ck_marketing_coupon_status",
         ),
         CheckConstraint(
             "kind IN ('membership_days','token_units','discount')", name="ck_marketing_coupon_kind"
@@ -155,4 +156,7 @@ class MarketingCoupon(Base):
     )
     expires_at = Column(DateTime, nullable=True)
     used_at = Column(DateTime, nullable=True)
+    locked_at = Column(DateTime, nullable=True)
+    locked_until = Column(DateTime, nullable=True)
+    locked_ref = Column(String(32), nullable=True, index=True)
     created_at = Column(DateTime, default=now, nullable=False)

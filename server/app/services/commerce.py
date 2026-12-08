@@ -29,7 +29,7 @@ from ..models import (
 from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..time import utcnow
-from . import payment_adapters
+from . import coupon, payment_adapters
 from .billing import VIP_PLANS_DEFAULT
 
 MODES = {"disabled", "manual", "sandbox", "wechat", "alipay"}
@@ -153,6 +153,9 @@ def order_payload(row, *, include_payments=False, db=None):
         "amount_cny": f"{Decimal(row.amount_cents) / 100:.2f}",
         "currency": row.currency,
         "product": row.product_snapshot,
+        "coupon_code": row.coupon_code,
+        "discount_cents": row.discount_cents,
+        "original_amount_cents": row.amount_cents + row.discount_cents,
         "refunded_cents": row.refunded_cents,
         "paid_at": row.paid_at.isoformat() if row.paid_at else None,
         "fulfilled_at": row.fulfilled_at.isoformat() if row.fulfilled_at else None,
@@ -257,7 +260,7 @@ def manual_purchasable(db, settings):
     return payment_mode(db, settings) == "manual"
 
 
-def create_order(db, settings, user, sku, idempotency_key):
+def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
     if not purchasable(db, settings):
         raise ApiError(403, 40301, "购买暂未开放，请使用邀请码或等待管理员开启")
     existing = db.scalar(
@@ -276,19 +279,28 @@ def create_order(db, settings, user, sku, idempotency_key):
     if product is None:
         raise ApiError(404, 40401, "商品不存在或已下架")
     snapshot = product_payload(product)
+    discount = 0
+    locked_coupon = None
+    if coupon_code:
+        locked_coupon, discount = coupon.quote(db, user, coupon_code, product.price_cents)
     row = CommerceOrder(
         order_no=_order_no(),
         user_id=user.id,
         product_id=product.id,
         product_snapshot=snapshot,
-        amount_cents=product.price_cents,
+        amount_cents=product.price_cents - discount,
         currency=product.currency,
         status="pending",
         payment_status="pending",
         fulfillment_status="none",
         idempotency_key=idempotency_key,
+        coupon_id=locked_coupon.id if locked_coupon else None,
+        coupon_code=locked_coupon.code if locked_coupon else "",
+        discount_cents=discount,
     )
     db.add(row)
+    if locked_coupon is not None:
+        coupon.lock(db, locked_coupon, row.order_no, coupon.ONLINE_LOCK_MINUTES)
     try:
         db.commit()
     except IntegrityError:
@@ -436,10 +448,27 @@ def _fulfill(db, order):
             memo="订单实收",
         )
     )
+    coupon.consume(db, order.order_no)
     order.fulfillment_status = "done"
     order.fulfilled_at = utcnow()
     order.status = "fulfilled"
     db.commit()
+
+
+def cancel_order(db, settings, user, order_no):
+    """用户取消未发起支付的订单，释放折扣券。"""
+    _write(db)
+    order = _get_order(db, order_no)
+    if order.user_id != user.id:
+        raise ApiError(404, 40401, "订单不存在")
+    if order.payment_status != "pending" or order.status != "pending":
+        raise ApiError(409, 40901, "已发起支付或已处理的订单不能取消")
+    order.status = "closed"
+    order.payment_status = "closed"
+    order.closed_at = utcnow()
+    coupon.release(db, order.order_no)
+    db.commit()
+    return order
 
 
 def mark_paid(
@@ -457,6 +486,8 @@ def mark_paid(
     """支付成功统一入口；金额/币种/归属校验通过后只履约一次。"""
     _write(db)
     order = _get_order(db, order_no)
+    if order.status in {"closed", "refunded"}:
+        raise ApiError(409, 40901, "订单已关闭，支付回调不能履约，请人工核对")
     existing_event = db.scalar(
         select(CommercePaymentEvent).where(
             CommercePaymentEvent.provider == provider,

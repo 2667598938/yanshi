@@ -88,6 +88,19 @@ async function onlinePay() {
   }
 }
 
+async function cancelOrder() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    order.value = await commerceApi.cancelOrder(order.value.order_no)
+    toast('订单已取消，折扣券已释放')
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    busy.value = false
+  }
+}
+
 async function requestRefund() {
   if (busy.value) return
   const reason = refundReason.value.trim()
@@ -140,6 +153,13 @@ onMounted(load)
             <span class="label">金额</span>
             <span class="amount">{{ fmt(order.amount_cents) }}</span>
           </div>
+          <div v-if="order.discount_cents" class="row">
+            <span class="label">折扣券</span>
+            <span class="hint">
+              {{ order.coupon_code }} · 原价 {{ fmt(order.original_amount_cents) }}，抵扣
+              {{ fmt(order.discount_cents) }}
+            </span>
+          </div>
           <div class="row">
             <span class="label">状态</span>
             <span class="status" :class="order.status">
@@ -177,6 +197,14 @@ onMounted(load)
           <p v-if="payLink && onlineProvider" class="hint pay-link">
             若未自动打开，<a :href="payLink" target="_blank" rel="noopener">手动继续支付</a>
           </p>
+          <button
+            v-if="order.payment_status === 'pending'"
+            class="ghost"
+            :disabled="busy"
+            @click="cancelOrder"
+          >
+            取消订单
+          </button>
         </div>
 
         <div v-if="canRefund" class="card pay-card">

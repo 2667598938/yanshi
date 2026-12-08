@@ -81,6 +81,7 @@ class CommerceOrder(Base):
             name="ck_commerce_order_fulfillment_status",
         ),
         CheckConstraint("amount_cents >= 0", name="ck_commerce_order_amount"),
+        CheckConstraint("discount_cents >= 0", name="ck_commerce_order_discount"),
     )
 
     id = Column(Integer, primary_key=True)
@@ -94,6 +95,11 @@ class CommerceOrder(Base):
     payment_status = Column(String(16), nullable=False, default="pending", server_default="pending")
     fulfillment_status = Column(String(16), nullable=False, default="none", server_default="none")
     idempotency_key = Column(String(64), nullable=True)
+    coupon_id = Column(
+        ForeignKey("marketing_coupons.id", name="fk_commerce_order_coupon"), nullable=True
+    )
+    coupon_code = Column(String(32), nullable=False, default="", server_default="")
+    discount_cents = Column(Integer, nullable=False, default=0, server_default="0")
     paid_at = Column(DateTime)
     fulfilled_at = Column(DateTime)
     closed_at = Column(DateTime)

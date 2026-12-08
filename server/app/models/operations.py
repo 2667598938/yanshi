@@ -91,6 +91,7 @@ class CommerceManualOrder(Base):
         ),
         CheckConstraint("source IN ('manual', 'gift')", name="ck_commerce_manual_order_source"),
         CheckConstraint("amount_cents >= 0", name="ck_commerce_manual_order_amount"),
+        CheckConstraint("discount_cents >= 0", name="ck_commerce_manual_order_discount"),
     )
 
     id = Column(Integer, primary_key=True)
@@ -105,6 +106,11 @@ class CommerceManualOrder(Base):
     )
     source = Column(String(8), nullable=False, default="manual", server_default="manual")
     idempotency_key = Column(String(64), nullable=True)
+    coupon_id = Column(
+        ForeignKey("marketing_coupons.id", name="fk_manual_order_coupon"), nullable=True
+    )
+    coupon_code = Column(String(32), nullable=False, default="", server_default="")
+    discount_cents = Column(Integer, nullable=False, default=0, server_default="0")
     contact_snapshot = Column(JSON, nullable=False, default=list)
     buyer_note = Column(String(500), nullable=False, default="", server_default="")
     proof_keys = Column(JSON, nullable=False, default=list)

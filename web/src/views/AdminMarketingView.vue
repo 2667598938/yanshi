@@ -72,6 +72,9 @@ const emptyForm = () => ({
   reward_days: 0,
   reward_units: 0,
   coupon_kind: 'membership_days',
+  discount_percent: 20,
+  discount_max_yuan: 0,
+  discount_min_yuan: 0,
   reward_feature: '',
   reward_valid_days: 30,
   auto_approve: true,
@@ -128,6 +131,9 @@ function setForm(item) {
   form.reward_days = Number((item.reward_value || {}).days || 0)
   form.reward_units = Number((item.reward_value || {}).units || 0)
   form.coupon_kind = (item.reward_value || {}).kind || 'membership_days'
+  form.discount_percent = Number((item.reward_value || {}).percent_off || 20)
+  form.discount_max_yuan = Number((item.reward_value || {}).max_discount_cents || 0) / 100
+  form.discount_min_yuan = Number((item.reward_value || {}).min_amount_cents || 0) / 100
   form.reward_feature = (item.reward_value || {}).feature || ''
   form.reward_valid_days = item.reward_valid_days
   form.auto_approve = item.auto_approve
@@ -160,8 +166,14 @@ function buildBody() {
     reward_value.units = Number(form.reward_units || 0)
   } else if (form.reward_type === 'coupon') {
     reward_value.kind = form.coupon_kind
-    reward_value.days = Number(form.reward_days || 1)
-    reward_value.units = Number(form.reward_units || 0)
+    if (form.coupon_kind === 'discount') {
+      reward_value.percent_off = Number(form.discount_percent || 0)
+      reward_value.max_discount_cents = Math.round(Number(form.discount_max_yuan || 0) * 100)
+      reward_value.min_amount_cents = Math.round(Number(form.discount_min_yuan || 0) * 100)
+    } else {
+      reward_value.days = Number(form.reward_days || 1)
+      reward_value.units = Number(form.reward_units || 0)
+    }
   } else if (form.reward_type === 'feature') {
     reward_value.feature = form.reward_feature.trim()
   }
@@ -481,10 +493,18 @@ onMounted(load)
               <option v-for="r in rewards" :key="r[0]" :value="r[0]">{{ r[1] }}</option>
             </select></label
           >
-          <label v-if="['membership_days', 'vip_trial', 'coupon'].includes(form.reward_type)"
+          <label
+            v-if="
+              ['membership_days', 'vip_trial'].includes(form.reward_type) ||
+              (form.reward_type === 'coupon' && form.coupon_kind !== 'discount')
+            "
             >会员天数<input v-model.number="form.reward_days" type="number" min="0"
           /></label>
-          <label v-if="['token_units', 'coupon'].includes(form.reward_type)"
+          <label
+            v-if="
+              form.reward_type === 'token_units' ||
+              (form.reward_type === 'coupon' && form.coupon_kind !== 'discount')
+            "
             >Token 数量<input v-model.number="form.reward_units" type="number" min="0"
           /></label>
           <label v-if="form.reward_type === 'coupon'"
@@ -494,6 +514,27 @@ onMounted(load)
               <option value="discount">折扣</option>
             </select></label
           >
+          <label v-if="form.reward_type === 'coupon' && form.coupon_kind === 'discount'"
+            >减免比例（%）<input
+              v-model.number="form.discount_percent"
+              type="number"
+              min="1"
+              max="90"
+          /></label>
+          <label v-if="form.reward_type === 'coupon' && form.coupon_kind === 'discount'"
+            >最低消费（元）<input
+              v-model.number="form.discount_min_yuan"
+              type="number"
+              min="0"
+              step="0.01"
+          /></label>
+          <label v-if="form.reward_type === 'coupon' && form.coupon_kind === 'discount'"
+            >最高抵扣（元，0 不限）<input
+              v-model.number="form.discount_max_yuan"
+              type="number"
+              min="0"
+              step="0.01"
+          /></label>
           <label v-if="form.reward_type === 'feature'"
             >功能标识<input v-model="form.reward_feature" placeholder="ai_unlimited"
           /></label>
