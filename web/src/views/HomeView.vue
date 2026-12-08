@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import NoticeBar from '../components/NoticeBar.vue'
 import SchoolHero from '../components/SchoolHero.vue'
 import TimeNodesHome from '../components/TimeNodesHome.vue'
 import { useRouter } from 'vue-router'
@@ -356,6 +357,7 @@ async function finish() {
         {{ app.heroCollapsed ? '展开梦校' : '收起梦校' }}
       </button>
     </header>
+    <NoticeBar />
     <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school">
       <SchoolHero compact :admission="admission" />
     </div>

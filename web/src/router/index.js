@@ -44,6 +44,12 @@ export const routes = [
     meta: { title: '营销活动', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
+    path: '/admin/notices',
+    name: 'admin-notices',
+    component: () => import('../views/AdminNoticesView.vue'),
+    meta: { title: '定向公告', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
     path: '/admin/contacts',
     name: 'admin-contacts',
     component: () => import('../views/AdminContactsView.vue'),

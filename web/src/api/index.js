@@ -231,6 +231,15 @@ export const adminSupportApi = {
   update: (ticketNo, body) => http.patch(`/admin/support/tickets/${ticketNo}`, body),
 }
 
+export const adminNoticeApi = {
+  list: () => http.get('/admin/notices'),
+  create: (body) => http.post('/admin/notices', body),
+  patch: (id, body) => http.patch(`/admin/notices/${id}`, body),
+  publish: (id) => http.post(`/admin/notices/${id}/publish`, {}),
+  revoke: (id) => http.post(`/admin/notices/${id}/revoke`, {}),
+  stats: (id) => http.get(`/admin/notices/${id}/stats`),
+}
+
 export const adminMarketingApi = {
   campaigns: () => http.get('/admin/marketing/campaigns'),
   createCampaign: (body) => http.post('/admin/marketing/campaigns', body),
@@ -278,6 +287,10 @@ export const errorTypeApi = {
   create: (name) => http.post('/mistake/error-types', { name }),
   rename: (id, name) => http.put(`/mistake/error-types/${id}`, { name }),
   remove: (id) => http.del(`/mistake/error-types/${id}`),
+}
+
+export const noticeApi = {
+  active: (placement = 'message') => http.get('/notices/active', { query: { placement } }),
 }
 
 export const messageApi = {

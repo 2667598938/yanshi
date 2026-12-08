@@ -24,6 +24,7 @@ from .routers import (
     inspirations,
     marketing,
     messages,
+    notice,
     oauth,
     operations,
     phone,
@@ -180,6 +181,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(vip.router)
     app.include_router(commerce.router)
     app.include_router(marketing.router)
+    app.include_router(notice.router)
     app.include_router(operations.router)
     app.include_router(support.router)
     app.include_router(messages.router)

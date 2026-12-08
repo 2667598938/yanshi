@@ -109,6 +109,7 @@ class Message(Base):
 
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
+    notice_id = Column(ForeignKey("notices.id"), nullable=True, index=True)
     kind = Column(String(24), nullable=False, default="system")  # system|apply|vip|content
     title = Column(String(80), nullable=False)
     content = Column(String(500), nullable=False, default="", server_default="")

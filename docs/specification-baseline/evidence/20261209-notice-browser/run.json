@@ -1,0 +1,17 @@
+{
+  "user": "notice-reader-96746269@test.com",
+  "title": "浏览器验收公告 96746269",
+  "admin_created_and_published": true,
+  "message_id": 155,
+  "home_banner_visible": true,
+  "message_center_visible": true,
+  "stats": "浏览器验收公告 96746269 · 送达数据 29 目标用户 29 写入站内消息 1 真实已读 3.45% 阅读率  这里区分发送记录与真实已读；未接短信/外部推送，不声称外部送达成功。",
+  "console_errors": [],
+  "failed_responses": [],
+  "expected_auth_probes": [
+    "401 http://127.0.0.1:27341/api/v1/auth/refresh",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "401 http://127.0.0.1:27341/api/v1/auth/refresh",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}
