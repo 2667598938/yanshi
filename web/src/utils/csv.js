@@ -3,9 +3,12 @@ import { fmtClock } from './time'
 
 export function csvCell(value) {
   let text = value == null ? '' : String(value)
-  // 防止 Excel 把单元格当公式执行
-  if (/^[=+@-]/.test(text)) text = "'" + text
-  if (/[",\r\n]/.test(text) || text !== text.trim()) {
+  const needsQuotes = /[",\r\n]/.test(text) || text !== text.trim()
+  // 检查前导制表符、换行和忽略空白后的半角或全角公式前缀。
+  const startsWithControl = /^[^\S\t\r\n]*[\t\r\n]/u.test(text)
+  const startsWithFormula = /^[=+@＝＋＠－-]/u.test(text.trimStart())
+  if (startsWithControl || startsWithFormula) text = "'" + text
+  if (needsQuotes) {
     return '"' + text.replace(/"/g, '""') + '"'
   }
   return text

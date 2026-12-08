@@ -1,6 +1,27 @@
 import { expect, it } from 'vitest'
 import { buildSessionsCsv, csvCell } from '../src/utils/csv'
 
+it.each([
+  ['  =1+1', "\"'  =1+1\""],
+  ['\t备注', "\"'\t备注\""],
+  [' \n备注', "\"' \n备注\""],
+  ['　＋1', "\"'　＋1\""],
+  ['＝1+1', "'＝1+1"],
+  ['普通 =1+1', '普通 =1+1'],
+  ['  普通备注', '"  普通备注"'],
+])('CSV 单元格安全保留文本 %j', (value, encoded) => {
+  expect(csvCell(value)).toBe(encoded)
+})
+
+it('统计 CSV 的科目和备注都经过公式前缀防护', () => {
+  const csv = buildSessionsCsv(
+    [{ date: '2026-12-08', actualSec: 600, note: '  =1+1' }],
+    () => '＋1',
+    () => '刷题',
+  )
+  expect(csv.split('\r\n')[1]).toBe("2026-12-08,,番茄钟,'＋1,刷题,10,\"'  =1+1\"")
+})
+
 it('毫秒开始时间能导出为时分，不再对数字调用 slice', () => {
   const ms = new Date(2026, 9, 26, 8, 5).getTime()
   const text = buildSessionsCsv(
