@@ -46,3 +46,29 @@ it.each([
     wrapper.unmount()
   }
 })
+
+it('没有每日目标时继续显示真实本周时长，不推算目标和完成率', async () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useClockStore(pinia).today = '2026-12-03'
+  useAuthStore(pinia).user = { id: 732, daily_goal_min: null }
+  useTimerStore(pinia).sessions = [
+    { id: 'focus', date: '2026-12-01', status: 'done', actualSec: 1800 },
+  ]
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/stats', component: StatsView },
+      { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+    ],
+  })
+  await router.push('/stats')
+  const wrapper = mount(StatsView, { global: { plugins: [pinia, router] } })
+  try {
+    expect(wrapper.get('.goal-num').text()).toBe('30 分钟')
+    expect(wrapper.get('.goal-note').text()).toBe('未设置每日目标')
+    expect(wrapper.find('.goal-ring').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})

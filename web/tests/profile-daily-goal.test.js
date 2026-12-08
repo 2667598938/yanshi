@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { activateAccount, activeAccountId, db } from '../src/db'
+import { useAppStore } from '../src/stores/app'
 import { useAuthStore } from '../src/stores/auth'
 import { useTimerStore } from '../src/stores/timer'
 import MeView from '../src/views/MeView.vue'
@@ -56,8 +57,31 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
+it('当前账号未选梦校时，名片与设置不显示设备上旧账号的记录', async () => {
+  await activateAccount(userId)
+  const router = await openProfile('/me')
+  const auth = useAuthStore()
+  const app = useAppStore()
+  app.dreamSchool = 'pku'
+  await flushPromises()
+  expect(wrapper.get('.school-chip').text()).toBe('选择你的梦校')
+
+  await router.push('/me/content')
+  await flushPromises()
+  const schoolRow = wrapper.findAll('button.row').find((row) => row.text().includes('我的梦校'))
+  expect(schoolRow.get('.row-val').text()).toBe('尚未选择梦校')
+
+  auth.user = { ...auth.user, target_school: 'tsinghua' }
+  await flushPromises()
+  expect(schoolRow.get('.row-val').text()).toBe('清华')
+  await router.push('/me/account')
+  await flushPromises()
+  expect(wrapper.get('.school-chip').text()).toContain('清华大学')
+})
+
 it.each([
   { minutes: 0, rate: 0, fill: 0 },
+  { minutes: 29 / 60, rate: 1, fill: 1 },
   { minutes: 30, rate: 50, fill: 50 },
   { minutes: 60, rate: 100, fill: 100 },
   { minutes: 72, rate: 120, fill: 100 },
