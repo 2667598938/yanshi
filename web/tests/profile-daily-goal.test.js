@@ -58,6 +58,7 @@ afterEach(async () => {
 
 it.each([
   { minutes: 0, rate: 0, fill: 0 },
+  { minutes: 29 / 60, rate: 1, fill: 1 },
   { minutes: 30, rate: 50, fill: 50 },
   { minutes: 60, rate: 100, fill: 100 },
   { minutes: 72, rate: 120, fill: 100 },
