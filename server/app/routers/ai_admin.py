@@ -137,6 +137,7 @@ def reconcile_wallet_run(run_id: UUID4, request: Request, db=Depends(get_db)):
 class FreeAIUserLimits(BaseModel):
     model_config = ConfigDict(extra='forbid')
     daily_tokens: int = Field(ge=0, le=100_000_000, strict=True)
+    daily_requests: int | None = Field(default=None, ge=0, le=100_000_000, strict=True)
     paused: bool = False
 
 
@@ -153,9 +154,11 @@ def free_ai_policy_key(db, scope, target):
     if scope == 'platform' and target == 'default':
         return 'ai_free_limits:platform'
     if scope == 'users':
+        if target == 'default':
+            return ai_free_budget.user_policy_key(target)
         user_id = int(target) if target.isascii() and target.isdecimal() and len(target) <= 10 else 0
         if user_id and db.get(User, user_id):
-            return f'ai_free_limits:user:{user_id}'
+            return ai_free_budget.user_policy_key(user_id)
     if scope == 'providers' and db.get(AIPlatformConnection, target):
         return f'ai_free_limits:connection:{target}'
     if scope == 'models' and db.get(AIPlatformModel, target):
@@ -181,7 +184,11 @@ def get_free_ai_policy(scope: Literal['platform', 'users', 'providers', 'models'
                        db=Depends(get_db)):
     policy = ai_free_budget.read_policy(db, free_ai_policy_key(db, scope, target))
     if scope == 'users' and policy is not None:
-        return ok(FreeAIUserLimits(daily_tokens=policy['daily_tokens'], paused=policy.get('paused', False)).model_dump())
+        return ok(FreeAIUserLimits(
+            daily_tokens=policy['daily_tokens'],
+            daily_requests=policy.get('daily_requests'),
+            paused=policy.get('paused', False),
+        ).model_dump(exclude_none=True))
     return ok(policy)
 
 
@@ -192,7 +199,13 @@ def put_free_ai_user_limits(target: str, body: FreeAIUserLimits, actor=Depends(g
 
 @router.get('/free-ai/usage/{scope}/{target}')
 def get_free_ai_usage(scope: Literal['platform', 'users', 'providers', 'models'], target: str, db=Depends(get_db)):
-    policy = ai_free_budget.read_policy(db, free_ai_policy_key(db, scope, target))
+    key = free_ai_policy_key(db, scope, target)
+    if scope == 'users':
+        if target == 'default':
+            raise ApiError(404, 40421, '免费用量需查询具体用户')
+        policy = ai_free_budget.effective_user_policy(db, int(target))
+    else:
+        policy = ai_free_budget.read_policy(db, key)
     return ok(ai_free_budget.summary(db, scope, target, policy, utcnow()))
 
 

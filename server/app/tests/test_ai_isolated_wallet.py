@@ -119,7 +119,8 @@ def test_admin_free_ai_policies_are_separate_and_access_controlled(wallet):
     user_limits = {'daily_tokens': 1000, 'paused': True}
     assert client.put(user_url, headers=member, json=user_limits).status_code == 403
     assert client.put(user_url, headers=admin, json={**user_limits, 'daily_tokens': -1}).status_code == 400
-    assert client.put(user_url, headers=admin, json={**user_limits, 'daily_requests': 5}).status_code == 400
+    assert client.put(user_url, headers=admin, json={**user_limits, 'daily_requests': True}).status_code == 400
+    assert client.put(user_url, headers=admin, json={**user_limits, 'daily_requests': -1}).status_code == 400
     assert data(client.get(user_url, headers=admin)) is None
     assert data(client.put(user_url, headers=admin, json=user_limits)) == user_limits
     assert data(client.get(user_url, headers=admin)) == user_limits
@@ -130,18 +131,59 @@ def test_admin_free_ai_policies_are_separate_and_access_controlled(wallet):
     assert client.put(f'{path}/models/missing', headers=admin, json=budget).status_code == 404
 
 
-def enable_free_ai(wallet, *, token_limit=400, budget_minor=8):
+def enable_free_ai(wallet, *, token_limit=400, budget_minor=8, default_user=False, daily_requests=None):
     client, admin, _, _, uid, model_id, _ = wallet
     model = data(client.get(ADMIN + '/models', headers=admin))['items'][0]
     connection_id = model['connection_id']
     path = ADMIN + '/free-ai/policies'
     budget = {'currency': 'USD', 'daily_minor': budget_minor, 'warning_percent': 80}
-    data(client.put(f'{path}/users/{uid}', headers=admin, json={'daily_tokens': token_limit}))
+    user_target = 'default' if default_user else uid
+    limits = {'daily_tokens': token_limit}
+    if daily_requests is not None:
+        limits['daily_requests'] = daily_requests
+    data(client.put(f'{path}/users/{user_target}', headers=admin, json=limits))
     data(client.put(f'{path}/platform/default', headers=admin, json=budget))
     data(client.put(f'{path}/providers/{connection_id}', headers=admin, json=budget))
     data(client.put(f'{path}/models/{model_id}', headers=admin, json={**budget, 'max_request_minor': 4}))
     client.app.state.settings.ai_isolated_free_enabled = True
     return connection_id, budget
+
+
+def test_free_ai_default_request_limit_and_user_override(wallet, upstream):
+    client, admin, member, _, uid, _, _ = wallet
+    path = ADMIN + '/free-ai/policies'
+    enable_free_ai(wallet, budget_minor=100, default_user=True, daily_requests=1)
+    assert data(client.get(f'{path}/users/default', headers=admin)) == {
+        'daily_tokens': 400, 'daily_requests': 1, 'paused': False,
+    }
+    assert data(client.get(f'{path}/users/{uid}', headers=admin)) is None
+
+    first = events(send(wallet, 'default-first'))[-1]['receipt']
+    assert events(send(wallet, 'default-first'))[-1]['receipt'] == first
+    assert len(upstream[0]) == 1
+    denied = send(wallet, 'default-second')
+    assert denied.status_code == 429 and denied.json()['code'] == 42925
+    assert len(upstream[0]) == 1
+
+    usage_url = f'{ADMIN}/free-ai/usage/users/{uid}'
+    usage = data(client.get(usage_url, headers=admin))
+    assert usage['active_requests'] == 1
+    assert usage['user_limits']['daily_requests'] == 1
+    assert client.get(usage_url, headers=member).status_code == 403
+
+    data(client.put(f'{path}/users/{uid}', headers=admin, json={'daily_tokens': 450}))
+    assert send(wallet, 'default-second').status_code == 429
+    assert data(client.get(usage_url, headers=admin))['user_limits'] == {
+        'daily_tokens': 450, 'daily_requests': 1, 'paused': False,
+    }
+
+    data(client.put(f'{path}/users/{uid}', headers=admin, json={
+        'daily_tokens': 400, 'daily_requests': 2,
+    }))
+    second = events(send(wallet, 'default-second'))[-1]['receipt']
+    assert second['billing_mode'] == 'free' and second['debited_units'] == 0
+    assert len(upstream[0]) == 2
+    assert data(client.get(usage_url, headers=admin))['active_requests'] == 2
 
 
 def test_free_ai_known_tokens_release_unused_tokens_without_wallet_debit(wallet, upstream):

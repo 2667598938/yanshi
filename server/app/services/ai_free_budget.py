@@ -16,8 +16,20 @@ def read_policy(db, key):
     return json.loads(row.config_value) if row else None
 
 
+def user_policy_key(target):
+    return f'ai_free_limits:user:{target}'
+
+
+def effective_user_policy(db, user_id):
+    default = read_policy(db, user_policy_key('default'))
+    override = read_policy(db, user_policy_key(user_id))
+    if default is None:
+        return override
+    return {**default, **(override or {})}
+
+
 def _policies(db, user_id, connection_id, model_id):
-    user = read_policy(db, f'ai_free_limits:user:{user_id}')
+    user = effective_user_policy(db, user_id)
     budgets = (
         read_policy(db, 'ai_free_limits:platform'),
         read_policy(db, f'ai_free_limits:connection:{connection_id}'),
@@ -59,8 +71,13 @@ def reserve(db, run, connection_id, at):
     entry = AIFreeReservation
     active = (entry.day == day, entry.state != 'released')
     tokens = run.policy['input_max'] + run.policy['max_output']
-    consumed = db.scalar(select(func.coalesce(func.sum(func.coalesce(entry.actual_tokens, entry.token_ceiling)), 0))
-                         .where(*active, entry.user_id == run.user_id))
+    requests, consumed = db.execute(select(
+        func.count(),
+        func.coalesce(func.sum(func.coalesce(entry.actual_tokens, entry.token_ceiling)), 0),
+    ).where(*active, entry.user_id == run.user_id)).one()
+    request_limit = user.get('daily_requests')
+    if request_limit is not None and requests >= request_limit:
+        raise ApiError(429, 42925, '免费 AI 今日调用额度不足')
     if consumed + tokens > user['daily_tokens']:
         raise ApiError(429, 42925, '免费 AI 今日 Token 额度不足')
 
@@ -128,6 +145,7 @@ def summary(db, scope, target, policy, at):
     currency = policy.get('currency') if policy else None
     statement = select(
         func.count().label('requests'),
+        func.count().filter(entry.state != 'released').label('active_requests'),
         func.coalesce(func.sum(entry.actual_tokens), 0).label('known_tokens'),
         func.coalesce(func.sum(entry.token_ceiling).filter(
             entry.actual_tokens.is_(None), entry.state != 'released',
@@ -144,6 +162,7 @@ def summary(db, scope, target, policy, at):
     comparable = currency is not None and not row.currency_mismatches
     return {
         'day': day, 'requests': row.requests, 'known_tokens': int(row.known_tokens),
+        'active_requests': row.active_requests, 'user_limits': policy if scope == 'users' else None,
         'held_tokens': int(row.held_tokens), 'awaiting_statement': row.awaiting_statement,
         'held_minor': int(row.held_minor) if comparable else None, 'currency': currency,
         'matched_statement_minor': int(row.actual_minor) if comparable and row.matched_statements else None,
