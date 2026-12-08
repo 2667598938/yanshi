@@ -82,9 +82,7 @@ def learning_changes(
 @router.post("/admin/group-members/{uid}")
 @router.delete("/admin/group-members/{uid}")
 def retired_membership(uid: int, user=Depends(get_admin)):
-    raise ApiError(
-        410, 41001, "旧全站共享小组已停用，请由用户凭房间邀请或申请加入好友房间"
-    )
+    raise ApiError(410, 41001, "旧全站共享小组已停用，请由用户凭房间邀请或申请加入好友房间")
 
 
 class SiteHeartbeat(HeartbeatInput):

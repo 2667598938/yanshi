@@ -86,9 +86,7 @@ def transform(upload, *, avatar, max_bytes):
     except Exception:
         if result:
             result.close()
-        raise ApiError(
-            400, 40001, "图片无效；仅接受 JPG/PNG/WebP，边长不超过 4096"
-        ) from None
+        raise ApiError(400, 40001, "图片无效；仅接受 JPG/PNG/WebP，边长不超过 4096") from None
     finally:
         PROCESS_SLOTS.release()
 
@@ -96,7 +94,13 @@ def transform(upload, *, avatar, max_bytes):
 def used_bytes(db, user_id, *, lock=False):
     # Deleted metadata is charged until its physical object has been removed.
     if lock:
-        return sum(db.scalars(select(Attachment.size_bytes).where(Attachment.uploader_id==user_id).with_for_update()).all())
+        return sum(
+            db.scalars(
+                select(Attachment.size_bytes)
+                .where(Attachment.uploader_id == user_id)
+                .with_for_update()
+            ).all()
+        )
     value = db.scalar(
         select(func.coalesce(func.sum(Attachment.size_bytes), 0)).where(
             Attachment.uploader_id == user_id
@@ -148,9 +152,7 @@ def can_view(row, user, db=None):
         return any(
             school.logo_key == row.object_key
             or row.object_key in json.loads(school.album_keys or "[]")
-            for school in db.scalars(
-                select(School).where(School.owner_id == user.id)
-            ).all()
+            for school in db.scalars(select(School).where(School.owner_id == user.id)).all()
         )
     if user.role == "admin" and row.biz_type == "inspiration":
         return True
@@ -159,9 +161,13 @@ def can_view(row, user, db=None):
 
 def create_attachment(db, settings, user, biz_type, processed, size, width, height):
     from ..database import begin_development_transaction
-    if db.get_bind().dialect.name=='sqlite' and not db.connection().connection.driver_connection.in_transaction:
+
+    if (
+        db.get_bind().dialect.name == "sqlite"
+        and not db.connection().connection.driver_connection.in_transaction
+    ):
         begin_development_transaction(db)
-    db.scalar(select(User).where(User.id==user.id).with_for_update())
+    db.scalar(select(User).where(User.id == user.id).with_for_update())
     if used_bytes(db, user.id, lock=True) + size > settings.storage_quota_bytes:
         raise ApiError(403, 40301, "图片存储配额不足（每人 200MB）")
     key = f"{biz_type}/{user.id}/{secrets.token_hex(16)}.jpg"
@@ -189,13 +195,22 @@ def mark_deleted(row):
 def purge_deleted_attachments(session_factory, settings, limit=100):
     """Retry physical deletion before releasing quota; active attachments are excluded."""
     from .image_storage import ImageStorage
+
     with session_factory() as db:
-        rows=db.scalars(select(Attachment).where(Attachment.deleted_at.is_not(None)).order_by(Attachment.id).limit(limit)).all()
-        purged=0
+        rows = db.scalars(
+            select(Attachment)
+            .where(Attachment.deleted_at.is_not(None))
+            .order_by(Attachment.id)
+            .limit(limit)
+        ).all()
+        purged = 0
         for row in rows:
-            try:ImageStorage.for_attachment(settings,row).delete(row.object_key)
-            except (ApiError,OSError):continue
-            db.delete(row);purged+=1
+            try:
+                ImageStorage.for_attachment(settings, row).delete(row.object_key)
+            except (ApiError, OSError):
+                continue
+            db.delete(row)
+            purged += 1
         db.commit()
         return purged
 
@@ -210,9 +225,7 @@ def referenced_keys(db, user_id):
     if user and user.avatar_key:
         keys.add(user.avatar_key)
     for record in db.scalars(
-        select(LearningRecord).where(
-            LearningRecord.user_id == user_id, LearningRecord.deleted == 0
-        )
+        select(LearningRecord).where(LearningRecord.user_id == user_id, LearningRecord.deleted == 0)
     ).all():
         try:
             body = json.loads(record.body or "{}")
@@ -228,9 +241,7 @@ def referenced_keys(db, user_id):
             keys.update(key for key in json.loads(school.album_keys or "[]") if key)
         except (TypeError, ValueError):
             pass
-    for row in db.scalars(
-        select(Inspiration).where(Inspiration.user_id == user_id)
-    ).all():
+    for row in db.scalars(select(Inspiration).where(Inspiration.user_id == user_id)).all():
         if row.image_key:
             keys.add(row.image_key)
     for image_keys in db.scalars(
@@ -249,13 +260,9 @@ def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS):
     cutoff = utcnow() - timedelta(hours=grace_hours)
     used = referenced_keys(db, user_id)
     rows = db.scalars(
-        select(Attachment).where(
-            Attachment.uploader_id == user_id, Attachment.deleted_at.is_(None)
-        )
+        select(Attachment).where(Attachment.uploader_id == user_id, Attachment.deleted_at.is_(None))
     ).all()
-    return [
-        row for row in rows if row.object_key not in used and row.created_at <= cutoff
-    ]
+    return [row for row in rows if row.object_key not in used and row.created_at <= cutoff]
 
 
 def storage_summary(db, user_id, quota_bytes, *, grace_hours=ORPHAN_GRACE_HOURS):

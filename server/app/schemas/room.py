@@ -37,8 +37,8 @@ class RoomCreate(BaseModel):
 
     name: str = Field(min_length=2, max_length=20)
     room_type: Literal["text_room", "av_room"] = "text_room"
-    capacity: Optional[Literal[6,20,25,50,100]] = None
-    media_mode: Literal["mesh","sfu"] = "mesh"
+    capacity: Optional[Literal[6, 20, 25, 50, 100]] = None
+    media_mode: Literal["mesh", "sfu"] = "mesh"
     intro: str = Field(default="", max_length=200)
     visibility: Literal["public", "private"] = "private"
 

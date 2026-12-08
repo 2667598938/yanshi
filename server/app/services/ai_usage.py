@@ -59,9 +59,9 @@ def reserve(db, user_id, limit, exhausted_message=None):
     if changed != 1:
         db.rollback()
         raise ApiError(
-            429, 42901,
-            exhausted_message
-            or "今日 AI 请求额度已用完，次日北京时间零点重置",
+            429,
+            42901,
+            exhausted_message or "今日 AI 请求额度已用完，次日北京时间零点重置",
         )
     db.commit()
     return day
@@ -120,24 +120,41 @@ def platform_probe_metrics(db, now):
     attempt = AIPlatformAttempt
     statement = AIPlatformStatementEntry
     status = case(
-        (and_(attempt.status == 'dispatching', attempt.created_at <= now - PLATFORM_ATTEMPT_TIMEOUT), 'unknown'),
+        (
+            and_(
+                attempt.status == "dispatching",
+                attempt.created_at <= now - PLATFORM_ATTEMPT_TIMEOUT,
+            ),
+            "unknown",
+        ),
         else_=attempt.status,
     )
     currency = func.coalesce(statement.currency, attempt.currency)
     cost = func.coalesce(statement.amount_minor, attempt.cost_minor)
     cost_known = and_(cost.is_not(None), currency.is_not(None))
-    rows = db.execute(select(
-        status.label('status'), currency.label('currency'), func.count().label('requests'),
-        func.count(attempt.latency_ms).label('latency_samples'),
-        func.coalesce(func.sum(attempt.latency_ms), 0).label('latency_ms'),
-        func.coalesce(func.sum(attempt.input_tokens), 0).label('inputs'),
-        func.coalesce(func.sum(attempt.output_tokens), 0).label('outputs'),
-        func.count().filter(and_(attempt.input_tokens.is_not(None), attempt.output_tokens.is_not(None))).label('usage_samples'),
-        func.count().filter(cost_known).label('cost_samples'),
-        func.coalesce(func.sum(case((cost_known, cost))), 0).label('cost_minor'),
-    ).select_from(attempt).outerjoin(statement, statement.attempt_id == attempt.id).where(
-        attempt.created_at >= start, attempt.created_at < end,
-    ).group_by(status, currency))
+    rows = db.execute(
+        select(
+            status.label("status"),
+            currency.label("currency"),
+            func.count().label("requests"),
+            func.count(attempt.latency_ms).label("latency_samples"),
+            func.coalesce(func.sum(attempt.latency_ms), 0).label("latency_ms"),
+            func.coalesce(func.sum(attempt.input_tokens), 0).label("inputs"),
+            func.coalesce(func.sum(attempt.output_tokens), 0).label("outputs"),
+            func.count()
+            .filter(and_(attempt.input_tokens.is_not(None), attempt.output_tokens.is_not(None)))
+            .label("usage_samples"),
+            func.count().filter(cost_known).label("cost_samples"),
+            func.coalesce(func.sum(case((cost_known, cost))), 0).label("cost_minor"),
+        )
+        .select_from(attempt)
+        .outerjoin(statement, statement.attempt_id == attempt.id)
+        .where(
+            attempt.created_at >= start,
+            attempt.created_at < end,
+        )
+        .group_by(status, currency)
+    )
 
     by_status = defaultdict(int)
     actual_costs = defaultdict(int)
@@ -145,7 +162,7 @@ def platform_probe_metrics(db, now):
     inputs = outputs = usage_pending = cost_pending = 0
     for row in rows:
         by_status[row.status] += row.requests
-        if row.status == 'dispatching':
+        if row.status == "dispatching":
             continue
         terminal += row.requests
         latency_samples += row.latency_samples
@@ -158,108 +175,174 @@ def platform_probe_metrics(db, now):
             actual_costs[row.currency] += row.cost_minor
 
     return {
-        'source': 'admin_probes', 'period_start': iso(start), 'period_end': iso(end),
-        'requests': sum(by_status.values()), 'terminal_requests': terminal, 'by_status': dict(by_status),
-        'success_rate': by_status.get('succeeded', 0) / terminal if terminal else None,
-        'average_latency_ms': latency_ms / latency_samples if latency_samples else None,
-        'latency_samples': latency_samples, 'input_tokens': inputs, 'output_tokens': outputs,
-        'usage_pending': usage_pending, 'cost_pending': cost_pending,
-        'actual_costs': [{'currency': code, 'amount_minor': amount} for code, amount in sorted(actual_costs.items())],
+        "source": "admin_probes",
+        "period_start": iso(start),
+        "period_end": iso(end),
+        "requests": sum(by_status.values()),
+        "terminal_requests": terminal,
+        "by_status": dict(by_status),
+        "success_rate": by_status.get("succeeded", 0) / terminal if terminal else None,
+        "average_latency_ms": latency_ms / latency_samples if latency_samples else None,
+        "latency_samples": latency_samples,
+        "input_tokens": inputs,
+        "output_tokens": outputs,
+        "usage_pending": usage_pending,
+        "cost_pending": cost_pending,
+        "actual_costs": [
+            {"currency": code, "amount_minor": amount}
+            for code, amount in sorted(actual_costs.items())
+        ],
     }
 
 
 def platform_attempt_view(row, statement=None):
     status = row.status
     error = row.error
-    if status == 'dispatching' and utcnow() - row.created_at >= PLATFORM_ATTEMPT_TIMEOUT:
-        status, error = 'unknown', 'attempt_expired'
+    if status == "dispatching" and utcnow() - row.created_at >= PLATFORM_ATTEMPT_TIMEOUT:
+        status, error = "unknown", "attempt_expired"
     return {
-        'id': row.id, 'model_id': row.model_id, 'connection_id': row.connection_id,
-        'actor_id': row.actor_id, 'capability': row.capability, 'status': status, 'error': error,
-        'usage_quality': row.usage_quality, 'input_tokens': row.input_tokens, 'output_tokens': row.output_tokens,
-        'usage_details': row.usage_details, 'provider_request_id': row.provider_request_id,
-        'served_model': row.served_model, 'latency_ms': row.latency_ms,
-        'cost_minor': statement.amount_minor if statement else row.cost_minor,
-        'estimated_cost_minor': row.estimated_cost_minor,
-        'statement_entry_id': statement.id if statement else None,
-        'reserved_cost_minor': row.reserved_cost_minor, 'reserved_currency': row.reserved_currency,
-        'currency': statement.currency if statement else row.currency, 'created_at': iso(row.created_at),
+        "id": row.id,
+        "model_id": row.model_id,
+        "connection_id": row.connection_id,
+        "actor_id": row.actor_id,
+        "capability": row.capability,
+        "status": status,
+        "error": error,
+        "usage_quality": row.usage_quality,
+        "input_tokens": row.input_tokens,
+        "output_tokens": row.output_tokens,
+        "usage_details": row.usage_details,
+        "provider_request_id": row.provider_request_id,
+        "served_model": row.served_model,
+        "latency_ms": row.latency_ms,
+        "cost_minor": statement.amount_minor if statement else row.cost_minor,
+        "estimated_cost_minor": row.estimated_cost_minor,
+        "statement_entry_id": statement.id if statement else None,
+        "reserved_cost_minor": row.reserved_cost_minor,
+        "reserved_currency": row.reserved_currency,
+        "currency": statement.currency if statement else row.currency,
+        "created_at": iso(row.created_at),
     }
 
 
 def statement_entry_view(row):
     return {
-        'id': row.id, 'connection_id': row.connection_id, 'attempt_id': row.attempt_id,
-        'free_run_id': row.free_run_id,
-        'statement_ref': row.statement_ref, 'line_ref': row.line_ref,
-        'provider_request_id': row.provider_request_id, 'currency': row.currency,
-        'amount_minor': row.amount_minor, 'status': row.status, 'created_at': iso(row.created_at),
+        "id": row.id,
+        "connection_id": row.connection_id,
+        "attempt_id": row.attempt_id,
+        "free_run_id": row.free_run_id,
+        "statement_ref": row.statement_ref,
+        "line_ref": row.line_ref,
+        "provider_request_id": row.provider_request_id,
+        "currency": row.currency,
+        "amount_minor": row.amount_minor,
+        "status": row.status,
+        "created_at": iso(row.created_at),
     }
 
 
 def record_statement_entry(db, actor_id, connection_id, body):
     lock_configuration(db)
     get_connection(db, connection_id)
-    row = db.scalar(select(AIPlatformStatementEntry).where(
-        AIPlatformStatementEntry.connection_id == connection_id,
-        AIPlatformStatementEntry.statement_ref == body.statement_ref,
-        AIPlatformStatementEntry.line_ref == body.line_ref,
-    ))
+    row = db.scalar(
+        select(AIPlatformStatementEntry).where(
+            AIPlatformStatementEntry.connection_id == connection_id,
+            AIPlatformStatementEntry.statement_ref == body.statement_ref,
+            AIPlatformStatementEntry.line_ref == body.line_ref,
+        )
+    )
     fields = body.model_dump()
     if row is not None and any(getattr(row, field) != value for field, value in fields.items()):
-        raise ApiError(409, 40924, '该账单行已录入，金额或请求标识不同')
+        raise ApiError(409, 40924, "该账单行已录入，金额或请求标识不同")
     if row is not None and (row.attempt_id is not None or row.free_run_id is not None):
         db.commit()
         return statement_entry_view(row)
 
     before = row.status if row is not None else None
     if row is None:
-        row = AIPlatformStatementEntry(connection_id=connection_id, actor_id=actor_id, status='unmatched', **fields)
+        row = AIPlatformStatementEntry(
+            connection_id=connection_id, actor_id=actor_id, status="unmatched", **fields
+        )
         db.add(row)
-    candidates = db.scalars(select(AIPlatformAttempt).where(
-        AIPlatformAttempt.connection_id == connection_id,
-        AIPlatformAttempt.provider_request_id == body.provider_request_id,
-    ).limit(2)).all()
-    free = db.scalars(select(AIFreeReservation).where(
-        AIFreeReservation.connection_id == connection_id,
-        AIFreeReservation.provider_request_id == body.provider_request_id,
-    ).limit(2)).all()
+    candidates = db.scalars(
+        select(AIPlatformAttempt)
+        .where(
+            AIPlatformAttempt.connection_id == connection_id,
+            AIPlatformAttempt.provider_request_id == body.provider_request_id,
+        )
+        .limit(2)
+    ).all()
+    free = db.scalars(
+        select(AIFreeReservation)
+        .where(
+            AIFreeReservation.connection_id == connection_id,
+            AIFreeReservation.provider_request_id == body.provider_request_id,
+        )
+        .limit(2)
+    ).all()
     total = len(candidates) + len(free)
-    row.status = 'unmatched' if total <= 1 else 'ambiguous'
+    row.status = "unmatched" if total <= 1 else "ambiguous"
     if total == 1 and candidates:
         attempt = candidates[0]
-        if attempt.status == 'dispatching':
-            row.status = 'unmatched'
-        elif attempt.reserved_currency != row.currency or (attempt.currency and attempt.currency != row.currency):
-            row.status = 'currency_mismatch'
-        elif attempt.cost_minor is not None or db.scalar(select(AIPlatformStatementEntry.id).where(
-            AIPlatformStatementEntry.attempt_id == attempt.id,
-        )) is not None:
-            row.status = 'already_reconciled'
+        if attempt.status == "dispatching":
+            row.status = "unmatched"
+        elif attempt.reserved_currency != row.currency or (
+            attempt.currency and attempt.currency != row.currency
+        ):
+            row.status = "currency_mismatch"
+        elif (
+            attempt.cost_minor is not None
+            or db.scalar(
+                select(AIPlatformStatementEntry.id).where(
+                    AIPlatformStatementEntry.attempt_id == attempt.id,
+                )
+            )
+            is not None
+        ):
+            row.status = "already_reconciled"
         else:
             row.attempt_id = attempt.id
             if attempt.estimated_cost_minor is None:
-                row.status = 'matched_no_estimate'
+                row.status = "matched_no_estimate"
             else:
-                row.status = 'matched' if attempt.estimated_cost_minor == row.amount_minor else 'amount_difference'
+                row.status = (
+                    "matched"
+                    if attempt.estimated_cost_minor == row.amount_minor
+                    else "amount_difference"
+                )
     if total == 1 and free:
         reservation = free[0]
         if reservation.currency != row.currency:
-            row.status = 'currency_mismatch'
-        elif reservation.state == 'awaiting_statement':
-            existing = db.scalar(select(AIPlatformStatementEntry.id).where(
-                AIPlatformStatementEntry.free_run_id == reservation.run_id,
-            ))
+            row.status = "currency_mismatch"
+        elif reservation.state == "awaiting_statement":
+            existing = db.scalar(
+                select(AIPlatformStatementEntry.id).where(
+                    AIPlatformStatementEntry.free_run_id == reservation.run_id,
+                )
+            )
             if existing is not None:
-                row.status = 'already_reconciled'
+                row.status = "already_reconciled"
             else:
                 row.free_run_id = reservation.run_id
-                row.status = 'ceiling_exceeded' if row.amount_minor > reservation.cost_ceiling_minor else 'matched_no_estimate'
+                row.status = (
+                    "ceiling_exceeded"
+                    if row.amount_minor > reservation.cost_ceiling_minor
+                    else "matched_no_estimate"
+                )
     db.flush()
     if before != row.status:
-        record_change(db, actor_id, 'supplier.statement', connection_id, {
-            'before': before, 'after': row.status, 'statement_entry_id': row.id, 'attempt_id': row.attempt_id,
-            'free_run_id': row.free_run_id,
-        })
+        record_change(
+            db,
+            actor_id,
+            "supplier.statement",
+            connection_id,
+            {
+                "before": before,
+                "after": row.status,
+                "statement_entry_id": row.id,
+                "attempt_id": row.attempt_id,
+                "free_run_id": row.free_run_id,
+            },
+        )
     db.commit()
     return statement_entry_view(row)

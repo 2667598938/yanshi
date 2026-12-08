@@ -28,9 +28,7 @@ class Room(Base):
     intro = Column(String(500), default="", server_default="")
     owner_id = Column(ForeignKey("users.id"), nullable=True)
     capacity = Column(Integer, default=50, server_default="50", nullable=False)
-    visibility = Column(
-        String(12), default="private", server_default="private", nullable=False
-    )
+    visibility = Column(String(12), default="private", server_default="private", nullable=False)
     room_type = Column(
         String(24),
         default="text_room",
@@ -52,9 +50,7 @@ class RoomMember(Base):
     role = Column(
         String(12), default="member", server_default="member", nullable=False
     )  # owner|member
-    sharing_confirmed = Column(
-        Boolean, default=False, server_default="0", nullable=False
-    )
+    sharing_confirmed = Column(Boolean, default=False, server_default="0", nullable=False)
     joined_at = Column(DateTime, default=now, nullable=False)
 
 
@@ -62,16 +58,12 @@ class RoomPresence(Base):
     """在线 / 专注状态，由前端 30s 心跳驱动；查询时以 90 秒阈值判定离线。"""
 
     __tablename__ = "room_presence"
-    __table_args__ = (
-        UniqueConstraint("room_id", "user_id", name="uq_presence_room_user"),
-    )
+    __table_args__ = (UniqueConstraint("room_id", "user_id", name="uq_presence_room_user"),)
 
     id = Column(Integer, primary_key=True)
     room_id = Column(ForeignKey("rooms.id"), nullable=False, index=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
-    status = Column(
-        String(12), default="offline", server_default="offline", nullable=False
-    )
+    status = Column(String(12), default="offline", server_default="offline", nullable=False)
     # offline | idle | focusing | resting
     subject_client_id = Column(String(500), default="", server_default="")
     subject_name = Column(String(100), default="", server_default="")
@@ -93,9 +85,7 @@ class RoomJoinApply(Base):
     id = Column(Integer, primary_key=True)
     room_id = Column(ForeignKey("rooms.id"), nullable=False)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
-    status = Column(
-        String(12), default="pending", server_default="pending", nullable=False
-    )
+    status = Column(String(12), default="pending", server_default="pending", nullable=False)
     message = Column(String(200), default="", server_default="", nullable=False)
     # 待审时为 f'{room_id}-{user_id}'，审批后置 NULL，让同一人可再次申请
     pending_key = Column(String(40), nullable=True)

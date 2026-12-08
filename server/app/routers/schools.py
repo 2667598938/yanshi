@@ -30,21 +30,13 @@ def initialize_schools(db, user):
     """
     with account_write(db, user.id):
         db.refresh(user)
-        existing = set(
-            db.scalars(
-                select(School.key).where(School.owner_id == user.id)
-            ).all()
-        )
+        existing = set(db.scalars(select(School.key).where(School.owner_id == user.id)).all())
         deleted = set(
             db.scalars(
-                select(DeletedBuiltinSchool.key).where(
-                    DeletedBuiltinSchool.user_id == user.id
-                )
+                select(DeletedBuiltinSchool.key).where(DeletedBuiltinSchool.user_id == user.id)
             ).all()
         )
-        for source in db.scalars(
-            select(School).where(School.owner_id.is_(None))
-        ).all():
+        for source in db.scalars(select(School).where(School.owner_id.is_(None))).all():
             if source.key in existing or source.key in deleted:
                 continue
             db.add(
@@ -106,9 +98,7 @@ def to_dict(row: School):
 def list_schools(db=Depends(get_db), user=Depends(get_current_user)):
     initialize_schools(db, user)
     rows = db.scalars(
-        select(School)
-        .where(School.owner_id == user.id)
-        .order_by(School.sort_order, School.id)
+        select(School).where(School.owner_id == user.id).order_by(School.sort_order, School.id)
     ).all()
     return ok([to_dict(r) for r in rows])
 
@@ -122,15 +112,11 @@ def get_school(key: str, db=Depends(get_db), user=Depends(get_current_user)):
 
 @router.post("/schools")
 @router.post("/admin/schools", dependencies=[Depends(get_admin)], deprecated=True)
-def create_school(
-    body: SchoolInput, db=Depends(get_db), admin=Depends(get_current_user)
-):
+def create_school(body: SchoolInput, db=Depends(get_db), admin=Depends(get_current_user)):
     initialize_schools(db, admin)
     with account_write(db, admin.id):
         validate_school_images(db, [body.logo_key, *body.album_keys], admin)
-        if db.scalar(
-            select(School.id).where(School.key == body.key, School.owner_id == admin.id)
-        ):
+        if db.scalar(select(School.id).where(School.key == body.key, School.owner_id == admin.id)):
             raise ApiError(409, 40901, "院校标识已存在")
         now = utcnow()
         row = School(
@@ -188,7 +174,9 @@ def append_school_album(
         row = owned_school(db, user, key)
         current = json.loads(row.album_keys or "[]")
         existing_keys = set(current)
-        added = list(dict.fromkeys(image for image in body.album_keys if image not in existing_keys))
+        added = list(
+            dict.fromkeys(image for image in body.album_keys if image not in existing_keys)
+        )
         if added:
             validate_school_images(db, added, user)
             row.album_keys = json.dumps([*current, *added], ensure_ascii=False)
@@ -202,14 +190,8 @@ def delete_school(key: str, db=Depends(get_db), user=Depends(get_current_user)):
     initialize_schools(db, user)
     with account_write(db, user.id):
         row = owned_school(db, user, key)
-        if row.is_builtin and not db.get(
-            DeletedBuiltinSchool, (user.id, key)
-        ):
-            db.add(
-                DeletedBuiltinSchool(
-                    user_id=user.id, key=key, deleted_at=utcnow()
-                )
-            )
+        if row.is_builtin and not db.get(DeletedBuiltinSchool, (user.id, key)):
+            db.add(DeletedBuiltinSchool(user_id=user.id, key=key, deleted_at=utcnow()))
         db.delete(row)
         db.commit()
     return ok()

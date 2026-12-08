@@ -6,7 +6,12 @@ from sqlalchemy import select, update
 from ..deps import require_enabled_feature, audit, get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..models import Attachment, Inspiration, User
-from ..schemas.community import InspirationInput, InspirationNote, InspirationReview, InspirationTakedown
+from ..schemas.community import (
+    InspirationInput,
+    InspirationNote,
+    InspirationReview,
+    InspirationTakedown,
+)
 from ..serializers import iso
 from ..services.messages import create_message
 from ..time import utcnow
@@ -71,9 +76,7 @@ def bullet_quotes(db=Depends(get_db)):
 @router.get("/inspirations/mine")
 def my_inspirations(user=Depends(get_current_user), db=Depends(get_db)):
     rows = db.scalars(
-        select(Inspiration)
-        .where(Inspiration.user_id == user.id)
-        .order_by(Inspiration.id.desc())
+        select(Inspiration).where(Inspiration.user_id == user.id).order_by(Inspiration.id.desc())
     ).all()
     return ok([item_dict(r) for r in rows])
 

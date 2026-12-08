@@ -88,21 +88,14 @@ def test_public_room_create_join_and_isolation(client):
     )
     assert joined2.status_code == 200
     cid = joined2.json()["data"]["members"][-1]["user_id"]
-    assert (
-        client.delete(f"/api/v1/rooms/{rid}/members/{cid}", headers=ah).status_code
-        == 200
-    )
+    assert client.delete(f"/api/v1/rooms/{rid}/members/{cid}", headers=ah).status_code == 200
     after = client.get(f"/api/v1/rooms/{rid}", headers=ah).json()["data"]
     assert all(m["user_id"] != cid for m in after["members"])
 
     # 房主改名、换码、解散
-    updated = client.patch(
-        f"/api/v1/rooms/{rid}", headers=ah, json={"name": "冲刺小组 2.0"}
-    )
+    updated = client.patch(f"/api/v1/rooms/{rid}", headers=ah, json={"name": "冲刺小组 2.0"})
     assert updated.json()["data"]["name"].endswith("2.0")
-    new_code = client.post(f"/api/v1/rooms/{rid}/code", headers=ah).json()["data"][
-        "code"
-    ]
+    new_code = client.post(f"/api/v1/rooms/{rid}/code", headers=ah).json()["data"]["code"]
     assert len(new_code) == 6 and new_code != room["code"]
     assert client.delete(f"/api/v1/rooms/{rid}", headers=ah).status_code == 200
     assert client.get(f"/api/v1/rooms/{rid}", headers=ah).status_code == 404
@@ -122,9 +115,7 @@ def test_private_room_requires_code(client):
     rid = room["id"]
 
     # 非成员列表看不到，直接访问 403
-    assert all(
-        x["id"] != rid for x in client.get("/api/v1/rooms", headers=mh).json()["data"]
-    )
+    assert all(x["id"] != rid for x in client.get("/api/v1/rooms", headers=mh).json()["data"])
     assert client.get(f"/api/v1/rooms/{rid}", headers=mh).status_code == 403
 
     # 错误房间码 403，正确房间码可加入
@@ -180,7 +171,7 @@ def test_public_room_apply_and_owner_review(client):
     rid = room["id"]
 
     # 未加入：列表不可见、详情 403，但预览可看到申请入口
-    assert any(x["id"]==rid for x in client.get("/api/v1/rooms",headers=oh).json()["data"])
+    assert any(x["id"] == rid for x in client.get("/api/v1/rooms", headers=oh).json()["data"])
     assert client.get(f"/api/v1/rooms/{rid}", headers=oh).status_code == 403
     preview = client.get(f"/api/v1/rooms/{rid}/preview", headers=oh).json()["data"]
     assert preview["joined"] is False and preview["join_required"] is True
@@ -216,14 +207,10 @@ def test_public_room_apply_and_owner_review(client):
     )
 
     # 房主待审列表
-    pending = client.get(f"/api/v1/rooms/{rid}/applies", headers=ah).json()["data"][
-        "items"
-    ]
+    pending = client.get(f"/api/v1/rooms/{rid}/applies", headers=ah).json()["data"]["items"]
     assert len(pending) == 1
     assert "target_school" not in pending[0]  # 入房审批不泄露私人学习目标
-    assert (
-        pending[0]["nickname"] == "申请同学" and pending[0]["message"] == "想一起冲刺"
-    )
+    assert pending[0]["nickname"] == "申请同学" and pending[0]["message"] == "想一起冲刺"
 
     # 通过后立即成为成员，可正常进入
     approved = client.post(
@@ -268,9 +255,7 @@ def test_reject_then_reapply_allowed(client):
         headers=ah,
         json={"approve": False},
     )
-    assert (
-        rejected.status_code == 200 and rejected.json()["data"]["status"] == "rejected"
-    )
+    assert rejected.status_code == 200 and rejected.json()["data"]["status"] == "rejected"
     assert client.get(f"/api/v1/rooms/{rid}", headers=rh).status_code == 403
 
     second = client.post(
@@ -280,13 +265,11 @@ def test_reject_then_reapply_allowed(client):
     )
     assert second.status_code == 200, second.text
     assert second.json()["data"]["id"] != first_id
-    pending = client.get(f"/api/v1/rooms/{rid}/applies", headers=ah).json()["data"][
+    pending = client.get(f"/api/v1/rooms/{rid}/applies", headers=ah).json()["data"]["items"]
+    assert len(pending) == 1 and pending[0]["message"] == "第二次"
+    history = client.get(f"/api/v1/rooms/{rid}/applies?status=rejected", headers=ah).json()["data"][
         "items"
     ]
-    assert len(pending) == 1 and pending[0]["message"] == "第二次"
-    history = client.get(
-        f"/api/v1/rooms/{rid}/applies?status=rejected", headers=ah
-    ).json()["data"]["items"]
     assert [x["id"] for x in history] == [first_id]
 
 

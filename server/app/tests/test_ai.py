@@ -40,11 +40,24 @@ def friend(client, monkeypatch):
     return owner
 
 
-def authorize_test_model(monkeypatch, *, images=False, tools=False, provider="openai_compatible",
-                         base_url="https://provider.example/v1", model="test-model"):
+def authorize_test_model(
+    monkeypatch,
+    *,
+    images=False,
+    tools=False,
+    provider="openai_compatible",
+    base_url="https://provider.example/v1",
+    model="test-model",
+):
     """Exercise execution after authorization without opening the production billing gate."""
-    target = SimpleNamespace(provider=provider, base_url=base_url, api_key="fixture-platform-key",
-                             model=model, supports_images=images, supports_tools=tools)
+    target = SimpleNamespace(
+        provider=provider,
+        base_url=base_url,
+        api_key="fixture-platform-key",
+        model=model,
+        supports_images=images,
+        supports_tools=tools,
+    )
     reservations = {}
 
     def reserve(*, run_id):
@@ -127,9 +140,7 @@ def test_conversation_history_and_lifecycle(client, friend, fake_ark, monkeypatc
     # 第二轮应带历史（system + 上一轮 user/assistant + 本轮 user）
     assert len(fake_ark["messages"]) == 4  # system + 一轮历史 + 当前消息，缺省无学习摘要
 
-    detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=friend).json()[
-        "data"
-    ]
+    detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=friend).json()["data"]
     assert len(detail["messages"]) == 4
     assert detail["messages"][0]["role"] == "user"
     assert detail["messages"][1]["role"] == "assistant"
@@ -145,13 +156,8 @@ def test_conversation_history_and_lifecycle(client, friend, fake_ark, monkeypatc
         == 200
     )
     # 删除
-    assert (
-        client.delete(f"/api/v1/ai/conversations/{cid}", headers=friend).status_code
-        == 200
-    )
-    assert (
-        client.get(f"/api/v1/ai/conversations/{cid}", headers=friend).status_code == 404
-    )
+    assert client.delete(f"/api/v1/ai/conversations/{cid}", headers=friend).status_code == 200
+    assert client.get(f"/api/v1/ai/conversations/{cid}", headers=friend).status_code == 404
 
 
 def test_cannot_access_other_conversation(client, friend, fake_ark):
@@ -197,9 +203,7 @@ def test_chat_stream_sse(client, friend, monkeypatch):
         assert r.headers["content-type"].startswith("text/event-stream")
         body = "".join(r.iter_text())
 
-    events = [
-        json.loads(line[5:]) for line in body.splitlines() if line.startswith("data:")
-    ]
+    events = [json.loads(line[5:]) for line in body.splitlines() if line.startswith("data:")]
     assert [e["text"] for e in events if e["type"] == "delta"] == ["流式", "回复"]
     done = events[-1]
     assert done["type"] == "done"
@@ -207,9 +211,7 @@ def test_chat_stream_sse(client, friend, monkeypatch):
     assert done["conversation_id"] == cid
     assert done["prompt_tokens"] == 3
 
-    detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=friend).json()[
-        "data"
-    ]
+    detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=friend).json()["data"]
     assert [m["role"] for m in detail["messages"]] == ["user", "assistant"]
     assert detail["messages"][-1]["content"] == "流式回复"
 

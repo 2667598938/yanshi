@@ -12,9 +12,7 @@ def send(c, h, rows):
         headers=h,
         json={
             "operationId": uuid.uuid4().hex,
-            "changes": [
-                {"id": r["id"], "expectedRevision": 0, "record": r} for r in rows
-            ],
+            "changes": [{"id": r["id"], "expectedRevision": 0, "record": r} for r in rows],
         },
     )
 
@@ -99,8 +97,7 @@ def test_overlap_retained_but_not_counted(client):
     )
     with client.app.state.session_factory() as db:
         assert all(
-            db.get(LearningRecord, (1, k)).deleted == 0
-            and db.get(SessionFact, (1, k)).conflict
+            db.get(LearningRecord, (1, k)).deleted == 0 and db.get(SessionFact, (1, k)).conflict
             for k in ["overlap-a", "overlap-b"]
         )
 
@@ -199,10 +196,7 @@ def test_global_lease_excludes_second_device_and_release_is_scoped(client):
     assert denied.status_code == 409
     assert denied.json()["data"]["current"]["session_id"] == "lease-a"
     assert client.post("/api/v1/timer/release", headers=h, json=peer).status_code == 200
-    assert (
-        client.get("/api/v1/timer/current", headers=h).json()["data"]["session_id"]
-        == "lease-a"
-    )
+    assert client.get("/api/v1/timer/current", headers=h).json()["data"]["session_id"] == "lease-a"
     assert client.post("/api/v1/timer/release", headers=h, json=body).status_code == 200
     assert client.post("/api/v1/timer/start", headers=h, json=peer).status_code == 200
 
@@ -228,9 +222,7 @@ def test_overlap_resolution_needs_confirmation_and_unchanged_versions(client):
         ).status_code
         == 409
     )
-    result = client.post(
-        "/api/v1/timer/resolve", headers=h, json={**body, "confirmed": True}
-    )
+    result = client.post("/api/v1/timer/resolve", headers=h, json={**body, "confirmed": True})
     assert result.status_code == 200, result.text
     rows = client.get("/api/v1/sync/records", headers=h).json()["data"]["records"]
     by = {r["id"]: r for r in rows}
@@ -281,9 +273,7 @@ def test_two_devices_racing_for_global_timer_have_exactly_one_winner(client):
     assert sorted(codes) == [200, 409]
 
 
-def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(
-    client, monkeypatch
-):
+def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(client, monkeypatch):
     from datetime import timedelta
     from app.time import utcnow
 
@@ -295,14 +285,11 @@ def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(
         "started_at": record()["startedAt"],
     }
     assert client.post("/api/v1/timer/start", headers=h, json=a).status_code == 200
-    monkeypatch.setattr(
-        "app.routers.timer.utcnow", lambda: now + timedelta(seconds=130)
-    )
+    monkeypatch.setattr("app.routers.timer.utcnow", lambda: now + timedelta(seconds=130))
     b = {**a, "session_id": "recovered", "device_id": "new"}
     assert client.post("/api/v1/timer/start", headers=h, json=b).status_code == 200
     assert client.put("/api/v1/timer/heartbeat", headers=h, json=a).status_code == 409
     client.post("/api/v1/timer/release", headers=h, json=a)
     assert (
-        client.get("/api/v1/timer/current", headers=h).json()["data"]["session_id"]
-        == "recovered"
+        client.get("/api/v1/timer/current", headers=h).json()["data"]["session_id"] == "recovered"
     )

@@ -20,9 +20,7 @@ class LearningRecord(Base):
     id = Column(String(500), primary_key=True)
     body = Column(Text, nullable=False)  # JSON 字符串；软删时为 null 记录
     revision = Column(Integer, nullable=False, default=1, server_default="1")
-    deleted = Column(
-        Integer, nullable=False, default=0, server_default="0"
-    )  # 0 正常 1 已删
+    deleted = Column(Integer, nullable=False, default=0, server_default="0")  # 0 正常 1 已删
     updated_at = Column(DateTime, default=now, nullable=False, index=True)
 
 

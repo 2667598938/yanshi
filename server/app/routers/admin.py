@@ -49,9 +49,7 @@ from ..services.profile import profile_write
 from ..time import utcnow
 from .vip import FEATURE_LABELS
 
-router = APIRouter(
-    prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(get_admin)]
-)
+router = APIRouter(prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(get_admin)])
 
 
 @router.get("/diagnostics")
@@ -70,15 +68,10 @@ def diagnostics(request: Request):
             "ai_daily_limit": settings.ai_daily_limit,
             "ai_free_daily_limit": settings.ai_free_daily_limit,
             "ai_vip_daily_limit": settings.ai_vip_daily_limit,
-            "vip_prices_cny": {
-                p["key"]: p["price_cny"]
-                for p in billing.vip_plans(settings)
-            },
+            "vip_prices_cny": {p["key"]: p["price_cny"] for p in billing.vip_plans(settings)},
             "image_storage": settings.image_storage,
             "qiniu_configured": bool(
-                settings.qiniu_access_key
-                and settings.qiniu_secret_key
-                and settings.qiniu_bucket
+                settings.qiniu_access_key and settings.qiniu_secret_key and settings.qiniu_bucket
             ),
             "smtp_configured": bool(
                 settings.smtp_host and settings.smtp_user and settings.smtp_password
@@ -92,9 +85,7 @@ def diagnostics(request: Request):
                 and settings.sms_template_id
                 and settings.sms_sign_name
             ),
-            "wechat_configured": bool(
-                settings.wechat_app_id and settings.wechat_app_secret
-            ),
+            "wechat_configured": bool(settings.wechat_app_id and settings.wechat_app_secret),
             "qq_configured": bool(settings.qq_app_id and settings.qq_app_secret),
             "github_configured": bool(settings.github_client_id and settings.github_client_secret),
             "server_ai_configured": False,
@@ -217,9 +208,7 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     operation_count = db.scalar(select(func.count()).select_from(LearningOperation))
     conversation_count = db.scalar(select(func.count()).select_from(AIConversation))
     message_count = db.scalar(
-        select(func.count())
-        .select_from(RoomMessage)
-        .where(RoomMessage.deleted_at.is_(None))
+        select(func.count()).select_from(RoomMessage).where(RoomMessage.deleted_at.is_(None))
     )
     attachment_bytes = db.scalar(
         select(func.coalesce(func.sum(Attachment.size_bytes), 0)).where(
@@ -251,9 +240,7 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
 # ---------------------------------------------------------------- 成员管理
 @router.get("/members")
 def list_members(db=Depends(get_db)):
-    rows = db.scalars(
-        select(User).where(User.status != "deleted").order_by(User.id)
-    ).all()
+    rows = db.scalars(select(User).where(User.status != "deleted").order_by(User.id)).all()
     return ok([member_dict(u) for u in rows])
 
 
@@ -295,17 +282,14 @@ def legacy_permanent_vip(db=Depends(get_db)):
     grant/renew/set_expiry，新发永久已停售。
     """
     rows = db.scalars(
-        select(User).where(User.vip_permanent.is_(True), User.status != "deleted")
-        .order_by(User.id)
+        select(User).where(User.vip_permanent.is_(True), User.status != "deleted").order_by(User.id)
     ).all()
     return ok([member_dict(u) for u in rows])
 
 
 @router.put("/members/{uid}")
 @profile_write
-def update_member(
-    uid: int, body: AdminMemberUpdate, request: Request, db=Depends(get_db)
-):
+def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depends(get_db)):
     user = _get_member(db, uid)
     db.refresh(user, with_for_update=True)
     if body.target_school is not None or body.daily_goal_min is not None:
@@ -350,7 +334,8 @@ def update_member(
         elif body.vip_action == "permanent":
             # P5：永久 VIP 已停售，不再新发；历史永久见 /admin/vip/legacy。
             raise ApiError(
-                400, 40001,
+                400,
+                40001,
                 "永久 VIP 已停售，请按月/季/年发放（grant/renew/set_expiry），"
                 "默认定价月 19 元 / 季 49 元 / 年 149 元",
             )
@@ -373,9 +358,7 @@ def update_member(
             content = f"管理员已为你{'开通' if body.vip_action == 'grant' else '续期'} VIP，有效期至 {until}。"
         else:
             title = "VIP 已降级"
-            content = (
-                "管理员已将你的 VIP 降级，相关权益已停止；已保存的 AI Key 会保留。"
-            )
+            content = "管理员已将你的 VIP 降级，相关权益已停止；已保存的 AI Key 会保留。"
         create_message(
             db,
             user,
@@ -418,9 +401,7 @@ def update_member(
 
 
 @router.post("/members/{uid}/reset-password")
-def reset_member_password(
-    uid: int, body: AdminResetPassword, request: Request, db=Depends(get_db)
-):
+def reset_member_password(uid: int, body: AdminResetPassword, request: Request, db=Depends(get_db)):
     user = _get_member(db, uid)
     user.password_hash = hash_password(body.new_password)
     user.token_version += 1  # 旧 token 全部失效
@@ -596,9 +577,7 @@ def email_jobs(status: str = "all", db=Depends(get_db)):
 
 
 @router.post("/email-jobs/{job_id}/retry")
-def retry_email_job(
-    job_id: int, request: Request, db=Depends(get_db), admin=Depends(get_admin)
-):
+def retry_email_job(job_id: int, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     row = db.get(EmailJob, job_id)
     if not row:
         raise ApiError(404, 40401, "邮件任务不存在")
@@ -615,9 +594,7 @@ def retry_email_job(
 
 
 @router.post("/requests/{rid}/revoke")
-def revoke_request(
-    rid: int, request: Request, db=Depends(get_db), admin=Depends(get_admin)
-):
+def revoke_request(rid: int, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     row = db.get(FeatureRequest, rid)
     if not row:
         raise ApiError(404, 40401, "申请不存在")
@@ -709,9 +686,7 @@ def update_announcement(
         db,
         request,
         "admin.update_announcement",
-        detail=json.dumps(
-            {"id": ann_id, "before": before, "after": values}, ensure_ascii=False
-        ),
+        detail=json.dumps({"id": ann_id, "before": before, "after": values}, ensure_ascii=False),
     )
     db.commit()
     db.refresh(row)
@@ -738,9 +713,7 @@ def delete_announcement(ann_id: int, request: Request, db=Depends(get_db)):
 
 @router.get("/announcements")
 def list_announcements(db=Depends(get_db)):
-    rows = db.scalars(
-        select(Announcement).order_by(Announcement.id.desc()).limit(50)
-    ).all()
+    rows = db.scalars(select(Announcement).order_by(Announcement.id.desc()).limit(50)).all()
     return ok(
         [
             {
@@ -848,9 +821,13 @@ def update_config(
 ):
     if request.app.state.settings.auth_password_only and body.registration_open is True:
         raise ApiError(403, 40301, "内测期间仅支持账号密码登录，账号请由管理员创建")
-    settings=request.app.state.settings
-    if settings.environment=='production' and body.registration_open is True and not (settings.smtp_host and settings.smtp_user and settings.smtp_password):
-        raise ApiError(400,40001,'请先配置SMTP再开放注册')
+    settings = request.app.state.settings
+    if (
+        settings.environment == "production"
+        and body.registration_open is True
+        and not (settings.smtp_host and settings.smtp_user and settings.smtp_password)
+    ):
+        raise ApiError(400, 40001, "请先配置SMTP再开放注册")
     with sync_write_lock:
         db.scalar(select(User).where(User.id == admin.id).with_for_update())
         current = config_payload(db)
@@ -953,9 +930,7 @@ def batch_invites(
             vip_days=body.vip_days or 0,
             kind=body.kind,
             created_by=user.id,
-            expires_at=utcnow() + timedelta(days=body.expires_days)
-            if body.expires_days
-            else None,
+            expires_at=utcnow() + timedelta(days=body.expires_days) if body.expires_days else None,
         )
         db.add(row)
         rows.append(row)

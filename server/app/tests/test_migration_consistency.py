@@ -9,9 +9,7 @@ from app.seed import seed
 from app.time import utcnow
 
 
-def test_upgrade_legacy_null_mask_preserves_ciphertext_and_schema_matches(
-    tmp_path, monkeypatch
-):
+def test_upgrade_legacy_null_mask_preserves_ciphertext_and_schema_matches(tmp_path, monkeypatch):
     server = Path(__file__).resolve().parents[2]
     url = "sqlite:///" + (tmp_path / "migration.sqlite").as_posix()
     monkeypatch.setenv("DATABASE_URL", url)
@@ -105,16 +103,12 @@ def test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_con
         )
         db.add(r)
         db.flush()
-        db.add(
-            RoomMember(room_id=r.id, user_id=1, role="owner", sharing_confirmed=True)
-        )
+        db.add(RoomMember(room_id=r.id, user_id=1, role="owner", sharing_confirmed=True))
         db.add(
             LearningRecord(
                 user_id=1,
                 id="history",
-                body=json.dumps(
-                    {"type": "task", "id": "history", "title": "既有学习记录"}
-                ),
+                body=json.dumps({"type": "task", "id": "history", "title": "既有学习记录"}),
             )
         )
         db.add(
@@ -152,14 +146,9 @@ def test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_con
     with sessions() as db:
         assert db.scalar(select(Room)).capacity == 50
         assert db.scalar(select(Room)).code != "OLD001"
-        assert (
-            db.scalar(select(Room)).visibility == "public"
-        )  # Existing visibility is preserved.
+        assert db.scalar(select(Room)).visibility == "public"  # Existing visibility is preserved.
         assert db.scalar(select(RoomMember)).sharing_confirmed is False
-        assert (
-            json.loads(db.get(LearningRecord, (1, "history")).body)["title"]
-            == "既有学习记录"
-        )
+        assert json.loads(db.get(LearningRecord, (1, "history")).body)["title"] == "既有学习记录"
         assert db.get(SessionFact, (1, "validated")).actual_sec == 60
         assert db.execute(text("PRAGMA foreign_key_check")).all() == []
     command.check(config)

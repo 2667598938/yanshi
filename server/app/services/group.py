@@ -140,20 +140,14 @@ def shared_records(db, viewer, owner_id, after="", kind=None):
     if kind:
         query = query.where(func.json_extract(LearningRecord.body, "$.type") == kind)
     cursor = (
-        db.scalar(
-            select(func.max(LearningChange.id)).where(
-                LearningChange.user_id == owner_id
-            )
-        )
+        db.scalar(select(func.max(LearningChange.id)).where(LearningChange.user_id == owner_id))
         or 0
     )
     rows = db.scalars(query.order_by(LearningRecord.id).limit(200)).all()
     return {
         "items": [
             project(record)
-            for record in display_records(
-                db, owner_id, [json.loads(row.body) for row in rows]
-            )
+            for record in display_records(db, owner_id, [json.loads(row.body) for row in rows])
         ],
         "next": rows[-1].id if len(rows) == 200 else None,
         "cursor": cursor,
@@ -197,9 +191,7 @@ def shared_changes(db, viewer, owner_id, since):
         record = displayed.get(change.record_id)
         items[change.record_id] = {
             "id": change.record_id,
-            "record": project(record)
-            if record and record.get("type") in FIELDS
-            else None,
+            "record": project(record) if record and record.get("type") in FIELDS else None,
         }
     return {
         "items": list(items.values()),

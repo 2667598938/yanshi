@@ -47,9 +47,7 @@ def today():
 def session_record(rid, sec, day=None):
     now_ms = int(time.time() * 1000)
     if day and day != today():
-        now_ms = int(
-            datetime.fromisoformat(day).replace(hour=12, tzinfo=CN).timestamp() * 1000
-        )
+        now_ms = int(datetime.fromisoformat(day).replace(hour=12, tzinfo=CN).timestamp() * 1000)
     return {
         "id": rid,
         "type": "session",
@@ -180,9 +178,7 @@ def test_room_state_heartbeat_and_stats(client):
     assert me["total_sec"] == 1500
     assert me["streak"] == 1
     assert (
-        next(
-            row for row in state["ranking"]["today"] if row["user_id"] == me["user_id"]
-        )["sec"]
+        next(row for row in state["ranking"]["today"] if row["user_id"] == me["user_id"])["sec"]
         == me["today_sec"]
     )
 
@@ -193,9 +189,7 @@ def test_room_messages_and_goal(client):
     fh = register_friend(client, ah, "g1@test.com", "留言同学")
 
     # 发留言
-    r = client.post(
-        "/api/v1/room/messages", headers=fh, json={"content": "一起上岸，大雪深埋"}
-    )
+    r = client.post("/api/v1/room/messages", headers=fh, json={"content": "一起上岸，大雪深埋"})
     assert r.status_code == 200, r.text
     msg_id = r.json()["data"]["id"]
     assert r.json()["data"]["mine"] is True
@@ -223,27 +217,18 @@ def test_room_messages_and_goal(client):
     assert me["goal"]["target_score"] == "450"
 
     # 删除留言
-    assert (
-        client.delete(f"/api/v1/room/messages/{msg_id}", headers=fh).status_code == 200
-    )
+    assert client.delete(f"/api/v1/room/messages/{msg_id}", headers=fh).status_code == 200
     state = client.get("/api/v1/room", headers=ah).json()["data"]
     assert all(m["id"] != msg_id for m in state["messages"])
 
     # 不能删别人的留言
-    other = client.post(
-        "/api/v1/room/messages", headers=ah, json={"content": "管理员留言"}
-    )
+    other = client.post("/api/v1/room/messages", headers=ah, json={"content": "管理员留言"})
     other_id = other.json()["data"]["id"]
-    assert (
-        client.delete(f"/api/v1/room/messages/{other_id}", headers=fh).status_code
-        == 403
-    )
+    assert client.delete(f"/api/v1/room/messages/{other_id}", headers=fh).status_code == 403
 
 
 def test_account_limit_is_separate_from_room_membership(client):
-    client.app.state.settings.account_max_users = (
-        4  # 显式小规模账号上限，与房间席位分别校验。
-    )
+    client.app.state.settings.account_max_users = 4  # 显式小规模账号上限，与房间席位分别校验。
     admin = login(client, **ADMIN)
     ah = auth_header(admin["access_token"])
     # 已有管理员 1 人，再注册 1 人 + 管理员建 2 人 = 4 人
@@ -260,9 +245,7 @@ def test_account_limit_is_separate_from_room_membership(client):
         )
         assert r.status_code == 200, r.text
     state = client.get("/api/v1/room", headers=ah).json()["data"]
-    assert (
-        state["room"]["member_count"] == 2
-    )  # Admin-created accounts do not join automatically.
+    assert state["room"]["member_count"] == 2  # Admin-created accounts do not join automatically.
     # 第 5 人不允许
     r = client.post(
         "/api/v1/admin/members",
@@ -377,12 +360,8 @@ def test_ranking_today_week_all_aggregation(client):
     assert me["total_sec"] == 300, me  # 累计两条都算
 
     # 独立排行榜接口三种 range
-    wk = client.get(
-        "/api/v1/room/ranking", headers=ah, params={"range": "week"}
-    ).json()["data"]
-    al = client.get("/api/v1/room/ranking", headers=ah, params={"range": "all"}).json()[
-        "data"
-    ]
+    wk = client.get("/api/v1/room/ranking", headers=ah, params={"range": "week"}).json()["data"]
+    al = client.get("/api/v1/room/ranking", headers=ah, params={"range": "all"}).json()["data"]
     assert wk["range"] == "week" and al["range"] == "all"
     my_week = next(x for x in wk["items"] if x["user_id"] == me["user_id"])
     my_all = next(x for x in al["items"] if x["user_id"] == me["user_id"])

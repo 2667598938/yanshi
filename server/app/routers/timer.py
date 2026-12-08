@@ -57,10 +57,7 @@ def start(
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if (
-            body.started_at
-            > int(now.replace(tzinfo=timezone.utc).timestamp() * 1000) + 300000
-        ):
+        if body.started_at > int(now.replace(tzinfo=timezone.utc).timestamp() * 1000) + 300000:
             raise ApiError(422, 42201, "开始时间不能在未来")
         if (
             row
@@ -118,11 +115,7 @@ def release(body: LeaseInput, user=Depends(get_current_user), db=Depends(get_db)
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if (
-            row
-            and row.session_id == body.session_id
-            and row.device_id == body.device_id
-        ):
+        if row and row.session_id == body.session_id and row.device_id == body.device_id:
             db.delete(row)
         db.commit()
         return ok()
@@ -181,9 +174,7 @@ def conflict_groups(db, uid, lock=False):
 def conflicts(user=Depends(get_current_user), db=Depends(get_db)):
     invalid = []
     for row in db.scalars(
-        select(LearningRecord).where(
-            LearningRecord.user_id == user.id, LearningRecord.deleted == 0
-        )
+        select(LearningRecord).where(LearningRecord.user_id == user.id, LearningRecord.deleted == 0)
     ).all():
         record = json.loads(row.body)
         if record.get("type") == "session" and display_record(db, user.id, record).get(
@@ -254,9 +245,7 @@ def resolve(
                 request,
                 "timer.resolve_overlap",
                 user_id=user.id,
-                detail=json.dumps(
-                    {"keep": keep_ids, "deleted": [c["id"] for c in changes]}
-                ),
+                detail=json.dumps({"keep": keep_ids, "deleted": [c["id"] for c in changes]}),
             )
 
         execute_commands(

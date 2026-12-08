@@ -26,9 +26,7 @@ class User(Base):
     nickname = Column(String(40), nullable=False)
     avatar_key = Column(String(255), default="", server_default="")
     role = Column(String(12), nullable=False, default="member")  # admin | member
-    status = Column(
-        String(20), nullable=False, default="active"
-    )  # active | banned | deleted
+    status = Column(String(20), nullable=False, default="active")  # active | banned | deleted
     status_reason = Column(String(500), default="", server_default="")
 
     # 学习偏好（与前端「我的」设置对应）
@@ -44,12 +42,8 @@ class User(Base):
     is_private_mode = Column(Boolean, default=False, server_default="0", nullable=False)
     privacy_mode = synonym("is_private_mode")
     custom_motto = Column(String(500), nullable=False, default="", server_default="")
-    schools_initialized = Column(
-        Boolean, nullable=False, default=False, server_default="0"
-    )
-    time_nodes_initialized = Column(
-        Boolean, nullable=False, default=False, server_default="0"
-    )
+    schools_initialized = Column(Boolean, nullable=False, default=False, server_default="0")
+    time_nodes_initialized = Column(Boolean, nullable=False, default=False, server_default="0")
 
     vip_until = Column(DateTime)
     vip_permanent = Column(Boolean, nullable=False, default=False, server_default="0")
@@ -101,9 +95,7 @@ class LoginLog(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=True)
     email = Column(String(254), nullable=False, default="", server_default="")
-    result = Column(
-        String(20), nullable=False
-    )  # success | bad_password | banned | locked
+    result = Column(String(20), nullable=False)  # success | bad_password | banned | locked
     ip = Column(String(64), default="", server_default="")
     user_agent = Column(String(300), default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False, index=True)

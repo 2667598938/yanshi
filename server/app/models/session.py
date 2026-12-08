@@ -18,9 +18,7 @@ class SessionFact(Base):
     __table_args__ = (
         CheckConstraint("started_at >= 1767225600000", name="ck_session_start"),
         CheckConstraint("ended_at >= started_at", name="ck_session_interval"),
-        CheckConstraint(
-            "actual_sec >= 0 AND actual_sec <= 10800", name="ck_session_duration"
-        ),
+        CheckConstraint("actual_sec >= 0 AND actual_sec <= 10800", name="ck_session_duration"),
     )
     user_id = Column(ForeignKey("users.id"), primary_key=True)
     record_id = Column(String(500), primary_key=True)

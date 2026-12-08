@@ -62,9 +62,9 @@ def _resource_dict(row, owner, user, like_count, liked, favorited, full_link=Non
         # P5 精品资料：只标记，不做新支付；非 VIP 看到精品提示与脱敏链接。
         "is_premium": premium,
         "premium_hint": (
-            "精品资料：完整链接与提取码需 VIP（月/季/年）查看；"
-            "暂未接支付，开通见会员中心。"
-            if premium and not vip else ""
+            "精品资料：完整链接与提取码需 VIP（月/季/年）查看；暂未接支付，开通见会员中心。"
+            if premium and not vip
+            else ""
         ),
         **(
             {
@@ -99,9 +99,7 @@ def _lists(db, user, rows):
         return [], {}, set(), set()
     owners = {
         u.id: u
-        for u in db.scalars(
-            select(User).where(User.id.in_([r.user_id for r in rows]))
-        ).all()
+        for u in db.scalars(select(User).where(User.id.in_([r.user_id for r in rows]))).all()
     }
     counts = dict(
         db.execute(
@@ -203,9 +201,7 @@ def my_favorites(user=Depends(get_current_user), db=Depends(get_db)):
 
 
 @router.get("/favorite-mirror")
-def favorite_mirror(
-    after_id: int = 0, user=Depends(get_current_user), db=Depends(get_db)
-):
+def favorite_mirror(after_id: int = 0, user=Depends(get_current_user), db=Depends(get_db)):
     states = db.scalars(
         select(ResourceFavorite)
         .where(ResourceFavorite.user_id == user.id, ResourceFavorite.id > after_id)
@@ -314,9 +310,7 @@ def update_resource(
         raise ApiError(403, 40301, "只能编辑自己发布的资料")
     if body.personal_note is not None and row.user_id != user.id:
         raise ApiError(403, 40301, "个人备注仅本人可修改")
-    expected = (
-        body.expected_revision if body.expected_revision is not None else row.revision
-    )
+    expected = body.expected_revision if body.expected_revision is not None else row.revision
     if expected != row.revision:
         raise ApiError(409, 40902, "资料已变化，请刷新后再编辑")
     values = {
@@ -338,9 +332,7 @@ def update_resource(
         values["is_premium"] = False
     values.update(revision=expected + 1, updated_at=utcnow())
     if public_edit:
-        values.update(
-            review_status="pending", review_note="", reviewed_by=None, reviewed_at=None
-        )
+        values.update(review_status="pending", review_note="", reviewed_by=None, reviewed_at=None)
     changed = db.execute(
         update(Resource)
         .where(
@@ -406,18 +398,14 @@ def delete_resource(
 
 
 @router.post("/{rid}/like")
-def toggle_like(
-    rid: int, request: Request, user=Depends(get_current_user), db=Depends(get_db)
-):
+def toggle_like(rid: int, request: Request, user=Depends(get_current_user), db=Depends(get_db)):
     row = db.get(Resource, rid)
     if not row or row.deleted_at:
         raise ApiError(404, 40401, "资料不存在")
     if row.user_id != user.id and not row.approved_snapshot:
         raise ApiError(404, 40401, "资料不存在")
     existing = db.scalar(
-        select(ResourceLike).where(
-            ResourceLike.resource_id == rid, ResourceLike.user_id == user.id
-        )
+        select(ResourceLike).where(ResourceLike.resource_id == rid, ResourceLike.user_id == user.id)
     )
     if existing:
         db.delete(existing)
@@ -432,9 +420,7 @@ def toggle_like(
         liked = True
     count = (
         db.scalar(
-            select(func.count())
-            .select_from(ResourceLike)
-            .where(ResourceLike.resource_id == rid)
+            select(func.count()).select_from(ResourceLike).where(ResourceLike.resource_id == rid)
         )
         or 0
     )
@@ -507,7 +493,5 @@ def toggle_favorite(rid: int, user=Depends(get_current_user), db=Depends(get_db)
 
 
 @router.put("/{rid}/favorite")
-def set_favorite(
-    rid: int, body: FavoriteState, user=Depends(get_current_user), db=Depends(get_db)
-):
+def set_favorite(rid: int, body: FavoriteState, user=Depends(get_current_user), db=Depends(get_db)):
     return _set_favorite(rid, body.favorited, body.expected_revision, user, db)

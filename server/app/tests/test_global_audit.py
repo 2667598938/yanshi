@@ -12,9 +12,7 @@ def test_admin_can_review_pending_inspiration_image_without_private_learning_byp
     admin = headers(client)
     owner = register_friend(client, admin, "review-photo@test.com", "投稿作者")
     other = register_friend(client, admin, "reader-photo@test.com", "普通读者")
-    key = upload(client, "/api/v1/attachments/image", owner, "inspiration").json()[
-        "data"
-    ]["key"]
+    key = upload(client, "/api/v1/attachments/image", owner, "inspiration").json()["data"]["key"]
     post = client.post(
         "/api/v1/inspirations",
         headers=owner,
@@ -25,9 +23,7 @@ def test_admin_can_review_pending_inspiration_image_without_private_learning_byp
     assert client.get(url, headers=admin, params={"key": key}).status_code == 200
     assert client.get(url, headers=owner, params={"key": key}).status_code == 200
     assert client.get(url, headers=other, params={"key": key}).status_code == 404
-    private = upload(client, "/api/v1/attachments/image", owner, "mistake").json()[
-        "data"
-    ]["key"]
+    private = upload(client, "/api/v1/attachments/image", owner, "mistake").json()["data"]["key"]
     assert client.get(url, headers=admin, params={"key": private}).status_code == 404
 
 
@@ -56,21 +52,17 @@ def test_resource_search_filters_before_limit_and_uses_approved_version(client):
                 )
             )
         db.commit()
-    rows = client.get(
-        "/api/v1/resources", headers=peer, params={"q": "最早目标"}
-    ).json()["data"]
+    rows = client.get("/api/v1/resources", headers=peer, params={"q": "最早目标"}).json()["data"]
     assert len(rows) == 1 and rows[0]["title"] == "最早目标资料"
     assert (
         len(
-            client.get(
-                "/api/v1/resources", headers=peer, params={"category": "数学"}
-            ).json()["data"]
+            client.get("/api/v1/resources", headers=peer, params={"category": "数学"}).json()[
+                "data"
+            ]
         )
         == 1
     )
     assert (
-        client.get(
-            "/api/v1/resources", headers=peer, params={"q": "未审核秘密"}
-        ).json()["data"]
+        client.get("/api/v1/resources", headers=peer, params={"q": "未审核秘密"}).json()["data"]
         == []
     )

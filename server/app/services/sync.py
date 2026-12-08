@@ -80,24 +80,18 @@ def _normalize_session(record: dict) -> dict:
 
 def canonical_signature(command_dict: dict) -> str:
     """对解析后的命令做规范化哈希：语义相同即视为同一命令（不受字段顺序/空白影响）。"""
-    canonical = json.dumps(
-        command_dict, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    )
+    canonical = json.dumps(command_dict, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def list_records(db, user_id: int) -> list[dict]:
     rows = db.scalars(
-        select(LearningRecord)
-        .where(LearningRecord.user_id == user_id)
-        .order_by(LearningRecord.id)
+        select(LearningRecord).where(LearningRecord.user_id == user_id).order_by(LearningRecord.id)
     ).all()
     return [
         {
             "id": r.id,
-            "record": None
-            if r.deleted
-            else display_record(db, user_id, json.loads(r.body)),
+            "record": None if r.deleted else display_record(db, user_id, json.loads(r.body)),
             "revision": r.revision,
         }
         for r in rows
@@ -172,38 +166,26 @@ def _validate_record(record_id: str, record):
         try:
             TaskValue.model_validate(record)
         except ValidationError:
-            raise ApiError(
-                400, 40004, "任务字段无效，请检查标题、日期和预估分钟"
-            ) from None
+            raise ApiError(400, 40004, "任务字段无效，请检查标题、日期和预估分钟") from None
     if record.get("type") == "timeNode":
         from ..schemas.time_node import TimeNodeValue
 
         try:
-            record["value"] = TimeNodeValue.model_validate(
-                record.get("value")
-            ).model_dump()
+            record["value"] = TimeNodeValue.model_validate(record.get("value")).model_dump()
         except ValidationError:
             raise ApiError(400, 40004, "时间节点内容无效") from None
         if len(record_id) > 100:
             raise ApiError(400, 40004, "时间节点标识过长")
     if record.get("type") in {"preferences", "profile"}:
-        expected_id = (
-            "learning-settings" if record["type"] == "preferences" else "profile"
-        )
+        expected_id = "learning-settings" if record["type"] == "preferences" else "profile"
         if record_id != expected_id or record.get("key") != expected_id:
             raise ApiError(400, 40004, "个人设置记录标识无效")
         try:
-            schema = (
-                LearningPreferences
-                if record["type"] == "preferences"
-                else ProfileUpdate
-            )
+            schema = LearningPreferences if record["type"] == "preferences" else ProfileUpdate
             parsed = schema.model_validate(record.get("value"))
             record["value"] = {
                 k: v
-                for k, v in parsed.model_dump(
-                    exclude_unset=record["type"] == "profile"
-                ).items()
+                for k, v in parsed.model_dump(exclude_unset=record["type"] == "profile").items()
                 if v is not None and k not in {"privacy_mode", "is_private_mode"}
             }
             if record["type"] == "preferences" and "majorTrack" not in parsed.model_fields_set:
@@ -223,9 +205,7 @@ def _used_bytes(db, user_id: int) -> int:
     )
     return int(
         db.scalar(
-            select(func.coalesce(func.sum(size_expr), 0)).where(
-                LearningRecord.user_id == user_id
-            )
+            select(func.coalesce(func.sum(size_expr), 0)).where(LearningRecord.user_id == user_id)
         )
         or 0
     )
@@ -280,8 +260,7 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                     try:
                         _old_body = json.loads(old.body)
                         old_task_done = (
-                            _old_body.get("type") == "task"
-                            and _old_body.get("done") == 1
+                            _old_body.get("type") == "task" and _old_body.get("done") == 1
                         )
                     except (ValueError, TypeError):
                         old_task_done = False
@@ -324,25 +303,17 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                             previous_track = (old_record.get("value") or {}).get("majorTrack")
                             if previous_track is not None:
                                 record["value"]["majorTrack"] = previous_track
-                    body_text = json.dumps(
-                        record, ensure_ascii=False, separators=(",", ":")
-                    )
+                    body_text = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
                     if len(body_text.encode("utf-8")) > MAX_RECORD_BYTES:
-                        raise ApiError(
-                            413, 41301, "单条学习记录过大，请把图片改为附件上传"
-                        )
+                        raise ApiError(413, 41301, "单条学习记录过大，请把图片改为附件上传")
                     deleted = 0
 
                 from ..models import TimeNode
 
                 previous_type = (
-                    json.loads(old.body).get("type")
-                    if old and not old.deleted
-                    else None
+                    json.loads(old.body).get("type") if old and not old.deleted else None
                 )
-                if (
-                    record and record.get("type") == "timeNode"
-                ) or previous_type == "timeNode":
+                if (record and record.get("type") == "timeNode") or previous_type == "timeNode":
                     node = db.get(TimeNode, (user_id, record_id))
                     if record is None or record.get("type") != "timeNode":
                         if node:
@@ -370,9 +341,7 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                             updated_at=utcnow(),
                         )
                     )
-                changed.append(
-                    {"id": record_id, "record": record, "revision": new_revision}
-                )
+                changed.append({"id": record_id, "record": record, "revision": new_revision})
                 # v3 星光：任务 done 0→1 跃迁时发一次星光（ref 带 revision，
                 # 取消完成后再完成可再发；删除/未完成不发）。
                 if (

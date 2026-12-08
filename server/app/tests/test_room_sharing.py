@@ -19,8 +19,7 @@ from app.tests.test_group_v1 import push
 
 def admin(client):
     return {
-        "Authorization": "Bearer "
-        + login(client, "admin@test.com", "Admin2028")["access_token"]
+        "Authorization": "Bearer " + login(client, "admin@test.com", "Admin2028")["access_token"]
     }
 
 
@@ -62,12 +61,7 @@ def test_admin_account_creation_grants_no_room_or_group_even_with_legacy_rows(cl
     aid, a = account(client, ah, 1)
     bid, b = account(client, ah, 2)
     with client.app.state.session_factory() as db:
-        assert (
-            db.scalars(
-                select(RoomMember).where(RoomMember.user_id.in_([aid, bid]))
-            ).all()
-            == []
-        )
+        assert db.scalars(select(RoomMember).where(RoomMember.user_id.in_([aid, bid]))).all() == []
         assert db.scalars(select(StudyGroupMember)).all() == []
         db.add(StudyGroup(id=1, name="旧全站组"))
         db.flush()
@@ -78,15 +72,9 @@ def test_admin_account_creation_grants_no_room_or_group_even_with_legacy_rows(cl
     assert client.get("/api/v1/group/members", headers=a).json()["data"] == []
     for viewer in [ah, b]:
         assert (
-            client.get(
-                f"/api/v1/group/members/{aid}/learning", headers=viewer
-            ).status_code
-            == 404
+            client.get(f"/api/v1/group/members/{aid}/learning", headers=viewer).status_code == 404
         )
-    assert (
-        client.get(f"/api/v1/group/members/{aid}/learning", headers=a).status_code
-        == 200
-    )
+    assert client.get(f"/api/v1/group/members/{aid}/learning", headers=a).status_code == 200
 
 
 def test_rooms_isolate_friends_without_transitive_access(client):
@@ -106,12 +94,7 @@ def test_rooms_isolate_friends_without_transitive_access(client):
     assert client.get(path, headers=a).status_code == 200
     assert client.get(path, headers=c).status_code == 404
     assert client.get(path, headers=a, params={"room_id": ra["id"]}).status_code == 404
-    assert (
-        client.get(
-            path + "/changes", headers=a, params={"room_id": ra["id"]}
-        ).status_code
-        == 404
-    )
+    assert client.get(path + "/changes", headers=a, params={"room_id": ra["id"]}).status_code == 404
     assert client.get(path, headers=a, params={"room_id": rb["id"]}).status_code == 200
     assert {
         u["id"]
@@ -143,10 +126,7 @@ def test_public_room_requires_invitation_or_owner_approval_before_any_member_dat
     request = client.post(
         f"/api/v1/rooms/{rid}/apply", headers=b, json={"accept_sharing": True}
     ).json()["data"]
-    assert (
-        client.get(f"/api/v1/group/members/{aid}/learning", headers=b).status_code
-        == 404
-    )
+    assert client.get(f"/api/v1/group/members/{aid}/learning", headers=b).status_code == 404
     assert (
         client.post(
             f"/api/v1/rooms/{rid}/applies/{request['id']}/review",
@@ -155,19 +135,14 @@ def test_public_room_requires_invitation_or_owner_approval_before_any_member_dat
         ).status_code
         == 200
     )
-    result = client.get(f"/api/v1/group/members/{aid}/learning", headers=b).json()[
-        "data"
-    ]["items"]
+    result = client.get(f"/api/v1/group/members/{aid}/learning", headers=b).json()["data"]["items"]
     assert result[0]["title"] == "加入前的历史任务"
 
 
 def test_explicit_consent_required_on_all_sharing_operations(client):
     ah = admin(client)
     _, a = account(client, ah, 1)
-    assert (
-        client.post("/api/v1/rooms", headers=a, json={"name": "尚未确认"}).status_code
-        == 400
-    )
+    assert client.post("/api/v1/rooms", headers=a, json={"name": "尚未确认"}).status_code == 400
     r = room(client, ah)
     for path, body in [
         (f"/api/v1/rooms/{r['id']}/join", {"code": r["code"]}),
@@ -212,9 +187,7 @@ def test_legacy_room_members_must_both_confirm_and_privacy_still_wins(client):
         ).status_code
         == 403
     )
-    invitation = client.get(f"/api/v1/rooms/{rid}", headers=ah).json()["data"]["room"][
-        "code"
-    ]
+    invitation = client.get(f"/api/v1/rooms/{rid}", headers=ah).json()["data"]["room"]["code"]
     assert (
         client.post(
             f"/api/v1/rooms/{rid}/join",
@@ -251,9 +224,7 @@ def test_platform_admin_cannot_self_approve_or_manage_someone_elses_room(client)
     )
     assert client.post(f"/api/v1/rooms/{rid}/code", headers=ah).status_code == 403
     assert (
-        client.patch(
-            f"/api/v1/rooms/{rid}", headers=ah, json={"visibility": "public"}
-        ).status_code
+        client.patch(f"/api/v1/rooms/{rid}", headers=ah, json={"visibility": "public"}).status_code
         == 403
     )
     assert client.delete(f"/api/v1/rooms/{rid}", headers=ah).status_code == 403
@@ -267,15 +238,9 @@ def test_kick_rotates_invite_code_and_revokes_learning_and_incremental_access(cl
     join(client, a, r)
     push(client, ah, [{"id": "private-again", "type": "task", "title": "退出后不能看"}])
     assert client.get("/api/v1/group/members/1/learning", headers=a).status_code == 200
-    assert (
-        client.delete(f"/api/v1/rooms/{r['id']}/members/{uid}", headers=ah).status_code
-        == 200
-    )
+    assert client.delete(f"/api/v1/rooms/{r['id']}/members/{uid}", headers=ah).status_code == 200
     assert client.get("/api/v1/group/members/1/learning", headers=a).status_code == 404
-    assert (
-        client.get("/api/v1/group/members/1/learning/changes", headers=a).status_code
-        == 404
-    )
+    assert client.get("/api/v1/group/members/1/learning/changes", headers=a).status_code == 404
     assert (
         client.post(
             "/api/v1/rooms/join-by-code",
@@ -285,9 +250,7 @@ def test_kick_rotates_invite_code_and_revokes_learning_and_incremental_access(cl
         == 404
     )
     assert (
-        client.get(f"/api/v1/rooms/{r['id']}/preview", headers=a).json()["data"][
-            "room"
-        ]["code"]
+        client.get(f"/api/v1/rooms/{r['id']}/preview", headers=a).json()["data"]["room"]["code"]
         == ""
     )
 
@@ -349,9 +312,7 @@ def test_100_member_room_list_and_presence_use_constant_number_of_queries(client
     with client.app.state.session_factory() as db:
         password = db.get(User, 1).password_hash
         for i in range(99):
-            u = User(
-                email=f"scale{i}@test.com", nickname=f"规模{i}", password_hash=password
-            )
+            u = User(email=f"scale{i}@test.com", nickname=f"规模{i}", password_hash=password)
             db.add(u)
             db.flush()
             db.add(RoomMember(room_id=r["id"], user_id=u.id, sharing_confirmed=True))
@@ -405,28 +366,21 @@ def test_100_member_room_list_and_presence_use_constant_number_of_queries(client
     engine = client.app.state.engine
     event.listen(engine, "before_cursor_execute", count)
     try:
-        members = client.get(
-            "/api/v1/group/members", headers=ah, params={"room_id": r["id"]}
-        )
+        members = client.get("/api/v1/group/members", headers=ah, params={"room_id": r["id"]})
         assert members.status_code == 200 and len(members.json()["data"]) == 100
         assert len(statements) < 15, len(statements)
         statements.clear()
         state = client.get(f"/api/v1/rooms/{r['id']}", headers=ah)
         assert state.status_code == 200 and len(state.json()["data"]["members"]) == 100
         assert len(statements) < 20, len(statements)
-        assert (
-            sum(m["total_sec"] for m in state.json()["data"]["members"]) == 99 * 20 * 60
-        )
+        assert sum(m["total_sec"] for m in state.json()["data"]["members"]) == 99 * 20 * 60
         for path in [
             "/api/v1/group/members/2/learning",
             "/api/v1/group/members/2/learning/changes",
         ]:
             statements.clear()
             response = client.get(path, headers=ah)
-            assert (
-                response.status_code == 200
-                and len(response.json()["data"]["items"]) == 20
-            )
+            assert response.status_code == 200 and len(response.json()["data"]["items"]) == 20
             assert len(statements) < 15, len(statements)
     finally:
         event.remove(engine, "before_cursor_execute", count)

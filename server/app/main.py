@@ -67,14 +67,14 @@ async def lifespan(app: FastAPI):
                     app.state.secret,
                 )
             except Exception:
-                logging.getLogger("yanshi.maintenance").exception(
-                    "Maintenance cycle failed"
-                )
+                logging.getLogger("yanshi.maintenance").exception("Maintenance cycle failed")
             if app.state.settings.ai_isolated_wallet_ready:
                 try:
                     await asyncio.to_thread(ai_wallet.sweep_expired, app.state.session_factory)
                 except Exception:
-                    logging.getLogger("yanshi.ai_wallet").exception("Isolated AI reservation reconciliation failed")
+                    logging.getLogger("yanshi.ai_wallet").exception(
+                        "Isolated AI reservation reconciliation failed"
+                    )
             await asyncio.sleep(30)
 
     job = asyncio.create_task(maintenance_loop())
@@ -121,9 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "same-origin"
-        response.headers["Permissions-Policy"] = (
-            "camera=(self), microphone=(self), geolocation=()"
-        )
+        response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
         return response
 
     @app.get("/health")

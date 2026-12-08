@@ -199,9 +199,7 @@ def create_request(
 
 
 @router.post("/requests/{rid}/withdraw")
-def withdraw(
-    rid: int, request: Request, user=Depends(get_current_user), db=Depends(get_db)
-):
+def withdraw(rid: int, request: Request, user=Depends(get_current_user), db=Depends(get_db)):
     row = db.get(FeatureRequest, rid)
     if not row or row.user_id != user.id:
         raise ApiError(404, 40401, "申请不存在")

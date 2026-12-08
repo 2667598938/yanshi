@@ -63,13 +63,9 @@ def award_stars(db, user_id: int, source: str, ref: str) -> bool:
 def star_balance(db, user_id: int) -> int:
     """当前可用星光 = 收入事件合计 − 兑换合计。"""
     earned = db.scalar(
-        select(func.coalesce(func.sum(StarEvent.amount), 0)).where(
-            StarEvent.user_id == user_id
-        )
+        select(func.coalesce(func.sum(StarEvent.amount), 0)).where(StarEvent.user_id == user_id)
     )
     spent = db.scalar(
-        select(func.coalesce(func.sum(Redemption.cost), 0)).where(
-            Redemption.user_id == user_id
-        )
+        select(func.coalesce(func.sum(Redemption.cost), 0)).where(Redemption.user_id == user_id)
     )
     return int(earned or 0) - int(spent or 0)

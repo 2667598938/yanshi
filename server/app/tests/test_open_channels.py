@@ -13,14 +13,10 @@ from app.services.sms import send_sms
 
 def test_shared_state_restart_atomic_consumption_and_limits(client):
     first = client.app.state.transient
-    second = PersistentTransientStore(
-        client.app.state.session_factory, client.app.state.secret
-    )
+    second = PersistentTransientStore(client.app.state.session_factory, client.app.state.secret)
     first.set("one-time-ticket", "private-token", 300)
     with ThreadPoolExecutor(2) as pool:
-        values = list(
-            pool.map(lambda store: store.consume("one-time-ticket"), [first, second])
-        )
+        values = list(pool.map(lambda store: store.consume("one-time-ticket"), [first, second]))
     assert sorted(x for x in values if x) == ["private-token"]
     first.limit("limit-test", 1, 60)
     with pytest.raises(ApiError):
@@ -52,9 +48,7 @@ def test_tencent_sms_request_and_provider_errors(monkeypatch):
 
     def post(url, **kwargs):
         captured.update(url=url, **kwargs)
-        return httpx.Response(
-            200, json={"Response": {"SendStatusSet": [{"Code": "Ok"}]}}
-        )
+        return httpx.Response(200, json={"Response": {"SendStatusSet": [{"Code": "Ok"}]}})
 
     monkeypatch.setattr("app.services.sms.httpx.post", post)
     monkeypatch.setattr("app.services.sms.time.time", lambda: 1700000000)
@@ -90,37 +84,26 @@ def test_oauth_requires_browser_state_cookie_and_consumes_it(client, monkeypatch
 
     monkeypatch.setattr("app.routers.oauth._qq_profile", profile)
     callback = "/api/v1/auth/oauth/qq/callback"
-    assert (
-        client.get(callback, params={"code": "code", "format": "json"}).status_code
-        == 400
-    )
-    state = client.get(
-        "/api/v1/auth/oauth/qq/authorize", params={"accepted_terms": True}
-    ).json()["data"]["state"]
+    assert client.get(callback, params={"code": "code", "format": "json"}).status_code == 400
+    state = client.get("/api/v1/auth/oauth/qq/authorize", params={"accepted_terms": True}).json()[
+        "data"
+    ]["state"]
     cookie = client.cookies.get("yanshi_oauth_state")
     client.cookies.clear()
     assert (
-        client.get(
-            callback, params={"code": "code", "state": state, "format": "json"}
-        ).status_code
+        client.get(callback, params={"code": "code", "state": state, "format": "json"}).status_code
         == 400
     )
     client.cookies.set("yanshi_oauth_state", cookie, path="/api/v1/auth/oauth")
-    result = client.get(
-        callback, params={"code": "code", "state": state, "format": "json"}
-    )
+    result = client.get(callback, params={"code": "code", "state": state, "format": "json"})
     assert result.status_code == 200, result.text
     assert (
-        client.get(
-            callback, params={"code": "code", "state": state, "format": "json"}
-        ).status_code
+        client.get(callback, params={"code": "code", "state": state, "format": "json"}).status_code
         == 400
     )
 
 
-def test_phone_binding_requires_scoped_code_and_prevents_account_takeover(
-    client, monkeypatch
-):
+def test_phone_binding_requires_scoped_code_and_prevents_account_takeover(client, monkeypatch):
     ah = h(login(client, **ADMIN)["access_token"])
     member = make_member(client, ah, "phone@test.com")
     mh = h(login(client, "phone@test.com", "Friend2028")["access_token"])
@@ -143,9 +126,7 @@ def test_phone_binding_requires_scoped_code_and_prevents_account_takeover(
         ).status_code
         == 400
     )
-    store.set(
-        f"bind-phone:{member['id']}:" + digest("13800138000"), digest("123456"), 300
-    )
+    store.set(f"bind-phone:{member['id']}:" + digest("13800138000"), digest("123456"), 300)
     assert (
         client.put(
             "/api/v1/users/me/phone",
@@ -217,10 +198,7 @@ def test_account_capacity_is_independent_from_room_and_diagnostics_redacted(clie
     assert len(client.get("/api/v1/admin/members", headers=ah).json()["data"]) == 6
     client.app.state.settings.sms_secret_key = "secret-must-never-be-returned"
     response = client.get("/api/v1/admin/diagnostics", headers=ah)
-    assert (
-        response.status_code == 200
-        and "secret-must-never-be-returned" not in response.text
-    )
+    assert response.status_code == 200 and "secret-must-never-be-returned" not in response.text
     assert (
         client.get("/health/ready").status_code == 503
     )  # create_all测试库没有alembic版本，不可假报可上线。

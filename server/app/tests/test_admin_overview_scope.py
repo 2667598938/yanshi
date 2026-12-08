@@ -8,9 +8,7 @@ from app.time import utcnow
 
 def presence(db, room, uid, now, age=0, status="idle"):
     row = db.scalar(
-        select(RoomPresence).where(
-            RoomPresence.room_id == room, RoomPresence.user_id == uid
-        )
+        select(RoomPresence).where(RoomPresence.room_id == room, RoomPresence.user_id == uid)
     )
     if row is None:
         row = RoomPresence(room_id=room, user_id=uid)
@@ -19,26 +17,20 @@ def presence(db, room, uid, now, age=0, status="idle"):
     row.last_heartbeat_at = now - timedelta(seconds=age)
 
 
-def test_overview_aggregates_active_rooms_and_deduplicates_online_accounts(
-    client, monkeypatch
-):
+def test_overview_aggregates_active_rooms_and_deduplicates_online_accounts(client, monkeypatch):
     ah = h(login(client, **ADMIN)["access_token"])
     a = make_member(client, ah, "overview-a@test.com")["id"]
     b = make_member(client, ah, "overview-b@test.com")["id"]
     from app.tests.conftest import join_friend_room
 
     for email in ["overview-a@test.com", "overview-b@test.com"]:
-        join_friend_room(
-            client, ah, h(login(client, email, "Friend2028")["access_token"])
-        )
+        join_friend_room(client, ah, h(login(client, email, "Friend2028")["access_token"]))
     now = utcnow()
     monkeypatch.setattr("app.routers.admin.utcnow", lambda: now)
     with client.app.state.session_factory() as db:
         first = db.scalar(select(Room).order_by(Room.id)).id
         second = Room(code="OVROOM2", name="第二间有效房间", capacity=4)
-        dissolved = Room(
-            code="OVROOM3", name="已解散房间", capacity=4, dissolved_at=now
-        )
+        dissolved = Room(code="OVROOM3", name="已解散房间", capacity=4, dissolved_at=now)
         db.add_all([second, dissolved])
         db.flush()
         db.add_all(
@@ -58,9 +50,7 @@ def test_overview_aggregates_active_rooms_and_deduplicates_online_accounts(
         presence(db, second.id, 1, now)
         db.commit()
     result = client.get("/api/v1/admin/overview", headers=ah).json()["data"]
-    assert (
-        result["room_member_count"] == 5
-    )  # 3 in first + 2 in second; dissolved excluded.
+    assert result["room_member_count"] == 5  # 3 in first + 2 in second; dissolved excluded.
     assert result["online_count"] == 2  # a is present in two rooms, counted once.
     assert "room_capacity" not in result
 
@@ -72,9 +62,7 @@ def test_overview_online_respects_group_privacy_and_account_status(client):
     from app.tests.conftest import join_friend_room
 
     for email in ["overview-hidden@test.com", "overview-visible@test.com"]:
-        join_friend_room(
-            client, ah, h(login(client, email, "Friend2028")["access_token"])
-        )
+        join_friend_room(client, ah, h(login(client, email, "Friend2028")["access_token"]))
     now = utcnow()
     with client.app.state.session_factory() as db:
         room = db.scalar(select(Room).order_by(Room.id))
@@ -96,10 +84,7 @@ def test_overview_online_respects_group_privacy_and_account_status(client):
     with client.app.state.session_factory() as db:
         db.get(User, visible).status = "banned"
         db.commit()
-    assert (
-        client.get("/api/v1/admin/overview", headers=ah).json()["data"]["online_count"]
-        == 0
-    )
+    assert client.get("/api/v1/admin/overview", headers=ah).json()["data"]["online_count"] == 0
 
 
 def test_overview_dissolved_rooms_keep_memberships_but_not_occupancy(client):

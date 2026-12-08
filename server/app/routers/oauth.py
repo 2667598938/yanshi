@@ -47,12 +47,18 @@ def _oauth_email(provider: str, uid: str) -> str:
 
 
 def _get_or_create_user(
-    db, request, provider, uid, nickname, avatar="", phone=None, accepted_terms=False, verified_email=None
+    db,
+    request,
+    provider,
+    uid,
+    nickname,
+    avatar="",
+    phone=None,
+    accepted_terms=False,
+    verified_email=None,
 ):
     row = db.scalar(
-        select(UserAuth).where(
-            UserAuth.provider == provider, UserAuth.provider_uid == uid
-        )
+        select(UserAuth).where(UserAuth.provider == provider, UserAuth.provider_uid == uid)
     )
     if row:
         user = db.get(User, row.user_id)
@@ -61,19 +67,33 @@ def _get_or_create_user(
         return user, False
     # GitHub identities are keyed by immutable provider ID. Only a verified email may link an existing account.
     if provider == "github" and verified_email:
-        existing = db.scalar(select(User).where(func.lower(User.email) == verified_email.casefold()))
+        existing = db.scalar(
+            select(User).where(func.lower(User.email) == verified_email.casefold())
+        )
         if existing:
             if existing.status in ("banned", "deleted"):
                 raise ApiError(403, 40302, "账号不可用")
-            other = db.scalar(select(UserAuth).where(UserAuth.user_id == existing.id, UserAuth.provider == provider))
+            other = db.scalar(
+                select(UserAuth).where(
+                    UserAuth.user_id == existing.id, UserAuth.provider == provider
+                )
+            )
             if other:
                 raise ApiError(409, 40901, "此邮箱已绑定其他 GitHub 账号")
-            db.add(UserAuth(user_id=existing.id,provider=provider,provider_uid=uid,nickname=nickname or "",avatar_url=avatar or ""))
+            db.add(
+                UserAuth(
+                    user_id=existing.id,
+                    provider=provider,
+                    provider_uid=uid,
+                    nickname=nickname or "",
+                    avatar_url=avatar or "",
+                )
+            )
             try:
                 db.flush()
             except IntegrityError:
                 db.rollback()
-                raise ApiError(409,40901,"GitHub账号绑定已变化，请重新登录") from None
+                raise ApiError(409, 40901, "GitHub账号绑定已变化，请重新登录") from None
             return existing, False
     if not config_get(db, "registration_open", False):
         raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
@@ -139,25 +159,31 @@ def _finish_login(db, request, user, provider, response):
 
 # ---------------------------------------------------------------- 授权入口
 @router.get("/oauth/{provider}/authorize")
-def authorize(
-    provider: str, request: Request, response: Response, accepted_terms: bool = False
-):
+def authorize(provider: str, request: Request, response: Response, accepted_terms: bool = False):
     _require_channel(request, provider)
     settings = request.app.state.settings
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     request.app.state.transient.set(
         "oauth-state:" + digest(state),
-        json.dumps({"provider": provider, "accepted_terms": accepted_terms, "pkce_verifier": verifier}),
+        json.dumps(
+            {"provider": provider, "accepted_terms": accepted_terms, "pkce_verifier": verifier}
+        ),
         600,
     )
     redirect_uri = _callback_url(request, provider)
 
     if provider == "github":
-        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-        url = ("https://github.com/login/oauth/authorize"
-               f"?client_id={quote(settings.github_client_id,safe='')}&redirect_uri={quote(redirect_uri,safe='')}"
-               f"&scope=read%3Auser%20user%3Aemail&state={state}&code_challenge={challenge}&code_challenge_method=S256")
+        challenge = (
+            base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+            .rstrip(b"=")
+            .decode()
+        )
+        url = (
+            "https://github.com/login/oauth/authorize"
+            f"?client_id={quote(settings.github_client_id, safe='')}&redirect_uri={quote(redirect_uri, safe='')}"
+            f"&scope=read%3Auser%20user%3Aemail&state={state}&code_challenge={challenge}&code_challenge_method=S256"
+        )
     elif provider == "wechat":
         if not settings.wechat_app_id:
             raise ApiError(503, 50301, "微信登录未配置 AppID")
@@ -219,13 +245,13 @@ async def callback(
     settings = request.app.state.settings
     verified_email = None
     if provider == "github":
-        uid, nickname, avatar, verified_email = await _github_profile(settings, code, _callback_url(request,provider), expected.get("pkce_verifier", ""))
+        uid, nickname, avatar, verified_email = await _github_profile(
+            settings, code, _callback_url(request, provider), expected.get("pkce_verifier", "")
+        )
     elif provider == "wechat":
         uid, nickname, avatar = await _wechat_profile(settings, code)
     else:
-        uid, nickname, avatar = await _qq_profile(
-            settings, code, _callback_url(request, provider)
-        )
+        uid, nickname, avatar = await _qq_profile(settings, code, _callback_url(request, provider))
 
     user, _ = _get_or_create_user(
         db,
@@ -245,9 +271,7 @@ async def callback(
     redirect = RedirectResponse(f"{origin}/login?oauth_ticket={ticket}")
     redirect.delete_cookie("yanshi_oauth_state", path="/api/v1/auth/oauth")
     result = _finish_login(db, request, user, provider, redirect)
-    request.app.state.transient.set(
-        "oauth-ticket:" + digest(ticket), json.dumps(result), 120
-    )
+    request.app.state.transient.set("oauth-ticket:" + digest(ticket), json.dumps(result), 120)
     return redirect
 
 
@@ -290,18 +314,14 @@ def phone_verify_code(
         raise ApiError(400, 40001, "验证码错误或过期")
 
     row = db.scalar(
-        select(UserAuth).where(
-            UserAuth.provider == "phone", UserAuth.provider_uid == body.phone
-        )
+        select(UserAuth).where(UserAuth.provider == "phone", UserAuth.provider_uid == body.phone)
     )
     if row:
         user = db.get(User, row.user_id)
         if not user or user.status in ("banned", "deleted"):
             raise ApiError(403, 40302, "账号不可用", "请联系管理员")
     else:
-        user = db.scalar(
-            select(User).where(User.phone == body.phone, User.status != "deleted")
-        )
+        user = db.scalar(select(User).where(User.phone == body.phone, User.status != "deleted"))
         if user is None:
             user, _ = _get_or_create_user(
                 db,
@@ -410,25 +430,59 @@ def _send_sms(settings, phone, code):
 async def _github_profile(settings, code, redirect_uri, verifier):
     try:
         async with httpx.AsyncClient(timeout=15) as client:
-            response = await client.post("https://github.com/login/oauth/access_token",
-                headers={"Accept":"application/json"}, data={"client_id":settings.github_client_id,
-                "client_secret":settings.github_client_secret,"code":code,"redirect_uri":redirect_uri,
-                "code_verifier":verifier})
+            response = await client.post(
+                "https://github.com/login/oauth/access_token",
+                headers={"Accept": "application/json"},
+                data={
+                    "client_id": settings.github_client_id,
+                    "client_secret": settings.github_client_secret,
+                    "code": code,
+                    "redirect_uri": redirect_uri,
+                    "code_verifier": verifier,
+                },
+            )
             response.raise_for_status()
             token = response.json().get("access_token")
-            if not token: raise ValueError("OAuth token unavailable")
-            headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
-            response=await client.get("https://api.github.com/user",headers=headers)
-            response.raise_for_status(); profile=response.json()
-            response=await client.get("https://api.github.com/user/emails",headers=headers)
-            response.raise_for_status(); emails=response.json()
-            verified=[row for row in emails if row.get("verified") is True and isinstance(row.get("email"),str) and "@" in row["email"]]
-            if not verified: raise ApiError(403,40301,"请先在 GitHub 验证邮箱后再登录")
-            email=next((row["email"] for row in verified if row.get("primary") is True),verified[0]["email"]).strip().casefold()
-            uid=str(int(profile["id"]))
-            if int(uid)<=0: raise ValueError("Invalid GitHub user ID")
-            return uid,profile.get("name") or profile.get("login") or "GitHub研友",profile.get("avatar_url") or "",email
+            if not token:
+                raise ValueError("OAuth token unavailable")
+            headers = {
+                "Authorization": "Bearer " + token,
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+            }
+            response = await client.get("https://api.github.com/user", headers=headers)
+            response.raise_for_status()
+            profile = response.json()
+            response = await client.get("https://api.github.com/user/emails", headers=headers)
+            response.raise_for_status()
+            emails = response.json()
+            verified = [
+                row
+                for row in emails
+                if row.get("verified") is True
+                and isinstance(row.get("email"), str)
+                and "@" in row["email"]
+            ]
+            if not verified:
+                raise ApiError(403, 40301, "请先在 GitHub 验证邮箱后再登录")
+            email = (
+                next(
+                    (row["email"] for row in verified if row.get("primary") is True),
+                    verified[0]["email"],
+                )
+                .strip()
+                .casefold()
+            )
+            uid = str(int(profile["id"]))
+            if int(uid) <= 0:
+                raise ValueError("Invalid GitHub user ID")
+            return (
+                uid,
+                profile.get("name") or profile.get("login") or "GitHub研友",
+                profile.get("avatar_url") or "",
+                email,
+            )
     except ApiError:
         raise
-    except (httpx.HTTPError,ValueError,KeyError,TypeError):
-        raise ApiError(502,50201,"GitHub 登录暂时不可用，请稍后重试") from None
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        raise ApiError(502, 50201, "GitHub 登录暂时不可用，请稍后重试") from None

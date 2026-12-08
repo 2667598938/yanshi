@@ -9,6 +9,7 @@
   且非生产环境（控制台兜底）；生产环境无提供商不算可用。
 - auth_password_only 开启时只剩 email，不受门控影响。
 """
+
 from app.config import Settings
 
 
@@ -92,8 +93,14 @@ def test_sms_usable_matches_send_sms():
     assert Settings(**prod).sms_usable is False
     assert Settings(**prod, sms_provider="console").sms_usable is False
     assert Settings(**prod, sms_provider="bogus").sms_usable is False
-    full = {"sms_provider": "tencent", "sms_secret_id": "id", "sms_secret_key": "secret",
-            "sms_sdk_app_id": "app", "sms_sign_name": "研时", "sms_template_id": "template"}
+    full = {
+        "sms_provider": "tencent",
+        "sms_secret_id": "id",
+        "sms_secret_key": "secret",
+        "sms_sdk_app_id": "app",
+        "sms_sign_name": "研时",
+        "sms_template_id": "template",
+    }
     assert Settings(**prod, **full).sms_usable is True
     partial = dict(full)
     del partial["sms_template_id"]

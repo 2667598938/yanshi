@@ -11,8 +11,7 @@ from app.time import utcnow
 
 def admin(client):
     return {
-        "Authorization": "Bearer "
-        + login(client, "admin@test.com", "Admin2028")["access_token"]
+        "Authorization": "Bearer " + login(client, "admin@test.com", "Admin2028")["access_token"]
     }
 
 
@@ -22,9 +21,7 @@ def me(client, h):
 
 def member(client, h, uid):
     return next(
-        m
-        for m in client.get("/api/v1/group/members", headers=h).json()["data"]
-        if m["id"] == uid
+        m for m in client.get("/api/v1/group/members", headers=h).json()["data"] if m["id"] == uid
     )
 
 
@@ -62,9 +59,7 @@ def test_device_presence_location_and_private_room(client, friend):
     with client.app.state.session_factory() as db:
         assert (
             db.scalar(
-                select(RoomPresence).where(
-                    RoomPresence.user_id == uid, RoomPresence.room_id == 1
-                )
+                select(RoomPresence).where(RoomPresence.user_id == uid, RoomPresence.room_id == 1)
             ).status
             == "offline"
         )
@@ -100,9 +95,7 @@ def test_presence_privacy_and_expiry(client, friend):
     assert member(client, friend, uid)["isOnline"] is True
     client.put("/api/v1/users/me", headers=friend, json={"is_private_mode": False})
     with client.app.state.session_factory() as db:
-        db.get(DevicePresence, (uid, "desktop")).heartbeat_at = utcnow() - timedelta(
-            seconds=91
-        )
+        db.get(DevicePresence, (uid, "desktop")).heartbeat_at = utcnow() - timedelta(seconds=91)
         db.commit()
     assert member(client, ah, uid)["isOnline"] is False
 
@@ -161,14 +154,14 @@ def test_ai_selected_import_receipt_and_safe_undo(client, history_owner):
     result = undo.json()["data"]
     assert result["undo"]["deleted"] == 1 and len(result["undo"]["kept"]) == 2
     assert (
-        client.post(
-            path + "/undo-tasks", headers=history_owner, json={"confirmed": True}
-        ).json()["data"]
+        client.post(path + "/undo-tasks", headers=history_owner, json={"confirmed": True}).json()[
+            "data"
+        ]
         == result
     )
-    detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=history_owner).json()[
-        "data"
-    ]["messages"][-1]
+    detail = client.get(f"/api/v1/ai/conversations/{cid}", headers=history_owner).json()["data"][
+        "messages"
+    ][-1]
     assert detail["task_import"]["state"] == "undone"
     assert (
         client.post(
@@ -232,8 +225,7 @@ def test_resource_review_snapshot_note_and_cas(client, friend):
     )
     assert edited.status_code == 200, edited.text
     assert (
-        client.get(f"/api/v1/resources/{rid}", headers=ah).json()["data"]["url"]
-        == visible["url"]
+        client.get(f"/api/v1/resources/{rid}", headers=ah).json()["data"]["url"] == visible["url"]
     )
     assert client.get("/api/v1/resources?q=未审新版", headers=ah).json()["data"] == []
     assert (
@@ -250,14 +242,9 @@ def test_resource_review_snapshot_note_and_cas(client, friend):
         json={"action": "reject", "expected_revision": 3, "note": "链接需要核实"},
     )
     assert rejected.status_code == 200, rejected.text
+    assert client.get(f"/api/v1/resources/{rid}", headers=ah).json()["data"]["title"] == "原版资料"
     assert (
-        client.get(f"/api/v1/resources/{rid}", headers=ah).json()["data"]["title"]
-        == "原版资料"
-    )
-    assert (
-        client.get(f"/api/v1/resources/{rid}", headers=friend).json()["data"][
-            "review_status"
-        ]
+        client.get(f"/api/v1/resources/{rid}", headers=friend).json()["data"]["review_status"]
         == "rejected"
     )
 
@@ -299,12 +286,8 @@ def test_configuration_announcement_and_batch_invites(client):
     ah = admin(client)
     current = client.get("/api/v1/admin/config", headers=ah).json()["data"]
     payload = {"site_name": "研时新名字", "expected_revision": current["revision"]}
-    assert (
-        client.put("/api/v1/admin/config", headers=ah, json=payload).status_code == 200
-    )
-    assert (
-        client.put("/api/v1/admin/config", headers=ah, json=payload).status_code == 409
-    )
+    assert client.put("/api/v1/admin/config", headers=ah, json=payload).status_code == 200
+    assert client.put("/api/v1/admin/config", headers=ah, json=payload).status_code == 409
     assert (
         client.put(
             "/api/v1/admin/config", headers=ah, json={"registration_open": "false"}
