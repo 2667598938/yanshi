@@ -61,14 +61,16 @@ afterEach(() => {
 })
 
 describe('AI 管理合同', () => {
-  it('用户免费策略只编辑 Token 限额和暂停状态', async () => {
+  it('编辑单用户 Token 时保留每日调用次数并显示余量', async () => {
     const path = base + '/free-ai/policies/users/17'
     const fetch = await render((url, method, body) => {
       if (url === base + '/overview') return envelope(overview)
       if (url === path && method === 'GET') return envelope({ daily_tokens: 300, daily_requests: 5, paused: false })
-      if (url === base + '/free-ai/usage/users/17') return envelope({ ...freeUsage, known_tokens: 180, held_tokens: 70 })
+      if (url === base + '/free-ai/usage/users/17') {
+        return envelope({ ...freeUsage, known_tokens: 180, held_tokens: 70, active_requests: 2 })
+      }
       if (url === path && method === 'PUT') {
-        expect(body).toEqual({ daily_tokens: 900, paused: false })
+        expect(body).toEqual({ daily_tokens: 900, daily_requests: 5, paused: false })
         return envelope(body)
       }
       throw new Error('Unexpected request: ' + url)
@@ -80,13 +82,42 @@ describe('AI 管理合同', () => {
     await load.trigger('submit')
     await flushPromises()
     const edit = wrapper.findAll('form')[1]
-    expect(edit.text()).not.toContain('每日调用次数')
+    expect(edit.text()).toContain('每日调用次数')
+    expect(wrapper.get('[aria-label="免费用量"]').text()).toContain('剩余调用次数3')
     expect(wrapper.get('[aria-label="免费用量"]').text()).toContain('已使用或预留至少 80%')
     await edit.get('input[type="number"]').setValue('900')
     await edit.trigger('submit')
     await flushPromises()
     expect(fetch.mock.calls.filter(([url]) => url === path)).toHaveLength(2)
     expect(wrapper.get('[aria-label="免费用量"]').text()).not.toContain('已使用或预留至少 80%')
+  })
+
+  it('独立设置全局默认用户额度，保存时不查询虚构用户的用量', async () => {
+    const path = base + '/free-ai/policies/users/default'
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === path && method === 'GET') return envelope(null)
+      if (url === path && method === 'PUT') {
+        expect(body).toEqual({ daily_tokens: 300, daily_requests: 5, paused: false })
+        return envelope(body)
+      }
+      throw new Error('Unexpected request: ' + url)
+    })
+    await click('免费额度与预算')
+    const load = wrapper.get('form')
+    await load.get('select').setValue('user-default')
+    expect(load.find('input').exists()).toBe(false)
+    await load.trigger('submit')
+    await flushPromises()
+    const edit = wrapper.findAll('form')[1]
+    const [tokens, requests] = edit.findAll('input[type="number"]')
+    await tokens.setValue('300')
+    await requests.setValue('5')
+    await edit.trigger('submit')
+    await flushPromises()
+    expect(fetch.mock.calls.filter(([url]) => url === path)).toHaveLength(2)
+    expect(wrapper.find('[aria-label="免费用量"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('免费 AI 策略已保存')
   })
 
   it('在后台独立保存平台免费 AI 预算', async () => {
