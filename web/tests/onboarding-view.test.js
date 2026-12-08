@@ -97,6 +97,7 @@ it('新账号走完四步：每步保存，学完标记完成并进首页', asyn
 
 it('第 2 步没选梦校时不让过；点跳过记为没学完并回首页', async () => {
   await render()
+  await wrapper.get('.ob-exam-date').setValue('2027-12-20')
   await next()
   expect(wrapper.get('.ob-progress').text()).toContain('第 2 步 / 共 4 步')
 
@@ -108,4 +109,40 @@ it('第 2 步没选梦校时不让过；点跳过记为没学完并回首页', a
   await flushPromises()
   expect(mocks.save).toHaveBeenCalledWith({ onboarding_state: 'skipped' })
   expect(mocks.replace).toHaveBeenCalledWith('/')
+})
+
+it('可以分别略过未知日期和梦校，继续填写科目和时间', async () => {
+  mocks.save.mockClear()
+  await render()
+  expect(wrapper.get('.ob-exam-date').element.value).toBe('')
+
+  await wrapper.get('.ob-step-1 .ob-omit').trigger('click')
+  expect(wrapper.get('.ob-progress').text()).toContain('第 2 步 / 共 4 步')
+  await wrapper.get('.ob-step-2 .ob-omit').trigger('click')
+  expect(wrapper.get('.ob-progress').text()).toContain('第 3 步 / 共 4 步')
+  expect(mocks.save).not.toHaveBeenCalled()
+
+  await wrapper.get('.ob-daily-goal').setValue(120)
+  await next()
+  expect(mocks.save).toHaveBeenCalledExactlyOnceWith({ daily_goal_min: 120 })
+  expect(wrapper.get('.ob-progress').text()).toContain('第 4 步 / 共 4 步')
+})
+
+it('已完成的账号只查看使用指引，返回设置时不保存或重置账号数据', async () => {
+  const auth = useAuthStore()
+  auth.user = { ...auth.user, exam_date: '2027-12-20', target_school: 'fudan', onboarding_state: 'done' }
+  mocks.save.mockClear()
+  mocks.replace.mockClear()
+  await render()
+
+  expect(wrapper.get('h1').text()).toBe('研时能帮你什么')
+  expect(wrapper.find('.ob-progress').exists()).toBe(false)
+  expect(wrapper.find('.ob-skip').exists()).toBe(false)
+  expect(wrapper.find('.ob-exam-date').exists()).toBe(false)
+  expect(wrapper.get('.ob-finish').text()).toBe('返回设置')
+  await wrapper.get('.ob-finish').trigger('click')
+
+  expect(mocks.replace).toHaveBeenCalledExactlyOnceWith('/me/account')
+  expect(mocks.save).not.toHaveBeenCalled()
+  expect(auth.user.onboarding_state).toBe('done')
 })
