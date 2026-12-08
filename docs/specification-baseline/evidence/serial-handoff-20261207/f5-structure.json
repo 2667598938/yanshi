@@ -1,0 +1,21 @@
+{
+  "result": "pass",
+  "scope": "source bytes and structural/trace validation only",
+  "remote_source_blob_matches": 13,
+  "requirements": 555,
+  "parents": 154,
+  "schema_positive": 555,
+  "schema_negative_rejections": 10,
+  "tsv_rows_verified": 555,
+  "invariants": 114,
+  "f4_open": 24,
+  "slices": 20,
+  "specific_cross_stage_rules": 39,
+  "blockers_open": 11,
+  "first_slice_checks_not_run": 8,
+  "historic_cross_end_regression_cases": 18,
+  "production_acceptance_not_run": 555,
+  "formal_operation_ids": 258,
+  "increment_candidate_operation_ids": 32,
+  "page_ids": 116
+}

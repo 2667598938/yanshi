@@ -3,8 +3,26 @@
   "date": "2026-12-07",
   "repository": "2667598938/yanshi",
   "queue_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-  "authorization_record": "AUTH-OWNER-FULL-20261206",
-  "purpose": "四个Codex各自可领取的具体首轮任务。先核对已有成果；新阶段缺合同/技术准入时只做准备，不重复从零开发。",
+  "authorization_record": "AUTH-OWNER-SINGLE-20261207",
+  "purpose": "当前单执行者由 single_writer 登记。任务卡与旧派工字段保留原编号、归属和历史证据。",
+  "single_writer": {
+    "mode": "serial",
+    "executor": "codex-current",
+    "previous_dispatch": "suspended_by_owner",
+    "external_session_stop_verification": "unknown",
+    "task_id": "4C-GOV-001",
+    "scope": "保存真实远端候选及运行证据，维护中央队列",
+    "workspace": "/workspace/yanshi-governance",
+    "target_branch": "docs/single-agent-cutover-20261207",
+    "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "current_action": "回读 #168 和 #169 的候选、CI 与独立审查，保留与 #167 的组合验证。",
+    "next_task_id": "4C-COLLAB-AI-008",
+    "next_action": "先核实 DEPLOY_ENABLED 或生产发布前置条件，再接续已独立复验的 #130 集成。",
+    "identity_source_pr": 32,
+    "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
+    "current_pr": 144
+  },
   "branch_evidence": {
     "observed_heads": {
       "main": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
@@ -3390,12 +3408,12 @@
       "depends_on": [
         "4C-ID-024"
       ],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "14 independent tests and isolated PostgreSQL CI passed",
+      "candidate_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424",
+      "reviewed_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424",
       "spec_ref": "264e0d7f72963797fc738365f15cb63325646ad1",
       "code_base_ref": "264e0d7f72963797fc738365f15cb63325646ad1",
       "target_branch": "test/four-codex-identity-http-input-negative-026",
@@ -3405,13 +3423,23 @@
         "rebuild/r1-01a/tests/test_confirm_http.py",
         "rebuild/r1-01a/tests/test_session_acceptance.py"
       ],
-      "pr": null,
+      "pr": 125,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468328467",
       "acceptance": [
         "按批准合同校验 HTTP 拒绝及原意图、账号、凭据、设备与会话无额外写入。",
         "使用真实隔离 PostgreSQL 和同源 HTTP，定向、身份回归与候选专项通过。"
       ],
-      "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+      "next_action": "已合入身份隔离集成分支，并随原 #32 历史候选进入 #145。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "reviewed_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424",
+        "review": "https://github.com/2667598938/yanshi/pull/125#issuecomment-7468384862"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/125",
+        "merge_sha": "ad8774e968dcdcb721bb1689906a5eaea4a67c78",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47725401656"
+      }
     },
     {
       "id": "4C-LEARN-038",
@@ -3420,12 +3448,12 @@
       "title": "切换任务入口后确认实际专注原任务",
       "scope": "按 FOCUS-D07 / PLAN-D09 在成功结果中提供原专注任务的显式确认。",
       "depends_on": [],
-      "status": "assigned",
-      "dev_status": "not_started",
-      "audit_status": "not_requested",
-      "runtime_status": "not_run",
-      "candidate_sha": null,
-      "reviewed_sha": null,
+      "status": "done",
+      "dev_status": "integrated",
+      "audit_status": "passed",
+      "runtime_status": "18 independent tests and candidate CI passed",
+      "candidate_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad",
+      "reviewed_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad",
       "spec_ref": "1f9af28ee9cb0cd629e47ac70bfc955a321f8190",
       "code_base_ref": "1f9af28ee9cb0cd629e47ac70bfc955a321f8190",
       "target_branch": "fix/four-codex-focus-original-task-confirm-038",
@@ -3435,13 +3463,24 @@
         "web/src/views/FocusView.vue",
         "web/tests/task-focus-local-roundtrip.test.js"
       ],
-      "pr": null,
+      "pr": 124,
       "approval_basis": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468318015",
       "acceptance": [
         "由 A 开始专注后切 B，保存会话仍归 A，只有显式点击才完成 A，B 与已保存时长保持。",
         "缺失或已完成任务无确认操作，下一次开始仍使用 B，同任务路径与定向回归保持。"
       ],
-      "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+      "next_action": "已合入 main，续接 4C-LEARN-039。",
+      "review_checkpoint": {
+        "reviewer": "codex-1",
+        "reviewed_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad",
+        "review": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468372502"
+      },
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/124",
+        "merge_sha": "c92a88b8885a241c8ea1981ee695f40368617f68",
+        "verified_main_sha": "c92a88b8885a241c8ea1981ee695f40368617f68",
+        "candidate_ci": "https://github.com/2667598938/yanshi/actions/runs/47725362693"
+      }
     },
     {
       "id": "4C-AI-GATEWAY-001",
@@ -3610,10 +3649,10 @@
       "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
       "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
       "status": "review",
-      "dev_status": "candidate",
-      "audit_status": "not_run",
-      "reviewed_sha": null,
-      "runtime_status": "integration_pending",
+      "dev_status": "integrated",
+      "audit_status": "partial",
+      "reviewed_sha": "851ec950d2a1b61371b8023888730978b420f871",
+      "runtime_status": "independent combined window: 444 backend and 664 frontend passed; production provider gates open",
       "write_paths": [
         "docs/ai-sprint/20261207/codex4/API-CONTRACT.md",
         "server/app/routers/ai.py",
@@ -3640,19 +3679,30 @@
         "server/app/tests/test_ai_vision_tools.py",
         "server/app/tests/test_model_catalog_current.py"
       ],
-      "candidate_sha": "b3092d5770d3104d107ae7446833b9bd2e0a220b",
+      "candidate_sha": "851ec950d2a1b61371b8023888730978b420f871",
       "source_evidence": [
         "https://github.com/2667598938/yanshi/pull/134",
+        "https://github.com/2667598938/yanshi/pull/134#pullrequestreview-6219808916",
+        "https://github.com/2667598938/yanshi/pull/142#issuecomment-7485271855",
         "docs/ai-sprint/20261207/codex4/API-CONTRACT.md"
       ],
       "external_gates": [
-        "真实供应商执行依赖 Gateway 计量授权。PDF 锁文件及 OCR 系统依赖须单独审查。"
+        "#29 对应正式安全验收及生产开放持续跟踪；语音缺授权模型，Brave 缺服务端凭据。"
       ],
       "acceptance": [
         "普通用户请求与管理员走普通入口均受 40920。历史与取消保持真实会话所有权。",
         "通过 SSE、合成多模态和旧 AI 回归迁移，保留非 AI 测试断言。"
       ],
-      "next_action": "Codex 4 接续已登记的纯 AI 旧回归。混合账户、支付、房间和学习回归由 4C-AI-REGRESSION-005 接续。"
+      "next_action": "保留组合通过的独立审查范围。供应商语音、联网及生产开放按原门禁验收。",
+      "integration": {
+        "pr": "https://github.com/2667598938/yanshi/pull/134",
+        "merge_sha": "e2b9759e840f07445d11f63749d2d75ed31745df",
+        "combination_pr": "https://github.com/2667598938/yanshi/pull/141",
+        "combination_candidate_sha": "386b2c89fd779251b958c5d0569696d49ef117e0",
+        "combination_ci": "https://github.com/2667598938/yanshi/actions/runs/47805187136",
+        "main_merge_sha": "5cfd338a171e4157d6969f4ec01ed167623ca7e3",
+        "verified_main_sha": "591ad256a69d0e30e276ba58f1b125934fd6bc49"
+      }
     },
     {
       "id": "4C-AI-REGRESSION-005",
@@ -3685,12 +3735,685 @@
         "docs/ai-sprint/20261207/COORDINATION.md",
         "https://github.com/2667598938/yanshi/pull/137"
       ],
-      "external_gates": ["合并前与 #131 和 #134 的当前候选组合复验并通过独立审查。"],
-      "acceptance": ["原失败的 12 项在网关基线及四方组合通过；四方后端全量通过。"],
+      "external_gates": [
+        "合并前与 #131 和 #134 的当前候选组合复验并通过独立审查。"
+      ],
+      "acceptance": [
+        "原失败的 12 项在网关基线及四方组合通过；四方后端全量通过。"
+      ],
       "next_action": "固定 #141 组合同窗口包含 #131、#134 的 test_ai.py 等夹具与 #137 的 9 个范围内文件。后端全量 444 项通过。等待 #137 独立复核，禁止单独合并。"
+    },
+    {
+      "id": "4C-COLLAB-AI-009",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "保护自习室解散确认免受重复触发或陈旧页面影响",
+      "scope": "在现有房间界面为 SOC-D02 增加单次确认、目标绑定和过期页面保护。复用现有房间 API。",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "local_frontend_passed",
+      "pr": 147,
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "c0812b176335ad1abaa647ce66295310c780d90e",
+      "workspace": "/workspace/yanshi-room",
+      "target_branch": "fix/room-dissolve-confirmation-20261207",
+      "write_paths": [
+        "web/src/views/RoomView.vue",
+        "web/tests/room-lifecycle.test.js"
+      ],
+      "acceptance_ids": [
+        "F5-T-SOC-D02-R05",
+        "SOC11-T44"
+      ],
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md",
+        "https://github.com/2667598938/yanshi/pull/147"
+      ],
+      "next_action": "独立复核候选并核对同 SHA CI；F5 和专项仅前端确认部分有候选运行证据。"
+    },
+    {
+      "id": "ENG-D12",
+      "title": "继承 PostgreSQL 房间容量迁移兼容修复",
+      "owner": "codex-current",
+      "reviewer": null,
+      "scope": "继承 PostgreSQL 房间容量迁移兼容修复",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "PostgreSQL 17 migration fixture and standard CI passed",
+      "pr": 148,
+      "candidate_sha": "c99b898be696320e259dc9e5322a4c076b9d0427",
+      "workspace": "/workspace/yanshi-pg-migration",
+      "target_branch": "fix/postgres-room-capacity-migration-20261207",
+      "write_paths": [
+        "server/alembic/versions/d4f6a8b0c2e4_room_types_and_capacity.py",
+        ".github/workflows/postgres-migrations.yml",
+        "server/app/tests/postgres_room_migration_check.py",
+        "server/requirements-postgresql-ci.lock",
+        "server/scripts/check_postgres_room_migration.sh"
+      ],
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "next_action": "常规 CI 和 PostgreSQL 制品已回读，待固定候选独立复核和相应发布闸门。",
+      "supersedes_candidate_sha": "e933f0ffee81524cf366a56ae51d928d213e90e5"
+    },
+    {
+      "id": "STAT-D02",
+      "title": "固定排行榜测试的跨日与跨周边界",
+      "owner": "codex-current",
+      "reviewer": null,
+      "scope": "固定排行榜测试的跨日与跨周边界",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "depends_on": [],
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "local_partial_pass",
+      "pr": 149,
+      "candidate_sha": "f52c2bb337717da527cf14f3b62a8f421894088d",
+      "workspace": "/workspace/yanshi-ranking",
+      "target_branch": "test/room-ranking-date-boundaries-20261207",
+      "write_paths": [
+        "server/app/tests/test_room.py"
+      ],
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "next_action": "回读同 SHA CI，执行独立复核并按适用闸门交付。"
+    },
+    {
+      "id": "ONB-D02",
+      "pr": 150,
+      "candidate_sha": "5e26c5b2fac18a6228ba6047bc1460cd3172ee34",
+      "target_branch": "fix/onboarding-retain-help-20261207",
+      "workspace": "/workspace/yanshi-onboarding",
+      "title": "保留已完成用户的使用指引",
+      "scope": "保留已完成用户的使用指引",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/OnboardingView.vue",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/src/utils/onboarding.js",
+        "web/tests/onboarding-view.test.js",
+        "web/tests/settings-onboarding-entry.test.js",
+        "web/tests/onboarding.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "61 targeted, 693 frontend, CI passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ]
+    },
+    {
+      "id": "ONB-D03",
+      "pr": 151,
+      "candidate_sha": "f49fceea4462de5c6de270a5c29db95bc4cc07cd",
+      "target_branch": "fix/onboarding-optional-goals-20261207",
+      "workspace": "/workspace/yanshi-onboarding-optional",
+      "title": "逐项略过未知日期和梦校",
+      "scope": "逐项略过未知日期和梦校",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "5e26c5b2fac18a6228ba6047bc1460cd3172ee34",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/OnboardingView.vue",
+        "web/tests/onboarding-view.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "62 targeted passed; PR stacked on #150",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "#150 父候选通过审查和集成前不得合并；再核对准确 SHA 的常规 PR CI。"
+      ]
+    },
+    {
+      "id": "ONB-D03-R04",
+      "pr": 152,
+      "candidate_sha": "ea8d0fb10041976261a9556ebd01e14302d1b059",
+      "target_branch": "fix/account-exam-countdown-20261207",
+      "workspace": "/workspace/yanshi-countdown",
+      "title": "统一个人初试倒计时",
+      "scope": "统一个人初试倒计时",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/composables/useExamCountdown.js",
+        "web/src/components/SchoolHero.vue",
+        "web/src/views/HomeView.vue",
+        "web/src/views/DreamWallView.vue",
+        "web/tests/home-view.test.js",
+        "web/tests/school-hero.test.js",
+        "web/tests/dream-wall.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "13 targeted, 695 frontend passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ]
+    },
+    {
+      "id": "STAT-D02-R03",
+      "pr": 153,
+      "candidate_sha": "da44937afd630dc0737f2c944b7ba57facf19b37",
+      "target_branch": "fix/study-goal-unknown-20261207",
+      "workspace": "/workspace/yanshi-goals",
+      "title": "区分学习目标缺失和休息日",
+      "scope": "区分学习目标缺失和休息日",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/composables/useStudyGoal.js",
+        "web/src/components/DesktopNav.vue",
+        "web/src/components/ProfileCard.vue",
+        "web/src/views/HomeView.vue",
+        "web/src/views/StatsView.vue",
+        "web/tests/home-daily-goal.test.js",
+        "web/tests/profile-daily-goal.test.js",
+        "web/tests/stats-week-goal.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "16 targeted, 696 frontend passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ]
+    },
+    {
+      "id": "AI-D10",
+      "pr": 154,
+      "candidate_sha": "e386292f15e3a61a9b1e4ce62814c08c3f495e6f",
+      "target_branch": "feat/free-ai-daily-quotas-20261207",
+      "workspace": "/workspace/yanshi-ai-quotas",
+      "title": "配置首期免费 AI 的默认及个人每日调用限制",
+      "scope": "配置首期免费 AI 的默认及个人每日调用限制",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "server/app/routers/ai_admin.py",
+        "server/app/services/ai_free_budget.py",
+        "server/app/tests/test_ai_free_quota_postgres.py",
+        "server/app/tests/test_ai_isolated_wallet.py",
+        "web/src/views/admin-ai/FreeAIPolicyPanel.vue",
+        "web/tests/ai-admin-workflow.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "59 backend, 1 PostgreSQL, 693 frontend passed; 1 frontend skipped",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "真实供应商、正式审查和生产策略核对仍按原门禁；空库初始化使用 #148。"
+      ]
+    },
+    {
+      "id": "OWN-D13",
+      "pr": 155,
+      "candidate_sha": "da5649a7e91603c370663172fd170120c9694392",
+      "target_branch": "fix/backup-local-attachment-verification-20261207",
+      "workspace": "/workspace/yanshi-backup",
+      "title": "备份核验本地登记附件完整性",
+      "scope": "备份核验本地登记附件完整性",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "deploy/azure/README.md",
+        "server/app/services/backup.py",
+        "server/app/tests/test_backup_restore.py"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "7 targeted and full isolated SQLite WAL CLI backup and restore passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "真实生产恢复及远程对象分开验收。"
+      ]
+    },
+    {
+      "id": "ONB-D01-R03",
+      "pr": 156,
+      "candidate_sha": "55566242c8f0a00920c5a25beecf3d18261bc33a",
+      "target_branch": "fix/guest-data-consent-20261207",
+      "workspace": "/workspace/yanshi-guest-consent",
+      "title": "登录保留游客本地数据并停止自动导入",
+      "scope": "登录保留游客本地数据并停止自动导入",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/db/index.js",
+        "web/src/sync/account.js",
+        "web/tests/auth-switch.test.js",
+        "web/tests/mistakes.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "67 targeted, 694 frontend passed; 1 frontend skipped; explicit import pending",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "B09；真实记录的来源、选择去重和确认回执仍待。"
+      ]
+    },
+    {
+      "id": "PREF-D01",
+      "pr": 157,
+      "candidate_sha": "7192cedb682587079ab9f6fa95d113dfcd50b8df",
+      "target_branch": "fix/account-profile-display-20261207",
+      "workspace": "/workspace/yanshi-profile-display",
+      "title": "只显示本人账号的梦校",
+      "scope": "只显示本人账号的梦校",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "da44937afd630dc0737f2c944b7ba57facf19b37",
+      "status": "blocked",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "STAT-D02-R03"
+      ],
+      "write_paths": [
+        "web/src/components/ProfileCard.vue",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/tests/profile-daily-goal.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "21 targeted, 697 frontend, 1 skipped, manual CI passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "父 #153 独立审核与集成后重定位 PR，核对准确 SHA 的常规 CI。"
+      ],
+      "next_action": "保留已实施候选和运行证据；父候选通过独立审查及集成，重新定位 PR 后继续本候选审查。"
+    },
+    {
+      "id": "AUTH-D04",
+      "pr": 158,
+      "candidate_sha": "92608dc8110a6aaae8ed41aed2f283a52aa89c7f",
+      "target_branch": "fix/register-email-privacy-20261207",
+      "workspace": "/workspace/yanshi-register-email",
+      "title": "验证邮箱之后才提示重复账号",
+      "scope": "验证邮箱之后才提示重复账号",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "server/app/routers/auth.py",
+        "server/app/tests/test_auth.py"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "19 targeted passed; synthetic file mail only",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "正式身份的登录用途票据、真实邮件供应商及首次注册确认另验。"
+      ]
+    },
+    {
+      "id": "ONB-D01-R02",
+      "pr": 159,
+      "candidate_sha": "5a3b3da58e123c012960aea26c2a697b32188a48",
+      "target_branch": "feat/guest-local-tasks-20261207",
+      "workspace": "/workspace/yanshi-guest-tasks",
+      "title": "开放独立的游客本机任务入口",
+      "scope": "开放独立的游客本机任务入口",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "55566242c8f0a00920c5a25beecf3d18261bc33a",
+      "status": "blocked",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "ONB-D01-R03"
+      ],
+      "write_paths": [
+        "web/src/App.vue",
+        "web/src/router/access.js",
+        "web/src/router/index.js",
+        "web/src/stores/auth.js",
+        "web/src/stores/tasks.js",
+        "web/src/sync/account.js",
+        "web/src/views/TasksView.vue",
+        "web/src/views/auth/AuthView.vue",
+        "web/tests/access-gate.test.js",
+        "web/tests/tasks-today-count.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "71 targeted, 697 frontend, 1 skipped, Chromium app journey passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "#156 父切片只依赖不自动迁移的隔离修复。父集成后重定位 PR；主动导入仍按 B09 跟踪。"
+      ],
+      "next_action": "保留已实施候选和运行证据；父候选通过独立审查及集成，重新定位 PR 后继续本候选审查。"
+    },
+    {
+      "id": "ONB-D01-R01",
+      "pr": 160,
+      "candidate_sha": "89e5cb6b3f2ae95fc6218fce946ff240b5185f82",
+      "target_branch": "fix/guest-focus-record-isolation-20261207",
+      "workspace": "/workspace/yanshi-guest-focus",
+      "title": "隔离游客专注结算和同步队列",
+      "scope": "隔离游客专注结算和同步队列",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "55566242c8f0a00920c5a25beecf3d18261bc33a",
+      "status": "blocked",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "ONB-D01-R03"
+      ],
+      "write_paths": [
+        "web/src/stores/timer.js",
+        "web/tests/focus-finish-recovery.test.js",
+        "web/tests/timer-lease.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "19 targeted, 697 frontend, 1 skipped, manual CI passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "#156 独立审查与集成；Chromium 实测两个游客标签均开始并保存相互重叠的计时，入口仍受单写闸门阻断。"
+      ]
+    },
+    {
+      "id": "CAT-D01",
+      "pr": 161,
+      "candidate_sha": "d381bc1756d949225450524d1cb577cb1712e608",
+      "target_branch": "fix/dream-school-read-projection-20261207",
+      "workspace": "/workspace/yanshi-catalog-projection",
+      "title": "按本人覆盖和隐藏登记读取共享梦校示例",
+      "scope": "按本人覆盖和隐藏登记读取共享梦校示例",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "server/app/models/attachment.py",
+        "server/app/routers/schools.py",
+        "server/app/services/attachments.py",
+        "server/app/services/schools.py",
+        "server/app/tests/test_schools.py"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "17 school, attachment and deployment tests passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "全国招生目录、字段级证据、正式发布及独立审查另验。"
+      ]
+    },
+    {
+      "id": "CAT-A04",
+      "pr": 162,
+      "candidate_sha": "daef986ca8da14e6faec8d44c3dec262c89d0e06",
+      "target_branch": "fix/personal-school-choice-snapshot-20261207",
+      "workspace": "/workspace/yanshi-school-choices",
+      "title": "本人梦校选项遵守目录及离线空缓存",
+      "scope": "本人梦校选项遵守目录及离线空缓存",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "status": "review",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/stores/schools.js",
+        "web/tests/school-catalog.test.js"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "20 targeted, 694 frontend passed, 1 skipped",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "候选独立审查和正式发布待验。"
+      ]
+    },
+    {
+      "id": "OWN-D13-R03",
+      "pr": 163,
+      "candidate_sha": "8f1b0b0a0731402e8fec9a17139b9ac4e47af60c",
+      "target_branch": "fix/release-restore-verification-20261207",
+      "workspace": "/workspace/yanshi-release-restore",
+      "title": "发布迁移前检验同一归档可恢复",
+      "scope": "发布迁移前检验同一归档可恢复",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "da5649a7e91603c370663172fd170120c9694392",
+      "status": "blocked",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "OWN-D13"
+      ],
+      "write_paths": [
+        "deploy/azure/README.md",
+        "deploy/azure/ci-smoke.sh",
+        "deploy/azure/deploy.sh",
+        "server/app/services/backup.py",
+        "server/app/tests/test_backup_restore.py",
+        "server/scripts/backup.py"
+      ],
+      "audit_status": "pending",
+      "dev_status": "implemented",
+      "runtime_status": "8 targeted, isolated backup CLI success and failure preservation passed",
+      "source_evidence": [
+        "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      ],
+      "external_gates": [
+        "#155 独立审查和集成；生产备份与异地/远程对象独立验收。"
+      ]
+    },
+    {
+      "id": "EXM-D01-R03",
+      "title": "历史录分页断线恢复",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "15 targeted passed; 697 frontend passed, 1 skipped; build passed",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "55a88772156790dd0934a67e52acb2309d3d9c1b",
+      "candidate_sha": "0381e5cb59174fc815f26d2dd4e9c535c0906504",
+      "target_branch": "feat/paper-score-history-pagination-20261207",
+      "base_branch": "feat/manual-paper-score-retakes-20261207",
+      "workspace": "/workspace/yanshi-paper-history",
+      "pr": 166,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/PapersView.vue",
+        "web/src/views/RetestView.vue",
+        "web/tests/review-v3.test.js"
+      ],
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"],
+      "external_gates": ["候选 SHA 的 CI、独立复审与父 PR #165 集成。"]
+    },
+    {
+      "id": "4C-LEARN-039",
+      "title": "统计热力图当日详情保留未分类专注",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "9 targeted passed; 692 frontend passed, 1 skipped; Chromium at two viewport sizes and build passed",
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "868cab3ab4351d995baa86da483bf4595a51131d",
+      "target_branch": "fix/four-codex-stats-day-uncategorized-039",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-day-uncategorized-039",
+      "pr": 167,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/StatsView.vue",
+        "web/tests/stats-subject-share.test.js"
+      ],
+      "approval_basis": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468503874",
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/167"],
+      "external_gates": ["当前候选 CI 及独立复审。"]
+    },
+    {
+      "id": "OWN-D12",
+      "title": "读回 API 与 Web 运行镜像的构建版本",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "candidate CI and Linux container release smoke passed",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "63422af5ef4101d60ff7db64495bdb3098816e6f",
+      "target_branch": "feat/release-build-provenance-20261207",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-release-provenance",
+      "pr": 164,
+      "depends_on": [],
+      "write_paths": [
+        ".github/workflows/release-azure.yml",
+        "deploy/azure/",
+        "server/app/main.py",
+        "server/app/tests/test_deployment_compatibility.py",
+        "web/build/offline.js",
+        "web/tests/offline-pages.test.js"
+      ],
+      "source_evidence": ["https://github.com/2667598938/yanshi/actions/runs/47881009907"],
+      "external_gates": ["独立审查；生产版本端点未返回有效版本，与主机 SHA、digest 及恢复证据待核。"]
+    },
+    {
+      "id": "4C-COLLAB-AI-008",
+      "title": "房间退出防重候选集成",
+      "owner": "codex-1",
+      "reviewer": "codex-current",
+      "status": "blocked",
+      "dev_status": "implemented",
+      "audit_status": "passed",
+      "runtime_status": "9 independent tests passed at candidate and current main combination; candidate CI passed",
+      "spec_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "code_base_ref": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
+      "candidate_sha": "d9ea304a1fc0a07f7ef009cf1953e90f0b0343a3",
+      "reviewed_sha": "d9ea304a1fc0a07f7ef009cf1953e90f0b0343a3",
+      "target_branch": "fix/four-codex-room-leave-duplicate-008",
+      "base_branch": "main",
+      "pr": 130,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/RoomView.vue",
+        "web/tests/room-lifecycle.test.js"
+      ],
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/130#issuecomment-7488390505"],
+      "external_gates": ["main CI 成功可触发发布流程。读取 DEPLOY_ENABLED 返回 403，部署安全条件待核。"]
+    },
+    {
+      "id": "STAT-D03",
+      "title": "热力图日期详情沿用科目筛选",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "9 targeted passed; 692 frontend passed, 1 skipped; build passed; #167 combination: 9 targeted passed",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "4ec0e4cf0b5b40915cf464be3ce0999838532027",
+      "target_branch": "fix/stats-heatmap-subject-drilldown-20261207",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-heatmap-subject",
+      "pr": 168,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/StatsView.vue",
+        "web/tests/stats-csv-classification.test.js"
+      ],
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/168"],
+      "external_gates": ["同提交 CI 和独立审查。与 #167 集成时保留筛选后的 selRows 和 #167 的分类计算。"]
+    },
+    {
+      "id": "STAT-D10",
+      "title": "统计 CSV 保持公式前缀的文本语义",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "11 targeted passed; 700 frontend passed, 1 skipped; build and Chromium CSV download passed; #167/#168/#169 combination: 19 targeted passed",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "7cf46c3c44813b41027bfe62657b9a5f1b305a20",
+      "target_branch": "fix/stats-csv-formula-prefix-20261208",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-csv-formula",
+      "pr": 169,
+      "depends_on": [],
+      "write_paths": ["web/src/utils/csv.js", "web/tests/csv.test.js"],
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/169"],
+      "external_gates": ["同提交 CI 和独立审查。"]
     }
   ],
   "required_workflows_by_pr": {
+    "145": [
+      ".github/workflows/r1-identity.yml"
+    ],
     "32": [
       ".github/workflows/r1-identity.yml"
     ],

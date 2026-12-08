@@ -1,0 +1,17 @@
+{"browser": "156.0.8078.79", "starts": [{"started": true, "id": "s_mxdwsxjiotlfk9", "source": "guest_local"}, {"started": true, "id": "s_mxdwsxmgst9r66", "source": "guest_local"}], "finishes": [true, true], "state": {"sessions": [{"id": "s_mxdwsxjiotlfk9", "source": "guest_local", "actualSec": 2}, {"id": "s_mxdwsxmgst9r66", "source": "guest_local", "actualSec": 2}], "outbox": 0, "current": null}}
+Traceback (most recent call last):
+  File "/tmp/yanshi_guest_tabs_probe.py", line 56, in <module>
+    asyncio.run(main())
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/tmp/yanshi_guest_tabs_probe.py", line 52, in main
+    assert sum(result["started"] for result in starts) == 1, "both guest tabs obtained local timer write access"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: both guest tabs obtained local timer write access
