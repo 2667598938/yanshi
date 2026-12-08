@@ -17,7 +17,7 @@
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "next_task_id": "4C-COLLAB-AI-008",
-    "next_action": "跟踪 #168 科目下钻的 CI 与独立复审。核实自动部署开关或恢复、迁移和回滚证据后处理 #130 集成。",
+    "next_action": "跟踪 #168 科目下钻和 #169 CSV 导出的 CI 与独立复审。核实自动部署开关或恢复、迁移和回滚证据后处理 #130 集成。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "project": "Yanshi",
@@ -54,8 +54,8 @@
     ],
     "current_pr": 144,
     "executor_model": "GPT-6 based Codex",
-    "last_observed_head": "76b9edb18ef2afa58b63ce5e714e3430e467822a",
-    "last_observed_remote_sha": "76b9edb18ef2afa58b63ce5e714e3430e467822a",
+    "last_observed_head": "296192461d146241319d892b6ce91b6feda3c0d0",
+    "last_observed_remote_sha": "296192461d146241319d892b6ce91b6feda3c0d0",
     "working_tree_at_last_boundary": "clean",
     "last_verified_candidates": [
       {
@@ -378,6 +378,19 @@
         "combination_resolution": "保留筛选后的 selRows，复用 #167 的 breakdownBySubject(selRows.value)。组合定向 9 项通过。",
         "audit_status": "pending",
         "evidence": "https://github.com/2667598938/yanshi/pull/168"
+      },
+      {
+        "task_id": "STAT-D10",
+        "pr": 169,
+        "candidate_sha": "7cf46c3c44813b41027bfe62657b9a5f1b305a20",
+        "branch": "fix/stats-csv-formula-prefix-20261208",
+        "workspace": "/workspace/yanshi-stats-csv-formula",
+        "paths": ["web/src/utils/csv.js", "web/tests/csv.test.js"],
+        "local_status": "11 targeted passed; 700 frontend passed, 1 skipped; build and Chromium CSV download passed",
+        "combination_test_tree": "33a4627dd302e115367ac0139bb6b613a63c0a32",
+        "combination_resolution": "#167、#168 和 #169 组合定向 19 项通过。",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/169"
       },
       {
         "task_id": "ONB-D01-R01",

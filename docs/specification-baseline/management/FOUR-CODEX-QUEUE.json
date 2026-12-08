@@ -16,7 +16,7 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "current_action": "回读 #168 的候选、CI 和独立审查，保留与 #167 的组合验证。",
+    "current_action": "回读 #168 和 #169 的候选、CI 与独立审查，保留与 #167 的组合验证。",
     "next_task_id": "4C-COLLAB-AI-008",
     "next_action": "先核实 DEPLOY_ENABLED 或生产发布前置条件，再接续已独立复验的 #130 集成。",
     "identity_source_pr": 32,
@@ -4387,6 +4387,27 @@
       ],
       "source_evidence": ["https://github.com/2667598938/yanshi/pull/168"],
       "external_gates": ["同提交 CI 和独立审查。与 #167 集成时保留筛选后的 selRows 和 #167 的分类计算。"]
+    },
+    {
+      "id": "STAT-D10",
+      "title": "统计 CSV 保持公式前缀的文本语义",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "11 targeted passed; 700 frontend passed, 1 skipped; build and Chromium CSV download passed; #167/#168/#169 combination: 19 targeted passed",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "7cf46c3c44813b41027bfe62657b9a5f1b305a20",
+      "target_branch": "fix/stats-csv-formula-prefix-20261208",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-csv-formula",
+      "pr": 169,
+      "depends_on": [],
+      "write_paths": ["web/src/utils/csv.js", "web/tests/csv.test.js"],
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/169"],
+      "external_gates": ["同提交 CI 和独立审查。"]
     }
   ],
   "required_workflows_by_pr": {
