@@ -44,6 +44,12 @@ export const routes = [
     meta: { title: '营销活动', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
+    path: '/admin/help',
+    name: 'admin-help',
+    component: () => import('../views/AdminHelpView.vue'),
+    meta: { title: '帮助中心管理', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
     path: '/admin/notices',
     name: 'admin-notices',
     component: () => import('../views/AdminNoticesView.vue'),
@@ -139,6 +145,12 @@ export const routes = [
     name: 'vip',
     component: () => import('../views/VipView.vue'),
     meta: { title: '会员中心', requiresAuth: true, hideTabbar: true, navigation: 'me' },
+  },
+  {
+    path: '/help',
+    name: 'help',
+    component: () => import('../views/HelpCenterView.vue'),
+    meta: { title: '帮助中心', requiresAuth: true, hideTabbar: true },
   },
   {
     path: '/support',

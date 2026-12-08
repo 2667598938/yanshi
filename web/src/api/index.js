@@ -216,6 +216,26 @@ export const marketingApi = {
   redeem: (code) => http.post(`/marketing/coupons/${encodeURIComponent(code)}/redeem`, {}),
 }
 
+export const helpApi = {
+  categories: () => http.get('/help/categories'),
+  articles: (params = {}) => http.get('/help/articles', { query: params }),
+  article: (slug) => http.get(`/help/articles/${slug}`),
+  feedback: (slug, body) => http.post(`/help/articles/${slug}/feedback`, body),
+}
+
+export const adminHelpApi = {
+  summary: () => http.get('/admin/help/summary'),
+  categories: () => http.get('/admin/help/categories'),
+  createCategory: (body) => http.post('/admin/help/categories', body),
+  patchCategory: (id, body) => http.patch(`/admin/help/categories/${id}`, body),
+  articles: () => http.get('/admin/help/articles'),
+  article: (id) => http.get(`/admin/help/articles/${id}`),
+  createArticle: (body) => http.post('/admin/help/articles', body),
+  patchArticle: (id, body) => http.patch(`/admin/help/articles/${id}`, body),
+  publish: (id) => http.post(`/admin/help/articles/${id}/publish`, {}),
+  unpublish: (id) => http.post(`/admin/help/articles/${id}/unpublish`, {}),
+}
+
 export const supportApi = {
   list: () => http.get('/support/tickets'),
   create: (body) => http.post('/support/tickets', body),

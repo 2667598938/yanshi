@@ -97,6 +97,12 @@ watch(() => route.params.ticketNo, load)
 
     <div class="page">
       <OperationContacts placement="support" title="官方客服" compact />
+      <router-link class="help-entry" to="/help">
+        <div>
+          <strong>先查帮助中心</strong><span>购买、会员、Token、AI 常见问题，可能不用等客服</span>
+        </div>
+        <ChevronRight :size="18" />
+      </router-link>
       <div v-if="loading" class="empty">读取工单中…</div>
 
       <template v-else-if="ticket">
@@ -177,6 +183,31 @@ watch(() => route.params.ticketNo, load)
 </template>
 
 <style scoped>
+.help-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 13px 14px;
+  border: 1px solid rgba(47, 107, 79, 0.22);
+  border-radius: 12px;
+  background: rgba(47, 107, 79, 0.06);
+  color: inherit;
+  text-decoration: none;
+}
+.help-entry div {
+  display: grid;
+  gap: 3px;
+}
+.help-entry strong {
+  font-size: 14px;
+  color: #2f6b4f;
+}
+.help-entry span {
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+}
 .nav {
   display: flex;
   align-items: center;

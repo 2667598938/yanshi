@@ -21,6 +21,7 @@ from .routers import (
     error_types,
     group,
     group_admission,
+    help,
     inspirations,
     marketing,
     messages,
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return ok({"site": "研时", "version": "0.3.0"})
 
     app.include_router(group_admission.router)
+    app.include_router(help.router)
     app.include_router(v3.router)
     app.include_router(timer.router)
     app.include_router(public.router)
