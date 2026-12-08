@@ -151,6 +151,84 @@ it('不同科目的手工录分不直接平均，选择一门后显示该科趋�
   expect(wrapper.find('svg.trend').exists()).toBe(true)
 })
 
+it('套卷和二刷视图从下一页恢复历史，保留最早和最后的记录', async () => {
+  const first = { id: 1, year: 2024, subject: '数学', score: 120, attempt: 1 }
+  const second = { id: 201, year: 2024, subject: '数学', score: 135, attempt: 2 }
+  const page = [first, ...Array.from({ length: 199 }, (_, index) => ({
+    id: index + 2, year: 2024, subject: '数学', score: 140, attempt: index + 3,
+  }))]
+  for (const View of [PapersView, RetestView]) {
+    mocks.http.get.mockReset()
+    mocks.http.get.mockResolvedValueOnce(page.map(row => ({ ...row }))).mockResolvedValueOnce([second])
+    wrapper = mount(View)
+    await flushPromises()
+    expect(mocks.http.get.mock.calls).toEqual([
+      ['/v3/paper-scores', { query: { after_id: 0, limit: 200 } }],
+      ['/v3/paper-scores', { query: { after_id: 200, limit: 200 } }],
+    ])
+    expect(wrapper.text()).toContain('135')
+    expect(wrapper.text()).toContain('120')
+    wrapper.unmount()
+    wrapper = null
+  }
+})
+
+it.each([
+  ['套卷', PapersView],
+  ['二刷', RetestView],
+])('%s在第二页断线时隐藏未确认的统计并允许页内重试', async (label, View) => {
+  const history = Array.from({ length: 401 }, (_, index) => ({
+    id: index + 1, year: 2024, subject: '数学', score: index === 400 ? 135 : 120,
+    attempt: index === 400 ? 2 : index === 0 ? 1 : index + 2,
+  }))
+  let finishRetry
+  mocks.http.get
+    .mockResolvedValueOnce(history.slice(0, 200))
+    .mockRejectedValueOnce(new Error('网络中断'))
+    .mockImplementationOnce(() => new Promise(resolve => { finishRetry = resolve }))
+    .mockResolvedValueOnce(history.slice(200, 400))
+    .mockResolvedValueOnce(history.slice(400))
+  wrapper = mount(View)
+  await flushPromises()
+
+  expect(wrapper.get('[role="alert"]').text()).toContain('历史得分加载失败')
+  expect(wrapper.find('.summary-row').exists()).toBe(false)
+  expect(wrapper.text()).not.toMatch(/暂无记录|暂无可绘制|还没有一刷记录/)
+  if (label === '套卷') {
+    const inputs = wrapper.findAll('.form-grid input')
+    await inputs[1].setValue('数学')
+    await inputs[2].setValue(150)
+    expect(buttonByText('保存得分').element.disabled).toBe(true)
+    await buttonByText('保存得分').trigger('click')
+  }
+  expect(mocks.http.post).not.toHaveBeenCalled()
+
+  await buttonByText('重试加载').trigger('click')
+  expect(wrapper.text()).toContain('加载中')
+  if (label === '套卷') {
+    expect(buttonByText('保存得分').element.disabled).toBe(true)
+    await buttonByText('保存得分').trigger('click')
+  }
+  expect(mocks.http.post).not.toHaveBeenCalled()
+  finishRetry(history.slice(0, 200))
+  await flushPromises()
+
+  expect(mocks.http.get.mock.calls.map(([, { query }]) => query.after_id)).toEqual([0, 200, 0, 200, 400])
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.text()).toContain('135')
+  if (label === '套卷') {
+    expect(wrapper.findAll('.record-list li')).toHaveLength(401)
+    mocks.http.post.mockResolvedValue({ id: 402, year: new Date().getFullYear(), subject: '数学', score: 150, attempt: 1 })
+    await buttonByText('保存得分').trigger('click')
+    await flushPromises()
+    expect(mocks.http.post).toHaveBeenCalledTimes(1)
+    expect(wrapper.findAll('.record-list li')).toHaveLength(402)
+    expect(wrapper.get('.record-list').text()).toContain('150 分')
+  } else {
+    expect(wrapper.text()).toContain('+15.0 分')
+  }
+})
+
 // ---- 二刷 / 重测工作台 ----
 it('二刷工作台只列已有一刷的套卷，展示一刷 vs 二刷对比与变化', async () => {
   await mountView(RetestView, paperSeed)
