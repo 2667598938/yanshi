@@ -191,3 +191,7 @@ Azure Ubuntu 24.04 + 已有 Nginx/Certbot 的正式入口见 [Compose部署手�
 - 前端说明：[web/README.md](web/README.md)
 
 当前共享规则、旧数据升级与验收：[好友房间说明](docs/room-sharing-2026-10-29.md)。旧“全站小组1”和“固定四人”不再生效。
+
+## 许可
+
+本仓库为专有代码，**保留所有权利**。未经版权持有人书面许可，不得复制、修改、分发、托管或商用。第三方依赖按各自许可证执行，清单见 `server/requirements.lock` 与 `web/package-lock.json`；完整条款见 [LICENSE](LICENSE)。

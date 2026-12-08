@@ -1,0 +1,25 @@
+Copyright (c) 2026 李文博 (Li Wenbo). All rights reserved.
+
+This repository and all associated source code, documentation, configuration,
+assets and other files (the "Software") are proprietary and confidential.
+
+No permission is granted to any person or entity to use, copy, reproduce,
+modify, merge, publish, distribute, sublicense, sell, rent, host, or create
+derivative works of the Software, in whole or in part, by any means, without
+the prior written consent of the copyright holder.
+
+Viewing the source on a public hosting platform, and forking or cloning it for
+the sole purpose of evaluating a contribution that has been explicitly
+requested by the copyright holder, do not constitute a license to use the
+Software for any other purpose.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OF THE SOFTWARE.
+
+Third-party dependencies remain under their own licenses. See
+server/requirements.lock and web/package-lock.json for the dependency set.
+
+For licensing inquiries, contact: 2667598938@qq.com
