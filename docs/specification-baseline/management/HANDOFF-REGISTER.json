@@ -5,6 +5,404 @@
   "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
   "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "serial_cutover": {
+    "mode": "serial",
+    "executor": "codex-current",
+    "previous_dispatch": "suspended_by_owner",
+    "external_session_stop_verification": "unknown",
+    "task_id": "4C-GOV-001",
+    "scope": "保存真实远端候选及运行证据，维护中央队列",
+    "workspace": "/workspace/yanshi-governance",
+    "target_branch": "docs/single-agent-cutover-20261207",
+    "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "next_task_id": "4C-COLLAB-AI-008",
+    "next_action": "跟踪 #168 科目下钻和 #169 CSV 导出的 CI 与独立复审。核实自动部署开关或恢复、迁移和回滚证据后处理 #130 集成。",
+    "identity_source_pr": 32,
+    "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
+    "project": "Yanshi",
+    "executor_tools": [
+      "Codex",
+      "Cloud shell",
+      "Git",
+      "GitHub CLI"
+    ],
+    "observed_remote_main": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+    "checkout_changes_at_intake": [],
+    "legacy_agent_external_worktrees": "无法从本环境检查；保留远端引用和原 PR",
+    "local_verification": "见迁移 PR 的固定提交测试记录",
+    "audit_status": "pending",
+    "production_sha": null,
+    "known_blockers": [
+      "R-HIST、A00/F0 原技术阻断仍需各自证据",
+      "正式身份入口与旧账号/会话、消费者切换规则未冻结",
+      "当前新增候选待独立审查；#130 原候选已有本执行者只读独立复验。",
+      "生产实际 SHA、digest 及恢复演练证据待核实",
+      "GitHub 连接对 DEPLOY_ENABLED 当前值返回 403；main 未实际强制分支规则。"
+    ],
+    "resume_commands": [
+      "git fetch origin --prune",
+      "git status --short",
+      "git worktree list",
+      "gh pr view 145",
+      "gh pr view 147",
+      "python3 tools/codex_queue.py",
+      "gh pr view 156",
+      "gh pr view 159",
+      "gh pr view 148",
+      "gh pr view 163"
+    ],
+    "current_pr": 144,
+    "executor_model": "GPT-6 based Codex",
+    "last_observed_head": "296192461d146241319d892b6ce91b6feda3c0d0",
+    "last_observed_remote_sha": "296192461d146241319d892b6ce91b6feda3c0d0",
+    "working_tree_at_last_boundary": "clean",
+    "last_verified_candidates": [
+      {
+        "task_id": "4C-ID-001",
+        "candidate_sha": "99766bb7ece0d89c785ee925b0bb822c4ac7fdb8",
+        "pr": 145,
+        "branch": "integration/r1-01a-main-20261207",
+        "workspace": "/workspace/yanshi",
+        "local_status": "73 PG, 8 browser-client, 22 direct Chromium, 2 proxy/rollback passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "4C-GOV-001",
+        "candidate_sha": "39f3c3e876333035c4153382ce25d64cf9aee10b",
+        "pr": 146,
+        "branch": "docs/yanshi-delivery-crosswalk-20261207",
+        "workspace": "/workspace/yanshi-crosswalk",
+        "local_status": "834 indexed rows, static verification",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "4C-COLLAB-AI-009",
+        "candidate_sha": "c0812b176335ad1abaa647ce66295310c780d90e",
+        "pr": 147,
+        "branch": "fix/room-dissolve-confirmation-20261207",
+        "workspace": "/workspace/yanshi-room",
+        "local_status": "694 passed, 1 skipped",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ENG-D12",
+        "title": "继承 PostgreSQL 房间容量迁移兼容修复",
+        "pr": 148,
+        "candidate_sha": "e933f0ffee81524cf366a56ae51d928d213e90e5",
+        "branch": "fix/postgres-room-capacity-migration-20261207",
+        "workspace": "/workspace/yanshi-pg-migration",
+        "paths": [
+          "server/alembic/versions/d4f6a8b0c2e4_room_types_and_capacity.py"
+        ],
+        "local_status": "PostgreSQL 17.12 upgrade, rollback and reapply; 7 rooms and 106 memberships reconciled; 2 SQLite regression tests passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "STAT-D02",
+        "title": "固定排行榜测试的跨日与跨周边界",
+        "pr": 149,
+        "candidate_sha": "f52c2bb337717da527cf14f3b62a8f421894088d",
+        "branch": "test/room-ranking-date-boundaries-20261207",
+        "workspace": "/workspace/yanshi-ranking",
+        "paths": [
+          "server/app/tests/test_room.py"
+        ],
+        "local_status": "30 backend tests passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D02",
+        "pr": 150,
+        "candidate_sha": "5e26c5b2fac18a6228ba6047bc1460cd3172ee34",
+        "branch": "fix/onboarding-retain-help-20261207",
+        "workspace": "/workspace/yanshi-onboarding",
+        "local_status": "61 targeted, 693 frontend, CI passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D03",
+        "pr": 151,
+        "candidate_sha": "f49fceea4462de5c6de270a5c29db95bc4cc07cd",
+        "branch": "fix/onboarding-optional-goals-20261207",
+        "workspace": "/workspace/yanshi-onboarding-optional",
+        "local_status": "62 targeted passed; PR stacked on #150",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D03-R04",
+        "pr": 152,
+        "candidate_sha": "ea8d0fb10041976261a9556ebd01e14302d1b059",
+        "branch": "fix/account-exam-countdown-20261207",
+        "workspace": "/workspace/yanshi-countdown",
+        "local_status": "13 targeted, 695 frontend passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "STAT-D02-R03",
+        "pr": 153,
+        "candidate_sha": "da44937afd630dc0737f2c944b7ba57facf19b37",
+        "branch": "fix/study-goal-unknown-20261207",
+        "workspace": "/workspace/yanshi-goals",
+        "local_status": "16 targeted, 696 frontend passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "AI-D10",
+        "pr": 154,
+        "candidate_sha": "e386292f15e3a61a9b1e4ce62814c08c3f495e6f",
+        "branch": "feat/free-ai-daily-quotas-20261207",
+        "workspace": "/workspace/yanshi-ai-quotas",
+        "paths": [
+          "docs/ai-sprint/20261207/API-CONTRACT.md",
+          "server/app/routers/ai_admin.py",
+          "server/app/services/ai_free_budget.py",
+          "server/app/tests/test_ai_free_quota_postgres.py",
+          "server/app/tests/test_ai_isolated_wallet.py",
+          "web/src/views/admin-ai/FreeAIPolicyPanel.vue",
+          "web/tests/ai-admin-workflow.test.js"
+        ],
+        "local_status": "59 backend, 1 PostgreSQL, 693 frontend passed; 1 frontend skipped",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "OWN-D13",
+        "pr": 155,
+        "candidate_sha": "da5649a7e91603c370663172fd170120c9694392",
+        "branch": "fix/backup-local-attachment-verification-20261207",
+        "workspace": "/workspace/yanshi-backup",
+        "paths": [
+          "deploy/azure/README.md",
+          "server/app/services/backup.py",
+          "server/app/tests/test_backup_restore.py"
+        ],
+        "local_status": "7 targeted and full isolated SQLite WAL CLI backup and restore passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D01-R03",
+        "pr": 156,
+        "candidate_sha": "55566242c8f0a00920c5a25beecf3d18261bc33a",
+        "branch": "fix/guest-data-consent-20261207",
+        "workspace": "/workspace/yanshi-guest-consent",
+        "paths": [
+          "web/src/db/index.js",
+          "web/src/sync/account.js",
+          "web/tests/auth-switch.test.js",
+          "web/tests/mistakes.test.js"
+        ],
+        "local_status": "67 targeted, 694 frontend passed; 1 frontend skipped; explicit import pending",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "PREF-D01",
+        "pr": 157,
+        "candidate_sha": "7192cedb682587079ab9f6fa95d113dfcd50b8df",
+        "branch": "fix/account-profile-display-20261207",
+        "workspace": "/workspace/yanshi-profile-display",
+        "paths": [
+          "web/src/components/ProfileCard.vue",
+          "web/src/views/SettingsCategoryView.vue",
+          "web/tests/profile-daily-goal.test.js"
+        ],
+        "local_status": "21 targeted, 697 frontend, 1 skipped, manual CI passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "AUTH-D04",
+        "pr": 158,
+        "candidate_sha": "92608dc8110a6aaae8ed41aed2f283a52aa89c7f",
+        "branch": "fix/register-email-privacy-20261207",
+        "workspace": "/workspace/yanshi-register-email",
+        "paths": [
+          "server/app/routers/auth.py",
+          "server/app/tests/test_auth.py"
+        ],
+        "local_status": "19 targeted passed; synthetic file mail only",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D01-R02",
+        "pr": 159,
+        "candidate_sha": "5a3b3da58e123c012960aea26c2a697b32188a48",
+        "branch": "feat/guest-local-tasks-20261207",
+        "workspace": "/workspace/yanshi-guest-tasks",
+        "paths": [
+          "web/src/App.vue",
+          "web/src/router/access.js",
+          "web/src/router/index.js",
+          "web/src/stores/auth.js",
+          "web/src/stores/tasks.js",
+          "web/src/sync/account.js",
+          "web/src/views/TasksView.vue",
+          "web/src/views/auth/AuthView.vue",
+          "web/tests/access-gate.test.js",
+          "web/tests/tasks-today-count.test.js"
+        ],
+        "local_status": "71 targeted, 697 frontend, 1 skipped, Chromium app journey passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ENG-D12",
+        "pr": 148,
+        "candidate_sha": "c99b898be696320e259dc9e5322a4c076b9d0427",
+        "branch": "fix/postgres-room-capacity-migration-20261207",
+        "workspace": "/workspace/yanshi-pg-migration",
+        "local_status": "PostgreSQL 17 and standard CI passed; GitHub proof archive verified",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "ONB-D01-R01",
+        "pr": 160,
+        "candidate_sha": "89e5cb6b3f2ae95fc6218fce946ff240b5185f82",
+        "branch": "fix/guest-focus-record-isolation-20261207",
+        "workspace": "/workspace/yanshi-guest-focus",
+        "paths": [
+          "web/src/stores/timer.js",
+          "web/tests/focus-finish-recovery.test.js",
+          "web/tests/timer-lease.test.js"
+        ],
+        "local_status": "19 targeted, 697 frontend, 1 skipped, manual CI passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "CAT-D01",
+        "pr": 161,
+        "candidate_sha": "d381bc1756d949225450524d1cb577cb1712e608",
+        "branch": "fix/dream-school-read-projection-20261207",
+        "workspace": "/workspace/yanshi-catalog-projection",
+        "paths": [
+          "server/app/models/attachment.py",
+          "server/app/routers/schools.py",
+          "server/app/services/attachments.py",
+          "server/app/services/schools.py",
+          "server/app/tests/test_schools.py"
+        ],
+        "local_status": "17 school, attachment and deployment tests passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "CAT-A04",
+        "pr": 162,
+        "candidate_sha": "daef986ca8da14e6faec8d44c3dec262c89d0e06",
+        "branch": "fix/personal-school-choice-snapshot-20261207",
+        "workspace": "/workspace/yanshi-school-choices",
+        "paths": [
+          "web/src/stores/schools.js",
+          "web/tests/school-catalog.test.js"
+        ],
+        "local_status": "20 targeted, 694 frontend passed, 1 skipped",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "OWN-D13-R03",
+        "pr": 163,
+        "candidate_sha": "8f1b0b0a0731402e8fec9a17139b9ac4e47af60c",
+        "branch": "fix/release-restore-verification-20261207",
+        "workspace": "/workspace/yanshi-release-restore",
+        "paths": [
+          "deploy/azure/README.md",
+          "deploy/azure/ci-smoke.sh",
+          "deploy/azure/deploy.sh",
+          "server/app/services/backup.py",
+          "server/app/tests/test_backup_restore.py",
+          "server/scripts/backup.py"
+        ],
+        "local_status": "8 targeted, isolated backup CLI success and failure preservation passed",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/README.md"
+      },
+      {
+        "task_id": "EXM-D01-R03",
+        "pr": 166,
+        "candidate_sha": "0381e5cb59174fc815f26d2dd4e9c535c0906504",
+        "branch": "feat/paper-score-history-pagination-20261207",
+        "workspace": "/workspace/yanshi-paper-history",
+        "paths": [
+          "web/src/views/PapersView.vue",
+          "web/src/views/RetestView.vue",
+          "web/tests/review-v3.test.js"
+        ],
+        "local_status": "15 targeted passed; 697 frontend passed, 1 skipped; build passed",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"
+      },
+      {
+        "task_id": "4C-GOV-001",
+        "pr": 146,
+        "candidate_sha": "b830090b5f66492b2fa16ae03f1de08297f49c67",
+        "branch": "docs/yanshi-delivery-crosswalk-20261207",
+        "local_status": "1773 unique IDs, 70 candidate rows checked against Git; F5 structure passed",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/146#issuecomment-7499546615"
+      },
+      {
+        "task_id": "4C-LEARN-039",
+        "pr": 167,
+        "candidate_sha": "868cab3ab4351d995baa86da483bf4595a51131d",
+        "branch": "fix/four-codex-stats-day-uncategorized-039",
+        "workspace": "/workspace/yanshi-stats-day-uncategorized-039",
+        "paths": ["web/src/views/StatsView.vue", "web/tests/stats-subject-share.test.js"],
+        "local_status": "9 targeted passed; 692 frontend passed, 1 skipped; Chromium at two viewport sizes and build passed",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/167"
+      },
+      {
+        "task_id": "STAT-D03",
+        "pr": 168,
+        "candidate_sha": "4ec0e4cf0b5b40915cf464be3ce0999838532027",
+        "branch": "fix/stats-heatmap-subject-drilldown-20261207",
+        "workspace": "/workspace/yanshi-stats-heatmap-subject",
+        "paths": ["web/src/views/StatsView.vue", "web/tests/stats-csv-classification.test.js"],
+        "local_status": "9 targeted passed; 692 frontend passed, 1 skipped; build passed",
+        "combination_test_tree": "c78a758604d0541dbe341e973df909f1dc24b6ef",
+        "combination_resolution": "保留筛选后的 selRows，复用 #167 的 breakdownBySubject(selRows.value)。组合定向 9 项通过。",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/168"
+      },
+      {
+        "task_id": "STAT-D10",
+        "pr": 169,
+        "candidate_sha": "7cf46c3c44813b41027bfe62657b9a5f1b305a20",
+        "branch": "fix/stats-csv-formula-prefix-20261208",
+        "workspace": "/workspace/yanshi-stats-csv-formula",
+        "paths": ["web/src/utils/csv.js", "web/tests/csv.test.js"],
+        "local_status": "11 targeted passed; 700 frontend passed, 1 skipped; build and Chromium CSV download passed",
+        "combination_test_tree": "33a4627dd302e115367ac0139bb6b613a63c0a32",
+        "combination_resolution": "#167、#168 和 #169 组合定向 19 项通过。",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/169"
+      },
+      {
+        "task_id": "ONB-D01-R01",
+        "pr": 160,
+        "candidate_sha": "89e5cb6b3f2ae95fc6218fce946ff240b5185f82",
+        "branch": "fix/guest-focus-record-isolation-20261207",
+        "local_status": "dual-tab Chromium probe failed single-writer check; outbox remained empty",
+        "audit_status": "pending",
+        "evidence": "docs/specification-baseline/evidence/serial-handoff-20261207/guest-timer-two-tabs.txt"
+      }
+    ]
+  },
   "handoffs": [
     {
       "id": "H-A",
@@ -46,7 +444,7 @@
   ],
   "current_checkpoint": {
     "date": "2026-12-07",
-    "main_sha": "1f9af28ee9cb0cd629e47ac70bfc955a321f8190",
+    "main_sha": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
     "authorization": "AUTH-OWNER-FULL-20261206",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
@@ -55,10 +453,10 @@
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,
-        "head_sha": "264e0d7f72963797fc738365f15cb63325646ad1",
+        "head_sha": "9b1a22c44ae7945ffda0fea3cc929d50e3125e22",
         "state": "draft_acceptance_open",
-        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468223232",
-        "next_action": "A5 映射已集成。继续评估适用历史回归与外部验收环境。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468545053",
+        "next_action": "继续隔离代理预演，正式身份与部署另验。"
       },
       {
         "task_id": "4C-COLLAB-AI-001",
@@ -405,42 +803,69 @@
       {
         "task_id": "4C-ID-025",
         "role": "codex-2",
-        "state": "review",
-        "evidence": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468328467",
-        "next_action": "证据归档链接与摘要已按新 SHA 独立复审，等待专项 CI。",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468351104",
+        "next_action": "接续 4C-ID-026。",
         "pr": 122,
         "head_sha": "827b6feb7207ee732e83db5e828612271485b0a1"
       },
       {
         "task_id": "4C-LEARN-037",
         "role": "codex-3",
-        "state": "review",
-        "evidence": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468283606",
-        "next_action": "独立复验 9 项及真实 Chromium 键盘验收通过，等同 SHA CI。",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468350544",
+        "next_action": "接续 4C-LEARN-038。",
         "pr": 121,
         "head_sha": "89fa1556629d788efb9dc86b3144727c734fefcc"
       },
       {
         "task_id": "4C-ID-026",
         "role": "codex-2",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468328467",
-        "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/125#issuecomment-7468395388",
+        "next_action": "接续 4C-ID-027。",
+        "pr": 125,
+        "head_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424"
       },
       {
         "task_id": "4C-LEARN-038",
         "role": "codex-3",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468461220",
+        "next_action": "已接续 4C-LEARN-039。",
+        "pr": 124,
+        "head_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad"
+      },
+      {
+        "task_id": "4C-ID-027",
+        "role": "codex-2",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/126#issuecomment-7468511171",
+        "next_action": "已接续 4C-ID-028 环回预演。",
+        "pr": 126,
+        "head_sha": "ce80bfcf5dcc55989ed6ca08977fffa580eb58fd"
+      },
+      {
+        "task_id": "4C-ID-028",
+        "role": "codex-2",
         "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468318015",
-        "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/126#issuecomment-7468485002",
+        "next_action": "按固定基线接续并提交完整 SHA 和实测证据。"
+      },
+      {
+        "task_id": "4C-LEARN-039",
+        "role": "codex-3",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468503874",
+        "next_action": "按固定基线接续并提交完整 SHA 和实测证据。"
       }
     ],
     "queue_review": {
-      "pr": 119,
+      "pr": 123,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "5a217b65586eb9663401483f328c6bf08fe991e5",
-      "readback": "https://github.com/2667598938/yanshi/pull/119#issuecomment-7468239476"
+      "reviewed_sha": "eb2a56ff1148d6f269656bae9cf1478e12554e5d",
+      "readback": "https://github.com/2667598938/yanshi/pull/123#issuecomment-7468486173"
     },
     "execution_roles": {
       "primary": [

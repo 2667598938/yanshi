@@ -41,6 +41,53 @@ class QueueTests(unittest.TestCase):
     def test_parallel_independent_tasks_are_valid(self):
         self.assertEqual(self.errors(task(), task("B", "codex-3")), "")
 
+    def test_serial_cli_does_not_dispatch_legacy_assignments(self):
+        with redirect_stdout(io.StringIO()) as stdout:
+            self.assertEqual(codex_queue.main(["--owner", "codex-3"]), 0)
+        output = stdout.getvalue()
+        self.assertIn("4C-LEARN-038 [done]", output)
+        self.assertIn("保留原任务记录", output)
+        self.assertIn("历史范围: web/src/views/FocusView.vue", output)
+        self.assertNotIn("按固定基线开展并提交候选完整 SHA", output)
+        self.assertNotIn("下一动作:", output)
+        self.assertNotIn("可写路径:", output)
+
+    def test_serial_claim_preserves_historical_assignment(self):
+        writer = {
+            "mode": "serial",
+            "previous_dispatch": "suspended_by_owner",
+            "task_id": "A",
+            "executor": "codex-current",
+            "workspace": "/workspace/yanshi",
+            "target_branch": "docs/cutover",
+            "current_action": "核对当前切片",
+            "spec_ref": "a" * 40,
+            "code_base_ref": "b" * 40,
+        }
+        queue = {"tasks": [task()], "single_writer": writer}
+        self.assertEqual(codex_queue.validate_queue(queue), [])
+        rendered = codex_queue.display_queue(queue, owner="codex-2")
+        self.assertIn("当前唯一执行者：codex-current｜A｜docs/cutover", rendered)
+        self.assertIn("原并行派工已暂停", rendered)
+        self.assertIn("负责人: codex-2", rendered)
+        self.assertIn("原派工已暂停，等待串行领取", rendered)
+        self.assertIn("历史范围: evidence/A/", rendered)
+        self.assertNotIn("执行任务合同", rendered)
+        self.assertNotIn("核对当前切片", rendered)
+        self.assertIn("当前领取下一动作: 核对当前切片", codex_queue.display_queue(queue, owner="codex-current"))
+        queue["tasks"].append(task("B", "codex-current", status="review", write_paths=["evidence/A/"]))
+        self.assertEqual(codex_queue.validate_queue(queue), [])
+        queue["tasks"][1]["status"] = "working"
+        self.assertIn("串行模式只允许当前领取任务", "\n".join(codex_queue.validate_queue(queue)))
+        writer["task_id"] = "missing"
+        self.assertIn("single_writer.task_id", "\n".join(codex_queue.validate_queue(queue)))
+
+    def test_serial_pending_review_has_no_reviewer_until_assignment(self):
+        record = task(owner="codex-current", reviewer=None, status="review", audit_status="pending")
+        self.assertEqual(self.errors(record), "")
+        record.update(audit_status="passed", candidate_sha="d" * 40, reviewed_sha="d" * 40)
+        self.assertIn("非法 reviewer 角色", self.errors(record))
+
     def test_duplicate_id_and_self_review_rejected(self):
         self.assertIn("重复任务", self.errors(task(), task()))
         self.assertIn("不能相同", self.errors(task(reviewer="codex-2")))

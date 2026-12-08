@@ -1,11 +1,28 @@
 # 项目状态 C2
 
+## 单执行者接手 · 2026-12-07
+
+检出 main `591ad256a69d0e30e276ba58f1b125934fd6bc49`，工作树干净。历史角色停止项目写入的指令已登记，外部会话实际状态待核实。保留旧分支、草稿和记录。当前状态见[中央队列](FOUR-CODEX-QUEUE.json)和[交接台账](HANDOFF-REGISTER.json)。
+
+- #32 仍是草稿，候选 `70a64119dbf37a047831b2db5c02a12313c6acc6` 的身份专项保留 73 项通过与独立制品回读。按最后交接基于最新 main 建立替代候选，完整的 48 项正式验收仍须逐条核对。[身份证据和接手要求](https://github.com/2667598938/yanshi/pull/32#issuecomment-7471888420)
+- main 常规 CI 通过。镜像发布运行的部署作业跳过。生产首页返回 HTTP 200，运行 SHA、digest 和备份恢复状态待核。[主线 CI](https://github.com/2667598938/yanshi/actions/runs/47841304307) · [镜像运行](https://github.com/2667598938/yanshi/actions/runs/47843033172)
+
+最新候选、运行证据及恢复入口见[串行检查点](../evidence/serial-handoff-20261207/README.md)。身份 #145、矩阵 #146、解散修复 #147 均保留待审草稿。
+
+- 热力图科目筛选 #168 已推送 `4ec0e4cf0b5b40915cf464be3ce0999838532027`。日期内的专注合计、次数、明细及空态共用热力图的科目范围。定向 9 通过、全量 692 通过、1 跳过，构建通过。与 #167 的一处重叠已在隔离组合树验证，定向 9 通过。#130 的发布变量复查仍为 HTTP 403。[统计续作](https://github.com/2667598938/yanshi/pull/168) · [房间集成](https://github.com/2667598938/yanshi/pull/130)
+- 统计 CSV #169 已推送 `7cf46c3c44813b41027bfe62657b9a5f1b305a20`。导出识别前导控制字符及空白后的半角、全角公式前缀，并保留文本内容与列结构。定向 11 通过、全量 700 通过、1 跳过，构建和真实 Chromium 下载检查通过。与 #167、#168 的隔离组合树定向 19 通过。[CSV 续作](https://github.com/2667598938/yanshi/pull/169)
+- 历史录分页 #166 已推送断线恢复整改 `0381e5cb59174fc815f26d2dd4e9c535c0906504`，套卷及二刷明确提示读取失败并支持重试。定向 15 通过，前端全量 697 通过、1 跳过，构建通过。待当前候选 CI、独立复审及父 #165 集成。[验证及接力](https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453)
+- 热力图日期详情 #167 保留「未分类」及归档科目，候选 `868cab3ab4351d995baa86da483bf4595a51131d`。定向 9 通过，全量 692 通过、1 跳过，真实 Chromium 两种视口及构建通过。专注原任务 #124 已合入 main，隔离身份负例 #125 已合入身份集成分支并由 #145 继承。[统计候选](https://github.com/2667598938/yanshi/pull/167) · [专注集成](https://github.com/2667598938/yanshi/pull/124#issuecomment-7468461220) · [身份集成](https://github.com/2667598938/yanshi/pull/125#issuecomment-7468395388)
+- 全项目对账 #146 修正 55 行代码父提交。验证覆盖 1,773 个需求编号以及 F5 的 555 个用例和 114 个不变量的结构。逐域运行验收以各候选的证据为准。[矩阵验证](https://github.com/2667598938/yanshi/pull/146#issuecomment-7499546615)
+- 游客专注 #160 在真实双标签并发时可保存两条重叠记录，未产生同步队列，继续阻断游客计时入口。生产发布候选 #164 的容器冒烟通过。公开生产 API 版本端点返回 404，Web 版本路径返回 HTML。读取 `DEPLOY_ENABLED` 返回 403，生产 SHA、镜像 digest 及恢复条件待核。[双标签原始输出](../evidence/serial-handoff-20261207/guest-timer-two-tabs.txt) · [容器 CI](https://github.com/2667598938/yanshi/actions/runs/47881009907)
+- AI 稳定性已继承 #134 的冻结候选及 #141 的组合提交，已按同候选独立意见与 Git 祖先关系回填中央队列。供应商语音、Brave、#29 正式安全与生产开放仍按各自门禁验收。[独立意见](https://github.com/2667598938/yanshi/pull/134#pullrequestreview-6219808916) · [组合 CI](https://github.com/2667598938/yanshi/actions/runs/47805187136)
+
 ## 当前交付状态 · 2026-12-07
 
-取样 main 为 `1f9af28ee9cb0cd629e47ac70bfc955a321f8190`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
+取样 main 为 `5035e8b40bc64ec9c3a22fc9a595e9efd17fc935`。Owner 已按 AUTH-OWNER-FULL-20261206 授权已批准范围的实施、验收和集成。正式产品合同、技术闸门、独立审查及发布证据仍逐项核验。[授权台账](AUTHORIZATION-LEDGER.json) · [当前队列](FOUR-CODEX-QUEUE.json)
 
-- **身份。** #32 草稿 `264e0d7f72963797fc738365f15cb63325646ad1` 已集成 A5 映射，48 项合同中 44 项有隔离证据，4 项部分覆盖；集成头专项 71 项通过并回读。Codex 2 继续核对适用历史回归。正式入口、浏览器矩阵、Owner、钱包与部署分项验收。 [集成与派工](https://github.com/2667598938/yanshi/pull/120#issuecomment-7468190915) · [专项归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7468223232)
-- **学习。** 专注复盘防重及学习类型短时占比已合入。任务行操作已通过真实 Chromium 键盘验证和 9 项定向复验，待同 SHA CI。 [占比集成](https://github.com/2667598938/yanshi/pull/118#issuecomment-7468246777) · [任务行复验](https://github.com/2667598938/yanshi/pull/121#issuecomment-7468283606)
+- **身份。** #32 草稿 `9b1a22c44ae7945ffda0fea3cc929d50e3125e22` 已集成正式入口验收设计，当前头专项 73 项已独立回读。Codex 2 接续环回代理预演。旧账号过渡、正式入口、Owner、钱包和部署仍按各自门槛。 [设计集成](https://github.com/2667598938/yanshi/pull/126#issuecomment-7468511171) · [专项归档](https://github.com/2667598938/yanshi/pull/32#issuecomment-7468545053) · [代理派工](https://github.com/2667598938/yanshi/pull/126#issuecomment-7468485002)
+- **学习。** 任务行键盘编辑和专注结果确认原任务已合入。Codex 3 接续热力图当日下钻未分类。 [任务行](https://github.com/2667598938/yanshi/pull/121#issuecomment-7468350544) · [专注集成](https://github.com/2667598938/yanshi/pull/124#issuecomment-7468461220) · [热力图派工](https://github.com/2667598938/yanshi/pull/124#issuecomment-7468503874)
 - **协作与 AI。** 房间失联状态修正已通过同 SHA 独立复审和 CI 并合入。房间留言成功回执及旧轮询竞态修复已合入。Codex 4、5 按可用时间支援。#29 发布仍待原 Business 的固定整改候选。 [房间集成](https://github.com/2667598938/yanshi/pull/86#issuecomment-7461749731) · [#29 整改](https://github.com/2667598938/yanshi/pull/29#issuecomment-7458548940) · [留言集成](https://github.com/2667598938/yanshi/pull/111#issuecomment-7467981704)
 - **历史与后续研究。** HIST、R-B1/R-B2/R-02 以及原 A00/F0 技术闸门按现有记录跟踪。下列内容保留历史取样，当前授权和可访问验收以本节及关联证据为准。
 

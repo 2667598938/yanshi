@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Display and statically validate the four-Codex queue; no GitHub mutations."""
+"""Display and statically validate the Yanshi queue."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ ROLES = {
     "codex-2": "身份基础端到端实施",
     "codex-3": "学习功能端到端实施",
     "codex-4": "协作与 AI 端到端实施",
+    "codex-current": "单执行者研发",
 }
 STATUSES = {"assigned", "working", "review", "fixing", "blocked", "done"}
 ACTIVE = {"assigned", "working", "review", "fixing"}
@@ -88,7 +89,11 @@ def validate_queue(queue: object) -> list[str]:
         owner, reviewer = task.get("owner"), task.get("reviewer")
         if not isinstance(owner, str) or owner not in ROLES:
             errors.append(f"{task_id}: 非法 owner 角色")
-        if not isinstance(reviewer, str) or reviewer not in ROLES:
+        pending_serial_reviewer = (
+            owner == "codex-current" and reviewer is None
+            and task.get("audit_status") != "passed" and task.get("status") != "done"
+        )
+        if not pending_serial_reviewer and (not isinstance(reviewer, str) or reviewer not in ROLES):
             errors.append(f"{task_id}: 非法 reviewer 角色")
         if owner == reviewer:
             errors.append(f"{task_id}: owner 与 reviewer 不能相同")
@@ -122,6 +127,25 @@ def validate_queue(queue: object) -> list[str]:
         values = task.get("depends_on")
         return [v for v in values if isinstance(v, str)] if isinstance(values, list) else []
 
+    if "single_writer" in queue:
+        writer = queue["single_writer"]
+        if not isinstance(writer, dict):
+            errors.append("single_writer 必须是对象")
+        else:
+            if writer.get("mode") != "serial":
+                errors.append("single_writer.mode 必须为 serial")
+            if writer.get("previous_dispatch") != "suspended_by_owner":
+                errors.append("single_writer 必须记录原并行派工已暂停")
+            if (not isinstance(writer.get("task_id"), str)
+                    or writer["task_id"] not in by_id):
+                errors.append("single_writer.task_id 必须关联现有任务")
+            for field in ("executor", "workspace", "target_branch"):
+                if not isinstance(writer.get(field), str) or not writer[field].strip():
+                    errors.append(f"single_writer.{field} 必须为非空字符串")
+            for field in ("spec_ref", "code_base_ref"):
+                if not valid_sha(writer.get(field)):
+                    errors.append(f"single_writer.{field} 必须是完整 40 位 Git SHA")
+
     for task in valid_tasks:
         task_id = task["id"]
         for dependency in dependencies(task):
@@ -150,6 +174,15 @@ def validate_queue(queue: object) -> list[str]:
 
     for task_id in by_id:
         visit(task_id)
+
+    writer = queue.get("single_writer")
+    if isinstance(writer, dict) and writer.get("mode") == "serial":
+        for task in valid_tasks:
+            if (task.get("owner") == "codex-current"
+                    and task.get("status") in ("working", "fixing")
+                    and task["id"] != writer.get("task_id")):
+                errors.append(f"{task['id']}: 串行模式只允许当前领取任务处于写入状态")
+        return errors
 
     active = [task for task in valid_tasks if isinstance(task.get("status"), str) and task["status"] in ACTIVE]
     owners: dict[str, str] = {}
@@ -180,7 +213,17 @@ def validate_queue(queue: object) -> list[str]:
 
 def display_queue(queue: dict, owner: str | None = None) -> str:
     by_id = {task["id"]: task for task in queue["tasks"]}
-    lines = ["四 Codex 任务队列（静态卡片）"]
+    writer = queue.get("single_writer")
+    lines = ["研时任务队列（静态卡片）"]
+    if writer is not None:
+        lines.extend([
+            f"当前唯一执行者：{writer['executor']}｜{writer['task_id']}｜{writer['target_branch']}",
+            f"当前工作目录：{writer['workspace']}",
+            "原并行派工已暂停。任务卡按当前串行领取显示写入范围。",
+        ])
+        if owner is None or owner == writer["executor"]:
+            current_action = writer.get("current_action") or "核对当前领取的合同、远端候选及交接记录。"
+            lines.append(f"  当前领取下一动作: {current_action}")
     for role, description in ROLES.items():
         if owner is None or role == owner:
             lines.append(f"{role}: {description}")
@@ -191,12 +234,28 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
     for task in selected:
         lines.append("")
         lines.append(f"{task['id']} [{task['status']}] {task.get('title', '')}")
-        lines.append(f"  负责人: {task['owner']}；审查者: {task['reviewer']}")
+        reviewer = task.get("reviewer") or "待指派"
+        lines.append(f"  负责人: {task['owner']}；审查者: {reviewer}")
         unmet = [dep for dep in task["depends_on"] if not dependency_completed(by_id[dep])]
         lines.append("  依赖: " + (", ".join(task["depends_on"]) or "无队列内依赖"))
         if unmet:
             lines.append("  等待依赖: " + ", ".join(f"{dep} ({by_id[dep]['status']})" for dep in unmet))
-        if task["status"] == "blocked":
+        claimed = writer is not None and (
+            (owner is None or owner == writer["executor"])
+            and task["id"] == writer["task_id"]
+            and task.get("target_branch") == writer["target_branch"]
+            and task["status"] in {"assigned", "working", "fixing"}
+            and not unmet
+        )
+        historical = writer is not None and not claimed
+        if historical:
+            if task["owner"] == writer["executor"]:
+                lines.append("  交接状态: 当前未领取写入。")
+            elif task["status"] in ACTIVE:
+                lines.append("  交接状态: 原派工已暂停，等待串行领取。")
+            else:
+                lines.append("  交接状态: 保留原任务记录。")
+        elif task["status"] == "blocked":
             lines.append("  执行条件: blocked；先处理任务卡阻断，无关且已满足条件的任务可继续。")
         elif unmet:
             lines.append("  执行条件: 预分配等待中，不得开始依赖性实施。")
@@ -204,11 +263,13 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
             lines.append("  执行条件: 台账标记 done；真实验收须另查证据。")
         else:
             lines.append("  执行条件: 队列内依赖已满足；仍须核验任务合同与外部阻断。")
-        action = task.get("next_action", task.get("next_actions", "按任务卡和总控交接执行"))
-        if isinstance(action, list):
-            action = "；".join(str(item) for item in action)
-        lines.append(f"  下一动作: {action}")
-        lines.append("  可写路径: " + (", ".join(task["write_paths"]) or "无（只读准备）"))
+        if writer is None:
+            action = task.get("next_action", task.get("next_actions", "按任务卡和总控交接执行"))
+            if isinstance(action, list):
+                action = "；".join(str(item) for item in action)
+            lines.append(f"  下一动作: {action}")
+        path_label = "历史范围" if historical else "可写路径"
+        lines.append(f"  {path_label}: " + (", ".join(task["write_paths"]) or "无（只读准备）"))
         if task.get("pr"):
             lines.append(f"  产出 PR（未远端核验）: {task['pr']}")
     return "\n".join(lines)

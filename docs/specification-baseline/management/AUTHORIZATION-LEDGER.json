@@ -78,6 +78,25 @@
         "Report unavailable necessary credentials, major irreversible risks and actions beyond actual account permissions."
       ],
       "valid_until": "Owner explicitly revokes or modifies this authorization"
+    },
+    {
+      "id": "AUTH-OWNER-SINGLE-20261207",
+      "state": "approved",
+      "source": "Owner《Yanshi（研时）全项目最终研发总指令》，2026-12-07，第02、06、07、26、28–31节",
+      "authorized_executor": "codex-current（经串行交接可接任）",
+      "inherits_scope_and_conditions_from": "AUTH-OWNER-FULL-20261206",
+      "scope": [
+        "现有生产项目增量完善",
+        "已批准范围内持续实施、测试、整改以及逐切片分支和 PR 交付",
+        "按正式验收、独立审计和生产门禁集成和发布"
+      ],
+      "remote_write": true,
+      "conditions": [
+        "单执行者持有全项目开发写入权，前任停止写入后才能串行转交",
+        "保留既有分支、工作树、候选、历史证据与贡献",
+        "产品候选需核定，真实技术依赖、凭据、资金和生产门禁继续有效",
+        "实施者自测和独立审计分别登记"
+      ]
     }
   ],
   "future_research_push": "authorized by AUTH-OWNER-FULL-20261206 within project scope"
