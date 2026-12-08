@@ -1,6 +1,7 @@
 from .account import Invite, LoginLog, RefreshToken, User, UserAuth, UserErrorType
 from .admission import GroupApply, GroupInvite
 from .ai import AIConversation, AIMessage, AIModelCache, AIUsageDaily, UserAIKey
+from .appearance import SiteThemeVersion
 from .attachment import Attachment, DeletedBuiltinSchool, School
 from .commerce import (
     CommerceLedger,
@@ -117,6 +118,7 @@ __all__ = [
     "RoomPresence",
     "School",
     "SessionFact",
+    "SiteThemeVersion",
     "StarEvent",
     "StudyGroup",
     "StudyGroupMember",

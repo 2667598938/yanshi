@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAppearanceStore } from '../stores/appearance'
 import { ShieldCheck } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
@@ -11,6 +12,7 @@ import { MAJOR_TRACKS } from '../data/subjects'
 import { activeNavigation, desktopLinks } from '../router/navigation'
 
 const route = useRoute()
+const appearance = useAppearanceStore()
 const auth = useAuthStore()
 const notifications = useNotificationsStore()
 const timer = useTimerStore()
@@ -32,8 +34,10 @@ onMounted(() => {
 <template>
   <aside class="desktop-nav" aria-label="电脑端导航">
     <router-link to="/" class="desktop-brand"
-      ><span class="brand-mark" aria-hidden="true">研</span
-      ><span>研时<small>沉潜一日，功不唐捐</small></span></router-link
+      ><span class="brand-mark" aria-hidden="true">{{ appearance.brandInitial }}</span
+      ><span
+        >{{ appearance.config.brand_name }}<small>{{ appearance.config.nav_subtitle }}</small></span
+      ></router-link
     >
     <div class="desktop-nav-label">学习空间</div>
     <nav aria-label="主要功能">

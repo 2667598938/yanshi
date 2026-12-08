@@ -434,6 +434,7 @@ function openReset(m) {
       ><router-link class="btn btn-ghost btn-sm" to="/admin/contacts">运营联系方式</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/marketing">营销活动</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/cockpit">运营驾驶舱</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/appearance">网站装修</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/segments">用户分群</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/notices">定向公告</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/help">帮助中心</router-link

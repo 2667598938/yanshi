@@ -20,13 +20,15 @@ import { useProfileStore } from './stores/profile'
 import BrandOpening from './components/BrandOpening.vue'
 import { BRAND, brandColorVars } from './config/brand'
 import { claimBrandOpening } from './utils/openingPolicy'
-import { publicApi } from './api'
+import { useAppearanceStore } from './stores/appearance'
 import { requestPersistentStorage } from './db/imageCache'
 
 const app = createApp(App)
 app.use(createPinia())
 
 const auth = useAuthStore()
+const appearance = useAppearanceStore()
+appearance.hydrate()
 for (const [key, value] of Object.entries(brandColorVars()))
   document.documentElement.style.setProperty(key, value)
 const openingState = reactive({ siteName: BRAND.name })
@@ -49,15 +51,14 @@ if (previewOpening || claimBrandOpening(BRAND.opening)) {
   })
   openingApp.mount('#brand-opening')
 }
-publicApi
-  .config()
-  .then((config) => {
-    if (config.site_name?.trim()) {
-      openingState.siteName = config.site_name.trim()
-      document.title = `${config.site_name.trim()} · 考研学习平台`
-    }
+appearance
+  .load()
+  .then(() => {
+    openingState.siteName = appearance.config.brand_name
   })
-  .catch(() => {})
+  .catch(() => {
+    openingState.siteName = appearance.config.brand_name
+  })
 let routerInstalled = false
 async function mountApplication() {
   // 首次导航必须等账号恢复结束，避免旧缓存或有效Cookie被错误分流。

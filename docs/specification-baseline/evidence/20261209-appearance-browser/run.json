@@ -1,0 +1,34 @@
+{
+  "user": "theme-viewer-96755766@test.com",
+  "brand": "砚时96755766",
+  "preview_works": true,
+  "draft_saved": true,
+  "published_version": "当前线上版本 v11 · 验收装修 96755766 已发布  发布于 2026-12-08 18:49  以此为底稿",
+  "public_version": 11,
+  "home_hero_visible": true,
+  "nav_brand_visible": true,
+  "footer_brand_visible": true,
+  "theme_color_applied": "#0f766e",
+  "previous_version_for_rollback": 11,
+  "rollback_works": true,
+  "console_errors": [],
+  "failed_responses": [],
+  "expected_auth_probes": [
+    "401 http://127.0.0.1:27341/api/v1/auth/refresh",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "401 http://127.0.0.1:27341/api/v1/auth/refresh",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "expected_rate_limits": [
+    "429 http://127.0.0.1:27341/api/v1/group/presence",
+    "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+    "429 http://127.0.0.1:27341/api/v1/group/presence",
+    "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+    "429 http://127.0.0.1:27341/api/v1/group/presence",
+    "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+    "429 http://127.0.0.1:27341/api/v1/group/presence",
+    "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",
+    "429 http://127.0.0.1:27341/api/v1/group/presence",
+    "Failed to load resource: the server responded with a status of 429 (Too Many Requests)"
+  ]
+}

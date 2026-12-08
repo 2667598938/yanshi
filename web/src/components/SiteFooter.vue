@@ -1,4 +1,7 @@
 <script setup>
+import { useAppearanceStore } from '../stores/appearance'
+
+const appearance = useAppearanceStore()
 // ICP 备案号与工信部查询地址
 const MIIT_URL = 'https://beian.miit.gov.cn/'
 const ICP_NUMBER = '豫ICP备2026056816号'
@@ -11,6 +14,10 @@ const policeIcon = `${import.meta.env.BASE_URL}police-beian.png`
 
 <template>
   <footer class="site-footer">
+    <p class="footer-brand">
+      <strong>{{ appearance.config.brand_name }}</strong>
+      <span>{{ appearance.config.footer_text }}</span>
+    </p>
     <a class="footer-link" :href="MIIT_URL" target="_blank" rel="noopener noreferrer">
       {{ ICP_NUMBER }}
     </a>
@@ -34,6 +41,18 @@ const policeIcon = `${import.meta.env.BASE_URL}police-beian.png`
   flex-direction: column;
   align-items: center;
   gap: 6px;
+}
+.footer-brand {
+  margin: 0 0 2px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.footer-brand strong {
+  color: var(--primary);
+  font-size: 13px;
 }
 .footer-link {
   display: inline-flex;

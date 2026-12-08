@@ -3,8 +3,10 @@ import { useRouter } from 'vue-router'
 import { ref } from 'vue'
 import { authApi } from '../api'
 import { useAuthStore } from '../stores/auth'
+import { useAppearanceStore } from '../stores/appearance'
 const router = useRouter(),
   auth = useAuthStore()
+const appearance = useAppearanceStore()
 const changing = ref(false),
   oldPassword = ref(''),
   newPassword = ref(''),
@@ -16,6 +18,7 @@ const links = [
   ['/admin/resources', '资料审核'],
   ['/admin/schools', '院校管理'],
   ['/admin/email-jobs', '邮件任务'],
+  ['/admin/appearance', '网站装修'],
   ['/admin/operations', '设置与日志'],
 ]
 const aiRoute = '/admin/ai'
@@ -55,7 +58,9 @@ function cancelPasswordChange() {
 </script>
 <template>
   <header class="admin-navigation">
-    <router-link to="/admin" class="admin-brand">研时 · 管理后台</router-link>
+    <router-link to="/admin" class="admin-brand"
+      >{{ appearance.config.brand_name }} · 管理后台</router-link
+    >
     <nav aria-label="主管理员后台导航">
       <router-link v-for="[to, label] in links" :key="to" :to="to">{{ label }}</router-link>
       <router-link v-if="hasAiRoute()" :to="aiRoute">AI 管理</router-link>

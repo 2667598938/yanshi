@@ -21,8 +21,10 @@ import { useClockStore } from './stores/clock'
 import AdminNav from './components/AdminNav.vue'
 import StudyStatusBar from './components/StudyStatusBar.vue'
 import SiteFooter from './components/SiteFooter.vue'
+import { useAppearanceStore } from './stores/appearance'
 
 const timer = useTimerStore()
+const appearance = useAppearanceStore()
 const app = useAppStore()
 const subjects = useSubjectsStore()
 const route = useRoute()
@@ -119,7 +121,7 @@ watch(
     const subj = subjects.byId[session.subjectId]?.name || ''
     playChime()
     if (app.notifyEnabled && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification('研时 · 一次专注完成', {
+      new Notification(`${appearance.config.brand_name} · 一次专注完成`, {
         body: `${subj} ${Math.round(session.actualSec / 60)} 分钟，大雪深埋，静候春来。`,
       })
     }

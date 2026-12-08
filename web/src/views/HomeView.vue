@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import NoticeBar from '../components/NoticeBar.vue'
+import SiteHero from '../components/SiteHero.vue'
 import SchoolHero from '../components/SchoolHero.vue'
 import TimeNodesHome from '../components/TimeNodesHome.vue'
 import { useRouter } from 'vue-router'
@@ -27,6 +28,7 @@ import { useAppStore } from '../stores/app'
 import { useAuthStore } from '../stores/auth'
 import { useClockStore } from '../stores/clock'
 import { useProfileStore } from '../stores/profile'
+import { useAppearanceStore } from '../stores/appearance'
 import { useToast } from '../composables/useToast'
 import { useExamCountdown } from '../composables/useExamCountdown'
 import { fmtClock } from '../utils/date'
@@ -38,7 +40,8 @@ const router = useRouter(),
   app = useAppStore(),
   auth = useAuthStore(),
   clock = useClockStore(),
-  profile = useProfileStore()
+  profile = useProfileStore(),
+  appearance = useAppearanceStore()
 const { toast } = useToast()
 const title = ref(''),
   saving = ref(false)
@@ -346,6 +349,7 @@ async function finish() {
 </script>
 <template>
   <div class="page home-layout">
+    <SiteHero v-if="appearance.config.show_home_hero" />
     <header class="home-greeting">
       <h1>{{ auth.user?.nickname || app.nickname }}，欢迎回来</h1>
       <button

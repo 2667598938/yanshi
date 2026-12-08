@@ -15,6 +15,7 @@ from .routers import (
     admin,
     ai,
     ai_admin,
+    appearance,
     attachments,
     auth,
     commerce,
@@ -186,6 +187,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(commerce.router)
     app.include_router(marketing.router)
     app.include_router(notice.router)
+    app.include_router(appearance.public_router)
+    app.include_router(appearance.admin_router)
     app.include_router(operations.router)
     app.include_router(support.router)
     app.include_router(messages.router)

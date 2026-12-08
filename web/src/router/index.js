@@ -26,6 +26,12 @@ export const routes = [
     meta: { requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
+    path: '/admin/appearance',
+    name: 'admin-appearance',
+    component: () => import('../views/AdminAppearanceView.vue'),
+    meta: { title: '网站装修', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
     path: '/admin/segments',
     name: 'admin-segments',
     component: () => import('../views/AdminSegmentsView.vue'),

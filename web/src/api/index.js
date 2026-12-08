@@ -12,6 +12,7 @@ export const publicApi = {
   config: () => http.get('/config/public', { auth: false }),
   legal: () => http.get('/legal', { auth: false }),
   announcements: () => http.get('/announcements', { auth: false }),
+  appearance: () => http.get('/site/appearance', { auth: false }),
 }
 
 // ------------------------------------------------------------ 认证 / 账号
@@ -380,6 +381,15 @@ export const inspirationApi = {
 }
 
 // ------------------------------------------------------------ 后台
+export const adminAppearanceApi = {
+  list: () => http.get('/admin/appearance'),
+  preview: (config) => http.post('/admin/appearance/preview', { config }),
+  create: (body) => http.post('/admin/appearance', body),
+  patch: (id, body) => http.patch(`/admin/appearance/${id}`, body),
+  publish: (id) => http.post(`/admin/appearance/${id}/publish`, {}),
+  rollback: (id) => http.post(`/admin/appearance/${id}/rollback`, {}),
+}
+
 export const adminApi = {
   resourceQueue: (status = 'pending', after_id = 0) =>
     http.get('/admin/resources', { query: { status, after_id } }),

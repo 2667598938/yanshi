@@ -3,6 +3,7 @@ import { computed, reactive, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { GUEST_TASK_PATH } from '../../router/access'
 import { useAuthStore } from '../../stores/auth'
+import { useAppearanceStore } from '../../stores/appearance'
 import { authApi, publicApi } from '../../api'
 import { initSyncForUser } from '../../sync/engine'
 import PixelBookMark from '../../components/PixelBookMark.vue'
@@ -28,6 +29,7 @@ const QQ_PATH =
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const appearance = useAppearanceStore()
 const pixelArt = '/art/pixel-study-room.webp'
 const desktopArtUnavailable = ref(false)
 const mobileArtUnavailable = ref(false)
@@ -391,16 +393,18 @@ function usePasswordLogin() {
   <div class="auth-page pixel-auth">
     <div class="auth-window">
       <div class="pixel-windowbar">
-        <span><i aria-hidden="true"></i>研时 · 学习小屋</span
+        <span><i aria-hidden="true"></i>{{ appearance.config.brand_name }} · 学习小屋</span
         ><span class="window-pixels" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>
       <div class="auth-layout">
-        <aside class="auth-intro" aria-label="关于研时">
-          <div class="intro-brand" aria-label="研时">
+        <aside class="auth-intro" :aria-label="`关于${appearance.config.brand_name}`">
+          <div class="intro-brand" :aria-label="appearance.config.brand_name">
             <span class="brand-logo"><PixelBookMark /></span>
-            <span class="brand-name">研时<small>考研伴学空间</small></span>
+            <span class="brand-name"
+              >{{ appearance.config.brand_name }}<small>考研伴学空间</small></span
+            >
           </div>
-          <div class="intro-badge">✨ 研时 YanShi · 考研伴学空间</div>
+          <div class="intro-badge">✨ {{ appearance.config.brand_name }} · 考研伴学空间</div>
           <div class="intro-copy">
             <h2>沉潜一日，<br /><span>功不唐捐。</span></h2>
             <p>收拾好书桌，和 AI、研友一起，<br />向理想再靠近一点点。</p>
@@ -430,7 +434,7 @@ function usePasswordLogin() {
         <section class="auth-form-area" aria-labelledby="auth-heading">
           <div class="mobile-brand">
             <span class="brand-logo"><PixelBookMark /></span
-            ><span>研时<small>考研伴学空间</small></span>
+            ><span>{{ appearance.config.brand_name }}<small>考研伴学空间</small></span>
           </div>
           <div class="pixel-mobile-scene" aria-hidden="true">
             <img
