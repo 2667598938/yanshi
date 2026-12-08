@@ -95,6 +95,32 @@ def test_bad_password_and_reset(client):
     assert login(client, ADMIN['email'], 'NewAdmin2028')['user']['role'] == 'admin'
 
 
+def test_registration_does_not_reveal_existing_email_before_code_verification(client):
+    endpoint = '/api/v1/auth/email-code'
+    new_email = 'unregistered@test.com'
+    new = client.post(endpoint, json={'email': new_email, 'scene': 'register'})
+    new_code = read_latest_code(client.app.state.settings.mail_directory)
+    existing = client.post(endpoint, json={'email': ADMIN['email'], 'scene': 'register'})
+    assert existing.status_code == new.status_code == 200
+    assert existing.json() == new.json()
+    existing_code = read_latest_code(client.app.state.settings.mail_directory)
+
+    endpoint = '/api/v1/auth/register'
+    payload = {'password': 'Friend2028', 'nickname': '测试账号', 'accepted_terms': True}
+    rejected = []
+    for email, code in ((new_email, new_code), (ADMIN['email'], existing_code)):
+        wrong_code = '000001' if code == '000000' else '000000'
+        reply = client.post(endpoint, json={**payload, 'email': email, 'code': wrong_code})
+        assert reply.status_code == 400
+        rejected.append(reply.json())
+    assert rejected[0] == rejected[1]
+
+    verified = client.post(endpoint, json={**payload, 'email': ADMIN['email'], 'code': existing_code})
+    assert verified.status_code == 409
+    assert '请直接登录' in verified.json()['message']
+    assert not client.cookies.get('yanshi_refresh')
+
+
 def _make_plain_member(client, ah, email, password='Friend2028', nickname='普通成员'):
     r = client.post('/api/v1/admin/members', headers=ah,
                     json={'email': email, 'nickname': nickname, 'password': password})
