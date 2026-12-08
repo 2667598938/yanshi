@@ -26,6 +26,12 @@ export const routes = [
     meta: { requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
+    path: '/admin/cockpit',
+    name: 'admin-cockpit',
+    component: () => import('../views/AdminCockpitView.vue'),
+    meta: { title: '运营驾驶舱', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
     path: '/admin/support',
     name: 'admin-support',
     component: () => import('../views/AdminSupportView.vue'),

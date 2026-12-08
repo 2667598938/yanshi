@@ -251,6 +251,10 @@ export const adminSupportApi = {
   update: (ticketNo, body) => http.patch(`/admin/support/tickets/${ticketNo}`, body),
 }
 
+export const adminCockpitApi = {
+  get: () => http.get('/admin/cockpit'),
+}
+
 export const adminNoticeApi = {
   list: () => http.get('/admin/notices'),
   create: (body) => http.post('/admin/notices', body),
