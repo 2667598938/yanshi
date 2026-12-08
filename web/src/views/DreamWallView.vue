@@ -7,21 +7,18 @@ import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, MapPin, Quote, ChevronRight, Upload } from 'lucide-vue-next'
 import { SCHOOL_MAP } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
-import { useAppStore } from '../stores/app'
 import { schoolApi, attachmentApi } from '../api'
 import { localAccountScope } from '../db'
 import { useToast } from '../composables/useToast'
-import { diffDayKeys, dayKey } from '../utils/date'
+import { useExamCountdown } from '../composables/useExamCountdown'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
-const app = useAppStore()
 const { toast } = useToast()
 // 梦校墙是放自己梦校的地方：轮播只转当前梦校的图；倒计时和首页同一天数。
 const dreamKey = computed(() => auth.user?.target_school || '')
-const examDate = computed(() => auth.user?.exam_date || app.examDate || '2027-12-25')
-const days = computed(() => diffDayKeys(dayKey(new Date()), examDate.value))
+const { examDate, days } = useExamCountdown()
 const schools = ref([])
 const catalog = useSchoolsStore()
 const active = ref(null)
@@ -110,7 +107,10 @@ onBeforeUnmount(() => { alive = false; clearInterval(interval) })
       <div class="wall-hero">
         <div class="wh-title">把想去的地方，贴在每天看得见的地方</div>
         <div class="wh-sub">已内置 12 所高校（含南理工、齐大、中南、东南、北航），支持自定义新增</div>
-        <div class="wh-countdown">考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天 · {{examDate}}</div>
+        <div class="wh-countdown">
+          <template v-if="examDate">考研初试{{ days < 0 ? '已过去' : '还有' }} <strong>{{ Math.abs(days) }}</strong> 天 · {{ examDate }}</template>
+          <template v-else>初试日期未设置</template>
+        </div>
         <div class="wh-meta">{{ schools.length }} 所院校 · 当前 {{ dreamSchoolRow?.name || '未选定' }}</div>
         <SchoolBullets class="hero-bullets" />
       </div>

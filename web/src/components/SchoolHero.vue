@@ -5,19 +5,18 @@ import { useSchoolsStore } from '../stores/schools'
 import { MapPin, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { SCHOOL_MAP } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
-import { useAppStore } from '../stores/app'
 import { useClockStore } from '../stores/clock'
 import { useTimeNodesStore } from '../stores/timeNodes'
 import { diffDayKeys } from '../utils/date'
 import { useProfileStore } from '../stores/profile'
 import { useToast } from '../composables/useToast'
+import { useExamCountdown } from '../composables/useExamCountdown'
 import { useRouter } from 'vue-router'
 import SchoolBullets from './SchoolBullets.vue'
 
 const schools = ref([])
 const catalog = useSchoolsStore()
 const auth = useAuthStore()
-const app = useAppStore()
 const clock = useClockStore()
 const nodes = useTimeNodesStore()
 const router = useRouter()
@@ -66,8 +65,7 @@ function stepAlbum(delta) {
   pickAlbum((albumIndex.value + delta + albumImages.value.length) % albumImages.value.length)
 }
 // Hero 内倒计时（原型）：考研初试大字 + 下一个时间节点，接真实数据。
-const examDate = computed(() => auth.user?.exam_date || app.examDate || '2027-12-25')
-const examDays = computed(() => diffDayKeys(clock.today, examDate.value))
+const { examDate, days: examDays } = useExamCountdown()
 const primaryExamNames = new Set(['考研初试', '初试'])
 const nextNode = computed(() => nodes.list
   .filter(({ value }) => value.show_on_home && !(value.target_date === examDate.value && primaryExamNames.has(value.node_name.trim())))
@@ -135,8 +133,8 @@ async function selectDreamSchool(key) {
           <span v-if="school.assetsPending" class="pending-tag" title="该校校园风景照尚未补齐，当前为纹章占位图">照片待补</span>
         </div>
 
-        <div class="hero-countdown">
-          <div class="hero-count-main"><span>考研初试 · {{ examDate }}</span><strong class="tnum">{{ examDays < 0 ? '已过去' : '还有' }} {{ Math.abs(examDays) }} 天</strong></div>
+        <div v-if="examDate || nextNode || compact" class="hero-countdown">
+          <div v-if="examDate" class="hero-count-main"><span>考研初试 · {{ examDate }}</span><strong class="tnum">{{ examDays < 0 ? '已过去' : '还有' }} {{ Math.abs(examDays) }} 天</strong></div>
           <div v-if="nextNode" class="hero-count-next"><span>{{ nextNode.value.node_name }} · {{ nextNode.value.target_date }}</span><strong class="tnum">还有 {{ Math.abs(nextNode.days) }} 天</strong></div>
           <router-link v-if="compact" class="hero-node-link" to="/settings/time-nodes">考试节点</router-link>
           <router-link v-if="compact && admission?.target_total != null" class="hero-node-link hero-score" to="/admission">
