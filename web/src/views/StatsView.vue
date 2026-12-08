@@ -12,7 +12,6 @@ import { useTimerStore } from '../stores/timer'
 import { useSubjectsStore } from '../stores/subjects'
 import { useTasksStore } from '../stores/tasks'
 import { useMistakesStore } from '../stores/mistakes'
-import { useAppStore } from '../stores/app'
 import { useClockStore } from '../stores/clock'
 import { ACTIVITIES, ACTIVITY_MAP } from '../data/subjects'
 import {
@@ -21,20 +20,18 @@ import {
 import {
   filterSessions, sumMin, dailySeries, weeklySeries, subjectBreakdown,
   buildYearWeeks, buildMonthWeeks, buildWeekDays, monthLabels,
-  daySubjectDetail, firstDate, weekStartKey,
+  firstDate, weekStartKey,
   periodBounds, contentBreakdown, STATS_GLOSSARY,
 } from '../utils/stats'
-import { useAuthStore } from '../stores/auth'
+import { goalCompletionPercent, useDailyGoalMinutes } from '../composables/useStudyGoal'
 import { useToast } from '../composables/useToast'
 import { buildSessionsCsv } from '../utils/csv'
 
 const router = useRouter()
 const timer = useTimerStore()
-const auth = useAuthStore()
 const subjects = useSubjectsStore()
 const tasks = useTasksStore()
 const mistakes = useMistakesStore()
-const app = useAppStore()
 const clock = useClockStore()
 const { toast } = useToast()
 
@@ -61,10 +58,9 @@ const weekRows = computed(() => filterSessions(rows.value, { start: thisMonday.v
 const weekMin = computed(() => sumMin(weekRows.value))
 const weekDaysPassed = computed(() => diffDayKeys(thisMonday.value, today.value) + 1)
 const weekAvg = computed(() => Math.round(weekMin.value / weekDaysPassed.value))
-// 每日目标以账号设置为准（服务端 daily_goal_min），未设置才用本地默认值 300 分钟。
-const dailyGoalMin = computed(() => Math.max(1, Number(auth.user?.daily_goal_min || app.dailyGoalMin || 300)))
-const weekGoal = computed(() => dailyGoalMin.value * 7)
-const weekRate = computed(() => Math.round((weekMin.value / weekGoal.value) * 100))
+const dailyGoalMin = useDailyGoalMinutes()
+const weekGoal = computed(() => dailyGoalMin.value > 0 ? dailyGoalMin.value * 7 : null)
+const weekRate = computed(() => goalCompletionPercent(weekMin.value, weekGoal.value))
 const weekGoalFill = computed(() => Math.min(100, weekRate.value))
 const weekTaskRate = computed(() => tasks.rangeRate(thisMonday.value, today.value))
 const weekMistakes = computed(() => mistakes.countByDateRange(thisMonday.value, today.value))
@@ -73,13 +69,14 @@ const lastSevenDays = computed(() => dailySeries(rows.value, addDaysKey(today.va
 const dailyMax = computed(() => Math.max(1, ...lastSevenDays.value.map(day => day.min)))
 
 // ===== 科目占比 =====
-const breakdown = computed(() => {
+function breakdownBySubject(sessions) {
   const byId = subjects.byId
-  const categorizedRows = rows.value.map((row) => (
+  const categorizedRows = sessions.map((row) => (
     row.subjectId && Object.hasOwn(byId, row.subjectId) ? row : { ...row, subjectId: '' }
   ))
   return subjectBreakdown(categorizedRows, subjects)
-})
+}
+const breakdown = computed(() => breakdownBySubject(rows.value))
 
 // ===== 学习类型占比 =====
 const actStats = computed(() => {
@@ -196,13 +193,7 @@ function next() {
 const selRows = computed(() => heatRows.value.filter((s) => s.date === selected.value))
 const selMin = computed(() => Math.round(selRows.value.reduce((a, s) => a + s.actualSec / 60, 0)))
 const selCount = computed(() => selRows.value.length)
-const selDetail = computed(() => {
-  const m = daySubjectDetail(selRows.value, selected.value)
-  return Object.entries(m)
-    .map(([id, min]) => ({ subj: subjects.byId[id], min: Math.round(min) }))
-    .filter((x) => x.subj)
-    .sort((a, b) => b.min - a.min)
-})
+const selDetail = computed(() => breakdownBySubject(selRows.value))
 const selMistakes = computed(() => mistakes.byDate[selected.value] || [])
 const selTasks = computed(() => tasks.list.filter((t) => t.dueDate === selected.value))
 const selTitle = computed(() => {
@@ -373,17 +364,17 @@ function exportCsv() {
         <div id="stats-goal" class="goal-card">
           <div class="goal-top">
             <div>
-              <div class="goal-label">本周目标（{{ fmtMinutes(weekGoal) }}）</div>
-              <div class="goal-num tnum">{{ fmtMinutes(weekMin) }} <span class="goal-unit">/ {{ fmtMinutes(weekGoal) }}</span></div>
+              <div class="goal-label">{{ weekGoal === null ? '本周专注' : `本周目标（${fmtMinutes(weekGoal)}）` }}</div>
+              <div class="goal-num tnum">{{ fmtMinutes(weekMin) }} <span v-if="weekGoal !== null" class="goal-unit">/ {{ fmtMinutes(weekGoal) }}</span></div>
             </div>
-            <div class="goal-ring" :style="{ background: `conic-gradient(var(--primary) ${weekGoalFill * 3.6}deg, #e3edf7 0deg)` }">
+            <div v-if="weekRate !== null" class="goal-ring" :style="{ background: `conic-gradient(var(--primary) ${weekGoalFill * 3.6}deg, #e3edf7 0deg)` }">
               <div class="ring-inner tnum">{{ weekRate }}%</div>
             </div>
           </div>
-          <div class="goal-bar">
+          <div v-if="weekRate !== null" class="goal-bar">
             <div class="goal-fill" :style="{ width: weekGoalFill + '%' }"></div>
           </div>
-          <p class="goal-note">每周目标 = 每日目标 × 7；默认每日 300 分钟，即每周 35 小时。</p>
+          <p class="goal-note">{{ weekGoal !== null ? '每周目标 = 每日目标 × 7' : dailyGoalMin === 0 ? '每日目标为休息日' : '未设置每日目标' }}</p>
         </div>
 
         <section id="stats-daily" class="card daily-focus">
@@ -454,9 +445,9 @@ function exportCsv() {
               <span class="dd-sum tnum">{{ fmtMinutes(selMin) }} · {{ selCount }} 次专注</span>
             </div>
             <div v-if="selDetail.length" class="dd-subs">
-              <div v-for="d in selDetail" :key="d.subj.id" class="dd-sub">
-                <span class="dot" :style="{ background: d.subj.color }"></span>
-                <span class="dd-subj-name">{{ d.subj.name }}</span>
+              <div v-for="d in selDetail" :key="d.subjectId" class="dd-sub">
+                <span class="dot" :style="{ background: d.color }"></span>
+                <span class="dd-subj-name">{{ d.name }}</span>
                 <span class="dd-subj-min tnum">{{ fmtMinutes(d.min) }}</span>
               </div>
             </div>

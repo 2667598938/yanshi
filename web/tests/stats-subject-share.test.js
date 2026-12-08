@@ -52,6 +52,13 @@ function subjectShares() {
   ])
 }
 
+function daySubjects() {
+  return wrapper.findAll('.day-detail .dd-sub').map(row => [
+    row.get('.dd-subj-name').text(),
+    row.get('.dd-subj-min').text(),
+  ])
+}
+
 afterEach(async () => {
   wrapper?.unmount()
   wrapper = undefined
@@ -74,6 +81,12 @@ it('科目占比保留归档科目，把失配和缺科目时长归到同一个�
     ['数学', '15 分钟 · 25%'],
     ['历史科目', '15 分钟 · 25%'],
   ])
+  expect(wrapper.get('.dd-sum').text()).toBe('1 小时 · 4 次专注')
+  expect(daySubjects()).toEqual([
+    ['未分类', '30 分钟'],
+    ['数学', '15 分钟'],
+    ['历史科目', '15 分钟'],
+  ])
   const sessions = await db.sessions.orderBy('id').toArray()
   expect(sessions.find(row => row.id === 'unmatched')).toMatchObject({ subjectId: 'missing', date: today })
   expect(sessions.find(row => row.id === 'unassigned').subjectId).toBeUndefined()
@@ -84,4 +97,15 @@ it('全部有效专注都未分类时仍显示科目占比', async () => {
   await openStats(unknownRows)
   expect(useTimerStore().totalMin).toBe(30)
   expect(subjectShares()).toEqual([['未分类', '30 分钟 · 100%']])
+  expect(wrapper.get('.dd-sum').text()).toBe('30 分钟 · 2 次专注')
+  expect(daySubjects()).toEqual([['未分类', '30 分钟']])
+  expect(wrapper.find('.dd-empty').exists()).toBe(false)
+
+  const week = wrapper.findAll('#stats-heatmap .seg button').find(button => button.text() === '周')
+  await week.trigger('click')
+  const yesterday = wrapper.findAll('.hm-week .wk-cell').find(cell => cell.get('.wk-date').text() === '12/05')
+  await yesterday.trigger('click')
+  expect(wrapper.get('.dd-date').text()).toContain('2026/12/05')
+  expect(wrapper.get('.dd-sum').text()).toBe('0 分钟 · 0 次专注')
+  expect(wrapper.get('.dd-empty').text()).toBe('这一天没有专注记录')
 })

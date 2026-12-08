@@ -9,7 +9,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from PIL import Image, ImageOps
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from ..errors import ApiError
 from ..models import (
@@ -22,6 +22,7 @@ from ..models import (
     User,
 )
 from ..time import utcnow
+from .schools import visible_schools
 
 Image.MAX_IMAGE_PIXELS = 4096 * 4096
 PROCESS_SLOTS = threading.BoundedSemaphore(2)
@@ -148,9 +149,7 @@ def can_view(row, user, db=None):
         return any(
             school.logo_key == row.object_key
             or row.object_key in json.loads(school.album_keys or "[]")
-            for school in db.scalars(
-                select(School).where(School.owner_id == user.id)
-            ).all()
+            for school in db.scalars(visible_schools(user.id))
         )
     if user.role == "admin" and row.biz_type == "inspiration":
         return True
@@ -221,7 +220,8 @@ def referenced_keys(db, user_id):
         if body.get("type") == "mistake":
             keys.update(key for key in body.get("images", []) if key)
             keys.update(key for key in body.get("answerImages", []) if key)
-    for school in db.scalars(select(School).where(School.owner_id == user_id)).all():
+    schools_with_references = select(School).where(or_(School.owner_id == user_id, School.owner_id.is_(None)))
+    for school in db.scalars(schools_with_references):
         if school.logo_key:
             keys.add(school.logo_key)
         try:
