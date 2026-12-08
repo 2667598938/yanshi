@@ -14,7 +14,11 @@ defineProps({showEdit:{type:Boolean,default:true}})
 defineEmits(['edit'])
 const auth=useAuthStore(),app=useAppStore(),timer=useTimerStore(),catalog=useSchoolsStore(),{toast}=useToast()
 const fileInput=ref(null),uploading=ref(false)
-const school=computed(()=>{const key=auth.user?.target_school||app.dreamSchool;const saved=catalog.rows.find(row=>row.key===key);return {...(SCHOOL_MAP[key]||{}),...saved?.info,...saved,logo:saved?.logo_key||SCHOOL_MAP[key]?.logo||''}})
+const school = computed(() => {
+  const key = auth.user?.target_school
+  const saved = catalog.rows.find(row => row.key === key)
+  return { ...SCHOOL_MAP[key], ...saved?.info, ...saved, logo: saved?.logo_key || SCHOOL_MAP[key]?.logo || '' }
+})
 const goalMinutes = useDailyGoalMinutes()
 const todayMinutes=computed(()=>Math.max(0,Math.round(timer.todayMin||0)))
 const goalPercent = computed(() => goalCompletionPercent(timer.todayMin, goalMinutes.value))
