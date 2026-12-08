@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
@@ -14,9 +14,11 @@ import { messageApi } from '../api'
 import { fmtShort, fmtDateTime } from '../utils/time'
 import { useToast } from '../composables/useToast'
 import { useNotificationsStore } from '../stores/notifications'
+import { useLiveEventsStore } from '../stores/liveEvents'
 
 const router = useRouter()
 const notifications = useNotificationsStore()
+const live = useLiveEventsStore()
 const { toast } = useToast()
 
 const rows = ref([])
@@ -101,6 +103,16 @@ function goLink() {
 }
 
 onMounted(load)
+watch(
+  () => live.messagesSeq,
+  () => {
+    if (detail.value) {
+      void notifications.refresh()
+      return
+    }
+    void load()
+  },
+)
 </script>
 
 <template>

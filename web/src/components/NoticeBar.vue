@@ -1,20 +1,32 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bell, ChevronRight, X } from 'lucide-vue-next'
 import { noticeApi } from '../api'
+import { useLiveEventsStore } from '../stores/liveEvents'
 
 const router = useRouter()
+const live = useLiveEventsStore()
 const items = ref([])
+const dismissed = ref(new Set())
+let loading = false
 const visible = computed(() => items.value.slice(0, 3))
-onMounted(async () => {
+async function load() {
+  if (loading) return
+  loading = true
   try {
-    items.value = await noticeApi.active('home')
+    const rows = await noticeApi.active('home')
+    items.value = rows.filter((x) => !dismissed.value.has(x.id))
   } catch {
     items.value = []
+  } finally {
+    loading = false
   }
-})
+}
+onMounted(load)
+watch(() => live.noticesSeq, load)
 function hide(item) {
+  dismissed.value.add(item.id)
   items.value = items.value.filter((x) => x.id !== item.id)
 }
 function open(item) {

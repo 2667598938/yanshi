@@ -22,9 +22,11 @@ import AdminNav from './components/AdminNav.vue'
 import StudyStatusBar from './components/StudyStatusBar.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import { useAppearanceStore } from './stores/appearance'
+import { useLiveEventsStore } from './stores/liveEvents'
 
 const timer = useTimerStore()
 const appearance = useAppearanceStore()
+const liveEvents = useLiveEventsStore()
 const app = useAppStore()
 const subjects = useSubjectsStore()
 const route = useRoute()
@@ -73,13 +75,19 @@ useTimerOwnership()
 watch(
   () => auth.user?.id,
   (id) => {
-    if (id) notifications.start()
-    else notifications.stop()
+    if (id) {
+      notifications.start()
+      liveEvents.start()
+    } else {
+      notifications.stop()
+      liveEvents.stop()
+    }
   },
   { immediate: true },
 )
 onBeforeUnmount(() => {
   notifications.stop()
+  liveEvents.stop()
   clock.stop()
   noticeObserver?.disconnect()
   window.removeEventListener('resize', measureNotices)
@@ -140,6 +148,7 @@ watch(
       'onboarding-shell': route.name === 'onboarding',
     }"
     :style="{ '--notice-h': noticeH + 'px' }"
+    :data-live="liveEvents.connected ? 'sse' : 'poll'"
   >
     <a href="#main-content" class="skip-link">跳到主要内容</a>
     <DesktopNav v-if="showDesktopNav" />

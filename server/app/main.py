@@ -20,6 +20,7 @@ from .routers import (
     auth,
     commerce,
     error_types,
+    events,
     group,
     group_admission,
     help,
@@ -189,6 +190,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(notice.router)
     app.include_router(appearance.public_router)
     app.include_router(appearance.admin_router)
+    app.include_router(events.router)
     app.include_router(operations.router)
     app.include_router(support.router)
     app.include_router(messages.router)

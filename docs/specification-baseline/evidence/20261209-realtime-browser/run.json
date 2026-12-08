@@ -1,0 +1,14 @@
+{
+  "user": "realtime-viewer-96756787@test.com",
+  "sse_connected": true,
+  "home_notice_without_reload": true,
+  "message_list_initial": true,
+  "message_list_without_reload": true,
+  "console_errors": [],
+  "failed_responses": [],
+  "expected_auth_probes": [
+    "401 http://127.0.0.1:27341/api/v1/auth/refresh",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "expected_rate_limits": []
+}

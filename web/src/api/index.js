@@ -329,6 +329,10 @@ export const noticeApi = {
   active: (placement = 'message') => http.get('/notices/active', { query: { placement } }),
 }
 
+export const eventApi = {
+  ticket: () => http.post('/events/ticket', {}),
+}
+
 export const messageApi = {
   list: (limit = 50, beforeId = null) =>
     http.get('/messages', { query: { limit, ...(beforeId ? { before_id: beforeId } : {}) } }),
