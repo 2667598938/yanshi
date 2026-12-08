@@ -3,7 +3,7 @@ import { useAuthStore } from './auth'
 import { presenceDeviceId } from '../utils/presence'
 import { defineStore } from 'pinia'
 import { dayKey, calcStreak, lastNDays } from '../utils/date'
-import { db, currentKey, localAccountScope, uid } from '../db'
+import { activeAccountId, db, currentKey, localAccountScope, uid } from '../db'
 import { enqueueRecord, enqueueDelete } from '../sync/engine'
 import { useLearningSettingsStore } from './learningSettings'
 import { useClockStore } from './clock'
@@ -264,8 +264,10 @@ export const useTimerStore = defineStore('timer', {
       if (this.current || this.rest || this.persisting || this.claiming) return false
       this.startError = ''; this.claiming = true
       const claim=++this.claimGeneration,owner=useAuthStore().user?.id
+      const guest = activeAccountId() === null
       const candidate = {
         id: uid('s_'),
+        ...(guest ? { source: 'guest_local' } : {}),
         subjectId,
         mode,
         activityType,
@@ -281,7 +283,7 @@ export const useTimerStore = defineStore('timer', {
       }
       try {
         if(candidate.startedAt < 1767225600000){this.startError='本机时间异常，请联网校准后开始计时';return false}
-        if (useAuthStore().isLoggedIn && navigator.onLine !== false) {
+        if (!guest && useAuthStore().isLoggedIn && navigator.onLine !== false) {
           try {
             const lease=await timerApi.start({session_id:candidate.id,device_id:candidate.deviceId,started_at:candidate.startedAt,label:candidate.learningContent})
             if(claim!==this.claimGeneration||owner!==useAuthStore().user?.id)return false
@@ -326,6 +328,7 @@ export const useTimerStore = defineStore('timer', {
       const c = this.current
       if (!c || this.persisting) return
       const scope = localAccountScope()
+      const guest = activeAccountId() === null
       const key = currentKey()
       const owner = useAuthStore().user?.id
       const claim = this.claimGeneration
@@ -352,6 +355,7 @@ export const useTimerStore = defineStore('timer', {
         : c.paused ? c.pausedAt : clockNow()
       const session = {
         id: c.id,
+        ...(guest && c.source === 'guest_local' ? { source: c.source } : {}),
         deviceId: c.deviceId || 'legacy',
         subjectId: c.subjectId,
         mode: c.mode,
@@ -376,7 +380,7 @@ export const useTimerStore = defineStore('timer', {
       pendingSave = accountDb.transaction('rw', accountDb.sessions, accountDb.outbox, accountDb.syncMeta, async () => {
         await accountDb.sessions.add(session)
         if (!scope.isCurrent()) throw new Error('账号已切换，请在原账号重新保存专注')
-        await enqueueRecord('sessions', session)
+        if (!guest) await enqueueRecord('sessions', session)
       })
       try {
         await pendingSave
@@ -412,7 +416,7 @@ export const useTimerStore = defineStore('timer', {
           this.saveCycle()
         }
       }
-      if (c.deviceId && useAuthStore().isLoggedIn) {
+      if (!guest && c.deviceId && useAuthStore().isLoggedIn) {
         await timerApi.release({session_id:c.id,device_id:c.deviceId,started_at:Math.trunc(c.startedAt)}).catch(()=>{})
       }
       if (!sameRun()) return saved

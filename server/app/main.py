@@ -1,11 +1,13 @@
 import secrets
 import asyncio
 import logging
+import re
 from contextlib import suppress
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from .config import BASE_DIR, Settings
 from .database import make_database
@@ -132,7 +134,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health/ready")
     def ready():
-        from fastapi.responses import JSONResponse
         from .services.readiness import database_ready
 
         healthy = database_ready(app.state.engine)
@@ -140,6 +141,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {"status": "ready" if healthy else "not_ready"},
             status_code=200 if healthy else 503,
         )
+
+    @app.get("/health/version")
+    def build_version():
+        try:
+            revision = (BASE_DIR / '.release-revision').read_text(encoding='ascii').strip()
+        except (OSError, UnicodeError):
+            revision = ''
+        sha = revision if re.fullmatch(r'[0-9a-f]{40}', revision) else None
+        return JSONResponse({'source_sha': sha}, headers={'Cache-Control': 'no-store'})
 
     @app.get("/api/v1/ping")
     def ping():

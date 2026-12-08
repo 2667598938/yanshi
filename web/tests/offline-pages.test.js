@@ -43,6 +43,19 @@ it('断网导航使用已预缓存的应用壳，JS资源可独立从缓存恢�
   expect(await result).toBe(response)
 })
 
+it('直接打开健康和版本地址时，运行状态响应不进入离线应用壳缓存', async () => {
+  const { events, cache, caches, fetch } = worker()
+  fetch.mockResolvedValue({ ok: true, clone: () => ({ body: 'runtime JSON' }) })
+  const handled = []
+  for (const path of ['/health', '/health/ready', '/health/version', '/version.json']) {
+    events.fetch({ request: { method: 'GET', url: `https://test.example${path}`, mode: 'navigate' },
+      respondWith: (promise) => handled.push(promise) })
+  }
+  await Promise.all(handled)
+  expect(cache.put).not.toHaveBeenCalled()
+  expect(caches.open).not.toHaveBeenCalled()
+})
+
 it('安装预缓存静态资源；激活只清理自己的旧缓存，保留上一版本', async () => {
   const { events, cache, caches } = worker()
   let job

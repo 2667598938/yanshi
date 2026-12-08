@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { localAccountScope, uid } from '../db'
+import { activeAccountId, localAccountScope, uid } from '../db'
 import { todayKey, dayKey } from '../utils/date'
 import { writeRecord, patchRecord, enqueueDelete } from '../sync/engine'
 import { useClockStore } from './clock'
@@ -43,11 +43,13 @@ export const useTasksStore = defineStore('tasks', {
     },
     async add(payload) {
       const scope = localAccountScope()
+      const guest = activeAccountId() === null
       const title = (payload.title || '').trim()
       if (!title) return null
       const item = {
         id: uid('task_'),
         title,
+        ...(guest ? { source: 'guest_local' } : {}),
         subjectId: payload.subjectId || 'other',
         phase: payload.phase || 'custom',
         ...(payload.dayPeriod ? { dayPeriod: payload.dayPeriod } : {}),
@@ -58,14 +60,21 @@ export const useTasksStore = defineStore('tasks', {
         doneAt: null,
         createdAt: Date.now(),
       }
-      await writeRecord('tasks', item, { create: true })
+      if (guest) await scope.db.tasks.add(item)
+      else await writeRecord('tasks', item, { create: true })
       scope.assertCurrent()
       this.list.push(item)
       return item
     },
     async update(id, patch) {
       const scope = localAccountScope()
-      const row = await patchRecord('tasks', id, patch)
+      let row
+      if (activeAccountId() === null) {
+        await scope.db.tasks.update(id, patch)
+        row = await scope.db.tasks.get(id)
+      } else {
+        row = await patchRecord('tasks', id, patch)
+      }
       scope.assertCurrent()
       const i = this.list.findIndex((x) => x.id === id)
       if (i >= 0) {
@@ -81,7 +90,8 @@ export const useTasksStore = defineStore('tasks', {
     },
     async remove(id) {
       const scope = localAccountScope()
-      await enqueueDelete('tasks', id)
+      if (activeAccountId() === null) await scope.db.tasks.delete(id)
+      else await enqueueDelete('tasks', id)
       scope.assertCurrent()
       this.list = this.list.filter((x) => x.id !== id)
     },

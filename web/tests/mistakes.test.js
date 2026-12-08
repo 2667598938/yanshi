@@ -33,8 +33,10 @@ afterEach(async () => {
   await activateAccount(null)
 })
 
-it('实际登录载入路径迁移旧日期，待复习可见并加入同步队列', async () => {
+it('实际登录载入本人账号的错题时迁移旧日期，待复习可见并加入同步队列', async () => {
+  await activateAccount(21)
   await db.mistakes.put({ id: 'old', stage: 0, nextReviewAt: '2020-01-01', mastered: 0, history: ['keep'] })
+  await activateAccount(null)
   await afterLogin(21)
   const store = useMistakesStore()
   expect(store.loaded).toBe(true)

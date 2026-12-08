@@ -13,6 +13,8 @@ import { PHASES, PHASE_MAP } from '../data/subjects'
 import { todayKey, mdWeekLabel } from '../utils/date'
 import { useToast } from '../composables/useToast'
 
+defineProps({ guest: Boolean })
+
 const router = useRouter()
 const tasks = useTasksStore()
 const subjects = useSubjectsStore()
@@ -137,10 +139,11 @@ async function remove(id) {
 
 <template>
   <div class="nav">
-    <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
+    <router-link v-if="guest" to="/login" class="btn btn-outline">登录</router-link>
+    <button v-else class="back-btn" aria-label="返回" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
-      <div class="nav-title">任务计划</div>
-      <div class="nav-sub">用验收标准检验，不只看时长</div>
+      <div class="nav-title">{{ guest ? '游客任务' : '任务计划' }}</div>
+      <div class="nav-sub">{{ guest ? '任务保存在此浏览器。登录后仍保留在游客空间。' : '用验收标准检验，不只看时长' }}</div>
     </div>
   </div>
 
@@ -187,7 +190,7 @@ async function remove(id) {
             </div>
           </div>
           <button class="del" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)"><Trash2 :size="15" /></button>
-          <button class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
+          <button v-if="!guest" class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
           <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)"><Pencil :size="15" /></button>
         </div>
       </div>
@@ -213,7 +216,7 @@ async function remove(id) {
             </span>
           </div>
         </div>
-        <button class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
+        <button v-if="!guest" class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
         <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)"><Pencil :size="15" /></button>
       </div>
     </div>
@@ -239,7 +242,7 @@ async function remove(id) {
               <span class="due">{{ dateLabel(t.dueDate) }}</span>
             </div>
           </div>
-          <button class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
+          <button v-if="!guest" class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
           <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)"><Pencil :size="15" /></button>
         </div>
       </div>

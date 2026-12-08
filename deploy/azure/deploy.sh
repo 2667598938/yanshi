@@ -41,7 +41,7 @@ compose stop web api
 database_exists=$(compose run --rm --no-deps api python -c 'from pathlib import Path; print("yes" if Path("/var/lib/yanshi/prod.sqlite").exists() else "no")')
 if [[ $database_exists == yes ]]; then
   compose run --rm --no-deps -v /var/backups/yanshi:/backup api \
-    python scripts/backup.py --output /backup --keep 14
+    python scripts/backup.py --output /backup --keep 14 --verify-restore
 fi
 compose run --rm --no-deps api python -m alembic upgrade head
 if [[ $first_release == true ]]; then

@@ -62,7 +62,7 @@ afterEach(async () => {
   stopTimer(timer)
   timer = undefined
   vi.restoreAllMocks()
-  for (const userId of [firstAccount, secondAccount]) {
+  for (const userId of [firstAccount, secondAccount, null]) {
     await activateAccount(userId)
     localStorage.removeItem(currentKey())
     localStorage.removeItem(`${currentKey()}:cycle`)
@@ -176,4 +176,36 @@ it('已保存的同 ID 会话作为原结果返回，重试不改时长或待发
   expect(await db.sessions.toArray()).toEqual([saved])
   expect(await db.outbox.toArray()).toMatchObject([{ recordId: id, record: saved }])
   expect(localStorage.getItem(currentKey())).toBeNull()
+})
+
+it.each([true, false])('游客专注刷新后只在本机结算，原来源可信标记为 %s', async (knownSource) => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-12-06T12:00:00+08:00'))
+  await activateAccount(null)
+  const original = newTimer()
+  expect(await original.start({ subjectId: 'math', mode: 'stopwatch' })).toBe(true)
+  if (!knownSource) {
+    delete original.current.source
+    original.saveCurrent()
+  }
+  const id = original.current.id
+  vi.setSystemTime(Date.now() + 125000)
+  stopTimer(original)
+
+  db.close()
+  await activateAccount(null)
+  const recovered = newTimer()
+  await recovered.load()
+  await recovered.resumeOnLoad()
+  expect(recovered.current.id).toBe(id)
+  const record = await recovered.finish(false)
+  expect(record).toMatchObject({ id, actualSec: 125 })
+  expect(record.source).toBe(knownSource ? 'guest_local' : undefined)
+  expect(await db.sessions.toArray()).toEqual([record])
+  expect(await db.outbox.count()).toBe(0)
+  expect(localStorage.getItem(currentKey())).toBeNull()
+
+  await activateAccount(firstAccount)
+  expect(await db.sessions.get(id)).toBeUndefined()
+  expect(await db.outbox.count()).toBe(0)
 })

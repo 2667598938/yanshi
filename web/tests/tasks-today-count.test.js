@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { db } from '../src/db'
+import { activateAccount, db } from '../src/db'
 import { useClockStore } from '../src/stores/clock'
 import { useTasksStore } from '../src/stores/tasks'
 import TasksView from '../src/views/TasksView.vue'
@@ -75,6 +75,7 @@ it('没有今日任务时顶部和右栏都显示零，完成率显示暂无', (
 })
 
 it('本地完成和重开任务后，两个区域随已保存状态更新', async () => {
+  await activateAccount(759)
   try {
     const task = await tasks.add({ title: '今天复习', dueDate: today })
     mountView()
@@ -89,6 +90,26 @@ it('本地完成和重开任务后，两个区域随已保存状态更新', asyn
     expect(await db.tasks.get(task.id)).toMatchObject({ done: 0, doneAt: null })
     expect(await db.outbox.where('recordId').equals(task.id).first()).toMatchObject({ record: { done: 0 } })
     expectTodayCounts(1, 0, '0%')
+  } finally {
+    await db.delete()
+    await activateAccount(null)
+  }
+})
+
+it('游客新建真实任务，刷新恢复和完成后只留在本机，不加入同步队列', async () => {
+  await activateAccount(null)
+  try {
+    const task = await tasks.add({ title: '游客本机练习', dueDate: today })
+    expect(await db.tasks.get(task.id)).toMatchObject({ title: task.title, source: 'guest_local' })
+    expect(await db.outbox.count()).toBe(0)
+    tasks.$reset()
+    await tasks.load()
+    await tasks.toggle(task.id)
+    expect(await db.tasks.get(task.id)).toMatchObject({ done: 1, source: 'guest_local' })
+    expect(await db.outbox.count()).toBe(0)
+    await tasks.remove(task.id)
+    expect(await db.tasks.get(task.id)).toBeUndefined()
+    expect(await db.outbox.count()).toBe(0)
   } finally {
     await db.delete()
   }

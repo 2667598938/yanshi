@@ -25,8 +25,9 @@ MAIL_CONSOLE=false
 ENV
 sudo chmod 0600 /etc/yanshi/server.env
 dc config --quiet
-docker build -f deploy/azure/Dockerfile.api -t "$API_IMAGE" .
-docker build -f deploy/azure/Dockerfile.web -t "$WEB_IMAGE" .
+source_revision=$(git rev-parse HEAD)
+docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/azure/Dockerfile.api -t "$API_IMAGE" .
+docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/azure/Dockerfile.web -t "$WEB_IMAGE" .
 docker run --rm -i --network none "$API_IMAGE" python - <<'PY'
 import subprocess
 
@@ -53,6 +54,11 @@ initialization=$(dc run --rm --no-deps api python -m app.seed --quiet)
 dc run --rm --no-deps web -t
 dc up -d --wait --wait-timeout 120
 curl --fail --silent http://127.0.0.1:18080/health/ready
+for version_path in /health/version /version.json; do
+  curl --fail --silent -D /tmp/yanshi-version-headers "http://127.0.0.1:18080$version_path" \
+    | python3 -c 'import json, sys; assert json.load(sys.stdin) == {"source_sha": sys.argv[1]}' "$source_revision"
+  grep -qi 'Cache-Control: no-store' /tmp/yanshi-version-headers
+done
 curl --fail --silent -D /tmp/yanshi-headers http://127.0.0.1:18080/rooms/1 -o /tmp/yanshi-index
 grep -qi 'X-Content-Type-Options: nosniff' /tmp/yanshi-headers
 grep -qi 'X-Frame-Options: DENY' /tmp/yanshi-headers
@@ -68,12 +74,7 @@ grep -qi 'Set-Cookie:.*HttpOnly' /tmp/yanshi-login-headers
 grep -qi 'Set-Cookie:.*Secure' /tmp/yanshi-login-headers
 [[ $(curl --silent -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
   -d '{"email":"123456@qq.com","scene":"login"}' http://127.0.0.1:18080/api/v1/auth/email-code) == 403 ]]
-dc exec -T api python -c '
-from app.config import Settings
-from app.services.backup import create_backup,verify_and_restore
-p=create_backup(Settings(),"/var/lib/yanshi/backups")
-verify_and_restore(p,"/tmp/restore-ci")
-print("Persistent volume backup and isolated restore passed")'
+dc exec -T api python scripts/backup.py --output /var/lib/yanshi/backups --verify-restore
 dc restart api
 for attempt in $(seq 1 30); do
   if curl --fail --silent http://127.0.0.1:18080/health/ready; then break; fi

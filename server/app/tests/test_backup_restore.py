@@ -1,6 +1,12 @@
 import json
+import sqlite3
+import subprocess
+import sys
 import zipfile
+from contextlib import closing
+from pathlib import Path
 import pytest
+from app.models import Attachment
 from app.services.backup import create_backup, verify_and_restore
 
 
@@ -38,3 +44,52 @@ def test_restore_rejects_tampering_and_traversal_without_partial_output(client, 
         archive.writestr('manifest.json', json.dumps({'format': 1, 'files': {}}))
     with pytest.raises(ValueError, match='非法路径'): verify_and_restore(attack, target)
     assert not (tmp_path / 'escape').exists()
+
+
+@pytest.mark.parametrize('local_content', [None, b'truncated'])
+def test_backup_reports_missing_or_truncated_registered_local_objects(client, tmp_path, local_content):
+    settings = client.app.state.settings
+    key = 'mistake/1/00000000000000000000000000000001.jpg'
+    with client.app.state.session_factory.begin() as db:
+        db.add(Attachment(
+            object_key=key, storage_backend='local', uploader_id=1,
+            biz_type='mistake', size_bytes=len(b'complete synthetic image'),
+        ))
+    if local_content is not None:
+        image = settings.image_directory / key
+        image.parent.mkdir(parents=True)
+        image.write_bytes(local_content)
+    backup_dir = tmp_path / 'backups'
+    with pytest.raises(ValueError, match='本地附件'):
+        create_backup(settings, backup_dir)
+    assert not list(backup_dir.glob('yanshi-backup-*.zip'))
+
+
+def test_release_backup_checks_recovery_before_pruning(client, tmp_path, monkeypatch):
+    settings = client.app.state.settings
+    monkeypatch.setenv('DATABASE_URL', settings.database_url)
+    monkeypatch.setenv('IMAGE_DIRECTORY', str(settings.image_directory))
+    monkeypatch.setenv('IMAGE_STORAGE', 'local')
+    server = Path(__file__).resolve().parents[2]
+    output = tmp_path / 'backups'
+    command = [sys.executable, 'scripts/backup.py', '--output', str(output),
+               '--keep', '1', '--verify-restore']
+
+    result = subprocess.run(command, cwd=server, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    assert '隔离恢复校验通过' in result.stdout
+    [verified] = output.glob('yanshi-backup-*.zip')
+    assert verify_and_restore(verified)['objects_included']
+    assert sorted(output.iterdir()) == [verified]
+
+    with closing(sqlite3.connect(client.app.state.engine.url.database)) as db:
+        db.executescript('CREATE TABLE parent_fixture(id INTEGER PRIMARY KEY);'
+                         'CREATE TABLE child_fixture(parent_id INTEGER REFERENCES parent_fixture(id));'
+                         'INSERT INTO child_fixture(parent_id) VALUES (1);')
+
+    rejected = subprocess.run(command, cwd=server, capture_output=True, text=True, timeout=10)
+    assert rejected.returncode == 1
+    assert '数据库外键校验失败' in rejected.stderr
+    assert list(output.glob('yanshi-backup-*.zip')) == [verified]
+    [unverified] = output.glob('yanshi-backup-*.zip.unverified')
+    assert sorted(output.iterdir()) == [verified, unverified]

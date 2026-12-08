@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { GUEST_TASK_PATH } from '../../router/access'
 import { useAuthStore } from '../../stores/auth'
 import { authApi, publicApi } from '../../api'
 import { initSyncForUser } from '../../sync/engine'
@@ -381,6 +382,8 @@ onMounted(async () => {
             <p v-if="isCodeLogin && registrationOpen !== false" class="login-hint">{{ codeLoginHint }}</p>
             <div v-if="mode === 'forgot' || mode === 'phone'" class="bottom-links"><button type="button" class="text-button" :disabled="loading" @click="switchMode('login')"><ArrowLeft :size="14" />返回邮箱登录</button></div>
           </form>
+
+          <router-link :to="GUEST_TASK_PATH" class="btn btn-outline btn-block mt12">体验本机任务</router-link>
 
           <p v-if="registrationOpen === false" class="admission-note">注册暂未开放，新账号请联系管理员创建。</p>
           <p v-else-if="configError" class="admission-note">暂时无法确认注册状态。已有账号仍可登录。<button type="button" class="text-button" @click="loadPublicConfig">重试</button></p>
