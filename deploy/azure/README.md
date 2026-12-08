@@ -138,6 +138,8 @@ df -h
 
 当前/上版的commit和镜像digest分别记录在`/etc/yanshi/release.env`与`previous-release.env`。兼容代码回退可用旧digest重新发布；不兼容数据库迁移必须停写，在新卷恢复上版备份及必要对象后验证切换。不要自动alembic downgrade；恢复点之后的新增数据会受影响，应先确认。发布脚本失败不会自动把旧镜像接到已迁移数据库。
 
+带构建版本的镜像可以通过站点 `/health/version` 和 `/version.json` 分别回读 API 和 Web 实际镜像内的 `source_sha`。发布验证时将两个 SHA 与工作流摘要及主机 `release.env` 对照。镜像未携带版本时返回 `null`，旧镜像可能没有该入口。
+
 ## 7. 后续自动部署
 
 保留SSH白名单，采用[Azure OIDC](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect)+[VM Run Command](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command)。需要VM Agent正常、出站443可达Azure管理端点。

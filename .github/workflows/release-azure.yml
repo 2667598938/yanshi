@@ -58,6 +58,7 @@ jobs:
         with:
           context: .
           file: deploy/azure/Dockerfile.api
+          build-args: SOURCE_REVISION=${{ steps.release.outputs.sha }}
           platforms: linux/amd64
           push: true
           tags: |
@@ -69,6 +70,7 @@ jobs:
         with:
           context: .
           file: deploy/azure/Dockerfile.web
+          build-args: SOURCE_REVISION=${{ steps.release.outputs.sha }}
           platforms: linux/amd64
           push: true
           tags: |
