@@ -205,7 +205,8 @@ class PaperInput(BaseModel):
     year: int = Field(ge=1900, le=2100)
     subject: str = Field(min_length=1, max_length=100)
     score: float = Field(ge=0, le=1000)
-    attempt: int = Field(default=1, ge=1, le=2)
+    # Match the signed integer used by the existing database column.
+    attempt: int = Field(default=1, ge=1, le=2_147_483_647)
 
 
 def _paper_payload(row):
@@ -253,11 +254,9 @@ def create_paper(body: PaperInput, user=Depends(get_current_user), db=Depends(ge
             score=body.score, attempt=body.attempt,
         )
         db.add(row)
-        db.flush()
-        award_stars(db, user.id, "paper", str(row.id))
         db.commit()
         db.refresh(row)
-        return ok({**_paper_payload(row), "stars_awarded": STAR_RULES["paper"]})
+        return ok({**_paper_payload(row), "stars_awarded": 0})
 
 
 @router.delete("/paper-scores/{score_id}")

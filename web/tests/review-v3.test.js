@@ -93,7 +93,7 @@ it('点击矩阵格子预填年份科目，保存得分调 POST；记错可删�
   // 点 2025 年数学格：已有一刷未记二刷，默认刷次应为二刷
   const cell = wrapper.findAll('.matrix tbody td').find((td) => td.text().includes('一刷 110'))
   await cell.trigger('click')
-  expect(wrapper.find('.form-grid select').element.value).toBe('2')
+  expect(wrapper.get('[aria-label="刷次"]').element.value).toBe('2')
   const inputs = wrapper.findAll('.form-grid input')
   await inputs[2].setValue(128)
   await buttonByText('保存得分').trigger('click')
@@ -123,6 +123,32 @@ it('套卷无记录时均分显示暂无记录且不画趋势', async () => {
   await mountView(PapersView, [])
   expect(wrapper.text()).toContain('暂无记录')
   expect(wrapper.find('svg.trend').exists()).toBe(false)
+})
+
+it('从已有二刷的试卷继续三刷，矩阵、记录和趋势显示真实刷次', async () => {
+  const third = { id: 16, year: 2024, subject: '数学', score: 142, attempt: 3, created_at: '' }
+  mocks.http.post.mockResolvedValue(third)
+  await mountView(PapersView, paperSeed)
+  const cell = wrapper.findAll('.matrix tbody td').find((td) => td.text().includes('二刷 135'))
+  await cell.trigger('click')
+  expect(wrapper.get('[aria-label="刷次"]').element.value).toBe('3')
+  await wrapper.findAll('.form-grid input')[2].setValue(142)
+  await buttonByText('保存得分').trigger('click')
+  await flushPromises()
+  expect(mocks.http.post).toHaveBeenCalledWith('/v3/paper-scores', { year: 2024, subject: '数学', score: 142, attempt: 3 })
+  expect(cell.text()).toContain('第 3 次 142')
+  expect(wrapper.get('.record-list').text()).toContain('第 3 次')
+  expect(wrapper.findAll('svg.trend polyline')).toHaveLength(3)
+  expect(wrapper.findAll('svg.trend title').some((node) => node.text().includes('第 3 次'))).toBe(true)
+})
+
+it('不同科目的手工录分不直接平均，选择一门后显示该科趋势', async () => {
+  await mountView(PapersView, [...paperSeed, { id: 17, year: 2024, subject: '自建科目', score: 88, attempt: 1 }])
+  expect(wrapper.get('.summary-row').text()).toContain('按科目查看')
+  expect(wrapper.find('svg.trend').exists()).toBe(false)
+  await wrapper.get('[aria-label="按科目筛选"]').setValue('自建科目')
+  expect(wrapper.get('.summary-row').text()).toContain('88.0 分')
+  expect(wrapper.find('svg.trend').exists()).toBe(true)
 })
 
 // ---- 二刷 / 重测工作台 ----

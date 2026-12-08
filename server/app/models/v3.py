@@ -36,7 +36,7 @@ class ClozeCard(Base):
 
 
 class PaperScore(Base):
-    """历年真题套卷得分：一刷 / 二刷由 attempt=1/2 区分。"""
+    """按年份、科目和刷次分开保存的本人手工套卷得分。"""
 
     __tablename__ = "v3_paper_scores"
     __table_args__ = (
