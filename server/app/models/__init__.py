@@ -14,6 +14,11 @@ from .community import Comment, Inspiration, Post
 from .content import Resource, ResourceFavorite, ResourceLike
 from .group import StudyGroup, StudyGroupMember, TimeNode
 from .learning import LearningChange, LearningOperation, LearningRecord
+from .operations import (
+    CommerceManualLedger,
+    CommerceManualOrder,
+    OperationContact,
+)
 from .room import Room, RoomGoal, RoomJoinApply, RoomMember, RoomMessage, RoomPresence
 from .session import SessionFact, TimerLease
 from .support import SupportMessage, SupportTicket

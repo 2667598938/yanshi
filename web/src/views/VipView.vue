@@ -13,6 +13,7 @@ import {
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { commerceApi, vipApi } from '../api'
+import OperationContacts from '../components/OperationContacts.vue'
 import { fmtDate } from '../utils/time'
 import { useToast } from '../composables/useToast'
 
@@ -22,7 +23,12 @@ const { toast } = useToast()
 
 const status = ref(null)
 const plans = ref([])
-const commerce = ref({ items: [], purchasable: false, payment_mode: 'disabled' })
+const commerce = ref({
+  items: [],
+  purchasable: false,
+  manual_purchasable: false,
+  payment_mode: 'manual',
+})
 const loading = ref(true)
 const buying = ref('')
 const membershipPlans = computed(() => {
@@ -37,12 +43,17 @@ const membershipPlans = computed(() => {
 })
 
 async function buy(plan) {
-  if (!commerce.value.purchasable || buying.value) return
+  if ((!commerce.value.purchasable && !commerce.value.manual_purchasable) || buying.value) return
   buying.value = plan.sku
   try {
     const key = globalThis.crypto?.randomUUID?.() || `buy-${Date.now()}-${plan.sku}`
-    const order = await commerceApi.createOrder(plan.sku, key)
-    router.push(`/orders/${order.order_no}`)
+    if (commerce.value.manual_purchasable) {
+      const order = await commerceApi.createManualOrder(plan.sku, key)
+      router.push(`/manual-orders/${order.order_no}`)
+    } else {
+      const order = await commerceApi.createOrder(plan.sku, key)
+      router.push(`/orders/${order.order_no}`)
+    }
   } catch (e) {
     toast(e.message)
   } finally {
@@ -121,7 +132,10 @@ onMounted(load)
             <Ticket :size="17" />{{ isVip ? '邀请码续期' : '邀请码开通' }}
           </button>
           <button class="btn btn-ghost btn-sm" @click="router.push('/orders')">
-            <ReceiptText :size="15" />我的订单
+            <ReceiptText :size="15" />在线订单
+          </button>
+          <button class="btn btn-ghost btn-sm" @click="router.push('/manual-orders')">
+            <ReceiptText :size="15" />人工订单
           </button>
           <button class="btn btn-ghost btn-sm" @click="router.push('/requests')">
             功能申请<ChevronRight :size="15" />
@@ -135,27 +149,40 @@ onMounted(load)
         <div v-for="p in membershipPlans" :key="p.sku" class="benefit-row">
           <span class="benefit-ic"><Crown :size="18" /></span>
           <div class="benefit-main">
-            <div class="benefit-title">{{ p.label }} · ¥{{ p.price_cny }}</div>
-            <div class="benefit-sub">有效期 {{ p.days }} 天 · 到期不自动续费</div>
+            <div class="benefit-title">
+              {{ p.label }} · ¥{{ p.price_cny }}
+              <em v-if="p.badge" class="plan-badge">{{ p.badge }}</em>
+            </div>
+            <div class="benefit-sub">
+              有效期 {{ p.days }} 天 · 到期不自动续费
+              <template v-if="p.original_price_cny"> · 原价 ¥{{ p.original_price_cny }}</template>
+            </div>
+            <div v-if="p.perks?.length" class="plan-perks">
+              <span v-for="perk in p.perks" :key="perk">{{ perk }}</span>
+            </div>
           </div>
           <button
-            v-if="commerce.purchasable"
+            v-if="commerce.purchasable || commerce.manual_purchasable"
             class="buy-btn"
             :disabled="buying === p.sku"
             @click="buy(p)"
           >
-            {{ buying === p.sku ? '创建中…' : '购买' }}
+            {{ buying === p.sku ? '创建中…' : commerce.manual_purchasable ? '人工购买' : '购买' }}
           </button>
           <span v-else class="plan-closed">暂未开放</span>
         </div>
         <div v-if="membershipPlans.length" class="plan-note">
           {{
-            commerce.purchasable
-              ? '当前套餐展示价 · 使用邀请码可开通；支付结果以渠道回调为准，沙箱模式仅供本地验收。'
-              : '当前套餐展示价 · 使用邀请码；在线购买暂未开放，不会静默扣费。'
+            commerce.manual_purchasable
+              ? '当前套餐展示价 · 使用邀请码；人工购买需联系官方客服，管理员确认收款后开通。'
+              : commerce.purchasable
+                ? '当前套餐展示价 · 使用邀请码可开通；支付结果以渠道回调为准，沙箱模式仅供本地验收。'
+                : '当前套餐展示价 · 使用邀请码；在线购买暂未开放，不会静默扣费。'
           }}
         </div>
       </div>
+
+      <OperationContacts placement="vip" title="人工购买联系方式" />
 
       <!-- 权益 -->
       <div class="section-title">专属权益</div>
@@ -272,6 +299,28 @@ onMounted(load)
 .buy-btn:disabled {
   opacity: 0.55;
   cursor: wait;
+}
+.plan-badge {
+  font-style: normal;
+  font-size: 11px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--accent, #7c3aed);
+  background: color-mix(in srgb, var(--accent, #7c3aed) 12%, transparent);
+}
+.plan-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+.plan-perks span {
+  font-size: 11px;
+  color: var(--muted, #6b7280);
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 999px;
+  padding: 1px 6px;
 }
 .plan-closed {
   font-size: 12px;

@@ -38,6 +38,18 @@ export const routes = [
     meta: { title: '商业化与财务', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
+    path: '/admin/contacts',
+    name: 'admin-contacts',
+    component: () => import('../views/AdminContactsView.vue'),
+    meta: { title: '运营联系方式', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
+    path: '/admin/manual-orders',
+    name: 'admin-manual-orders',
+    component: () => import('../views/AdminManualOrdersView.vue'),
+    meta: { title: '人工订单', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
     path: '/admin/resources',
     component: () => import('../views/ResourceReviewView.vue'),
     meta: { requiresAuth: true, requiresAdmin: true, hideTabbar: true },
@@ -133,6 +145,18 @@ export const routes = [
     name: 'order-detail',
     component: () => import('../views/OrdersView.vue'),
     meta: { title: '订单详情', requiresAuth: true, hideTabbar: true, navigation: 'me' },
+  },
+  {
+    path: '/manual-orders',
+    name: 'manual-orders',
+    component: () => import('../views/ManualOrdersView.vue'),
+    meta: { title: '人工订单', requiresAuth: true, hideTabbar: true, navigation: 'me' },
+  },
+  {
+    path: '/manual-orders/:orderNo',
+    name: 'manual-order-detail',
+    component: () => import('../views/ManualOrderDetailView.vue'),
+    meta: { title: '人工订单详情', requiresAuth: true, hideTabbar: true, navigation: 'me' },
   },
   {
     path: '/vip/redeem',

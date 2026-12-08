@@ -1,0 +1,14 @@
+{
+  "email": "manual-buyer-1796740536@test.com",
+  "contact_id": 6,
+  "payment_mode": "manual",
+  "order_url": "http://127.0.0.1:27341/manual-orders/MO20261208822B6BC6",
+  "contacted": true,
+  "proof_submitted": true,
+  "admin_confirmed": true,
+  "admin_fulfilled": true,
+  "user_sees_fulfilled": true,
+  "support_contacts": true,
+  "console_errors": [],
+  "failed_responses": []
+}

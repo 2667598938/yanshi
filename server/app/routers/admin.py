@@ -14,6 +14,7 @@ from ..deps import audit, get_admin, get_db
 from ..errors import ApiError, ok
 from ..models import (
     AIConversation,
+    AIUsageDaily,
     Announcement,
     Attachment,
     Audit,
@@ -27,8 +28,10 @@ from ..models import (
     RoomMember,
     RoomMessage,
     RoomPresence,
+    SupportTicket,
     User,
 )
+from ..models.operations import CommerceManualOrder
 from ..schemas.account import (
     AdminCreateMember,
     AdminMemberUpdate,
@@ -219,10 +222,71 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
         )
     )
 
+    now = utcnow()
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = now - timedelta(days=30)
+    new_today = sum(1 for u in users if u.created_at and u.created_at >= day_start)
+    dau = sum(1 for u in users if u.last_seen_at and u.last_seen_at >= now - timedelta(days=1))
+    mau = sum(1 for u in users if u.last_seen_at and u.last_seen_at >= month_start)
+    vip_active = sum(1 for u in users if feature_service.is_vip(u))
+    vip_expiring = sum(
+        1
+        for u in users
+        if u.vip_until and now <= u.vip_until <= now + timedelta(days=7) and not u.vip_permanent
+    )
+    vip_expired = sum(1 for u in users if u.vip_until and u.vip_until < now and not u.vip_permanent)
+    manual_total = db.scalar(select(func.count(CommerceManualOrder.id))) or 0
+    manual_awaiting = (
+        db.scalar(
+            select(func.count(CommerceManualOrder.id)).where(
+                CommerceManualOrder.status.in_(
+                    ["awaiting_contact", "awaiting_payment", "awaiting_review"]
+                )
+            )
+        )
+        or 0
+    )
+    support_open = (
+        db.scalar(
+            select(func.count(SupportTicket.id)).where(
+                SupportTicket.status.notin_(["resolved", "closed"])
+            )
+        )
+        or 0
+    )
+    ai_requests = (
+        db.scalar(
+            select(func.coalesce(func.sum(AIUsageDaily.requests), 0)).where(
+                AIUsageDaily.day == today_str
+            )
+        )
+        or 0
+    )
+    ai_tokens = (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(AIUsageDaily.prompt_tokens + AIUsageDaily.completion_tokens), 0
+                )
+            ).where(AIUsageDaily.day == today_str)
+        )
+        or 0
+    )
+
     return ok(
         {
             "member_count": len(users),
-            "vip_count": sum(1 for u in users if feature_service.is_vip(u)),
+            "vip_count": vip_active,
+            "new_today": new_today,
+            "dau": dau,
+            "mau": mau,
+            "vip_expiring": vip_expiring,
+            "vip_expired": vip_expired,
+            "manual_orders": int(manual_total),
+            "manual_awaiting": int(manual_awaiting),
+            "support_open": int(support_open),
+            "ai_requests_today": int(ai_requests),
+            "ai_tokens_today": int(ai_tokens),
             "room_member_count": room_member_count,
             "online_count": online_count,
             "today": today_str,

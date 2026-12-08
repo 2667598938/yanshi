@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted } from 'vue'
+import OperationContacts from '../components/OperationContacts.vue'
 import { useRouter } from 'vue-router'
 import ProfileCard from '../components/ProfileCard.vue'
 import { useAuthStore } from '../stores/auth'
@@ -217,6 +218,8 @@ onMounted(() => timer.load?.().catch(() => {}))
             </router-link>
           </nav>
         </section>
+
+        <OperationContacts placement="me" title="官方联系方式" compact />
 
         <div class="me-note"><Target :size="14" />学习数据优先保存在本机，联网后自动同步。</div>
       </section>

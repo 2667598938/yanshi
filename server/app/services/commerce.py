@@ -27,10 +27,11 @@ from ..models import (
     User,
 )
 from ..models.ai import AIWalletBucket, AIWalletEvent
+from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..time import utcnow
 from .billing import VIP_PLANS_DEFAULT
 
-MODES = {"disabled", "sandbox", "wechat", "alipay"}
+MODES = {"disabled", "manual", "sandbox", "wechat", "alipay"}
 REAL_PROVIDERS = {"wechat", "alipay"}
 
 
@@ -54,7 +55,7 @@ def _config(db, key, default):
 
 def payment_mode(db, settings):
     mode = _config(db, "commerce_payment_mode", settings.commerce_payment_mode)
-    return mode if mode in MODES else "disabled"
+    return mode if mode in MODES else "manual"
 
 
 def set_payment_mode(db, mode, actor_id):
@@ -114,7 +115,17 @@ def product_payload(row):
         "description": row.description,
         "price_cents": row.price_cents,
         "price_cny": f"{Decimal(row.price_cents) / 100:.2f}",
+        "original_price_cents": row.original_price_cents,
+        "original_price_cny": (
+            f"{Decimal(row.original_price_cents) / 100:.2f}" if row.original_price_cents else ""
+        ),
         "currency": row.currency,
+        "level": row.level,
+        "badge": row.badge,
+        "perks": list(row.perks or []),
+        "featured": bool(row.featured),
+        "purchase_limit_per_user": row.purchase_limit_per_user,
+        "audience": row.audience,
         "days": row.days,
         "token_units": row.token_units,
         "token_valid_days": row.token_valid_days,
@@ -217,8 +228,12 @@ def _assert_provider(db, settings, provider, mode):
 
 
 def purchasable(db, settings):
-    """真实渠道适配器未联调前，只有非生产 sandbox 是可购买状态。"""
+    """在线支付购买入口；manual 模式走独立人工订单，不算在线可支付。"""
     return settings.environment != "production" and payment_mode(db, settings) == "sandbox"
+
+
+def manual_purchasable(db, settings):
+    return payment_mode(db, settings) == "manual"
 
 
 def create_order(db, settings, user, sku, idempotency_key):
@@ -671,6 +686,18 @@ def finance_summary(db):
             CommerceRefund.status == "success"
         )
     )
+    manual_paid = db.scalar(
+        select(func.coalesce(func.sum(CommerceManualLedger.amount_cents), 0)).where(
+            CommerceManualLedger.account == "cash",
+            CommerceManualLedger.direction == "credit",
+        )
+    )
+    manual_refunded = db.scalar(
+        select(func.coalesce(func.sum(CommerceManualLedger.amount_cents), 0)).where(
+            CommerceManualLedger.account == "cash",
+            CommerceManualLedger.direction == "debit",
+        )
+    )
     orders = db.scalar(select(func.count(CommerceOrder.id))) or 0
     fulfilled = (
         db.scalar(
@@ -678,12 +705,31 @@ def finance_summary(db):
         )
         or 0
     )
+    manual_orders = db.scalar(select(func.count(CommerceManualOrder.id))) or 0
+    manual_fulfilled = (
+        db.scalar(
+            select(func.count(CommerceManualOrder.id)).where(
+                CommerceManualOrder.status == "fulfilled"
+            )
+        )
+        or 0
+    )
+    total_paid = int(paid or 0) + int(manual_paid or 0)
+    total_refunded = int(refunded or 0) + int(manual_refunded or 0)
     return {
-        "orders": orders,
-        "fulfilled": fulfilled,
-        "paid_cents": int(paid or 0),
-        "refunded_cents": int(refunded or 0),
-        "net_cents": int((paid or 0) - (refunded or 0)),
+        "orders": int(orders) + int(manual_orders),
+        "online_orders": int(orders),
+        "manual_orders": int(manual_orders),
+        "fulfilled": int(fulfilled) + int(manual_fulfilled),
+        "online_fulfilled": int(fulfilled),
+        "manual_fulfilled": int(manual_fulfilled),
+        "paid_cents": total_paid,
+        "online_paid_cents": int(paid or 0),
+        "manual_paid_cents": int(manual_paid or 0),
+        "refunded_cents": total_refunded,
+        "online_refunded_cents": int(refunded or 0),
+        "manual_refunded_cents": int(manual_refunded or 0),
+        "net_cents": total_paid - total_refunded,
         "currency": "CNY",
-        "note": "实收与退款来自订单/退款流水；不等于利润，未扣渠道手续费。",
+        "note": "实收与退款来自在线/人工流水；不等于利润，未扣渠道手续费。",
     }

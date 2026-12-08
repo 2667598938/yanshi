@@ -99,7 +99,7 @@ class Settings(BaseSettings):
     vip_price_quarterly: int = Field(default=49, ge=0)
     vip_price_yearly: int = Field(default=149, ge=0)
     # 商业化：disabled 关闭购买；sandbox 仅本地/测试可用；wechat/alipay 需真实商户凭证。
-    commerce_payment_mode: str = "disabled"  # disabled | sandbox | wechat | alipay
+    commerce_payment_mode: str = "manual"  # disabled | manual | sandbox | wechat | alipay
     commerce_sandbox_secret: str = ""
     wechat_pay_mch_id: str = ""
     wechat_pay_app_id: str = ""

@@ -114,6 +114,10 @@ def used_bytes(db, user_id, *, lock=False):
 def can_view(row, user, db=None):
     if row.deleted_at:
         return False
+    if row.biz_type == "ops":
+        return True  # 运营二维码/客服图片是公开素材，仅允许查看，不允许改写。
+    if row.biz_type == "proof":
+        return row.uploader_id == user.id or user.role == "admin"
     if row.uploader_id == user.id:
         return True
     if row.biz_type in {"mistake", "ai"}:

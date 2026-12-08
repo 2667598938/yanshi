@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ChevronRight, LifeBuoy, Send } from 'lucide-vue-next'
 import { supportApi } from '../api'
+import OperationContacts from '../components/OperationContacts.vue'
 import { useToast } from '../composables/useToast'
 
 const route = useRoute()
@@ -95,6 +96,7 @@ watch(() => route.params.ticketNo, load)
     </div>
 
     <div class="page">
+      <OperationContacts placement="support" title="官方客服" compact />
       <div v-if="loading" class="empty">读取工单中…</div>
 
       <template v-else-if="ticket">

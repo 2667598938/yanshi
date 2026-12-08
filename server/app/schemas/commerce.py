@@ -28,6 +28,13 @@ class ProductInput(Strict):
     title: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=500)
     price_cents: int = Field(ge=0, le=100_000_000)
+    original_price_cents: int = Field(default=0, ge=0, le=100_000_000)
+    level: str = Field(default="vip", max_length=24)
+    badge: str = Field(default="", max_length=40)
+    perks: list[str] = Field(default_factory=list, max_length=20)
+    featured: bool = False
+    purchase_limit_per_user: int = Field(default=0, ge=0, le=1000)
+    audience: Literal["all", "new_user", "existing_user"] = "all"
     currency: Literal["CNY"] = "CNY"
     days: int = Field(default=0, ge=0, le=3650)
     token_units: int = Field(default=0, ge=0, le=10_000_000)
@@ -40,6 +47,13 @@ class ProductPatchInput(Strict):
     title: str | None = Field(default=None, min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     price_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    original_price_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    level: str | None = Field(default=None, max_length=24)
+    badge: str | None = Field(default=None, max_length=40)
+    perks: list[str] | None = Field(default=None, max_length=20)
+    featured: bool | None = None
+    purchase_limit_per_user: int | None = Field(default=None, ge=0, le=1000)
+    audience: Literal["all", "new_user", "existing_user"] | None = None
     days: int | None = Field(default=None, ge=0, le=3650)
     token_units: int | None = Field(default=None, ge=0, le=10_000_000)
     token_valid_days: int | None = Field(default=None, ge=1, le=3650)
@@ -53,4 +67,4 @@ class RefundReviewInput(Strict):
 
 
 class CommerceConfigInput(Strict):
-    payment_mode: Literal["disabled", "sandbox", "wechat", "alipay"]
+    payment_mode: Literal["disabled", "manual", "sandbox", "wechat", "alipay"]

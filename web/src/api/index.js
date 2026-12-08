@@ -176,8 +176,24 @@ export const vipApi = {
   redeem: (code) => http.post('/vip/redeem', { code }),
 }
 
+export const operationApi = {
+  contacts: (placement = 'me') => http.get('/operation/contacts', { query: { placement } }),
+}
+
 export const commerceApi = {
   products: () => http.get('/commerce/products', { auth: false }),
+  createManualOrder: (sku, idempotencyKey, note = '') =>
+    http.post('/commerce/manual-orders', {
+      sku,
+      idempotency_key: idempotencyKey,
+      note,
+    }),
+  manualOrders: () => http.get('/commerce/manual-orders'),
+  manualOrder: (orderNo) => http.get(`/commerce/manual-orders/${orderNo}`),
+  markManualContacted: (orderNo) => http.post(`/commerce/manual-orders/${orderNo}/contacted`, {}),
+  submitManualProof: (orderNo, proofKeys, note = '') =>
+    http.post(`/commerce/manual-orders/${orderNo}/proof`, { proof_keys: proofKeys, note }),
+  cancelManualOrder: (orderNo) => http.post(`/commerce/manual-orders/${orderNo}/cancel`, {}),
   createOrder: (sku, idempotencyKey) =>
     http.post('/commerce/orders', { sku, idempotency_key: idempotencyKey }),
   orders: () => http.get('/commerce/orders'),
@@ -205,6 +221,16 @@ export const adminSupportApi = {
 }
 
 export const adminCommerceApi = {
+  contacts: () => http.get('/admin/operation/contacts'),
+  createContact: (body) => http.post('/admin/operation/contacts', body),
+  updateContact: (id, body) => http.patch(`/admin/operation/contacts/${id}`, body),
+  disableContact: (id) => http.del(`/admin/operation/contacts/${id}`),
+  manualOrders: (status = '') =>
+    http.get('/admin/commerce/manual-orders', { query: status ? { status } : {} }),
+  manualOrder: (orderNo) => http.get(`/admin/commerce/manual-orders/${orderNo}`),
+  transitionManual: (orderNo, action, note = '') =>
+    http.post(`/admin/commerce/manual-orders/${orderNo}/transition`, { action, note }),
+  giftManual: (body) => http.post('/admin/commerce/manual-orders/gift', body),
   config: () => http.get('/admin/commerce/config'),
   setConfig: (paymentMode) => http.put('/admin/commerce/config', { payment_mode: paymentMode }),
   products: () => http.get('/admin/commerce/products'),

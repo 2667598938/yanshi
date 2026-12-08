@@ -4,11 +4,12 @@
 
 ## 1. 支付模式
 
-后台路径：`/admin/commerce`。支付模式写入 `system_config.commerce_payment_mode`，默认 `disabled`。
+后台路径：`/admin/commerce`。支付模式写入 `system_config.commerce_payment_mode`，默认 `manual`。人工交易完整流程见 [manual-commerce-operation](manual-commerce-operation.md)。
 
 | 模式 | 行为 |
 | --- | --- |
 | `disabled` | 商品只展示，不创建订单；保留邀请码与管理员发放 |
+| `manual` | 默认；创建人工订单，展示运营联系方式，用户上传付款凭证，管理员确认到账后履约 |
 | `sandbox` | 仅非生产环境；可走完整订单→支付→回调→履约→退款链路，不产生真实扣款 |
 | `wechat` / `alipay` | 仅登记模式与配置状态；真实适配器待商户凭证和联调，当前不会创建可支付订单 |
 
@@ -51,8 +52,8 @@
 ## 5. 验证
 
 - 后端定向测试：`app/tests/test_commerce.py`、`app/tests/test_support.py`、`app/tests/test_migration_consistency.py`。
-- 后端全量：`489 passed, 1 skipped`（2026-12-08）。
-- 前端全量分片：`739 passed, 1 skipped`；`npm run build` 通过。
+- 后端全量：`495 passed, 1 skipped`（2026-12-08，人工交易切片追加后）。
+- 前端全量分片：`743 passed, 1 skipped`；`npm run build` 通过。
 - 空库迁移：`DATABASE_URL=sqlite:////tmp/commerce-mig.sqlite alembic upgrade head`，已验证创建六张 commerce 表与两张 support 表。
 - 浏览器闭环：`docs/specification-baseline/evidence/20261208-commerce-support-browser/`，覆盖会员购买、沙箱支付、履约、客服工单、后台查看。
 - 真实浏览器/接口验收仍受外部凭证与生产权限限制，不能以沙箱结果替代真实商户验收。

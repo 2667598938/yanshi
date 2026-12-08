@@ -13,20 +13,29 @@ const products = ref([])
 const orders = ref([])
 const refunds = ref([])
 const finance = ref(null)
-const mode = ref('disabled')
+const mode = ref('manual')
 const saving = ref(false)
 const newProduct = ref({
   sku: '',
+  kind: 'membership',
   title: '',
   priceYuan: '',
+  originalPriceYuan: '',
+  days: 30,
   tokenUnits: '',
   tokenValidDays: 365,
+  badge: '',
+  perksText: '',
+  featured: false,
+  limit: 0,
+  audience: 'all',
 })
 
 const modeLabel = computed(
   () =>
     ({
-      disabled: '关闭在线购买',
+      disabled: '免费运营（关闭购买）',
+      manual: '人工交易',
       sandbox: '沙箱（仅本地/测试）',
       wechat: '微信支付（待商户联调）',
       alipay: '支付宝（待商户联调）',
@@ -81,27 +90,58 @@ async function toggle(product) {
 async function addProduct() {
   const p = newProduct.value
   const price = Math.round(Number(p.priceYuan) * 100)
+  const original = p.originalPriceYuan ? Math.round(Number(p.originalPriceYuan) * 100) : 0
   const units = Number(p.tokenUnits)
+  const days = Number(p.days)
   if (!p.sku.trim() || !p.title.trim() || !Number.isFinite(price) || price < 0) {
     toast('请填写 SKU、名称和合法价格')
     return
   }
-  if (!Number.isInteger(units) || units <= 0) {
+  if (p.kind === 'token' && (!Number.isInteger(units) || units <= 0)) {
     toast('Token 额度必须为正整数')
+    return
+  }
+  if (p.kind === 'membership' && (!Number.isInteger(days) || days <= 0)) {
+    toast('会员天数必须为正整数')
     return
   }
   saving.value = true
   try {
     await adminCommerceApi.createProduct({
       sku: p.sku.trim(),
-      kind: 'token',
+      kind: p.kind,
       title: p.title.trim(),
+      description: '',
       price_cents: price,
-      token_units: units,
+      original_price_cents: original,
+      days: p.kind === 'membership' ? days : 0,
+      token_units: p.kind === 'token' ? units : 0,
       token_valid_days: Number(p.tokenValidDays) || 365,
+      badge: p.badge.trim(),
+      perks: p.perksText
+        .split(/[\n,，]/)
+        .map((v) => v.trim())
+        .filter(Boolean),
+      featured: p.featured,
+      purchase_limit_per_user: Number(p.limit) || 0,
+      audience: p.audience,
     })
-    newProduct.value = { sku: '', title: '', priceYuan: '', tokenUnits: '', tokenValidDays: 365 }
-    toast('Token 商品已创建')
+    newProduct.value = {
+      sku: '',
+      kind: 'membership',
+      title: '',
+      priceYuan: '',
+      originalPriceYuan: '',
+      days: 30,
+      tokenUnits: '',
+      tokenValidDays: 365,
+      badge: '',
+      perksText: '',
+      featured: false,
+      limit: 0,
+      audience: 'all',
+    }
+    toast('商品已创建')
     await load()
   } catch (e) {
     toast(e.message)
@@ -140,11 +180,17 @@ onMounted(load)
         <div class="card">
           <div class="section-title"><CircleDollarSign :size="18" />支付模式</div>
           <p class="hint">
-            真实收款默认关闭。沙箱只在非生产环境可用；微信/支付宝需要真实商户凭证与适配器联调。
+            默认人工交易：用户创建人工订单并联系官方客服，管理员确认实际收款后履约。
+            沙箱只在非生产环境可用；微信/支付宝需要真实商户凭证与适配器联调。
           </p>
           <div class="inline">
+            <router-link class="ghost small" to="/admin/contacts">运营联系方式</router-link>
+            <router-link class="ghost small" to="/admin/manual-orders">人工订单审核</router-link>
+          </div>
+          <div class="inline">
             <select v-model="mode">
-              <option value="disabled">关闭在线购买</option>
+              <option value="disabled">免费运营（关闭购买）</option>
+              <option value="manual">人工交易（默认）</option>
               <option value="sandbox">沙箱（仅本地/测试）</option>
               <option value="wechat">微信支付</option>
               <option value="alipay">支付宝</option>
@@ -171,7 +217,11 @@ onMounted(load)
             <span>净额</span><b>{{ fmt(finance.net_cents) }}</b>
           </div>
         </div>
-        <p v-if="finance" class="hint">{{ finance.note }}</p>
+        <p v-if="finance" class="hint">
+          {{ finance.note }} 在线订单 {{ finance.online_orders }} / 人工订单
+          {{ finance.manual_orders }}；在线实收 {{ fmt(finance.online_paid_cents) }}，人工实收
+          {{ fmt(finance.manual_paid_cents) }}。人工优惠或赠送不计入现金收入。
+        </p>
 
         <div class="card">
           <div class="section-title"><PackagePlus :size="18" />商品</div>
@@ -185,19 +235,62 @@ onMounted(load)
             </button>
           </div>
           <div class="divider" />
-          <div class="sub-title">新增 Token 商品</div>
+          <div class="sub-title">新增会员 / Token 商品</div>
           <div class="grid2">
-            <input v-model="newProduct.sku" placeholder="SKU，如 token_100k" />
+            <select v-model="newProduct.kind">
+              <option value="membership">会员套餐</option>
+              <option value="token">Token 商品</option>
+            </select>
+            <input v-model="newProduct.sku" placeholder="SKU，如 vip_annual" />
             <input v-model="newProduct.title" placeholder="商品名称" />
-            <input v-model="newProduct.priceYuan" type="number" min="0" placeholder="价格（元）" />
-            <input v-model="newProduct.tokenUnits" type="number" min="1" placeholder="Token 额度" />
+            <input v-model="newProduct.priceYuan" type="number" min="0" placeholder="售价（元）" />
+            <input
+              v-model="newProduct.originalPriceYuan"
+              type="number"
+              min="0"
+              placeholder="原价（元，可选）"
+            />
+            <input
+              v-if="newProduct.kind === 'membership'"
+              v-model="newProduct.days"
+              type="number"
+              min="1"
+              placeholder="会员天数"
+            />
+            <input
+              v-else
+              v-model="newProduct.tokenUnits"
+              type="number"
+              min="1"
+              placeholder="Token 额度"
+            />
             <input
               v-model="newProduct.tokenValidDays"
               type="number"
               min="1"
-              placeholder="有效天数"
+              placeholder="Token 有效天数"
             />
+            <input v-model="newProduct.badge" placeholder="推荐标签，如 最超值" />
+            <input
+              v-model="newProduct.limit"
+              type="number"
+              min="0"
+              placeholder="每人限购（0 不限）"
+            />
+            <select v-model="newProduct.audience">
+              <option value="all">全部用户</option>
+              <option value="new_user">新用户</option>
+              <option value="existing_user">老用户</option>
+            </select>
           </div>
+          <input
+            v-model="newProduct.perksText"
+            class="perks-input"
+            placeholder="权益说明，用逗号或换行分隔"
+          />
+          <label class="check-line">
+            <input v-model="newProduct.featured" type="checkbox" />设为推荐套餐
+          </label>
           <button class="primary small" :disabled="saving" @click="addProduct">创建商品</button>
         </div>
 
@@ -379,6 +472,19 @@ button:disabled {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+.perks-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+}
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--sub);
 }
 .divider {
   height: 1px;

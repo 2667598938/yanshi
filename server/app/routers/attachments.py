@@ -70,13 +70,15 @@ async def upload_avatar(
 @router.post("/image")
 async def upload_image(
     request: Request,
-    biz: Literal["mistake", "school", "inspiration", "ai"] = "mistake",
+    biz: Literal["mistake", "school", "inspiration", "ai", "ops", "proof"] = "mistake",
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
     db=Depends(get_db),
 ):
     if user.status != "active":
         raise ApiError(403, 40301, "当前账号状态不能上传")
+    if biz == "ops" and user.role != "admin":
+        raise ApiError(403, 40301, "仅管理员可上传运营图片")
     request.app.state.transient.limit(f"upload:{user.id}", 30, 60)
     settings = request.app.state.settings
     if biz == "ai":

@@ -32,6 +32,11 @@ class CommerceProduct(Base):
         CheckConstraint("kind IN ('membership', 'token')", name="ck_commerce_product_kind"),
         CheckConstraint("price_cents >= 0", name="ck_commerce_product_price"),
         CheckConstraint("version >= 1", name="ck_commerce_product_version"),
+        CheckConstraint("original_price_cents >= 0", name="ck_commerce_product_original_price"),
+        CheckConstraint(
+            "audience IN ('all', 'new_user', 'existing_user')",
+            name="ck_commerce_product_audience",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -40,7 +45,14 @@ class CommerceProduct(Base):
     title = Column(String(80), nullable=False)
     description = Column(String(500), nullable=False, default="", server_default="")
     price_cents = Column(Integer, nullable=False)
+    original_price_cents = Column(Integer, nullable=False, default=0, server_default="0")
     currency = Column(String(3), nullable=False, default="CNY", server_default="CNY")
+    level = Column(String(24), nullable=False, default="vip", server_default="vip")
+    badge = Column(String(40), nullable=False, default="", server_default="")
+    perks = Column(JSON, nullable=False, default=list)
+    featured = Column(Integer, nullable=False, default=0, server_default="0")
+    purchase_limit_per_user = Column(Integer, nullable=False, default=0, server_default="0")
+    audience = Column(String(16), nullable=False, default="all", server_default="all")
     days = Column(Integer, nullable=False, default=0, server_default="0")
     token_units = Column(BigInteger, nullable=False, default=0, server_default="0")
     token_valid_days = Column(Integer, nullable=False, default=365, server_default="365")

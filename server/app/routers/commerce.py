@@ -28,6 +28,7 @@ def products(request: Request, db=Depends(get_db)):
         {
             "payment_mode": mode,
             "purchasable": commerce.purchasable(db, request.app.state.settings),
+            "manual_purchasable": commerce.manual_purchasable(db, request.app.state.settings),
             "items": commerce.list_products(db),
         }
     )
@@ -172,6 +173,13 @@ def admin_create_product(
         title=body.title,
         description=body.description,
         price_cents=body.price_cents,
+        original_price_cents=body.original_price_cents,
+        level=body.level,
+        badge=body.badge,
+        perks=body.perks,
+        featured=1 if body.featured else 0,
+        purchase_limit_per_user=body.purchase_limit_per_user,
+        audience=body.audience,
         currency=body.currency,
         days=body.days if body.kind == "membership" else 0,
         token_units=body.token_units if body.kind == "token" else 0,
@@ -202,6 +210,12 @@ def admin_patch_product(
         "title",
         "description",
         "price_cents",
+        "original_price_cents",
+        "level",
+        "badge",
+        "perks",
+        "purchase_limit_per_user",
+        "audience",
         "days",
         "token_units",
         "token_valid_days",
@@ -213,6 +227,9 @@ def admin_patch_product(
             changed = True
     if body.active is not None and bool(row.active) != body.active:
         row.active = 1 if body.active else 0
+        changed = True
+    if body.featured is not None and bool(row.featured) != body.featured:
+        row.featured = 1 if body.featured else 0
         changed = True
     if changed:
         row.version += 1

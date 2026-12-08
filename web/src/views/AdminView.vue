@@ -430,6 +430,8 @@ function openReset(m) {
     <nav class="admin-subnav" aria-label="后台功能">
       <router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商业化与财务</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/manual-orders">人工订单</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/contacts">运营联系方式</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/support">客服工单</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/resources">资料审核</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/email-jobs"
@@ -454,6 +456,38 @@ function openReset(m) {
           <div class="ov-l">VIP</div>
         </div>
 
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.new_today || 0 }}</div>
+          <div class="ov-l">今日新增</div>
+        </div>
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.dau || 0 }}</div>
+          <div class="ov-l">近 24h 活跃</div>
+        </div>
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.mau || 0 }}</div>
+          <div class="ov-l">近 30 天活跃</div>
+        </div>
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.vip_expiring || 0 }}</div>
+          <div class="ov-l">7 天内到期会员</div>
+        </div>
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.manual_awaiting || 0 }}</div>
+          <div class="ov-l">待处理人工订单</div>
+        </div>
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.support_open || 0 }}</div>
+          <div class="ov-l">未关闭工单</div>
+        </div>
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.ai_requests_today || 0 }}</div>
+          <div class="ov-l">今日 AI 调用</div>
+        </div>
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.ai_tokens_today || 0 }}</div>
+          <div class="ov-l">今日 Token 消耗</div>
+        </div>
         <div class="ov">
           <div class="ov-n tnum">{{ overview.room_member_count }}</div>
           <div class="ov-l">一起学房间成员（人次）</div>
