@@ -41,19 +41,24 @@ async function withStartLock(fn) {
     })
     return value
   }
+  // 无 Web Locks 的浏览器只能依赖持久化快照检查；锁不可用时不伪造已加锁。
   return fn()
+}
+
+// 超过单颗上限仍未结算的进行中快照视为崩溃残留；只在确实存在旧快照时清理。
+function staleSnapshot() {
+  const snapshot = loadCurrent()
+  if (!snapshot?.id) return null
+  const startedAt = Number(snapshot.startedAt) || 0
+  if (!startedAt || clockNow() - startedAt <= STALE_CURRENT_MS) return null
+  localStorage.removeItem(currentKey())
+  return snapshot
 }
 
 // 其他标签页留下的进行中快照。超过单颗上限仍未结算的视为崩溃残留并清理。
 function blockingSnapshot() {
-  const snapshot = loadCurrent()
-  if (!snapshot?.id) return null
-  const startedAt = Number(snapshot.startedAt) || 0
-  if (startedAt && clockNow() - startedAt > STALE_CURRENT_MS) {
-    localStorage.removeItem(currentKey())
-    return null
-  }
-  return snapshot
+  staleSnapshot()
+  return loadCurrent()
 }
 
 function loadCycle() {
@@ -348,7 +353,7 @@ export const useTimerStore = defineStore('timer', {
       taskId = null,
     }) {
       // 挂起超过单颗上限的崩溃残留不应继续占用本机计时入口。
-      if (this.current && !blockingSnapshot()?.id) {
+      if (this.current && staleSnapshot()) {
         this.current = null
         this.leaseLost = false
       }
@@ -415,6 +420,9 @@ export const useTimerStore = defineStore('timer', {
           this.saveCurrent()
           this.ensureTicker()
           return true
+        }).catch(() => {
+          this.startError = '计时锁不可用，请稍后重试'
+          return false
         })
         if (!started && !this.startError) {
           this.startError = '另一个标签页正在操作计时，请稍后重试'
