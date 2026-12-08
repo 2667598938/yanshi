@@ -6,10 +6,10 @@ import { SCHOOL_MAP, SCHOOLS } from '../data/schools'
 const pendingLoads = new WeakMap()
 
 function mergeRows(rows) {
-  const map = new Map(SCHOOLS.map((row) => [row.key, { ...row }]))
-  for (const row of rows || []) {
+  const map = new Map()
+  for (const row of rows) {
     if (!row?.key) continue
-    const base = map.get(row.key) || {}
+    const base = SCHOOL_MAP[row.key] || {}
     map.set(row.key, {
       ...base,
       key: row.key,
@@ -24,9 +24,9 @@ function mergeRows(rows) {
 
 // 本人梦校目录：只读取自己的院校展示信息（名称/简称/校徽），不把相册或资料库带进房间。
 export const useSchoolsStore = defineStore('schools', {
-  state: () => ({ rows: [], loaded: false, loading: false, ownerId: null, generation: 0 }),
+  state: () => ({ rows: [], hasSnapshot: false, loaded: false, loading: false, ownerId: null, generation: 0 }),
   getters: {
-    choices: (state) => mergeRows(state.rows),
+    choices: (state) => state.hasSnapshot ? mergeRows(state.rows) : SCHOOLS.map(row => ({ ...row })),
     nameFor() {
       return (value) => {
         const text = String(value || '').trim()
@@ -56,13 +56,17 @@ export const useSchoolsStore = defineStore('schools', {
     resetForAccount() {
       this.generation++
       this.rows = []
+      this.hasSnapshot = false
       this.loaded = false
       this.loading = false
       this.ownerId = activeAccountId()
       pendingLoads.delete(this)
     },
     setRows(rows) {
-      this.rows = Array.isArray(rows) ? rows : []
+      if (!Array.isArray(rows)) return false
+      this.rows = rows
+      this.hasSnapshot = true
+      return true
     },
     async updateCatalog(rows, scope = localAccountScope()) {
       scope.assertCurrent()
@@ -87,8 +91,7 @@ export const useSchoolsStore = defineStore('schools', {
           if (!current()) return
           if (cached?.value) this.setRows(cached.value)
           const rows = await schoolApi.list()
-          if (!current()) return
-          this.setRows(rows)
+          if (!current() || !this.setRows(rows)) return
           await scope.db.kv.put({ key: 'schools:catalog', value: toPlain(rows) })
           if (current()) this.loaded = true
         } catch {
