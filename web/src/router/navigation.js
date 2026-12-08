@@ -27,7 +27,12 @@ export const workspaces = {
 const home = { id: 'home', to: '/', label: '今日首页', icon: Home }
 const focus = { id: 'focus', to: '/focus', label: '专注与模考', icon: Timer }
 const review = { id: 'review', to: '/review', label: workspaces.review.title, icon: BarChart3 }
-const companion = { id: 'companion', to: '/companion', label: workspaces.companion.title, icon: Users }
+const companion = {
+  id: 'companion',
+  to: '/companion',
+  label: workspaces.companion.title,
+  icon: Users,
+}
 const me = { id: 'me', to: '/me', label: '我的与复试调剂工作台', icon: User }
 
 const ai = { id: 'ai', to: '/ai', label: 'AI 助教', icon: Sparkles }

@@ -19,8 +19,10 @@ async function migrateRows(rows, scope) {
   for (const row of rows) {
     if (typeof row.nextReviewAt !== 'string') continue
     const dueMs = new Date(`${row.nextReviewAt}T00:00:00`).getTime()
-    row.stage = row.mastered ? REVIEW_INTERVALS.length : OLD_TO_NEW_STAGE[Math.min(Math.max(row.stage || 0, 0), 5)]
-    row.nextReviewAt = row.mastered ? null : (Number.isFinite(dueMs) ? dueMs : Date.now())
+    row.stage = row.mastered
+      ? REVIEW_INTERVALS.length
+      : OLD_TO_NEW_STAGE[Math.min(Math.max(row.stage || 0, 0), 5)]
+    row.nextReviewAt = row.mastered ? null : Number.isFinite(dueMs) ? dueMs : Date.now()
     changed = true
     scope.assertCurrent()
     await scope.db.mistakes.put(row)
@@ -37,9 +39,7 @@ export const useMistakesStore = defineStore('mistakes', {
     // 今日待复习（含已逾期）
     dueReview() {
       const now = useClockStore().now
-      return this.sorted.filter(
-        (x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now
-      )
+      return this.sorted.filter((x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now)
     },
     // 仍在复习周期内（未掌握）
     active: (s) => s.list.filter((x) => !x.mastered),
@@ -125,10 +125,16 @@ export const useMistakesStore = defineStore('mistakes', {
       // A due review advances at most once. Free practice remains available in
       // the detail view; it cannot compress spaced repetition into eight taps.
       if (m.mastered || (m.nextReviewAt && m.nextReviewAt > now)) return { advanced: false }
-      const history = [...(m.history || []), {
-        date: todayKey(), remembered, at: now,
-        fromStage: m.stage, intervalMinutes: REVIEW_INTERVALS[m.stage],
-      }]
+      const history = [
+        ...(m.history || []),
+        {
+          date: todayKey(),
+          remembered,
+          at: now,
+          fromStage: m.stage,
+          intervalMinutes: REVIEW_INTERVALS[m.stage],
+        },
+      ]
       let stage = m.stage || 0
       let mastered = 0
       let nextReviewAt
@@ -148,7 +154,8 @@ export const useMistakesStore = defineStore('mistakes', {
       let advanced = false
       await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
         const current = await db.mistakes.get(id)
-        if (!current || current.mastered || (current.nextReviewAt && current.nextReviewAt > now)) return
+        if (!current || current.mastered || (current.nextReviewAt && current.nextReviewAt > now))
+          return
         if (current.stage !== m.stage) return
         await db.mistakes.update(id, patch)
         await enqueueRecord('mistakes', { ...toPlain(m), ...patch })
@@ -170,9 +177,7 @@ export const useMistakesStore = defineStore('mistakes', {
     },
     unreviewedCount() {
       const now = Date.now()
-      return this.list.filter(
-        (x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now
-      ).length
+      return this.list.filter((x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now).length
     },
   },
 })

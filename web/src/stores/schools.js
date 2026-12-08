@@ -48,7 +48,9 @@ export const useSchoolsStore = defineStore('schools', {
     logoFor() {
       return (value) => {
         const name = this.nameFor(value)
-        return this.choices.find((item) => item.name === name)?.logo || SCHOOL_MAP[value]?.logo || ''
+        return (
+          this.choices.find((item) => item.name === name)?.logo || SCHOOL_MAP[value]?.logo || ''
+        )
       }
     },
   },

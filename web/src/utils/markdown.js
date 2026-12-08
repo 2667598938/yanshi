@@ -30,7 +30,12 @@ function inline(text) {
 }
 
 function splitRow(line) {
-  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((c) => c.trim())
 }
 
 /** 把 AI 回复渲染为安全 HTML：段落/标题/列表/引用/代码块/表格 */
@@ -38,21 +43,36 @@ export function renderMarkdown(source = '') {
   const math = []
   // Protect code first. Math is rendered independently with untrusted commands
   // disabled, then restored AFTER Markdown escaping/formatting has finished.
-  const prepared = String(source).replace(/\r\n/g, '\n')
+  const prepared = String(source)
+    .replace(/\r\n/g, '\n')
     .split(/(```[\s\S]*?(?:```|$)|`[^`\n]+`)/g)
-    .map(part => part.startsWith('`') ? part : part.replace(
-      /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|(?<!\\)\$([^$\n]+?)(?<!\\)\$/g,
-      (whole, bracket, inline, display, dollar) => {
-        const expression = bracket ?? inline ?? display ?? dollar
-        if (expression.length > 12000) return whole
-        try {
-          const html = katex.renderToString(expression, { displayMode: bracket != null || display != null,
-            trust: false, throwOnError: false, strict: 'ignore', maxSize: 12, maxExpand: 1000,
-            errorColor: '#9b6666', macros: {} })
-          math.push(html)
-          return `\u0001MATH${math.length - 1}\u0001`
-        } catch { return whole }
-      }))
+    .map((part) =>
+      part.startsWith('`')
+        ? part
+        : part.replace(
+            /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|(?<!\\)\$([^$\n]+?)(?<!\\)\$/g,
+            (whole, bracket, inline, display, dollar) => {
+              const expression = bracket ?? inline ?? display ?? dollar
+              if (expression.length > 12000) return whole
+              try {
+                const html = katex.renderToString(expression, {
+                  displayMode: bracket != null || display != null,
+                  trust: false,
+                  throwOnError: false,
+                  strict: 'ignore',
+                  maxSize: 12,
+                  maxExpand: 1000,
+                  errorColor: '#9b6666',
+                  macros: {},
+                })
+                math.push(html)
+                return `\u0001MATH${math.length - 1}\u0001`
+              } catch {
+                return whole
+              }
+            },
+          ),
+    )
     .join('')
   const lines = prepared.split('\n')
   const out = []
@@ -81,13 +101,17 @@ export function renderMarkdown(source = '') {
       }
       i++
       out.push(
-        `<pre><code${lang ? ` data-lang="${escapeHtml(lang)}"` : ''}>${escapeHtml(buf.join('\n'))}</code></pre>`
+        `<pre><code${lang ? ` data-lang="${escapeHtml(lang)}"` : ''}>${escapeHtml(buf.join('\n'))}</code></pre>`,
       )
       continue
     }
 
     // 表格：| 表头 | 下一行含 --- 分隔
-    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+    if (
+      /^\s*\|.*\|\s*$/.test(line) &&
+      i + 1 < lines.length &&
+      /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])
+    ) {
       closeList()
       const head = splitRow(line)
       i += 2
@@ -100,8 +124,10 @@ export function renderMarkdown(source = '') {
         '<div class="md-table"><table><thead><tr>' +
           head.map((c) => `<th>${inline(c)}</th>`).join('') +
           '</tr></thead><tbody>' +
-          rows.map((r) => '<tr>' + r.map((c) => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') +
-          '</tbody></table></div>'
+          rows
+            .map((r) => '<tr>' + r.map((c) => `<td>${inline(c)}</td>`).join('') + '</tr>')
+            .join('') +
+          '</tbody></table></div>',
       )
       continue
     }

@@ -14,12 +14,15 @@ const requestPriceFields = [['per_request', '每次价格']]
 const decimalPattern = /^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,8})?$/
 const currencyPattern = /^[A-Z]{3}$/
 export const isPriceDecimal = (value) => typeof value === 'string' && decimalPattern.test(value)
-export const fieldsForBasis = (basis) => basis === 'per_request' ? requestPriceFields : tokenPriceFields
+export const fieldsForBasis = (basis) =>
+  basis === 'per_request' ? requestPriceFields : tokenPriceFields
 
 export function blankTier(source = {}) {
   return {
     condition: source.condition ?? '',
-    ...Object.fromEntries([...tokenPriceFields, ...requestPriceFields].map(([key]) => [key, source[key] ?? ''])),
+    ...Object.fromEntries(
+      [...tokenPriceFields, ...requestPriceFields].map(([key]) => [key, source[key] ?? '']),
+    ),
   }
 }
 
@@ -38,14 +41,17 @@ export function pricingForm(draft) {
 }
 
 function checkPrice(value, label) {
-  if (!isPriceDecimal(value)) throw new Error(`${label}须为非负十进制数，最多 9 位整数和 8 位小数。`)
+  if (!isPriceDecimal(value))
+    throw new Error(`${label}须为非负十进制数，最多 9 位整数和 8 位小数。`)
 }
 
 export function pricingPayload(form) {
   const currency = form.currency.trim().toUpperCase()
   const unit = form.priceUnit === 'platform_credit' ? 'platform_credit' : currency
-  if (unit !== 'platform_credit' && !currencyPattern.test(unit)) throw new Error('币种须为三个英文字母。')
-  if (form.tiers.length < 1 || form.tiers.length > 12) throw new Error('价目必须包含 1 至 12 个档位。')
+  if (unit !== 'platform_credit' && !currencyPattern.test(unit))
+    throw new Error('币种须为三个英文字母。')
+  if (form.tiers.length < 1 || form.tiers.length > 12)
+    throw new Error('价目必须包含 1 至 12 个档位。')
   const conditions = new Set(form.tiers.map(({ condition }) => condition.trim()))
   if (form.tiers.length > 1 && (conditions.has('') || conditions.size !== form.tiers.length)) {
     throw new Error('多档费率须填写各自不同的适用条件。')
@@ -68,7 +74,10 @@ export function pricingPayload(form) {
     checkPrice(form.groupMultiplier.trim(), '分组倍率')
     result.group_multiplier = form.groupMultiplier.trim()
   }
-  if (unit === 'platform_credit' && (form.conversionCurrency.trim() || form.currencyPerCredit.trim())) {
+  if (
+    unit === 'platform_credit' &&
+    (form.conversionCurrency.trim() || form.currencyPerCredit.trim())
+  ) {
     const conversionCurrency = form.conversionCurrency.trim().toUpperCase()
     const amount = form.currencyPerCredit.trim()
     if (!currencyPattern.test(conversionCurrency)) throw new Error('换算币种须为三个英文字母。')
@@ -83,19 +92,31 @@ export function pricingAuditRows(draft) {
   if (!Object.hasOwn(pricingBases, draft.basis) || !Array.isArray(draft.tiers)) return []
   const rows = [
     ['草稿计价方式', pricingBases[draft.basis]],
-    ['草稿计价单位', draft.unit === 'platform_credit' ? '站内额度' : currencyPattern.test(draft.unit) ? draft.unit : '未提供'],
+    [
+      '草稿计价单位',
+      draft.unit === 'platform_credit'
+        ? '站内额度'
+        : currencyPattern.test(draft.unit)
+          ? draft.unit
+          : '未提供',
+    ],
   ]
   if (typeof draft.group === 'string' && draft.group) rows.push(['草稿分组', draft.group])
   if (isPriceDecimal(draft.group_multiplier)) rows.push(['草稿分组倍率', draft.group_multiplier])
   if (typeof draft.source === 'string' && draft.source) rows.push(['草稿来源', draft.source])
   const conversion = draft.credit_conversion
-  if (draft.unit === 'platform_credit' && currencyPattern.test(conversion?.currency) && isPriceDecimal(conversion?.currency_per_credit)) {
+  if (
+    draft.unit === 'platform_credit' &&
+    currencyPattern.test(conversion?.currency) &&
+    isPriceDecimal(conversion?.currency_per_credit)
+  ) {
     rows.push(['每额度换算', `${conversion.currency_per_credit} ${conversion.currency}`])
   }
   for (const [i, tier] of draft.tiers.entries()) {
     if (!tier || typeof tier !== 'object') continue
     const label = `草稿第 ${i + 1} 档`
-    if (typeof tier.condition === 'string' && tier.condition) rows.push([`${label}条件`, tier.condition])
+    if (typeof tier.condition === 'string' && tier.condition)
+      rows.push([`${label}条件`, tier.condition])
     for (const [key, field] of fieldsForBasis(draft.basis)) {
       if (isPriceDecimal(tier[key])) rows.push([`${label}${field}`, tier[key]])
     }

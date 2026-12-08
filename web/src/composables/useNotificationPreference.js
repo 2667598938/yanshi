@@ -17,8 +17,8 @@ export function useNotificationPreference() {
       // An account preference can be disabled even on a device without permission.
       if (enabled) {
         if (!('Notification' in window)) return toast('当前浏览器不支持通知')
-        const permission = Notification.permission === 'granted'
-          ? 'granted' : await Notification.requestPermission()
+        const permission =
+          Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
         if (permission !== 'granted') return toast('未获得通知权限')
       }
       await profile.save({ notify_enabled: enabled })

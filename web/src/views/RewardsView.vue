@@ -15,6 +15,11 @@ const redemptions = ref([])
 const loading = ref(true)
 const form = ref(null)
 const editingId = ref(null)
+
+function cancelForm() {
+  form.value = null
+  editingId.value = null
+}
 const redeemingId = ref(null)
 
 const SOURCE_LABELS = {
@@ -139,7 +144,9 @@ function fmtDate(value) {
           <span class="rw-star-ic"><Star :size="20" /></span>
           <div>
             <div class="rw-balance-label">当前可用星光</div>
-            <div class="rw-balance-num tnum">{{ loading ? '…' : (balance ?? '—') }}<small>星光</small></div>
+            <div class="rw-balance-num tnum">
+              {{ loading ? '…' : (balance ?? '—') }}<small>星光</small>
+            </div>
           </div>
         </div>
         <p class="rw-balance-note">余额与流水均来自接口返回的真实累计，不含任何演示数字。</p>
@@ -156,7 +163,9 @@ function fmtDate(value) {
             <em>{{ fmtDate(ev.created_at) }}</em>
           </div>
         </div>
-        <div v-else-if="!loading" class="rw-empty-note">暂无星光流水，完成一次专注或任务后这里会记上一笔。</div>
+        <div v-else-if="!loading" class="rw-empty-note">
+          暂无星光流水，完成一次专注或任务后这里会记上一笔。
+        </div>
       </section>
 
       <section class="card">
@@ -177,8 +186,12 @@ function fmtDate(value) {
               class="btn btn-primary btn-sm rw-redeem"
               :disabled="redeemingId === reward.id"
               @click="redeem(reward)"
-            >{{ redeemingId === reward.id ? '兑换中…' : '兑换' }}</button>
-            <div v-if="balance !== null && balance < reward.cost" class="rw-short">还差 {{ reward.cost - balance }} 星光</div>
+            >
+              {{ redeemingId === reward.id ? '兑换中…' : '兑换' }}
+            </button>
+            <div v-if="balance !== null && balance < reward.cost" class="rw-short">
+              还差 {{ reward.cost - balance }} 星光
+            </div>
           </div>
         </div>
         <div v-else class="rw-empty-note">{{ loading ? '加载中…' : '暂无官方奖励' }}</div>
@@ -190,20 +203,31 @@ function fmtDate(value) {
             <div class="rw-sec-title">我的自定义奖励</div>
             <div class="rw-sec-sub">只改、只删自己的奖励，官方奖励不可改。</div>
           </div>
-          <button v-if="!form" class="btn btn-outline btn-sm" @click="startCreate"><Plus :size="14" />新建奖励</button>
+          <button v-if="!form" class="btn btn-outline btn-sm" @click="startCreate">
+            <Plus :size="14" />新建奖励
+          </button>
         </div>
         <form v-if="form" class="rw-custom-form" @submit.prevent="saveCustom">
           <label class="rw-field">
             <span>奖励标题</span>
-            <input v-model="form.title" class="input" maxlength="200" placeholder="如：奖励自己一杯奶茶" />
+            <input
+              v-model="form.title"
+              class="input"
+              maxlength="200"
+              placeholder="如：奖励自己一杯奶茶"
+            />
           </label>
           <label class="rw-field">
             <span>所需星光</span>
             <input v-model="form.cost" type="number" min="1" class="input" placeholder="如：80" />
           </label>
           <div class="rw-form-actions">
-            <button type="button" class="btn btn-primary btn-sm" @click="saveCustom">{{ editingId ? '保存修改' : '添加奖励' }}</button>
-            <button type="button" class="btn btn-ghost btn-sm" @click="form = null; editingId = null"><X :size="14" />取消</button>
+            <button type="button" class="btn btn-primary btn-sm" @click="saveCustom">
+              {{ editingId ? '保存修改' : '添加奖励' }}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="cancelForm">
+              <X :size="14" />取消
+            </button>
           </div>
         </form>
         <div v-if="customRewards.length" class="rw-grid">
@@ -213,17 +237,27 @@ function fmtDate(value) {
               <strong>{{ reward.title }}</strong>
               <span>{{ reward.cost }} 星光</span>
             </div>
-            <button class="btn btn-primary btn-sm rw-redeem" :disabled="redeemingId === reward.id" @click="redeem(reward)">
+            <button
+              class="btn btn-primary btn-sm rw-redeem"
+              :disabled="redeemingId === reward.id"
+              @click="redeem(reward)"
+            >
               {{ redeemingId === reward.id ? '兑换中…' : '兑换' }}
             </button>
             <div class="rw-item-ops">
               <button class="rw-act" @click="startEdit(reward)"><Pencil :size="13" />改</button>
-              <button class="rw-act danger" @click="removeCustom(reward)"><Trash2 :size="13" />删</button>
+              <button class="rw-act danger" @click="removeCustom(reward)">
+                <Trash2 :size="13" />删
+              </button>
             </div>
-            <div v-if="balance !== null && balance < reward.cost" class="rw-short">还差 {{ reward.cost - balance }} 星光</div>
+            <div v-if="balance !== null && balance < reward.cost" class="rw-short">
+              还差 {{ reward.cost - balance }} 星光
+            </div>
           </div>
         </div>
-        <div v-else-if="!form" class="rw-empty-note">还没有自定义奖励，定一个自己想要的小奖励吧。</div>
+        <div v-else-if="!form" class="rw-empty-note">
+          还没有自定义奖励，定一个自己想要的小奖励吧。
+        </div>
       </section>
 
       <section class="card">
@@ -242,52 +276,248 @@ function fmtDate(value) {
 </template>
 
 <style scoped>
-.rw-shell { min-width: 0; }
-.back { border: none; background: #fff; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--sub); cursor: pointer; box-shadow: var(--shadow-soft); flex-shrink: 0; }
-.rw-page { max-width: 960px; margin: 0 auto; display: grid; gap: 18px; }
-.rw-balance-card { background: linear-gradient(135deg, #4f46e5, #8b5cf6); color: #fff; border: none; }
-.rw-balance-head { display: flex; align-items: center; gap: 14px; }
-.rw-star-ic { width: 46px; height: 46px; border-radius: 14px; background: rgba(255,255,255,.18); display: grid; place-items: center; flex-shrink: 0; }
-.rw-balance-label { font-size: 12px; opacity: .85; }
-.rw-balance-num { font-size: 34px; line-height: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.rw-balance-num small { font-size: 13px; font-weight: 600; margin-left: 6px; opacity: .85; }
-.rw-balance-note { margin: 12px 0 0; font-size: 12px; line-height: 1.6; opacity: .85; }
-.rw-rules { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.rw-rule { font-size: 12px; background: rgba(255,255,255,.16); border-radius: 999px; padding: 4px 10px; }
-.rw-events { margin-top: 14px; border-top: 1px solid rgba(255,255,255,.25); padding-top: 10px; display: grid; gap: 2px; }
-.rw-balance-card .rw-sec-title { color: #fff; }
-.rw-event { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; }
-.rw-event span { flex: 1; min-width: 0; }
-.rw-event strong { font-variant-numeric: tabular-nums; }
-.rw-event em { font-style: normal; font-size: 12px; opacity: .75; }
-.card:not(.rw-balance-card) .rw-event { border-bottom: 1px solid var(--line); }
-.card:not(.rw-balance-card) .rw-event:last-child { border-bottom: none; }
-.card:not(.rw-balance-card) .rw-event em { color: var(--faint); }
-.rw-empty-note { margin-top: 10px; font-size: 12px; line-height: 1.7; color: var(--faint); }
-.rw-balance-card .rw-empty-note { color: rgba(255,255,255,.8); }
-.rw-sec-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.rw-sec-title { font-size: 15px; font-weight: 800; }
-.rw-sec-sub { font-size: 12px; line-height: 1.6; color: var(--faint); margin-top: 3px; }
-.rw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
-.rw-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
-.rw-item-ic { width: 34px; height: 34px; border-radius: 10px; background: #eef0fe; color: var(--primary); display: grid; place-items: center; flex-shrink: 0; }
-.rw-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.rw-item-main strong { font-size: 14px; }
-.rw-item-main span { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
-.rw-redeem { flex-shrink: 0; }
-.rw-short { width: 100%; font-size: 11px; color: var(--tomato-deep); }
-.rw-item-ops { display: flex; gap: 2px; flex-shrink: 0; }
-.rw-act { border: none; background: transparent; color: var(--primary); font-size: 12px; padding: 5px 4px; display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
-.rw-act.danger { color: var(--tomato-deep); }
-.rw-custom-form { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; gap: 10px; align-items: end; margin-top: 14px; padding: 14px; border: 1px dashed var(--line); border-radius: 14px; }
-.rw-field > span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--sub); }
-.rw-form-actions { display: flex; gap: 8px; }
+.rw-shell {
+  min-width: 0;
+}
+.back {
+  border: none;
+  background: #fff;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--sub);
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  flex-shrink: 0;
+}
+.rw-page {
+  max-width: 960px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+.rw-balance-card {
+  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+  color: #fff;
+  border: none;
+}
+.rw-balance-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.rw-star-ic {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.18);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.rw-balance-label {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.rw-balance-num {
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.rw-balance-num small {
+  font-size: 13px;
+  font-weight: 600;
+  margin-left: 6px;
+  opacity: 0.85;
+}
+.rw-balance-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.85;
+}
+.rw-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rw-rule {
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.rw-events {
+  margin-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  padding-top: 10px;
+  display: grid;
+  gap: 2px;
+}
+.rw-balance-card .rw-sec-title {
+  color: #fff;
+}
+.rw-event {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.rw-event span {
+  flex: 1;
+  min-width: 0;
+}
+.rw-event strong {
+  font-variant-numeric: tabular-nums;
+}
+.rw-event em {
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.card:not(.rw-balance-card) .rw-event {
+  border-bottom: 1px solid var(--line);
+}
+.card:not(.rw-balance-card) .rw-event:last-child {
+  border-bottom: none;
+}
+.card:not(.rw-balance-card) .rw-event em {
+  color: var(--faint);
+}
+.rw-empty-note {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--faint);
+}
+.rw-balance-card .rw-empty-note {
+  color: rgba(255, 255, 255, 0.8);
+}
+.rw-sec-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rw-sec-title {
+  font-size: 15px;
+  font-weight: 800;
+}
+.rw-sec-sub {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--faint);
+  margin-top: 3px;
+}
+.rw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.rw-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+.rw-item-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #eef0fe;
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.rw-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rw-item-main strong {
+  font-size: 14px;
+}
+.rw-item-main span {
+  font-size: 12px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.rw-redeem {
+  flex-shrink: 0;
+}
+.rw-short {
+  width: 100%;
+  font-size: 11px;
+  color: var(--tomato-deep);
+}
+.rw-item-ops {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.rw-act {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 12px;
+  padding: 5px 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.rw-act.danger {
+  color: var(--tomato-deep);
+}
+.rw-custom-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px auto;
+  gap: 10px;
+  align-items: end;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+}
+.rw-field > span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.rw-form-actions {
+  display: flex;
+  gap: 8px;
+}
 @media (min-width: 960px) {
-  .rw-nav { padding-top: 28px; max-width: 960px; margin: 0 auto; }
+  .rw-nav {
+    padding-top: 28px;
+    max-width: 960px;
+    margin: 0 auto;
+  }
 }
 @media (max-width: 760px) {
-  .rw-grid { grid-template-columns: 1fr; }
-  .rw-custom-form { grid-template-columns: 1fr; }
-  .rw-balance-num { font-size: 28px; line-height: 34px; }
+  .rw-grid {
+    grid-template-columns: 1fr;
+  }
+  .rw-custom-form {
+    grid-template-columns: 1fr;
+  }
+  .rw-balance-num {
+    font-size: 28px;
+    line-height: 34px;
+  }
 }
 </style>

@@ -67,8 +67,13 @@ async function upsertOutbox(recordId, type, expectedRevision, record) {
   const clean = record ? plain(record) : null
   const held = syncState.pendingConflicts.find((item) => item.id === recordId)
   if (held) {
-    await db.syncMeta.put({ key: `conflict:${recordId}`, value: { ...plain(held), localRecord: clean } })
-    const update = () => { held.localRecord = clean }
+    await db.syncMeta.put({
+      key: `conflict:${recordId}`,
+      value: { ...plain(held), localRecord: clean },
+    })
+    const update = () => {
+      held.localRecord = clean
+    }
     if (Dexie.currentTransaction) Dexie.currentTransaction.on('complete', update)
     else update()
     return
@@ -153,7 +158,8 @@ async function applyRevision(id, revision, record, type) {
 async function holdConflict(conflict, items) {
   const { id, revision: serverRevision, record: serverRecord } = conflict
   if (heldIds.has(id)) return
-  const local = await db.outbox.where('recordId').equals(id).first() || items.find((x) => x.recordId === id)
+  const local =
+    (await db.outbox.where('recordId').equals(id).first()) || items.find((x) => x.recordId === id)
   if (!local) return
   heldIds.add(id)
   const entry = {
@@ -185,23 +191,29 @@ export async function resolveConflict(id, choice) {
   heldIds.delete(id)
   syncState.pendingConflicts.splice(idx, 1)
   try {
-  await db.transaction('rw', ...SYNCABLE_TABLES.map((table) => db[table]), db.outbox, db.syncMeta, async () => {
-  if (choice === 'local') {
-    await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
-    if (c.localRecord) {
-      await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord)
-    } else {
-      // 本地删除：以服务端最新 revision 重新入队删除墓碑
-      await upsertOutbox(c.id, c.type, c.serverRevision, null)
-    }
-  } else {
-    await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
-    const old = await db.outbox.where('recordId').equals(id).first()
-    if (old) await db.outbox.delete(old.id)
-  }
-  await db.syncMeta.delete(`conflict:${id}`)
-  await db.syncMeta.delete('pullCursor')
-  })
+    await db.transaction(
+      'rw',
+      ...SYNCABLE_TABLES.map((table) => db[table]),
+      db.outbox,
+      db.syncMeta,
+      async () => {
+        if (choice === 'local') {
+          await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
+          if (c.localRecord) {
+            await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord)
+          } else {
+            // 本地删除：以服务端最新 revision 重新入队删除墓碑
+            await upsertOutbox(c.id, c.type, c.serverRevision, null)
+          }
+        } else {
+          await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
+          const old = await db.outbox.where('recordId').equals(id).first()
+          if (old) await db.outbox.delete(old.id)
+        }
+        await db.syncMeta.delete(`conflict:${id}`)
+        await db.syncMeta.delete('pullCursor')
+      },
+    )
   } catch (error) {
     heldIds.add(id)
     syncState.pendingConflicts.push(c)
@@ -232,26 +244,34 @@ async function applyServerRecord(id, revision, record) {
 async function pushOutbox() {
   let batch = (await db.syncMeta.get('pendingLearningCommand'))?.value
   if (!batch) {
-  await db.transaction('rw', db.outbox, db.mistakes, db.syncMeta, async () => {
-  const all = await db.outbox.orderBy('createdAt')
-    .filter((item) => !COMMUNITY_TYPES.has(item.type) && !heldIds.has(item.recordId)).limit(200).toArray()
-  const items = []
-  for (const it of all) {
-    if (COMMUNITY_TYPES.has(it.type)) continue
-    if (heldIds.has(it.recordId)) continue
-    if (it.type === 'mistake' && it.record) {
-      const local = await db.mistakes.get(it.recordId)
-      // 图片未全部补传时保留队列，避免云端不完整记录回拉覆盖本机 Blob。
-      if (local && ['images', 'answerImages'].some((field) =>
-        (local[field] || []).some((image) => typeof image !== 'string'))) continue
-    }
-    items.push(it)
-  }
-  if (!items.length) return
-  // 将批次与操作ID持久化；响应丢失或页面重启时重放完全相同的命令。
-  batch = { operationId: uid('op-'), items }
-  await db.syncMeta.put({ key: 'pendingLearningCommand', value: plain(batch) })
-  })
+    await db.transaction('rw', db.outbox, db.mistakes, db.syncMeta, async () => {
+      const all = await db.outbox
+        .orderBy('createdAt')
+        .filter((item) => !COMMUNITY_TYPES.has(item.type) && !heldIds.has(item.recordId))
+        .limit(200)
+        .toArray()
+      const items = []
+      for (const it of all) {
+        if (COMMUNITY_TYPES.has(it.type)) continue
+        if (heldIds.has(it.recordId)) continue
+        if (it.type === 'mistake' && it.record) {
+          const local = await db.mistakes.get(it.recordId)
+          // 图片未全部补传时保留队列，避免云端不完整记录回拉覆盖本机 Blob。
+          if (
+            local &&
+            ['images', 'answerImages'].some((field) =>
+              (local[field] || []).some((image) => typeof image !== 'string'),
+            )
+          )
+            continue
+        }
+        items.push(it)
+      }
+      if (!items.length) return
+      // 将批次与操作ID持久化；响应丢失或页面重启时重放完全相同的命令。
+      batch = { operationId: uid('op-'), items }
+      await db.syncMeta.put({ key: 'pendingLearningCommand', value: plain(batch) })
+    })
   }
   if (!batch) return
   const changes = batch.items.map((it) => ({
@@ -261,22 +281,29 @@ async function pushOutbox() {
   }))
   try {
     const data = await syncApi.commands(batch.operationId, changes)
-    if ((data.changed || []).length !== batch.items.length) throw new Error('同步响应不完整，保留待确认批次')
-    await db.transaction('rw', ...SYNCABLE_TABLES.map((table) => db[table]), db.outbox, db.syncMeta, async () => {
-      for (const ch of data.changed) {
-        const sent = batch.items.find((item) => item.recordId === ch.id)
-        const current = await db.outbox.where('recordId').equals(ch.id).first()
-        if (current && current.version === sent.version) {
-          await applyServerRecord(ch.id, ch.revision, ch.record)
-          await db.outbox.delete(current.id)
-        } else if (current) {
-          // 请求期间又有本机修改：仅更新基准版本，不覆盖新内容或删除新队列。
-          await applyRevision(ch.id, ch.revision, ch.record, sent.type)
-          await db.outbox.update(current.id, { expectedRevision: ch.revision })
+    if ((data.changed || []).length !== batch.items.length)
+      throw new Error('同步响应不完整，保留待确认批次')
+    await db.transaction(
+      'rw',
+      ...SYNCABLE_TABLES.map((table) => db[table]),
+      db.outbox,
+      db.syncMeta,
+      async () => {
+        for (const ch of data.changed) {
+          const sent = batch.items.find((item) => item.recordId === ch.id)
+          const current = await db.outbox.where('recordId').equals(ch.id).first()
+          if (current && current.version === sent.version) {
+            await applyServerRecord(ch.id, ch.revision, ch.record)
+            await db.outbox.delete(current.id)
+          } else if (current) {
+            // 请求期间又有本机修改：仅更新基准版本，不覆盖新内容或删除新队列。
+            await applyRevision(ch.id, ch.revision, ch.record, sent.type)
+            await db.outbox.update(current.id, { expectedRevision: ch.revision })
+          }
         }
-      }
-      await db.syncMeta.delete('pendingLearningCommand')
-    })
+        await db.syncMeta.delete('pendingLearningCommand')
+      },
+    )
     return true
   } catch (e) {
     if (e.code === 40902) {
@@ -286,14 +313,29 @@ async function pushOutbox() {
       else console.warn('同步冲突缺少明细，稍后重试')
       await db.syncMeta.delete('pendingLearningCommand')
     } else if (e.code === 42201 && e.data?.record_id) {
-      const id=e.data.record_id
-      const cloud=await syncApi.records()
-      const current=(cloud.records||[]).find(row=>row.id===id)
-      await holdConflict({id,revision:current?.revision||0,record:current?.record||null,invalid_session:true,message:e.message},batch.items)
-      const local=await db.sessions.get(id)
-      if(local)await db.sessions.put({...local,validation_issue:e.message,conflict_duration_sec:local.actualSec,actualSec:0})
+      const id = e.data.record_id
+      const cloud = await syncApi.records()
+      const current = (cloud.records || []).find((row) => row.id === id)
+      await holdConflict(
+        {
+          id,
+          revision: current?.revision || 0,
+          record: current?.record || null,
+          invalid_session: true,
+          message: e.message,
+        },
+        batch.items,
+      )
+      const local = await db.sessions.get(id)
+      if (local)
+        await db.sessions.put({
+          ...local,
+          validation_issue: e.message,
+          conflict_duration_sec: local.actualSec,
+          actualSec: 0,
+        })
       await db.syncMeta.delete('pendingLearningCommand')
-      queued=true
+      queued = true
       return true
     } else if (e.code === 40903) {
       // 操作 ID 复用：下轮换新 opId 即可（outbox 保留）
@@ -438,7 +480,9 @@ export function resumeSyncAfterAccountSwitch() {
   if (!accountSwitches) scheduleSync(0)
 }
 
-export async function waitForSync() { await syncCompletion }
+export async function waitForSync() {
+  await syncCompletion
+}
 
 export async function syncNow() {
   const auth = useAuthStore()
@@ -449,7 +493,9 @@ export async function syncNow() {
   }
   syncing = true
   let completeSync
-  syncCompletion = new Promise((resolve) => { completeSync = resolve })
+  syncCompletion = new Promise((resolve) => {
+    completeSync = resolve
+  })
   try {
     const bootstrap = await ensureBootstrapped()
     if (!bootstrap.ready) return false

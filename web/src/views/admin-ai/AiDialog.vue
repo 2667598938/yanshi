@@ -9,10 +9,21 @@ onMounted(() => dialog.value.showModal())
 </script>
 
 <template>
-  <dialog ref="dialog" class="ai-dialog" aria-labelledby="ai-dialog-title" @cancel.prevent="!busy && emit('dismiss')">
+  <dialog
+    ref="dialog"
+    class="ai-dialog"
+    aria-labelledby="ai-dialog-title"
+    @cancel.prevent="!busy && emit('dismiss')"
+  >
     <div class="ai-dialog-head">
       <h2 id="ai-dialog-title">{{ title }}</h2>
-      <button type="button" class="btn btn-outline btn-sm ai-icon-button" aria-label="关闭" :disabled="busy" @click="emit('dismiss')">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm ai-icon-button"
+        aria-label="关闭"
+        :disabled="busy"
+        @click="emit('dismiss')"
+      >
         <X :size="18" />
       </button>
     </div>

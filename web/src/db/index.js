@@ -8,26 +8,25 @@ export const CUR_KEY = 'yanshi:current'
 export const MIGRATE_FLAG = 'yanshi:db_migrated_v1'
 
 export function uid(prefix = '') {
-  return (
-    prefix +
-    Date.now().toString(36) +
-    Math.random().toString(36).slice(2, 8)
-  )
+  return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 }
 
-export const db = new Proxy({}, {
-  get(_, prop) {
-    const value = currentDb[prop]
-    return typeof value === 'function' ? value.bind(currentDb) : value
+export const db = new Proxy(
+  {},
+  {
+    get(_, prop) {
+      const value = currentDb[prop]
+      return typeof value === 'function' ? value.bind(currentDb) : value
+    },
+    set(_, prop, value) {
+      currentDb[prop] = value
+      return true
+    },
+    has(_, prop) {
+      return prop in currentDb
+    },
   },
-  set(_, prop, value) {
-    currentDb[prop] = value
-    return true
-  },
-  has(_, prop) {
-    return prop in currentDb
-  },
-})
+)
 
 // 每个账号独立 IndexedDB，避免换号后把上一个账号的未同步记录重新入队
 let currentDb = createDb('yanshi_db')
@@ -73,10 +72,20 @@ export function currentKey() {
 }
 
 async function migrateGuestData(guest, target) {
-  const tables = ['subjects', 'sessions', 'tasks', 'mistakes', 'outbox',
-    'localPosts', 'localFavs', 'kv', 'timeNodes']
+  const tables = [
+    'subjects',
+    'sessions',
+    'tasks',
+    'mistakes',
+    'outbox',
+    'localPosts',
+    'localFavs',
+    'kv',
+    'timeNodes',
+  ]
   const snapshots = await guest.transaction('r', tables, async () =>
-    Promise.all(tables.map((table) => guest[table].toArray())))
+    Promise.all(tables.map((table) => guest[table].toArray())),
+  )
   const migrated = await target.transaction('rw', tables, async () => {
     for (const table of tables) {
       if (await target[table].count()) return false
@@ -131,14 +140,22 @@ export async function activateAccount(userId, { migrateGuest = false } = {}) {
       if (guestCurrent && !accountCurrent) localStorage.setItem(currentKey(), guestCurrent)
       if (guestCurrent) localStorage.removeItem(CUR_KEY)
     }
-  } finally { switchesInFlight -= 1 }
+  } finally {
+    switchesInFlight -= 1
+  }
 }
 
 // Capture the actual account database, not just a numeric user ID (A→B→A is stale too).
 export function localAccountScope() {
   const source = currentDb
-  return { db: source, isCurrent: () => source === currentDb && switchesInFlight === 0,
-    assertCurrent() { if (source !== currentDb || switchesInFlight > 0) throw new Error('账号已切换，请在当前账号重新操作') } }
+  return {
+    db: source,
+    isCurrent: () => source === currentDb && switchesInFlight === 0,
+    assertCurrent() {
+      if (source !== currentDb || switchesInFlight > 0)
+        throw new Error('账号已切换，请在当前账号重新操作')
+    },
+  }
 }
 
 export function activeAccountId() {
@@ -160,7 +177,7 @@ async function seedSubjects() {
         archived: 0,
         builtin: 1,
         createdAt: Date.now(),
-      }))
+      })),
     )
   }
 }

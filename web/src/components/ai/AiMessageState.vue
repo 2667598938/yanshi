@@ -89,23 +89,31 @@ const props = defineProps({
 
 const emit = defineEmits(['continue', 'retry', 'stop'])
 
-const normalizedState = computed(() => STATE_ALIASES[String(props.state || '').toLowerCase()] || 'completed')
+const normalizedState = computed(
+  () => STATE_ALIASES[String(props.state || '').toLowerCase()] || 'completed',
+)
 const meta = computed(() => STATE_META[normalizedState.value])
 const displayDetail = computed(() => props.detail || meta.value.defaultDetail)
 
 const showContinue = computed(
-  () => props.allowContinue && (normalizedState.value === 'truncated' || normalizedState.value === 'stopped')
+  () =>
+    props.allowContinue &&
+    (normalizedState.value === 'truncated' || normalizedState.value === 'stopped'),
 )
 const showRetry = computed(() => props.allowRetry && normalizedState.value === 'failed')
 const showStop = computed(
-  () => props.allowStop && (normalizedState.value === 'waiting' || normalizedState.value === 'streaming')
+  () =>
+    props.allowStop &&
+    (normalizedState.value === 'waiting' || normalizedState.value === 'streaming'),
 )
 
 const metricText = computed(() => {
   const parts = []
   if (props.modelName) parts.push(props.modelName)
-  if (typeof props.tokenCount === 'number' && props.tokenCount > 0) parts.push(`${props.tokenCount} tokens`)
-  if (typeof props.latencyMs === 'number' && props.latencyMs > 0) parts.push(`${(props.latencyMs / 1000).toFixed(1)}s`)
+  if (typeof props.tokenCount === 'number' && props.tokenCount > 0)
+    parts.push(`${props.tokenCount} tokens`)
+  if (typeof props.latencyMs === 'number' && props.latencyMs > 0)
+    parts.push(`${(props.latencyMs / 1000).toFixed(1)}s`)
   return parts.join(' · ')
 })
 </script>

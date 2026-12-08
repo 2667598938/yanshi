@@ -20,9 +20,13 @@ onMounted(async () => {
   try {
     const config = await aiApi.enabled()
     if (alive) available.value = config.enabled && config.vision && config.model_vision
-  } catch { /* offline and unconfigured accounts retain the manual form */ }
+  } catch {
+    /* offline and unconfigured accounts retain the manual form */
+  }
 })
-onBeforeUnmount(() => { alive = false })
+onBeforeUnmount(() => {
+  alive = false
+})
 
 function selectFile(event) {
   const selected = event.target.files?.[0]
@@ -31,7 +35,10 @@ function selectFile(event) {
   extraction.value = null
   error.value = ''
   file.value = null
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(selected.type) || selected.size > 5 * 1024 * 1024) {
+  if (
+    !['image/jpeg', 'image/png', 'image/webp'].includes(selected.type) ||
+    selected.size > 5 * 1024 * 1024
+  ) {
     error.value = '请选择 5 MB 以内的 JPG、PNG 或 WebP 图片。'
     return
   }
@@ -71,26 +78,65 @@ function apply() {
     <label class="capture-label">
       <Camera :size="17" aria-hidden="true" />
       <span>选择错题截图</span>
-      <input type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy" @change="selectFile" />
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        :disabled="busy"
+        @change="selectFile"
+      />
     </label>
     <p>识别会把截图发送给你配置的模型服务商，返回的题干和错因可先核对再使用。</p>
     <template v-if="file">
       <p class="filename">{{ file.name }}</p>
-      <button type="button" class="btn btn-outline" :disabled="busy" @click="recognize">{{ busy ? '识别中…' : '开始识别' }}</button>
+      <button type="button" class="btn btn-outline" :disabled="busy" @click="recognize">
+        {{ busy ? '识别中…' : '开始识别' }}
+      </button>
     </template>
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="extraction" class="result" role="status">
       <p>{{ extraction.content }}</p>
-      <button class="btn btn-primary" type="button" @click="apply">{{ replacing ? '用识别结果替换题干' : '填入错题草稿' }}</button>
+      <button class="btn btn-primary" type="button" @click="apply">
+        {{ replacing ? '用识别结果替换题干' : '填入错题草稿' }}
+      </button>
     </div>
   </section>
 </template>
 
 <style scoped>
-.capture { margin-bottom: 14px; padding: 12px; border: 1px dashed #a5a8fa; border-radius: 14px; background: rgba(99, 102, 241, .07); }
-.capture-label { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; color: var(--primary-deep); font-size: 14px; font-weight: 700; }
-.capture-label input { max-width: 100%; font-size: 12px; }
-.capture p { margin: 8px 0; color: var(--sub); font-size: 13px; overflow-wrap: anywhere; }
-.result { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
-.result p { max-height: 10rem; overflow: auto; white-space: pre-wrap; }
+.capture {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px dashed #a5a8fa;
+  border-radius: 14px;
+  background: rgba(99, 102, 241, 0.07);
+}
+.capture-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: var(--primary-deep);
+  font-size: 14px;
+  font-weight: 700;
+}
+.capture-label input {
+  max-width: 100%;
+  font-size: 12px;
+}
+.capture p {
+  margin: 8px 0;
+  color: var(--sub);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.result {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.result p {
+  max-height: 10rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
 </style>

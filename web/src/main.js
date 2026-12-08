@@ -27,27 +27,44 @@ const app = createApp(App)
 app.use(createPinia())
 
 const auth = useAuthStore()
-for (const [key, value] of Object.entries(brandColorVars())) document.documentElement.style.setProperty(key, value)
+for (const [key, value] of Object.entries(brandColorVars()))
+  document.documentElement.style.setProperty(key, value)
 const openingState = reactive({ siteName: BRAND.name })
 let openingApp = null
 // 只在本地开发允许显式回放；生产与正常访问始终遵守session策略。
-const previewOpening = import.meta.env.DEV && new URLSearchParams(location.search).get('preview_intro') === '1'
+const previewOpening =
+  import.meta.env.DEV && new URLSearchParams(location.search).get('preview_intro') === '1'
 if (previewOpening || claimBrandOpening(BRAND.opening)) {
   // 独立的轻量覆盖层先播放，账号恢复、路由和业务数据在下面同时准备。
-  openingApp = createApp({ render: () => h(BrandOpening, { siteName: openingState.siteName,
-    onDone: () => queueMicrotask(() => { openingApp?.unmount(); openingApp = null }) }) })
+  openingApp = createApp({
+    render: () =>
+      h(BrandOpening, {
+        siteName: openingState.siteName,
+        onDone: () =>
+          queueMicrotask(() => {
+            openingApp?.unmount()
+            openingApp = null
+          }),
+      }),
+  })
   openingApp.mount('#brand-opening')
 }
-publicApi.config().then(config => {
-  if (config.site_name?.trim()) {
-    openingState.siteName = config.site_name.trim()
-    document.title = `${config.site_name.trim()} · 考研学习平台`
-  }
-}).catch(() => {})
+publicApi
+  .config()
+  .then((config) => {
+    if (config.site_name?.trim()) {
+      openingState.siteName = config.site_name.trim()
+      document.title = `${config.site_name.trim()} · 考研学习平台`
+    }
+  })
+  .catch(() => {})
 let routerInstalled = false
 async function mountApplication() {
   // 首次导航必须等账号恢复结束，避免旧缓存或有效Cookie被错误分流。
-  if (!routerInstalled) { app.use(router); routerInstalled = true }
+  if (!routerInstalled) {
+    app.use(router)
+    routerInstalled = true
+  }
   await router.isReady()
   app.mount('#app')
 }

@@ -112,7 +112,8 @@ function setOpen(next) {
   if ((props.disabled || !hasAnyCapability.value) && next) return
   if (open.value === next) return
   open.value = next
-  if (next) window.dispatchEvent(new CustomEvent('yanshi:ai-popover-open', { detail: rootEl.value }))
+  if (next)
+    window.dispatchEvent(new CustomEvent('yanshi:ai-popover-open', { detail: rootEl.value }))
   emit('open-change', next)
 }
 
@@ -194,7 +195,9 @@ onBeforeUnmount(() => {
     >
       <div class="ai-ctrl-popover-head">
         <span class="ai-ctrl-popover-title">输入与附件</span>
-        <span v-if="attachmentCount > 0" class="ai-ctrl-popover-meta">{{ attachmentCount }}/{{ maxAttachments }}</span>
+        <span v-if="attachmentCount > 0" class="ai-ctrl-popover-meta"
+          >{{ attachmentCount }}/{{ maxAttachments }}</span
+        >
       </div>
 
       <div class="ai-attach-grid">
@@ -209,7 +212,13 @@ onBeforeUnmount(() => {
             'has-divider': idx > 0 && item.key === 'search',
           }"
           :data-capability="item.key"
-          :aria-pressed="item.key === 'search' || item.key === 'voice' ? (item.active ? 'true' : 'false') : undefined"
+          :aria-pressed="
+            item.key === 'search' || item.key === 'voice'
+              ? item.active
+                ? 'true'
+                : 'false'
+              : undefined
+          "
           :disabled="disabled || item.itemDisabled"
           @click="onSelectItem(item)"
         >

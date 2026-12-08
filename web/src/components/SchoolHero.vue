@@ -33,17 +33,32 @@ const dreamKey = computed(() => auth.user?.target_school || '')
 function mergeSchools(rows) {
   if (!Array.isArray(rows)) return
   schools.value = rows.map((row) => {
-    const local = SCHOOL_MAP[row.key] || { color: '#526484', logo: '', view: '', motto: '', city: '' }
-    return { ...local, ...row.info, key: row.key, name: row.name, short: row.short,
-      logo: row.logo_key || local.logo, view: row.album_keys?.[0] || local.view,
-      album: row.album_keys?.length ? row.album_keys : [local.view] }
+    const local = SCHOOL_MAP[row.key] || {
+      color: '#526484',
+      logo: '',
+      view: '',
+      motto: '',
+      city: '',
+    }
+    return {
+      ...local,
+      ...row.info,
+      key: row.key,
+      name: row.name,
+      short: row.short,
+      logo: row.logo_key || local.logo,
+      view: row.album_keys?.[0] || local.view,
+      album: row.album_keys?.length ? row.album_keys : [local.view],
+    }
   })
 }
 watch(() => catalog.rows, mergeSchools, { immediate: true })
 const school = computed(() => {
   if (!dreamKey.value) return null
-  return schools.value.find((row) => row.key === dreamKey.value)
-    || (SCHOOL_MAP[dreamKey.value] ? { ...SCHOOL_MAP[dreamKey.value], key: dreamKey.value } : null)
+  return (
+    schools.value.find((row) => row.key === dreamKey.value) ||
+    (SCHOOL_MAP[dreamKey.value] ? { ...SCHOOL_MAP[dreamKey.value], key: dreamKey.value } : null)
+  )
 })
 // 首页第一屏最醒目的是自己的梦校风景：只轮播当前梦校的相册，有几张轮几张，
 // 只有一张就静态展示；不再切到别的学校。倒计时在下方 exam-strip 同屏显示。
@@ -54,7 +69,11 @@ const albumPaused = ref(false)
 const albumImages = computed(() => {
   if (!school.value) return []
   const list = (school.value.album || []).filter((key) => key && key !== school.value.logo)
-  return list.length ? [...new Set(list)] : (school.value.view && school.value.view !== school.value.logo ? [school.value.view] : [])
+  return list.length
+    ? [...new Set(list)]
+    : school.value.view && school.value.view !== school.value.logo
+      ? [school.value.view]
+      : []
 })
 const campusImage = computed(() => albumImages.value[albumIndex.value] || school.value?.view || '')
 function pickAlbum(i) {
@@ -69,23 +88,47 @@ function stepAlbum(delta) {
 const examDate = computed(() => auth.user?.exam_date || app.examDate || '2027-12-25')
 const examDays = computed(() => diffDayKeys(clock.today, examDate.value))
 const primaryExamNames = new Set(['考研初试', '初试'])
-const nextNode = computed(() => nodes.list
-  .filter(({ value }) => value.show_on_home && !(value.target_date === examDate.value && primaryExamNames.has(value.node_name.trim())))
-  .map((row) => ({ ...row, days: diffDayKeys(clock.today, row.value.target_date) }))
-  .filter(row => row.days >= 0).sort((a, b) => a.days - b.days)[0] || null)
+const nextNode = computed(
+  () =>
+    nodes.list
+      .filter(
+        ({ value }) =>
+          value.show_on_home &&
+          !(value.target_date === examDate.value && primaryExamNames.has(value.node_name.trim())),
+      )
+      .map((row) => ({ ...row, days: diffDayKeys(clock.today, row.value.target_date) }))
+      .filter((row) => row.days >= 0)
+      .sort((a, b) => a.days - b.days)[0] || null,
+)
 onMounted(async () => {
   albumTimer = setInterval(() => {
     if (albumPaused.value || albumImages.value.length < 2) return
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.visibilityState !== 'visible') return
+    if (
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+      document.visibilityState !== 'visible'
+    )
+      return
     if (Date.now() - albumManualAt < 12000) return
     albumIndex.value = (albumIndex.value + 1) % albumImages.value.length
   }, 5000)
   await catalog.load()
   await nodes.load().catch(() => {})
 })
-onBeforeUnmount(() => { clearInterval(albumTimer) })
-watch(() => school.value?.key, () => { albumIndex.value = 0 })
-watch(() => albumImages.value.length, (n) => { if (albumIndex.value >= n) albumIndex.value = 0 })
+onBeforeUnmount(() => {
+  clearInterval(albumTimer)
+})
+watch(
+  () => school.value?.key,
+  () => {
+    albumIndex.value = 0
+  },
+)
+watch(
+  () => albumImages.value.length,
+  (n) => {
+    if (albumIndex.value >= n) albumIndex.value = 0
+  },
+)
 function goDreamWall(key) {
   router.push(key ? { path: '/dream-wall', query: { school: key } } : '/dream-wall')
 }
@@ -115,8 +158,20 @@ async function selectDreamSchool(key) {
 </script>
 
 <template>
-  <div class="hero" :class="{ 'hero-compact': compact, 'hero-choosing': choosing }" :style="{ '--sc': school?.color || '#312e81' }" @mouseenter="albumPaused = true" @mouseleave="albumPaused = false">
-    <BlobImage v-if="school" :key="school.key + campusImage" class="hero-bg" :src="campusImage" :alt="school.name" />
+  <div
+    class="hero"
+    :class="{ 'hero-compact': compact, 'hero-choosing': choosing }"
+    :style="{ '--sc': school?.color || '#312e81' }"
+    @mouseenter="albumPaused = true"
+    @mouseleave="albumPaused = false"
+  >
+    <BlobImage
+      v-if="school"
+      :key="school.key + campusImage"
+      class="hero-bg"
+      :src="campusImage"
+      :alt="school.name"
+    />
     <div class="hero-veil"></div>
 
     <div class="hero-inner">
@@ -124,29 +179,63 @@ async function selectDreamSchool(key) {
         <div class="hero-top">
           <BlobImage class="seal" :src="school.logo" :alt="school.name + '校徽'" />
           <div class="school-meta">
-            <button class="school-name" style="background:transparent;border:none;color:inherit" @click="goDreamWall(school.key)">{{ school.name }} · 查看相册</button>
-            <div class="school-motto">{{ school.motto }}<template v-if="compact && school.city"> · {{ school.city }}</template></div>
+            <button
+              class="school-name"
+              style="background: transparent; border: none; color: inherit"
+              @click="goDreamWall(school.key)"
+            >
+              {{ school.name }} · 查看相册
+            </button>
+            <div class="school-motto">
+              {{ school.motto
+              }}<template v-if="compact && school.city"> · {{ school.city }}</template>
+            </div>
             <div class="school-city">
               <MapPin :size="11" :stroke-width="2.4" />
               <span>{{ school.city }}</span>
             </div>
           </div>
           <span v-if="!compact" class="dream-tag">我的梦校</span>
-          <span v-if="school.assetsPending" class="pending-tag" title="该校校园风景照尚未补齐，当前为纹章占位图">照片待补</span>
+          <span
+            v-if="school.assetsPending"
+            class="pending-tag"
+            title="该校校园风景照尚未补齐，当前为纹章占位图"
+            >照片待补</span
+          >
         </div>
 
         <div class="hero-countdown">
-          <div class="hero-count-main"><span>考研初试 · {{ examDate }}</span><strong class="tnum">{{ examDays < 0 ? '已过去' : '还有' }} {{ Math.abs(examDays) }} 天</strong></div>
-          <div v-if="nextNode" class="hero-count-next"><span>{{ nextNode.value.node_name }} · {{ nextNode.value.target_date }}</span><strong class="tnum">还有 {{ Math.abs(nextNode.days) }} 天</strong></div>
-          <router-link v-if="compact" class="hero-node-link" to="/settings/time-nodes">考试节点</router-link>
-          <router-link v-if="compact && admission?.target_total != null" class="hero-node-link hero-score" to="/admission">
-            目标 {{ admission.target_total }} 分<template v-if="admission.initial_total != null"> · 初试 {{ admission.initial_total }} 分</template>
+          <div class="hero-count-main">
+            <span>考研初试 · {{ examDate }}</span
+            ><strong class="tnum"
+              >{{ examDays < 0 ? '已过去' : '还有' }} {{ Math.abs(examDays) }} 天</strong
+            >
+          </div>
+          <div v-if="nextNode" class="hero-count-next">
+            <span>{{ nextNode.value.node_name }} · {{ nextNode.value.target_date }}</span
+            ><strong class="tnum">还有 {{ Math.abs(nextNode.days) }} 天</strong>
+          </div>
+          <router-link v-if="compact" class="hero-node-link" to="/settings/time-nodes"
+            >考试节点</router-link
+          >
+          <router-link
+            v-if="compact && admission?.target_total != null"
+            class="hero-node-link hero-score"
+            to="/admission"
+          >
+            目标 {{ admission.target_total }} 分<template v-if="admission.initial_total != null">
+              · 初试 {{ admission.initial_total }} 分</template
+            >
           </router-link>
         </div>
 
         <div class="hero-bullets"><SchoolBullets /></div>
         <div class="hero-foot">
-          <div v-if="schools.length" class="hero-school-pills no-scrollbar" aria-label="梦校快捷切换">
+          <div
+            v-if="schools.length"
+            class="hero-school-pills no-scrollbar"
+            aria-label="梦校快捷切换"
+          >
             <button
               v-for="option in schools"
               :key="option.key"
@@ -157,15 +246,36 @@ async function selectDreamSchool(key) {
               :disabled="switching"
               @click="selectDreamSchool(option.key)"
             >
-              <BlobImage v-if="option.logo" class="hero-pill-logo" :src="option.logo" :alt="option.name + '校徽'" />
+              <BlobImage
+                v-if="option.logo"
+                class="hero-pill-logo"
+                :src="option.logo"
+                :alt="option.name + '校徽'"
+              />
               <span>{{ option.short || option.name }}</span>
             </button>
           </div>
           <div class="hero-foot-row">
             <div v-if="albumImages.length > 1 && !compact" class="album-dots">
-              <button type="button" class="album-nav" aria-label="上一张校园图" @click.stop="stepAlbum(-1)"><ChevronLeft :size="14" /></button>
-              <span class="album-count">校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span>
-              <button type="button" class="album-nav" aria-label="下一张校园图" @click.stop="stepAlbum(1)"><ChevronRight :size="14" /></button>
+              <button
+                type="button"
+                class="album-nav"
+                aria-label="上一张校园图"
+                @click.stop="stepAlbum(-1)"
+              >
+                <ChevronLeft :size="14" />
+              </button>
+              <span class="album-count"
+                >校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span
+              >
+              <button
+                type="button"
+                class="album-nav"
+                aria-label="下一张校园图"
+                @click.stop="stepAlbum(1)"
+              >
+                <ChevronRight :size="14" />
+              </button>
               <button
                 v-for="(img, i) in albumImages"
                 :key="img"
@@ -183,20 +293,52 @@ async function selectDreamSchool(key) {
         <div class="hero-empty">
           <div class="hero-empty-title">还没有选定梦校</div>
           <p>先选一个目标学校，首页和梦校墙都会围着它转。</p>
-          <button v-if="!choosing" class="btn btn-primary pick-dream-btn" @click="openSchoolPicker">选你的梦校</button>
+          <button v-if="!choosing" class="btn btn-primary pick-dream-btn" @click="openSchoolPicker">
+            选你的梦校
+          </button>
         </div>
       </template>
       <div class="hero-dream-actions">
-        <button v-if="school && !choosing" type="button" aria-label="切换梦校" @click="openSchoolPicker">{{ compact ? '切换' : '切换梦校' }}</button>
-        <form v-if="choosing" class="hero-dream-picker" @submit.prevent="selectDreamSchool()" @keydown.esc="!switching && (choosing = false)">
-          <select ref="schoolPicker" v-model="candidateSchool" aria-label="选择梦校" :disabled="switching">
+        <button
+          v-if="school && !choosing"
+          type="button"
+          aria-label="切换梦校"
+          @click="openSchoolPicker"
+        >
+          {{ compact ? '切换' : '切换梦校' }}
+        </button>
+        <form
+          v-if="choosing"
+          class="hero-dream-picker"
+          @submit.prevent="selectDreamSchool()"
+          @keydown.esc="!switching && (choosing = false)"
+        >
+          <select
+            ref="schoolPicker"
+            v-model="candidateSchool"
+            aria-label="选择梦校"
+            :disabled="switching"
+          >
             <option value="" disabled>选择梦校</option>
-            <option v-for="option in schools" :key="option.key" :value="option.key">{{ option.name }}</option>
+            <option v-for="option in schools" :key="option.key" :value="option.key">
+              {{ option.name }}
+            </option>
           </select>
-          <button type="submit" :disabled="switching || !candidateSchool || candidateSchool === dreamKey">设为梦校</button>
+          <button
+            type="submit"
+            :disabled="switching || !candidateSchool || candidateSchool === dreamKey"
+          >
+            设为梦校
+          </button>
           <button type="button" :disabled="switching" @click="choosing = false">取消</button>
         </form>
-        <button type="button" aria-label="新增梦校" @click="router.push({ path: '/schools/manage', query: { new: '1' } })">{{ compact ? '+ 自定义' : '新增梦校' }}</button>
+        <button
+          type="button"
+          aria-label="新增梦校"
+          @click="router.push({ path: '/schools/manage', query: { new: '1' } })"
+        >
+          {{ compact ? '+ 自定义' : '新增梦校' }}
+        </button>
       </div>
     </div>
   </div>
@@ -211,11 +353,27 @@ async function selectDreamSchool(key) {
   /* 与蓝紫主题同源的深靛色，避免藏青割裂 */
   background: linear-gradient(160deg, #312e81, #1e1b4b);
   border-radius: 20px;
-  box-shadow: 0 10px 32px rgba(79, 70, 229, 0.09), 0 2px 8px rgba(17, 24, 39, 0.03);
+  box-shadow:
+    0 10px 32px rgba(79, 70, 229, 0.09),
+    0 2px 8px rgba(17, 24, 39, 0.03);
 }
-.hero-dream-actions { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.hero-dream-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; }
-.hero-dream-actions button, .hero-dream-actions select {
+.hero-dream-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.hero-dream-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.hero-dream-actions button,
+.hero-dream-actions select {
   min-height: 36px;
   max-width: 100%;
   padding: 6px 12px;
@@ -228,9 +386,17 @@ async function selectDreamSchool(key) {
   font: inherit;
   font-size: 13px;
 }
-.hero-dream-actions button:hover { background: rgba(255, 255, 255, 0.28); }
-.hero-node-link { align-self: center; color: #f1edff; font-size: 12px; }
-.hero.hero-compact { min-height: 150px; }
+.hero-dream-actions button:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.hero-node-link {
+  align-self: center;
+  color: #f1edff;
+  font-size: 12px;
+}
+.hero.hero-compact {
+  min-height: 150px;
+}
 .hero-compact .hero-inner {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -240,53 +406,187 @@ async function selectDreamSchool(key) {
   gap: 4px 8px;
   padding: 10px 12px;
 }
-.hero-compact.hero-choosing .hero-inner { grid-template-areas: 'school school' 'countdown countdown' 'bullets bullets' 'album album' 'actions actions'; }
-.hero-compact :is(.hero-top, .hero-empty) { grid-area: school; min-width: 0; }
-.hero-compact .hero-countdown { grid-area: countdown; align-items: end; gap: 4px 12px; margin: 0; }
-.hero-compact .hero-bullets { grid-area: bullets; margin: 0; }
-.hero-compact .hero-foot { grid-area: album; margin: 0; min-width: 0; }
-.hero-compact .school-city { display: none; }
-.hero-compact .school-name { font-size: 14px; }
-.hero-compact .school-motto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hero-compact .hero-count-main strong { font-size: clamp(18px, 3vw, 25px); }
-.hero-compact .hero-count-next strong { font-size: 14px; }
-.hero-compact .hero-top .seal { width: 35px; height: 35px; }
-.hero-compact .hero-school-pills { padding: 0 2px 2px; gap: 5px; }
-.hero-compact .hero-school-pill { min-height: 27px; padding-top: 2px; padding-bottom: 2px; }
-.hero-compact .hero-pill-logo { width: 18px; height: 18px; }
-.hero-compact .hero-dream-actions { grid-area: actions; justify-content: flex-end; margin: 0; gap: 5px; }
-.hero-compact .hero-dream-actions button { min-height: 30px; padding: 3px 8px; font-size: 11px; }
-.hero-compact .hero-bullets :deep(.school-bullets) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin: 0; }
-.hero-compact .hero-bullets :deep(.bullet-actions) { grid-column: 2; flex-wrap: nowrap; }
-.hero-compact .hero-bullets :deep(.bullet-window) { grid-column: 1; grid-row: 1; }
-.hero-compact .hero-bullets :deep(.bullet-actions button) { font-size: 11px; padding: 4px 6px; }
-.hero-compact .hero-veil { background: linear-gradient(180deg, rgba(15, 23, 42, .44), rgba(30, 27, 75, .56) 50%, rgba(15, 23, 42, .92)); }
-@media (max-width: 520px) { .hero-compact .hero-count-next { display: none; } }
+.hero-compact.hero-choosing .hero-inner {
+  grid-template-areas: 'school school' 'countdown countdown' 'bullets bullets' 'album album' 'actions actions';
+}
+.hero-compact :is(.hero-top, .hero-empty) {
+  grid-area: school;
+  min-width: 0;
+}
+.hero-compact .hero-countdown {
+  grid-area: countdown;
+  align-items: end;
+  gap: 4px 12px;
+  margin: 0;
+}
+.hero-compact .hero-bullets {
+  grid-area: bullets;
+  margin: 0;
+}
+.hero-compact .hero-foot {
+  grid-area: album;
+  margin: 0;
+  min-width: 0;
+}
+.hero-compact .school-city {
+  display: none;
+}
+.hero-compact .school-name {
+  font-size: 14px;
+}
+.hero-compact .school-motto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hero-compact .hero-count-main strong {
+  font-size: clamp(18px, 3vw, 25px);
+}
+.hero-compact .hero-count-next strong {
+  font-size: 14px;
+}
+.hero-compact .hero-top .seal {
+  width: 35px;
+  height: 35px;
+}
+.hero-compact .hero-school-pills {
+  padding: 0 2px 2px;
+  gap: 5px;
+}
+.hero-compact .hero-school-pill {
+  min-height: 27px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.hero-compact .hero-pill-logo {
+  width: 18px;
+  height: 18px;
+}
+.hero-compact .hero-dream-actions {
+  grid-area: actions;
+  justify-content: flex-end;
+  margin: 0;
+  gap: 5px;
+}
+.hero-compact .hero-dream-actions button {
+  min-height: 30px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+.hero-compact .hero-bullets :deep(.school-bullets) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin: 0;
+}
+.hero-compact .hero-bullets :deep(.bullet-actions) {
+  grid-column: 2;
+  flex-wrap: nowrap;
+}
+.hero-compact .hero-bullets :deep(.bullet-window) {
+  grid-column: 1;
+  grid-row: 1;
+}
+.hero-compact .hero-bullets :deep(.bullet-actions button) {
+  font-size: 11px;
+  padding: 4px 6px;
+}
+.hero-compact .hero-veil {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.44),
+    rgba(30, 27, 75, 0.56) 50%,
+    rgba(15, 23, 42, 0.92)
+  );
+}
+@media (max-width: 520px) {
+  .hero-compact .hero-count-next {
+    display: none;
+  }
+}
 /* Hero 内倒计时（原型）：左下双倒计时，大字天数 */
-.hero-countdown { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 18px; }
-.hero-count-main, .hero-count-next { display: flex; flex-direction: column; gap: 2px; }
-.hero-count-main span, .hero-count-next span { font-size: 12px; color: rgba(255, 255, 255, 0.78); }
-.hero-count-main strong { font-size: 30px; line-height: 1.15; font-weight: 800; }
-.hero-count-next strong { font-size: 18px; line-height: 1.3; font-weight: 700; }
+.hero-countdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin-top: 18px;
+}
+.hero-count-main,
+.hero-count-next {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hero-count-main span,
+.hero-count-next span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+}
+.hero-count-main strong {
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 800;
+}
+.hero-count-next strong {
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 700;
+}
 /* 12 校 pills 行（原型 hero 底部）：玻璃 pill，当前校高亮 */
-.hero-foot { margin-top: auto; }
+.hero-foot {
+  margin-top: auto;
+}
 .hero-school-pills {
-  display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 4px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 12px 2px 4px;
   scrollbar-width: none;
 }
-.hero-school-pills::-webkit-scrollbar { display: none; }
-.hero-school-pill {
-  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
-  min-height: 32px; padding: 4px 12px 4px 5px;
-  border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16); color: #fff;
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+.hero-school-pills::-webkit-scrollbar {
+  display: none;
 }
-.hero-school-pill:hover { background: rgba(255, 255, 255, 0.28); }
-.hero-school-pill.on { background: #fff; color: var(--primary); border-color: #fff; }
-.hero-pill-logo { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: #fff; }
-.hero-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.hero-school-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 4px 12px 4px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hero-school-pill:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.hero-school-pill.on {
+  background: #fff;
+  color: var(--primary);
+  border-color: #fff;
+}
+.hero-pill-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+}
+.hero-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .hero-bg {
   position: absolute;
   inset: 0;
@@ -413,7 +713,10 @@ async function selectDreamSchool(key) {
   font-size: 14px;
   color: rgba(255, 255, 255, 0.8);
 }
-.hero-bullets { margin-top: 12px; min-width: 0; }
+.hero-bullets {
+  margin-top: 12px;
+  min-width: 0;
+}
 .album-dots {
   display: flex;
   align-items: center;
@@ -422,9 +725,17 @@ async function selectDreamSchool(key) {
   padding: 4px 2px 0;
 }
 .album-nav {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 24px; height: 24px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 999px; background: rgba(255, 255, 255, 0.16); color: #fff; cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  cursor: pointer;
 }
 .album-count {
   margin-right: 2px;
@@ -440,7 +751,9 @@ async function selectDreamSchool(key) {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.42);
   cursor: pointer;
-  transition: width 0.24s ease, background-color 0.24s ease;
+  transition:
+    width 0.24s ease,
+    background-color 0.24s ease;
 }
 .album-dot.on {
   width: 18px;
@@ -448,9 +761,19 @@ async function selectDreamSchool(key) {
 }
 
 @media (max-height: 560px) and (min-width: 600px) {
-  .hero, .hero-inner { min-height: 210px; }
-  .hero-inner { padding: 12px 16px; }
-  .hero-top .seal { width: 42px; height: 42px; }
-  .album-dots { padding-bottom: 2px; }
+  .hero,
+  .hero-inner {
+    min-height: 210px;
+  }
+  .hero-inner {
+    padding: 12px 16px;
+  }
+  .hero-top .seal {
+    width: 42px;
+    height: 42px;
+  }
+  .album-dots {
+    padding-bottom: 2px;
+  }
 }
 </style>

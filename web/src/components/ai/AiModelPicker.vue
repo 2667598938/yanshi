@@ -49,20 +49,27 @@ const normalizedModels = computed(() =>
       : Array.isArray(item.verified_capabilities)
         ? item.verified_capabilities
         : []
-    const capabilities = [...new Set(rawCaps.map((c) => String(c || '').toLowerCase()).filter((c) => CAPABILITY_META[c]))]
+    const capabilities = [
+      ...new Set(
+        rawCaps.map((c) => String(c || '').toLowerCase()).filter((c) => CAPABILITY_META[c]),
+      ),
+    ]
     const reason = item.unavailableReason || item.unavailable_reason || item.blockedReason || ''
     const statusBlocked = item.status && item.status !== 'published' ? '模型当前未发布' : ''
-    const available = item.available !== false && item.disabled !== true && !reason && !statusBlocked
+    const available =
+      item.available !== false && item.disabled !== true && !reason && !statusBlocked
     return {
       ...item,
       capabilities,
       available,
       unavailableReason: reason || statusBlocked || (!available ? '当前不可用' : ''),
     }
-  })
+  }),
 )
 
-const isAutoSelected = computed(() => props.autoOption && (!props.modelValue || props.modelValue === 'auto'))
+const isAutoSelected = computed(
+  () => props.autoOption && (!props.modelValue || props.modelValue === 'auto'),
+)
 
 const activeModel = computed(() => {
   if (isAutoSelected.value) {
@@ -92,7 +99,8 @@ function setOpen(next) {
   if (props.disabled && next) return
   if (open.value === next) return
   open.value = next
-  if (next) window.dispatchEvent(new CustomEvent('yanshi:ai-popover-open', { detail: rootEl.value }))
+  if (next)
+    window.dispatchEvent(new CustomEvent('yanshi:ai-popover-open', { detail: rootEl.value }))
   emit('open-change', next)
 }
 
@@ -166,7 +174,12 @@ onBeforeUnmount(() => {
       <Cpu v-else :size="14" class="ai-ctrl-trigger-icon" aria-hidden="true" />
       <span class="ai-ctrl-trigger-label">{{ triggerLabel }}</span>
       <span v-if="triggerBadge" class="ai-ctrl-trigger-badge">{{ triggerBadge }}</span>
-      <ChevronDown :size="14" class="ai-ctrl-chevron" :class="{ 'is-open': open }" aria-hidden="true" />
+      <ChevronDown
+        :size="14"
+        class="ai-ctrl-chevron"
+        :class="{ 'is-open': open }"
+        aria-hidden="true"
+      />
     </button>
 
     <div v-if="open" class="ai-ctrl-backdrop" aria-hidden="true" @click="setOpen(false)" />
@@ -180,7 +193,9 @@ onBeforeUnmount(() => {
     >
       <div class="ai-ctrl-popover-head">
         <span class="ai-ctrl-popover-title">已授权模型</span>
-        <span class="ai-ctrl-popover-meta">{{ availableCount }} / {{ normalizedModels.length }} 可用</span>
+        <span class="ai-ctrl-popover-meta"
+          >{{ availableCount }} / {{ normalizedModels.length }} 可用</span
+        >
       </div>
 
       <div class="ai-ctrl-list">
@@ -199,7 +214,9 @@ onBeforeUnmount(() => {
           <div class="ai-model-main">
             <div class="ai-model-title-row">
               <span class="ai-model-name">{{ autoLabel }}</span>
-              <span v-if="activeModel?.name && isAutoSelected" class="ai-model-tag">默认 {{ activeModel.name }}</span>
+              <span v-if="activeModel?.name && isAutoSelected" class="ai-model-tag"
+                >默认 {{ activeModel.name }}</span
+              >
             </div>
             <div class="ai-model-desc">{{ autoDescription }}</div>
           </div>

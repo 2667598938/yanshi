@@ -12,4 +12,6 @@ export function clockNow() {
   return Date.now() + (Number.isFinite(offset) ? offset : 0)
 }
 
-export function resetClockAnchor() { anchor = null }
+export function resetClockAnchor() {
+  anchor = null
+}

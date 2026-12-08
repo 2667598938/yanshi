@@ -12,12 +12,13 @@ async function uploadList(list, scope) {
       continue
     }
     try {
-      const file = item instanceof File
-        ? item
-        : new File([item], 'mistake.jpg', { type: item?.type || 'image/jpeg' })
+      const file =
+        item instanceof File
+          ? item
+          : new File([item], 'mistake.jpg', { type: item?.type || 'image/jpeg' })
       const res = await attachmentApi.uploadImage(file, 'mistake')
       scope.assertCurrent()
-      await cacheImage(res.key,item,scope)
+      await cacheImage(res.key, item, scope)
       out.push(res.key)
     } catch (e) {
       scope.assertCurrent()

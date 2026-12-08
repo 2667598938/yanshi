@@ -27,17 +27,25 @@ const app = useAppStore()
 const subjects = useSubjectsStore()
 const route = useRoute()
 const router = useRouter()
-const showDesktopNav = computed(() => auth.isLoggedIn !== false && !auth.isSuperAdmin && !['login', 'disclaimer', 'onboarding'].includes(route.name))
+const showDesktopNav = computed(
+  () =>
+    auth.isLoggedIn !== false &&
+    !auth.isSuperAdmin &&
+    !['login', 'disclaimer', 'onboarding'].includes(route.name),
+)
 const auth = useAuthStore()
 const isLearner = computed(() => auth.isLoggedIn && !auth.isSuperAdmin)
 const mayRenderRoute = computed(() => PUBLIC_PAGES.has(route.path) || auth.isLoggedIn !== false)
 const notifications = useNotificationsStore()
 const clock = useClockStore()
-watch(() => auth.isLoggedIn, (loggedIn) => {
-  if (loggedIn === false && !PUBLIC_PAGES.has(route.path)) {
-    router.replace({ path: '/login', query: { redirect: route.fullPath } })
-  }
-})
+watch(
+  () => auth.isLoggedIn,
+  (loggedIn) => {
+    if (loggedIn === false && !PUBLIC_PAGES.has(route.path)) {
+      router.replace({ path: '/login', query: { redirect: route.fullPath } })
+    }
+  },
+)
 const noticeStack = ref(null)
 const noticeH = ref(0)
 let noticeObserver = null
@@ -59,7 +67,14 @@ watch(
 clock.start()
 useGroupPresence()
 useTimerOwnership()
-watch(() => auth.user?.id, (id) => { if (id) notifications.start(); else notifications.stop() }, { immediate: true })
+watch(
+  () => auth.user?.id,
+  (id) => {
+    if (id) notifications.start()
+    else notifications.stop()
+  },
+  { immediate: true },
+)
 onBeforeUnmount(() => {
   notifications.stop()
   clock.stop()
@@ -107,25 +122,50 @@ watch(
         body: `${subj} ${Math.round(session.actualSec / 60)} 分钟，大雪深埋，静候春来。`,
       })
     }
-  }
+  },
 )
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'with-desktop-nav': showDesktopNav, 'auth-shell': !showDesktopNav && !auth.isSuperAdmin, 'admin-shell': auth.isSuperAdmin, 'login-shell': route.name === 'login', 'onboarding-shell': route.name === 'onboarding' }" :style="{ '--notice-h': noticeH + 'px' }">
+  <div
+    class="app-shell"
+    :class="{
+      'with-desktop-nav': showDesktopNav,
+      'auth-shell': !showDesktopNav && !auth.isSuperAdmin,
+      'admin-shell': auth.isSuperAdmin,
+      'login-shell': route.name === 'login',
+      'onboarding-shell': route.name === 'onboarding',
+    }"
+    :style="{ '--notice-h': noticeH + 'px' }"
+  >
     <a href="#main-content" class="skip-link">跳到主要内容</a>
     <DesktopNav v-if="showDesktopNav" />
     <AdminNav v-if="auth.isSuperAdmin && route.meta.requiresAdmin" />
     <div ref="noticeStack" class="notice-stack">
-      <div v-if="isLearner && auth.user?.is_private_mode" class="privacy-banner">隐私模式已开启，小组内其他人看不到你的学习数据</div>
-      <div v-if="isLearner && timer.remoteLease && !timer.current" class="privacy-banner">另一设备正在主计时：{{timer.remoteLease.label||'专注中'}}，本机仅查看。</div>
-      <div v-if="isLearner && timer.leaseLost" class="privacy-banner">本机已失去主计时权限并暂停。<button @click="timer.abort()">结束本机记录并同步检查冲突</button></div>
+      <div v-if="isLearner && auth.user?.is_private_mode" class="privacy-banner">
+        隐私模式已开启，小组内其他人看不到你的学习数据
+      </div>
+      <div v-if="isLearner && timer.remoteLease && !timer.current" class="privacy-banner">
+        另一设备正在主计时：{{ timer.remoteLease.label || '专注中' }}，本机仅查看。
+      </div>
+      <div v-if="isLearner && timer.leaseLost" class="privacy-banner">
+        本机已失去主计时权限并暂停。<button @click="timer.abort()">
+          结束本机记录并同步检查冲突
+        </button>
+      </div>
       <OfflineBanner />
       <StudyStatusBar v-if="isLearner" />
     </div>
     <SessionIssues v-if="isLearner" />
     <CommunityIssues v-if="isLearner" />
-    <main id="main-content" class="app-main" :class="{ 'no-tab': route.meta.hideTabbar }" :data-view="route.path.split('/')[1] || 'home'" :data-page="route.name" tabindex="-1">
+    <main
+      id="main-content"
+      class="app-main"
+      :class="{ 'no-tab': route.meta.hideTabbar }"
+      :data-view="route.path.split('/')[1] || 'home'"
+      :data-page="route.name"
+      tabindex="-1"
+    >
       <router-view v-if="mayRenderRoute" :key="route.meta.workspace || route.path" />
       <SiteFooter v-if="mayRenderRoute" />
     </main>
@@ -137,12 +177,43 @@ watch(
 </template>
 
 <style>
-.app-shell.admin-shell{max-width:none;box-shadow:none}.admin-shell .app-main{padding-bottom:24px}.admin-shell .page{max-width:1400px;margin:auto}
-/* 新手引导不进入工作台侧栏，独立居中，避免桌面被侧栏切成两半。 */
-@media (min-width:960px){
- .app-shell.auth-shell.onboarding-shell{max-width:760px;margin:0 auto;box-shadow:none}
- .app-shell.onboarding-shell .app-main{max-width:none;padding-bottom:0;min-height:calc(100dvh - var(--notice-h,0px))}
- .app-shell.onboarding-shell .page{max-width:640px;margin:0 auto;padding:40px 0 32px}
+.app-shell.admin-shell {
+  max-width: none;
+  box-shadow: none;
 }
-.privacy-banner{position:sticky;top:0;z-index:220;background:#eee9f5;color:#67527d;font-size: 14px;padding:7px 12px;text-align:center}
+.admin-shell .app-main {
+  padding-bottom: 24px;
+}
+.admin-shell .page {
+  max-width: 1400px;
+  margin: auto;
+}
+/* 新手引导不进入工作台侧栏，独立居中，避免桌面被侧栏切成两半。 */
+@media (min-width: 960px) {
+  .app-shell.auth-shell.onboarding-shell {
+    max-width: 760px;
+    margin: 0 auto;
+    box-shadow: none;
+  }
+  .app-shell.onboarding-shell .app-main {
+    max-width: none;
+    padding-bottom: 0;
+    min-height: calc(100dvh - var(--notice-h, 0px));
+  }
+  .app-shell.onboarding-shell .page {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 40px 0 32px;
+  }
+}
+.privacy-banner {
+  position: sticky;
+  top: 0;
+  z-index: 220;
+  background: #eee9f5;
+  color: #67527d;
+  font-size: 14px;
+  padding: 7px 12px;
+  text-align: center;
+}
 </style>

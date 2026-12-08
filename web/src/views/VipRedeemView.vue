@@ -27,7 +27,12 @@ async function activate() {
   try {
     const data = await vipApi.redeem(value)
     if (auth.user) {
-      auth.setUser({ ...auth.user, is_vip: data.is_vip, vip_until: data.vip_until, vip_permanent: !!data.vip_permanent })
+      auth.setUser({
+        ...auth.user,
+        is_vip: data.is_vip,
+        vip_until: data.vip_until,
+        vip_permanent: !!data.vip_permanent,
+      })
     }
     toast(`已开通 ${data.granted_days} 天 VIP`)
     router.replace('/vip')

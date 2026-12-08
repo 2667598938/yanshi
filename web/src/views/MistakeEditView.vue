@@ -1,9 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import {
-  ChevronLeft, Check, X, NotebookPen,
-} from 'lucide-vue-next'
+import { ChevronLeft, Check, X, NotebookPen } from 'lucide-vue-next'
 import BlobImage from '../components/BlobImage.vue'
 import MistakeImageCapture from '../components/MistakeImageCapture.vue'
 import { useMistakesStore } from '../stores/mistakes'
@@ -54,7 +52,11 @@ const reasonOptions = computed(() => {
 
 const dateLabel = computed(() => {
   if (!fDate.value) return ''
-  try { return mdWeekLabel(fDate.value) } catch { return '' }
+  try {
+    return mdWeekLabel(fDate.value)
+  } catch {
+    return ''
+  }
 })
 
 onMounted(async () => {
@@ -85,10 +87,20 @@ onMounted(() => {
       sessionId.value = m.sessionId
     }
   } else {
-    const prefillFields = ['subjectId', 'content', 'chapter', 'idea', 'analysis', 'date', 'sessionId']
+    const prefillFields = [
+      'subjectId',
+      'content',
+      'chapter',
+      'idea',
+      'analysis',
+      'date',
+      'sessionId',
+    ]
     isPrefilled.value = prefillFields.some((field) => Object.hasOwn(q, field))
     const matchedSubject = subjects.active.find((subject) => subject.id === q.subjectId)
-    fSubject.value = isPrefilled.value ? matchedSubject?.id || '' : subjects.active[0]?.id || 'other'
+    fSubject.value = isPrefilled.value
+      ? matchedSubject?.id || ''
+      : subjects.active[0]?.id || 'other'
     fDate.value = q.date || todayKey()
     sessionId.value = q.sessionId || null
     fContent.value = String(q.content || '').slice(0, 4000)
@@ -178,7 +190,13 @@ async function save() {
     </div>
   </div>
 
-  <div class="page"><p class="field-hint">错题以纯文字记录。AI 截图识别需启用支持图片的模型，此前已上传的图片仍可查看。<router-link to="/disclaimer">查看免责声明</router-link>；隐私模式可停止小组查看。</p>
+  <div class="page">
+    <p class="field-hint">
+      错题以纯文字记录。AI 截图识别需启用支持图片的模型，此前已上传的图片仍可查看。<router-link
+        to="/disclaimer"
+        >查看免责声明</router-link
+      >；隐私模式可停止小组查看。
+    </p>
     <div class="card">
       <div class="f-label">所属科目</div>
       <div class="pill-row">
@@ -191,13 +209,21 @@ async function save() {
           :aria-pressed="fSubject === s.id"
           :style="fSubject === s.id ? { background: s.color } : {}"
           @click="fSubject = s.id"
-        ><span class="dot" :style="{ background: fSubject === s.id ? '#fff' : s.color }"></span>{{ s.name }}</button>
+        >
+          <span class="dot" :style="{ background: fSubject === s.id ? '#fff' : s.color }"></span
+          >{{ s.name }}
+        </button>
       </div>
 
       <p v-if="isPrefilled && !fSubject" class="field-hint">请先选择所属科目，再保存错题。</p>
 
       <div class="f-label">章节 / 知识点</div>
-      <input v-model="fChapter" class="input" placeholder="如：极限与连续、进程调度" maxlength="30" />
+      <input
+        v-model="fChapter"
+        class="input"
+        placeholder="如：极限与连续、进程调度"
+        maxlength="30"
+      />
 
       <div class="f-label">错误原因</div>
       <div class="pill-row">
@@ -208,7 +234,9 @@ async function save() {
           :class="{ active: fReason === r.value }"
           :style="fReason === r.value ? { background: 'var(--tomato)' } : {}"
           @click="fReason = r.value"
-        >{{ r.name }}</button>
+        >
+          {{ r.name }}
+        </button>
       </div>
     </div>
 
@@ -232,7 +260,9 @@ async function save() {
           class="pill"
           :class="{ used: tags.includes(t) }"
           @click="addTag(t)"
-        >{{ t }}</button>
+        >
+          {{ t }}
+        </button>
       </div>
     </div>
 
@@ -241,7 +271,10 @@ async function save() {
       <div class="f-label">此前上传的题目图（仅查看）</div>
       <div class="img-grid">
         <div v-for="(b, i) in images" :key="i" class="img-cell">
-          <BlobImage :blob="typeof b === 'string' ? null : b" :src="typeof b === 'string' ? b : ''" />
+          <BlobImage
+            :blob="typeof b === 'string' ? null : b"
+            :src="typeof b === 'string' ? b : ''"
+          />
           <button class="img-del" @click="removeImg(i)"><X :size="14" /></button>
         </div>
       </div>
@@ -251,7 +284,10 @@ async function save() {
       <div class="f-label">此前上传的解析图（仅查看）</div>
       <div class="img-grid">
         <div v-for="(b, i) in answerImages" :key="i" class="img-cell">
-          <BlobImage :blob="typeof b === 'string' ? null : b" :src="typeof b === 'string' ? b : ''" />
+          <BlobImage
+            :blob="typeof b === 'string' ? null : b"
+            :src="typeof b === 'string' ? b : ''"
+          />
           <button class="img-del" @click="removeAnswerImg(i)"><X :size="14" /></button>
         </div>
       </div>
@@ -434,7 +470,11 @@ async function save() {
 .big-input:focus {
   border-color: var(--primary);
 }
-.page { max-width: 760px; margin: 0 auto; padding-bottom: 88px; }
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-bottom: 88px;
+}
 .advanced {
   margin-top: 14px;
   border-top: 1px dashed var(--line);
@@ -446,40 +486,60 @@ async function save() {
   color: var(--sub);
   cursor: pointer;
 }
-.advanced[open] summary { margin-bottom: 4px; }
+.advanced[open] summary {
+  margin-bottom: 4px;
+}
 .mk-save-bar {
   position: sticky;
   bottom: 10px;
   z-index: 2;
   padding-top: 8px;
-  background: linear-gradient(180deg, rgba(247,248,250,0), var(--bg, #f7f8fa) 32%);
+  background: linear-gradient(180deg, rgba(247, 248, 250, 0), var(--bg, #f7f8fa) 32%);
 }
 .mk-save-bar .btn-tomato {
   background: var(--primary-grad);
-  box-shadow: 0 8px 20px rgba(79, 70, 229, .24);
+  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.24);
 }
 @media (min-width: 960px) {
-  .nav { max-width: 760px; margin: 0 auto; padding-left: 0; padding-right: 0; padding-top: 28px; }
-  .mk-save-bar { background: transparent; }
+  .nav {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-left: 0;
+    padding-right: 0;
+    padding-top: 28px;
+  }
+  .mk-save-bar {
+    background: transparent;
+  }
 }
 @media (max-width: 600px) {
-  .page { max-width: none; padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  .page {
+    max-width: none;
+    padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  }
   /* 全局 .app-main.no-tab .page（34px）会以更高特异度压过上面这条
      128px 规则；但本页底部是 fixed 保存栏，且祖先 .workspace-section
      带 transform，保存栏锚定在内容底部而非视口，34px 不够让开它——
      新加的日期提示（约 27px）正好被盖住。这里用同等祖先限定把
      128px 顶回来，只作用于本页。 */
-  .app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  .app-main.no-tab .page {
+    padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  }
   .mk-save-bar {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, rgba(247,248,250,0), rgba(247,248,250,.94) 34%);
+    background: linear-gradient(180deg, rgba(247, 248, 250, 0), rgba(247, 248, 250, 0.94) 34%);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
   }
-  .mk-save-bar .btn { max-width: 760px; margin: 0 auto; min-height: 46px; box-shadow: 0 12px 26px rgba(79, 70, 229, .24); }
+  .mk-save-bar .btn {
+    max-width: 760px;
+    margin: 0 auto;
+    min-height: 46px;
+    box-shadow: 0 12px 26px rgba(79, 70, 229, 0.24);
+  }
 }
 </style>

@@ -8,7 +8,9 @@
     "test": "vitest run",
     "prebuild": "node scripts/build-neural-demo.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "format": "prettier --write src",
+    "format:check": "prettier --check src"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
@@ -26,6 +28,7 @@
     "@vue/test-utils": "^2.5.1",
     "fake-indexeddb": "^6.2.6",
     "happy-dom": "^21.0.4",
+    "prettier": "^3.6.2",
     "vite": "^8.3.4",
     "vitest": "^4.1.12"
   }

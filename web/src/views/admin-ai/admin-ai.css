@@ -7,9 +7,11 @@
   --ad-border: rgba(79, 70, 229, 0.11);
   --ad-border-strong: rgba(79, 70, 229, 0.22);
   --ad-specular: rgba(255, 255, 255, 0.95);
-  --ad-shadow: 0 18px 44px -16px rgba(49, 46, 129, 0.12), 0 4px 14px -4px rgba(17, 24, 39, 0.04),
+  --ad-shadow:
+    0 18px 44px -16px rgba(49, 46, 129, 0.12), 0 4px 14px -4px rgba(17, 24, 39, 0.04),
     inset 0 1px 0 var(--ad-specular);
-  --ad-shadow-hover: 0 22px 48px -14px rgba(79, 70, 229, 0.16), 0 6px 18px -4px rgba(17, 24, 39, 0.05),
+  --ad-shadow-hover:
+    0 22px 48px -14px rgba(79, 70, 229, 0.16), 0 6px 18px -4px rgba(17, 24, 39, 0.05),
     inset 0 1px 0 var(--ad-specular);
   --ad-ease: cubic-bezier(0.22, 1, 0.36, 1);
   width: min(100%, 1340px);
@@ -64,7 +66,9 @@
   background: rgba(255, 255, 255, 0.56);
   backdrop-filter: blur(20px) saturate(165%);
   -webkit-backdrop-filter: blur(20px) saturate(165%);
-  box-shadow: inset 0 1px 0 var(--ad-specular), 0 6px 18px -8px rgba(49, 46, 129, 0.08);
+  box-shadow:
+    inset 0 1px 0 var(--ad-specular),
+    0 6px 18px -8px rgba(49, 46, 129, 0.08);
 }
 
 .ai-nav button {
@@ -80,8 +84,11 @@
   font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: color 180ms var(--ad-ease), background-color 180ms var(--ad-ease),
-    box-shadow 180ms var(--ad-ease), transform 140ms var(--ad-ease);
+  transition:
+    color 180ms var(--ad-ease),
+    background-color 180ms var(--ad-ease),
+    box-shadow 180ms var(--ad-ease),
+    transform 140ms var(--ad-ease);
 }
 
 .ai-nav button:hover:not([aria-current]) {
@@ -97,13 +104,17 @@
   color: #4338ca;
   background: #ffffff;
   font-weight: 700;
-  box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.14), 0 1px 3px rgba(17, 24, 39, 0.05);
+  box-shadow:
+    0 4px 12px -2px rgba(79, 70, 229, 0.14),
+    0 1px 3px rgba(17, 24, 39, 0.05);
 }
 
 /* ---------- 视图切换平滑动效 ---------- */
 .ai-tab-fade-enter-active,
 .ai-tab-fade-leave-active {
-  transition: opacity 200ms var(--ad-ease), transform 220ms var(--ad-ease);
+  transition:
+    opacity 200ms var(--ad-ease),
+    transform 220ms var(--ad-ease);
 }
 
 .ai-tab-fade-enter-from {
@@ -138,7 +149,10 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: transform 140ms var(--ad-ease), box-shadow 180ms var(--ad-ease), background-color 180ms var(--ad-ease);
+  transition:
+    transform 140ms var(--ad-ease),
+    box-shadow 180ms var(--ad-ease),
+    background-color 180ms var(--ad-ease);
 }
 
 .admin-ai .btn:active:not(:disabled) {
@@ -239,7 +253,9 @@
   padding: 8px 14px;
   font-size: 13px;
   background: var(--ad-surface);
-  box-shadow: inset 0 1px 0 var(--ad-specular), 0 4px 12px -6px rgba(49, 46, 129, 0.08);
+  box-shadow:
+    inset 0 1px 0 var(--ad-specular),
+    0 4px 12px -6px rgba(49, 46, 129, 0.08);
 }
 
 /* ---------- 紧凑玻璃筛选栏（降低表单视觉噪音） ---------- */
@@ -255,7 +271,9 @@
   background: var(--ad-surface);
   backdrop-filter: blur(20px) saturate(165%);
   -webkit-backdrop-filter: blur(20px) saturate(165%);
-  box-shadow: inset 0 1px 0 var(--ad-specular), 0 8px 24px -14px rgba(49, 46, 129, 0.1);
+  box-shadow:
+    inset 0 1px 0 var(--ad-specular),
+    0 8px 24px -14px rgba(49, 46, 129, 0.1);
 }
 
 .ai-filters label,
@@ -272,17 +290,17 @@
   flex: 0 1 auto;
 }
 
-.ai-filters label:has(input[type="search"]) {
+.ai-filters label:has(input[type='search']) {
   flex: 1 1 220px;
 }
 
-.ai-filters input[type="search"] {
+.ai-filters input[type='search'] {
   width: 100%;
 }
 
-.ai-filters input:not([type="checkbox"]),
+.ai-filters input:not([type='checkbox']),
 .ai-filters select,
-.ai-form input:not([type="checkbox"]),
+.ai-form input:not([type='checkbox']),
 .ai-form select {
   width: 100%;
   min-width: 0;
@@ -294,12 +312,15 @@
   background: var(--ad-surface-subtle);
   font-size: 14px;
   font-weight: 400;
-  transition: border-color 160ms var(--ad-ease), box-shadow 160ms var(--ad-ease), background-color 160ms var(--ad-ease);
+  transition:
+    border-color 160ms var(--ad-ease),
+    box-shadow 160ms var(--ad-ease),
+    background-color 160ms var(--ad-ease);
 }
 
-.ai-filters input:not([type="checkbox"]):focus,
+.ai-filters input:not([type='checkbox']):focus,
 .ai-filters select:focus,
-.ai-form input:not([type="checkbox"]):focus,
+.ai-form input:not([type='checkbox']):focus,
 .ai-form select:focus {
   outline: none;
   border-color: rgba(79, 70, 229, 0.45);
@@ -404,7 +425,7 @@
   white-space: nowrap;
 }
 
-.ai-chip[data-active="true"] {
+.ai-chip[data-active='true'] {
   border-color: rgba(16, 185, 129, 0.25);
   background: rgba(16, 185, 129, 0.11);
   color: #047857;
@@ -424,7 +445,10 @@
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 150ms var(--ad-ease), border-color 150ms var(--ad-ease), transform 120ms var(--ad-ease);
+  transition:
+    background-color 150ms var(--ad-ease),
+    border-color 150ms var(--ad-ease),
+    transform 120ms var(--ad-ease);
 }
 
 .ai-link:hover:not(:disabled) {
@@ -489,7 +513,10 @@
   backdrop-filter: blur(22px) saturate(170%);
   -webkit-backdrop-filter: blur(22px) saturate(170%);
   box-shadow: var(--ad-shadow);
-  transition: transform 200ms var(--ad-ease), box-shadow 200ms var(--ad-ease), border-color 200ms var(--ad-ease);
+  transition:
+    transform 200ms var(--ad-ease),
+    box-shadow 200ms var(--ad-ease),
+    border-color 200ms var(--ad-ease);
 }
 
 .ai-metrics > div:hover {
@@ -631,13 +658,13 @@
   background: linear-gradient(90deg, #e11d48, #fb7185);
 }
 
-.ai-chip[data-tone="warn"] {
+.ai-chip[data-tone='warn'] {
   border-color: rgba(245, 158, 11, 0.3);
   background: rgba(245, 158, 11, 0.1);
   color: #b45309;
 }
 
-.ai-chip[data-tone="danger"] {
+.ai-chip[data-tone='danger'] {
   border-color: rgba(225, 29, 72, 0.3);
   background: rgba(225, 29, 72, 0.1);
   color: #be123c;
@@ -696,8 +723,12 @@
 }
 
 @keyframes ai-backdrop-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .ai-dialog {
@@ -710,7 +741,9 @@
   border-radius: 22px;
   backdrop-filter: blur(32px) saturate(185%);
   -webkit-backdrop-filter: blur(32px) saturate(185%);
-  box-shadow: 0 28px 64px -16px rgba(30, 27, 75, 0.24), inset 0 1px 0 var(--ad-specular);
+  box-shadow:
+    0 28px 64px -16px rgba(30, 27, 75, 0.24),
+    inset 0 1px 0 var(--ad-specular);
 }
 
 .ai-dialog[open] {
@@ -765,7 +798,9 @@
   background: #ffffff;
   min-height: 30px;
   font-size: 12.5px;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 .ai-fieldset .ai-checkbox:has(input:checked) {
@@ -853,7 +888,7 @@
     min-width: 0;
   }
 
-  .ai-filters label:has(input[type="search"]) {
+  .ai-filters label:has(input[type='search']) {
     grid-column: 1 / -1;
   }
 

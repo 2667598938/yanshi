@@ -11,8 +11,7 @@ export const useTasksStore = defineStore('tasks', {
     sorted: (s) =>
       [...s.list].sort(
         (a, b) =>
-          (a.dueDate || '9999').localeCompare(b.dueDate || '9999') ||
-          a.createdAt - b.createdAt
+          (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || a.createdAt - b.createdAt,
       ),
     open: (s) => s.list.filter((t) => !t.done),
     // 今日到期 + 已逾期（未完成）
@@ -53,7 +52,7 @@ export const useTasksStore = defineStore('tasks', {
         ...(payload.dayPeriod ? { dayPeriod: payload.dayPeriod } : {}),
         acceptCriteria: payload.acceptCriteria || '',
         dueDate: payload.dueDate ?? todayKey(),
-        estimatedMin: Math.max(0, Math.min(1440, Math.trunc(Number(payload.estimatedMin)||0))),
+        estimatedMin: Math.max(0, Math.min(1440, Math.trunc(Number(payload.estimatedMin) || 0))),
         done: 0,
         doneAt: null,
         createdAt: Date.now(),
@@ -88,7 +87,7 @@ export const useTasksStore = defineStore('tasks', {
     // 某日期区间内（按到期日）任务完成率
     rangeRate(startKey, endKey) {
       const rows = this.list.filter(
-        (x) => x.dueDate && x.dueDate >= startKey && x.dueDate <= endKey
+        (x) => x.dueDate && x.dueDate >= startKey && x.dueDate <= endKey,
       )
       if (!rows.length) return null
       return Math.round((rows.filter((x) => x.done).length / rows.length) * 100)

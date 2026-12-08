@@ -21,7 +21,7 @@ export function compressImage(file, maxWidth = 1280, quality = 0.82) {
           else reject(new Error('图片压缩失败'))
         },
         'image/jpeg',
-        quality
+        quality,
       )
     }
     img.onerror = (e) => {

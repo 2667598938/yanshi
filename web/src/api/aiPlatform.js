@@ -1,6 +1,19 @@
 import { http, streamPost } from './http'
 
-function chatPayload({ modelId, learningRecords, supportsLearningOptOut, scene, content, conversationId, imageKeys, useTools, useSearch, publicSearch, requestId, quoteId }) {
+function chatPayload({
+  modelId,
+  learningRecords,
+  supportsLearningOptOut,
+  scene,
+  content,
+  conversationId,
+  imageKeys,
+  useTools,
+  useSearch,
+  publicSearch,
+  requestId,
+  quoteId,
+}) {
   if (!modelId) throw new Error('没有可用的授权模型')
   if (!learningRecords && !supportsLearningOptOut) throw new Error('当前服务无法关闭学习记录')
   return {
@@ -24,10 +37,19 @@ export const aiPlatform = {
   async quote({ modelId, scene, content, conversationId }) {
     let quote
     try {
-      quote = await http.post('/ai/quotes', { model_id: modelId, scene, content, conversation_id: conversationId })
+      quote = await http.post('/ai/quotes', {
+        model_id: modelId,
+        scene,
+        content,
+        conversation_id: conversationId,
+      })
     } catch (error) {
       // The isolated wallet also supports releases that predate the quote route.
-      if (error.status === 404 && (error.code == null || (error.code === 40401 && error.message === '资源不存在'))) return null
+      if (
+        error.status === 404 &&
+        (error.code == null || (error.code === 40401 && error.message === '资源不存在'))
+      )
+        return null
       throw error
     }
     if (!quote?.quote_id || quote.model_id !== modelId) throw new Error('研时额度报价无效，请重试')
@@ -40,7 +62,10 @@ export const aiPlatform = {
   },
   async documentChat(request, documents) {
     const form = new FormData()
-    form.append('chat', JSON.stringify(chatPayload({ ...request, learningRecords: false, useTools: false })))
+    form.append(
+      'chat',
+      JSON.stringify(chatPayload({ ...request, learningRecords: false, useTools: false })),
+    )
     for (const document of documents) form.append('file', document.blob, document.name)
     return http.post('/ai/chat/documents', form)
   },
