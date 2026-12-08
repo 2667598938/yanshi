@@ -1,11 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 
 from sqlalchemy import delete, select
 
-from app.models import DeletedBuiltinSchool, School, User
+from app.models import Attachment, DeletedBuiltinSchool, School, User
 from app.tests.test_attachment import register_friend, upload
 from app.tests.test_group_v1 import headers
+from app.time import utcnow
 
 
 def test_builtin_catalog_has_twelve_schools_with_five_pending(client):
@@ -23,6 +25,56 @@ def test_builtin_catalog_has_twelve_schools_with_five_pending(client):
     assert by_key['njust']['name'] == '南京理工大学'
     assert by_key['njust']['short'] == '南理工'
     assert by_key['buaa']['name'] == '北京航空航天大学'
+
+
+def test_views_reference_examples_and_only_a_personal_edit_creates_an_override(client):
+    owner = headers(client)
+    peer = register_friend(client, owner, 'schools-projection@test.com', '目录读者')
+    path = '/api/v1/schools/pku'
+    assert client.get('/api/v1/schools', headers=peer).status_code == 200
+    assert client.get(path, headers=peer).json()['data']['name'] == '北京大学'
+    with client.app.state.session_factory() as db:
+        assert db.scalars(select(School).where(School.owner_id.is_not(None))).all() == []
+        shared = db.scalar(select(School).where(School.owner_id.is_(None), School.key == 'pku'))
+        shared.name = '新版目录示例'
+        shared.updated_at = utcnow()
+        db.commit()
+
+    observed = client.get(path, headers=peer).json()['data']
+    assert observed['name'] == '新版目录示例'
+    conflict = client.post('/api/v1/schools', headers=peer, json={'key': 'pku', 'name': '重复'})
+    assert conflict.status_code == 409
+    edited = client.put(path, headers=peer, json={
+        'name': '个人梦校备注', 'expected_updated_at': observed['updated_at'],
+    })
+    assert edited.status_code == 200, edited.text
+    assert client.get(path, headers=peer).json()['data']['name'] == '个人梦校备注'
+    assert client.get(path, headers=owner).json()['data']['name'] == '新版目录示例'
+    with client.app.state.session_factory() as db:
+        rows = db.scalars(select(School).where(School.owner_id.is_not(None))).all()
+        assert [row.key for row in rows] == ['pku']
+
+
+def test_shared_example_attachments_follow_personal_visibility(client):
+    owner = headers(client)
+    peer = register_friend(client, owner, 'schools-image@test.com', '图片读者')
+    key = upload(client, '/api/v1/attachments/image', owner, 'school').json()['data']['key']
+    with client.app.state.session_factory() as db:
+        shared = db.scalar(select(School).where(School.owner_id.is_(None), School.key == 'pku'))
+        shared.logo_key = key
+        image = db.scalar(select(Attachment).where(Attachment.object_key == key))
+        image.created_at = utcnow() - timedelta(days=2)
+        db.commit()
+    path = '/api/v1/schools/pku'
+    view = '/api/v1/attachments/view'
+    assert client.get(path, headers=peer).json()['data']['logo_key'] == key
+    assert client.get(view, params={'key': key}, headers=peer).status_code == 200
+    assert client.delete(path, headers=peer).status_code == 200
+    assert client.get(path, headers=peer).status_code == 404
+    assert client.get(view, params={'key': key}, headers=peer).status_code == 404
+    result = client.post('/api/v1/attachments/reclaim', headers=owner)
+    assert result.json()['data']['deleted'] == 0
+    assert client.get(path, headers=owner).json()['data']['logo_key'] == key
 
 
 def test_old_account_backfilled_but_deleted_builtin_stays_deleted(client):
