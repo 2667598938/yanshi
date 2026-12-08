@@ -10,7 +10,7 @@
 
 前端 Vue 3 + Vite，后端 FastAPI + SQLAlchemy + Alembic。学习数据先写本机 IndexedDB，再通过同步引擎增量上云；断网也能继续计时、记错题、发草稿动态和收藏资料。
 
-> 本项目为个人学习作品，非商用；不承诺数据安全，请自行做好备份。
+> 本项目为个人学习作品，已包含商业化模块；对外收费、真实支付与开票须另行完成主体资质、支付商户与合规审查。不承诺数据安全，请自行做好备份。
 
 ## 功能概览
 
@@ -29,10 +29,11 @@
 - **AI 助教**：考研答疑 / 作文批改 / 计划 / 复盘；VIP或审批授权可用BYOK；图片输入、SSE、日预算、上下文设置、模型目录缓存、本人学习摘要、预览确认后批量导入任务；明确排除DOM/通用工具
 - **账号与会话**：当前内测仅账号密码登录，新账号由管理员创建；保留邮件找回密码。access token 仅驻内存，refresh token 只放 httpOnly Cookie；每个账号使用独立本地库，换号不串数据
 - **账号与后台**：忘记密码、站内消息、VIP / 邀请码、功能申请、内容审核、审计日志
+- **营销活动**：后台活动规则、定向资格、自动/人工奖励、Token/会员/优惠券/功能权益、预算与真实统计；用户活动中心与站内通知
 - **预留开关**：验证码、微信 / QQ / 手机号登录均受 `AUTH_PASSWORD_ONLY` 总开关控制；内测必须保持 true，不因 `AUTH_CHANNELS=email` 启用验证码登录
 - **开放与运维**：首次初始化默认关闭注册、账号上限100人（含管理员）；房间类型由后端开关控制；手机号绑定、持久邮件重试、迁移就绪检查、校验备份与恢复到新目录
 
-当前尚有部分实现、未实现和缺陷，不能按全需求完成交付；2026-12-08 新增会员/Token 商品、沙箱订单履约、退款、财务流水与客服工单，后端全量 `489 passed, 1 skipped`、前端分片全量 `739 passed, 1 skipped`，运行说明见[commerce-support-operation.md](docs/commerce-support-operation.md)。真实微信/支付宝未联调，在线收款保持关闭。2026-12-08 的队列、矩阵、F5 与生产状态对账见[RECONCILIATION-2026-12-08.md](docs/specification-baseline/management/RECONCILIATION-2026-12-08.md)。有效规则见[当前规则](docs/design-2026-10-25/PRD-当前规则.md)；功能范围、统一测试步骤及真实服务待验项见[统一验收清单](docs/acceptance-checklist.md)和[开发进度](docs/implementation-status.md)。视频小房间/云端自习室默认关闭，按PRD F-26不包含视频推流。
+当前尚有部分实现、未实现和缺陷，不能按全需求完成交付；2026-12-08 新增会员/Token 商品、沙箱订单履约、退款、财务流水、客服工单、默认人工交易模式、运营联系方式、人工订单审核/履约/退款、动态会员套餐字段，以及营销活动规则、奖励发放、优惠券和真实统计；运行说明见[commerce-support-operation.md](docs/commerce-support-operation.md)、[manual-commerce-operation.md](docs/manual-commerce-operation.md)与[marketing-operation.md](docs/marketing-operation.md)。真实微信/支付宝未联调，在线收款保持关闭。2026-12-08 的队列、矩阵、F5 与生产状态对账见[RECONCILIATION-2026-12-08.md](docs/specification-baseline/management/RECONCILIATION-2026-12-08.md)。有效规则见[当前规则](docs/design-2026-10-25/PRD-当前规则.md)；功能范围、统一测试步骤及真实服务待验项见[统一验收清单](docs/acceptance-checklist.md)和[开发进度](docs/implementation-status.md)。视频小房间/云端自习室默认关闭，按PRD F-26不包含视频推流。
 
 ## 目录结构
 

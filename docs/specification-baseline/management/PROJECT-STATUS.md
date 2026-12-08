@@ -1,6 +1,6 @@
 # 项目状态 C2
 
-2026-12-08 扩展范围：已落地会员/Token 订单、沙箱支付履约、退款与财务流水、客服工单，以及默认人工交易模式、运营联系方式、人工订单待联系→待付款→待审核→确认收款→履约→退款闭环、动态会员套餐字段与后台运营指标；真实微信/支付宝仍因商户凭证关闭。验证基线为后端全量 `495 passed, 1 skipped`、前端分片全量 `743 passed, 1 skipped`、生产构建通过，并完成本地 Chromium 人工购买→待付款→凭证→管理员确认→履约→客服联系方式闭环。运行说明见 [commerce-support-operation.md](../../commerce-support-operation.md) 与 [manual-commerce-operation.md](../../manual-commerce-operation.md)。
+2026-12-08 扩展范围：已落地会员/Token 订单、沙箱支付履约、退款与财务流水、客服工单，以及默认人工交易模式、运营联系方式、人工订单待联系→待付款→待审核→确认收款→履约→退款闭环、动态会员套餐字段、后台运营指标，和营销活动规则、定向资格、幂等奖励、优惠券与业务事件统计；真实微信/支付宝仍因商户凭证关闭。验证基线为后端全量 `500 passed, 1 skipped`、前端分片全量 `745 passed, 1 skipped`、生产构建通过，并完成本地 Chromium 人工购买→待付款→凭证→管理员确认→履约→客服联系方式闭环，以及活动发布→用户领取→后台统计闭环。运行说明见 [commerce-support-operation.md](../../commerce-support-operation.md)、[manual-commerce-operation.md](../../manual-commerce-operation.md) 与 [marketing-operation.md](../../marketing-operation.md)。
 
 2026-12-08 全项目对账见 [RECONCILIATION-2026-12-08.md](RECONCILIATION-2026-12-08.md)：1,773 行矩阵仅 70 行完成台账对账，555 项 F5 与 114 项不变量仍为候选 `not_run`；本轮修复游客计时双标签重叠并完成本地、空库与生产只读核验。
 

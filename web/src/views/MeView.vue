@@ -23,6 +23,7 @@ import {
   Target,
   Star,
   GraduationCap,
+  Gift,
 } from 'lucide-vue-next'
 
 const auth = useAuthStore()
@@ -93,6 +94,13 @@ const quickGroups = [
         desc: '账号安全 · 登录 · VIP · AI 设置',
         icon: UserRound,
         tone: 'blue',
+      },
+      {
+        to: '/activities',
+        name: '活动中心',
+        desc: '福利 · 优惠券 · 参与记录',
+        icon: Gift,
+        tone: 'amber',
       },
       { to: '/me/group', name: '一起学', desc: '房间 · 共享 · 隐私', icon: Users, tone: 'green' },
       { to: '/support', name: '联系客服', desc: '问题反馈 · 工单进度', icon: Bell, tone: 'amber' },

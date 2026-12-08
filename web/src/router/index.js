@@ -38,6 +38,12 @@ export const routes = [
     meta: { title: '商业化与财务', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
+    path: '/admin/marketing',
+    name: 'admin-marketing',
+    component: () => import('../views/AdminMarketingView.vue'),
+    meta: { title: '营销活动', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
     path: '/admin/contacts',
     name: 'admin-contacts',
     component: () => import('../views/AdminContactsView.vue'),
@@ -101,6 +107,12 @@ export const routes = [
     name: 'me',
     component: () => import('../views/MeView.vue'),
     meta: { title: '我的与复试调剂工作台', requiresAuth: true },
+  },
+  {
+    path: '/activities',
+    name: 'activities',
+    component: () => import('../views/ActivitiesView.vue'),
+    meta: { title: '活动中心', requiresAuth: true },
   },
   {
     path: '/rewards',

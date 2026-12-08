@@ -14,6 +14,7 @@ from .community import Comment, Inspiration, Post
 from .content import Resource, ResourceFavorite, ResourceLike
 from .group import StudyGroup, StudyGroupMember, TimeNode
 from .learning import LearningChange, LearningOperation, LearningRecord
+from .marketing import MarketingCampaign, MarketingClaim, MarketingCoupon, MarketingEvent
 from .operations import (
     CommerceManualLedger,
     CommerceManualOrder,
@@ -86,6 +87,10 @@ __all__ = [
     "LearningRecord",
     "LeavePass",
     "LoginLog",
+    "MarketingCampaign",
+    "MarketingClaim",
+    "MarketingCoupon",
+    "MarketingEvent",
     "Message",
     "OfficialEvent",
     "PaperScore",

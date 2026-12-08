@@ -52,8 +52,8 @@
 ## 5. 验证
 
 - 后端定向测试：`app/tests/test_commerce.py`、`app/tests/test_support.py`、`app/tests/test_migration_consistency.py`。
-- 后端全量：`495 passed, 1 skipped`（2026-12-08，人工交易切片追加后）。
-- 前端全量分片：`743 passed, 1 skipped`；`npm run build` 通过。
+- 后端全量：`500 passed, 1 skipped`（2026-12-08，人工交易切片追加后）。
+- 前端全量分片：`745 passed, 1 skipped`；`npm run build` 通过。
 - 空库迁移：`DATABASE_URL=sqlite:////tmp/commerce-mig.sqlite alembic upgrade head`，已验证创建六张 commerce 表与两张 support 表。
 - 浏览器闭环：`docs/specification-baseline/evidence/20261208-commerce-support-browser/`，覆盖会员购买、沙箱支付、履约、客服工单、后台查看。
 - 真实浏览器/接口验收仍受外部凭证与生产权限限制，不能以沙箱结果替代真实商户验收。

@@ -205,6 +205,17 @@ export const commerceApi = {
     http.post('/commerce/refunds', { order_no: orderNo, reason, amount_cents: amountCents }),
 }
 
+export const marketingApi = {
+  campaigns: (placement = 'activity') => http.get('/marketing/campaigns', { query: { placement } }),
+  claim: (campaignId, idempotencyKey) =>
+    http.post(`/marketing/campaigns/${campaignId}/claim`, { idempotency_key: idempotencyKey }),
+  event: (campaignId, kind, eventKey = '') =>
+    http.post(`/marketing/campaigns/${campaignId}/event`, { kind, event_key: eventKey }),
+  claims: () => http.get('/marketing/claims'),
+  coupons: () => http.get('/marketing/coupons'),
+  redeem: (code) => http.post(`/marketing/coupons/${encodeURIComponent(code)}/redeem`, {}),
+}
+
 export const supportApi = {
   list: () => http.get('/support/tickets'),
   create: (body) => http.post('/support/tickets', body),
@@ -218,6 +229,19 @@ export const adminSupportApi = {
   reply: (ticketNo, body, internal = false) =>
     http.post(`/admin/support/tickets/${ticketNo}/messages`, { body, internal }),
   update: (ticketNo, body) => http.patch(`/admin/support/tickets/${ticketNo}`, body),
+}
+
+export const adminMarketingApi = {
+  campaigns: () => http.get('/admin/marketing/campaigns'),
+  createCampaign: (body) => http.post('/admin/marketing/campaigns', body),
+  patchCampaign: (id, body) => http.patch(`/admin/marketing/campaigns/${id}`, body),
+  setStatus: (id, status) => http.post(`/admin/marketing/campaigns/${id}/status`, { status }),
+  claims: (status = '') => http.get('/admin/marketing/claims', { query: status ? { status } : {} }),
+  reviewClaim: (claimNo, decision, note = '') =>
+    http.post(`/admin/marketing/claims/${claimNo}/review`, { decision, note }),
+  stats: (id) => http.get(`/admin/marketing/campaigns/${id}/stats`),
+  coupons: () => http.get('/admin/marketing/coupons'),
+  revokeCoupon: (id) => http.post(`/admin/marketing/coupons/${id}/revoke`, {}),
 }
 
 export const adminCommerceApi = {

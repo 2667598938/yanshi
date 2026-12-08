@@ -2,7 +2,7 @@
 
 > **2026-12-08 对账说明**：本页正文保留 2026-10 的历史记录，其中的测试计数、登录渠道和“PR #3 未合并”等表述已过时。当前代码基线、CI、已合并 PR、运行验收及外部阻断以仓库根 [README](../README.md)、[PROJECT-STATUS](specification-baseline/management/PROJECT-STATUS.md) 和最新 GitHub CI 为准；各表“已实现待验收”不等于正式验收完成。
 
-2026-12-08 扩展实现：会员/Token 商品、幂等订单、沙箱支付履约、退款审核、财务流水与客服工单已落入 main；随后新增默认人工交易模式、运营联系方式、人工订单待联系→待付款→待审核→确认收款→履约→退款状态机、动态会员套餐字段与后台运营指标。用户端 `/orders`、`/manual-orders`、`/support` 与后台 `/admin/commerce`、`/admin/contacts`、`/admin/manual-orders`、`/admin/support` 已接入；运行说明见 [commerce-support-operation](commerce-support-operation.md) 与 [manual-commerce-operation](manual-commerce-operation.md)。真实微信/支付宝因商户凭证未配置保持关闭，sandbox 验收不等于真实收款验收。后端全量 495 passed / 1 skipped；本地 Chromium 已完成人工购买→待付款→凭证→管理员确认→履约→客服联系方式闭环。
+2026-12-08 扩展实现：会员/Token 商品、幂等订单、沙箱支付履约、退款审核、财务流水与客服工单已落入 main；随后新增默认人工交易模式、运营联系方式、人工订单待联系→待付款→待审核→确认收款→履约→退款状态机、动态会员套餐字段与后台运营指标。用户端 `/orders`、`/manual-orders`、`/support`、`/activities` 与后台 `/admin/commerce`、`/admin/contacts`、`/admin/manual-orders`、`/admin/marketing`、`/admin/support` 已接入；运行说明见 [commerce-support-operation](commerce-support-operation.md)、[manual-commerce-operation](manual-commerce-operation.md) 与 [marketing-operation](marketing-operation.md)。营销活动支持受控规则、定向资格、幂等领取、会员/Token/优惠券/功能权益发放、预算和业务事件统计。真实微信/支付宝因商户凭证未配置保持关闭，sandbox 验收不等于真实收款验收。后端全量 500 passed / 1 skipped；本地 Chromium 已完成人工购买→待付款→凭证→管理员确认→履约→客服联系方式闭环。
 
 2026-10-29学习流程整改：[14组诊断问题的修复、当前规则与验证记录](student-workflow-repair-2026-10-29.md)。新增独立共学与跨页计时、AI截断/摘要/科目/预览修正、公式、复习防连点和午夜节点。当前内测仅密码登录；旧版本的渠道描述与测试计数不作为当前验收依据。浏览器连接未完成，真实设备仍未标通过。
 

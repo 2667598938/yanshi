@@ -1,0 +1,13 @@
+{
+  "campaign_id": 2,
+  "campaign_code": "browser_token_96743461",
+  "user": "marketing-buyer-96743461@test.com",
+  "published": "published",
+  "notified_users": 25,
+  "campaign_visible": true,
+  "claim_granted": true,
+  "admin_sees_campaign": true,
+  "admin_stats": "1 曝光人数 0 点击人数 1 参与人数 1 发放成功 1.00 奖励成本 100% 参与转化 0 期间新增用户 0 参与用户订单",
+  "console_errors": [],
+  "failed_responses": []
+}
