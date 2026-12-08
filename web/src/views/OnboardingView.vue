@@ -8,7 +8,6 @@ import { useProfileStore } from '../stores/profile'
 import { useSchoolsStore } from '../stores/schools'
 import { useSubjectsStore } from '../stores/subjects'
 import { useToast } from '../composables/useToast'
-import { EXAM_DATE } from '../data/schools'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -21,7 +20,7 @@ const { toast } = useToast()
 const viewingGuide = auth.user?.onboarding_state === 'done'
 const step = ref(viewingGuide ? 4 : 1)
 const saving = ref(false)
-const examDate = ref(auth.user?.exam_date || app.examDate || EXAM_DATE)
+const examDate = ref(auth.user?.exam_date || '')
 const schoolQuery = ref('')
 const selectedSchool = ref(auth.user?.target_school || '')
 const subjectName = ref('')
@@ -55,7 +54,7 @@ async function next() {
     if (!(await save({ exam_date: examDate.value }))) return
     step.value = 2
   } else if (step.value === 2) {
-    if (!selectedSchool.value) { toast('先选一个梦校，或点右上角跳过'); return }
+    if (!selectedSchool.value) { toast('先选一所梦校，或点「暂不选择梦校」'); return }
     if (!(await save({ target_school: selectedSchool.value }))) return
     step.value = 3
   } else if (step.value === 3) {
@@ -64,6 +63,9 @@ async function next() {
     if (!(await save({ daily_goal_min: goal }))) return
     step.value = 4
   }
+}
+function omitStep() {
+  if (!saving.value) step.value += 1
 }
 async function addSubject() {
   const name = subjectName.value.trim()
@@ -102,11 +104,12 @@ onMounted(() => {
     <div v-if="!viewingGuide" class="ob-track" aria-hidden="true"><span :style="{ width: (step / 4 * 100) + '%' }"></span></div>
 
     <section v-if="step === 1" class="card ob-step ob-step-1">
-      <h1>先定一个考试日期</h1>
-      <p class="ob-hint">首页倒计时就按这个日期算，以后随时可以在首页改。</p>
+      <h1>考研初试日期</h1>
+      <p class="ob-hint">已确定的日期用于首页倒计时，也可以以后再填写。</p>
       <label class="cfg-label" for="ob-exam-date">考研初试日期</label>
       <input id="ob-exam-date" v-model="examDate" class="ob-exam-date input" type="date" />
       <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">下一步</button>
+      <button type="button" class="btn btn-ghost btn-block ob-omit" :disabled="saving" @click="omitStep">暂不设置考试日期</button>
     </section>
 
     <section v-else-if="step === 2" class="card ob-step ob-step-2">
@@ -129,6 +132,7 @@ onMounted(() => {
       </div>
       <p v-if="selectedSchool" class="ob-picked">已选：{{ schoolName(selectedSchool) }}</p>
       <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">下一步</button>
+      <button type="button" class="btn btn-ghost btn-block ob-omit" :disabled="saving" @click="omitStep">暂不选择梦校</button>
     </section>
 
     <section v-else-if="step === 3" class="card ob-step ob-step-3">
@@ -183,6 +187,7 @@ onMounted(() => {
 .ob-step h1 { font-size: 18px; margin: 0 0 6px; }
 .ob-hint { font-size: 14px; color: var(--sub); margin: 0 0 14px; }
 .ob-step .ob-next, .ob-step .ob-finish { margin-top: 16px; }
+.ob-step .ob-omit { margin-top: 8px; }
 .ob-school-list { display: grid; gap: 8px; margin-top: 12px; max-height: 320px; overflow-y: auto; }
 .ob-school-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left; }
 .ob-school-item small { font-weight: 400; color: var(--sub); margin-left: 6px; }
