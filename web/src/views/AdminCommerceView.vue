@@ -37,8 +37,8 @@ const modeLabel = computed(
       disabled: '免费运营（关闭购买）',
       manual: '人工交易',
       sandbox: '沙箱（仅本地/测试）',
-      wechat: '微信支付（待商户联调）',
-      alipay: '支付宝（待商户联调）',
+      wechat: '微信支付（适配器已接入，真实扣费关闭）',
+      alipay: '支付宝（适配器已接入，真实扣费关闭）',
     })[mode.value] || mode.value,
 )
 
@@ -197,7 +197,14 @@ onMounted(load)
             </select>
             <button class="primary small" :disabled="saving" @click="saveMode">保存</button>
           </div>
-          <p class="hint">当前：{{ modeLabel }}</p>
+          <p class="hint">
+            当前：{{ modeLabel }}。在线总开关
+            <b>{{ config.online_enabled ? '已开启' : '关闭中' }}</b>；微信凭证
+            {{ config.wechat_configured ? '已配置' : '未配置' }}，支付宝凭证
+            {{
+              config.alipay_configured ? '已配置' : '未配置'
+            }}。未配置凭证或总开关关闭时，用户端仍不可在线支付。
+          </p>
         </div>
 
         <div v-if="finance" class="metrics">

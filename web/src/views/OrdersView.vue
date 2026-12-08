@@ -15,9 +15,16 @@ const orders = ref([])
 const order = ref(null)
 const refundReason = ref('')
 const busy = ref(false)
+const payLink = ref('')
 
 const orderNo = computed(() => route.params.orderNo || '')
 const isSandbox = computed(() => mode.value === 'sandbox')
+const onlineProvider = computed(() =>
+  mode.value === 'wechat' ? 'wechat' : mode.value === 'alipay' ? 'alipay' : '',
+)
+const onlineLabel = computed(() =>
+  onlineProvider.value === 'wechat' ? '打开微信支付' : '前往支付宝支付',
+)
 const canPay = computed(
   () => order.value && order.value.payment_status !== 'paid' && order.value.status === 'pending',
 )
@@ -58,6 +65,22 @@ async function sandboxPay() {
     await commerceApi.pay(order.value.order_no, 'sandbox')
     order.value = await commerceApi.sandboxPay(order.value.order_no)
     toast('沙箱支付成功，订单已履约')
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function onlinePay() {
+  if (busy.value || !onlineProvider.value) return
+  busy.value = true
+  try {
+    const result = await commerceApi.pay(order.value.order_no, onlineProvider.value)
+    payLink.value = result.payment_url
+    if (result.payment_url.startsWith('http')) window.location.href = result.payment_url
+    else window.open(result.payment_url, '_blank', 'noopener')
+    toast('支付请求已创建，请完成支付后等待回调确认')
   } catch (e) {
     toast(e.message)
   } finally {
@@ -141,10 +164,19 @@ onMounted(load)
           <p v-if="isSandbox" class="hint">
             当前为沙箱模式：点击下面按钮会走真实订单/回调/履约链路，但不会产生真实扣款。
           </p>
+          <p v-else-if="onlineProvider" class="hint">
+            在线支付通道已接入，但真实扣费需管理员开启总开关并配置商户凭证；支付结果以渠道回调确认，未收到回调前订单保持待支付。
+          </p>
           <p v-else class="hint">在线购买尚未开放；订单不会自动扣费，可联系管理员或使用邀请码。</p>
           <button v-if="isSandbox" class="primary" :disabled="busy" @click="sandboxPay">
             {{ busy ? '处理中…' : '沙箱模拟支付' }}
           </button>
+          <button v-else-if="onlineProvider" class="primary" :disabled="busy" @click="onlinePay">
+            {{ busy ? '创建支付中…' : onlineLabel }}
+          </button>
+          <p v-if="payLink && onlineProvider" class="hint pay-link">
+            若未自动打开，<a :href="payLink" target="_blank" rel="noopener">手动继续支付</a>
+          </p>
         </div>
 
         <div v-if="canRefund" class="card pay-card">

@@ -1,6 +1,7 @@
 """商业化接口：商品、订单、沙箱支付、退款、财务与后台商品管理。"""
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import select
 
 from ..deps import audit, get_admin, get_current_user, get_db
@@ -115,9 +116,24 @@ def request_refund(
 
 
 @router.post("/commerce/webhooks/{provider}")
-def webhook(provider: str):
-    # 微信/支付宝真实回调必须验签、解密、核验商户与金额；未完成商户联调前不开放。
-    raise ApiError(503, 50301, f"{provider} 支付回调尚未启用")
+async def webhook(provider: str, request: Request, db=Depends(get_db)):
+    if provider not in commerce.REAL_PROVIDERS:
+        raise ApiError(404, 40401, "支付渠道不存在")
+    if provider == "wechat":
+        raw = await request.body()
+        try:
+            body = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ApiError(400, 40001, "支付回调编码无效") from exc
+        result = commerce.handle_webhook(
+            db, request.app.state.settings, provider, headers=request.headers, raw_body=body
+        )
+    else:
+        form = dict(await request.form())
+        result = commerce.handle_webhook(db, request.app.state.settings, provider, params=form)
+    if provider == "alipay":
+        return PlainTextResponse("success" if result["received"] else "failure")
+    return JSONResponse({"code": "SUCCESS" if result["received"] else "FAIL", "message": "成功"})
 
 
 # ---------------------------------------------------------------- 管理后台
@@ -129,12 +145,20 @@ def admin_config(request: Request, db=Depends(get_db), admin=Depends(get_admin))
         {
             "payment_mode": mode,
             "sandbox_allowed": settings.environment != "production",
+            "online_enabled": settings.commerce_online_enabled,
             "wechat_configured": bool(
                 settings.wechat_pay_mch_id
                 and settings.wechat_pay_app_id
+                and settings.wechat_pay_cert_serial
                 and settings.wechat_pay_private_key
+                and settings.wechat_pay_platform_public_key
+                and len(settings.wechat_pay_api_v3_key) == 32
             ),
-            "alipay_configured": bool(settings.alipay_app_id and settings.alipay_private_key),
+            "alipay_configured": bool(
+                settings.alipay_app_id
+                and settings.alipay_private_key
+                and settings.alipay_public_key
+            ),
         }
     )
 

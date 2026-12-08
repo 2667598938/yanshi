@@ -1,0 +1,16 @@
+{
+  "user": "payment-viewer-96758322@test.com",
+  "webhook_status": 503,
+  "webhook_body": {
+    "code": 50303,
+    "message": "在线支付总开关未开启，真实扣费保持关闭",
+    "detail": "",
+    "data": null
+  },
+  "admin_online_closed": true,
+  "admin_mode_wechat": true,
+  "vip_closed_visible": true,
+  "vip_buy_buttons": 0,
+  "reset_mode": "manual",
+  "passed": true
+}

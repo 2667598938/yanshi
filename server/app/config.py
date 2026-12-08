@@ -101,14 +101,19 @@ class Settings(BaseSettings):
     # 商业化：disabled 关闭购买；sandbox 仅本地/测试可用；wechat/alipay 需真实商户凭证。
     commerce_payment_mode: str = "manual"  # disabled | manual | sandbox | wechat | alipay
     commerce_sandbox_secret: str = ""
+    # 在线支付总开关。默认关闭；即使配置了商户凭证，也只有该开关为 true 才会创建真实支付单。
+    commerce_online_enabled: bool = False
     wechat_pay_mch_id: str = ""
     wechat_pay_app_id: str = ""
     wechat_pay_api_v3_key: str = ""
     wechat_pay_cert_serial: str = ""
     wechat_pay_private_key: str = ""
+    wechat_pay_platform_public_key: str = ""
+    wechat_pay_notify_url: str = ""
     alipay_app_id: str = ""
     alipay_private_key: str = ""
     alipay_public_key: str = ""
+    alipay_notify_url: str = ""
     # 兼容旧部署；生产出口已改为允许任意公网 HTTPS，本字段不再参与域名限制。
     ai_custom_hosts: str = ""
     ai_allow_private_hosts: bool = False

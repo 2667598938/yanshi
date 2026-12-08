@@ -29,6 +29,7 @@ from ..models import (
 from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..time import utcnow
+from . import payment_adapters
 from .billing import VIP_PLANS_DEFAULT
 
 MODES = {"disabled", "manual", "sandbox", "wechat", "alipay"}
@@ -214,22 +215,42 @@ def _assert_provider(db, settings, provider, mode):
                 settings.wechat_pay_private_key,
             ]
         )
-        if mode != "wechat" or not configured:
-            raise ApiError(503, 50301, "微信支付商户凭证未配置，暂不可用")
-        raise ApiError(503, 50302, "微信支付适配器待商户联调，暂不可用")
-    if provider == "alipay":
+    elif provider == "alipay":
         configured = all(
             [settings.alipay_app_id, settings.alipay_private_key, settings.alipay_public_key]
         )
-        if mode != "alipay" or not configured:
-            raise ApiError(503, 50301, "支付宝商户凭证未配置，暂不可用")
-        raise ApiError(503, 50302, "支付宝适配器待商户联调，暂不可用")
-    raise ApiError(400, 40001, "未知支付渠道")
+    else:
+        raise ApiError(400, 40001, "未知支付渠道")
+    if mode != provider or not configured:
+        raise ApiError(503, 50301, f"{provider} 支付商户凭证未配置，暂不可用")
+    if not settings.commerce_online_enabled:
+        raise ApiError(503, 50303, "在线支付总开关未开启，真实扣费保持关闭")
 
 
 def purchasable(db, settings):
     """在线支付购买入口；manual 模式走独立人工订单，不算在线可支付。"""
-    return settings.environment != "production" and payment_mode(db, settings) == "sandbox"
+    mode = payment_mode(db, settings)
+    if mode == "sandbox":
+        return settings.environment != "production"
+    if mode == "wechat":
+        return bool(
+            settings.commerce_online_enabled
+            and settings.wechat_pay_mch_id
+            and settings.wechat_pay_app_id
+            and settings.wechat_pay_api_v3_key
+            and settings.wechat_pay_cert_serial
+            and settings.wechat_pay_private_key
+            and settings.wechat_pay_platform_public_key
+            and len(settings.wechat_pay_api_v3_key) == 32
+        )
+    if mode == "alipay":
+        return bool(
+            settings.commerce_online_enabled
+            and settings.alipay_app_id
+            and settings.alipay_private_key
+            and settings.alipay_public_key
+        )
+    return False
 
 
 def manual_purchasable(db, settings):
@@ -294,8 +315,25 @@ def start_payment(db, settings, user, order_no, provider):
         raise ApiError(404, 40401, "订单不存在")
     if order.status in {"closed", "refunded"} or order.payment_status == "paid":
         raise ApiError(409, 40901, "订单当前状态不可支付")
+    if provider in REAL_PROVIDERS and order.amount_cents <= 0:
+        raise ApiError(400, 40001, "零元订单不能发起在线支付，请使用免费权益或人工开通")
     trade_no = "SBX" + secrets.token_hex(12).upper()
     payment_url = f"/orders/{order.order_no}?sandbox=1"
+    mode_payload = {"mode": "sandbox", "order_no": order.order_no}
+    if provider in REAL_PROVIDERS:
+        try:
+            adapter = payment_adapters.adapter_for(settings, provider)
+            title = (order.product_snapshot or {}).get("title", "研时会员")
+            intent = (
+                adapter.create_native(order.order_no, order.amount_cents, title)
+                if provider == "wechat"
+                else adapter.create_page(order.order_no, order.amount_cents, title)
+            )
+        except payment_adapters.PaymentError as exc:
+            raise ApiError(503, 50302, str(exc)) from exc
+        trade_no = intent.trade_no
+        payment_url = intent.payment_url
+        mode_payload = {"mode": "online", "order_no": order.order_no, "provider": provider}
     payment = CommercePayment(
         order_id=order.id,
         provider=provider,
@@ -304,7 +342,7 @@ def start_payment(db, settings, user, order_no, provider):
         currency=order.currency,
         status="pending",
         payment_url=payment_url,
-        request_payload={"mode": "sandbox", "order_no": order.order_no},
+        request_payload=mode_payload,
     )
     order.payment_status = "processing"
     db.add(payment)
@@ -438,6 +476,18 @@ def mark_paid(
         )
     )
     if payment is None:
+        # 微信 Native 下单时本地流水号是商户订单号，回调才带回微信支付单号；
+        # 复用同一订单的待支付流水，避免同一笔支付出现两条记录。
+        payment = db.scalar(
+            select(CommercePayment).where(
+                CommercePayment.provider == provider,
+                CommercePayment.order_id == order.id,
+                CommercePayment.status == "pending",
+            )
+        )
+        if payment is not None:
+            payment.provider_trade_no = provider_trade_no
+    if payment is None:
         payment = CommercePayment(
             order_id=order.id,
             provider=provider,
@@ -493,6 +543,39 @@ def pay_sandbox(db, settings, user, order_no):
         currency=order.currency,
         payload={"provider": "sandbox", "order_no": order.order_no},
     )
+
+
+def handle_webhook(db, settings, provider, *, headers=None, raw_body="", params=None):
+    """真实支付回调入口：验签、解密、金额核验后统一走 mark_paid。"""
+    mode = payment_mode(db, settings)
+    if mode != provider:
+        raise ApiError(503, 50301, "当前支付渠道未启用")
+    if not settings.commerce_online_enabled:
+        raise ApiError(503, 50303, "在线支付总开关未开启，真实扣费保持关闭")
+    try:
+        adapter = payment_adapters.adapter_for(settings, provider)
+        if provider == "wechat":
+            event = adapter.verify_webhook(headers or {}, raw_body)
+        else:
+            event = adapter.verify_webhook(params or {})
+    except payment_adapters.PaymentError as exc:
+        raise ApiError(400, 40001, str(exc)) from exc
+    if not event.paid:
+        return {"received": True, "paid": False, "order_no": event.order_no}
+    if not event.order_no:
+        raise ApiError(400, 40001, "支付回调缺少订单号")
+    order = mark_paid(
+        db,
+        settings,
+        provider=provider,
+        order_no=event.order_no,
+        provider_trade_no=event.provider_trade_no,
+        event_id=event.event_id,
+        amount_cents=event.amount_cents,
+        currency=event.currency,
+        payload=event.payload,
+    )
+    return {"received": True, "paid": True, "order_no": order.order_no}
 
 
 def list_user_orders(db, user_id, limit=50):
