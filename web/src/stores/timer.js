@@ -29,6 +29,33 @@ function clearSavedCurrent(key, sessionId) {
   if (loadCurrent(key)?.id === sessionId) localStorage.removeItem(key)
 }
 
+// 跨标签页只允许一个活动计时。Web Locks 提供原子互斥，缺失时退化为快照检查。
+const START_LOCK = 'yanshi:timer-start-lock'
+const STALE_CURRENT_MS = MAX_FOCUS_SEC * 1000 + 5 * 60 * 1000
+
+async function withStartLock(fn) {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    let value = false
+    await navigator.locks.request(START_LOCK, { ifAvailable: true }, async (lock) => {
+      if (lock) value = await fn()
+    })
+    return value
+  }
+  return fn()
+}
+
+// 其他标签页留下的进行中快照。超过单颗上限仍未结算的视为崩溃残留并清理。
+function blockingSnapshot() {
+  const snapshot = loadCurrent()
+  if (!snapshot?.id) return null
+  const startedAt = Number(snapshot.startedAt) || 0
+  if (startedAt && clockNow() - startedAt > STALE_CURRENT_MS) {
+    localStorage.removeItem(currentKey())
+    return null
+  }
+  return snapshot
+}
+
 function loadCycle() {
   try {
     const value = JSON.parse(localStorage.getItem(`${currentKey()}:cycle`))
@@ -320,59 +347,79 @@ export const useTimerStore = defineStore('timer', {
       learningContent = '',
       taskId = null,
     }) {
+      // 挂起超过单颗上限的崩溃残留不应继续占用本机计时入口。
+      if (this.current && !blockingSnapshot()?.id) {
+        this.current = null
+        this.leaseLost = false
+      }
       if (this.current || this.rest || this.persisting || this.claiming) return false
       this.startError = ''
       this.claiming = true
       const claim = ++this.claimGeneration,
         owner = useAuthStore().user?.id
       const guest = activeAccountId() === null
-      const candidate = {
-        id: uid('s_'),
-        ...(guest ? { source: 'guest_local' } : {}),
-        subjectId,
-        mode,
-        activityType,
-        learningContent: String(learningContent).trim().slice(0, 100),
-        taskId,
-        plannedMin: mode === 'stopwatch' ? 0 : plannedMin,
-        startedAt: Math.trunc(clockNow()),
-        deviceId: presenceDeviceId(),
-        pauseAccum: 0,
-        maxPauseMs: 0,
-        pausedAt: null,
-        paused: false,
-      }
       try {
-        if (candidate.startedAt < 1767225600000) {
-          this.startError = '本机时间异常，请联网校准后开始计时'
-          return false
-        }
-        if (!guest && useAuthStore().isLoggedIn && navigator.onLine !== false) {
-          try {
-            const lease = await timerApi.start({
-              session_id: candidate.id,
-              device_id: candidate.deviceId,
-              started_at: candidate.startedAt,
-              label: candidate.learningContent,
-            })
-            if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
-            this.remoteLease = lease
-            candidate.onlineLease = true
-          } catch (e) {
-            if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
-            if (e.status) {
-              this.startError = e.message
-              this.remoteLease = e.data?.current || null
-              return false
+        const started = await withStartLock(async () => {
+          // 拿到锁后复查：另一标签页可能在本页检查之后写入快照
+          if (this.current || this.rest || this.persisting) {
+            this.startError = '本机已有进行中的计时'
+            return false
+          }
+          if (blockingSnapshot()?.id) {
+            this.startError = '另一个标签页正在计时，请先结束那边的记录'
+            return false
+          }
+          const candidate = {
+            id: uid('s_'),
+            ...(guest ? { source: 'guest_local' } : {}),
+            subjectId,
+            mode,
+            activityType,
+            learningContent: String(learningContent).trim().slice(0, 100),
+            taskId,
+            plannedMin: mode === 'stopwatch' ? 0 : plannedMin,
+            startedAt: Math.trunc(clockNow()),
+            deviceId: presenceDeviceId(),
+            pauseAccum: 0,
+            maxPauseMs: 0,
+            pausedAt: null,
+            paused: false,
+          }
+          if (candidate.startedAt < 1767225600000) {
+            this.startError = '本机时间异常，请联网校准后开始计时'
+            return false
+          }
+          if (!guest && useAuthStore().isLoggedIn && navigator.onLine !== false) {
+            try {
+              const lease = await timerApi.start({
+                session_id: candidate.id,
+                device_id: candidate.deviceId,
+                started_at: candidate.startedAt,
+                label: candidate.learningContent,
+              })
+              if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
+              this.remoteLease = lease
+              candidate.onlineLease = true
+            } catch (e) {
+              if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
+              if (e.status) {
+                this.startError = e.message
+                this.remoteLease = e.data?.current || null
+                return false
+              }
             }
           }
+          this.current = candidate
+          this.leaseLost = false
+          this.now = clockNow()
+          this.saveCurrent()
+          this.ensureTicker()
+          return true
+        })
+        if (!started && !this.startError) {
+          this.startError = '另一个标签页正在操作计时，请稍后重试'
         }
-        this.current = candidate
-        this.leaseLost = false
-        this.now = clockNow()
-        this.saveCurrent()
-        this.ensureTicker()
-        return true
+        return started
       } finally {
         if (claim === this.claimGeneration) this.claiming = false
       }
