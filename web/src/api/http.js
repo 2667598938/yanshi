@@ -6,8 +6,13 @@ const BASE = '/api/v1'
 
 // 共享同一个 refresh，避免并发请求各自刷新
 let refreshPromise = null
-function accountGuard(store,owner){
- if(store.user?.id!==owner){const error=new Error('账号已切换，旧请求已停止');error.code=40990;error.status=409;throw error}
+function accountGuard(store, owner) {
+  if (store.user?.id !== owner) {
+    const error = new Error('账号已切换，旧请求已停止')
+    error.code = 40990
+    error.status = 409
+    throw error
+  }
 }
 
 async function perform(url, options) {
@@ -36,7 +41,7 @@ function buildOptions(method, body, headers) {
 
 async function request(method, path, { body, query, auth = true, raw = false } = {}) {
   const authStore = useAuthStore()
-  const owner=authStore.user?.id
+  const owner = authStore.user?.id
   // undefined / null 的 query 值直接丢掉：URLSearchParams 会把它们拼成
   // 字面量 "undefined" / "null"，后端 int|None 校验失败 → 400。
   // 曾导致管理员删他人帖子必定 400（postApi.remove 不传 revision 时）。
@@ -44,7 +49,12 @@ async function request(method, path, { body, query, auth = true, raw = false } =
   const cleanQuery = query
     ? Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== null))
     : null
-  const url = BASE + path + (cleanQuery && Object.keys(cleanQuery).length ? '?' + new URLSearchParams(cleanQuery).toString() : '')
+  const url =
+    BASE +
+    path +
+    (cleanQuery && Object.keys(cleanQuery).length
+      ? '?' + new URLSearchParams(cleanQuery).toString()
+      : '')
   const headers = {}
   if (auth && authStore.accessToken) {
     headers['Authorization'] = 'Bearer ' + authStore.accessToken
@@ -52,21 +62,26 @@ async function request(method, path, { body, query, auth = true, raw = false } =
 
   let options = buildOptions(method, body, headers)
   let { res, data } = await perform(url, options)
-  if(auth)accountGuard(authStore,owner)
+  if (auth) accountGuard(authStore, owner)
 
   // access 过期：用 refresh 换一次，重试原请求（只重试一次）
-  if (res.status === 401 && auth && authStore.canRefresh && !['/auth/refresh','/auth/logout'].includes(path)) {
+  if (
+    res.status === 401 &&
+    auth &&
+    authStore.canRefresh &&
+    !['/auth/refresh', '/auth/logout'].includes(path)
+  ) {
     refreshPromise = refreshPromise || authStore.tryRefresh()
     const ok = await refreshPromise
     refreshPromise = null
-    if(auth)accountGuard(authStore,owner)
+    if (auth) accountGuard(authStore, owner)
     if (ok) {
       headers['Authorization'] = 'Bearer ' + authStore.accessToken
       options = buildOptions(method, body, headers)
       const retried = await perform(url, options)
       res = retried.res
       data = retried.data
-      if(auth)accountGuard(authStore,owner)
+      if (auth) accountGuard(authStore, owner)
     }
   }
 
@@ -93,7 +108,7 @@ async function request(method, path, { body, query, auth = true, raw = false } =
 // 流式 POST（SSE）：逐条解析 data: {...} 事件；401 时自动刷新一次后重试
 export async function streamPost(path, body, onEvent, { signal } = {}) {
   const authStore = useAuthStore()
-  const owner=authStore.user?.id
+  const owner = authStore.user?.id
   const url = BASE + path
   const doFetch = (token) =>
     fetch(url, {
@@ -108,14 +123,14 @@ export async function streamPost(path, body, onEvent, { signal } = {}) {
     })
 
   let res = await doFetch(authStore.accessToken)
-  accountGuard(authStore,owner)
+  accountGuard(authStore, owner)
   if (res.status === 401 && authStore.canRefresh) {
     refreshPromise = refreshPromise || authStore.tryRefresh()
     const ok = await refreshPromise
     refreshPromise = null
-    accountGuard(authStore,owner)
+    accountGuard(authStore, owner)
     if (ok) res = await doFetch(authStore.accessToken)
-    accountGuard(authStore,owner)
+    accountGuard(authStore, owner)
   }
   if (!res.ok) {
     let data = null
@@ -163,14 +178,21 @@ export async function streamPost(path, body, onEvent, { signal } = {}) {
       throw interrupted('流式事件格式无效，请重试')
     }
 
-    if ((event.type === 'delta' && typeof event.text !== 'string') ||
-        (event.type === 'done' && event.state !== undefined && event.state !== 'succeeded')) {
+    if (
+      (event.type === 'delta' && typeof event.text !== 'string') ||
+      (event.type === 'done' && event.state !== undefined && event.state !== 'succeeded')
+    ) {
       throw interrupted('流式事件内容无效，请重试')
     }
     const hasRun = event.run_id !== undefined || event.sequence !== undefined
-    if (hasRun && (typeof event.run_id !== 'string' || !event.run_id ||
-        !Number.isSafeInteger(event.sequence) || event.sequence < 1 ||
-        (runId && event.run_id !== runId))) {
+    if (
+      hasRun &&
+      (typeof event.run_id !== 'string' ||
+        !event.run_id ||
+        !Number.isSafeInteger(event.sequence) ||
+        event.sequence < 1 ||
+        (runId && event.run_id !== runId))
+    ) {
       throw interrupted('流式响应的运行标识无效，请重试')
     }
     const identity = hasRun ? event.run_id + ':' + event.sequence : id
@@ -260,22 +282,22 @@ export const http = {
 // 带鉴权拉取二进制（图片附件 view 接口需要 Authorization 头，<img> 标签无法带 token）
 export async function fetchBlob(url) {
   const authStore = useAuthStore()
-  const owner=authStore.user?.id
+  const owner = authStore.user?.id
   const doFetch = (token) =>
     fetch(url, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
   let res = await doFetch(authStore.accessToken)
-  accountGuard(authStore,owner)
+  accountGuard(authStore, owner)
   // access 过期：复用全局刷新一次后重试，避免令牌过期瞬间图片被误判为加载失败
   if (res.status === 401 && authStore.canRefresh) {
     refreshPromise = refreshPromise || authStore.tryRefresh()
     const ok = await refreshPromise
     refreshPromise = null
-    accountGuard(authStore,owner)
+    accountGuard(authStore, owner)
     if (ok) res = await doFetch(authStore.accessToken)
-    accountGuard(authStore,owner)
+    accountGuard(authStore, owner)
   }
   if (!res.ok) throw new Error('图片加载失败')
-  const blob=await res.blob()
-  accountGuard(authStore,owner)
+  const blob = await res.blob()
+  accountGuard(authStore, owner)
   return blob
 }

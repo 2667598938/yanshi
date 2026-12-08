@@ -1,96 +1,124 @@
 """AI 入参。"""
-from typing import Annotated, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, UUID4, model_validator
 
-Scene = Literal['general', 'kaoyan', 'essay', 'plan', 'review', 'interview']
-Provider = Literal['deepseek', 'moonshot', 'zhipu', 'siliconflow', 'openai', 'custom',
-                  'claude', 'gemini', 'qwen', 'doubao']
+from typing import Annotated, Literal
+
+from pydantic import (
+    UUID4,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StringConstraints,
+    model_validator,
+)
+
+Scene = Literal["general", "kaoyan", "essay", "plan", "review", "interview"]
+Provider = Literal[
+    "deepseek",
+    "moonshot",
+    "zhipu",
+    "siliconflow",
+    "openai",
+    "custom",
+    "claude",
+    "gemini",
+    "qwen",
+    "doubao",
+]
 
 
 class ChatInput(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra="forbid")
 
-    scene: Scene = 'general'
+    scene: Scene = "general"
     content: str = Field(min_length=1, max_length=4000)
-    conversation_id: Optional[int] = None
+    conversation_id: int | None = None
     image_keys: list[str] = Field(default_factory=list, max_length=4)
     use_tools: bool = False
     use_search: bool = False
-    context: Optional[dict] = None      # 复盘等场景附带的本地统计数据
+    context: dict | None = None  # 复盘等场景附带的本地统计数据
 
 
 class MistakeExtractInput(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     image_key: str = Field(min_length=1, max_length=200)
 
 
 class MistakeExtraction(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     content: str = Field(min_length=1, max_length=4000)
-    reason: Literal['calc', 'concept', 'review', 'method', 'careless', 'other'] = 'other'
+    reason: Literal["calc", "concept", "review", "method", "careless", "other"] = "other"
 
 
 class ConversationCreate(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    title: str = Field(default='新对话', max_length=80)
-    scene: Scene = 'general'
+    title: str = Field(default="新对话", max_length=80)
+    scene: Scene = "general"
 
 
 class ConversationUpdate(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     title: str = Field(min_length=1, max_length=80)
 
 
 class AIPreferencesInput(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra="forbid")
     context_turns: int = Field(ge=0, le=50)
 
 
 class AIKeyInput(BaseModel):
     # None = 未指定：由服务端按服务商自动探测（见 save_key）；显式 true/false 为手动改写。
-    supports_images: Optional[bool] = None
-    supports_tools: Optional[bool] = None
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    supports_images: bool | None = None
+    supports_tools: bool | None = None
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    provider: Provider = 'deepseek'
-    base_url: str = Field(default='', max_length=200)
-    model: str = Field(default='', max_length=120)
-    api_key: Optional[str] = Field(default=None, min_length=8, max_length=400)
+    provider: Provider = "deepseek"
+    base_url: str = Field(default="", max_length=200)
+    model: str = Field(default="", max_length=120)
+    api_key: str | None = Field(default=None, min_length=8, max_length=400)
 
 
 class AIModelsInput(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    provider: Provider = 'deepseek'
-    base_url: str = Field(default='', max_length=200)
-    api_key: str = Field(default='', max_length=400)   # 留空则用已保存的 Key
+    provider: Provider = "deepseek"
+    base_url: str = Field(default="", max_length=200)
+    api_key: str = Field(default="", max_length=400)  # 留空则用已保存的 Key
     force_refresh: bool = False
 
 
-PlatformName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+PlatformName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
 BaseURL = Annotated[str, StringConstraints(min_length=1, max_length=350)]
-ProviderModelID = Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=r'^[^\x00-\x20\x7f]+$')]
-Protocol = Literal['openai_compatible', 'anthropic']
-Capability = Literal['text', 'vision', 'tools', 'reasoning']
+ProviderModelID = Annotated[
+    str, StringConstraints(min_length=1, max_length=200, pattern=r"^[^\x00-\x20\x7f]+$")
+]
+Protocol = Literal["openai_compatible", "anthropic"]
+Capability = Literal["text", "vision", "tools", "reasoning"]
 Capabilities = Annotated[list[Capability], Field(max_length=4)]
-ModelStatus = Literal['draft', 'published', 'unlisted', 'disabled']
-ModelAccess = Literal['restricted', 'all']
-CurrencyCode = Annotated[str, StringConstraints(pattern=r'^[A-Z]{3}$')]
-PriceDecimal = Annotated[str, StringConstraints(pattern=r'^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,8})?$')]
+ModelStatus = Literal["draft", "published", "unlisted", "disabled"]
+ModelAccess = Literal["restricted", "all"]
+CurrencyCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+PriceDecimal = Annotated[
+    str, StringConstraints(pattern=r"^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,8})?$")
+]
 
 
 class PlatformInput(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra="forbid")
 
 
 class PlatformPatch(PlatformInput):
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def validate_fields(self):
-        nullable = {'supplier_rates', 'probe_max_cost_minor', 'supplier_pricing_draft'}
-        if not self.model_fields_set or any(getattr(self, field) is None for field in self.model_fields_set - nullable):
-            raise ValueError('必须提供有效的变更字段')
+        nullable = {"supplier_rates", "probe_max_cost_minor", "supplier_pricing_draft"}
+        if not self.model_fields_set or any(
+            getattr(self, field) is None for field in self.model_fields_set - nullable
+        ):
+            raise ValueError("必须提供有效的变更字段")
         return self
 
 
@@ -121,7 +149,10 @@ class AISupplierRates(PlatformInput):
 
 
 class AIPricingTier(PlatformInput):
-    condition: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
+    condition: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+        | None
+    ) = None
     input: PriceDecimal | None = None
     output: PriceDecimal | None = None
     cache_read: PriceDecimal | None = None
@@ -136,27 +167,40 @@ class AICreditConversion(PlatformInput):
 
 
 class AISupplierPricingDraft(PlatformInput):
-    basis: Literal['per_million_tokens', 'per_request']
-    unit: CurrencyCode | Literal['platform_credit']
+    basis: Literal["per_million_tokens", "per_request"]
+    unit: CurrencyCode | Literal["platform_credit"]
     tiers: Annotated[list[AIPricingTier], Field(min_length=1, max_length=12)]
     group: PlatformName | None = None
     group_multiplier: PriceDecimal | None = None
     credit_conversion: AICreditConversion | None = None
-    source: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=350)] | None = None
+    source: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=350)]
+        | None
+    ) = None
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def validate_prices(self):
-        if self.unit != 'platform_credit' and self.credit_conversion is not None:
-            raise ValueError('仅站内额度价格可填写充值换算')
+        if self.unit != "platform_credit" and self.credit_conversion is not None:
+            raise ValueError("仅站内额度价格可填写充值换算")
         conditions = {tier.condition for tier in self.tiers}
         if len(self.tiers) > 1 and (None in conditions or len(conditions) != len(self.tiers)):
-            raise ValueError('多档费率必须明确且分别填写适用条件')
+            raise ValueError("多档费率必须明确且分别填写适用条件")
         for tier in self.tiers:
-            token_rates = (tier.input, tier.output, tier.cache_read, tier.cache_write, tier.cache_write_1h)
-            if self.basis == 'per_request' and (tier.per_request is None or any(rate is not None for rate in token_rates)):
-                raise ValueError('按次费率必须填写每次价格')
-            if self.basis == 'per_million_tokens' and (tier.input is None or tier.output is None or tier.per_request is not None):
-                raise ValueError('按 Token 费率必须填写输入和输出价格')
+            token_rates = (
+                tier.input,
+                tier.output,
+                tier.cache_read,
+                tier.cache_write,
+                tier.cache_write_1h,
+            )
+            if self.basis == "per_request" and (
+                tier.per_request is None or any(rate is not None for rate in token_rates)
+            ):
+                raise ValueError("按次费率必须填写每次价格")
+            if self.basis == "per_million_tokens" and (
+                tier.input is None or tier.output is None or tier.per_request is not None
+            ):
+                raise ValueError("按 Token 费率必须填写输入和输出价格")
         return self
 
 
@@ -188,7 +232,7 @@ class AIProbeInput(PlatformInput):
     capability: Capability
 
 
-StatementReference = Annotated[str, StringConstraints(pattern=r'^[A-Za-z0-9_.:-]{1,128}$')]
+StatementReference = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,128}$")]
 
 
 class AIStatementEntryInput(PlatformInput):
@@ -207,7 +251,7 @@ class AIRoutingInput(PlatformInput):
 class AIPlatformChatInput(PlatformInput):
     model_id: UUID4
     request_id: UUID4 | None = None
-    scene: Scene = 'general'
+    scene: Scene = "general"
     content: str | None = Field(default=None, min_length=1, max_length=4000)
     conversation_id: int | None = None
     image_keys: list[str] = Field(default_factory=list, max_length=4)

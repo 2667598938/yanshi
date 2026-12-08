@@ -17,8 +17,9 @@ export async function copyText(value) {
   const start = active?.selectionStart
   const end = active?.selectionEnd
   const selection = doc.getSelection()
-  const ranges = selection ? Array.from({ length: selection.rangeCount }, (_, i) =>
-    selection.getRangeAt(i).cloneRange()) : []
+  const ranges = selection
+    ? Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i).cloneRange())
+    : []
   const input = doc.createElement('textarea')
   input.value = text
   input.readOnly = true

@@ -11,7 +11,12 @@ it('换号和后到的旧请求不能覆盖当前账号的未读数；隐藏页�
   vi.stubGlobal('document', { visibilityState: 'visible' })
   auth.user = { id: 1 }
   let finishOld
-  messageApi.unread.mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve }))
+  messageApi.unread.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishOld = resolve
+      }),
+  )
   const old = store.refresh()
   auth.user = { id: 2 }
   messageApi.unread.mockResolvedValueOnce({ count: 3 })

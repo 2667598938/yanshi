@@ -26,9 +26,7 @@ def test_member_lifecycle(client):
     mid = m["id"]
 
     # 改名
-    r = client.put(
-        f"/api/v1/admin/members/{mid}", headers=ah, json={"nickname": "新名字"}
-    )
+    r = client.put(f"/api/v1/admin/members/{mid}", headers=ah, json={"nickname": "新名字"})
     assert r.status_code == 200 and r.json()["data"]["nickname"] == "新名字"
 
     # 封禁后无法登录
@@ -69,8 +67,7 @@ def test_member_lifecycle(client):
     # 账号只可封禁，不能清理学习数据。
     assert client.delete(f"/api/v1/admin/members/{mid}", headers=ah).status_code == 403
     assert any(
-        x["id"] == mid
-        for x in client.get("/api/v1/admin/members", headers=ah).json()["data"]
+        x["id"] == mid for x in client.get("/api/v1/admin/members", headers=ah).json()["data"]
     )
     assert login(client, "adm1@test.com", "NewPass2028")["access_token"]
 
@@ -79,9 +76,7 @@ def test_announcement_crud_and_public(client):
     admin = login(client, **ADMIN)
     ah = h(admin["access_token"])
 
-    r = client.post(
-        "/api/v1/admin/announcements", headers=ah, json={"content": "本周六模考"}
-    )
+    r = client.post("/api/v1/admin/announcements", headers=ah, json={"content": "本周六模考"})
     assert r.status_code == 200, r.text
     aid = r.json()["data"]["id"]
 
@@ -96,15 +91,10 @@ def test_announcement_crud_and_public(client):
         ).status_code
         == 200
     )
-    assert all(
-        a["id"] != aid for a in client.get("/api/v1/announcements").json()["data"]
-    )
+    assert all(a["id"] != aid for a in client.get("/api/v1/announcements").json()["data"])
 
     # 删除
-    assert (
-        client.delete(f"/api/v1/admin/announcements/{aid}", headers=ah).status_code
-        == 200
-    )
+    assert client.delete(f"/api/v1/admin/announcements/{aid}", headers=ah).status_code == 200
 
 
 def test_overview_export_audit_config(client):
@@ -116,9 +106,7 @@ def test_overview_export_audit_config(client):
     assert ov.status_code == 200, ov.text
     data = ov.json()["data"]
     assert data["member_count"] == 2
-    assert (
-        data["room_member_count"] == 1
-    )  # Creating an account grants no room membership.
+    assert data["room_member_count"] == 1  # Creating an account grants no room membership.
     assert "total_focus_sec" not in data and "attachment_bytes" in data
 
     ex = client.get("/api/v1/admin/export", headers=ah)

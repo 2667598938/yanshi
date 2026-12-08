@@ -1,7 +1,6 @@
-import secrets
 import re
+import secrets
 from datetime import timedelta
-from typing import Optional
 
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select, update
@@ -20,6 +19,7 @@ from ..schemas.account import (
     ResetVerifyInput,
     TokenInput,
 )
+from ..services.profile import profile_write
 from ..services.security import (
     REFRESH_COOKIE,
     clear_refresh_cookie,
@@ -29,7 +29,6 @@ from ..services.security import (
     verify_password,
 )
 from ..services.transient import deliver, digest
-from ..services.profile import profile_write
 from .public import config_get
 
 router = APIRouter(prefix="/api/v1", tags=["auth"])
@@ -77,9 +76,7 @@ def email_code(body: EmailCodeInput, request: Request):
     # 注册邮箱的归属判断发生在验证码校验之后。
     if body.scene == "reset":
         with request.app.state.session_factory() as db:
-            exists = db.scalar(
-                select(User.id).where(User.email == email, User.status != "deleted")
-            )
+            exists = db.scalar(select(User.id).where(User.email == email, User.status != "deleted"))
         if not exists:
             return ok({"sent": True})
 
@@ -103,9 +100,7 @@ def email_code(body: EmailCodeInput, request: Request):
 
 
 @router.post("/auth/register")
-def register(
-    body: RegisterInput, request: Request, response: Response, db=Depends(get_db)
-):
+def register(body: RegisterInput, request: Request, response: Response, db=Depends(get_db)):
     if request.app.state.settings.auth_password_only:
         raise ApiError(403, 40301, "内测期间请联系管理员创建账号")
     if not config_get(db, "registration_open", False):
@@ -119,9 +114,7 @@ def register(
 
     if not verify_code(store, "register-code:" + digest(body.email), body.code):
         raise ApiError(400, 40001, "邮箱验证码错误或过期")
-    if db.scalar(
-        select(User.id).where(User.email == body.email, User.status != "deleted")
-    ):
+    if db.scalar(select(User.id).where(User.email == body.email, User.status != "deleted")):
         raise ApiError(409, 40901, "该邮箱已注册，请直接登录")
 
     now = clock(request)
@@ -197,9 +190,7 @@ def register(
 
 
 @router.post("/auth/email-login")
-def email_login(
-    body: EmailLoginInput, request: Request, response: Response, db=Depends(get_db)
-):
+def email_login(body: EmailLoginInput, request: Request, response: Response, db=Depends(get_db)):
     if request.app.state.settings.auth_password_only:
         raise ApiError(403, 40301, "内测期间仅支持账号密码登录")
     store = request.app.state.transient
@@ -212,9 +203,7 @@ def email_login(
 
     now = clock(request)
     ua = request.headers.get("user-agent", "")
-    user = db.scalar(
-        select(User).where(User.email == body.email, User.status != "deleted")
-    )
+    user = db.scalar(select(User).where(User.email == body.email, User.status != "deleted"))
     registered = False
     if user is None:
         if not config_get(db, "registration_open", False):
@@ -364,24 +353,21 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
 def refresh(
     request: Request,
     response: Response,
-    body: Optional[TokenInput] = None,
+    body: TokenInput | None = None,
     db=Depends(get_db),
 ):
-    token = (
-        body.refresh_token if body and body.refresh_token else ""
-    ) or request.cookies.get(REFRESH_COOKIE, "")
+    token = (body.refresh_token if body and body.refresh_token else "") or request.cookies.get(
+        REFRESH_COOKIE, ""
+    )
     if not token:
         raise ApiError(401, 40101, "请重新登录")
     data = decode(request, token, "refresh")
     now = clock(request)
     user = db.get(User, int(data["sub"]))
-    if (
-        not user
-        or user.token_version != data.get("ver")
-        or user.status in ("banned", "deleted")
-    ):
+    if not user or user.token_version != data.get("ver") or user.status in ("banned", "deleted"):
         raise ApiError(401, 40101, "请重新登录")
     from ..services.session_security import require_active_session
+
     require_active_session(request, db, data, allow_legacy=True)
     result = db.execute(
         update(RefreshToken)
@@ -396,7 +382,7 @@ def refresh(
     if result.rowcount != 1:
         raise ApiError(401, 40101, "此刷新凭证已失效，请重新登录")
     db.commit()
-    tokens = issue_session(request, db, user, response, now, session_id=data.get('sid'))
+    tokens = issue_session(request, db, user, response, now, session_id=data.get("sid"))
     db.commit()
     return ok(tokens)
 
@@ -405,29 +391,35 @@ def refresh(
 def logout(
     request: Request,
     response: Response,
-    body: Optional[TokenInput] = None,
+    body: TokenInput | None = None,
     db=Depends(get_db),
 ):
-    token = (
-        body.refresh_token if body and body.refresh_token else ""
-    ) or request.cookies.get(REFRESH_COOKIE, "")
+    token = (body.refresh_token if body and body.refresh_token else "") or request.cookies.get(
+        REFRESH_COOKIE, ""
+    )
     from ..services.session_security import revoke_session
-    candidates=[(token,'refresh')]
-    header=request.headers.get('authorization','')
-    if header.startswith('Bearer '):candidates.append((header[7:],'access'))
-    revoked=set()
-    for candidate,kind in candidates:
-        if not candidate:continue
-        try:data=decode(request,candidate,kind)
-        except ApiError:continue
-        if kind=='refresh':
+
+    candidates = [(token, "refresh")]
+    header = request.headers.get("authorization", "")
+    if header.startswith("Bearer "):
+        candidates.append((header[7:], "access"))
+    revoked = set()
+    for candidate, kind in candidates:
+        if not candidate:
+            continue
+        try:
+            data = decode(request, candidate, kind)
+        except ApiError:
+            continue
+        if kind == "refresh":
             db.execute(
                 update(RefreshToken)
-                .where(RefreshToken.id == digest(data["jti"]),RefreshToken.user_id == int(data['sub']))
+                .where(
+                    RefreshToken.id == digest(data["jti"]), RefreshToken.user_id == int(data["sub"])
+                )
                 .values(revoked_at=clock(request))
             )
-            from ..models import RoomPresence
-            from ..models import DevicePresence
+            from ..models import DevicePresence, RoomPresence
 
             if not db.scalar(
                 select(DevicePresence.user_id)
@@ -439,8 +431,9 @@ def logout(
                     .where(RoomPresence.user_id == int(data["sub"]))
                     .values(status="offline", focus_started_at=None)
                 )
-        if data.get('sid') not in revoked:
-            revoke_session(request,db,data);revoked.add(data.get('sid'))
+        if data.get("sid") not in revoked:
+            revoke_session(request, db, data)
+            revoked.add(data.get("sid"))
     db.commit()
     clear_refresh_cookie(response)
     return ok()
@@ -514,9 +507,7 @@ def reset_password(
     store = request.app.state.transient
     if not verify_code(store, "reset-code:" + digest(body.email), body.code):
         raise ApiError(400, 40001, "验证码错误或过期")
-    user = db.scalar(
-        select(User).where(User.email == body.email, User.status != "deleted")
-    )
+    user = db.scalar(select(User).where(User.email == body.email, User.status != "deleted"))
     if not user:
         raise ApiError(400, 40001, "账号不存在")
     user.password_hash = hash_password(body.password)

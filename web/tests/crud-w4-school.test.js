@@ -10,7 +10,10 @@ import { askConfirm } from '../src/composables/useConfirm'
 
 const toast = vi.hoisted(() => vi.fn())
 const route = vi.hoisted(() => ({ query: {} }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }), useRoute: () => route }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
+  useRoute: () => route,
+}))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
 vi.mock('../src/api', () => ({
@@ -26,18 +29,31 @@ beforeEach(() => {
   vi.clearAllMocks()
   askConfirm.mockResolvedValue(true)
 })
-afterEach(async () => { wrapper?.unmount(); await db.delete() })
+afterEach(async () => {
+  wrapper?.unmount()
+  await db.delete()
+})
 
 async function render(rows) {
   await db.open()
   schoolApi.list.mockResolvedValue(rows)
   wrapper = mount(SchoolAdminView, { global: { stubs: { BlobImage: true } } })
-  await vi.waitFor(() => expect(wrapper.get('input[maxlength="80"]').element.value).toBe(rows[0]?.name || ''))
+  await vi.waitFor(() =>
+    expect(wrapper.get('input[maxlength="80"]').element.value).toBe(rows[0]?.name || ''),
+  )
   await wrapper.get('.advanced-toggle').trigger('click')
   await flushPromises()
 }
 
-const row = (over = {}) => ({ key: 'fudan', name: '复旦大学', short: '复旦', info: {}, album_keys: [], sort_order: 5, ...over })
+const row = (over = {}) => ({
+  key: 'fudan',
+  name: '复旦大学',
+  short: '复旦',
+  info: {},
+  album_keys: [],
+  sort_order: 5,
+  ...over,
+})
 
 it('排序是步进器不是裸 number 输入：±1 步进', async () => {
   await render([row()])
@@ -69,9 +85,9 @@ it('删除院校走 danger 口径二次确认，确认后才调接口', async ()
   const delBtn = wrapper.findAll('button').find((b) => b.text().trim() === '删除')
   await delBtn.trigger('click')
   await flushPromises()
-  expect(askConfirm).toHaveBeenCalledWith(
-    '删除这所院校？删除后，首页与梦校墙将不再展示它。',
-    { danger: true, confirmLabel: '删除' },
-  )
+  expect(askConfirm).toHaveBeenCalledWith('删除这所院校？删除后，首页与梦校墙将不再展示它。', {
+    danger: true,
+    confirmLabel: '删除',
+  })
   expect(schoolApi.remove).toHaveBeenCalledWith('fudan')
 })

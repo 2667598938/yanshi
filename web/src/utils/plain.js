@@ -5,7 +5,13 @@ export function toPlain(value) {
   const raw = toRaw(value)
   if (Array.isArray(raw)) return raw.map(toPlain)
   if (raw && typeof raw === 'object') {
-    if (raw instanceof Date || raw instanceof Blob || raw instanceof ArrayBuffer || ArrayBuffer.isView(raw)) return raw
+    if (
+      raw instanceof Date ||
+      raw instanceof Blob ||
+      raw instanceof ArrayBuffer ||
+      ArrayBuffer.isView(raw)
+    )
+      return raw
     return Object.fromEntries(Object.entries(raw).map(([key, item]) => [key, toPlain(item)]))
   }
   return raw

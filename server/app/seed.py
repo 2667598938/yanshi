@@ -37,23 +37,22 @@ def seed(db, settings: Settings, echo=print):
             ("2028 考研复试", "2028-03-20", "2028", 3),
         ]
         for title, date, year, order in events:
-            db.add(
-                OfficialEvent(title=title, event_date=date, year=year, sort_order=order)
-            )
+            db.add(OfficialEvent(title=title, event_date=date, year=year, sort_order=order))
 
     # 内置十二校（集中配置表见 builtin_schools.py；只补缺失的全局行，
     # 已有行只同步 assets_pending 标记，不动名称/简称等已存数据）
     from .builtin_schools import BUILTIN_SCHOOLS
 
     for item in BUILTIN_SCHOOLS:
-        row = db.scalar(
-            select(School).where(School.key == item["key"], School.owner_id.is_(None))
-        )
+        row = db.scalar(select(School).where(School.key == item["key"], School.owner_id.is_(None)))
         if row is None:
             db.add(
                 School(
-                    key=item["key"], name=item["name"], short=item["short"],
-                    is_builtin=True, sort_order=item["sort_order"],
+                    key=item["key"],
+                    name=item["name"],
+                    short=item["short"],
+                    is_builtin=True,
+                    sort_order=item["sort_order"],
                     assets_pending=item["assets_pending"],
                 )
             )
@@ -90,9 +89,7 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--quiet", action="store_true", help="不在自动发布日志打印初始密码"
-    )
+    parser.add_argument("--quiet", action="store_true", help="不在自动发布日志打印初始密码")
     args = parser.parse_args()
     settings = Settings()
     _, sessions = make_database(settings.database_url)

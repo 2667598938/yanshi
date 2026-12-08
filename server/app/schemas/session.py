@@ -1,9 +1,11 @@
 """Completed learning sessions; ongoing timers live in owner-scoped leases."""
 
 import math
-from datetime import datetime, timezone, timedelta
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 from ..time import utcnow
 
 MIN_START_MS = 1767225600000  # 2026-01-01 UTC, explicitly chosen product boundary.
@@ -37,11 +39,8 @@ def normalize_session(record):
     value = CompletedSession.model_validate(record)
     if value.startedAt < MIN_START_MS or value.endedAt < value.startedAt:
         raise ValueError("invalid session interval")
-    now = int(utcnow().replace(tzinfo=timezone.utc).timestamp() * 1000)
-    if (
-        value.endedAt > now + 300000
-        or value.pauseAccum > value.endedAt - value.startedAt
-    ):
+    now = int(utcnow().replace(tzinfo=UTC).timestamp() * 1000)
+    if value.endedAt > now + 300000 or value.pauseAccum > value.endedAt - value.startedAt:
         raise ValueError("invalid future interval or pause")
     if value.mode == "timer" and value.plannedMin < 1:
         raise ValueError("countdown requires a plan")
@@ -78,10 +77,6 @@ def normalize_session(record):
         date=datetime.fromtimestamp(value.startedAt / 1000, CN).date().isoformat(),
         end_reason="completed"
         if status == "done"
-        else (
-            reason
-            if reason in {"timeout", "pause_timeout", "abandoned"}
-            else "abandoned"
-        ),
+        else (reason if reason in {"timeout", "pause_timeout", "abandoned"} else "abandoned"),
     )
     return clean

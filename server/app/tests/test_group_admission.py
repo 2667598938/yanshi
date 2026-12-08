@@ -1,7 +1,8 @@
 """Retired global-group grants cannot be used to bypass room consent."""
 
-from app.models import StudyGroupMember, RoomMember
 from sqlalchemy import select
+
+from app.models import RoomMember, StudyGroupMember
 from app.tests.test_sync import headers
 
 
@@ -15,9 +16,7 @@ def test_old_global_group_routes_are_retired_without_membership_changes(client):
         ("post", "/api/v1/admin/group-members/1", {}),
         ("delete", "/api/v1/admin/group-members/1", None),
     ]:
-        r = getattr(client, method)(
-            path, headers=h, **({"json": body} if body is not None else {})
-        )
+        r = getattr(client, method)(path, headers=h, **({"json": body} if body is not None else {}))
         assert r.status_code == 410, r.text
     with client.app.state.session_factory() as db:
         assert db.scalars(select(StudyGroupMember)).all() == []

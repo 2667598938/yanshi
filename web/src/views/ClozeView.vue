@@ -9,22 +9,39 @@
       <h2>新增卡片</h2>
       <label class="field">
         <span>挖空文本</span>
-        <textarea v-model="form.front" rows="3" maxlength="5000"
-          placeholder="例如：____ 是马克思主义中国化时代化的最新成果（答案处留空或写 ____）"></textarea>
+        <textarea
+          v-model="form.front"
+          rows="3"
+          maxlength="5000"
+          placeholder="例如：____ 是马克思主义中国化时代化的最新成果（答案处留空或写 ____）"
+        ></textarea>
       </label>
       <label class="field">
         <span>答案</span>
-        <input v-model="form.answer" type="text" maxlength="500" placeholder="例如：习近平新时代中国特色社会主义思想" />
+        <input
+          v-model="form.answer"
+          type="text"
+          maxlength="500"
+          placeholder="例如：习近平新时代中国特色社会主义思想"
+        />
       </label>
       <label class="field">
         <span>科目（可选）</span>
-        <input v-model="form.subject" type="text" list="cloze-subjects" maxlength="100" placeholder="例如：政治" />
+        <input
+          v-model="form.subject"
+          type="text"
+          list="cloze-subjects"
+          maxlength="100"
+          placeholder="例如：政治"
+        />
         <datalist id="cloze-subjects">
           <option v-for="name in subjectNames" :key="name" :value="name" />
         </datalist>
       </label>
       <div class="form-actions">
-        <button class="btn-primary" :disabled="!canSubmit || busy" @click="addCard">新增卡片</button>
+        <button class="btn-primary" :disabled="!canSubmit || busy" @click="addCard">
+          新增卡片
+        </button>
       </div>
       <p v-if="error" class="error">{{ error }}</p>
     </section>
@@ -83,9 +100,9 @@ const filterSubject = ref('')
 const form = ref({ front: '', answer: '', subject: '' })
 
 const canSubmit = computed(() => form.value.front.trim() && form.value.answer.trim())
-const filtered = computed(() => filterSubject.value
-  ? cards.value.filter((c) => c.subject === filterSubject.value)
-  : cards.value)
+const filtered = computed(() =>
+  filterSubject.value ? cards.value.filter((c) => c.subject === filterSubject.value) : cards.value,
+)
 
 async function load() {
   loading.value = true
@@ -149,9 +166,21 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page { max-width: 860px; margin: 0 auto; padding: 20px 16px 80px; }
-.page-head h1 { font-size: 22px; margin: 0 0 4px; color: #1e1b4b; }
-.page-head .sub { margin: 0 0 16px; color: #64748b; font-size: 14px; }
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 20px 16px 80px;
+}
+.page-head h1 {
+  font-size: 22px;
+  margin: 0 0 4px;
+  color: #1e1b4b;
+}
+.page-head .sub {
+  margin: 0 0 16px;
+  color: #64748b;
+  font-size: 14px;
+}
 .glass-card {
   background: rgba(255, 255, 255, 0.72);
   backdrop-filter: blur(12px);
@@ -161,39 +190,155 @@ onMounted(load)
   margin-bottom: 16px;
   box-shadow: 0 8px 24px rgba(79, 70, 229, 0.08);
 }
-.glass-card h2 { font-size: 16px; margin: 0 0 12px; color: #312e81; }
-.field { display: block; margin-bottom: 12px; }
-.field > span { display: block; font-size: 13px; color: #475569; margin-bottom: 4px; }
-.field input, .field textarea, .list-tools select {
-  width: 100%; box-sizing: border-box;
-  border: 1px solid #c7d2fe; border-radius: 10px; padding: 9px 12px;
-  font-size: 14px; background: #fff; color: #1e293b;
+.glass-card h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+  color: #312e81;
 }
-.field input:focus, .field textarea:focus, .list-tools select:focus { outline: 2px solid #4f46e5; outline-offset: 0; border-color: #4f46e5; }
-.form-actions { display: flex; justify-content: flex-end; }
+.field {
+  display: block;
+  margin-bottom: 12px;
+}
+.field > span {
+  display: block;
+  font-size: 13px;
+  color: #475569;
+  margin-bottom: 4px;
+}
+.field input,
+.field textarea,
+.list-tools select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #c7d2fe;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 14px;
+  background: #fff;
+  color: #1e293b;
+}
+.field input:focus,
+.field textarea:focus,
+.list-tools select:focus {
+  outline: 2px solid #4f46e5;
+  outline-offset: 0;
+  border-color: #4f46e5;
+}
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
 .btn-primary {
-  background: linear-gradient(135deg, #4f46e5, #8b5cf6); color: #fff; border: none;
-  border-radius: 10px; padding: 9px 20px; font-size: 14px; cursor: pointer;
+  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 20px;
+  font-size: 14px;
+  cursor: pointer;
 }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .btn-ghost {
-  background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe;
-  border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+  background: #eef2ff;
+  color: #4f46e5;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
 }
-.btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-danger { background: #fff; color: #dc2626; border: 1px solid #fecaca; border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
-.error { color: #dc2626; font-size: 13px; margin: 8px 0 0; }
-.list-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-.list-head h2 { margin: 0; }
-.list-tools { display: flex; gap: 8px; align-items: center; }
-.list-tools select { width: auto; padding: 6px 10px; }
-.empty { color: #94a3b8; font-size: 14px; text-align: center; padding: 24px 0; margin: 0; }
-.cloze-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.cloze-item { border: 1px solid #e0e7ff; border-radius: 12px; padding: 14px; background: #fff; }
-.cloze-front { font-size: 15px; line-height: 1.7; color: #1e293b; white-space: pre-wrap; }
-.cloze-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-.tag { background: #eef2ff; color: #4f46e5; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
-.answer { font-size: 14px; color: #0f766e; font-weight: 600; }
-.answer.hidden { color: #94a3b8; font-weight: 400; }
-.cloze-actions { display: flex; gap: 8px; margin-top: 10px; }
+.btn-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-danger {
+  background: #fff;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.error {
+  color: #dc2626;
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.list-head h2 {
+  margin: 0;
+}
+.list-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.list-tools select {
+  width: auto;
+  padding: 6px 10px;
+}
+.empty {
+  color: #94a3b8;
+  font-size: 14px;
+  text-align: center;
+  padding: 24px 0;
+  margin: 0;
+}
+.cloze-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.cloze-item {
+  border: 1px solid #e0e7ff;
+  border-radius: 12px;
+  padding: 14px;
+  background: #fff;
+}
+.cloze-front {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #1e293b;
+  white-space: pre-wrap;
+}
+.cloze-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.tag {
+  background: #eef2ff;
+  color: #4f46e5;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.answer {
+  font-size: 14px;
+  color: #0f766e;
+  font-weight: 600;
+}
+.answer.hidden {
+  color: #94a3b8;
+  font-weight: 400;
+}
+.cloze-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
 </style>

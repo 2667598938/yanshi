@@ -54,19 +54,23 @@ it('点击周热力图日期会切换当天的专注、任务和错题详情', a
     const details = wrapper.get('.day-detail')
     expect(details.get('.dd-date').text()).toContain(dateLabel)
     expect(details.get('.dd-sum').text()).toBe(focus)
-    expect(details.findAll('.dd-link').map((link) => link.text().replace(/\s+/g, ' ').trim()))
-      .toEqual([mistakes, tasks])
+    expect(
+      details.findAll('.dd-link').map((link) => link.text().replace(/\s+/g, ' ').trim()),
+    ).toEqual([mistakes, tasks])
   }
 
   function dayCell(label) {
-    const cell = wrapper.findAll('.hm-week .wk-cell')
+    const cell = wrapper
+      .findAll('.hm-week .wk-cell')
       .find((day) => day.get('.wk-date').text() === label)
     expect(cell).toBeDefined()
     return cell
   }
 
   try {
-    const week = wrapper.findAll('#stats-heatmap .seg button').find((button) => button.text() === '周')
+    const week = wrapper
+      .findAll('#stats-heatmap .seg button')
+      .find((button) => button.text() === '周')
     await week.trigger('click')
     expectDay('2026/10/29', '40 分钟 · 1 次专注', '当天 1 项任务 （0 已完成）', '当天收录 2 道错题')
 

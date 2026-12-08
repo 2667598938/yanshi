@@ -18,12 +18,21 @@ let wrapper
 beforeEach(() => {
   vi.clearAllMocks()
   askConfirm.mockResolvedValue(true)
-  nodes.list = [{
-    id: 'node-1',
-    value: { node_name: '考研初试', target_date: '2026-12-31', show_on_home: false, custom_msg: '' },
-  }]
+  nodes.list = [
+    {
+      id: 'node-1',
+      value: {
+        node_name: '考研初试',
+        target_date: '2026-12-31',
+        show_on_home: false,
+        custom_msg: '',
+      },
+    },
+  ]
 })
-afterEach(() => { wrapper?.unmount() })
+afterEach(() => {
+  wrapper?.unmount()
+})
 
 async function openEdit() {
   wrapper = mount(TimeNodesView)
@@ -58,7 +67,11 @@ it('节点寄语与长寄语都有 500 字计数', async () => {
 it('保存中按钮禁用并显示保存中，重复点击只调一次保存', async () => {
   const sheet = await openEdit()
   let finish
-  nodes.save.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+  nodes.save.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
   const saveBtn = sheet.findAll('button').find((b) => b.text().includes('保存节点'))
   await saveBtn.trigger('click')
   await saveBtn.trigger('click')

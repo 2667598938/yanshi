@@ -1,10 +1,13 @@
 """学习数据同步接口（本地优先）。"""
 
-import logging, uuid, hashlib
-from fastapi import APIRouter, Depends, Request, Query
+import hashlib
+import logging
+import uuid
+
+from fastapi import APIRouter, Depends, Query, Request
 
 from ..deps import get_current_user, get_db
-from ..errors import ok, ApiError
+from ..errors import ApiError, ok
 from ..models import User
 from ..schemas.sync import SyncCommand
 from ..services import sync as sync_service

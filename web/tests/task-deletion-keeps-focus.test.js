@@ -46,11 +46,20 @@ it.each([
 
   const endedAt = new Date('2026-12-05T12:15:00+08:00').getTime()
   await db.sessions.add({
-    id: 'focus-original', taskId: target.id, subjectId: 'other',
-    learningContent: '既有任务专注', mode: 'timer', status: 'done',
-    plannedMin: 15, actualSec: 900, pausedMs: 0,
-    startedAt: endedAt - 900000, endedAt, date: '2026-12-05',
-    createdAt: endedAt, _rev: 4,
+    id: 'focus-original',
+    taskId: target.id,
+    subjectId: 'other',
+    learningContent: '既有任务专注',
+    mode: 'timer',
+    status: 'done',
+    plannedMin: 15,
+    actualSec: 900,
+    pausedMs: 0,
+    startedAt: endedAt - 900000,
+    endedAt,
+    date: '2026-12-05',
+    createdAt: endedAt,
+    _rev: 4,
   })
   const originalSession = await db.sessions.get('focus-original')
   const originalOther = await db.tasks.get(other.id)
@@ -73,7 +82,10 @@ it.each([
   const tombstones = await db.outbox.toArray()
   expect(tombstones).toHaveLength(1)
   expect(tombstones[0]).toMatchObject({
-    recordId: target.id, type: 'task', expectedRevision: 7, record: null,
+    recordId: target.id,
+    type: 'task',
+    expectedRevision: 7,
+    record: null,
   })
   expect(await db.sessions.count()).toBe(1)
   expect(await db.sessions.get(originalSession.id)).toEqual(originalSession)

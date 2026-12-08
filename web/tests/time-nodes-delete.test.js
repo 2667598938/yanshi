@@ -19,10 +19,17 @@ beforeEach(() => {
   vi.clearAllMocks()
   window.confirm = vi.fn(() => false)
   askConfirm.mockResolvedValue(true)
-  nodes.list = [{
-    id: 'node-1',
-    value: { node_name: '测试节点', target_date: '2026-12-31', show_on_home: false, custom_msg: '' },
-  }]
+  nodes.list = [
+    {
+      id: 'node-1',
+      value: {
+        node_name: '测试节点',
+        target_date: '2026-12-31',
+        show_on_home: false,
+        custom_msg: '',
+      },
+    },
+  ]
 })
 
 it('点删除并确认后调 store.remove，且不调用 window.confirm', async () => {

@@ -8,11 +8,12 @@
 - 精品资料：标记后须经现有资源审核流批准才生效，仅提示、不做新支付。
 - 自习室：文字房 20/50 人、音视频房 6 人免费；100 人文字房为 VIP 高级功能。
 """
+
 import uuid
 
-from app.tests.conftest import login
 from app.models import AIUsageDaily
 from app.services.ai_usage import day_key
+from app.tests.conftest import login
 from app.tests.test_rooms import ADMIN, h, make_member
 
 
@@ -74,14 +75,19 @@ def test_granted_user_can_read_historical_daily_limit(client):
     client.app.state.settings.ai_daily_limit = 2
     ah, member, headers = _member(client, "p5-grant@test.com", "授权同学")
     req = client.post(
-        "/api/v1/requests", headers=headers,
+        "/api/v1/requests",
+        headers=headers,
         json={"feature": "ai", "reason": "P5 授权额度测试"},
     )
     rid = req.json()["data"]["id"]
-    assert client.post(
-        f"/api/v1/admin/requests/{rid}/review", headers=ah,
-        json={"action": "approve", "note": "同意 AI"},
-    ).status_code == 200
+    assert (
+        client.post(
+            f"/api/v1/admin/requests/{rid}/review",
+            headers=ah,
+            json={"action": "approve", "note": "同意 AI"},
+        ).status_code
+        == 200
+    )
     historical_usage(client, member["id"], 2)
     usage = usage_after_blocked_chat(client, headers)
     assert usage["quota_kind"] == "granted" and usage["daily_limit"] == 2
@@ -92,23 +98,62 @@ def test_granted_user_can_read_historical_daily_limit(client):
 def test_free_user_core_flows_have_no_paywall(client):
     _, _, headers = _member(client, "p5-core@test.com", "打卡同学")
     changes = [
-        {"id": "s1", "expectedRevision": 0, "record": {
-            "id": "s1", "type": "subject", "name": "数学", "color": "#1a73e8",
-            "icon": "math", "tags": [], "order": 0, "archived": 0, "builtin": 0,
-            "createdAt": 1767225600000}},
-        {"id": "t1", "expectedRevision": 0, "record": {
-            "id": "t1", "type": "task", "title": "做极限", "subjectId": "s1",
-            "phase": "base", "acceptCriteria": "", "dueDate": "", "done": 0,
-            "doneAt": 0, "createdAt": 1767225600000}},
-        {"id": "sess1", "expectedRevision": 0, "record": {
-            "id": "sess1", "type": "session", "subjectId": "s1",
-            "startedAt": 1767225600000, "endedAt": 1767225660000, "actualSec": 60,
-            "mode": "stopwatch", "activityType": "", "plannedMin": 0,
-            "pauseAccum": 0, "status": "done", "date": "2026-01-01",
-            "note": "", "createdAt": 1767225660000}},
+        {
+            "id": "s1",
+            "expectedRevision": 0,
+            "record": {
+                "id": "s1",
+                "type": "subject",
+                "name": "数学",
+                "color": "#1a73e8",
+                "icon": "math",
+                "tags": [],
+                "order": 0,
+                "archived": 0,
+                "builtin": 0,
+                "createdAt": 1767225600000,
+            },
+        },
+        {
+            "id": "t1",
+            "expectedRevision": 0,
+            "record": {
+                "id": "t1",
+                "type": "task",
+                "title": "做极限",
+                "subjectId": "s1",
+                "phase": "base",
+                "acceptCriteria": "",
+                "dueDate": "",
+                "done": 0,
+                "doneAt": 0,
+                "createdAt": 1767225600000,
+            },
+        },
+        {
+            "id": "sess1",
+            "expectedRevision": 0,
+            "record": {
+                "id": "sess1",
+                "type": "session",
+                "subjectId": "s1",
+                "startedAt": 1767225600000,
+                "endedAt": 1767225660000,
+                "actualSec": 60,
+                "mode": "stopwatch",
+                "activityType": "",
+                "plannedMin": 0,
+                "pauseAccum": 0,
+                "status": "done",
+                "date": "2026-01-01",
+                "note": "",
+                "createdAt": 1767225660000,
+            },
+        },
     ]
     synced = client.post(
-        "/api/v1/sync/commands", headers=headers,
+        "/api/v1/sync/commands",
+        headers=headers,
         json={"operationId": uuid.uuid4().hex, "changes": changes},
     )
     assert synced.status_code == 200, synced.text
@@ -137,6 +182,7 @@ def test_vip_plans_default_pricing(client):
 
 def test_vip_expires_by_until_and_plans_cover_terms(client):
     from datetime import timedelta
+
     from sqlalchemy import select
 
     from app.models import User
@@ -162,7 +208,8 @@ def test_permanent_vip_no_longer_issued_but_legacy_is_flagged_for_admin(client):
     ah, member, headers = _member(client, "p5-legacy@test.com", "老永久同学")
     # 新发永久已被停售：管理员入口明确拒绝，不静默改成永久。
     r = client.put(
-        f"/api/v1/admin/members/{member['id']}", headers=ah,
+        f"/api/v1/admin/members/{member['id']}",
+        headers=ah,
         json={"vip_action": "permanent", "note": "P5 停售永久测试"},
     )
     assert r.status_code == 400 and "永久" in r.text
@@ -178,7 +225,8 @@ def test_permanent_vip_no_longer_issued_but_legacy_is_flagged_for_admin(client):
     assert any(x["id"] == member["id"] for x in legacy)
     # 兑换码可把 legacy 永久转为有到期时间的月卡类 VIP，不再是永久。
     invite = client.post(
-        "/api/v1/admin/invites", headers=ah,
+        "/api/v1/admin/invites",
+        headers=ah,
         json={"remark": "P5 转期", "vip_days": 30},
     ).json()["data"]
     redeemed = client.post("/api/v1/vip/redeem", headers=headers, json={"code": invite["code"]})
@@ -194,20 +242,30 @@ def test_premium_resource_needs_review_and_only_then_hints_paywall(client):
     _, _, viewer = _member(client, "p5-viewer@test.com", "免费查看")
     _grant_vip(client, ah, pub["id"], days=30)
     created = client.post(
-        "/api/v1/resources", headers=ph,
-        json={"title": "精品冲刺资料", "url": "https://example.com/share/premium.zip",
-              "code": "8899", "category": "其他", "intro": "精品测试",
-              "is_premium": True},
+        "/api/v1/resources",
+        headers=ph,
+        json={
+            "title": "精品冲刺资料",
+            "url": "https://example.com/share/premium.zip",
+            "code": "8899",
+            "category": "其他",
+            "intro": "精品测试",
+            "is_premium": True,
+        },
     )
     assert created.status_code == 200, created.text
     data = created.json()["data"]
     # 标记只是申请：审核前不生效、不对外宣称精品。
     assert data["premium_requested"] is True and data["is_premium"] is False
     rid = data["id"]
-    assert client.post(
-        f"/api/v1/admin/resources/{rid}/review", headers=ah,
-        json={"action": "approve", "expected_revision": 1},
-    ).status_code == 200
+    assert (
+        client.post(
+            f"/api/v1/admin/resources/{rid}/review",
+            headers=ah,
+            json={"action": "approve", "expected_revision": 1},
+        ).status_code
+        == 200
+    )
     mine = client.get("/api/v1/resources/mine", headers=ph).json()["data"]
     assert mine[0]["is_premium"] is True
     seen = client.get(f"/api/v1/resources/{rid}", headers=viewer).json()["data"]
@@ -216,14 +274,24 @@ def test_premium_resource_needs_review_and_only_then_hints_paywall(client):
     assert seen["code"] == "" and "premium.zip" not in seen["url"]
     # 普通资料没有精品提示。
     ordinary = client.post(
-        "/api/v1/resources", headers=ph,
-        json={"title": "普通资料", "url": "https://example.com/share/normal.zip",
-              "code": "", "category": "其他", "intro": "普通测试"},
+        "/api/v1/resources",
+        headers=ph,
+        json={
+            "title": "普通资料",
+            "url": "https://example.com/share/normal.zip",
+            "code": "",
+            "category": "其他",
+            "intro": "普通测试",
+        },
     ).json()["data"]
-    assert client.post(
-        f"/api/v1/admin/resources/{ordinary['id']}/review", headers=ah,
-        json={"action": "approve", "expected_revision": 1},
-    ).status_code == 200
+    assert (
+        client.post(
+            f"/api/v1/admin/resources/{ordinary['id']}/review",
+            headers=ah,
+            json={"action": "approve", "expected_revision": 1},
+        ).status_code
+        == 200
+    )
     seen2 = client.get(f"/api/v1/resources/{ordinary['id']}", headers=viewer).json()["data"]
     assert seen2["is_premium"] is False and seen2["premium_hint"] == ""
 
@@ -234,15 +302,18 @@ def test_large_room_is_vip_only_while_base_capacity_stays_free(client):
     _, vip_member, vip_h = _member(client, "p5-roomvip@test.com", "VIP 房主")
     _grant_vip(client, ah, vip_member["id"], days=30)
     base = {"accept_sharing": True, "visibility": "private"}
-    r = client.post("/api/v1/rooms", headers=free_h,
-                    json={**base, "name": "50人房", "capacity": 50})
+    r = client.post(
+        "/api/v1/rooms", headers=free_h, json={**base, "name": "50人房", "capacity": 50}
+    )
     assert r.status_code == 200, r.text
-    big = client.post("/api/v1/rooms", headers=free_h,
-                      json={**base, "name": "100人房", "capacity": 100})
+    big = client.post(
+        "/api/v1/rooms", headers=free_h, json={**base, "name": "100人房", "capacity": 100}
+    )
     assert big.status_code == 403, big.text
     assert "VIP" in big.text
-    vip_room = client.post("/api/v1/rooms", headers=vip_h,
-                           json={**base, "name": "VIP 100人房", "capacity": 100})
+    vip_room = client.post(
+        "/api/v1/rooms", headers=vip_h, json={**base, "name": "VIP 100人房", "capacity": 100}
+    )
     assert vip_room.status_code == 200, vip_room.text
     # 免费用户把已有 50 人房扩到 100 人同样被拦，基础功能不受影响。
     room_id = r.json()["data"]["id"]

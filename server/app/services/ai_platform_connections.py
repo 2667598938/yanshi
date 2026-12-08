@@ -13,36 +13,40 @@ from .ai_providers import Provider, ProviderError, normalize_base_url
 def get_connection(db, connection_id):
     connection = db.get(AIPlatformConnection, connection_id)
     if connection is None:
-        raise ApiError(404, 40421, '供应商连接不存在')
+        raise ApiError(404, 40421, "供应商连接不存在")
     return connection
 
 
 def connection_view(row):
     return {
-        'id': row.id, 'name': row.name, 'protocol': row.protocol,
-        'base_url': row.base_url, 'enabled': row.enabled, 'key_configured': True,
+        "id": row.id,
+        "name": row.name,
+        "protocol": row.protocol,
+        "base_url": row.base_url,
+        "enabled": row.enabled,
+        "key_configured": True,
     }
 
 
 def _encrypt(settings, key, row):
     value = key.get_secret_value()
     if not value or any(not 33 <= ord(char) <= 126 for char in value):
-        raise ApiError(400, 40021, '供应商凭据格式无效')
+        raise ApiError(400, 40021, "供应商凭据格式无效")
     return ai_key.encrypt(ai_key.platform_secret(settings), value, _aad(row))
 
 
 def _aad(row):
-    return f'platform-ai:{row.id}:{row.protocol}:{row.base_url}'
+    return f"platform-ai:{row.id}:{row.protocol}:{row.base_url}"
 
 
 def open_provider(row, settings):
     if not row.enabled:
-        raise ApiError(409, 40921, '供应商连接已停用')
+        raise ApiError(409, 40921, "供应商连接已停用")
     secret = ai_key.platform_secret(settings)
     try:
         key = ai_key.decrypt(secret, row.key_cipher, _aad(row))
     except (InvalidTag, ValueError):
-        raise ApiError(503, 50321, '供应商凭据无法读取') from None
+        raise ApiError(503, 50321, "供应商凭据无法读取") from None
     return Provider(row.protocol, row.base_url, key, proxy_url=settings.ai_egress_proxy_url)
 
 
@@ -57,22 +61,25 @@ def check_connection(db, settings, connection_id):
         catalog_count = None
     connection = get_connection(db, connection_id)
     if not connection.enabled or connection.revision != revision:
-        raise ApiError(409, 40921, '连接配置已变更，请重试')
+        raise ApiError(409, 40921, "连接配置已变更，请重试")
     if catalog_count is None:
-        raise ApiError(502, 50221, '供应商连接测试失败')
-    return {'connection_id': connection_id, 'status': 'reachable', 'catalog_count': catalog_count}
+        raise ApiError(502, 50221, "供应商连接测试失败")
+    return {"connection_id": connection_id, "status": "reachable", "catalog_count": catalog_count}
 
 
 def create(db, settings, actor_id, body):
     lock_configuration(db)
     row = AIPlatformConnection(
-        id=str(uuid4()), name=body.name, protocol=body.protocol,
-        base_url=normalize_base_url(body.base_url), enabled=body.enabled,
+        id=str(uuid4()),
+        name=body.name,
+        protocol=body.protocol,
+        base_url=normalize_base_url(body.base_url),
+        enabled=body.enabled,
     )
     row.key_cipher = _encrypt(settings, body.api_key, row)
     db.add(row)
     view = connection_view(row)
-    record_change(db, actor_id, 'connection.create', row.id, {'after': view})
+    record_change(db, actor_id, "connection.create", row.id, {"after": view})
     db.commit()
     return view
 
@@ -82,19 +89,19 @@ def update(db, settings, actor_id, connection_id, fields, *, rotate=False):
     row = get_connection(db, connection_id)
     before = connection_view(row)
     routes_before = routing_view(routing)
-    service_key = fields.get('api_key')
-    next_url = normalize_base_url(fields['base_url']) if 'base_url' in fields else row.base_url
-    next_protocol = fields.get('protocol', row.protocol)
+    service_key = fields.get("api_key")
+    next_url = normalize_base_url(fields["base_url"]) if "base_url" in fields else row.base_url
+    next_protocol = fields.get("protocol", row.protocol)
     target_changed = (next_url, next_protocol) != (row.base_url, row.protocol)
     if target_changed and service_key is None:
-        raise ApiError(400, 40021, '变更供应商地址或协议需要重新提供凭据')
+        raise ApiError(400, 40021, "变更供应商地址或协议需要重新提供凭据")
     row.base_url = next_url
     row.protocol = next_protocol
-    row.name = fields.get('name', row.name)
-    row.enabled = fields.get('enabled', row.enabled)
+    row.name = fields.get("name", row.name)
+    row.enabled = fields.get("enabled", row.enabled)
     if service_key is not None:
         row.key_cipher = _encrypt(settings, service_key, row)
-    if service_key is not None or before['enabled'] != row.enabled:
+    if service_key is not None or before["enabled"] != row.enabled:
         row.revision += 1
     invalidated = []
     if service_key is not None or not row.enabled:
@@ -102,15 +109,25 @@ def update(db, settings, actor_id, connection_id, fields, *, rotate=False):
         for model in models:
             remove_route(routing, model.id)
             if service_key is not None:
-                if model.status == 'published':
-                    model.status = 'draft'
+                if model.status == "published":
+                    model.status = "draft"
                 model.verified_capabilities = []
                 model.revision += 1
                 invalidated.append(model.id)
     result = connection_view(row)
-    record_change(db, actor_id, 'connection.rotate' if rotate else 'connection.update', row.id, {
-        'before': before, 'after': result, 'key_replaced': service_key is not None,
-        'invalidated_model_ids': invalidated, 'routing_before': routes_before, 'routing_after': routing_view(routing),
-    })
+    record_change(
+        db,
+        actor_id,
+        "connection.rotate" if rotate else "connection.update",
+        row.id,
+        {
+            "before": before,
+            "after": result,
+            "key_replaced": service_key is not None,
+            "invalidated_model_ids": invalidated,
+            "routing_before": routes_before,
+            "routing_after": routing_view(routing),
+        },
+    )
     db.commit()
     return result

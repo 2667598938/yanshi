@@ -53,19 +53,13 @@ def test_mistake_source_scopes_history_and_delete_replay_by_account(client):
     write_record(client, friend, create_operation, record_id, 0, friend_record)
     before_owner = pull_records(client, owner)
     before_friend = pull_records(client, friend)
-    assert before_owner["records"] == [
-        {"id": record_id, "revision": 1, "record": owner_record}
-    ]
-    assert before_friend["records"] == [
-        {"id": record_id, "revision": 1, "record": friend_record}
-    ]
+    assert before_owner["records"] == [{"id": record_id, "revision": 1, "record": owner_record}]
+    assert before_friend["records"] == [{"id": record_id, "revision": 1, "record": friend_record}]
 
     updated_owner = {**owner_record, "content": "账号 A 的订正"}
     write_record(client, owner, op_id(), record_id, 1, updated_owner)
     after_edit = pull_records(client, owner, before_owner["cursor"])
-    assert after_edit["records"] == [
-        {"id": record_id, "revision": 2, "record": updated_owner}
-    ]
+    assert after_edit["records"] == [{"id": record_id, "revision": 2, "record": updated_owner}]
     assert pull_records(client, friend, before_friend["cursor"])["records"] == []
 
     delete_operation = op_id()
@@ -119,16 +113,8 @@ def test_untyped_legacy_tombstone_stays_unclassified_on_full_and_incremental_pul
     with client.app.state.session_factory() as db:
         owner_id = db.scalar(select(User.id).where(User.email == ADMIN["email"]))
         # A pre-type historical fixture has no body or typed change to infer from.
-        db.add(
-            LearningRecord(
-                user_id=owner_id, id=record_id, body="null", revision=4, deleted=1
-            )
-        )
-        db.add(
-            LearningChange(
-                user_id=owner_id, record_id=record_id, revision=4, record_type=None
-            )
-        )
+        db.add(LearningRecord(user_id=owner_id, id=record_id, body="null", revision=4, deleted=1))
+        db.add(LearningChange(user_id=owner_id, record_id=record_id, revision=4, record_type=None))
         db.commit()
 
     tombstone = {"id": record_id, "revision": 4, "record": None}

@@ -56,11 +56,17 @@ it('暂停后重载可继续原专注，保存时扣除暂停且仅写一次', a
   vi.setSystemTime(new Date('2026-12-06T12:00:00+08:00'))
   await activateAccount(localUserId)
   await db.subjects.put({
-    id: 'math', name: '数学', color: '#6366f1', icon: 'book', archived: 0, order: 0,
+    id: 'math',
+    name: '数学',
+    color: '#6366f1',
+    icon: 'book',
+    archived: 0,
+    order: 0,
   })
   const initialTimer = await mountFocusPage()
   await wrapper.get('.more-toggle').trigger('click')
-  const stopwatch = wrapper.findAll('.mode-btn')
+  const stopwatch = wrapper
+    .findAll('.mode-btn')
     .find((button) => button.text().includes('心流正向'))
   expect(stopwatch).toBeDefined()
   await stopwatch.trigger('click')
@@ -77,7 +83,9 @@ it('暂停后重载可继续原专注，保存时扣除暂停且仅写一次', a
   expect(wrapper.get('.active-controls .ctl-main').text()).toBe('继续')
   expect(wrapper.get('.clock').text()).toBe('02:00')
   expect(JSON.parse(localStorage.getItem(currentKey()))).toMatchObject({
-    id: sessionId, paused: true, pausedAt,
+    id: sessionId,
+    paused: true,
+    pausedAt,
   })
   expect(await db.sessions.count()).toBe(0)
   expect(await db.outbox.count()).toBe(0)
@@ -97,7 +105,10 @@ it('暂停后重载可继续原专注，保存时扣除暂停且仅写一次', a
   await wrapper.get('.active-controls .ctl-main').trigger('click')
   expect(wrapper.get('.active-controls .ctl-main').text()).toBe('暂停')
   expect(restoredTimer.current).toMatchObject({
-    id: sessionId, paused: false, pauseAccum: pauseMs, maxPauseMs: pauseMs,
+    id: sessionId,
+    paused: false,
+    pauseAccum: pauseMs,
+    maxPauseMs: pauseMs,
   })
   const endedAt = resumedAt + 180000
   await vi.advanceTimersByTimeAsync(endedAt - Date.now())
@@ -110,14 +121,23 @@ it('暂停后重载可继续原专注，保存时扣除暂停且仅写一次', a
   const sessions = await db.sessions.toArray()
   expect(sessions).toHaveLength(1)
   expect(sessions[0]).toMatchObject({
-    id: sessionId, subjectId: 'math', learningContent: '继续推导积分题',
-    mode: 'stopwatch', status: 'done', actualSec: 300,
-    startedAt, endedAt, pauseAccum: pauseMs, maxPauseMs: pauseMs,
+    id: sessionId,
+    subjectId: 'math',
+    learningContent: '继续推导积分题',
+    mode: 'stopwatch',
+    status: 'done',
+    actualSec: 300,
+    startedAt,
+    endedAt,
+    pauseAccum: pauseMs,
+    maxPauseMs: pauseMs,
   })
   const outbox = await db.outbox.toArray()
   expect(outbox).toHaveLength(1)
   expect(outbox[0]).toMatchObject({
-    recordId: sessionId, type: 'session', expectedRevision: 0,
+    recordId: sessionId,
+    type: 'session',
+    expectedRevision: 0,
     record: { id: sessionId, actualSec: 300, pauseAccum: pauseMs },
   })
   expect(localStorage.getItem(currentKey())).toBeNull()

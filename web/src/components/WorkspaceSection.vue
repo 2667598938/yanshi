@@ -71,7 +71,7 @@ const workspace = computed(() => workspaces[route.meta.workspace])
 }
 
 .workspace-tab:hover {
-  background: rgba(79, 70, 229, .08);
+  background: rgba(79, 70, 229, 0.08);
   color: var(--primary);
 }
 
@@ -83,8 +83,16 @@ const workspace = computed(() => workspaces[route.meta.workspace])
 }
 
 @media (min-width: 600px) {
-  .workspace-header { padding: 24px 28px 4px; }
-  .workspace-tabs { width: fit-content; }
-  .workspace-tab { flex: none; min-width: 100px; padding: 0 14px; }
+  .workspace-header {
+    padding: 24px 28px 4px;
+  }
+  .workspace-tabs {
+    width: fit-content;
+  }
+  .workspace-tab {
+    flex: none;
+    min-width: 100px;
+    padding: 0 14px;
+  }
 }
 </style>

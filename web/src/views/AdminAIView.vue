@@ -34,15 +34,24 @@ function navigate(panel, connection = '') {
     </header>
     <nav class="ai-nav" aria-label="AI 管理页面">
       <button
-        v-for="(panel, key) in panels" :key="key" type="button"
-        :aria-current="key === active ? 'page' : undefined" @click="navigate(key)"
+        v-for="(panel, key) in panels"
+        :key="key"
+        type="button"
+        :aria-current="key === active ? 'page' : undefined"
+        @click="navigate(key)"
       >
         <component :is="panel.icon" :size="18" aria-hidden="true" />
         {{ panel.label }}
       </button>
     </nav>
     <Transition name="ai-tab-fade" mode="out-in">
-      <component :is="selected.component" :key="active" :connection-id="connectionId" :initial-statement-connection="initialStatementConnection" @navigate="navigate" />
+      <component
+        :is="selected.component"
+        :key="active"
+        :connection-id="connectionId"
+        :initial-statement-connection="initialStatementConnection"
+        @navigate="navigate"
+      />
     </Transition>
   </div>
 </template>

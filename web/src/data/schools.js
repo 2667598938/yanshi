@@ -22,10 +22,11 @@ import viewZju from '../assets/schools/view-zju.jpg'
 // 纹章占位图（原型 fallbackLogo 的做法）：品牌底色 + 简称白字，明确不是实拍。
 function crest(short, color, w = 1200, h = 750) {
   const font = Math.round(Math.min(w / (short.length + 1.2), h / 3.2))
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">`
-    + `<rect width="100%" height="100%" fill="${color}"/>`
-    + `<text x="50%" y="52%" font-size="${font}" fill="#fff" text-anchor="middle" dominant-baseline="middle" font-family="serif">${short}</text>`
-    + `<text x="50%" y="88%" font-size="${Math.round(h / 22)}" fill="rgba(255,255,255,.75)" text-anchor="middle" font-family="sans-serif">校园风景照待补</text></svg>`
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">` +
+    `<rect width="100%" height="100%" fill="${color}"/>` +
+    `<text x="50%" y="52%" font-size="${font}" fill="#fff" text-anchor="middle" dominant-baseline="middle" font-family="serif">${short}</text>` +
+    `<text x="50%" y="88%" font-size="${Math.round(h / 22)}" fill="rgba(255,255,255,.75)" text-anchor="middle" font-family="sans-serif">校园风景照待补</text></svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 

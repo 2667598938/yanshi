@@ -20,10 +20,15 @@ it('时钟推进后，跨日任务和到期错题无需刷新就重新计算', (
   const mistakes = useMistakesStore()
   clock.tick()
   tasks.list = [{ id: 't1', title: '今日任务', dueDate: '2026-10-26', done: 0, createdAt: 1 }]
-  mistakes.list = [{
-    id: 'm1', mastered: 0, nextReviewAt: new Date('2026-10-27T00:00:05+08:00').getTime(),
-    createdAt: 1, sourceDate: '2026-10-26',
-  }]
+  mistakes.list = [
+    {
+      id: 'm1',
+      mastered: 0,
+      nextReviewAt: new Date('2026-10-27T00:00:05+08:00').getTime(),
+      createdAt: 1,
+      sourceDate: '2026-10-26',
+    },
+  ]
   expect(tasks.todayAll.map((x) => x.id)).toEqual(['t1'])
   expect(mistakes.dueReview).toEqual([])
 

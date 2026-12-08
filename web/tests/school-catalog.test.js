@@ -4,7 +4,11 @@ import { createPinia, setActivePinia } from 'pinia'
 vi.mock('../src/api', () => ({ schoolApi: { list: vi.fn() } }))
 vi.mock('../src/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
-  return { db, activeAccountId: () => null, localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }) }
+  return {
+    db,
+    activeAccountId: () => null,
+    localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
+  }
 })
 import { schoolApi } from '../src/api'
 import { db } from '../src/db'
@@ -39,10 +43,12 @@ it('断网时保留内置院校作为兜底，不暴露相册字段', async () =
 })
 
 it('取得本人目录后，已隐藏的内置院校不在选择列表重新出现', async () => {
-  schoolApi.list.mockResolvedValueOnce([{ key: 'tsinghua', name: '清华大学', short: '清华', logo_key: '' }])
+  schoolApi.list.mockResolvedValueOnce([
+    { key: 'tsinghua', name: '清华大学', short: '清华', logo_key: '' },
+  ])
   const store = useSchoolsStore()
   await store.load()
-  expect(store.choices.map(row => row.key)).toEqual(['tsinghua'])
+  expect(store.choices.map((row) => row.key)).toEqual(['tsinghua'])
   expect(store.choices[0].logo).toBeTruthy()
 
   await store.updateCatalog([])
@@ -59,7 +65,7 @@ it('断网时信任本人缓存的空目录，重连后按服务端目录恢复�
 
   schoolApi.list.mockResolvedValueOnce([{ key: 'private-university', name: '自定义目标' }])
   await store.load()
-  expect(store.choices.map(row => row.key)).toEqual(['private-university'])
+  expect(store.choices.map((row) => row.key)).toEqual(['private-university'])
   expect(store.loaded).toBe(true)
 })
 
@@ -70,8 +76,18 @@ it('内置目录扩充到十二所，新增五所标照片待补、校徽与纹�
   expect(store.choices.length).toBe(12)
   const keys = store.choices.map((row) => row.key)
   expect(keys).toEqual([
-    'tsinghua', 'pku', 'nju', 'fudan', 'sjtu', 'ustc', 'zju',
-    'njust', 'qqu', 'csu', 'seu', 'buaa',
+    'tsinghua',
+    'pku',
+    'nju',
+    'fudan',
+    'sjtu',
+    'ustc',
+    'zju',
+    'njust',
+    'qqu',
+    'csu',
+    'seu',
+    'buaa',
   ])
   const pending = store.choices.filter((row) => row.assetsPending)
   expect(pending.map((row) => row.key)).toEqual(['njust', 'qqu', 'csu', 'seu', 'buaa'])

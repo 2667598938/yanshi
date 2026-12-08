@@ -3,8 +3,8 @@ import { http, streamPost } from './http'
 
 // 多标签页共享 refresh Cookie，按顺序轮换，避免同时续期互相作废。
 function sessionCookieRequest(request) {
-  const locks=globalThis.navigator?.locks
-  return locks?.request ? locks.request('yanshi:auth-cookie',request) : request()
+  const locks = globalThis.navigator?.locks
+  return locks?.request ? locks.request('yanshi:auth-cookie', request) : request()
 }
 
 // ------------------------------------------------------------ 公共
@@ -20,16 +20,28 @@ export const authApi = {
   bindPhone: (phone, code) => http.put('/users/me/phone', { phone, code }),
   sendCode: (email, scene = 'register') =>
     http.post('/auth/email-code', { email, scene }, { auth: false }),
-  emailLogin: (body) => sessionCookieRequest(() => http.post('/auth/email-login', body, { auth: false })),
+  emailLogin: (body) =>
+    sessionCookieRequest(() => http.post('/auth/email-login', body, { auth: false })),
   oauthAuthorize: (provider, accepted = false) =>
-    http.get(`/auth/oauth/${provider}/authorize`, { auth: false, query: { accepted_terms: accepted } }),
+    http.get(`/auth/oauth/${provider}/authorize`, {
+      auth: false,
+      query: { accepted_terms: accepted },
+    }),
   oauthExchange: (ticket) =>
     sessionCookieRequest(() => http.post('/auth/oauth/exchange', { ticket }, { auth: false })),
   phoneSendCode: (phone) => http.post('/auth/phone/send-code', { phone }, { auth: false }),
   phoneVerify: (phone, code, accepted = false) =>
-    sessionCookieRequest(() => http.post('/auth/phone/verify-code', { phone, code, accepted_terms: accepted }, { auth: false })),
-  register: (body) => sessionCookieRequest(() => http.post('/auth/register', body, { auth: false })),
-  login: (email, password) => sessionCookieRequest(() => http.post('/auth/login', { email, password }, { auth: false })),
+    sessionCookieRequest(() =>
+      http.post(
+        '/auth/phone/verify-code',
+        { phone, code, accepted_terms: accepted },
+        { auth: false },
+      ),
+    ),
+  register: (body) =>
+    sessionCookieRequest(() => http.post('/auth/register', body, { auth: false })),
+  login: (email, password) =>
+    sessionCookieRequest(() => http.post('/auth/login', { email, password }, { auth: false })),
   refresh: () => sessionCookieRequest(() => http.post('/auth/refresh', {}, { auth: false })),
   logout: () => sessionCookieRequest(() => http.post('/auth/logout', {})),
   resetPassword: (body) => http.post('/auth/reset-password', body, { auth: false }),
@@ -42,8 +54,7 @@ export const authApi = {
 // ------------------------------------------------------------ 数据同步
 export const syncApi = {
   records: (query) => http.get('/sync/records', { query }),
-  commands: (operationId, changes) =>
-    http.post('/sync/commands', { operationId, changes }),
+  commands: (operationId, changes) => http.post('/sync/commands', { operationId, changes }),
 }
 
 // ------------------------------------------------------------ 自习室
@@ -59,11 +70,14 @@ export const roomApi = {
   putGoal: (body, id) => http.put(id ? `/rooms/${id}/goal` : '/room/goal', body),
   list: () => http.get('/rooms'),
   create: (body) => http.post('/rooms', body),
-  join: (id, code = '', acceptSharing = false) => http.post(`/rooms/${id}/join`, { code, accept_sharing: acceptSharing }),
-  joinByCode: (code, acceptSharing = false) => http.post('/rooms/join-by-code', { code, accept_sharing: acceptSharing }),
+  join: (id, code = '', acceptSharing = false) =>
+    http.post(`/rooms/${id}/join`, { code, accept_sharing: acceptSharing }),
+  joinByCode: (code, acceptSharing = false) =>
+    http.post('/rooms/join-by-code', { code, accept_sharing: acceptSharing }),
   confirmSharing: (id) => http.post(`/rooms/${id}/sharing/confirm`, { accept_sharing: true }),
   preview: (id) => http.get(`/rooms/${id}/preview`),
-  apply: (id, message = '', acceptSharing = false) => http.post(`/rooms/${id}/apply`, { message, accept_sharing: acceptSharing }),
+  apply: (id, message = '', acceptSharing = false) =>
+    http.post(`/rooms/${id}/apply`, { message, accept_sharing: acceptSharing }),
   applies: (id, status = 'pending') => http.get(`/rooms/${id}/applies`, { query: { status } }),
   reviewApply: (id, applyId, approve) =>
     http.post(`/rooms/${id}/applies/${applyId}/review`, { approve }),
@@ -84,13 +98,19 @@ export const attachmentApi = {
     const fd = new FormData()
     fd.append('file', file)
     const scope = localAccountScope()
-    return http.post('/attachments/avatar', fd).then(async result => { await cacheImage(result.key,file,scope); return result })
+    return http.post('/attachments/avatar', fd).then(async (result) => {
+      await cacheImage(result.key, file, scope)
+      return result
+    })
   },
   uploadImage: (file, biz) => {
     const fd = new FormData()
     fd.append('file', file)
     const scope = localAccountScope()
-    return http.post('/attachments/image', fd, { query: { biz } }).then(async result => { await cacheImage(result.key,file,scope); return result })
+    return http.post('/attachments/image', fd, { query: { biz } }).then(async (result) => {
+      await cacheImage(result.key, file, scope)
+      return result
+    })
   },
   remove: (key) => http.del('/attachments', { query: { key } }),
   storage: () => http.get('/attachments/storage'),
@@ -100,8 +120,14 @@ export const attachmentApi = {
 // ------------------------------------------------------------ 院校
 export const groupApi = {
   members: (roomId) => http.get('/group/members', { query: roomId ? { room_id: roomId } : {} }),
-  changes: (id, since, roomId) => http.get(`/group/members/${id}/learning/changes`, { query: { since, ...(roomId ? { room_id: roomId } : {}) } }),
-  learning: (id, after = '', roomId) => http.get(`/group/members/${id}/learning`, { query: { after, ...(roomId ? { room_id: roomId } : {}) } }),
+  changes: (id, since, roomId) =>
+    http.get(`/group/members/${id}/learning/changes`, {
+      query: { since, ...(roomId ? { room_id: roomId } : {}) },
+    }),
+  learning: (id, after = '', roomId) =>
+    http.get(`/group/members/${id}/learning`, {
+      query: { after, ...(roomId ? { room_id: roomId } : {}) },
+    }),
   presence: (body) => http.post('/group/presence', body),
 }
 export const timeNodeApi = { list: () => http.get('/time-nodes') }
@@ -118,8 +144,13 @@ export const schoolApi = {
 
 // ------------------------------------------------------------ AI
 export const aiApi = {
-  importTasks: (id, selected, edits) => http.post(`/ai/messages/${id}/import-tasks`, { confirmed: true, ...(selected ? {selected} : {}), ...(edits ? {edits} : {}) }),
-  undoTasks: (id) => http.post(`/ai/messages/${id}/undo-tasks`, {confirmed:true}),
+  importTasks: (id, selected, edits) =>
+    http.post(`/ai/messages/${id}/import-tasks`, {
+      confirmed: true,
+      ...(selected ? { selected } : {}),
+      ...(edits ? { edits } : {}),
+    }),
+  undoTasks: (id) => http.post(`/ai/messages/${id}/undo-tasks`, { confirmed: true }),
   usage: () => http.get('/ai/usage'),
   preferences: (body) => http.put('/ai/preferences', body),
   enabled: () => http.get('/ai/enabled'),
@@ -159,7 +190,8 @@ export const errorTypeApi = {
 }
 
 export const messageApi = {
-  list: (limit = 50, beforeId = null) => http.get('/messages', { query: { limit, ...(beforeId ? { before_id: beforeId } : {}) } }),
+  list: (limit = 50, beforeId = null) =>
+    http.get('/messages', { query: { limit, ...(beforeId ? { before_id: beforeId } : {}) } }),
   unread: () => http.get('/messages/unread-count'),
   read: (id) => http.post(`/messages/${id}/read`, {}),
   readAll: () => http.post('/messages/read-all', {}),
@@ -175,19 +207,23 @@ export const resourceApi = {
   remove: (id, reason = '') => http.del('/resources/' + id, { query: { reason } }),
   like: (id) => http.post(`/resources/${id}/like`, {}),
   favorite: (id) => http.post(`/resources/${id}/favorite`, {}),
-  favoriteMirror: (afterId = 0) => http.get('/resources/favorite-mirror', { query: { after_id: afterId } }),
-  setFavorite: (id, favorited, revision) => http.put(`/resources/${id}/favorite`, { favorited, expected_revision: revision }),
+  favoriteMirror: (afterId = 0) =>
+    http.get('/resources/favorite-mirror', { query: { after_id: afterId } }),
+  setFavorite: (id, favorited, revision) =>
+    http.put(`/resources/${id}/favorite`, { favorited, expected_revision: revision }),
 }
 
 export const postApi = {
   mirror: (afterId = 0) => http.get('/posts/mirror', { query: { after_id: afterId } }),
-  update: (id, content, revision) => http.put(`/posts/${id}`, { content, expected_revision: revision }),
+  update: (id, content, revision) =>
+    http.put(`/posts/${id}`, { content, expected_revision: revision }),
   list: () => http.get('/posts'),
   mine: () => http.get('/posts/mine'),
   get: (id) => http.get(`/posts/${id}`),
   create: (content, clientId = '') =>
     http.post('/posts', clientId ? { content, client_id: clientId } : { content }),
-  remove: (id, reason = '', revision) => http.del('/posts/' + id, { query: { reason, expected_revision: revision } }),
+  remove: (id, reason = '', revision) =>
+    http.del('/posts/' + id, { query: { reason, expected_revision: revision } }),
   comments: (id) => http.get(`/posts/${id}/comments`),
   comment: (id, body) => http.post(`/posts/${id}/comments`, body),
   deleteComment: (id, reason = '') => http.del('/comments/' + id, { query: { reason } }),
@@ -206,11 +242,12 @@ export const inspirationApi = {
 
 // ------------------------------------------------------------ 后台
 export const adminApi = {
-  resourceQueue: (status='pending',after_id=0) => http.get('/admin/resources',{query:{status,after_id}}),
-  reviewResource: (id,body) => http.post(`/admin/resources/${id}/review`,body),
+  resourceQueue: (status = 'pending', after_id = 0) =>
+    http.get('/admin/resources', { query: { status, after_id } }),
+  reviewResource: (id, body) => http.post(`/admin/resources/${id}/review`, body),
   config: () => http.get('/admin/config'),
   diagnostics: () => http.get('/admin/diagnostics'),
-  batchInvites: (body) => http.post('/admin/invites/batch',body),
+  batchInvites: (body) => http.post('/admin/invites/batch', body),
   emailJobs: (status = 'all') => http.get('/admin/email-jobs', { query: { status } }),
   retryEmail: (id) => http.post(`/admin/email-jobs/${id}/retry`, {}),
   overview: () => http.get('/admin/overview'),
@@ -230,16 +267,17 @@ export const adminApi = {
   createAnnouncement: (content) => http.post('/admin/announcements', { content }),
   updateAnnouncement: (id, body) => http.put(`/admin/announcements/${id}`, body),
   deleteAnnouncement: (id) => http.del(`/admin/announcements/${id}`),
-  auditLogs: (limit = 100, filters = {}) => http.get('/admin/audit-logs', { query: { limit, ...filters } }),
+  auditLogs: (limit = 100, filters = {}) =>
+    http.get('/admin/audit-logs', { query: { limit, ...filters } }),
   updateConfig: (body) => http.put('/admin/config', body),
   exportData: () => http.get('/admin/export'),
 }
 
 export const timerApi = {
- current:()=>http.get('/timer/current'),
- start:(body)=>http.post('/timer/start',body),
- heartbeat:(body)=>http.put('/timer/heartbeat',body),
- release:(body)=>http.post('/timer/release',body),
- conflicts:()=>http.get('/timer/conflicts'),
- resolve:(body)=>http.post('/timer/resolve',body),
+  current: () => http.get('/timer/current'),
+  start: (body) => http.post('/timer/start', body),
+  heartbeat: (body) => http.put('/timer/heartbeat', body),
+  release: (body) => http.post('/timer/release', body),
+  conflicts: () => http.get('/timer/conflicts'),
+  resolve: (body) => http.post('/timer/resolve', body),
 }

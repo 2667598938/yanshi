@@ -6,10 +6,7 @@ import { writeRecord, patchRecord } from '../sync/engine'
 export const useSubjectsStore = defineStore('subjects', {
   state: () => ({ list: [], loaded: false }),
   getters: {
-    active: (s) =>
-      s.list
-        .filter((x) => !x.archived)
-        .sort((a, b) => a.order - b.order),
+    active: (s) => s.list.filter((x) => !x.archived).sort((a, b) => a.order - b.order),
     byId: (s) => Object.fromEntries(s.list.map((x) => [x.id, x])),
   },
   actions: {

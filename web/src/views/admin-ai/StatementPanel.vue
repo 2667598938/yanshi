@@ -25,13 +25,26 @@ const references = [
   ['line_ref', '账单行编号'],
   ['provider_request_id', '供应商请求 ID'],
 ]
-const rows = computed(() => (records.value?.items ?? []).filter((entry) =>
-  (!status.value || entry.status === status.value)
-  && matches(query.value, [entry.id, entry.statement_ref, entry.line_ref, entry.provider_request_id, entry.attempt_id, entry.free_run_id]),
-))
+const rows = computed(() =>
+  (records.value?.items ?? []).filter(
+    (entry) =>
+      (!status.value || entry.status === status.value) &&
+      matches(query.value, [
+        entry.id,
+        entry.statement_ref,
+        entry.line_ref,
+        entry.provider_request_id,
+        entry.attempt_id,
+        entry.free_run_id,
+      ]),
+  ),
+)
 
 async function readPage(destination) {
-  const result = await aiAdminApi.statementEntries(connectionId.value, { limit: 25, before_id: cursors.value[destination - 1] })
+  const result = await aiAdminApi.statementEntries(connectionId.value, {
+    limit: 25,
+    before_id: cursors.value[destination - 1],
+  })
   records.value = result
   page.value = destination
   cursors.value = cursors.value.slice(0, destination)
@@ -68,7 +81,13 @@ onMounted(() => refresh())
 
 function open() {
   clear()
-  form.value = { statement_ref: '', line_ref: '', provider_request_id: '', currency: '', amount_minor: '' }
+  form.value = {
+    statement_ref: '',
+    line_ref: '',
+    provider_request_id: '',
+    currency: '',
+    amount_minor: '',
+  }
 }
 
 function close() {
@@ -90,7 +109,11 @@ async function save() {
     error.value = '币种须为三个英文字母。'
     return
   }
-  if (!Number.isSafeInteger(body.amount_minor) || body.amount_minor < 0 || body.amount_minor > 1_000_000_000_000) {
+  if (
+    !Number.isSafeInteger(body.amount_minor) ||
+    body.amount_minor < 0 ||
+    body.amount_minor > 1_000_000_000_000
+  ) {
     error.value = '账单金额须为 0 至 1,000,000,000,000 之间的整数（最小货币单位）。'
     return
   }
@@ -113,63 +136,154 @@ async function save() {
     <div class="ai-section-head">
       <h3>供应商账单</h3>
       <div class="ai-actions">
-        <button class="btn btn-outline btn-sm" :disabled="busy" @click="refresh()"><RefreshCw :size="16" /> 刷新</button>
-        <button class="btn btn-primary btn-sm" :disabled="busy || !selected" @click="open"><Plus :size="16" /> 录入账单明细</button>
+        <button class="btn btn-outline btn-sm" :disabled="busy" @click="refresh()">
+          <RefreshCw :size="16" /> 刷新
+        </button>
+        <button class="btn btn-primary btn-sm" :disabled="busy || !selected" @click="open">
+          <Plus :size="16" /> 录入账单明细
+        </button>
       </div>
     </div>
     <AiFeedback :busy="busy" :error="form ? '' : error || listWarning" />
     <p v-if="submitted" class="ai-notice" role="status">
       账单明细 {{ submitted.id }} 已记录 · {{ labelFor(statementStatuses, submitted.status) }}
       <template v-if="submitted.attempt_id != null"> · 观测 ID {{ submitted.attempt_id }}</template>
-      <template v-if="submitted.free_run_id != null"> · 免费运行 ID {{ submitted.free_run_id }}</template>
+      <template v-if="submitted.free_run_id != null">
+        · 免费运行 ID {{ submitted.free_run_id }}</template
+      >
     </p>
     <div class="ai-filters">
-      <label>账单渠道<select v-model="connectionId" :disabled="busy || !channels" @change="changeConnection">
-        <option value="">选择渠道</option>
-        <option v-for="channel in channels" :key="channel.id" :value="channel.id">{{ channel.name }}{{ channel.enabled ? '' : '（停用）' }}</option>
-      </select></label>
+      <label
+        >账单渠道<select
+          v-model="connectionId"
+          :disabled="busy || !channels"
+          @change="changeConnection"
+        >
+          <option value="">选择渠道</option>
+          <option v-for="channel in channels" :key="channel.id" :value="channel.id">
+            {{ channel.name }}{{ channel.enabled ? '' : '（停用）' }}
+          </option>
+        </select></label
+      >
       <template v-if="records">
-        <label>搜索当前页<input v-model="query" type="search" placeholder="账单、行编号或供应商请求 ID" /></label>
-        <label>对账状态<select v-model="status">
-          <option value="">全部状态</option><option v-for="(label, value) in statementStatuses" :key="value" :value="value">{{ label }}</option>
-        </select></label>
+        <label
+          >搜索当前页<input v-model="query" type="search" placeholder="账单、行编号或供应商请求 ID"
+        /></label>
+        <label
+          >对账状态<select v-model="status">
+            <option value="">全部状态</option>
+            <option v-for="(label, value) in statementStatuses" :key="value" :value="value">
+              {{ label }}
+            </option>
+          </select></label
+        >
       </template>
     </div>
-    <p v-if="channels && !selected" class="ai-note">{{ channels.length ? '请选择要查看账单的渠道。' : '尚无供应商渠道。' }}</p>
+    <p v-if="channels && !selected" class="ai-note">
+      {{ channels.length ? '请选择要查看账单的渠道。' : '尚无供应商渠道。' }}
+    </p>
     <template v-if="records">
-      <div v-if="rows.length" class="ai-table-wrap" tabindex="0" aria-label="供应商账单表格，可横向滚动">
+      <div
+        v-if="rows.length"
+        class="ai-table-wrap"
+        tabindex="0"
+        aria-label="供应商账单表格，可横向滚动"
+      >
         <table class="ai-table">
-          <thead><tr><th scope="col">录入时间（UTC）</th><th scope="col">账单 / 行编号</th><th scope="col">供应商请求 ID</th><th scope="col">账单金额</th><th scope="col">对账结果</th></tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">录入时间（UTC）</th>
+              <th scope="col">账单 / 行编号</th>
+              <th scope="col">供应商请求 ID</th>
+              <th scope="col">账单金额</th>
+              <th scope="col">对账结果</th>
+            </tr>
+          </thead>
           <tbody>
             <tr v-for="entry in rows" :key="entry.id">
-              <td><time :datetime="entry.created_at">{{ entry.created_at }}</time></td>
-              <td class="ai-break">{{ entry.statement_ref }} / {{ entry.line_ref }}<small>明细 ID {{ entry.id }}</small></td>
+              <td>
+                <time :datetime="entry.created_at">{{ entry.created_at }}</time>
+              </td>
+              <td class="ai-break">
+                {{ entry.statement_ref }} / {{ entry.line_ref
+                }}<small>明细 ID {{ entry.id }}</small>
+              </td>
               <td class="ai-break">{{ entry.provider_request_id }}</td>
               <td>{{ money(entry.amount_minor, entry.currency) }}</td>
               <td>
-                <span class="ai-chip" :data-active="entry.status === 'matched' || entry.status === 'matched_no_estimate'">{{ labelFor(statementStatuses, entry.status) }}</span>
+                <span
+                  class="ai-chip"
+                  :data-active="
+                    entry.status === 'matched' || entry.status === 'matched_no_estimate'
+                  "
+                  >{{ labelFor(statementStatuses, entry.status) }}</span
+                >
                 <small v-if="entry.attempt_id != null">观测 ID {{ entry.attempt_id }}</small>
-                <small v-if="entry.free_run_id != null" class="ai-break">免费运行 ID {{ entry.free_run_id }}</small>
+                <small v-if="entry.free_run_id != null" class="ai-break"
+                  >免费运行 ID {{ entry.free_run_id }}</small
+                >
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p v-else class="ai-empty">{{ records.items.length ? '当前页没有符合条件的记录。' : '该渠道暂无账单明细。' }}</p>
-      <AiPager v-if="page > 1 || records.next_before_id != null" :page="page" :previous="page > 1" :next="records.next_before_id != null" :busy="busy" @move="(step) => refresh(page + step)" />
+      <p v-else class="ai-empty">
+        {{ records.items.length ? '当前页没有符合条件的记录。' : '该渠道暂无账单明细。' }}
+      </p>
+      <AiPager
+        v-if="page > 1 || records.next_before_id != null"
+        :page="page"
+        :previous="page > 1"
+        :next="records.next_before_id != null"
+        :busy="busy"
+        @move="(step) => refresh(page + step)"
+      />
     </template>
-    <p class="ai-note ai-footnote">提示：每个供应商请求对应一条合并扣费行，相同编号重试需保持原内容。</p>
+    <p class="ai-note ai-footnote">
+      提示：每个供应商请求对应一条合并扣费行，相同编号重试需保持原内容。
+    </p>
 
     <AiDialog v-if="form" title="录入供应商账单" :busy="busy" :error="error" @dismiss="close">
       <form class="ai-form" @submit.prevent="save">
-        <p class="ai-note">{{ selected.name }} · 匹配后更新探测或免费运行的实际成本。超过预留或单次成本上限时，暂停当日后续对应调用。</p>
+        <p class="ai-note">
+          {{ selected.name }} ·
+          匹配后更新探测或免费运行的实际成本。超过预留或单次成本上限时，暂停当日后续对应调用。
+        </p>
         <label v-for="[name, label] in references" :key="name">
-          {{ label }}<input v-model.trim="form[name]" :name="name" maxlength="128" required :readonly="busy" />
+          {{ label
+          }}<input
+            v-model.trim="form[name]"
+            :name="name"
+            maxlength="128"
+            required
+            :readonly="busy"
+          />
         </label>
-        <label>币种<input v-model.trim="form.currency" name="statement_currency" maxlength="3" placeholder="CNY" required :readonly="busy" /></label>
-        <label>金额（最小货币单位）<input v-model.number="form.amount_minor" name="amount_minor" type="number" min="0" max="1000000000000" step="1" inputmode="numeric" required :readonly="busy" /></label>
+        <label
+          >币种<input
+            v-model.trim="form.currency"
+            name="statement_currency"
+            maxlength="3"
+            placeholder="CNY"
+            required
+            :readonly="busy"
+        /></label>
+        <label
+          >金额（最小货币单位）<input
+            v-model.number="form.amount_minor"
+            name="amount_minor"
+            type="number"
+            min="0"
+            max="1000000000000"
+            step="1"
+            inputmode="numeric"
+            required
+            :readonly="busy"
+        /></label>
         <div class="ai-actions ai-dialog-actions">
-          <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="close">取消</button>
+          <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="close">
+            取消
+          </button>
           <button class="btn btn-primary btn-sm" :disabled="busy">确认录入</button>
         </div>
       </form>

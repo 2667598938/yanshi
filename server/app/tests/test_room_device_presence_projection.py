@@ -78,9 +78,7 @@ def test_room_presence_keeps_private_view_and_explicit_membership_leave(client):
     response = client.get(f"/api/v1/rooms/{room_id}", headers=outsider)
     assert response.status_code == 403, response.text
     assert response.json()["data"] is None
-    response = client.put(
-        "/api/v1/users/me", headers=member, json={"is_private_mode": True}
-    )
+    response = client.put("/api/v1/users/me", headers=member, json={"is_private_mode": True})
     assert response.status_code == 200, response.text
     post_presence(client, member, "device-b", "online")
     assert_member_state(client, owner, room_id, uid, "private", 0)

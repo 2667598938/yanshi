@@ -31,7 +31,11 @@ it.each([
   ['隐私中', { online: false, presence: { status: 'private' } }, '隐私中'],
   ['未确认共享', { online: false, presence: { status: 'unshared' } }, '未确认本房间共享'],
   ['已授权在线', { online: true, presence: { status: 'online' } }, '在线'],
-  ['已授权专注', { online: true, presence: { status: 'focusing', subject_name: '数学', focus_sec: 300 } }, '专注中 · 数学 5m'],
+  [
+    '已授权专注',
+    { online: true, presence: { status: 'focusing', subject_name: '数学', focus_sec: 300 } },
+    '专注中 · 数学 5m',
+  ],
 ])('%s的成员卡显示实际状态', async (_, presenceFields, expected) => {
   roomApi.get.mockResolvedValue({
     room: { id: 4, capacity: 6, my_role: 'member' },

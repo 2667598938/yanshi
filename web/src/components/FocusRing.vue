@@ -25,14 +25,7 @@ const offset = computed(() => circumference.value * (1 - props.progress))
           <stop offset="100%" :stop-color="color" />
         </linearGradient>
       </defs>
-      <circle
-        :cx="center"
-        :cy="center"
-        :r="r"
-        :stroke="track"
-        :stroke-width="stroke"
-        fill="none"
-      />
+      <circle :cx="center" :cy="center" :r="r" :stroke="track" :stroke-width="stroke" fill="none" />
       <circle
         class="prog"
         :cx="center"

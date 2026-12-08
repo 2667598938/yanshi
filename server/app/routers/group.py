@@ -1,13 +1,15 @@
 from typing import Literal
+
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
-from ..deps import get_current_user, get_db, get_admin
-from ..models import User, RoomMember, Room
-from ..schemas.room import HeartbeatInput
-from ..services.presence import member_states, update_presence
 from pydantic import Field
-from ..errors import ok, ApiError
-from ..services.group import shared_user_ids, shared_records, shared_changes
+from sqlalchemy import select
+
+from ..deps import get_admin, get_current_user, get_db
+from ..errors import ApiError, ok
+from ..models import Room, RoomMember, User
+from ..schemas.room import HeartbeatInput
+from ..services.group import shared_changes, shared_records, shared_user_ids
+from ..services.presence import member_states, update_presence
 
 router = APIRouter(prefix="/api/v1", tags=["study-group"])
 
@@ -82,9 +84,7 @@ def learning_changes(
 @router.post("/admin/group-members/{uid}")
 @router.delete("/admin/group-members/{uid}")
 def retired_membership(uid: int, user=Depends(get_admin)):
-    raise ApiError(
-        410, 41001, "旧全站共享小组已停用，请由用户凭房间邀请或申请加入好友房间"
-    )
+    raise ApiError(410, 41001, "旧全站共享小组已停用，请由用户凭房间邀请或申请加入好友房间")
 
 
 class SiteHeartbeat(HeartbeatInput):

@@ -8,7 +8,6 @@ user_id = 当前用户过滤；跨用户访问按不存在处理（404）。
 """
 
 from sqlalchemy import (
-    Boolean,
     Column,
     DateTime,
     Float,
@@ -18,6 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+
 from ..database import Base
 from ..time import utcnow
 
@@ -41,7 +41,10 @@ class PaperScore(Base):
     __tablename__ = "v3_paper_scores"
     __table_args__ = (
         UniqueConstraint(
-            "user_id", "year", "subject", "attempt",
+            "user_id",
+            "year",
+            "subject",
+            "attempt",
             name="uq_v3_paper_scores_user_year_subject_attempt",
         ),
     )
@@ -63,9 +66,7 @@ class StarEvent(Base):
 
     __tablename__ = "v3_star_events"
     __table_args__ = (
-        UniqueConstraint(
-            "user_id", "source", "ref", name="uq_v3_star_events_user_source_ref"
-        ),
+        UniqueConstraint("user_id", "source", "ref", name="uq_v3_star_events_user_source_ref"),
     )
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
@@ -114,11 +115,7 @@ class LeavePass(Base):
     """请假条：每月限额 2 张（接口内强制），同一天只能用一张。"""
 
     __tablename__ = "v3_leave_passes"
-    __table_args__ = (
-        UniqueConstraint(
-            "user_id", "date", name="uq_v3_leave_passes_user_date"
-        ),
-    )
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_v3_leave_passes_user_date"),)
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     date = Column(String(10), nullable=False)
@@ -130,9 +127,7 @@ class Checkin(Base):
     """每日打卡：每天一条，幂等。"""
 
     __tablename__ = "v3_checkins"
-    __table_args__ = (
-        UniqueConstraint("user_id", "date", name="uq_v3_checkins_user_date"),
-    )
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_v3_checkins_user_date"),)
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     date = Column(String(10), nullable=False)
@@ -193,7 +188,9 @@ class AdmissionChoice(Base):
     __tablename__ = "v3_admission_choices"
     __table_args__ = (
         UniqueConstraint(
-            "user_id", "school", "major",
+            "user_id",
+            "school",
+            "major",
             name="uq_v3_admission_choices_user_school_major",
         ),
     )

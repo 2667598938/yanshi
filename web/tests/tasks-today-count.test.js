@@ -44,12 +44,18 @@ function expectTodayCounts(total, completed, rate) {
 it('顶部和右栏按到期日统计今日任务，补做旧任务只计入实际完成量', async () => {
   tasks.list = [
     {
-      id: 'planned-done', title: '今日计划已完成', dueDate: today, done: 1,
+      id: 'planned-done',
+      title: '今日计划已完成',
+      dueDate: today,
+      done: 1,
       doneAt: new Date(`${yesterday}T12:00:00+08:00`).getTime(),
     },
     { id: 'planned-open', title: '今日计划待办', dueDate: today, done: 0 },
     {
-      id: 'late-done', title: '补做旧任务', dueDate: yesterday, done: 1,
+      id: 'late-done',
+      title: '补做旧任务',
+      dueDate: yesterday,
+      done: 1,
       doneAt: new Date(`${today}T12:00:00+08:00`).getTime(),
     },
     { id: 'late-open', title: '逾期任务', dueDate: yesterday, done: 0 },
@@ -83,12 +89,16 @@ it('本地完成和重开任务后，两个区域随已保存状态更新', asyn
 
     await tasks.toggle(task.id)
     expect(await db.tasks.get(task.id)).toMatchObject({ done: 1, doneAt: expect.any(Number) })
-    expect(await db.outbox.where('recordId').equals(task.id).first()).toMatchObject({ record: { done: 1 } })
+    expect(await db.outbox.where('recordId').equals(task.id).first()).toMatchObject({
+      record: { done: 1 },
+    })
     expectTodayCounts(1, 1, '100%')
 
     await tasks.toggle(task.id)
     expect(await db.tasks.get(task.id)).toMatchObject({ done: 0, doneAt: null })
-    expect(await db.outbox.where('recordId').equals(task.id).first()).toMatchObject({ record: { done: 0 } })
+    expect(await db.outbox.where('recordId').equals(task.id).first()).toMatchObject({
+      record: { done: 0 },
+    })
     expectTodayCounts(1, 0, '0%')
   } finally {
     await db.delete()

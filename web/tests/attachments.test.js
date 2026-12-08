@@ -4,8 +4,12 @@ import { attachmentApi } from '../src/api'
 import { flushMistakeImages } from '../src/sync/attachments'
 
 vi.mock('../src/api', () => ({ attachmentApi: { uploadImage: vi.fn() } }))
-beforeEach(async () => { await db.open() })
-afterEach(async () => { await db.delete() })
+beforeEach(async () => {
+  await db.open()
+})
+afterEach(async () => {
+  await db.delete()
+})
 
 it.each(['images', 'answerImages'])('%s 首张网络失败保留全部原图和顺序', async (field) => {
   const images = [new Blob(['first']), 'existing/key.jpg', new Blob(['last'])]
@@ -20,9 +24,13 @@ it.each(['images', 'answerImages'])('%s 首张网络失败保留全部原图和�
 })
 
 it('中途 503 后重试只上传剩余图片，两组图片均保留', async () => {
-  await db.mistakes.add({ id: 'm', images: [new Blob(['a']), new Blob(['b']), new Blob(['c'])],
-    answerImages: [new Blob(['answer'])] })
-  attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'key/a' })
+  await db.mistakes.add({
+    id: 'm',
+    images: [new Blob(['a']), new Blob(['b']), new Blob(['c'])],
+    answerImages: [new Blob(['answer'])],
+  })
+  attachmentApi.uploadImage
+    .mockResolvedValueOnce({ key: 'key/a' })
     .mockRejectedValueOnce(Object.assign(new Error('unavailable'), { status: 503 }))
     .mockResolvedValueOnce({ key: 'key/answer' })
   expect(await flushMistakeImages()).toEqual([])
@@ -32,7 +40,9 @@ it('中途 503 后重试只上传剩余图片，两组图片均保留', async ()
   expect(await partial.images[1].text()).toBe('b')
   expect(await partial.images[2].text()).toBe('c')
   expect(partial.answerImages).toEqual(['key/answer'])
-  attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'key/b' }).mockResolvedValueOnce({ key: 'key/c' })
+  attachmentApi.uploadImage
+    .mockResolvedValueOnce({ key: 'key/b' })
+    .mockResolvedValueOnce({ key: 'key/c' })
   const completed = await flushMistakeImages()
   expect(completed[0].images).toEqual(['key/a', 'key/b', 'key/c'])
   expect(attachmentApi.uploadImage).toHaveBeenCalledTimes(5)
@@ -40,7 +50,8 @@ it('中途 503 后重试只上传剩余图片，两组图片均保留', async ()
 
 it('4xx 失败保留该图，其他图片可成功补传', async () => {
   await db.mistakes.add({ id: 'm', images: [new Blob(['bad']), new Blob(['good'])] })
-  attachmentApi.uploadImage.mockRejectedValueOnce(Object.assign(new Error('bad image'), { status: 400 }))
+  attachmentApi.uploadImage
+    .mockRejectedValueOnce(Object.assign(new Error('bad image'), { status: 400 }))
     .mockResolvedValueOnce({ key: 'key/good' })
   expect(await flushMistakeImages()).toEqual([])
   const saved = await db.mistakes.get('m')

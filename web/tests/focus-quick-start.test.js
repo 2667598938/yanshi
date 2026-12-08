@@ -11,9 +11,14 @@ import { useTimerStore } from '../src/stores/timer'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), query: {} }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: mocks.query }), useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: mocks.query }),
+  useRouter: () => ({ push: vi.fn() }),
+}))
 
-beforeEach(() => { mocks.query = {} })
+beforeEach(() => {
+  mocks.query = {}
+})
 
 function setupSubjects() {
   const subjects = useSubjectsStore()
@@ -28,7 +33,14 @@ function setupSubjects() {
 function setupLastSession() {
   const timer = useTimerStore()
   timer.sessions = [
-    { id: 'old', subjectId: 's2', activityType: 'reading', learningContent: '背单词', plannedMin: 25, status: 'done' },
+    {
+      id: 'old',
+      subjectId: 's2',
+      activityType: 'reading',
+      learningContent: '背单词',
+      plannedMin: 25,
+      status: 'done',
+    },
   ]
   return timer
 }
@@ -96,13 +108,15 @@ it('两步开始计时：输内容 → 点开始，默认沿用上次科目/活�
     // 第 2 步：点开始（无需再碰科目/时长/活动）
     await wrapper.get('.start-btn').trigger('click')
     await flushPromises()
-    expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      subjectId: 's2',
-      mode: 'timer',
-      plannedMin: 25,
-      activityType: 'reading',
-      learningContent: '高数第三章课后题',
-    }))
+    expect(start).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        subjectId: 's2',
+        mode: 'timer',
+        plannedMin: 25,
+        activityType: 'reading',
+        learningContent: '高数第三章课后题',
+      }),
+    )
   } finally {
     wrapper.unmount()
   }
@@ -118,10 +132,12 @@ it('新用户无上次记录时默认用第一个科目、25 分钟', async () =
   try {
     await wrapper.get('.start-btn').trigger('click')
     await flushPromises()
-    expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      subjectId: 's1',
-      plannedMin: 25,
-    }))
+    expect(start).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        subjectId: 's1',
+        plannedMin: 25,
+      }),
+    )
   } finally {
     wrapper.unmount()
   }
@@ -139,9 +155,17 @@ it('切换方向只保存偏好，按需添加推荐科目并保留原有科目 
     expect((await db.kv.get('learning-settings')).value.majorTrack).toBe('cs408')
     expect(subjects.active.map((subject) => subject.id)).toEqual(['s1', 's2'])
 
-    const recommendation = wrapper.findAll('.recommendations button').find((button) => button.text().includes('数学一'))
+    const recommendation = wrapper
+      .findAll('.recommendations button')
+      .find((button) => button.text().includes('数学一'))
     await recommendation.trigger('click')
-    await vi.waitFor(() => expect(subjects.active.map((subject) => subject.id)).toEqual(['s1', 's2', 'preset-subject:数学一']))
+    await vi.waitFor(() =>
+      expect(subjects.active.map((subject) => subject.id)).toEqual([
+        's1',
+        's2',
+        'preset-subject:数学一',
+      ]),
+    )
     expect(recommendation.attributes('disabled')).toBeDefined()
   } finally {
     wrapper.unmount()
@@ -159,7 +183,9 @@ it('AI 预填进入专注页：科目/方式/时长按查询参数预填，不�
     expect(wrapper.get('.clock-phase').text()).toContain('英语')
     expect(start).not.toHaveBeenCalled()
     await wrapper.get('.start-btn').trigger('click')
-    expect(start).toHaveBeenCalledWith(expect.objectContaining({ subjectId: 's2', mode: 'stopwatch', plannedMin: 45 }))
+    expect(start).toHaveBeenCalledWith(
+      expect.objectContaining({ subjectId: 's2', mode: 'stopwatch', plannedMin: 45 }),
+    )
   } finally {
     wrapper.unmount()
   }

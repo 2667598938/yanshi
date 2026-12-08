@@ -1,7 +1,9 @@
 from contextlib import contextmanager
+
 from sqlalchemy import select
-from ..models import User
+
 from ..database import begin_development_transaction
+from ..models import User
 
 
 @contextmanager

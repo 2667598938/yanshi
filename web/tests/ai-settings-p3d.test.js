@@ -50,7 +50,9 @@ it('三步走通：选 Claude 卡片 → 只填 Key 自动拉取列表 → 展�
     fallback: false,
   })
   aiApi.saveKey.mockResolvedValue({
-    configured: true, provider: 'claude', model: 'claude-sonnet-4-5',
+    configured: true,
+    provider: 'claude',
+    model: 'claude-sonnet-4-5',
   })
   const wrapper = mount(AiSettingsView)
   await flushPromises()
@@ -81,22 +83,32 @@ it('三步走通：选 Claude 卡片 → 只填 Key 自动拉取列表 → 展�
   await wrapper.findAll('.model-chip')[1].trigger('click')
   await flushPromises()
 
-  await wrapper.findAll('button').find((b) => b.text().includes('保存设置')).trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((b) => b.text().includes('保存设置'))
+    .trigger('click')
   await flushPromises()
-  expect(aiApi.saveKey).toHaveBeenCalledWith(expect.objectContaining({
-    provider: 'claude',
-    model: 'claude-haiku-4-5',
-    supports_tools: false,
-    api_key: 'sk-ant-test-key-12345678',
-  }))
+  expect(aiApi.saveKey).toHaveBeenCalledWith(
+    expect.objectContaining({
+      provider: 'claude',
+      model: 'claude-haiku-4-5',
+      supports_tools: false,
+      api_key: 'sk-ant-test-key-12345678',
+    }),
+  )
   wrapper.unmount()
 })
 
 it('列表拉取失败时才允许手填模型名，并明确提示', async () => {
   setupBase()
   aiApi.models.mockResolvedValue({
-    models: [], details: [], fallback: true,
-    error: { code: 'AI_KEY_INVALID', message: 'API密钥无效，或该账号无权读取模型列表，可手动填写模型ID' },
+    models: [],
+    details: [],
+    fallback: true,
+    error: {
+      code: 'AI_KEY_INVALID',
+      message: 'API密钥无效，或该账号无权读取模型列表，可手动填写模型ID',
+    },
   })
   const wrapper = mount(AiSettingsView)
   await flushPromises()

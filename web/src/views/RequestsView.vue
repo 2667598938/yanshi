@@ -2,7 +2,14 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
-  ArrowLeft, Send, Sparkles, BookOpen, Users, Ellipsis, Crown, ChevronRight,
+  ArrowLeft,
+  Send,
+  Sparkles,
+  BookOpen,
+  Users,
+  Ellipsis,
+  Crown,
+  ChevronRight,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { requestApi } from '../api'
@@ -28,7 +35,7 @@ const STATUS = {
   revoked: { label: '已撤销', cls: 'tag-rejected' },
 }
 
-const feature = ref(FEATURES.some(f => f.id === route.query.feature) ? route.query.feature : 'ai')
+const feature = ref(FEATURES.some((f) => f.id === route.query.feature) ? route.query.feature : 'ai')
 const reason = ref('')
 const submitting = ref(false)
 const rows = ref([])
@@ -58,7 +65,9 @@ async function submit() {
     const row = await requestApi.create({ feature: feature.value, reason: text })
     rows.value.unshift(row)
     reason.value = ''
-    toast(row.status === 'approved' ? '权限已通过，功能以站点开放状态为准' : '已提交，等待管理员审批')
+    toast(
+      row.status === 'approved' ? '权限已通过，功能以站点开放状态为准' : '已提交，等待管理员审批',
+    )
   } catch (e) {
     toast(e.message)
   } finally {
@@ -104,7 +113,7 @@ onMounted(load)
         <div class="form-title">申请开通</div>
         <div class="feature-grid">
           <button
-            v-for="f in FEATURES.filter(item=>item.id!=='room')"
+            v-for="f in FEATURES.filter((item) => item.id !== 'room')"
             :key="f.id"
             class="feature-pill"
             :class="{ on: feature === f.id }"
@@ -122,7 +131,11 @@ onMounted(load)
         ></textarea>
         <div class="form-foot">
           <span class="count">{{ reason.trim().length }}/500</span>
-          <button class="btn btn-primary btn-sm" :disabled="submitting || reason.trim().length < 5" @click="submit">
+          <button
+            class="btn btn-primary btn-sm"
+            :disabled="submitting || reason.trim().length < 5"
+            @click="submit"
+          >
             <Send :size="15" />{{ submitting ? '提交中…' : '提交申请' }}
           </button>
         </div>
@@ -142,7 +155,9 @@ onMounted(load)
           <div v-if="r.review_note" class="req-note">审批备注：{{ r.review_note }}</div>
           <div class="req-foot">
             <span>{{ fmtDate(r.created_at) }}</span>
-            <span v-if="r.status === 'pending'" class="req-withdraw" @click="withdraw(r)">撤回</span>
+            <span v-if="r.status === 'pending'" class="req-withdraw" @click="withdraw(r)"
+              >撤回</span
+            >
           </div>
         </div>
       </div>

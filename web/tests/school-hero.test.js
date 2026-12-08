@@ -6,14 +6,23 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), profileValue: {} }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }), useRoute: () => ({ query: {} }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mocks.push }),
+  useRoute: () => ({ query: {} }),
+}))
 vi.mock('../src/api', () => ({ schoolApi: { list: vi.fn() } }))
 vi.mock('../src/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
-  return { db, activeAccountId: () => null, localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }) }
+  return {
+    db,
+    activeAccountId: () => null,
+    localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
+  }
 })
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save, value: mocks.profileValue }) }))
+vi.mock('../src/stores/profile', () => ({
+  useProfileStore: () => ({ save: mocks.save, value: mocks.profileValue }),
+}))
 vi.mock('../src/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('../src/components/BlobImage.vue', () => ({
   default: {
@@ -31,10 +40,22 @@ let wrapper
 let pinia
 
 const ROWS = [
-  { key: 'fudan', name: '复旦大学', short: '复旦', logo_key: 'fu-logo', album_keys: ['fu-1', 'fu-2'],
-    info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' } },
-  { key: 'tsinghua', name: '清华大学', short: '清华', logo_key: 'ts-logo', album_keys: ['ts-1', 'ts-2'],
-    info: { color: '#7c3aed', motto: '自强不息，厚德载物', city: '北京' } },
+  {
+    key: 'fudan',
+    name: '复旦大学',
+    short: '复旦',
+    logo_key: 'fu-logo',
+    album_keys: ['fu-1', 'fu-2'],
+    info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' },
+  },
+  {
+    key: 'tsinghua',
+    name: '清华大学',
+    short: '清华',
+    logo_key: 'ts-logo',
+    album_keys: ['ts-1', 'ts-2'],
+    info: { color: '#7c3aed', motto: '自强不息，厚德载物', city: '北京' },
+  },
 ]
 
 function setUser(user) {
@@ -89,8 +110,14 @@ it('首页主视觉是当前梦校的风景，只在梦校相册内轮播，不�
 
 it('梦校只有一张图时静态展示，不强行轮播', async () => {
   schoolApi.list.mockResolvedValue([
-    { key: 'fudan', name: '复旦大学', short: '复旦', logo_key: 'fu-logo', album_keys: ['fu-1'],
-      info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' } },
+    {
+      key: 'fudan',
+      name: '复旦大学',
+      short: '复旦',
+      logo_key: 'fu-logo',
+      album_keys: ['fu-1'],
+      info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' },
+    },
   ])
   setUser({ id: 1, target_school: 'fudan', exam_date: '2027-12-25' })
   await render()

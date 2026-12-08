@@ -26,17 +26,25 @@ async function mountTaskPage() {
     routes: [{ path: '/tasks', component: TasksView }],
   })
   await router.push('/tasks')
-  wrapper = mount({ render: () => [h(OfflineBanner), h(RouterView)] }, {
-    global: { plugins: [pinia, router] },
-  })
+  wrapper = mount(
+    { render: () => [h(OfflineBanner), h(RouterView)] },
+    {
+      global: { plugins: [pinia, router] },
+    },
+  )
 }
 
 function expectOneOpenTask() {
   expect(wrapper.findAll('.task-title').map((row) => row.text())).toEqual([title])
   expect(wrapper.get('.rate-r > div').text()).toBe('今天 0/1 项')
   expect(wrapper.get('.rate-num').text()).toBe('0%')
-  expect(wrapper.get('.ws-kpis').findAll('b').slice(0, 2).map((kpi) => kpi.text()))
-    .toEqual(['1', '0'])
+  expect(
+    wrapper
+      .get('.ws-kpis')
+      .findAll('b')
+      .slice(0, 2)
+      .map((kpi) => kpi.text()),
+  ).toEqual(['1', '0'])
 }
 
 afterEach(async () => {
@@ -87,7 +95,9 @@ it('任务页断网保存后可重载，恢复连接后重放旧同步命令并�
   expect(pendingRows).toHaveLength(1)
   const [outboxItem] = pendingRows
   expect(outboxItem).toMatchObject({
-    recordId: saved.id, type: 'task', expectedRevision: 0,
+    recordId: saved.id,
+    type: 'task',
+    expectedRevision: 0,
     record: { id: saved.id, title },
   })
   expectOneOpenTask()
@@ -117,9 +127,14 @@ it('任务页断网保存后可重载，恢复连接后重放旧同步命令并�
   await waitForSync()
   await nextTick()
 
-  expect(post.mock.calls).toEqual([['/sync/commands', command], ['/sync/commands', command]])
-  expect(get.mock.calls.filter(([path]) => path === '/sync/records').at(-1))
-    .toEqual(['/sync/records', { query: { since: 0 } }])
+  expect(post.mock.calls).toEqual([
+    ['/sync/commands', command],
+    ['/sync/commands', command],
+  ])
+  expect(get.mock.calls.filter(([path]) => path === '/sync/records').at(-1)).toEqual([
+    '/sync/records',
+    { query: { since: 0 } },
+  ])
   expect(await db.tasks.toArray()).toEqual([{ ...saved, _rev: 1 }])
   expect(useTasksStore().list).toEqual([{ ...saved, _rev: 1 }])
   expect(await db.outbox.count()).toBe(0)

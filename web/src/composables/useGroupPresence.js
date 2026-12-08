@@ -9,25 +9,29 @@ import { useStudyRoomStore } from '../stores/studyRoom'
 const BASE_DELAY = 10000
 const MAX_DELAY = 60000
 
-export function useGroupPresence(){
+export function useGroupPresence() {
   const auth = useAuthStore()
   const timer = useTimerStore()
   const subjects = useSubjectsStore()
   const studyRoom = useStudyRoomStore()
 
-  watch(() => auth.user?.id, async id => {
-    studyRoom.load(id)
-    if (!id || auth.isSuperAdmin || studyRoom.room) return
-    const revision = studyRoom.revision
-    try {
-      const rooms = await roomApi.list()
-      if (auth.user?.id !== id || studyRoom.revision !== revision || studyRoom.room) return
-      const joined = rooms.find(room => room.joined || room.my_role === 'owner')
-      if (joined) studyRoom.enter(joined, id)
-    } catch {
-      /* Keep the last confirmed membership when offline. */
-    }
-  }, { immediate: true })
+  watch(
+    () => auth.user?.id,
+    async (id) => {
+      studyRoom.load(id)
+      if (!id || auth.isSuperAdmin || studyRoom.room) return
+      const revision = studyRoom.revision
+      try {
+        const rooms = await roomApi.list()
+        if (auth.user?.id !== id || studyRoom.revision !== revision || studyRoom.room) return
+        const joined = rooms.find((room) => room.joined || room.my_role === 'owner')
+        if (joined) studyRoom.enter(joined, id)
+      } catch {
+        /* Keep the last confirmed membership when offline. */
+      }
+    },
+    { immediate: true },
+  )
 
   let inFlight = false
   let heartbeatTimer = null
@@ -54,9 +58,10 @@ export function useGroupPresence(){
       mode: current?.mode || '',
       activity_type: current?.activityType || '',
       focus_started_at: status === 'focusing' ? current.startedAt : null,
-      focus_elapsed_sec: status === 'focusing'
-        ? Math.min(10800, Math.max(0, Math.floor(timer.elapsedSec || 0)))
-        : null,
+      focus_elapsed_sec:
+        status === 'focusing'
+          ? Math.min(10800, Math.max(0, Math.floor(timer.elapsedSec || 0)))
+          : null,
     }
   }
 
@@ -70,7 +75,9 @@ export function useGroupPresence(){
   function scheduleHeartbeat(nextDelay = delay) {
     if (stopped) return
     clearHeartbeat()
-    heartbeatTimer = setTimeout(() => { beat() }, nextDelay)
+    heartbeatTimer = setTimeout(() => {
+      beat()
+    }, nextDelay)
   }
 
   async function beat() {
@@ -91,9 +98,10 @@ export function useGroupPresence(){
         studyRoom.leave()
       }
     } catch (error) {
-      delay = error?.status === 429
-        ? Math.min(MAX_DELAY, delay * 2)
-        : Math.min(30000, Math.max(15000, delay))
+      delay =
+        error?.status === 429
+          ? Math.min(MAX_DELAY, delay * 2)
+          : Math.min(30000, Math.max(15000, delay))
     } finally {
       inFlight = false
       scheduleHeartbeat()

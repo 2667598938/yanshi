@@ -5,11 +5,18 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), replace: vi.fn() }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }), useRoute: () => ({ query: {} }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+  useRoute: () => ({ query: {} }),
+}))
 vi.mock('../src/api', () => ({ schoolApi: { list: vi.fn() } }))
 vi.mock('../src/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
-  return { db, activeAccountId: () => null, localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }) }
+  return {
+    db,
+    activeAccountId: () => null,
+    localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
+  }
 })
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
@@ -24,10 +31,22 @@ let wrapper
 let pinia
 
 const ROWS = [
-  { key: 'fudan', name: '复旦大学', short: '复旦', logo_key: 'fu-logo', album_keys: ['fu-1'],
-    info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' } },
-  { key: 'tsinghua', name: '清华大学', short: '清华', logo_key: 'ts-logo', album_keys: ['ts-1'],
-    info: { color: '#7c3aed', motto: '自强不息，厚德载物', city: '北京' } },
+  {
+    key: 'fudan',
+    name: '复旦大学',
+    short: '复旦',
+    logo_key: 'fu-logo',
+    album_keys: ['fu-1'],
+    info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' },
+  },
+  {
+    key: 'tsinghua',
+    name: '清华大学',
+    short: '清华',
+    logo_key: 'ts-logo',
+    album_keys: ['ts-1'],
+    info: { color: '#7c3aed', motto: '自强不息，厚德载物', city: '北京' },
+  },
 ]
 
 async function render() {
@@ -112,7 +131,12 @@ it('第 2 步没选梦校时不让过；点跳过记为没学完并回首页', a
 
 it('已完成的账号只查看使用指引，返回设置时不保存或重置账号数据', async () => {
   const auth = useAuthStore()
-  auth.user = { ...auth.user, exam_date: '2027-12-20', target_school: 'fudan', onboarding_state: 'done' }
+  auth.user = {
+    ...auth.user,
+    exam_date: '2027-12-20',
+    target_school: 'fudan',
+    onboarding_state: 'done',
+  }
   mocks.save.mockClear()
   mocks.replace.mockClear()
   await render()

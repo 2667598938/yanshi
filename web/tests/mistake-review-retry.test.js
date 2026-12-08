@@ -49,18 +49,39 @@ it('到期错题点击还没记住后回退一轮，保留历史且重载后排�
   const yesterday = Date.parse('2026-10-28T12:00:00+08:00')
   const history = [
     { date: previousDate, remembered: true, at: yesterday, fromStage: 0, intervalMinutes: 5 },
-    { date: previousDate, remembered: true, at: yesterday + 1800000, fromStage: 1, intervalMinutes: 30 },
+    {
+      date: previousDate,
+      remembered: true,
+      at: yesterday + 1800000,
+      fromStage: 1,
+      intervalMinutes: 30,
+    },
   ]
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(now)
   await activateAccount(userId)
   const target = {
-    id: 'retry-mistake', content: '复习换元积分', stage: 2, mastered: 0,
-    nextReviewAt: now - 1, history, createdAt: yesterday, sourceDate: previousDate,
-    subjectId: 'math', tags: [], images: [], answerImages: [], _rev: 5,
+    id: 'retry-mistake',
+    content: '复习换元积分',
+    stage: 2,
+    mastered: 0,
+    nextReviewAt: now - 1,
+    history,
+    createdAt: yesterday,
+    sourceDate: previousDate,
+    subjectId: 'math',
+    tags: [],
+    images: [],
+    answerImages: [],
+    _rev: 5,
   }
   const other = {
-    ...target, id: 'keep-mistake', content: '仍待复习的另一道题', stage: 0, history: [], _rev: 2,
+    ...target,
+    id: 'keep-mistake',
+    content: '仍待复习的另一道题',
+    stage: 0,
+    history: [],
+    _rev: 2,
   }
   await db.mistakes.bulkAdd([target, other])
   await mountMistakes()
@@ -76,10 +97,20 @@ it('到期错题点击还没记住后回退一轮，保留历史且重载后排�
 
   const saved = await db.mistakes.get(target.id)
   expect(saved).toMatchObject({
-    id: target.id, stage: 1, mastered: 0, nextReviewAt: now + 30 * 60000,
-    history: [...history, {
-      date: '2026-10-29', at: now, fromStage: 2, remembered: false, intervalMinutes: 720,
-    }],
+    id: target.id,
+    stage: 1,
+    mastered: 0,
+    nextReviewAt: now + 30 * 60000,
+    history: [
+      ...history,
+      {
+        date: '2026-10-29',
+        at: now,
+        fromStage: 2,
+        remembered: false,
+        intervalMinutes: 720,
+      },
+    ],
   })
   expect(saved.history).toHaveLength(3)
   expect(await db.mistakes.get(other.id)).toEqual(other)

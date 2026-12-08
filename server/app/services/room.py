@@ -4,14 +4,12 @@
 在线 / 正在学由心跳维持（room_presence），与学习记录解耦。
 """
 
-from .group import shared_user_ids
-from .presence import WINDOW as ONLINE_WINDOW_SEC
 import secrets
 import string
-import time
 import threading
-from functools import wraps
+import time
 from datetime import datetime, timedelta, timezone
+from functools import wraps
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
@@ -32,6 +30,8 @@ from ..time import utcnow
 from . import billing
 from . import messages as message_service
 from .features import is_vip
+from .group import shared_user_ids
+from .presence import WINDOW as ONLINE_WINDOW_SEC
 
 # 中国时区固定 UTC+8（无夏令时），用固定偏移避免依赖系统时区库
 CN = timezone(timedelta(hours=8))
@@ -48,9 +48,7 @@ def room_write(fn):
                 for value in args:
                     if isinstance(value, Room):
                         db.refresh(value, with_for_update=True)
-                        actor = next(
-                            (arg for arg in args if isinstance(arg, User)), None
-                        )
+                        actor = next((arg for arg in args if isinstance(arg, User)), None)
                         guard_room_type(db, actor, value)
                         if value.dissolved_at is not None:
                             raise ApiError(404, 40401, "自习室已解散")
@@ -68,8 +66,12 @@ def guard_room_type(db, user, room):
         return
     if not settings or room.room_type not in settings.enabled_features:
         raise ApiError(403, 40310, "该房间类型暂未开放")
-    if room.room_type == 'av_room' and room.media_mode == 'sfu' and (not settings.room_sfu_enabled or not settings.room_sfu_url):
-        raise ApiError(403,40310,"SFU服务尚未部署")
+    if (
+        room.room_type == "av_room"
+        and room.media_mode == "sfu"
+        and (not settings.room_sfu_enabled or not settings.room_sfu_url)
+    ):
+        raise ApiError(403, 40310, "SFU服务尚未部署")
     if user and room.room_type != "text_room":
         from .features import require_feature
 
@@ -104,9 +106,7 @@ def get_room(db, room_id):
 
 def get_membership(db, room_id, user_id):
     return db.scalar(
-        select(RoomMember).where(
-            RoomMember.room_id == room_id, RoomMember.user_id == user_id
-        )
+        select(RoomMember).where(RoomMember.room_id == room_id, RoomMember.user_id == user_id)
     )
 
 
@@ -154,8 +154,7 @@ def room_summary(
                 .join(Room, Room.id == RoomMember.room_id)
                 .where(
                     RoomMember.room_id == room.id,
-                    RoomMember.sharing_confirmed.is_(True)
-                    | (Room.owner_id == RoomMember.user_id),
+                    RoomMember.sharing_confirmed.is_(True) | (Room.owner_id == RoomMember.user_id),
                 )
             )
             or 0
@@ -171,7 +170,7 @@ def room_summary(
                     (
                         (User.id == user.id)
                         | (
-                            (User.is_private_mode == False)
+                            User.is_private_mode.is_(False)
                             & User.id.in_(shared_user_ids(user.id, room.id))
                         )
                     ),
@@ -197,9 +196,7 @@ def room_summary(
         "member_count": int(member_count),
         "online_count": int(online_count) if membership else 0,
         "joined": membership is not None,
-        "my_role": ("owner" if room.owner_id == user.id else "member")
-        if membership
-        else "",
+        "my_role": ("owner" if room.owner_id == user.id else "member") if membership else "",
         "owner": {"id": owner.id, "nickname": owner.nickname} if owner else None,
         "created_at": iso(room.created_at),
     }
@@ -211,21 +208,16 @@ def room_summary(
 def list_rooms(db, user):
     memberships = {
         m.room_id: m
-        for m in db.scalars(
-            select(RoomMember).where(RoomMember.user_id == user.id)
-        ).all()
+        for m in db.scalars(select(RoomMember).where(RoomMember.user_id == user.id)).all()
     }
     member_room_ids = set(memberships)
-    rooms = db.scalars(
-        select(Room).where(Room.dissolved_at.is_(None)).order_by(Room.id)
-    ).all()
+    rooms = db.scalars(select(Room).where(Room.dissolved_at.is_(None)).order_by(Room.id)).all()
     settings = db.info.get("settings")
     enabled = settings.enabled_features if settings else ["text_room"]
     visible = [
         r
         for r in rooms
-        if r.room_type in enabled
-        and (r.visibility == "public" or r.id in member_room_ids)
+        if r.room_type in enabled and (r.visibility == "public" or r.id in member_room_ids)
     ]
     if not visible:
         return []
@@ -236,8 +228,7 @@ def list_rooms(db, user):
             .join(Room, Room.id == RoomMember.room_id)
             .where(
                 RoomMember.room_id.in_(ids),
-                RoomMember.sharing_confirmed.is_(True)
-                | (Room.owner_id == RoomMember.user_id),
+                RoomMember.sharing_confirmed.is_(True) | (Room.owner_id == RoomMember.user_id),
             )
             .group_by(RoomMember.room_id)
         ).all()
@@ -250,8 +241,7 @@ def list_rooms(db, user):
             .join(User, User.id == RoomPresence.user_id)
             .join(
                 RoomMember,
-                (RoomMember.room_id == RoomPresence.room_id)
-                & (RoomMember.user_id == User.id),
+                (RoomMember.room_id == RoomPresence.room_id) & (RoomMember.user_id == User.id),
             )
             .join(
                 viewer_member,
@@ -277,9 +267,7 @@ def list_rooms(db, user):
     )
     owners = {
         u.id: u
-        for u in db.scalars(
-            select(User).where(User.id.in_({r.owner_id for r in visible}))
-        ).all()
+        for u in db.scalars(select(User).where(User.id.in_({r.owner_id for r in visible}))).all()
     }
     return [
         room_summary(
@@ -300,20 +288,20 @@ def room_type_options(settings, room_type, capacity, media_mode):
     if room_type == "text_room":
         capacity = 50 if capacity is None else capacity
         if capacity not in (20, 50, 100):
-            raise ApiError(400,40001,"文字房容量只能选择20、50或100人")
+            raise ApiError(400, 40001, "文字房容量只能选择20、50或100人")
         media_mode = ""
     elif room_type == "av_room":
         if media_mode == "sfu":
             if not settings or not settings.room_sfu_enabled or not settings.room_sfu_url:
-                raise ApiError(403,40310,"SFU服务尚未部署")
-            expected_capacity=25
+                raise ApiError(403, 40310, "SFU服务尚未部署")
+            expected_capacity = 25
         else:
-            expected_capacity=6
-        if capacity not in (None,expected_capacity):
-            raise ApiError(400,40001,"音视频房容量与传输模式不匹配")
-        capacity=expected_capacity
+            expected_capacity = 6
+        if capacity not in (None, expected_capacity):
+            raise ApiError(400, 40001, "音视频房容量与传输模式不匹配")
+        capacity = expected_capacity
     else:
-        raise ApiError(400,40001,"未知房间类型")
+        raise ApiError(400, 40001, "未知房间类型")
     return capacity, media_mode
 
 
@@ -328,16 +316,21 @@ def _require_large_room_vip(user, room_type, capacity):
         if not is_vip(user):
             free = billing.room_free_capacity(room_type)
             raise ApiError(
-                403, 40301,
+                403,
+                40301,
                 f"{capacity} 人房间为 VIP 高级功能（月/季/年），"
-                f"{room_type == 'av_room' and '音视频房' or '文字房'}免费容量为 {free} 人；"
+                f"{(room_type == 'av_room' and '音视频房') or '文字房'}免费容量为 {free} 人；"
                 "开通 VIP 见会员中心，基础房间不受影响",
             )
 
 
 @room_write
-def create_room(db, user, name, intro, visibility, room_type="text_room", capacity=None, media_mode="mesh"):
-    capacity, media_mode = room_type_options(db.info.get("settings"), room_type, capacity, media_mode)
+def create_room(
+    db, user, name, intro, visibility, room_type="text_room", capacity=None, media_mode="mesh"
+):
+    capacity, media_mode = room_type_options(
+        db.info.get("settings"), room_type, capacity, media_mode
+    )
     _require_large_room_vip(user, room_type, capacity)
     room = Room(
         name=name.strip(),
@@ -352,11 +345,7 @@ def create_room(db, user, name, intro, visibility, room_type="text_room", capaci
     guard_room_type(db, user, room)
     db.add(room)
     db.flush()
-    db.add(
-        RoomMember(
-            room_id=room.id, user_id=user.id, role="owner", sharing_confirmed=True
-        )
-    )
+    db.add(RoomMember(room_id=room.id, user_id=user.id, role="owner", sharing_confirmed=True))
     db.commit()
     db.refresh(room)
     return room
@@ -374,10 +363,7 @@ def join_room(db, user, room, code=""):
         and room.code.isascii()
         and secrets.compare_digest(normalized, room.code.upper())
     )
-    if (
-        not (existing and (existing.sharing_confirmed or room.owner_id == user.id))
-        and not invited
-    ):
+    if not (existing and (existing.sharing_confirmed or room.owner_id == user.id)) and not invited:
         raise ApiError(403, 40301, "请凭有效房间码加入，或先提交入房申请")
     ensure_member(db, user, room, sharing_confirmed=True)
     db.commit()
@@ -427,9 +413,7 @@ def room_preview(db, user, room):
     return {
         "room": room_summary(db, room, user),
         "joined": membership is not None,
-        "my_role": ("owner" if room.owner_id == user.id else "member")
-        if membership
-        else "",
+        "my_role": ("owner" if room.owner_id == user.id else "member") if membership else "",
         "join_required": membership is None,
         "apply": _apply_dict(apply_row) if apply_row else None,
     }
@@ -442,11 +426,7 @@ def apply_join(db, user, room, message=""):
     if existing and (existing.sharing_confirmed or room.owner_id == user.id):
         raise ApiError(400, 40001, "你已经在这个自习室")
     member_count = (
-        db.scalar(
-            select(func.count())
-            .select_from(RoomMember)
-            .where(RoomMember.room_id == room.id)
-        )
+        db.scalar(select(func.count()).select_from(RoomMember).where(RoomMember.room_id == room.id))
         or 0
     )
     if room.capacity > 0 and member_count >= room.capacity:
@@ -507,9 +487,7 @@ def list_applies(db, user, room, status="pending"):
     if rows:
         users = {
             u.id: u
-            for u in db.scalars(
-                select(User).where(User.id.in_([r.user_id for r in rows]))
-            ).all()
+            for u in db.scalars(select(User).where(User.id.in_([r.user_id for r in rows]))).all()
         }
     return {
         "status": status,
@@ -522,11 +500,9 @@ def review_apply(db, user, room, apply_id, approve):
     """房主通过/驳回；通过时立即写入成员，权限即时生效。"""
     if room.owner_id != user.id:
         raise ApiError(403, 40301, "只有房主可以审批入房申请")
-    if approve and room.visibility == 'private':
-        raise ApiError(410,41001,'私密房间请凭房间码加入')
-    row = db.scalar(
-        select(RoomJoinApply).where(RoomJoinApply.id == apply_id).with_for_update()
-    )
+    if approve and room.visibility == "private":
+        raise ApiError(410, 41001, "私密房间请凭房间码加入")
+    row = db.scalar(select(RoomJoinApply).where(RoomJoinApply.id == apply_id).with_for_update())
     if row is None or row.room_id != room.id:
         raise ApiError(404, 40401, "申请不存在")
     if row.status != "pending":
@@ -570,9 +546,7 @@ def leave_room(db, user, room):
         raise ApiError(400, 40001, "房主不能直接退出，请先解散房间")
     db.delete(member)
     presence = db.scalar(
-        select(RoomPresence).where(
-            RoomPresence.room_id == room.id, RoomPresence.user_id == user.id
-        )
+        select(RoomPresence).where(RoomPresence.room_id == room.id, RoomPresence.user_id == user.id)
     )
     if presence:
         db.delete(presence)
@@ -581,7 +555,18 @@ def leave_room(db, user, room):
 
 
 @room_write
-def update_room(db, user, room, name=None, intro=None, visibility=None, *, room_type=None, capacity=None, media_mode=None):
+def update_room(
+    db,
+    user,
+    room,
+    name=None,
+    intro=None,
+    visibility=None,
+    *,
+    room_type=None,
+    capacity=None,
+    media_mode=None,
+):
     if room.owner_id != user.id:
         raise ApiError(403, 40301, "只有房主可以修改房间")
     if room_type is not None or capacity is not None or media_mode is not None:
@@ -589,12 +574,27 @@ def update_room(db, user, room, name=None, intro=None, visibility=None, *, room_
         next_mode = media_mode if media_mode is not None else (room.media_mode or "mesh")
         type_changed = next_type != room.room_type
         mode_changed = next_type == "av_room" and next_mode != room.media_mode
-        next_capacity = capacity if capacity is not None else (None if type_changed or mode_changed else room.capacity)
-        next_capacity, next_mode = room_type_options(db.info.get("settings"), next_type, next_capacity, next_mode)
+        next_capacity = (
+            capacity
+            if capacity is not None
+            else (None if type_changed or mode_changed else room.capacity)
+        )
+        next_capacity, next_mode = room_type_options(
+            db.info.get("settings"), next_type, next_capacity, next_mode
+        )
         _require_large_room_vip(user, next_type, next_capacity)
-        member_count = db.scalar(select(func.count()).select_from(RoomMember).where(RoomMember.room_id == room.id)) or 0
+        member_count = (
+            db.scalar(
+                select(func.count()).select_from(RoomMember).where(RoomMember.room_id == room.id)
+            )
+            or 0
+        )
         if member_count > next_capacity:
-            raise ApiError(409, 40901, f"当前已有{member_count}位成员，所选类型最多{next_capacity}人，请先调整成员")
+            raise ApiError(
+                409,
+                40901,
+                f"当前已有{member_count}位成员，所选类型最多{next_capacity}人，请先调整成员",
+            )
         room.room_type, room.capacity, room.media_mode = next_type, next_capacity, next_mode
         guard_room_type(db, user, room)
     if name is not None:
@@ -618,9 +618,7 @@ def kick_member(db, user, room, target_user_id):
     if target_user_id == room.owner_id:
         raise ApiError(400, 40001, "不能移除房主")
     db.delete(target)
-    room.code = _new_room_code(
-        db
-    )  # Removed members cannot reuse a previously known invitation.
+    room.code = _new_room_code(db)  # Removed members cannot reuse a previously known invitation.
     presence = db.scalar(
         select(RoomPresence).where(
             RoomPresence.room_id == room.id, RoomPresence.user_id == target_user_id
@@ -675,9 +673,7 @@ def ensure_member(
     if not ignore_capacity and room.capacity > 0:
         count = len(
             db.scalars(
-                select(RoomMember.id)
-                .where(RoomMember.room_id == room.id)
-                .with_for_update()
+                select(RoomMember.id).where(RoomMember.room_id == room.id).with_for_update()
             ).all()
         )
         if room.capacity > 0 and count >= room.capacity:
@@ -704,8 +700,7 @@ def _aggregate_sessions(db, member_ids):
 
     today_str, monday_str = _cn_bounds()
     result = {
-        uid: {"today_sec": 0, "week_sec": 0, "total_sec": 0, "dates": set()}
-        for uid in member_ids
+        uid: {"today_sec": 0, "week_sec": 0, "total_sec": 0, "dates": set()} for uid in member_ids
     }
     if not member_ids:
         return result
@@ -754,14 +749,10 @@ def heartbeat(db, user, payload, room=None):
     require_member(db, user, room)
     from ..models import DevicePresence
 
-    if db.scalar(
-        select(DevicePresence.user_id).where(DevicePresence.user_id == user.id).limit(1)
-    ):
+    if db.scalar(select(DevicePresence.user_id).where(DevicePresence.user_id == user.id).limit(1)):
         return {"status": payload.status, "server_time": int(time.time() * 1000)}
     presence = db.scalar(
-        select(RoomPresence).where(
-            RoomPresence.room_id == room.id, RoomPresence.user_id == user.id
-        )
+        select(RoomPresence).where(RoomPresence.room_id == room.id, RoomPresence.user_id == user.id)
     )
     now = utcnow()
     if presence is None:
@@ -772,13 +763,9 @@ def heartbeat(db, user, payload, room=None):
     presence.subject_name = payload.subject_name or ""
     presence.activity_type = payload.activity_type or ""
     presence.mode = payload.mode or ""
-    presence.focus_started_at = (
-        payload.focus_started_at if payload.status == "focusing" else None
-    )
+    presence.focus_started_at = payload.focus_started_at if payload.status == "focusing" else None
     if payload.status == "focusing" and payload.focus_elapsed_sec is not None:
-        presence.focus_started_at = (
-            int(time.time() * 1000) - payload.focus_elapsed_sec * 1000
-        )
+        presence.focus_started_at = int(time.time() * 1000) - payload.focus_elapsed_sec * 1000
     presence.last_heartbeat_at = now
     db.commit()
     return {"status": presence.status, "server_time": int(time.time() * 1000)}
@@ -813,8 +800,7 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
         select(RoomMember)
         .where(
             RoomMember.room_id == room.id,
-            RoomMember.sharing_confirmed.is_(True)
-            | (RoomMember.user_id == room.owner_id),
+            RoomMember.sharing_confirmed.is_(True) | (RoomMember.user_id == room.owner_id),
         )
         .order_by(RoomMember.id)
     ).all()
@@ -827,13 +813,10 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
     }
     presences = {
         p.user_id: p
-        for p in db.scalars(
-            select(RoomPresence).where(RoomPresence.room_id == room.id)
-        ).all()
+        for p in db.scalars(select(RoomPresence).where(RoomPresence.room_id == room.id)).all()
     }
     goals = {
-        g.user_id: g
-        for g in db.scalars(select(RoomGoal).where(RoomGoal.room_id == room.id)).all()
+        g.user_id: g for g in db.scalars(select(RoomGoal).where(RoomGoal.room_id == room.id)).all()
     }
 
     peer_ids = set(db.scalars(shared_user_ids(current_user.id, room.id)).all())
@@ -878,9 +861,7 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
         focus_sec = None
         if online and p and p.status == "focusing" and p.focus_started_at:
             focus_sec = min(max(now_ms - p.focus_started_at, 0) // 1000, MAX_FOCUS_SEC)
-        agg = stats.get(
-            m.user_id, {"today_sec": 0, "week_sec": 0, "total_sec": 0, "dates": set()}
-        )
+        agg = stats.get(m.user_id, {"today_sec": 0, "week_sec": 0, "total_sec": 0, "dates": set()})
         g = goals.get(m.user_id)
         item = {
             "seat": seat_no,
@@ -901,9 +882,7 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
                 "mode": "" if hide else (p.mode if online else ""),
                 "focus_started_at": None
                 if hide
-                else (
-                    p.focus_started_at if online and p.status == "focusing" else None
-                ),
+                else (p.focus_started_at if online and p.status == "focusing" else None),
                 "focus_sec": None if hide else focus_sec,
             },
             "today_sec": None if hide else agg["today_sec"],
@@ -961,9 +940,7 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
             .limit(limit_messages)
         ).all()
     user_map = {uid: u.nickname for uid, u in users.items()}
-    message_payload = [
-        _message_dict(row, user_map, current_user.id) for row in reversed(messages)
-    ]
+    message_payload = [_message_dict(row, user_map, current_user.id) for row in reversed(messages)]
 
     return {
         "room": room_summary(db, room, current_user, len(members), online_count),

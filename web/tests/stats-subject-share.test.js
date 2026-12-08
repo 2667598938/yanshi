@@ -27,7 +27,9 @@ async function openStats(rows) {
     { id: 'math', name: '数学', color: '#2563eb', archived: 0, order: 0 },
     { id: 'old', name: '历史科目', color: '#64748b', archived: 1, order: 1 },
   ])
-  await db.sessions.bulkAdd([...rows, ...excludedRows].map(row => ({ date: today, status: 'done', ...row })))
+  await db.sessions.bulkAdd(
+    [...rows, ...excludedRows].map((row) => ({ date: today, status: 'done', ...row })),
+  )
   const pinia = createPinia()
   setActivePinia(pinia)
   useClockStore(pinia).today = today
@@ -46,17 +48,15 @@ async function openStats(rows) {
 }
 
 function subjectShares() {
-  return wrapper.findAll('.subj-row').map(row => [
-    row.get('.subj-name').text(),
-    row.get('.subj-val').text(),
-  ])
+  return wrapper
+    .findAll('.subj-row')
+    .map((row) => [row.get('.subj-name').text(), row.get('.subj-val').text()])
 }
 
 function daySubjects() {
-  return wrapper.findAll('.day-detail .dd-sub').map(row => [
-    row.get('.dd-subj-name').text(),
-    row.get('.dd-subj-min').text(),
-  ])
+  return wrapper
+    .findAll('.day-detail .dd-sub')
+    .map((row) => [row.get('.dd-subj-name').text(), row.get('.dd-subj-min').text()])
 }
 
 afterEach(async () => {
@@ -88,8 +88,11 @@ it('科目占比保留归档科目，把失配和缺科目时长归到同一个�
     ['历史科目', '15 分钟'],
   ])
   const sessions = await db.sessions.orderBy('id').toArray()
-  expect(sessions.find(row => row.id === 'unmatched')).toMatchObject({ subjectId: 'missing', date: today })
-  expect(sessions.find(row => row.id === 'unassigned').subjectId).toBeUndefined()
+  expect(sessions.find((row) => row.id === 'unmatched')).toMatchObject({
+    subjectId: 'missing',
+    date: today,
+  })
+  expect(sessions.find((row) => row.id === 'unassigned').subjectId).toBeUndefined()
   expect(await db.outbox.count()).toBe(0)
 })
 
@@ -101,9 +104,13 @@ it('全部有效专注都未分类时仍显示科目占比', async () => {
   expect(daySubjects()).toEqual([['未分类', '30 分钟']])
   expect(wrapper.find('.dd-empty').exists()).toBe(false)
 
-  const week = wrapper.findAll('#stats-heatmap .seg button').find(button => button.text() === '周')
+  const week = wrapper
+    .findAll('#stats-heatmap .seg button')
+    .find((button) => button.text() === '周')
   await week.trigger('click')
-  const yesterday = wrapper.findAll('.hm-week .wk-cell').find(cell => cell.get('.wk-date').text() === '12/05')
+  const yesterday = wrapper
+    .findAll('.hm-week .wk-cell')
+    .find((cell) => cell.get('.wk-date').text() === '12/05')
   await yesterday.trigger('click')
   expect(wrapper.get('.dd-date').text()).toContain('2026/12/05')
   expect(wrapper.get('.dd-sum').text()).toBe('0 分钟 · 0 次专注')

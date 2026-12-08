@@ -19,7 +19,7 @@ watch(
       rating.value = 0
       note.value = ''
     }
-  }
+  },
 )
 
 function submit() {
@@ -31,11 +31,16 @@ function submit() {
 <template>
   <div v-if="open" class="mask" @click.self="emit('skip')">
     <div class="sheet review-sheet" role="dialog" aria-label="10 秒专注复盘">
-      <button class="review-close" aria-label="跳过复盘" @click="emit('skip')"><X :size="18" /></button>
+      <button class="review-close" aria-label="跳过复盘" @click="emit('skip')">
+        <X :size="18" />
+      </button>
       <div class="sheet-title">10 秒专注复盘</div>
       <div class="sheet-sub">
         <template v-if="session?.actualSec">
-          这次专注了 <b class="tnum">{{ Math.floor(session.actualSec / 60) }} 分 {{ session.actualSec % 60 }} 秒</b>，拒绝假努力
+          这次专注了
+          <b class="tnum"
+            >{{ Math.floor(session.actualSec / 60) }} 分 {{ session.actualSec % 60 }} 秒</b
+          >，拒绝假努力
         </template>
         <template v-else>这次专注结束了，拒绝假努力</template>
       </div>
@@ -63,7 +68,11 @@ function submit() {
         placeholder="一句话卡点或高光（可选）"
         aria-label="一句话卡点或高光"
       />
-      <button class="btn btn-primary btn-block mt12" :disabled="!rating || submitting" @click="submit">
+      <button
+        class="btn btn-primary btn-block mt12"
+        :disabled="!rating || submitting"
+        @click="submit"
+      >
         {{ submitting ? '提交中…' : '提交复盘' }}
       </button>
       <button class="btn btn-ghost btn-block mt8" @click="emit('skip')">跳过</button>
@@ -88,7 +97,9 @@ function submit() {
   border-radius: 22px 22px 0 0;
   padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
 }
-.review-sheet { position: relative; }
+.review-sheet {
+  position: relative;
+}
 .review-close {
   position: absolute;
   top: 14px;
@@ -133,5 +144,7 @@ function submit() {
   font-size: 13px;
   margin: 8px 0 14px;
 }
-.review-note { width: 100%; }
+.review-note {
+  width: 100%;
+}
 </style>

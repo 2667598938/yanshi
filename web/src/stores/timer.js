@@ -14,8 +14,8 @@ let pendingSave = Promise.resolve()
 export async function waitForTimerPersistence() {
   await pendingSave.catch(() => {})
 }
-const MAX_FOCUS_SEC = 180 * 60          // 单颗上限 180 分钟
-const MAX_PAUSE_MS = 30 * 60 * 1000    // 单次暂停上限 30 分钟
+const MAX_FOCUS_SEC = 180 * 60 // 单颗上限 180 分钟
+const MAX_PAUSE_MS = 30 * 60 * 1000 // 单次暂停上限 30 分钟
 
 function loadCurrent(key = currentKey()) {
   try {
@@ -33,14 +33,21 @@ function loadCycle() {
   try {
     const value = JSON.parse(localStorage.getItem(`${currentKey()}:cycle`))
     return { rest: value?.rest || null, cycleCount: Math.max(0, Number(value?.cycleCount) || 0) }
-  } catch { return { rest: null, cycleCount: 0 } }
+  } catch {
+    return { rest: null, cycleCount: 0 }
+  }
 }
 
 function isCountedPomodoro({ mode, plannedMin, actualSec }) {
   if (mode === 'stopwatch') return false
   // Older records can lack the planned duration needed to identify an early finish.
-  const finishedEarly = mode === 'timer' && Number.isFinite(plannedMin) && plannedMin > 0
-    && Number.isFinite(actualSec) && actualSec >= 0 && actualSec < plannedMin * 60
+  const finishedEarly =
+    mode === 'timer' &&
+    Number.isFinite(plannedMin) &&
+    plannedMin > 0 &&
+    Number.isFinite(actualSec) &&
+    actualSec >= 0 &&
+    actualSec < plannedMin * 60
   return !finishedEarly
 }
 
@@ -51,7 +58,11 @@ export const useTimerStore = defineStore('timer', {
     sessions: [],
     loaded: false,
     current: loadCurrent(),
-    remoteLease: null, claiming: false, claimGeneration:0, startError: '', leaseLost: !!loadCurrent()?.leaseLost,
+    remoteLease: null,
+    claiming: false,
+    claimGeneration: 0,
+    startError: '',
+    leaseLost: !!loadCurrent()?.leaseLost,
     now: clockNow(),
     lastFinished: null, // { session, at, auto }
     ...loadCycle(),
@@ -61,8 +72,19 @@ export const useTimerStore = defineStore('timer', {
   getters: {
     isActive: (s) => !!s.current || !!s.rest,
     isResting: (s) => !!s.rest,
-    restRemainingSec: (s) => s.rest ? Math.max(0, Math.ceil((s.rest.startedAt + s.rest.plannedSec * 1000 - s.now) / 1000)) : 0,
-    contentHistory: (s) => [...new Set([...s.sessions].reverse().map((row) => row.learningContent).filter(Boolean))].slice(0, 50),
+    restRemainingSec: (s) =>
+      s.rest
+        ? Math.max(0, Math.ceil((s.rest.startedAt + s.rest.plannedSec * 1000 - s.now) / 1000))
+        : 0,
+    contentHistory: (s) =>
+      [
+        ...new Set(
+          [...s.sessions]
+            .reverse()
+            .map((row) => row.learningContent)
+            .filter(Boolean),
+        ),
+      ].slice(0, 50),
     isPaused: (s) => !!s.current?.paused,
     isStopwatch: (s) => s.current?.mode === 'stopwatch',
 
@@ -84,12 +106,18 @@ export const useTimerStore = defineStore('timer', {
       return this.plannedSec ? Math.min(1, this.elapsedSec / this.plannedSec) : 0
     },
 
-    doneSessions: (s) => s.sessions.filter((x) => x.status === 'done' && !x.conflict_flag && !x.validation_issue),
+    doneSessions: (s) =>
+      s.sessions.filter((x) => x.status === 'done' && !x.conflict_flag && !x.validation_issue),
     // 有效时长包含 done 与 quit（超时/放弃仍计入学习时长）
-    effectiveSessions: (s) => s.sessions.filter((x) => (x.status === 'done' || x.status === 'quit') && !x.conflict_flag && !x.validation_issue),
+    effectiveSessions: (s) =>
+      s.sessions.filter(
+        (x) =>
+          (x.status === 'done' || x.status === 'quit') && !x.conflict_flag && !x.validation_issue,
+      ),
     taskSeconds() {
       const result = {}
-      for (const row of this.effectiveSessions) if(row.taskId) result[row.taskId]=(result[row.taskId]||0)+row.actualSec
+      for (const row of this.effectiveSessions)
+        if (row.taskId) result[row.taskId] = (result[row.taskId] || 0) + row.actualSec
       return result
     },
     todaySessions() {
@@ -188,15 +216,27 @@ export const useTimerStore = defineStore('timer', {
       else localStorage.removeItem(currentKey())
     },
     saveCycle() {
-      localStorage.setItem(`${currentKey()}:cycle`, JSON.stringify({ rest: this.rest, cycleCount: this.cycleCount }))
+      localStorage.setItem(
+        `${currentKey()}:cycle`,
+        JSON.stringify({ rest: this.rest, cycleCount: this.cycleCount }),
+      )
     },
     startRest(previous) {
       const settings = useLearningSettingsStore().value
       const long = this.cycleCount % settings.longBreakEvery === 0
-      this.rest = { kind: long ? 'long' : 'short', startedAt: clockNow(), finished: false,
+      this.rest = {
+        kind: long ? 'long' : 'short',
+        startedAt: clockNow(),
+        finished: false,
         plannedSec: (long ? settings.longBreakMin : settings.shortBreakMin) * 60,
-        nextFocus: { subjectId: previous.subjectId, mode: previous.mode,
-          activityType: previous.activityType, learningContent: previous.learningContent || '', taskId: previous.taskId || null } }
+        nextFocus: {
+          subjectId: previous.subjectId,
+          mode: previous.mode,
+          activityType: previous.activityType,
+          learningContent: previous.learningContent || '',
+          taskId: previous.taskId || null,
+        },
+      }
       this.now = clockNow()
       this.saveCycle()
       this.ensureTicker()
@@ -208,7 +248,11 @@ export const useTimerStore = defineStore('timer', {
     },
     startNext(subjectId = this.rest?.nextFocus?.subjectId) {
       if (!this.rest?.finished) return
-      const next = { ...this.rest.nextFocus, subjectId, plannedMin: useLearningSettingsStore().value.focusMin }
+      const next = {
+        ...this.rest.nextFocus,
+        subjectId,
+        plannedMin: useLearningSettingsStore().value.focusMin,
+      }
       this.endRest()
       this.start(next)
     },
@@ -245,7 +289,10 @@ export const useTimerStore = defineStore('timer', {
         this.ensureTicker()
         this.checkLimits() // 息屏/挂起恢复后立即校正
       }
-      if (this.rest && !this.rest.finished) { this.ensureTicker(); this.checkLimits() }
+      if (this.rest && !this.rest.finished) {
+        this.ensureTicker()
+        this.checkLimits()
+      }
     },
     // 切换账号后重建计时状态（每个账号的进行中番茄互不影响）
     resetForAccount() {
@@ -253,17 +300,31 @@ export const useTimerStore = defineStore('timer', {
         clearInterval(ticker)
         ticker = null
       }
-      this.claimGeneration++;this.claiming=false;this.persisting=false;this.remoteLease=null;this.leaseLost=false;this.startError=''
+      this.claimGeneration++
+      this.claiming = false
+      this.persisting = false
+      this.remoteLease = null
+      this.leaseLost = false
+      this.startError = ''
       this.sessions = []
       this.loaded = false
       this.lastFinished = null
       return this.resumeOnLoad()
     },
 
-    async start({ subjectId, mode = 'timer', plannedMin = 25, activityType = '', learningContent = '', taskId = null }) {
+    async start({
+      subjectId,
+      mode = 'timer',
+      plannedMin = 25,
+      activityType = '',
+      learningContent = '',
+      taskId = null,
+    }) {
       if (this.current || this.rest || this.persisting || this.claiming) return false
-      this.startError = ''; this.claiming = true
-      const claim=++this.claimGeneration,owner=useAuthStore().user?.id
+      this.startError = ''
+      this.claiming = true
+      const claim = ++this.claimGeneration,
+        owner = useAuthStore().user?.id
       const guest = activeAccountId() === null
       const candidate = {
         id: uid('s_'),
@@ -282,22 +343,39 @@ export const useTimerStore = defineStore('timer', {
         paused: false,
       }
       try {
-        if(candidate.startedAt < 1767225600000){this.startError='本机时间异常，请联网校准后开始计时';return false}
+        if (candidate.startedAt < 1767225600000) {
+          this.startError = '本机时间异常，请联网校准后开始计时'
+          return false
+        }
         if (!guest && useAuthStore().isLoggedIn && navigator.onLine !== false) {
           try {
-            const lease=await timerApi.start({session_id:candidate.id,device_id:candidate.deviceId,started_at:candidate.startedAt,label:candidate.learningContent})
-            if(claim!==this.claimGeneration||owner!==useAuthStore().user?.id)return false
-            this.remoteLease=lease
+            const lease = await timerApi.start({
+              session_id: candidate.id,
+              device_id: candidate.deviceId,
+              started_at: candidate.startedAt,
+              label: candidate.learningContent,
+            })
+            if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
+            this.remoteLease = lease
             candidate.onlineLease = true
           } catch (e) {
-            if(claim!==this.claimGeneration||owner!==useAuthStore().user?.id)return false
-            if (e.status) { this.startError = e.message; this.remoteLease = e.data?.current || null; return false }
+            if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
+            if (e.status) {
+              this.startError = e.message
+              this.remoteLease = e.data?.current || null
+              return false
+            }
           }
         }
-        this.current = candidate; this.leaseLost = false
-        this.now = clockNow();this.saveCurrent();this.ensureTicker()
+        this.current = candidate
+        this.leaseLost = false
+        this.now = clockNow()
+        this.saveCurrent()
+        this.ensureTicker()
         return true
-      } finally { if(claim===this.claimGeneration)this.claiming = false }
+      } finally {
+        if (claim === this.claimGeneration) this.claiming = false
+      }
     },
     pause() {
       if (this.current && !this.current.paused) {
@@ -332,17 +410,15 @@ export const useTimerStore = defineStore('timer', {
       const key = currentKey()
       const owner = useAuthStore().user?.id
       const claim = this.claimGeneration
-      const sameRun = () => scope.isCurrent() && owner === useAuthStore().user?.id
-        && claim === this.claimGeneration
+      const sameRun = () =>
+        scope.isCurrent() && owner === useAuthStore().user?.id && claim === this.claimGeneration
       this.persisting = true
       // Stop the in-memory timer now, but keep its persisted snapshot until commit.
       this.current = null
       this.stopTicker()
       const rawSec = Math.max(
         0,
-        Math.floor(
-          ((c.paused ? c.pausedAt : clockNow()) - c.startedAt - c.pauseAccum) / 1000
-        )
+        Math.floor(((c.paused ? c.pausedAt : clockNow()) - c.startedAt - c.pauseAccum) / 1000),
       )
       let actualSec = rawSec
       if (auto && c.mode === 'timer') actualSec = c.plannedMin * 60
@@ -350,9 +426,12 @@ export const useTimerStore = defineStore('timer', {
       actualSec = Math.min(actualSec, MAX_FOCUS_SEC)
       const status = ['timeout', 'pause_timeout', 'abandoned'].includes(reason) ? 'quit' : 'done'
       // 倒计时在挂起后恢复时仍以原定完成时刻结算，避免回拉重算为挂起时长。
-      const endedAt = auto && c.mode === 'timer'
-        ? c.startedAt + (c.pauseAccum || 0) + actualSec * 1000
-        : c.paused ? c.pausedAt : clockNow()
+      const endedAt =
+        auto && c.mode === 'timer'
+          ? c.startedAt + (c.pauseAccum || 0) + actualSec * 1000
+          : c.paused
+            ? c.pausedAt
+            : clockNow()
       const session = {
         id: c.id,
         ...(guest && c.source === 'guest_local' ? { source: c.source } : {}),
@@ -369,26 +448,35 @@ export const useTimerStore = defineStore('timer', {
         startedAt: c.startedAt,
         endedAt,
         pauseAccum: c.pauseAccum || 0, // 毫秒，累计已恢复的暂停，用于时长扣减
-        maxPauseMs: Math.max(c.maxPauseMs || 0,
-          c.paused ? Math.max(0, clockNow() - c.pausedAt) : 0),
+        maxPauseMs: Math.max(
+          c.maxPauseMs || 0,
+          c.paused ? Math.max(0, clockNow() - c.pausedAt) : 0,
+        ),
         date: dayKey(new Date(c.startedAt)), // 跨零点按开始时刻归日
         note: (note || '').trim(),
         createdAt: endedAt,
       }
       let saved = session
       const accountDb = scope.db
-      pendingSave = accountDb.transaction('rw', accountDb.sessions, accountDb.outbox, accountDb.syncMeta, async () => {
-        await accountDb.sessions.add(session)
-        if (!scope.isCurrent()) throw new Error('账号已切换，请在原账号重新保存专注')
-        if (!guest) await enqueueRecord('sessions', session)
-      })
+      pendingSave = accountDb.transaction(
+        'rw',
+        accountDb.sessions,
+        accountDb.outbox,
+        accountDb.syncMeta,
+        async () => {
+          await accountDb.sessions.add(session)
+          if (!scope.isCurrent()) throw new Error('账号已切换，请在原账号重新保存专注')
+          if (!guest) await enqueueRecord('sessions', session)
+        },
+      )
       try {
         await pendingSave
       } catch (error) {
         // Resolve a concurrent save only when the original session exists in this account.
-        saved = error?.name === 'ConstraintError'
-          ? await accountDb.sessions.get(c.id).catch(() => null)
-          : null
+        saved =
+          error?.name === 'ConstraintError'
+            ? await accountDb.sessions.get(c.id).catch(() => null)
+            : null
         if (!saved) {
           if (sameRun()) {
             this.persisting = false
@@ -417,10 +505,13 @@ export const useTimerStore = defineStore('timer', {
         }
       }
       if (!guest && c.deviceId && useAuthStore().isLoggedIn) {
-        await timerApi.release({session_id:c.id,device_id:c.deviceId,started_at:Math.trunc(c.startedAt)}).catch(()=>{})
+        await timerApi
+          .release({ session_id: c.id, device_id: c.deviceId, started_at: Math.trunc(c.startedAt) })
+          .catch(() => {})
       }
       if (!sameRun()) return saved
-      this.remoteLease = null; this.leaseLost = false
+      this.remoteLease = null
+      this.leaseLost = false
       this.lastFinished = { session: saved, at: clockNow(), auto: !!auto }
       this.persisting = false
       return saved

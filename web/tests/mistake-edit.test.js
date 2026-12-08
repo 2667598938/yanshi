@@ -41,7 +41,9 @@ afterEach(async () => {
   await activateAccount(null)
 })
 function render() {
-  wrapper = mount(MistakeEditView, { global: { plugins: [getActivePinia()], stubs: { BlobImage: true } } })
+  wrapper = mount(MistakeEditView, {
+    global: { plugins: [getActivePinia()], stubs: { BlobImage: true } },
+  })
   return wrapper
 }
 const saveButton = () => wrapper.get('button.btn-tomato')
@@ -55,7 +57,9 @@ it('支持图片的账号可识别截图，核对并应用后仍要手动保存�
   render()
   await flushPromises()
   const picker = wrapper.get('input[type="file"]')
-  Object.defineProperty(picker.element, 'files', { value: [new File(['demo'], 'exercise.png', { type: 'image/png' })] })
+  Object.defineProperty(picker.element, 'files', {
+    value: [new File(['demo'], 'exercise.png', { type: 'image/png' })],
+  })
   await picker.trigger('change')
   expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
   await wrapper.get('.capture button').trigger('click')
@@ -70,7 +74,10 @@ it('支持图片的账号可识别截图，核对并应用后仍要手动保存�
 it('点击收录保存文字内容与标签，不等待网络上传', async () => {
   render()
   await contentInput().setValue('纯文字错题001')
-  await wrapper.findAll('button').find((button) => button.text() === '真题').trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '真题')
+    .trigger('click')
   await saveButton().trigger('click')
   await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
   const [saved] = await db.mistakes.toArray()
@@ -83,7 +90,12 @@ it('点击收录保存文字内容与标签，不等待网络上传', async () =
 it('保存中禁用按钮且重复点击只写一次', async () => {
   const store = useMistakesStore()
   let complete
-  const add = vi.spyOn(store, 'add').mockImplementation(() => new Promise((resolve) => { complete = resolve }))
+  const add = vi.spyOn(store, 'add').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve
+      }),
+  )
   render()
   await contentInput().setValue('防止重复')
   await saveButton().trigger('click')
@@ -143,7 +155,13 @@ it('编辑保存修改原记录，保留原图片 key，不可再传新图', asy
 })
 
 it('AI 录入错题预填：查询参数只填表单，不保存', async () => {
-  mocks.query = { subjectId: 'math', content: '预填题干', chapter: '第三章', idea: '我的思路', analysis: '解析' }
+  mocks.query = {
+    subjectId: 'math',
+    content: '预填题干',
+    chapter: '第三章',
+    idea: '我的思路',
+    analysis: '解析',
+  }
   render()
   await flushPromises()
   expect(contentInput().element.value).toBe('预填题干')
@@ -160,7 +178,13 @@ it.each([
   ['归档', { subjectId: 'archived' }],
 ])('预填科目%s时保留草稿，明确选科后才写入', async (_label, query) => {
   useSubjectsStore().list.push({ id: 'archived', name: '已归档科目', archived: 1, order: 1 })
-  mocks.query = { ...query, content: '预填题干', chapter: '第三章', idea: '我的思路', analysis: '解析' }
+  mocks.query = {
+    ...query,
+    content: '预填题干',
+    chapter: '第三章',
+    idea: '我的思路',
+    analysis: '解析',
+  }
   render()
   await flushPromises()
   await saveButton().trigger('click')
@@ -179,7 +203,13 @@ it.each([
   await saveButton().trigger('click')
   await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
   const [saved] = await db.mistakes.toArray()
-  expect(saved).toMatchObject({ subjectId: 'math', content: '预填题干', chapter: '第三章', idea: '我的思路', analysis: '解析' })
+  expect(saved).toMatchObject({
+    subjectId: 'math',
+    content: '预填题干',
+    chapter: '第三章',
+    idea: '我的思路',
+    analysis: '解析',
+  })
   expect(enqueueRecord).toHaveBeenCalledTimes(1)
 })
 
@@ -193,7 +223,9 @@ it('无活动科目时，预填草稿必须明确选择其他／未分类', asyn
   expect(await db.mistakes.count()).toBe(0)
   expect(enqueueRecord).not.toHaveBeenCalled()
 
-  const other = wrapper.findAll('.pill-row .pill').find((button) => button.text() === '其他／未分类')
+  const other = wrapper
+    .findAll('.pill-row .pill')
+    .find((button) => button.text() === '其他／未分类')
   expect(other.classes()).not.toContain('active')
   await other.trigger('click')
   await saveButton().trigger('click')
@@ -211,7 +243,9 @@ it('所属科目是色点胶囊：无裸 select，点胶囊切科目并随保存
   render()
   await flushPromises()
   expect(wrapper.find('select').exists()).toBe(false)
-  const pills = wrapper.findAll('.pill-row .pill').filter((b) => ['数学', '英语'].includes(b.text()))
+  const pills = wrapper
+    .findAll('.pill-row .pill')
+    .filter((b) => ['数学', '英语'].includes(b.text()))
   expect(pills).toHaveLength(2)
   // 未选中态圆点取科目色；选中后胶囊背景取科目色、圆点变白
   // （样式序列化可能是 hex 也可能是 rgb，两者都接受）
@@ -242,6 +276,8 @@ it('移动端底部留白不被无底栏规则压回 34px，日期提示不被�
   // 栏锚定在内容底部而非视口；全局 .app-main.no-tab .page（34px）
   // 会以更高特异度压过本页 scoped 的 128px 规则，提示会被盖住。
   // 本仓库 vitest 不注入 SFC <style>，按既有先例直接断言源码规则。
-  const source = readFileSync('src/views/MistakeEditView.vue', 'utf8')
-  expect(source).toContain('.app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }')
+  const source = readFileSync('src/views/MistakeEditView.vue', 'utf8').replace(/\s+/g, ' ')
+  expect(source).toContain(
+    '.app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }',
+  )
 })

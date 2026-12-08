@@ -1,4 +1,5 @@
 """Vision inputs use existing owner-only image objects."""
+
 import base64
 from io import BytesIO
 
@@ -8,7 +9,6 @@ from sqlalchemy import select
 from ..errors import ApiError
 from ..models import Attachment
 from .image_storage import ImageStorage
-
 
 MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
@@ -21,10 +21,14 @@ def user_content(db, settings, user_id, text, image_keys, *, strict=True):
     parts = [{"type": "text", "text": text}]
     limit = min(settings.image_max_bytes, 5 * 1024 * 1024)
     for key in dict.fromkeys(image_keys):
-        row = db.scalar(select(Attachment).where(
-            Attachment.object_key == key, Attachment.uploader_id == user_id,
-            Attachment.deleted_at.is_(None), Attachment.biz_type.in_(["mistake", "ai"]),
-        ))
+        row = db.scalar(
+            select(Attachment).where(
+                Attachment.object_key == key,
+                Attachment.uploader_id == user_id,
+                Attachment.deleted_at.is_(None),
+                Attachment.biz_type.in_(["mistake", "ai"]),
+            )
+        )
         if not row:
             if strict:
                 raise ApiError(400, 40001, "图片不存在、已删除或不属于本人")

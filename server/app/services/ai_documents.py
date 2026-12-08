@@ -1,9 +1,8 @@
 """Extract private request-scoped documents with bounded inputs and citations."""
+
 import importlib.util
-from io import BytesIO
 import json
 import os
-from pathlib import Path
 import posixpath
 import re
 import shutil
@@ -11,11 +10,12 @@ import subprocess
 import sys
 import tempfile
 import threading
+from io import BytesIO
+from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
 from ..errors import ApiError
-
 
 MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
 MAX_SECTIONS = 80
@@ -45,12 +45,16 @@ def read_xml(archive, member):
 
 def related_xml(archive, directory, core, entries):
     relationships = read_xml(archive, f"{directory}/_rels/{core}.xml.rels")
-    targets = {node.get("Id"): node.get("Target", "") for node in relationships.iter(f"{REL}Relationship")
-               if node.get("TargetMode", "").lower() != "external"}
+    targets = {
+        node.get("Id"): node.get("Target", "")
+        for node in relationships.iter(f"{REL}Relationship")
+        if node.get("TargetMode", "").lower() != "external"
+    }
     for entry in entries:
         target = targets.get(entry.get(f"{R}id"), "")
-        member = posixpath.normpath(target.lstrip("/") if target.startswith("/")
-                                    else posixpath.join(directory, target))
+        member = posixpath.normpath(
+            target.lstrip("/") if target.startswith("/") else posixpath.join(directory, target)
+        )
         if not target or not member.startswith(directory + "/") or "\\" in member:
             raise ValueError("invalid document relationship")
         yield entry, read_xml(archive, member)
@@ -59,10 +63,15 @@ def related_xml(archive, directory, core, entries):
 def office_sections(data, suffix):
     with ZipFile(BytesIO(data)) as archive:
         members = archive.infolist()
-        if (len(members) > 512 or len({entry.filename for entry in members}) != len(members)
-                or sum(entry.file_size for entry in members) > MAX_ARCHIVE
-                or any(entry.flag_bits & 1 or entry.file_size > max(256 * entry.compress_size, MAX_XML)
-                       for entry in members)):
+        if (
+            len(members) > 512
+            or len({entry.filename for entry in members}) != len(members)
+            or sum(entry.file_size for entry in members) > MAX_ARCHIVE
+            or any(
+                entry.flag_bits & 1 or entry.file_size > max(256 * entry.compress_size, MAX_XML)
+                for entry in members
+            )
+        ):
             raise ValueError("oversize archive")
         if suffix == ".docx":
             word = read_xml(archive, "word/document.xml")
@@ -75,14 +84,19 @@ def office_sections(data, suffix):
             presentation = read_xml(archive, "ppt/presentation.xml")
             slides = related_xml(archive, "ppt", "presentation", presentation.iter(f"{P}sldId"))
             for index, (_, slide) in enumerate(slides, 1):
-                lines = ["".join(node.text or "" for node in row.iter(f"{A}t")) for row in slide.iter(f"{A}p")]
+                lines = [
+                    "".join(node.text or "" for node in row.iter(f"{A}t"))
+                    for row in slide.iter(f"{A}p")
+                ]
                 yield f"幻灯片 {index}", "\n".join(lines)
         else:
             workbook = read_xml(archive, "xl/workbook.xml")
             strings = []
             if "xl/sharedStrings.xml" in archive.namelist():
-                strings = ["".join(node.text or "" for node in item.iter(f"{S}t"))
-                           for item in read_xml(archive, "xl/sharedStrings.xml").iter(f"{S}si")]
+                strings = [
+                    "".join(node.text or "" for node in item.iter(f"{S}t"))
+                    for item in read_xml(archive, "xl/sharedStrings.xml").iter(f"{S}si")
+                ]
             sheets = related_xml(archive, "xl", "workbook", workbook.iter(f"{S}sheet"))
             for sheet, body in sheets:
                 rows = []
@@ -120,7 +134,9 @@ def pdf_sections(data):
         try:
             process = subprocess.run(
                 [sys.executable, "-m", "app.services.ai_documents", str(source)],
-                capture_output=True, timeout=25, check=True,
+                capture_output=True,
+                timeout=25,
+                check=True,
             )
         except subprocess.TimeoutExpired:
             raise ApiError(422, 42201, "PDF 解析超时，请拆分后重试") from None
@@ -172,9 +188,11 @@ def extract_document(filename, data):
 def read_pdf_worker(path):
     if os.name == "posix":
         import resource
-        resource.setrlimit(resource.RLIMIT_AS, (384 * 1024 ** 2, 384 * 1024 ** 2))
+
+        resource.setrlimit(resource.RLIMIT_AS, (384 * 1024**2, 384 * 1024**2))
         resource.setrlimit(resource.RLIMIT_CPU, (20, 22))
     import pymupdf
+
     sections, remaining = [], MAX_CONTEXT
     ocr = os.getenv("YANSHI_AI_OCR_LANGUAGE")
     with pymupdf.open(path) as doc:
@@ -187,11 +205,14 @@ def read_pdf_worker(path):
                 edge = max(page.rect.width, page.rect.height)
                 if 0 < edge <= 5000:
                     scale = min(2, 1800 / edge)
-                    pixmap = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale),
-                                             colorspace=pymupdf.csGRAY, alpha=False)
+                    pixmap = page.get_pixmap(
+                        matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY, alpha=False
+                    )
                     result = subprocess.run(
                         ["tesseract", "stdin", "stdout", "-l", ocr],
-                        input=pixmap.tobytes("png"), capture_output=True, timeout=6,
+                        input=pixmap.tobytes("png"),
+                        capture_output=True,
+                        timeout=6,
                     )
                     if result.returncode == 0:
                         text = result.stdout.decode("utf-8", errors="replace").strip()

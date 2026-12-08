@@ -53,16 +53,31 @@ it('旧复习响应丢失后只在原账号重放待发批次，历史仅增加�
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 
   const priorReview = {
-    date: '2026-10-28', at: now - 86400000, fromStage: 0, remembered: true, intervalMinutes: 5,
+    date: '2026-10-28',
+    at: now - 86400000,
+    fromStage: 0,
+    remembered: true,
+    intervalMinutes: 5,
   }
   const ownerMistake = {
-    id: mistakeId, content: '账号 A 的积分错题', subjectId: 'math',
-    createdAt: now - 86400000, sourceDate: '2026-10-28', tags: [],
-    images: [], answerImages: [], stage: 1, mastered: 0, nextReviewAt: now - 1,
-    history: [priorReview], _rev: 5,
+    id: mistakeId,
+    content: '账号 A 的积分错题',
+    subjectId: 'math',
+    createdAt: now - 86400000,
+    sourceDate: '2026-10-28',
+    tags: [],
+    images: [],
+    answerImages: [],
+    stage: 1,
+    mastered: 0,
+    nextReviewAt: now - 1,
+    history: [priorReview],
+    _rev: 5,
   }
   const otherMistake = {
-    ...ownerMistake, content: '账号 B 的同 ID 错题', _rev: 2,
+    ...ownerMistake,
+    content: '账号 B 的同 ID 错题',
+    _rev: 2,
     history: [{ ...priorReview, remembered: false }],
   }
   await activateAccount(ownerId)
@@ -71,7 +86,9 @@ it('旧复习响应丢失后只在原账号重放待发批次，历史仅增加�
   await db.mistakes.put(otherMistake)
 
   const asCloudRow = ({ _rev, ...record }) => ({
-    id: record.id, revision: _rev, record: { ...record, type: 'mistake' },
+    id: record.id,
+    revision: _rev,
+    record: { ...record, type: 'mistake' },
   })
   const cloud = new Map([
     [ownerId, asCloudRow(ownerMistake)],
@@ -100,7 +117,9 @@ it('旧复习响应丢失后只在原账号重放待发批次，历史仅增加�
     expect(change.expectedRevision).toBe(ownerMistake._rev)
     acceptedCommand = structuredClone(command)
     cloud.set(ownerId, {
-      id: change.id, revision: change.expectedRevision + 1, record: change.record,
+      id: change.id,
+      revision: change.expectedRevision + 1,
+      record: change.record,
     })
     throw new TypeError('review response lost after commit')
   })
@@ -117,18 +136,30 @@ it('旧复习响应丢失后只在原账号重放待发批次，历史仅增加�
 
   const saved = await db.mistakes.get(mistakeId)
   expect(saved).toMatchObject({
-    _rev: 5, stage: 2,
-    history: [priorReview, {
-      date: '2026-10-29', at: now, fromStage: 1, remembered: true, intervalMinutes: 30,
-    }],
+    _rev: 5,
+    stage: 2,
+    history: [
+      priorReview,
+      {
+        date: '2026-10-29',
+        at: now,
+        fromStage: 1,
+        remembered: true,
+        intervalMinutes: 30,
+      },
+    ],
   })
   expect(await syncNow()).toBe(false)
   const pending = await db.syncMeta.get('pendingLearningCommand')
   const rows = await db.outbox.toArray()
-  expect(rows).toMatchObject([{
-    recordId: mistakeId, type: 'mistake', expectedRevision: 5,
-    record: { id: mistakeId, history: saved.history },
-  }])
+  expect(rows).toMatchObject([
+    {
+      recordId: mistakeId,
+      type: 'mistake',
+      expectedRevision: 5,
+      record: { id: mistakeId, history: saved.history },
+    },
+  ])
   expect(acceptedCommand).toEqual({
     operationId: pending.value.operationId,
     changes: [{ id: mistakeId, expectedRevision: 5, record: rows[0].record }],
