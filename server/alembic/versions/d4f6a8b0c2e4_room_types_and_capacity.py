@@ -11,9 +11,23 @@ def upgrade():
         batch.add_column(sa.Column('media_mode',sa.String(12),nullable=False,server_default=''))
         batch.alter_column('capacity',existing_type=sa.Integer(),server_default='50')
         batch.alter_column('room_type',existing_type=sa.String(24),server_default='text_room')
-    op.execute("UPDATE rooms SET room_type='text_room',capacity=CASE WHEN capacity<=4 THEN MAX(50,(SELECT COUNT(*) FROM room_members WHERE room_id=rooms.id)) ELSE capacity END WHERE room_type='checkin_room'")
-    op.execute("UPDATE rooms SET room_type='av_room',media_mode='mesh',capacity=MAX(6,(SELECT COUNT(*) FROM room_members WHERE room_id=rooms.id)) WHERE room_type='video_small_room'")
-    op.execute("UPDATE rooms SET room_type='av_room',media_mode='sfu',capacity=MAX(25,(SELECT COUNT(*) FROM room_members WHERE room_id=rooms.id)) WHERE room_type='cloud_video_room'")
+    member_capacity = (
+        '(SELECT CASE WHEN COUNT(*) < {minimum} THEN {minimum} ELSE COUNT(*) END '
+        'FROM room_members WHERE room_id=rooms.id)'
+    )
+    op.execute(
+        "UPDATE rooms SET room_type='text_room', "
+        f"capacity=CASE WHEN capacity<=4 THEN {member_capacity.format(minimum=50)} ELSE capacity END "
+        "WHERE room_type='checkin_room'"
+    )
+    op.execute(
+        "UPDATE rooms SET room_type='av_room', media_mode='mesh', "
+        f"capacity={member_capacity.format(minimum=6)} WHERE room_type='video_small_room'"
+    )
+    op.execute(
+        "UPDATE rooms SET room_type='av_room', media_mode='sfu', "
+        f"capacity={member_capacity.format(minimum=25)} WHERE room_type='cloud_video_room'"
+    )
     op.execute("UPDATE rooms SET name='研时 · 文字自习室' WHERE name='研时 · 四人自习室'")
 
 def downgrade():
