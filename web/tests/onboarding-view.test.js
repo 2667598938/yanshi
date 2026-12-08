@@ -109,3 +109,22 @@ it('第 2 步没选梦校时不让过；点跳过记为没学完并回首页', a
   expect(mocks.save).toHaveBeenCalledWith({ onboarding_state: 'skipped' })
   expect(mocks.replace).toHaveBeenCalledWith('/')
 })
+
+it('已完成的账号只查看使用指引，返回设置时不保存或重置账号数据', async () => {
+  const auth = useAuthStore()
+  auth.user = { ...auth.user, exam_date: '2027-12-20', target_school: 'fudan', onboarding_state: 'done' }
+  mocks.save.mockClear()
+  mocks.replace.mockClear()
+  await render()
+
+  expect(wrapper.get('h1').text()).toBe('研时能帮你什么')
+  expect(wrapper.find('.ob-progress').exists()).toBe(false)
+  expect(wrapper.find('.ob-skip').exists()).toBe(false)
+  expect(wrapper.find('.ob-exam-date').exists()).toBe(false)
+  expect(wrapper.get('.ob-finish').text()).toBe('返回设置')
+  await wrapper.get('.ob-finish').trigger('click')
+
+  expect(mocks.replace).toHaveBeenCalledExactlyOnceWith('/me/account')
+  expect(mocks.save).not.toHaveBeenCalled()
+  expect(auth.user.onboarding_state).toBe('done')
+})

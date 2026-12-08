@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// P1 新手引导入口：没学完保留在“我的/设置 → 账号与会员”里，学完后彻底消失。
+// 账号设置保留引导与使用指引入口。
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
@@ -69,9 +69,8 @@ it('没学完时设置里有新手引导入口，文案区分第一次与继续'
   expect(wrapper.get('.onboarding-entry').text()).toContain('继续')
 })
 
-it('学完后设置里的新手引导入口彻底消失', async () => {
+it('学完后依然可以从账号设置找到使用指引', async () => {
   authState.user = reactive({ id: 1, nickname: '研友', target_school: 'fudan', exam_date: '2027-12-25', onboarding_state: 'done' })
   await render()
-  expect(wrapper.find('.onboarding-entry').exists()).toBe(false)
-  expect(wrapper.text()).not.toContain('新手引导')
+  expect(wrapper.get('.onboarding-entry').text()).toContain('查看使用指引')
 })
