@@ -5,7 +5,7 @@ import json
 
 from sqlalchemy import select
 
-from app.models import LearningRecord, StarEvent, User
+from app.models import LearningRecord, PaperScore, StarEvent, User
 
 from app.tests.test_attachment import register_friend
 from app.tests.test_group_v1 import headers, push
@@ -134,6 +134,35 @@ def test_manual_score_does_not_change_credited_historic_starlight(client):
     assert stars['balance'] == 5
     assert [(row['source'], row['ref']) for row in stars['events']] == [('paper', 'legacy-paper')]
     assert 'paper' not in stars['rules']
+
+
+def test_paper_history_passes_the_legacy_window_without_mixing_accounts(client):
+    me = headers(client)
+    peer_email = 'paper-history-peer@test.com'
+    peer = register_friend(client, me, peer_email, '其他账号')
+    with client.app.state.session_factory.begin() as db:
+        owner_id = db.scalar(select(User.id).where(User.email == 'admin@test.com'))
+        peer_id = db.scalar(select(User.id).where(User.email == peer_email))
+        db.add_all(PaperScore(user_id=owner_id, year=2024, subject='数学', attempt=attempt, score=90)
+                   for attempt in range(1, 502))
+        db.add(PaperScore(user_id=peer_id, year=2024, subject='数学', attempt=900, score=70))
+
+    path = f'{BASE}/paper-scores'
+    assert len(client.get(path, headers=me).json()['data']) == 500
+    cursor = 0
+    rows = []
+    for expected_size in (200, 200, 101):
+        response = client.get(path, headers=me, params={'after_id': cursor, 'limit': 200, 'year': 2024})
+        assert response.status_code == 200
+        page = response.json()['data']
+        assert len(page) == expected_size
+        assert all(row['id'] > cursor for row in page)
+        rows.extend(page)
+        cursor = page[-1]['id']
+    assert [row['attempt'] for row in rows] == list(range(1, 502))
+    assert len({row['id'] for row in rows}) == 501
+    assert client.get(path, headers=me, params={'after_id': cursor}).json()['data'] == []
+    assert [row['attempt'] for row in client.get(path, headers=peer, params={'after_id': 0}).json()['data']] == [900]
 
 
 def test_focus_review_validation_and_list(client):

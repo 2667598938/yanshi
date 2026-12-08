@@ -16,7 +16,7 @@ import json
 import uuid
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
@@ -224,6 +224,8 @@ def _paper_payload(row):
 def list_papers(
     year: int | None = None,
     subject: str | None = None,
+    after_id: int | None = Query(None, ge=0, le=2_147_483_647),
+    limit: int = Query(500, ge=1, le=500),
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -232,7 +234,11 @@ def list_papers(
         query = query.where(PaperScore.year == year)
     if subject:
         query = query.where(PaperScore.subject == subject)
-    rows = db.scalars(query.order_by(PaperScore.year, PaperScore.subject, PaperScore.attempt).limit(500)).all()
+    if after_id is None:
+        query = query.order_by(PaperScore.year, PaperScore.subject, PaperScore.attempt)
+    else:
+        query = query.where(PaperScore.id > after_id).order_by(PaperScore.id)
+    rows = db.scalars(query.limit(limit)).all()
     return ok([_paper_payload(r) for r in rows])
 
 

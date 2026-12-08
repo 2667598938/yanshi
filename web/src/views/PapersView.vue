@@ -5,7 +5,7 @@
       <p class="sub">选择年份和科目，按刷次保存手工得分。</p>
     </header>
 
-    <section class="glass-card">
+    <section v-if="historyStatus === 'ready'" class="glass-card">
       <div class="summary-row">
         <div class="summary-item">
           <span class="summary-label">已记套卷</span>
@@ -30,12 +30,16 @@
     <section class="glass-card">
       <div class="list-head">
         <h2>套卷矩阵</h2>
-        <select v-model="filterSubject" aria-label="按科目筛选">
+        <select v-model="filterSubject" aria-label="按科目筛选" :disabled="historyStatus !== 'ready'">
           <option value="">全部科目</option>
           <option v-for="name in filterSubjects" :key="name" :value="name">{{ name }}</option>
         </select>
       </div>
-      <p v-if="loading" class="empty">加载中…</p>
+      <p v-if="historyStatus === 'loading'" class="empty" role="status">加载中…</p>
+      <div v-else-if="historyStatus === 'failed'">
+        <p class="error" role="alert">历史得分加载失败。重新加载后可保存得分。</p>
+        <button class="btn-primary" @click="load">重试加载</button>
+      </div>
       <p v-else-if="!matrixYears.length" class="empty">还没有套卷得分记录，在下方表单记第一套吧。</p>
       <div v-else class="matrix-wrap">
         <table class="matrix">
@@ -82,7 +86,7 @@
         </label>
       </div>
       <div class="form-actions">
-        <button class="btn-primary" :disabled="!canSubmit || busy" @click="saveScore">保存得分</button>
+        <button class="btn-primary" :disabled="!canSubmit || busy || historyStatus !== 'ready'" @click="saveScore">保存得分</button>
       </div>
       <p v-if="error" class="error">{{ error }}</p>
       <ul v-if="records.length" class="record-list">
@@ -93,7 +97,7 @@
       </ul>
     </section>
 
-    <section class="glass-card">
+    <section v-if="historyStatus === 'ready'" class="glass-card">
       <h2>手工录分趋势{{ filterSubject ? `（${filterSubject}）` : '' }}</h2>
       <p v-if="multipleSubjects" class="empty">选择一门科目查看趋势。</p>
       <p v-else-if="!trendSeries.length" class="empty">暂无可绘制的趋势数据，先记录得分。</p>
@@ -118,8 +122,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { http } from '../api/http'
+import { loadPaperScores } from '../api/paperScores'
 import { useToast } from '../composables/useToast'
 import { DEFAULT_SUBJECTS } from '../data/subjects'
 
@@ -127,7 +132,7 @@ const { toast } = useToast()
 const subjectNames = DEFAULT_SUBJECTS.map((s) => s.name)
 
 const records = ref([])
-const loading = ref(false)
+const historyStatus = ref('loading')
 const busy = ref(false)
 const error = ref('')
 const filterSubject = ref('')
@@ -135,6 +140,8 @@ const currentYear = new Date().getFullYear()
 const maxAttempt = 2_147_483_647
 const attemptColors = ['#4f46e5', '#059669', '#a16207', '#9d174d', '#0369a1']
 const form = ref({ year: currentYear, subject: '', score: null, attempt: 1 })
+let viewActive = true
+onBeforeUnmount(() => { viewActive = false })
 
 const canSubmit = computed(() => form.value.year >= 1900 && form.value.year <= 2100
   && form.value.subject.trim() && form.value.score !== null && form.value.score !== ''
@@ -225,18 +232,19 @@ const trendSeries = computed(() => multipleSubjects.value ? []
   : [...new Set(filteredRecords.value.map(row => row.attempt))].sort((a, b) => a - b).map(seriesFor))
 
 async function load() {
-  loading.value = true
+  historyStatus.value = 'loading'
   try {
-    records.value = await http.get('/v3/paper-scores')
-  } catch (e) {
-    error.value = e.message || '加载失败'
-  } finally {
-    loading.value = false
+    const history = await loadPaperScores(() => viewActive)
+    if (!history) return
+    records.value = history
+    historyStatus.value = 'ready'
+  } catch {
+    if (viewActive) historyStatus.value = 'failed'
   }
 }
 
 async function saveScore() {
-  if (!canSubmit.value || busy.value) return
+  if (!canSubmit.value || busy.value || historyStatus.value !== 'ready') return
   busy.value = true
   error.value = ''
   try {
@@ -257,6 +265,7 @@ async function saveScore() {
 }
 
 async function removeScore(row) {
+  if (busy.value || historyStatus.value !== 'ready') return
   busy.value = true
   try {
     await http.del(`/v3/paper-scores/${row.id}`)
