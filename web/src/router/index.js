@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { authorizeRoute } from './access'
+import { afterLogout } from '../sync/account'
+import { authorizeRoute, GUEST_TASK_PATH } from './access'
 
 // 管理后台视图由独立分支交付，集成后注册同一管理入口。
 const adminAiView = import.meta.glob('../views/AdminAIView.vue')['../views/AdminAIView.vue']
@@ -30,6 +31,7 @@ export const routes = [
   { path: '/requests', name: 'requests', component: () => import('../views/RequestsView.vue'), meta: { title: '功能申请', requiresAuth: true, hideTabbar: true, navigation: 'me' } },
   { path: '/error-types', name: 'error-types', component: () => import('../views/ErrorTypesView.vue'), meta: { title: '错误类型', requiresAuth: true, hideTabbar: true } },
   { path: '/disclaimer', name: 'disclaimer', component: () => import('../views/DisclaimerView.vue'), meta: { title: '免责声明', hideTabbar: true } },
+  { path: GUEST_TASK_PATH, name: 'guest-tasks', component: () => import('../views/TasksView.vue'), props: { guest: true }, meta: { title: '游客任务', hideTabbar: true } },
   { path: '/ai/settings', name: 'ai-settings', redirect: '/ai' },
 
   { path: '/messages', name: 'messages', component: () => import('../views/MessagesView.vue'), meta: { title: '消息中心', requiresAuth: true, hideTabbar: true, navigation: 'me' } },
@@ -94,7 +96,13 @@ const router = createRouter({
   },
 })
 
-// 默认所有业务页均需登录。已经登录的账号仍可使用自己的离线学习数据。
-router.beforeEach((to) => authorizeRoute(to, useAuthStore()))
+// 默认业务页需登录。游客使用单独开放的本机入口。
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  const result = authorizeRoute(to, auth)
+  if (result !== true || to.path !== GUEST_TASK_PATH) return result
+  await afterLogout()
+  return authorizeRoute(to, auth)
+})
 
 export default router

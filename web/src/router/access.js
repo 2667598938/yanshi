@@ -1,11 +1,13 @@
-// 账号准入与页面离线能力分开：仅已登录账号可进入学习工作台。
+// 账号工作台保持独立，游客只可进入明确开放的本地页面。
 import { shouldAutoShowOnboarding } from '../utils/onboarding'
 
-export const PUBLIC_PAGES = new Set(['/login', '/disclaimer'])
+export const GUEST_TASK_PATH = '/guest/tasks'
+export const PUBLIC_PAGES = new Set(['/login', '/disclaimer', GUEST_TASK_PATH])
 
 export function authorizeRoute(to, auth) {
   const adminOnly = auth.isLoggedIn && (auth.isSuperAdmin ?? auth.isAdmin)
   if (adminOnly && to.path !== '/disclaimer' && !to.meta.requiresAdmin) return { path: '/admin', replace: true }
+  if (auth.isLoggedIn && to.path === GUEST_TASK_PATH) return { path: '/tasks', replace: true }
   if (PUBLIC_PAGES.has(to.path)) return true
   if (!auth.isLoggedIn) return { path: '/login', query: { redirect: to.fullPath }, replace: true }
   if (to.meta.requiresAdmin && !auth.isAdmin) return { path: '/me', replace: true }
