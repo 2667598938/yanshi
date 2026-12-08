@@ -444,7 +444,7 @@
   ],
   "current_checkpoint": {
     "date": "2026-12-07",
-    "main_sha": "1f9af28ee9cb0cd629e47ac70bfc955a321f8190",
+    "main_sha": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
     "authorization": "AUTH-OWNER-FULL-20261206",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
@@ -453,10 +453,10 @@
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,
-        "head_sha": "264e0d7f72963797fc738365f15cb63325646ad1",
+        "head_sha": "9b1a22c44ae7945ffda0fea3cc929d50e3125e22",
         "state": "draft_acceptance_open",
-        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468223232",
-        "next_action": "A5 映射已集成。继续评估适用历史回归与外部验收环境。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468545053",
+        "next_action": "继续隔离代理预演，正式身份与部署另验。"
       },
       {
         "task_id": "4C-COLLAB-AI-001",
@@ -803,42 +803,69 @@
       {
         "task_id": "4C-ID-025",
         "role": "codex-2",
-        "state": "review",
-        "evidence": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468328467",
-        "next_action": "证据归档链接与摘要已按新 SHA 独立复审，等待专项 CI。",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468351104",
+        "next_action": "接续 4C-ID-026。",
         "pr": 122,
         "head_sha": "827b6feb7207ee732e83db5e828612271485b0a1"
       },
       {
         "task_id": "4C-LEARN-037",
         "role": "codex-3",
-        "state": "review",
-        "evidence": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468283606",
-        "next_action": "独立复验 9 项及真实 Chromium 键盘验收通过，等同 SHA CI。",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468350544",
+        "next_action": "接续 4C-LEARN-038。",
         "pr": 121,
         "head_sha": "89fa1556629d788efb9dc86b3144727c734fefcc"
       },
       {
         "task_id": "4C-ID-026",
         "role": "codex-2",
-        "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/122#issuecomment-7468328467",
-        "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/125#issuecomment-7468395388",
+        "next_action": "接续 4C-ID-027。",
+        "pr": 125,
+        "head_sha": "3d9c5fac8654ba2d6ca219d7b0df3d3c8be4e424"
       },
       {
         "task_id": "4C-LEARN-038",
         "role": "codex-3",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468461220",
+        "next_action": "已接续 4C-LEARN-039。",
+        "pr": 124,
+        "head_sha": "7045d03dd859b871730a82c9ddba36ae0f2804ad"
+      },
+      {
+        "task_id": "4C-ID-027",
+        "role": "codex-2",
+        "state": "integrated",
+        "evidence": "https://github.com/2667598938/yanshi/pull/126#issuecomment-7468511171",
+        "next_action": "已接续 4C-ID-028 环回预演。",
+        "pr": 126,
+        "head_sha": "ce80bfcf5dcc55989ed6ca08977fffa580eb58fd"
+      },
+      {
+        "task_id": "4C-ID-028",
+        "role": "codex-2",
         "state": "assigned",
-        "evidence": "https://github.com/2667598938/yanshi/pull/121#issuecomment-7468318015",
-        "next_action": "按固定基线开展并提交候选完整 SHA 及实际验收结果。"
+        "evidence": "https://github.com/2667598938/yanshi/pull/126#issuecomment-7468485002",
+        "next_action": "按固定基线接续并提交完整 SHA 和实测证据。"
+      },
+      {
+        "task_id": "4C-LEARN-039",
+        "role": "codex-3",
+        "state": "assigned",
+        "evidence": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468503874",
+        "next_action": "按固定基线接续并提交完整 SHA 和实测证据。"
       }
     ],
     "queue_review": {
-      "pr": 119,
+      "pr": 123,
       "reviewer": "codex-3",
       "state": "integrated",
-      "reviewed_sha": "5a217b65586eb9663401483f328c6bf08fe991e5",
-      "readback": "https://github.com/2667598938/yanshi/pull/119#issuecomment-7468239476"
+      "reviewed_sha": "eb2a56ff1148d6f269656bae9cf1478e12554e5d",
+      "readback": "https://github.com/2667598938/yanshi/pull/123#issuecomment-7468486173"
     },
     "execution_roles": {
       "primary": [
