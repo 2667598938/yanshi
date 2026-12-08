@@ -233,8 +233,9 @@ onMounted(load)
       </div>
       <p v-if="!codes.length" class="empty">还没生成过邀请码</p>
       <div v-for="code in codes" :key="code.id" class="code-row">
-        <span class="code tnum">{{ code.code }}</span
-        ><span>{{ code.vip_days ? 'VIP ' + code.vip_days + '天' : '仅注册，不赠VIP' }}</span>
+        <span class="code tnum">{{ code.code }}</span><span>{{
+          code.vip_days ? 'VIP ' + code.vip_days + '天' : '仅注册，不赠VIP'
+        }}</span>
       </div>
     </div>
     <div v-if="diagnostics" class="card mt16">

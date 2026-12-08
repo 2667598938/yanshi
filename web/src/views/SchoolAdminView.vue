@@ -441,8 +441,9 @@ onBeforeUnmount(() => {
                   <i><Upload :size="13" /></i>
                 </button>
                 <div class="upload-meta">
-                  <strong>{{ form.logo_key ? '已上传校徽' : '使用默认或校名首字' }}</strong
-                  ><small>点击更换，保存后生效</small>
+                  <strong>{{ form.logo_key ? '已上传校徽' : '使用默认或校名首字' }}</strong><small
+                    >点击更换，保存后生效</small
+                  >
                   <button
                     v-if="form.logo_key"
                     type="button"
@@ -582,8 +583,9 @@ onBeforeUnmount(() => {
           <div class="save-hint">
             <span>{{
               !selected ? '新院校尚未保存' : isDirty ? '有未保存的修改' : '所有修改已保存'
-            }}</span
-            ><small>{{ selected ? '保存后会同步到首页与梦校墙' : '填写名称后即可保存' }}</small>
+            }}</span><small>{{
+              selected ? '保存后会同步到首页与梦校墙' : '填写名称后即可保存'
+            }}</small>
           </div>
           <div class="save-actions">
             <button
@@ -628,8 +630,9 @@ onBeforeUnmount(() => {
                 <span v-else>{{ previewInitial }}</span>
               </div>
               <div class="preview-name">
-                <strong>{{ form.name || '院校名称' }}</strong
-                ><small><MapPin :size="10" /> {{ previewMeta }}</small>
+                <strong>{{ form.name || '院校名称' }}</strong><small
+                  ><MapPin :size="10" /> {{ previewMeta }}</small
+                >
               </div>
               <span class="preview-tag" :class="{ pending: previewBadge === '待保存' }">{{
                 previewBadge

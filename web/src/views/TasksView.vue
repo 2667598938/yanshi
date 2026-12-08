@@ -447,16 +447,13 @@ async function remove(id) {
       </p>
       <div class="ws-kpis">
         <div>
-          <b>{{ todayTotal }}</b
-          ><span>今日任务</span>
+          <b>{{ todayTotal }}</b><span>今日任务</span>
         </div>
         <div>
-          <b>{{ todayCompleted }}</b
-          ><span>今日完成</span>
+          <b>{{ todayCompleted }}</b><span>今日完成</span>
         </div>
         <div>
-          <b>{{ overdue.length }}</b
-          ><span>逾期</span>
+          <b>{{ overdue.length }}</b><span>逾期</span>
         </div>
       </div>
     </aside>
