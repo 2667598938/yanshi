@@ -1,0 +1,1505 @@
+{
+  "task_id": "4C-ID-025",
+  "author": "Codex 2",
+  "reviewer": "Codex 1",
+  "code_base_sha": "264e0d7f72963797fc738365f15cb63325646ad1",
+  "spec_ref": "264e0d7f72963797fc738365f15cb63325646ad1",
+  "dispatch": "https://github.com/2667598938/yanshi/pull/120#issuecomment-7468190915",
+  "scope": "历史身份验收适用性和可复验证据。审批依据为决策台账和 R1-01A 实际派工，F5/F3-P0 原文中的候选验收状态原样保留。",
+  "sources": {
+    "decision_log": {
+      "path": "docs/specification-baseline/spec/16-decision-log.md",
+      "sha256": "c5bfee915b9d63c3387192a95a672ee95380df5e594aab8ce4f7b4120eee9e07"
+    },
+    "legacy_auth": {
+      "path": "docs/specification-baseline/spec/14-r0-01-auth.md",
+      "sha256": "8c0aeff92ebdccb4b2b1e95e9a470e6d91188cddf57cf6cd5427a27d567dbe26"
+    },
+    "recovery": {
+      "path": "docs/specification-baseline/spec/18-owner-account-recovery.md",
+      "sha256": "e40ccdb084ac457459f3b3acac7e3a53b183f8f183bdcc12ba2090b1ae57a6c9"
+    },
+    "historic_auth_evidence": {
+      "path": "docs/specification-baseline/spec/62-f0-auth-evidence-contract.md",
+      "sha256": "8370bf9a05fd4bd8dae80e739f7594bf74f423b44b2d460be905e6f4fb8387b5"
+    },
+    "historical_f3_p0": {
+      "path": "docs/specification-baseline/spec/91-f3-p0-binding-contracts.md",
+      "sha256": "e742d523aa7916b9a786400f6226ff2f1a9bff4daeaec2968957216f9ce4b769"
+    },
+    "f5_matrix": {
+      "path": "docs/specification-baseline/contracts/f5-atomic-acceptance-matrix.candidate.json",
+      "sha256": "9c401c6159383a86f38cb9adabb39c51c1bb2d1b6c3c125b17ebec759dfd2126"
+    },
+    "f5_cross_end": {
+      "path": "docs/specification-baseline/contracts/f5-cross-end-regression.candidate.json",
+      "sha256": "09cbe35734849218b6c746ffb899d576a98677a3fd32374508c813f3195b5289"
+    },
+    "admitted_operations": {
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/scope-and-requirements.json",
+      "sha256": "79495fbeaf5a257643902354665d605b2933cc1839c151fc0ba53fadeebd2372"
+    },
+    "admission_gates": {
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/admission-gates.json",
+      "sha256": "4b316dc8310e900d9098cb2d234067413d8be06832e16b705f04f0ef8e815eea"
+    },
+    "runtime_contract": {
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/runtime-acceptance.candidate.json",
+      "sha256": "b0f21b8b0262f0c4e488cdefd2a164fa611dfd5c7eec5e4a075951fe79a0570d"
+    },
+    "runtime_mapping": {
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/evidence/a5-runtime-crosswalk.json",
+      "sha256": "3227be606304b4ed580236f36bdd73f439577e40c6611bdd550aef4179a5085f"
+    }
+  },
+  "interfaces": {
+    "isolated_r1_a": {
+      "registration": "/identity-a5/registration/",
+      "login_and_sessions": "/identity-a5/session/",
+      "source": "rebuild/r1-01a/backend/api.py",
+      "boundary": "合成同源 HTTPS 与独立 PostgreSQL。"
+    },
+    "existing_main_entry": {
+      "path": "/login",
+      "frontend": "web/src/router/index.js",
+      "view": "web/src/views/auth/AuthView.vue",
+      "client": "web/src/api/index.js",
+      "backend": "server/app/routers/auth.py",
+      "boundary": "当前挂载的旧身份栈，仅固定源码/用例定位；本轮未对旧入口运行验收。",
+      "observed_static_differences": [
+        "旧页面调用旧注册与邮箱登录接口；旧邮箱登录可在规则允许并得到同意时直接建号，A 的验证、确认与手动登录为独立步骤。",
+        "旧后台凭据检查和管理员重置可作设计对照；旧管理员直接写入密码散列的实现不能用作 HOME-D08 本人设密证据。"
+      ],
+      "owner_comparison": {
+        "path": "server/app/routers/admin.py",
+        "symbols": [
+          "reset_member_password",
+          "update_member"
+        ]
+      }
+    },
+    "release_target": {
+      "status": "awaiting_formal_entry",
+      "owner": "Codex 1",
+      "gate": "formal_entry"
+    }
+  },
+  "fixed_runtime_evidence": {
+    "source": "runtime_mapping",
+    "sha": "264e0d7f72963797fc738365f15cb63325646ad1",
+    "integration_record": "https://github.com/2667598938/yanshi/pull/120#issuecomment-7468190915",
+    "archive_readback": "https://github.com/2667598938/yanshi/pull/32#issuecomment-7468223232",
+    "evidence_scope": "R1-01A 编号指向固定映射的逐项证据，包括其独立复验和实际集成 SHA。历史用例登记不折算为运行通过。",
+    "identity_ci": "https://github.com/2667598938/yanshi/actions/runs/47724164128",
+    "archive": {
+      "url": "https://github.com/2667598938/yanshi/actions/runs/47724164128/artifacts/16018581674",
+      "zip_sha256": "4e3eb7200c6c7895b7e4e62f3b8fa9372a086dcbe2e733eefafbeb755da05a9e",
+      "xml_sha256": "06f768f247d4e0a482188fba81f0c309e952293d06e47c2e527073c4c3d29685"
+    }
+  },
+  "historical_auth": [
+    {
+      "id": "AUTH-T01",
+      "condition": "合法可收信邮箱统一注册",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D02",
+        "AUTH-D04"
+      ],
+      "applies_to": [
+        "A",
+        "正式用户入口"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T11",
+          "R1-01A-T22",
+          "R1-01A-T23",
+          "R1-01A-T31"
+        ],
+        "observation": "合成邮箱验证、明确同意、一次建号，并可手动密码登录。",
+        "legacy_static": [
+          {
+            "path": "server/app/routers/auth.py",
+            "symbols": [
+              "register",
+              "email_login"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_auth.py",
+            "symbols": [
+              "test_full_register_login_refresh_flow",
+              "test_email_domain_restriction"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "formal_entry",
+        "mail_readiness"
+      ]
+    },
+    {
+      "id": "AUTH-T02",
+      "condition": "多种已绑定身份进入同一 user_id",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D03"
+      ],
+      "applies_to": [
+        "B",
+        "正式用户入口"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [],
+        "observation": "A 仅单邮箱身份登录，暂无多种已绑定身份落到同一账户的 A 运行证据。",
+        "legacy_static": [
+          {
+            "path": "server/app/routers/oauth.py",
+            "symbols": [
+              "_finish_login"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_open_channels.py",
+            "symbols": [
+              "test_phone_binding_requires_scoped_code_and_prevents_account_takeover"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "external_identities"
+      ]
+    },
+    {
+      "id": "AUTH-T03",
+      "condition": "关闭注册禁止新建号但不阻断已有账号",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D02",
+        "AUTH-D04"
+      ],
+      "applies_to": [
+        "A",
+        "正式用户入口"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T29"
+        ],
+        "observation": "T29 证明隔离 API 关闭确认后旧账号仍可密码登录。",
+        "legacy_static": [
+          {
+            "path": "server/app/routers/auth.py",
+            "symbols": [
+              "register",
+              "email_login",
+              "login"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "formal_entry"
+      ],
+      "missing_assertion": "已准备新账号确认后关闭注册，补跑真实隔离注册与登录页面的对照。正式入口单独验。"
+    },
+    {
+      "id": "AUTH-T04",
+      "condition": "停用渠道不删除数据",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D03"
+      ],
+      "applies_to": [
+        "A",
+        "渠道管理面"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T01",
+          "R1-01A-T02"
+        ],
+        "observation": "T02 证明关闭或未知健康状态不再产生合成投递。",
+        "legacy_static": [
+          {
+            "path": "server/app/routers/oauth.py",
+            "symbols": [
+              "_require_channel"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_auth_channels_gating.py",
+            "symbols": [
+              "test_password_only_still_overrides_all_channels"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "channel_transition"
+      ],
+      "missing_assertion": "补既有账号、身份、绑定和相关记录在停启前后的快照。"
+    },
+    {
+      "id": "AUTH-T05",
+      "condition": "重复回调、并发注册不建重号",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D03",
+        "AUTH-D04"
+      ],
+      "applies_to": [
+        "A",
+        "B 外部回调"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T24",
+          "R1-01A-T25"
+        ],
+        "observation": "两个独立 PostgreSQL 连接下同一目标仅一条注册结果；丢响应恢复同一回执。",
+        "legacy_static": [
+          {
+            "path": "server/app/routers/oauth.py",
+            "symbols": [
+              "callback"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_open_channels.py",
+            "symbols": [
+              "test_oauth_requires_browser_state_cookie_and_consumes_it"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "external_identities",
+        "formal_entry"
+      ],
+      "missing_assertion": "外部回调复投和并发属于另行批准的渠道。"
+    },
+    {
+      "id": "AUTH-T06",
+      "condition": "禁止解绑最后可用登录方式",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D03",
+        "AUTH-D05"
+      ],
+      "applies_to": [
+        "B 绑定/恢复"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [],
+        "observation": "A 无解绑操作，原规格的最后可用方式保护适用于绑定域。",
+        "legacy_static": [
+          {
+            "path": "server/app/tests/test_open_channels.py",
+            "symbols": [
+              "test_phone_binding_requires_scoped_code_and_prevents_account_takeover"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "external_identities",
+        "recovery"
+      ]
+    },
+    {
+      "id": "AUTH-T07",
+      "condition": "过期、重放、用途错误及超限验证码拒绝",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D03",
+        "AUTH-D04"
+      ],
+      "applies_to": [
+        "A",
+        "正式用户入口"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T05",
+          "R1-01A-T06",
+          "R1-01A-T07",
+          "R1-01A-T12",
+          "R1-01A-T13",
+          "R1-01A-T14",
+          "R1-01A-T15",
+          "R1-01A-T16",
+          "R1-01A-T17"
+        ],
+        "observation": "隔离场景已有到期等值、替代谱系、消费、错用途和滚动预算拒绝。",
+        "legacy_static": [
+          {
+            "path": "server/app/tests/test_auth.py",
+            "symbols": [
+              "test_email_code_five_minutes_and_attempt_limit"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "formal_entry",
+        "mail_readiness"
+      ]
+    },
+    {
+      "id": "AUTH-T08",
+      "condition": "普通身份不能访问后台，后台缺MFA拒绝",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D08",
+        "OWN-D07"
+      ],
+      "applies_to": [
+        "A 拒绝面",
+        "B Owner"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T41",
+          "R1-01A-T47"
+        ],
+        "observation": "A 普通凭据访问关闭的 Owner 路由返回 404，匿名设备列表拒绝。",
+        "legacy_static": [
+          {
+            "path": "server/app/deps.py",
+            "symbols": [
+              "get_admin"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_auth.py",
+            "symbols": [
+              "test_admin_login_and_member_requires_admin"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "owner_identity"
+      ],
+      "missing_assertion": "需真实独立 Owner 登录、缺 MFA 拒绝和通过 MFA 的正对照。"
+    },
+    {
+      "id": "AUTH-T09",
+      "condition": "跨账号数据访问拒绝",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D01",
+        "AUTH-D06"
+      ],
+      "applies_to": [
+        "A 会话",
+        "正式业务对象"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T41",
+          "R1-01A-T43",
+          "R1-01A-T45",
+          "R1-01A-T47"
+        ],
+        "observation": "A/B 会话读取隔离，跨主体撤销拒绝，已有失权合成对象探针。",
+        "legacy_static": [
+          {
+            "path": "server/app/tests/test_sync.py",
+            "symbols": [
+              "test_user_isolation"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_attachment.py",
+            "symbols": [
+              "test_mistake_image_only_owner"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "protected_objects",
+        "formal_entry"
+      ]
+    },
+    {
+      "id": "AUTH-T10",
+      "condition": "封禁撤销会话并阻止写入",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D06",
+        "OWN-D08"
+      ],
+      "applies_to": [
+        "A 单会话",
+        "正式封禁和写入"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T42",
+          "R1-01A-T44",
+          "R1-01A-T45",
+          "R1-01A-T46"
+        ],
+        "observation": "A 单会话撤销和合成受保护对象输出/写入复核已有独立 PostgreSQL 证据。",
+        "legacy_static": [
+          {
+            "path": "server/app/routers/admin.py",
+            "symbols": [
+              "update_member"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_security_review_20261030.py",
+            "symbols": [
+              "test_logout_invalidates_current_and_rotated_access_without_logging_out_other_session"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_admin.py",
+            "symbols": [
+              "test_member_lifecycle"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "account_restriction",
+        "protected_objects"
+      ],
+      "missing_assertion": "全账号封禁的状态和关联会话范围待正式合同及正反例。 旧 update_member 将 token_version 递增，旧回归覆盖封禁后登录拒绝和解封；未在此轮验证已有会话在真实业务写入时的拒绝。"
+    },
+    {
+      "id": "AUTH-T11",
+      "condition": "注册权益只按有效策略发放一次",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D07"
+      ],
+      "applies_to": [
+        "商业赠额",
+        "注册事件"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T23",
+          "R1-01A-T24",
+          "R1-01A-T25",
+          "R1-01A-T48"
+        ],
+        "observation": "A 原子建号与事件仅一条，重复回执保持不变；权威账本未核。",
+        "legacy_static": [
+          {
+            "path": "server/app/routers/admin.py",
+            "symbols": [
+              "create_member",
+              "update_member"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_admin.py",
+            "symbols": [
+              "test_member_lifecycle"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "wallet"
+      ]
+    },
+    {
+      "id": "AUTH-T12",
+      "condition": "渠道展示与生效状态一致",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D03"
+      ],
+      "applies_to": [
+        "A 合成目录",
+        "正式渠道展示"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T01",
+          "R1-01A-T02"
+        ],
+        "observation": "A 合成目录、禁用路径及投递边界证据已定位。",
+        "legacy_static": [
+          {
+            "path": "server/app/tests/test_auth_channels_gating.py",
+            "symbols": [
+              "test_unconfigured_channels_are_not_advertised",
+              "test_wechat_qq_require_id_and_secret",
+              "test_phone_follows_send_sms_availability"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "channel_transition",
+        "formal_entry"
+      ]
+    },
+    {
+      "id": "AUTH-T13",
+      "condition": "切换账号缓存和队列隔离",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D01",
+        "AUTH-D06"
+      ],
+      "applies_to": [
+        "正式身份会话",
+        "离线同步"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T41",
+          "R1-01A-T46"
+        ],
+        "observation": "A 浏览器设备列表与内存认证只覆盖会话；账号切换的缓存与队列回放待验。",
+        "legacy_static": [
+          {
+            "path": "web/src/stores/auth.js",
+            "symbols": [
+              "logout",
+              "clear"
+            ]
+          },
+          {
+            "path": "web/src/sync/account.js",
+            "symbols": []
+          }
+        ]
+      },
+      "open": [
+        "offline_account"
+      ]
+    },
+    {
+      "id": "AUTH-T14",
+      "condition": "Owner敏感操作有审计",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D08",
+        "AUTH-D09",
+        "OWN-D08",
+        "OWN-D14"
+      ],
+      "applies_to": [
+        "B Owner 审计"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T47"
+        ],
+        "observation": "A 普通凭据不能进入关闭的 Owner 接口；敏感操作审计需独立 Owner 环境。",
+        "legacy_static": [
+          {
+            "path": "server/app/deps.py",
+            "symbols": [
+              "audit"
+            ]
+          },
+          {
+            "path": "server/app/tests/test_admin.py",
+            "symbols": [
+              "test_overview_export_audit_config"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "AUTH-T15",
+      "condition": "第三方失败时提供可用替代方式",
+      "source": "legacy_auth",
+      "approved_business_rules": [
+        "AUTH-D03",
+        "AUTH-D05"
+      ],
+      "applies_to": [
+        "外部渠道",
+        "替代登录"
+      ],
+      "historical_result": "not_run",
+      "evidence": {
+        "r1_a": [
+          "R1-01A-T02",
+          "R1-01A-T10"
+        ],
+        "observation": "A 探测投递状态未知而不重复发送；正式替代方式与独立第三方故障另验。",
+        "legacy_static": [
+          {
+            "path": "web/src/views/auth/AuthView.vue",
+            "symbols": []
+          },
+          {
+            "path": "server/app/tests/test_account_ai.py",
+            "symbols": [
+              "test_oauth_channels_disabled_by_default"
+            ]
+          }
+        ]
+      },
+      "open": [
+        "fallback"
+      ]
+    }
+  ],
+  "f3_p0": [
+    {
+      "id": "F3-P0-T01",
+      "source": "historical_f3_p0",
+      "condition": "注册意图返回受控ticket；confirm不凭ID认证",
+      "source_status": "candidate_not_run",
+      "applicability": "A 已采用受控注册票据",
+      "r1_a": [
+        "R1-01A-T18",
+        "R1-01A-T20",
+        "R1-01A-T23",
+        "R1-01A-T28"
+      ],
+      "open": [
+        "formal_entry"
+      ],
+      "gap": "补持有效 intent_id 但缺或使用错误 intent_ticket 时的明确 HTTP 确认负例；完整历史条目未单独执行。"
+    },
+    {
+      "id": "F3-P0-T02",
+      "source": "historical_f3_p0",
+      "condition": "登录两种凭证互斥，空请求拒绝",
+      "source_status": "candidate_not_run",
+      "applicability": "A 已采用密码首发与暂关闭 OTP 登录",
+      "r1_a": [
+        "R1-01A-T31",
+        "R1-01A-T33"
+      ],
+      "open": [
+        "formal_entry"
+      ],
+      "gap": "已验合法密码、仅 OTP 未就绪和混合凭证拒绝；补空 JSON 的明确 HTTP 负例，不扩大 OTP 首发口径。"
+    },
+    {
+      "id": "F3-P0-T03",
+      "source": "historical_f3_p0",
+      "condition": "过期/消费ticket不能重发秘密",
+      "source_status": "candidate_not_run",
+      "applicability": "A 已采用用途绑定、期限和安全回执",
+      "r1_a": [
+        "R1-01A-T12",
+        "R1-01A-T16",
+        "R1-01A-T18",
+        "R1-01A-T20",
+        "R1-01A-T25",
+        "R1-01A-T48"
+      ],
+      "open": [
+        "formal_entry"
+      ],
+      "gap": "有效重试仅取安全回执，过期及消费证明拒绝；待正式入口的传输与日志验收。"
+    },
+    {
+      "id": "F3-P0-T04",
+      "source": "historical_f3_p0",
+      "condition": "Owner WS票据不能给普通用户",
+      "source_status": "candidate_not_run",
+      "applicability": "后置 Owner 实时票据",
+      "r1_a": [
+        "R1-01A-T47"
+      ],
+      "open": [
+        "websocket",
+        "owner_identity"
+      ],
+      "gap": "A 的关闭入口拒绝并非已签发票据或真实握手证据。"
+    },
+    {
+      "id": "F3-P0-T13",
+      "source": "historical_f3_p0",
+      "condition": "WS未认证不能订阅",
+      "source_status": "candidate_not_run",
+      "applicability": "后置未认证实时订阅负例",
+      "r1_a": [
+        "R1-01A-T47"
+      ],
+      "open": [
+        "websocket"
+      ],
+      "gap": "现有 A HTTP 拒绝不覆盖实时握手和订阅。"
+    },
+    {
+      "id": "F3-P0-T15",
+      "source": "historical_f3_p0",
+      "condition": "撤权与业务写入竞态线性化",
+      "source_status": "candidate_not_run",
+      "applicability": "A 合成保护对象；正式业务授权后置",
+      "r1_a": [
+        "R1-01A-T44",
+        "R1-01A-T45"
+      ],
+      "open": [
+        "protected_objects"
+      ],
+      "gap": "独立 PostgreSQL 检验合成对象撤权后不写且输出前重核；需批准真实对象和共享守卫后复验。"
+    }
+  ],
+  "f5_identity": [
+    {
+      "id": "F5-T-AUTH-D01-R01",
+      "requirement_id": "AUTH-D01-R01",
+      "source": "f5_matrix",
+      "condition": "游客无需登录浏览公共目录",
+      "approved_business_rule": "AUTH-D01",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "C",
+      "r1_a": [],
+      "open": [
+        "downstream"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D01-R02",
+      "requirement_id": "AUTH-D01-R02",
+      "source": "f5_matrix",
+      "condition": "游客仅有限体验",
+      "approved_business_rule": "AUTH-D01",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "C",
+      "r1_a": [],
+      "open": [
+        "downstream",
+        "offline_account"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D01-R03",
+      "requirement_id": "AUTH-D01-R03",
+      "source": "f5_matrix",
+      "condition": "私人云端访问拒绝",
+      "approved_business_rule": "AUTH-D01",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T45",
+        "R1-01A-T47"
+      ],
+      "open": [
+        "protected_objects"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D02-R01",
+      "requirement_id": "AUTH-D02-R01",
+      "source": "f5_matrix",
+      "condition": "首发允许注册",
+      "approved_business_rule": "AUTH-D02",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T23",
+        "R1-01A-T29",
+        "R1-01A-T31"
+      ],
+      "open": [
+        "formal_entry",
+        "mail_readiness"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D02-R02",
+      "requirement_id": "AUTH-D02-R02",
+      "source": "f5_matrix",
+      "condition": "注册准入配置不能绕过身份核验",
+      "approved_business_rule": "AUTH-D02",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T17",
+        "R1-01A-T18",
+        "R1-01A-T20",
+        "R1-01A-T23",
+        "R1-01A-T28",
+        "R1-01A-T30"
+      ],
+      "open": [
+        "formal_entry"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D03-R01",
+      "requirement_id": "AUTH-D03-R01",
+      "source": "f5_matrix",
+      "condition": "规划渠道分批登记",
+      "approved_business_rule": "AUTH-D03",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T01"
+      ],
+      "open": [
+        "channel_transition"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D03-R02",
+      "requirement_id": "AUTH-D03-R02",
+      "source": "f5_matrix",
+      "condition": "仅真实就绪渠道开放",
+      "approved_business_rule": "AUTH-D03",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T01",
+        "R1-01A-T02"
+      ],
+      "open": [
+        "channel_transition",
+        "mail_readiness"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D03-R03",
+      "requirement_id": "AUTH-D03-R03",
+      "source": "f5_matrix",
+      "condition": "未验证渠道明确关闭",
+      "approved_business_rule": "AUTH-D03",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T01",
+        "R1-01A-T02"
+      ],
+      "open": [
+        "channel_transition",
+        "formal_entry"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D04-R01",
+      "requirement_id": "AUTH-D04-R01",
+      "source": "f5_matrix",
+      "condition": "首次验证不自动建号",
+      "approved_business_rule": "AUTH-D04",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T11",
+        "R1-01A-T18",
+        "R1-01A-T23"
+      ],
+      "open": [
+        "formal_entry"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D04-R02",
+      "requirement_id": "AUTH-D04-R02",
+      "source": "f5_matrix",
+      "condition": "本人确认首次注册",
+      "approved_business_rule": "AUTH-D04",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T23",
+        "R1-01A-T24",
+        "R1-01A-T25"
+      ],
+      "open": [
+        "formal_entry"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D04-R03",
+      "requirement_id": "AUTH-D04-R03",
+      "source": "f5_matrix",
+      "condition": "同意准确协议版本后原子创建",
+      "approved_business_rule": "AUTH-D04",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T22",
+        "R1-01A-T23",
+        "R1-01A-T27"
+      ],
+      "open": [
+        "formal_entry"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D05-R01",
+      "requirement_id": "AUTH-D05-R01",
+      "source": "f5_matrix",
+      "condition": "不强制绑定手机",
+      "approved_business_rule": "AUTH-D05",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T23",
+        "R1-01A-T31"
+      ],
+      "open": [
+        "formal_entry",
+        "recovery"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D05-R02",
+      "requirement_id": "AUTH-D05-R02",
+      "source": "f5_matrix",
+      "condition": "无手机仍有合法认证路径",
+      "approved_business_rule": "AUTH-D05",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T23",
+        "R1-01A-T31"
+      ],
+      "open": [
+        "formal_entry",
+        "mail_readiness"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D06-R01",
+      "requirement_id": "AUTH-D06-R01",
+      "source": "f5_matrix",
+      "condition": "可查看多设备会话",
+      "approved_business_rule": "AUTH-D06",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T41"
+      ],
+      "open": [
+        "formal_entry"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D06-R02",
+      "requirement_id": "AUTH-D06-R02",
+      "source": "f5_matrix",
+      "condition": "可撤销会话",
+      "approved_business_rule": "AUTH-D06",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T42",
+        "R1-01A-T43",
+        "R1-01A-T46"
+      ],
+      "open": [
+        "formal_entry"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D06-R03",
+      "requirement_id": "AUTH-D06-R03",
+      "source": "f5_matrix",
+      "condition": "专注保持单主",
+      "approved_business_rule": "AUTH-D06",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "C",
+      "r1_a": [],
+      "open": [
+        "downstream"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D07-R01",
+      "requirement_id": "AUTH-D07-R01",
+      "source": "f5_matrix",
+      "condition": "Owner可配注册礼包",
+      "approved_business_rule": "AUTH-D07",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "商业钱包与会员",
+      "r1_a": [
+        "R1-01A-T23",
+        "R1-01A-T48"
+      ],
+      "open": [
+        "wallet"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D07-R02",
+      "requirement_id": "AUTH-D07-R02",
+      "source": "f5_matrix",
+      "condition": "会员赠予独立",
+      "approved_business_rule": "AUTH-D07",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "商业钱包与会员",
+      "r1_a": [],
+      "open": [
+        "wallet"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D07-R03",
+      "requirement_id": "AUTH-D07-R03",
+      "source": "f5_matrix",
+      "condition": "Token唯一发放",
+      "approved_business_rule": "AUTH-D07",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "商业钱包与会员",
+      "r1_a": [
+        "R1-01A-T23",
+        "R1-01A-T24",
+        "R1-01A-T25",
+        "R1-01A-T48"
+      ],
+      "open": [
+        "wallet"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D08-R01",
+      "requirement_id": "AUTH-D08-R01",
+      "source": "f5_matrix",
+      "condition": "Owner独立主体",
+      "approved_business_rule": "AUTH-D08",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B",
+      "r1_a": [],
+      "open": [
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D08-R02",
+      "requirement_id": "AUTH-D08-R02",
+      "source": "f5_matrix",
+      "condition": "MFA强制",
+      "approved_business_rule": "AUTH-D08",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B",
+      "r1_a": [],
+      "open": [
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D08-R03",
+      "requirement_id": "AUTH-D08-R03",
+      "source": "f5_matrix",
+      "condition": "普通凭据不能访问后台",
+      "approved_business_rule": "AUTH-D08",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "A",
+      "r1_a": [
+        "R1-01A-T41",
+        "R1-01A-T47"
+      ],
+      "open": [
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D09-R01",
+      "requirement_id": "AUTH-D09-R01",
+      "source": "f5_matrix",
+      "condition": "Owner可受控协助恢复",
+      "approved_business_rule": "AUTH-D09",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B",
+      "r1_a": [],
+      "open": [
+        "recovery",
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-AUTH-D09-R02",
+      "requirement_id": "AUTH-D09-R02",
+      "source": "f5_matrix",
+      "condition": "不得替本人设置密码",
+      "approved_business_rule": "AUTH-D09",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B",
+      "r1_a": [],
+      "open": [
+        "recovery",
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-HOME-D08-R01",
+      "requirement_id": "HOME-D08-R01",
+      "source": "f5_matrix",
+      "condition": "一次性恢复凭证",
+      "approved_business_rule": "HOME-D08",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B",
+      "r1_a": [],
+      "open": [
+        "recovery"
+      ]
+    },
+    {
+      "id": "F5-T-HOME-D08-R02",
+      "requirement_id": "HOME-D08-R02",
+      "source": "f5_matrix",
+      "condition": "本人设密",
+      "approved_business_rule": "HOME-D08",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B",
+      "r1_a": [],
+      "open": [
+        "recovery"
+      ]
+    },
+    {
+      "id": "F5-T-HOME-D08-R03",
+      "requirement_id": "HOME-D08-R03",
+      "source": "f5_matrix",
+      "condition": "无渠道人工核验",
+      "approved_business_rule": "HOME-D08",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B",
+      "r1_a": [],
+      "open": [
+        "recovery",
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-OWN-D07-R01",
+      "requirement_id": "OWN-D07-R01",
+      "source": "f5_matrix",
+      "condition": "首期单Owner",
+      "approved_business_rule": "OWN-D07",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B Owner",
+      "r1_a": [],
+      "open": [
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-OWN-D07-R02",
+      "requirement_id": "OWN-D07-R02",
+      "source": "f5_matrix",
+      "condition": "独立MFA",
+      "approved_business_rule": "OWN-D07",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B Owner MFA",
+      "r1_a": [
+        "R1-01A-T47"
+      ],
+      "open": [
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-OWN-D07-R04",
+      "requirement_id": "OWN-D07-R04",
+      "source": "f5_matrix",
+      "condition": "对象授权",
+      "approved_business_rule": "OWN-D07",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "Owner 对象级授权",
+      "r1_a": [
+        "R1-01A-T45",
+        "R1-01A-T47"
+      ],
+      "open": [
+        "owner_identity",
+        "protected_objects"
+      ]
+    },
+    {
+      "id": "F5-T-OWN-D08-R02",
+      "requirement_id": "OWN-D08-R02",
+      "source": "f5_matrix",
+      "condition": "受控恢复",
+      "approved_business_rule": "OWN-D08",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "B 受控恢复",
+      "r1_a": [],
+      "open": [
+        "recovery",
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-OWN-D08-R03",
+      "requirement_id": "OWN-D08-R03",
+      "source": "f5_matrix",
+      "condition": "封禁申诉",
+      "approved_business_rule": "OWN-D08",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "封禁及申诉边界",
+      "r1_a": [
+        "R1-01A-T42",
+        "R1-01A-T44",
+        "R1-01A-T45"
+      ],
+      "open": [
+        "account_restriction",
+        "protected_objects"
+      ]
+    },
+    {
+      "id": "F5-T-OWN-D14-R01",
+      "requirement_id": "OWN-D14-R01",
+      "source": "f5_matrix",
+      "condition": "追加审计",
+      "approved_business_rule": "OWN-D14",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "Owner 追加审计",
+      "r1_a": [],
+      "open": [
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "F5-T-OWN-D14-R05",
+      "requirement_id": "OWN-D14-R05",
+      "source": "f5_matrix",
+      "condition": "不冒充",
+      "approved_business_rule": "OWN-D14",
+      "candidate_test_status": "proposed_review_required",
+      "production_acceptance": "not_run",
+      "applies_to": "Owner 不得冒充普通用户",
+      "r1_a": [
+        "R1-01A-T47"
+      ],
+      "open": [
+        "owner_identity"
+      ]
+    }
+  ],
+  "related_f5_cross_end": [
+    {
+      "id": "X08",
+      "source": "f5_cross_end",
+      "applies_to": "B 恢复",
+      "open": [
+        "recovery",
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "X16",
+      "source": "f5_cross_end",
+      "applies_to": "独立删除及恢复",
+      "open": [
+        "downstream"
+      ]
+    },
+    {
+      "id": "X17",
+      "source": "f5_cross_end",
+      "applies_to": "正式权限撤销",
+      "open": [
+        "protected_objects",
+        "owner_identity"
+      ]
+    },
+    {
+      "id": "X18",
+      "source": "f5_cross_end",
+      "applies_to": "独立数据权利",
+      "open": [
+        "downstream"
+      ]
+    }
+  ],
+  "open_gates": {
+    "formal_entry": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "正式应用路由及写入边界",
+        "批准的运行目标",
+        "浏览器支持矩阵"
+      ],
+      "release_condition": "Codex 1 固定正式入口候选 SHA、目标 URL 与允许的路由路径，另配真实浏览器条件。"
+    },
+    "mail_readiness": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "F0-A02",
+        "正式应用入口",
+        "F0-A06 可信恢复"
+      ],
+      "release_condition": "Codex 1 提供已批准的发送适配器、测试邮箱与受控投递/回执环境；真实用户开放前验收可信恢复。"
+    },
+    "external_identities": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "F0-A04",
+        "F0-A05",
+        "B 绑定/渠道准入"
+      ],
+      "release_condition": "Codex 1 固定批准的渠道、独立合成凭据与绑定合同，核对准入、回调及最后可用方式规则。"
+    },
+    "owner_identity": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "F0-A07",
+        "独立 Owner 签发方、受众与 MFA"
+      ],
+      "release_condition": "Codex 1 提供独立合成 Owner 环境与角色/受众/MFA 策略，补正反例并核验审计。"
+    },
+    "protected_objects": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "受保护业务对象和批准目标入口"
+      ],
+      "release_condition": "Codex 1 固定受保护对象、权威写路径和权限合同，安排真实 PostgreSQL 双连接正反例及必要浏览器验证。"
+    },
+    "account_restriction": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "批准的账号封禁或失权命令",
+        "权威会话失效与业务写守卫"
+      ],
+      "release_condition": "Codex 1 固定封禁状态、撤销范围、时间口径及受保护对象，实测已有会话和新写入。"
+    },
+    "wallet": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "AUTH-D07",
+        "权威只读账本",
+        "注册赠额与会员规则"
+      ],
+      "release_condition": "Codex 1 固定商业候选 SHA、同一合成主体、策略配置和钱包/会员快照，证明赠额至多一次且与认证扣款分开。"
+    },
+    "offline_account": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "正式身份入口",
+        "账号分区规则与可运行同步环境"
+      ],
+      "release_condition": "Codex 1 协调身份与同步的单写范围，指定两个合成账号、Browser IndexedDB 及断线重放边界。"
+    },
+    "fallback": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "F0-A02",
+        "F0-A04",
+        "产品确认的替代登录口径"
+      ],
+      "release_condition": "Codex 1 固定可用替代渠道及用户提示，提供经过批准的故障模拟环境，复验回退不会重复发放或绕过核验。"
+    },
+    "channel_transition": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "批准的渠道管理面",
+        "正式入口与适配器状态"
+      ],
+      "release_condition": "Codex 1 固定渠道停启行为、是否保留既有登录与数据，以及目标环境；核对政策版本与停启前后权威快照。"
+    },
+    "recovery": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "HOME-D08",
+        "F0-A06",
+        "适用时 F0-A07"
+      ],
+      "release_condition": "Codex 1 固定本人一次性设密、旧会话撤销及无渠道人工复核方案，并提供合成签发及工单环境。"
+    },
+    "downstream": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "另行批准的 C 或跨域切片"
+      ],
+      "release_condition": "各领域负责人确认适用合同和正式入口，由 Codex 1 派工及协调独立验收。"
+    },
+    "websocket": {
+      "owner": "Codex 1",
+      "dependencies": [
+        "F0-A08",
+        "适用时 F0-A07",
+        "目标实时协议和握手环境"
+      ],
+      "release_condition": "Codex 1 确认 WebSocket 受众/握手合同和独立签发环境，收集合成授权正反例。"
+    }
+  },
+  "next_candidate": {
+    "status": "proposed_pending_dispatch",
+    "owner": "Codex 2",
+    "reviewer": "Codex 1",
+    "title": "补齐 F3-P0-T01/T02 在已准入 A 请求合同的显式负例",
+    "approval_basis": [
+      "R1-01A-T18",
+      "R1-01A-T28",
+      "R1-01A-T33"
+    ],
+    "dependencies": [
+      "4C-ID-025 完成独立复核",
+      "Codex 1 确认最新 #32 父提交并正式派工",
+      "隔离 PostgreSQL 与现有同源 HTTP TestClient"
+    ],
+    "proposed_write_paths": [
+      "rebuild/r1-01a/tests/test_confirm_http.py",
+      "rebuild/r1-01a/tests/test_session_acceptance.py"
+    ],
+    "acceptance": "按固定请求合同核验已存在的 intent_id 缺少或携带无效用途票据的确认请求、登录空 JSON 的 HTTP 拒绝，以及相关票据、账号、凭据、设备和会话无额外写入。保留原有混合凭据和有效密码证据；记录定向命令、专项 CI 及 JUnit。",
+    "remaining_scope": "正式入口、Owner、实时、钱包和部署仍依各自门槛。"
+  },
+  "summary": {
+    "historical_auth_items": 15,
+    "f3_p0_identity_items": 6,
+    "f5_identity_matrix_items": 34,
+    "related_f5_cross_end_items": 4,
+    "historical_acceptance_runs_in_this_update": 0
+  },
+  "f5_selection": "纳入 AUTH-D01–09 和 HOME-D08 的原子候选，以及直接影响身份、授权或审计的七条 OWN 原子。OWN 的委派、工单、数据权利等其余项依治理或数据域另验。"
+}
