@@ -68,12 +68,7 @@ grep -qi 'Set-Cookie:.*HttpOnly' /tmp/yanshi-login-headers
 grep -qi 'Set-Cookie:.*Secure' /tmp/yanshi-login-headers
 [[ $(curl --silent -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
   -d '{"email":"123456@qq.com","scene":"login"}' http://127.0.0.1:18080/api/v1/auth/email-code) == 403 ]]
-dc exec -T api python -c '
-from app.config import Settings
-from app.services.backup import create_backup,verify_and_restore
-p=create_backup(Settings(),"/var/lib/yanshi/backups")
-verify_and_restore(p,"/tmp/restore-ci")
-print("Persistent volume backup and isolated restore passed")'
+dc exec -T api python scripts/backup.py --output /var/lib/yanshi/backups --verify-restore
 dc restart api
 for attempt in $(seq 1 30); do
   if curl --fail --silent http://127.0.0.1:18080/health/ready; then break; fi
