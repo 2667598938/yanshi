@@ -1,5 +1,7 @@
 # 项目状态 C2
 
+2026-12-08 全项目对账见 [RECONCILIATION-2026-12-08.md](RECONCILIATION-2026-12-08.md)：1,773 行矩阵仅 70 行完成台账对账，555 项 F5 与 114 项不变量仍为候选 `not_run`；本轮修复游客计时双标签重叠并完成本地、空库与生产只读核验。
+
 ## 单执行者接手 · 2026-12-07
 
 检出 main `591ad256a69d0e30e276ba58f1b125934fd6bc49`，工作树干净。历史角色停止项目写入的指令已登记，外部会话实际状态待核实。保留旧分支、草稿和记录。当前状态见[中央队列](FOUR-CODEX-QUEUE.json)和[交接台账](HANDOFF-REGISTER.json)。
@@ -14,7 +16,7 @@
 - 历史录分页 #166 已推送断线恢复整改 `0381e5cb59174fc815f26d2dd4e9c535c0906504`，套卷及二刷明确提示读取失败并支持重试。定向 15 通过，前端全量 697 通过、1 跳过，构建通过。待当前候选 CI、独立复审及父 #165 集成。[验证及接力](https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453)
 - 热力图日期详情 #167 保留「未分类」及归档科目，候选 `868cab3ab4351d995baa86da483bf4595a51131d`。定向 9 通过，全量 692 通过、1 跳过，真实 Chromium 两种视口及构建通过。专注原任务 #124 已合入 main，隔离身份负例 #125 已合入身份集成分支并由 #145 继承。[统计候选](https://github.com/2667598938/yanshi/pull/167) · [专注集成](https://github.com/2667598938/yanshi/pull/124#issuecomment-7468461220) · [身份集成](https://github.com/2667598938/yanshi/pull/125#issuecomment-7468395388)
 - 全项目对账 #146 修正 55 行代码父提交。验证覆盖 1,773 个需求编号以及 F5 的 555 个用例和 114 个不变量的结构。逐域运行验收以各候选的证据为准。[矩阵验证](https://github.com/2667598938/yanshi/pull/146#issuecomment-7499546615)
-- 游客专注 #160 的双标签重叠缺陷已由 `31456788` 修复：`start()` 在 Web Locks 原子互斥下复查持久化快照，第二个标签返回“另一个标签页正在计时”，超过单颗上限的崩溃残留会被清理。真实 Chromium 双标签复验仅 1 次开始、1 条 `guest_local` 记录、`outbox=0`。[复验证据](../evidence/20261208-guest-timer-two-tabs/README.md)。本地全栈浏览器冒烟（提交 `31456788`）通过：管理员 `/login` → `/admin` 渲染管理概览；独立游客上下文在 `/guest/tasks` 新建任务并刷新后仍存在。[冒烟证据](../evidence/20261208-local-browser-smoke/README.md)。生产发布候选 #164 的容器冒烟通过。公开生产 API 版本端点返回 404，Web 版本路径返回 HTML。读取 `DEPLOY_ENABLED` 返回 403，生产 SHA、镜像 digest 及恢复条件待核。[旧双标签原始输出](../evidence/serial-handoff-20261207/guest-timer-two-tabs.txt) · [容器 CI](https://github.com/2667598938/yanshi/actions/runs/47881009907)
+- 游客专注 #160 的双标签重叠缺陷已由 `31456788` + `f7665155` 修复：`start()` 在 Web Locks 原子互斥下复查持久化快照，第二个标签返回“另一个标签页正在计时”，超过单颗上限的崩溃残留会被清理。真实 Chromium 双标签复验仅 1 次开始、1 条 `guest_local` 记录、`outbox=0`。[复验证据](../evidence/20261208-guest-timer-two-tabs/README.md)。本地全栈浏览器冒烟（代码提交 `31456788`）通过：管理员 `/login` → `/admin` 渲染管理概览；独立游客上下文在 `/guest/tasks` 新建任务并刷新后仍存在。[冒烟证据](../evidence/20261208-local-browser-smoke/README.md)。空库 HTTP 全链路冒烟 18 项通过、0 失败；AI 对话因“平台模型计量与结算尚未启用”按外部阻断跳过，不计通过。[API 冒烟](../evidence/20261208-api-e2e/README.md)。生产发布候选 #164 的容器冒烟通过。公开生产 `/health/ready` 返回 ready、`/api/v1/ping` 返回 0.3.0，但 `/health/version` 404、`/version.json` 返回 HTML，生产镜像早于当前 main；`DEPLOY_ENABLED` 未配置且仓库 secrets/variables 均为 0，生产 SHA、镜像 digest 及恢复条件待核。[生产核验](../evidence/20261208-production-check/README.md)。[容器 CI](https://github.com/2667598938/yanshi/actions/runs/47881009907)
 - AI 稳定性已继承 #134 的冻结候选及 #141 的组合提交，已按同候选独立意见与 Git 祖先关系回填中央队列。供应商语音、Brave、#29 正式安全与生产开放仍按各自门禁验收。[独立意见](https://github.com/2667598938/yanshi/pull/134#pullrequestreview-6219808916) · [组合 CI](https://github.com/2667598938/yanshi/actions/runs/47805187136)
 
 ## 当前交付状态 · 2026-12-07

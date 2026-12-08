@@ -57,6 +57,7 @@ def main():
     member_password = "Member2028x"
     created_member_id = None
     created_invite_id = None
+    created_room_id = None
 
     with httpx.Client(base_url=BASE, timeout=30.0) as http:
         ah = {}
@@ -199,7 +200,25 @@ def main():
         ids = {x["id"] for x in d.get("records", [])}
         check("同步拉取含新记录", session_id in ids and subject_id in ids)
 
-        # 7. 自习室心跳 + 状态
+        # 7. 自习室心跳 + 状态；空库时先建一个临时公开房
+        try:
+            must(http.get("/room", headers=mh), "自习室")
+        except AssertionError:
+            room = must(
+                http.post(
+                    "/rooms",
+                    headers=mh,
+                    json={
+                        "accept_sharing": True,
+                        "name": f"冒烟房间{ts % 10000}",
+                        "visibility": "public",
+                        "room_type": "text_room",
+                        "capacity": 20,
+                    },
+                ),
+                "创建冒烟房间",
+            )
+            created_room_id = room["id"]
         must(
             http.post(
                 "/room/heartbeat",
@@ -254,7 +273,11 @@ def main():
                 created_cid = ai["conversation_id"]
                 http.delete(f"/ai/conversations/{created_cid}", headers=mh)
         except AssertionError as e:
-            check("AI 对话返回", False, str(e))
+            # 未配置供应商/计量时是外部阻断，不冒充通过，也不把它算成产品失败。
+            if "计量与结算尚未启用" in str(e) or "尚未配置" in str(e):
+                print(f"[SKIP] AI 对话返回  {e}")
+            else:
+                check("AI 对话返回", False, str(e))
 
         # 9. 上传头像
         img = Image.new("RGB", (600, 600), (120, 90, 200))
@@ -272,7 +295,10 @@ def main():
         me2 = must(http.get("/auth/me", headers=mh), "拉取资料")
         check("头像已绑定", me2["avatar_key"] == up["key"])
 
-        # 10. 清理：删留言（略）、删除临时成员、邀请码、恢复注册开关
+        # 10. 清理：先解散临时房（需要成员 token），再删临时成员、邀请码并恢复注册开关
+        if created_room_id:
+            r = http.delete(f"/rooms/{created_room_id}", headers=mh)
+            check("临时房解散", r.json().get("code") == 0)
         if created_member_id:
             http.delete(f"/admin/members/{created_member_id}", headers=ah)
         if created_invite_id:

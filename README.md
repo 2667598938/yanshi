@@ -32,7 +32,7 @@
 - **预留开关**：验证码、微信 / QQ / 手机号登录均受 `AUTH_PASSWORD_ONLY` 总开关控制；内测必须保持 true，不因 `AUTH_CHANNELS=email` 启用验证码登录
 - **开放与运维**：首次初始化默认关闭注册、账号上限100人（含管理员）；房间类型由后端开关控制；手机号绑定、持久邮件重试、迁移就绪检查、校验备份与恢复到新目录
 
-当前尚有部分实现、未实现和缺陷，不能按全需求完成交付。有效规则见[当前规则](docs/design-2026-10-25/PRD-当前规则.md)；功能范围、统一测试步骤及真实服务待验项见[统一验收清单](docs/acceptance-checklist.md)和[开发进度](docs/implementation-status.md)。视频小房间/云端自习室默认关闭，按PRD F-26不包含视频推流。
+当前尚有部分实现、未实现和缺陷，不能按全需求完成交付；2026-12-08 的队列、矩阵、F5 与生产状态对账见[RECONCILIATION-2026-12-08.md](docs/specification-baseline/management/RECONCILIATION-2026-12-08.md)。有效规则见[当前规则](docs/design-2026-10-25/PRD-当前规则.md)；功能范围、统一测试步骤及真实服务待验项见[统一验收清单](docs/acceptance-checklist.md)和[开发进度](docs/implementation-status.md)。视频小房间/云端自习室默认关闭，按PRD F-26不包含视频推流。
 
 ## 目录结构
 

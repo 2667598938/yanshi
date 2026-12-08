@@ -1,10 +1,10 @@
 {
   "schema_version": "C2.1",
-  "date": "2026-12-02",
+  "date": "2026-12-08",
   "repository": "2667598938/yanshi",
   "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
-  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "note": "foundation evidence ref is not assumed to be actual local code parent; 2026-12-08 D-A1–D-A5 已合并，V-A1–V-A5 仍 awaiting_evidence，独立审计未由单执行者替代。",
   "tasks": [
     {
       "id": "V-A1",

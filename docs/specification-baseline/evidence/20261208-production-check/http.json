@@ -1,0 +1,32 @@
+{
+  "/": {
+    "status": 200,
+    "content_type": "text/html",
+    "body_head": "<!doctype html>\n<html lang=\"zh-CN\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg?v=2\" />\n    <meta name=\"viewport\" content=\"width=device-width, in"
+  },
+  "/health/ready": {
+    "status": 200,
+    "content_type": "application/json",
+    "body_head": "{\"status\":\"ready\"}"
+  },
+  "/health/version": {
+    "status": 404,
+    "content_type": "application/json",
+    "body_head": "{\"code\":40401,\"message\":\"资源不存在\",\"detail\":\"\",\"data\":null}"
+  },
+  "/api/v1/ping": {
+    "status": 200,
+    "content_type": "application/json",
+    "body_head": "{\"code\":0,\"message\":\"ok\",\"data\":{\"site\":\"研时\",\"version\":\"0.3.0\"}}"
+  },
+  "/version.json": {
+    "status": 200,
+    "content_type": "text/html",
+    "body_head": "<!doctype html>\n<html lang=\"zh-CN\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg?v=2\" />\n    <meta name=\"viewport\" content=\"width=device-width, in"
+  },
+  "/api/v1/config/public": {
+    "status": 200,
+    "content_type": "application/json",
+    "body_head": "{\"code\":0,\"message\":\"ok\",\"data\":{\"site_name\":\"研时\",\"exam_date\":\"2027-12-18\",\"exam_year\":2028,\"email_code_available\":true,\"registration_open\":true,\"auth_password_only\":false,\"enabled_auth_channels\":[\"em"
+  }
+}

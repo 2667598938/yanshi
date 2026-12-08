@@ -4422,9 +4422,10 @@
     ]
   },
   "dispatch_checkpoint": {
+    "reconciliation_ref": "docs/specification-baseline/management/RECONCILIATION-2026-12-08.md",
     "record_pr": 34,
     "configuration_pr": 33,
-    "integration": "#32 追踪正式身份集成。#31 仅作字段与迁移对照。",
+    "integration": "#32 已于 2026-12-08 经批次 PR #174 合入 main；V-A1–V-A5 的独立审计仍在 #27，不能由单执行者替代。",
     "blocked_chains": [
       {
         "source_pr": 29,
@@ -4436,9 +4437,9 @@
       {
         "source_pr": 32,
         "head_sha": "264e0d7f72963797fc738365f15cb63325646ad1",
-        "affected": "V-A1–V-A5 及身份正式集成",
-        "owner": "codex-2",
-        "next_action": "A5 映射 44 项隔离覆盖、4 项部分。接续适用历史回归，正式入口及各项独立环境条件仍待验。"
+        "affected": "V-A1–V-A5 独立审计（代码已合入 main）",
+        "owner": "独立审计人（未指派）",
+        "next_action": "按 #27 对已合入的 R1-01A 逐切片证据做独立审计；完成前保持 awaiting_evidence。"
       },
       {
         "source": "HIST",

@@ -1,10 +1,10 @@
 {
   "schema_version": "C2.1",
-  "date": "2026-12-02",
+  "date": "2026-12-08",
   "repository": "2667598938/yanshi",
   "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
-  "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "note": "foundation evidence ref is not assumed to be actual local code parent; 2026-12-08 reconciled：D-A1–D-A5 代码经 #32/#174 合入 main，Issue #22–#26 已关闭，独立审计仍待 #27。",
   "tasks": [
     {
       "id": "D-A1",
@@ -14,7 +14,7 @@
         "url": "https://github.com/2667598938/yanshi/issues/22"
       },
       "source_id": "A1",
-      "state": "local_progress_unverified",
+      "state": "merged_issue_closed_audit_awaiting",
       "depends_on": [],
       "local_authorization": "existing_A_exception_only",
       "remote_write": false,
@@ -24,7 +24,16 @@
       "requirements": [
         "全部候选表、原始字段差异及FK图；实际独立迁移脚本、空库迁移/回滚验证；不改旧库"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "issue_state": "closed",
+      "merge_evidence": {
+        "target_pr": 32,
+        "integration_pr": 174,
+        "merged_at": "2026-12-08T10:43:27Z",
+        "main_contains": true
+      },
+      "audit_status": "awaiting_independent_review",
+      "reconciled_at": "2026-12-08"
     },
     {
       "id": "D-A2",
@@ -34,7 +43,7 @@
         "url": "https://github.com/2667598938/yanshi/issues/23"
       },
       "source_id": "A2",
-      "state": "local_progress_unverified",
+      "state": "merged_issue_closed_audit_awaiting",
       "depends_on": [
         "D-A1"
       ],
@@ -74,7 +83,16 @@
       "requirements": [
         "合成邮件仅进程内测试；失败计数提交；真实渠道不开放"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "issue_state": "closed",
+      "merge_evidence": {
+        "target_pr": 32,
+        "integration_pr": 174,
+        "merged_at": "2026-12-08T10:43:27Z",
+        "main_contains": true
+      },
+      "audit_status": "awaiting_independent_review",
+      "reconciled_at": "2026-12-08"
     },
     {
       "id": "D-A3",
@@ -84,7 +102,7 @@
         "url": "https://github.com/2667598938/yanshi/issues/24"
       },
       "source_id": "A3",
-      "state": "local_progress_unverified",
+      "state": "merged_issue_closed_audit_awaiting",
       "depends_on": [
         "D-A2"
       ],
@@ -108,7 +126,16 @@
       "requirements": [
         "精确协议集合及密码；主体、凭据、回执、事件同提交"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "issue_state": "closed",
+      "merge_evidence": {
+        "target_pr": 32,
+        "integration_pr": 174,
+        "merged_at": "2026-12-08T10:43:27Z",
+        "main_contains": true
+      },
+      "audit_status": "awaiting_independent_review",
+      "reconciled_at": "2026-12-08"
     },
     {
       "id": "D-A4",
@@ -118,7 +145,7 @@
         "url": "https://github.com/2667598938/yanshi/issues/25"
       },
       "source_id": "A4",
-      "state": "local_progress_unverified",
+      "state": "merged_issue_closed_audit_awaiting",
       "depends_on": [
         "D-A3"
       ],
@@ -153,7 +180,16 @@
       "requirements": [
         "服务端真实授权；同源Cookie/CSRF；并发刷新、撤销及防枚举"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "issue_state": "closed",
+      "merge_evidence": {
+        "target_pr": 32,
+        "integration_pr": 174,
+        "merged_at": "2026-12-08T10:43:27Z",
+        "main_contains": true
+      },
+      "audit_status": "awaiting_independent_review",
+      "reconciled_at": "2026-12-08"
     },
     {
       "id": "D-A5",
@@ -163,7 +199,7 @@
         "url": "https://github.com/2667598938/yanshi/issues/26"
       },
       "source_id": "A5",
-      "state": "local_progress_unverified",
+      "state": "merged_issue_closed_audit_awaiting",
       "depends_on": [
         "D-A4"
       ],
@@ -224,7 +260,16 @@
       "requirements": [
         "登录/注册/验证码/协议/设备/退出页面；全48项运行验收及适用历史测试；不伪造后续功能"
       ],
-      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json"
+      "source": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "issue_state": "closed",
+      "merge_evidence": {
+        "target_pr": 32,
+        "integration_pr": 174,
+        "merged_at": "2026-12-08T10:43:27Z",
+        "main_contains": true
+      },
+      "audit_status": "awaiting_independent_review",
+      "reconciled_at": "2026-12-08"
     }
   ],
   "implementation_progress": null,
