@@ -31,6 +31,7 @@ const audiences = [
   ['user', '指定用户'],
   ['vip', '会员用户'],
   ['new_user', '新注册用户'],
+  ['segment', '指定分群'],
 ]
 const empty = () => ({
   title: '',
@@ -98,7 +99,7 @@ function body() {
       .split(',')
       .map((x) => x.trim())
       .filter(Boolean)
-      .map(Number),
+      .map((x) => (form.audience === 'user' ? Number(x) : x)),
     placements: form.placements,
     link: form.link.trim(),
     button_label: form.button_label.trim(),
@@ -194,7 +195,10 @@ onMounted(load)
           <div class="meta">
             <span>{{ row.kind }}</span>
             <span>{{ row.audience }}</span>
-            <span v-if="row.audience_value?.length">用户 {{ row.audience_value.join(',') }}</span>
+            <span v-if="row.audience_value?.length"
+              >{{ row.audience === 'segment' ? '分群' : '用户' }}
+              {{ row.audience_value.join(',') }}</span
+            >
             <span>{{ row.placements.join(' / ') }}</span>
             <span v-if="row.pinned">置顶</span>
           </div>
@@ -258,7 +262,14 @@ onMounted(load)
               <option v-for="a in audiences" :key="a[0]" :value="a[0]">{{ a[1] }}</option>
             </select></label
           >
-          <label>指定用户 ID<input v-model="form.audience_value" placeholder="逗号分隔" /></label>
+          <label
+            >{{ form.audience === 'segment' ? '分群标识' : '指定用户 ID'
+            }}<input
+              v-model="form.audience_value"
+              :placeholder="
+                form.audience === 'segment' ? '逗号分隔，如 support_users' : '逗号分隔'
+              "
+          /></label>
           <label>开始时间<input v-model="form.starts_at" type="datetime-local" /></label>
           <label>结束时间<input v-model="form.ends_at" type="datetime-local" /></label>
           <label>跳转链接<input v-model="form.link" placeholder="/messages" /></label>

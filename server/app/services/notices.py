@@ -7,9 +7,10 @@ from sqlalchemy import func, select
 from ..errors import ApiError
 from ..models import Message, Notice, User
 from ..time import utcnow
+from . import segments as segment_service
 
 STATUSES = {"draft", "published", "revoked"}
-AUDIENCES = {"all", "user", "vip", "new_user"}
+AUDIENCES = {"all", "user", "vip", "new_user", "segment"}
 KINDS = {
     "system",
     "update",
@@ -59,6 +60,16 @@ def payload(row, *, admin=False):
     return data
 
 
+def _int_values(values):
+    result = set()
+    for value in values or []:
+        try:
+            result.add(int(value))
+        except (TypeError, ValueError):
+            continue
+    return result
+
+
 def _active(row, at=None):
     at = at or utcnow()
     if row.status != "published":
@@ -68,7 +79,7 @@ def _active(row, at=None):
     return not (row.ends_at and _naive(row.ends_at) <= at)
 
 
-def _audience_ok(row, user):
+def _audience_ok(db, row, user):
     if user.status != "active":
         return False
     if row.audience == "vip":
@@ -76,7 +87,9 @@ def _audience_ok(row, user):
     if row.audience == "new_user":
         return user.created_at >= utcnow() - timedelta(days=7)
     if row.audience == "user":
-        return user.id in {int(x) for x in (row.audience_value or [])}
+        return user.id in _int_values(row.audience_value)
+    if row.audience == "segment":
+        return user.id in segment_service.resolve_codes(db, row.audience_value)
     return True
 
 
@@ -89,11 +102,20 @@ def active_notices(db, user, placement="message"):
     ).all()
     items = []
     for row in rows:
-        if not _active(row) or not _audience_ok(row, user):
+        if not _active(row) or not _audience_ok(db, row, user):
             continue
         if placement not in {"all", "message"} and placement not in set(row.placements or []):
             continue
         items.append(payload(row))
+    items.sort(
+        key=lambda item: (
+            item["audience"] != "all",
+            item["pinned"],
+            item["priority"],
+            item["id"],
+        ),
+        reverse=True,
+    )
     return items
 
 
@@ -107,7 +129,12 @@ def _target_users(db, row):
     elif row.audience == "new_user":
         query = query.where(User.created_at >= utcnow() - timedelta(days=7))
     elif row.audience == "user":
-        ids = [int(x) for x in (row.audience_value or [])]
+        ids = list(_int_values(row.audience_value))
+        if not ids:
+            return []
+        query = query.where(User.id.in_(ids))
+    elif row.audience == "segment":
+        ids = segment_service.resolve_codes(db, row.audience_value)
         if not ids:
             return []
         query = query.where(User.id.in_(ids))
@@ -122,6 +149,8 @@ def create(db, body, actor_id):
         raise ApiError(400, 40001, "目标人群无效")
     if values["audience"] == "user" and not values["audience_value"]:
         raise ApiError(400, 40002, "指定用户公告必须选择用户")
+    if values["audience"] == "segment" and not values["audience_value"]:
+        raise ApiError(400, 40002, "分群公告必须选择至少一个分群")
     starts_at = _naive(values.get("starts_at"))
     ends_at = _naive(values.get("ends_at"))
     if starts_at and ends_at and ends_at <= starts_at:
@@ -145,6 +174,8 @@ def patch(db, row, body):
     target_ids = values.get("audience_value", row.audience_value or [])
     if target_audience == "user" and not target_ids:
         raise ApiError(400, 40002, "指定用户公告必须选择用户")
+    if target_audience == "segment" and not target_ids:
+        raise ApiError(400, 40002, "分群公告必须选择至少一个分群")
     if "starts_at" in values:
         values["starts_at"] = _naive(values["starts_at"])
     if "ends_at" in values:

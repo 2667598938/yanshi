@@ -1,23 +1,21 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bell, ChevronRight, X } from 'lucide-vue-next'
 import { noticeApi } from '../api'
 
 const router = useRouter()
 const items = ref([])
-const hidden = ref(false)
+const visible = computed(() => items.value.slice(0, 3))
 onMounted(async () => {
   try {
     items.value = await noticeApi.active('home')
-    hidden.value = sessionStorage.getItem('yanshi:notice-hidden') === '1'
   } catch {
     items.value = []
   }
 })
-function hide() {
-  hidden.value = true
-  sessionStorage.setItem('yanshi:notice-hidden', '1')
+function hide(item) {
+  items.value = items.value.filter((x) => x.id !== item.id)
 }
 function open(item) {
   if (item.link) router.push(item.link)
@@ -26,25 +24,33 @@ function open(item) {
 </script>
 
 <template>
-  <div v-if="items.length && !hidden" class="notice-bar" role="status">
-    <div class="notice-icon"><Bell :size="17" /></div>
-    <button class="notice-body" @click="open(items[0])">
-      <strong>{{ items[0].pinned ? '置顶 · ' : '' }}{{ items[0].title }}</strong>
-      <span>{{ items[0].content }}</span>
-    </button>
-    <button v-if="items[0].link" class="notice-more" @click="open(items[0])">
-      {{ items[0].button_label || '查看' }}<ChevronRight :size="15" />
-    </button>
-    <button class="notice-close" aria-label="暂时隐藏公告" @click="hide"><X :size="15" /></button>
+  <div v-if="visible.length" class="notice-stack" role="status">
+    <div v-for="item in visible" :key="item.id" class="notice-bar">
+      <div class="notice-icon"><Bell :size="17" /></div>
+      <button class="notice-body" @click="open(item)">
+        <strong>{{ item.pinned ? '置顶 · ' : '' }}{{ item.title }}</strong>
+        <span>{{ item.content }}</span>
+      </button>
+      <button v-if="item.link" class="notice-more" @click="open(item)">
+        {{ item.button_label || '查看' }}<ChevronRight :size="15" />
+      </button>
+      <button class="notice-close" aria-label="隐藏这条公告" @click="hide(item)">
+        <X :size="15" />
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.notice-stack {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
 .notice-bar {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 10px 0 14px;
   padding: 10px 12px;
   border: 1px solid rgba(47, 107, 79, 0.18);
   border-left: 3px solid #2f6b4f;

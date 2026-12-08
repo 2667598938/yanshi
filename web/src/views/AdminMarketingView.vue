@@ -178,7 +178,7 @@ function buildBody() {
       .split(',')
       .map((x) => x.trim())
       .filter(Boolean)
-      .map(Number),
+      .map((x) => (form.audience === 'user' ? Number(x) : x)),
     total_quota: Number(form.total_quota || 0),
     per_user_limit: Number(form.per_user_limit || 1),
     budget_cents: Math.round(Number(form.budget_yuan || 0) * 100),

@@ -37,6 +37,7 @@ from .routers import (
     room_media,
     rooms,
     schools,
+    segments,
     support,
     sync,
     time_nodes,
@@ -160,6 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(group_admission.router)
     app.include_router(help.router)
+    app.include_router(segments.router)
     app.include_router(v3.router)
     app.include_router(timer.router)
     app.include_router(public.router)

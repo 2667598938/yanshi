@@ -23,6 +23,7 @@ from .operations import (
     OperationContact,
 )
 from .room import Room, RoomGoal, RoomJoinApply, RoomMember, RoomMessage, RoomPresence
+from .segments import UserSegment
 from .session import SessionFact, TimerLease
 from .support import SupportMessage, SupportTicket
 from .system import (
@@ -129,4 +130,5 @@ __all__ = [
     "UserAuth",
     "UserErrorType",
     "UserFeatureGrant",
+    "UserSegment",
 ]

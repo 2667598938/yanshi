@@ -23,7 +23,9 @@ class Notice(Base):
     __tablename__ = "notices"
     __table_args__ = (
         CheckConstraint("status IN ('draft','published','revoked')", name="ck_notice_status"),
-        CheckConstraint("audience IN ('all','user','vip','new_user')", name="ck_notice_audience"),
+        CheckConstraint(
+            "audience IN ('all','user','vip','new_user','segment')", name="ck_notice_audience"
+        ),
         CheckConstraint(
             "kind IN ('system','update','maintenance','urgent','security','marketing','benefit','support','custom')",
             name="ck_notice_kind",

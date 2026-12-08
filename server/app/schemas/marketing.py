@@ -43,7 +43,7 @@ class CampaignInput(Strict):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     audience: Literal["all", "user", "vip", "new_user", "segment"] = "all"
-    audience_value: list[int] = Field(default_factory=list)
+    audience_value: list[int | str] = Field(default_factory=list)
     total_quota: int = Field(default=0, ge=0, le=2_000_000_000)
     per_user_limit: int = Field(default=1, ge=1, le=1000)
     budget_cents: int = Field(default=0, ge=0, le=2_000_000_000)
@@ -70,7 +70,7 @@ class CampaignPatch(Strict):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     audience: Literal["all", "user", "vip", "new_user", "segment"] | None = None
-    audience_value: list[int] | None = None
+    audience_value: list[int | str] | None = None
     total_quota: int | None = Field(default=None, ge=0, le=2_000_000_000)
     per_user_limit: int | None = Field(default=None, ge=1, le=1000)
     budget_cents: int | None = Field(default=None, ge=0, le=2_000_000_000)

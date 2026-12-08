@@ -251,6 +251,17 @@ export const adminSupportApi = {
   update: (ticketNo, body) => http.patch(`/admin/support/tickets/${ticketNo}`, body),
 }
 
+export const adminSegmentApi = {
+  list: (includeDisabled = false) =>
+    http.get('/admin/segments', { query: { include_disabled: includeDisabled } }),
+  preview: (rules) => http.post('/admin/segments/preview', { rules }),
+  create: (body) => http.post('/admin/segments', body),
+  patch: (id, body) => http.patch(`/admin/segments/${id}`, body),
+  disable: (id) => http.delete(`/admin/segments/${id}`),
+  members: (id, offset = 0, limit = 50) =>
+    http.get(`/admin/segments/${id}/members`, { query: { offset, limit } }),
+}
+
 export const adminCockpitApi = {
   get: () => http.get('/admin/cockpit'),
 }

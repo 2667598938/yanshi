@@ -26,8 +26,8 @@ class NoticeInput(Strict):
     content: str = Field(min_length=1, max_length=5000)
     kind: Kind = "system"
     priority: int = Field(default=0, ge=0, le=1000)
-    audience: Literal["all", "user", "vip", "new_user"] = "all"
-    audience_value: list[int] = Field(default_factory=list)
+    audience: Literal["all", "user", "vip", "new_user", "segment"] = "all"
+    audience_value: list[int | str] = Field(default_factory=list)
     placements: list[Placement] = Field(default_factory=list)
     image_key: str = Field(default="", max_length=255)
     link: str = Field(default="", max_length=200)
@@ -43,8 +43,8 @@ class NoticePatch(Strict):
     content: str | None = Field(default=None, min_length=1, max_length=5000)
     kind: Kind | None = None
     priority: int | None = Field(default=None, ge=0, le=1000)
-    audience: Literal["all", "user", "vip", "new_user"] | None = None
-    audience_value: list[int] | None = None
+    audience: Literal["all", "user", "vip", "new_user", "segment"] | None = None
+    audience_value: list[int | str] | None = None
     placements: list[Placement] | None = None
     image_key: str | None = Field(default=None, max_length=255)
     link: str | None = Field(default=None, max_length=200)

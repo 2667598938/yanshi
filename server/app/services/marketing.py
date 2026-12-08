@@ -4,7 +4,7 @@ import secrets
 from datetime import UTC, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from ..database import begin_development_transaction
@@ -21,6 +21,7 @@ from ..models import (
 )
 from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..time import utcnow
+from . import segments as segment_service
 
 STATUSES = {"draft", "published", "paused", "ended", "archived"}
 AUDIENCES = {"all", "user", "vip", "new_user", "segment"}
@@ -155,15 +156,35 @@ def _active_window(row, at=None):
     return not (row.ends_at and _naive(row.ends_at) <= at)
 
 
+def _int_values(values):
+    result = set()
+    for value in values or []:
+        try:
+            result.add(int(value))
+        except (TypeError, ValueError):
+            continue
+    return result
+
+
 def _audience_users(db, row):
     query = select(User).where(User.status == "active", User.role == "member")
     if row.audience == "vip":
-        query = query.where(User.vip_until.is_not(None), User.vip_until > utcnow())
+        query = query.where(
+            or_(
+                User.vip_permanent.is_(True),
+                and_(User.vip_until.is_not(None), User.vip_until > utcnow()),
+            )
+        )
     elif row.audience == "new_user":
         days = int((row.config or {}).get("new_user_days", 7))
         query = query.where(User.created_at >= utcnow() - timedelta(days=max(days, 0)))
-    elif row.audience in {"user", "segment"}:
-        ids = [int(x) for x in (row.audience_value or [])]
+    elif row.audience == "user":
+        ids = _int_values(row.audience_value)
+        if not ids:
+            return []
+        query = query.where(User.id.in_(ids))
+    elif row.audience == "segment":
+        ids = segment_service.resolve_codes(db, row.audience_value)
         if not ids:
             return []
         query = query.where(User.id.in_(ids))
@@ -181,8 +202,10 @@ def _eligible(db, row, user):
         days = int((row.config or {}).get("new_user_days", 7))
         if user.created_at < utcnow() - timedelta(days=max(days, 0)):
             return False, "仅限新注册用户"
-    if row.audience in {"user", "segment"} and user.id not in set(
-        int(x) for x in (row.audience_value or [])
+    if row.audience == "user" and user.id not in set(int(x) for x in (row.audience_value or [])):
+        return False, "当前账号不在活动范围"
+    if row.audience == "segment" and user.id not in segment_service.resolve_codes(
+        db, row.audience_value
     ):
         return False, "当前账号不在活动范围"
     condition = (row.config or {}).get("condition") or {}
@@ -555,8 +578,10 @@ def create_campaign(db, body, actor_id):
         raise ApiError(400, 40001, "活动类型无效")
     if values["audience"] not in AUDIENCES:
         raise ApiError(400, 40001, "参与人群无效")
-    if values["audience"] in {"user", "segment"} and not values["audience_value"]:
-        raise ApiError(400, 40002, "指定人群活动必须选择用户")
+    if values["audience"] == "user" and not values["audience_value"]:
+        raise ApiError(400, 40002, "指定用户活动必须选择用户")
+    if values["audience"] == "segment" and not values["audience_value"]:
+        raise ApiError(400, 40002, "分群活动必须选择至少一个分群")
     starts_at = _naive(values.get("starts_at"))
     ends_at = _naive(values.get("ends_at"))
     if starts_at and ends_at and ends_at <= starts_at:
@@ -589,8 +614,10 @@ def patch_campaign(db, row, body, actor_id):
         raise ApiError(400, 40001, "参与人群无效")
     target_audience = values.get("audience", row.audience)
     target_ids = values.get("audience_value", row.audience_value or [])
-    if target_audience in {"user", "segment"} and not target_ids:
-        raise ApiError(400, 40002, "指定人群活动必须选择用户")
+    if target_audience == "user" and not target_ids:
+        raise ApiError(400, 40002, "指定用户活动必须选择用户")
+    if target_audience == "segment" and not target_ids:
+        raise ApiError(400, 40002, "分群活动必须选择至少一个分群")
     target_reward_type = values.get("reward_type", row.reward_type)
     target_reward_value = values.get("reward_value", row.reward_value or {})
     _validate_reward(target_reward_type, target_reward_value)
@@ -609,8 +636,10 @@ def set_status(db, row, status):
     if status == "published":
         if row.ends_at and _naive(row.ends_at) <= utcnow():
             raise ApiError(409, 40901, "活动结束时间已过期，不能发布")
-        if not row.audience_value and row.audience in {"user", "segment"}:
-            raise ApiError(400, 40002, "指定人群活动必须选择用户")
+        if not row.audience_value and row.audience == "user":
+            raise ApiError(400, 40002, "指定用户活动必须选择用户")
+        if not row.audience_value and row.audience == "segment":
+            raise ApiError(400, 40002, "分群活动必须选择至少一个分群")
         row.status = "published"
     elif status == "paused":
         if row.status != "published":
