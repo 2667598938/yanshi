@@ -13,14 +13,13 @@ import { useAuthStore } from '../stores/auth'
 import { useClockStore } from '../stores/clock'
 import { useProfileStore } from '../stores/profile'
 import { useToast } from '../composables/useToast'
-import { fmtClock, diffDayKeys } from '../utils/date'
+import { useExamCountdown } from '../composables/useExamCountdown'
+import { fmtClock } from '../utils/date'
 import { syncNow, waitForSync } from '../sync/engine'
 const router=useRouter(),timer=useTimerStore(),tasks=useTasksStore(),mistakes=useMistakesStore(),app=useAppStore(),auth=useAuthStore(),clock=useClockStore(),profile=useProfileStore()
 const {toast}=useToast()
 const title=ref(''),saving=ref(false)
-const examDate=computed(()=>auth.user?.exam_date || app.examDate || '2027-12-25')
-const days=computed(()=>diffDayKeys(clock.today,examDate.value))
-// 改考试日期：个人 exam_date 已在服务端落库（默认沿用全站 2027-12-25），首页直接改。
+const { examDate, days } = useExamCountdown()
 const editingExam=ref(false),examDraft=ref(''),savingExam=ref(false)
 function startEditExam(){examDraft.value=examDate.value;editingExam.value=true}
 function validExamDate(v){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');if(!m)return false;const d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[3]}
@@ -251,7 +250,22 @@ async function finish(){try{await timer.finish(false)}catch(e){toast(e.message||
   <details class="home-more card">
    <summary>学习工具与详细进度</summary>
    <div class="home-more-content">
-  <div class="exam-strip"><router-link class="exam-strip-link" to="/settings/time-nodes"><span>考研初试{{days<0?'已过去':'还有'}} <strong>{{Math.abs(days)}}</strong> 天</span><span class="exam-date">{{examDate}}</span><ChevronRight :size="16"/></router-link><template v-if="editingExam"><input v-model="examDraft" class="exam-date-input" type="date" aria-label="考试日期" /><button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">保存</button><button class="btn btn-ghost" @click="editingExam=false">取消</button></template><button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">修改</button></div>
+  <div class="exam-strip">
+    <router-link class="exam-strip-link" to="/settings/time-nodes">
+      <template v-if="examDate">
+        <span>考研初试{{ days < 0 ? '已过去' : '还有' }} <strong>{{ Math.abs(days) }}</strong> 天</span>
+        <span class="exam-date">{{ examDate }}</span>
+      </template>
+      <span v-else>初试日期未设置</span>
+      <ChevronRight :size="16" />
+    </router-link>
+    <template v-if="editingExam">
+      <input v-model="examDraft" class="exam-date-input" type="date" aria-label="考试日期" />
+      <button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">保存</button>
+      <button class="btn btn-ghost" @click="editingExam = false">取消</button>
+    </template>
+    <button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">{{ examDate ? '修改' : '设置' }}</button>
+  </div>
   <TimeNodesHome :primary-exam-date="examDate" />
   <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"><AlarmClock :size="18" /><span>今天有 <strong>{{ dueCount }}</strong> 道错题到期复习</span><span class="due-review-go">去复习</span><ChevronRight :size="16" /></router-link>
    <nav class="home-shortcuts" aria-label="学习快捷入口"><router-link to="/mistakes"><span class="shortcut-ic"><NotebookPen :size="20"/></span>错题复习</router-link><router-link to="/posts"><span class="shortcut-ic"><MessagesSquare :size="20"/></span>动态广场</router-link><router-link to="/resources"><span class="shortcut-ic"><FolderOpen :size="20"/></span>资料库</router-link></nav>
