@@ -678,8 +678,7 @@ function usePasswordLogin() {
                     mode === 'login' && !isCodeLogin
                       ? '使用第三方登录前请阅读并同意'
                       : '我已阅读并同意'
-                  }}</label
-                  ><button type="button" class="legal-link" @click="openLegal('terms')">
+                  }}</label><button type="button" class="legal-link" @click="openLegal('terms')">
                     用户协议</button
                   >、<button type="button" class="legal-link" @click="openLegal('privacy')">
                     隐私政策</button

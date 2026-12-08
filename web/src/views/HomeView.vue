@@ -362,16 +362,15 @@ async function finish() {
     <section class="card today-card" aria-label="今日进度与专注">
       <section class="today-overview" aria-label="今日概览">
         <div>
-          <strong class="tnum">{{ Math.round(timer.todayMin) }}</strong
-          ><span>今日分钟</span>
+          <strong class="tnum">{{ Math.round(timer.todayMin) }}</strong><span>今日分钟</span>
         </div>
         <div>
-          <strong class="tnum">{{ timer.todayCount }}</strong
-          ><span>专注颗数</span>
+          <strong class="tnum">{{ timer.todayCount }}</strong><span>专注颗数</span>
         </div>
         <div>
-          <strong class="tnum">{{ streakInfo?.streak ?? timer.streak }}</strong
-          ><span>连续天数</span>
+          <strong class="tnum">{{ streakInfo?.streak ?? timer.streak }}</strong><span
+            >连续天数</span
+          >
         </div>
         <router-link class="due-stat" to="/mistakes"
           ><strong class="tnum">{{ dueCount }}</strong
@@ -552,18 +551,15 @@ async function finish() {
               <header><h2>连续签到 · 星光</h2></header>
               <div class="v3-big-row">
                 <div>
-                  <strong class="tnum">{{ streakInfo?.streak ?? '—' }}</strong
-                  ><span>连续天数</span>
+                  <strong class="tnum">{{ streakInfo?.streak ?? '—' }}</strong><span>连续天数</span>
                 </div>
                 <div>
-                  <strong class="tnum">{{ starsBalance ?? '—' }}</strong
-                  ><span>星光余额</span>
+                  <strong class="tnum">{{ starsBalance ?? '—' }}</strong><span>星光余额</span>
                 </div>
                 <div>
                   <strong class="tnum">{{
                     streakInfo ? `${streakInfo.leave_used}/${streakInfo.leave_limit}` : '—'
-                  }}</strong
-                  ><span>本月请假</span>
+                  }}</strong><span>本月请假</span>
                 </div>
               </div>
               <p v-if="streakInfo?.today_valid" class="v3-note">
@@ -634,8 +630,7 @@ async function finish() {
               <p v-if="!highlights.length" class="empty">今天还没有高光，写下第一句吧。</p>
               <ul class="v3-list">
                 <li v-for="h in highlights" :key="h.id">
-                  <span>{{ h.text }}</span
-                  ><button
+                  <span>{{ h.text }}</span><button
                     class="v3-del"
                     :aria-label="`删除高光 ${h.text}`"
                     @click="removeHighlight(h.id)"

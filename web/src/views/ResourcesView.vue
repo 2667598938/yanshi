@@ -195,10 +195,10 @@ onBeforeUnmount(() => {
       <div v-else class="res-list">
         <button v-for="r in rows" :key="r.id" class="res-card" @click="open(r)">
           <div class="res-top">
-            <span class="res-title">{{ r.title }}</span
-            ><span v-if="r.review_status !== 'approved'">{{
-              r.review_status === 'pending' ? '待审核' : '已驳回'
-            }}</span>
+            <span class="res-title">{{ r.title }}</span><span
+              v-if="r.review_status !== 'approved'"
+              >{{ r.review_status === 'pending' ? '待审核' : '已驳回' }}</span
+            >
             <span v-if="r.is_premium" class="res-premium">精品</span>
             <span v-if="r.category" class="res-cat">{{ r.category }}</span>
           </div>

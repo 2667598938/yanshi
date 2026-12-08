@@ -108,8 +108,7 @@ function showAll() {
     </div>
     <div v-for="row in rows" :key="row.id" class="card mt16 review-card">
       <div class="review-top">
-        <strong>{{ row.title }}</strong
-        ><span class="tag" :class="'st-' + row.review_status">{{
+        <strong>{{ row.title }}</strong><span class="tag" :class="'st-' + row.review_status">{{
           row.review_status === 'pending'
             ? '待审核'
             : row.review_status === 'approved'

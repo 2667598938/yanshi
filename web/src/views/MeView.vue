@@ -154,8 +154,7 @@ onMounted(() => timer.load?.().catch(() => {}))
               <h2>本周专注</h2>
             </div>
             <div class="rhythm-total">
-              <strong>{{ weekHours }}</strong
-              ><span>小时</span>
+              <strong>{{ weekHours }}</strong><span>小时</span>
             </div>
           </div>
 

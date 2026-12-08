@@ -2053,8 +2053,7 @@ async function importTasks() {
               class="starter"
               @click="useSuggestion(text)"
             >
-              <span>{{ text }}</span
-              ><ChevronRight :size="14" class="starter-arrow" />
+              <span>{{ text }}</span><ChevronRight :size="14" class="starter-arrow" />
             </button>
           </div>
         </div>
@@ -2648,8 +2647,7 @@ async function importTasks() {
               :disabled="sending || loadingConversation"
               @click="toggleMenu('model')"
             >
-              <span>{{ modelLabel }}</span
-              ><ChevronDown :size="16" />
+              <span>{{ modelLabel }}</span><ChevronDown :size="16" />
             </button>
             <div
               v-if="menu === 'model'"
@@ -2667,8 +2665,9 @@ async function importTasks() {
               </div>
               <p v-if="catalogLoading" class="msg-usage" role="status">正在读取授权模型…</p>
               <div v-else-if="catalogError" class="composer-status">
-                <span>{{ catalogError }}</span
-                ><button class="act-btn" @click="refreshModelCatalog">刷新</button>
+                <span>{{ catalogError }}</span><button class="act-btn" @click="refreshModelCatalog">
+                  刷新
+                </button>
               </div>
               <p v-else-if="!platform" class="msg-usage">平台模型调用暂未开放</p>
               <button
@@ -2769,8 +2768,9 @@ async function importTasks() {
           </div>
         </div>
         <div class="composer-meta">
-          <span class="composer-state">{{ stateLabel }}</span
-          ><span v-if="usageText">{{ usageText }}</span>
+          <span class="composer-state">{{ stateLabel }}</span><span v-if="usageText">{{
+            usageText
+          }}</span>
           <span v-if="modelUnavailable || (modelId && !platform)" role="status"
             >所选模型暂不可用</span
           >

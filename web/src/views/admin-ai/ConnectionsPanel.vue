@@ -210,8 +210,9 @@ async function discover(item) {
           <tbody>
             <tr v-for="item in rows" :key="item.id">
               <td>
-                <strong>{{ item.name }}</strong
-                ><small>{{ protocols[item.protocol] ?? item.protocol }}</small>
+                <strong>{{ item.name }}</strong><small>{{
+                  protocols[item.protocol] ?? item.protocol
+                }}</small>
               </td>
               <td class="ai-break">{{ item.base_url }}</td>
               <td>{{ item.key_configured ? '已配置 · ••••••••' : '未配置' }}</td>

@@ -755,8 +755,7 @@ onBeforeUnmount(() => {
                   ? '专注已暂停'
                   : '正在一起专注'
                 : '坐下，和研友一起开始'
-            }}</strong
-            ><span v-if="timer.current" class="tnum">{{
+            }}</strong><span v-if="timer.current" class="tnum">{{
               fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
             }}</span>
           </div>
@@ -777,8 +776,11 @@ onBeforeUnmount(() => {
           </div>
           <div v-else class="room-focus-start">
             <button class="btn btn-outline" @click="pauseRoomFocus">
-              {{ timer.isPaused ? '继续专注' : '暂停' }}</button
-            ><button class="btn btn-primary" :disabled="timer.persisting" @click="finishRoomFocus">
+              {{ timer.isPaused ? '继续专注' : '暂停' }}</button><button
+              class="btn btn-primary"
+              :disabled="timer.persisting"
+              @click="finishRoomFocus"
+            >
               结束并看排名
             </button>
           </div>
@@ -1147,8 +1149,12 @@ onBeforeUnmount(() => {
                 )"
                 :key="member.user_id"
               >
-                <span>{{ member.nickname }}</span
-                ><button class="btn btn-outline" @click="kick(member)">移出成员</button>
+                <span>{{ member.nickname }}</span><button
+                  class="btn btn-outline"
+                  @click="kick(member)"
+                >
+                  移出成员
+                </button>
               </div>
             </div>
             <label class="sf"

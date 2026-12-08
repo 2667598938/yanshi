@@ -479,8 +479,9 @@ async function transition(item, nextStatus) {
           <tbody>
             <tr v-for="item in rows" :key="item.id">
               <td>
-                <strong>{{ item.name }}</strong
-                ><small class="ai-break">{{ item.provider_model_id }}</small>
+                <strong>{{ item.name }}</strong><small class="ai-break">{{
+                  item.provider_model_id
+                }}</small>
               </td>
               <td class="ai-break">
                 {{ connectionMap.get(item.connection_id)?.name ?? item.connection_id }}
@@ -505,8 +506,7 @@ async function transition(item, nextStatus) {
               <td>
                 <span class="ai-chip" :data-active="item.status === 'published'">{{
                   labelFor(modelStatuses, item.status)
-                }}</span
-                ><small>{{ item.access === 'all' ? '全体用户' : '按用户授权' }}</small>
+                }}</span><small>{{ item.access === 'all' ? '全体用户' : '按用户授权' }}</small>
               </td>
               <td>
                 <div class="ai-actions">

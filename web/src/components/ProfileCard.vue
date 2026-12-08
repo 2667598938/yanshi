@@ -146,16 +146,13 @@ onMounted(() => {
 
     <div class="profile-stats">
       <div>
-        <strong>{{ totalText }}</strong
-        ><span>累计专注</span>
+        <strong>{{ totalText }}</strong><span>累计专注</span>
       </div>
       <div>
-        <strong>{{ streakText }}</strong
-        ><span>连续天数</span>
+        <strong>{{ streakText }}</strong><span>连续天数</span>
       </div>
       <div>
-        <strong>{{ countText }}</strong
-        ><span>完成番茄</span>
+        <strong>{{ countText }}</strong><span>完成番茄</span>
       </div>
     </div>
     <input ref="fileInput" type="file" accept="image/*" hidden @change="upload" />
