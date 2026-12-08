@@ -170,7 +170,7 @@ def room_summary(
                     (
                         (User.id == user.id)
                         | (
-                            (not User.is_private_mode)
+                            User.is_private_mode.is_(False)
                             & User.id.in_(shared_user_ids(user.id, room.id))
                         )
                     ),

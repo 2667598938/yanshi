@@ -276,7 +276,7 @@ it('移动端底部留白不被无底栏规则压回 34px，日期提示不被�
   // 栏锚定在内容底部而非视口；全局 .app-main.no-tab .page（34px）
   // 会以更高特异度压过本页 scoped 的 128px 规则，提示会被盖住。
   // 本仓库 vitest 不注入 SFC <style>，按既有先例直接断言源码规则。
-  const source = readFileSync('src/views/MistakeEditView.vue', 'utf8')
+  const source = readFileSync('src/views/MistakeEditView.vue', 'utf8').replace(/\s+/g, ' ')
   expect(source).toContain(
     '.app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }',
   )
