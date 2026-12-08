@@ -18,8 +18,8 @@ const catalog = useSchoolsStore()
 const subjects = useSubjectsStore()
 const { toast } = useToast()
 
-// 4 步：考试日期 → 梦校 → 科目/每日目标 → 功能介绍。每步保存，跳过记为没学完。
-const step = ref(1)
+const viewingGuide = auth.user?.onboarding_state === 'done'
+const step = ref(viewingGuide ? 4 : 1)
 const saving = ref(false)
 const examDate = ref(auth.user?.exam_date || app.examDate || EXAM_DATE)
 const schoolQuery = ref('')
@@ -76,6 +76,7 @@ async function addSubject() {
   } catch (e) { toast(e.message || '添加失败，请重试') }
 }
 async function finish() {
+  if (viewingGuide) return router.replace('/me/account')
   if (!(await save({ onboarding_state: 'done' }))) return
   router.replace('/')
 }
@@ -83,20 +84,22 @@ async function skip() {
   if (!(await save({ onboarding_state: 'skipped' }))) return
   router.replace('/')
 }
-onMounted(async () => { await catalog.load() })
+onMounted(() => {
+  if (!viewingGuide) return catalog.load()
+})
 </script>
 
 <template>
   <div class="page onboarding">
     <header class="ob-head">
       <div>
-        <div class="nav-title">新手引导</div>
-        <div class="nav-sub">花 2 分钟，把研时调成你的样子</div>
+        <div class="nav-title">{{ viewingGuide ? '使用指引' : '新手引导' }}</div>
+        <div v-if="!viewingGuide" class="nav-sub">花 2 分钟，把研时调成你的样子</div>
       </div>
-      <button class="btn btn-ghost ob-skip" :disabled="saving" @click="skip">跳过</button>
+      <button v-if="!viewingGuide" class="btn btn-ghost ob-skip" :disabled="saving" @click="skip">跳过</button>
     </header>
-    <p class="ob-progress">第 {{ step }} 步 / 共 4 步</p>
-    <div class="ob-track" aria-hidden="true"><span :style="{ width: (step / 4 * 100) + '%' }"></span></div>
+    <p v-if="!viewingGuide" class="ob-progress">第 {{ step }} 步 / 共 4 步</p>
+    <div v-if="!viewingGuide" class="ob-track" aria-hidden="true"><span :style="{ width: (step / 4 * 100) + '%' }"></span></div>
 
     <section v-if="step === 1" class="card ob-step ob-step-1">
       <h1>先定一个考试日期</h1>
@@ -159,7 +162,7 @@ onMounted(async () => { await catalog.load() })
         <li><strong>统计</strong>：今日、本周、连续天数，一眼看到自己走了多远。</li>
         <li><strong>AI</strong>：AI 助教读你的真实学习记录，帮你复盘、给建议。</li>
       </ul>
-      <button class="btn btn-primary btn-block ob-finish" :disabled="saving" @click="finish">开始学习</button>
+      <button class="btn btn-primary btn-block ob-finish" :disabled="saving" @click="finish">{{ viewingGuide ? '返回设置' : '开始学习' }}</button>
     </section>
   </div>
 </template>

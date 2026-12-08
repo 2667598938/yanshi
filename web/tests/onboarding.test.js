@@ -26,17 +26,18 @@ describe('shouldAutoShowOnboarding', () => {
 })
 
 describe('shouldShowOnboardingEntry', () => {
-  it('没学完保留入口，学完后入口彻底消失、没有重看', () => {
+  it('所有已登录账号保留入口', () => {
     expect(shouldShowOnboardingEntry({ onboarding_state: '' })).toBe(true)
     expect(shouldShowOnboardingEntry({ onboarding_state: 'skipped' })).toBe(true)
-    expect(shouldShowOnboardingEntry({ onboarding_state: 'done' })).toBe(false)
-    expect(shouldShowOnboardingEntry(null)).toBe(true)
+    expect(shouldShowOnboardingEntry({ onboarding_state: 'done' })).toBe(true)
+    expect(shouldShowOnboardingEntry(null)).toBe(false)
   })
 })
 
 describe('onboardingEntryHint', () => {
   it('按完成状态给设置入口不同的文案', () => {
     expect(onboardingEntryHint({ onboarding_state: 'skipped' })).toContain('继续')
+    expect(onboardingEntryHint({ onboarding_state: 'done' })).toBe('查看使用指引')
     expect(onboardingEntryHint({ onboarding_state: '' })).toContain('第一次')
     expect(onboardingEntryHint(null)).toContain('第一次')
   })
