@@ -8,7 +8,13 @@ import { errorMessage, labelFor, number, useRequest } from './state'
 
 const scopes = { general: '通用', local_only: '仅本地' }
 const usageQuality = { exact: '已核验', unknown: '待核', not_dispatched: '未向供应商发送' }
-const runStates = { reserved: '已预占', succeeded: '已结算', failed: '失败', canceled: '已取消', expired: '已过期' }
+const runStates = {
+  reserved: '已预占',
+  succeeded: '已结算',
+  failed: '失败',
+  canceled: '已取消',
+  expired: '已过期',
+}
 const user = ref('')
 const selectedUser = ref(null)
 const bucketPage = ref(null)
@@ -63,7 +69,9 @@ async function searchRun() {
     error.value = '请输入有效的生成记录 ID。'
     return
   }
-  await run(async () => { receipt.value = await aiAdminApi.walletRun(id) })
+  await run(async () => {
+    receipt.value = await aiAdminApi.walletRun(id)
+  })
 }
 
 function openGrant() {
@@ -106,26 +114,29 @@ async function submitGrant() {
     }
   }
   const payload = lockedGrant.value
-  await run(async () => {
-    try {
-      await aiAdminApi.grantWallet(payload)
-    } catch (cause) {
-      // Deterministic rejections permit corrections. A lost response retries the same immutable payload.
-      if (cause.status >= 400 && cause.status < 500 && ![408, 429].includes(cause.status)) {
-        lockedGrant.value = null
+  await run(
+    async () => {
+      try {
+        await aiAdminApi.grantWallet(payload)
+      } catch (cause) {
+        // Deterministic rejections permit corrections. A lost response retries the same immutable payload.
+        if (cause.status >= 400 && cause.status < 500 && ![408, 429].includes(cause.status)) {
+          lockedGrant.value = null
+        }
+        throw cause
       }
-      throw cause
-    }
-    lockedGrant.value = null
-    closeGrant()
-    bucketPage.value = null
-    cursors.value = [0]
-    try {
-      await fetchBuckets(String(payload.user_id))
-    } catch (cause) {
-      refreshError.value = `发放已确认，额度桶刷新失败。 ${errorMessage(cause)}`
-    }
-  }, { message: '隔离额度已发放。' })
+      lockedGrant.value = null
+      closeGrant()
+      bucketPage.value = null
+      cursors.value = [0]
+      try {
+        await fetchBuckets(String(payload.user_id))
+      } catch (cause) {
+        refreshError.value = `发放已确认，额度桶刷新失败。 ${errorMessage(cause)}`
+      }
+    },
+    { message: '隔离额度已发放。' },
+  )
 }
 </script>
 
@@ -135,29 +146,66 @@ async function submitGrant() {
     <div class="ai-wallet-lookups">
       <div class="ai-wallet-card">
         <form class="ai-filters" @submit.prevent="searchUser">
-          <label>用户 ID<input v-model.trim="user" inputmode="numeric" pattern="[1-9][0-9]*" required placeholder="输入数字 ID" /></label>
-          <button type="submit" class="btn btn-outline btn-sm" :disabled="busy || Boolean(lockedGrant)">查询额度桶</button>
-          <button v-if="selectedUser" type="button" class="btn btn-primary btn-sm" :disabled="busy || (!bucketPage && !lockedGrant)" @click="openGrant">
+          <label
+            >用户 ID<input
+              v-model.trim="user"
+              inputmode="numeric"
+              pattern="[1-9][0-9]*"
+              required
+              placeholder="输入数字 ID"
+          /></label>
+          <button
+            type="submit"
+            class="btn btn-outline btn-sm"
+            :disabled="busy || Boolean(lockedGrant)"
+          >
+            查询额度桶
+          </button>
+          <button
+            v-if="selectedUser"
+            type="button"
+            class="btn btn-primary btn-sm"
+            :disabled="busy || (!bucketPage && !lockedGrant)"
+            @click="openGrant"
+          >
             {{ lockedGrant ? '继续发放确认' : '发放测试额度' }}
           </button>
         </form>
       </div>
       <div class="ai-wallet-card">
         <form class="ai-filters" @submit.prevent="searchRun">
-          <label>生成记录 ID<input v-model.trim="runId" required placeholder="输入 UUID 对账单次请求" /></label>
-          <button type="submit" class="btn btn-outline btn-sm" :disabled="busy">查询请求账本</button>
+          <label
+            >生成记录 ID<input v-model.trim="runId" required placeholder="输入 UUID 对账单次请求"
+          /></label>
+          <button type="submit" class="btn btn-outline btn-sm" :disabled="busy">
+            查询请求账本
+          </button>
         </form>
       </div>
     </div>
     <AiFeedback :busy="busy" :error="grantOpen ? '' : error || refreshError" :success="success" />
     <template v-if="bucketPage">
       <p class="ai-note">当前用户 ID {{ selectedUser }}</p>
-      <div v-if="bucketPage.items.length" class="ai-table-wrap" tabindex="0" aria-label="钱包额度桶对账表格，可横向滚动">
+      <div
+        v-if="bucketPage.items.length"
+        class="ai-table-wrap"
+        tabindex="0"
+        aria-label="钱包额度桶对账表格，可横向滚动"
+      >
         <table class="ai-table">
-          <thead><tr><th scope="col">额度桶</th><th scope="col">用途</th><th scope="col">余额快照（可用 / 预占）</th><th scope="col">账本重建（可用 / 预占）</th><th scope="col">核对结果</th></tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">额度桶</th>
+              <th scope="col">用途</th>
+              <th scope="col">余额快照（可用 / 预占）</th>
+              <th scope="col">账本重建（可用 / 预占）</th>
+              <th scope="col">核对结果</th>
+            </tr>
+          </thead>
           <tbody>
             <tr v-for="bucket in bucketPage.items" :key="bucket.bucket_id">
-              <td>{{ bucket.bucket_id }}</td><td>{{ labelFor(scopes, bucket.scope) }}</td>
+              <td>{{ bucket.bucket_id }}</td>
+              <td>{{ labelFor(scopes, bucket.scope) }}</td>
               <td>{{ number(bucket.available) }} / {{ number(bucket.reserved) }}</td>
               <td>{{ number(bucket.ledger_available) }} / {{ number(bucket.ledger_reserved) }}</td>
               <td>{{ bucket.consistent ? '一致' : '有差异' }}</td>
@@ -166,35 +214,103 @@ async function submitGrant() {
         </table>
       </div>
       <p v-else class="ai-empty">该用户暂无隔离测试额度桶。</p>
-      <AiPager v-if="page > 1 || bucketPage.next_after_id != null" :page="page" :previous="page > 1" :next="bucketPage.next_after_id != null" :busy="busy" @move="move" />
+      <AiPager
+        v-if="page > 1 || bucketPage.next_after_id != null"
+        :page="page"
+        :previous="page > 1"
+        :next="bucketPage.next_after_id != null"
+        :busy="busy"
+        @move="move"
+      />
     </template>
 
     <dl v-if="receipt" class="ai-details">
-      <dt>生成记录 ID</dt><dd>{{ receipt.run_id }}</dd>
-      <dt>用户 ID</dt><dd>{{ receipt.user_id }}</dd>
-      <dt>模型 ID</dt><dd>{{ receipt.model_id }}</dd>
-      <dt>状态</dt><dd>{{ labelFor(runStates, receipt.state) }}</dd>
-      <dt>收据预占 / 扣减</dt><dd>{{ number(receipt.quote_units) }} / {{ number(receipt.debited_units) }}</dd>
-      <dt>账本预占 / 扣减 / 未释放</dt><dd>{{ number(receipt.ledger_held_units) }} / {{ number(receipt.ledger_debited_units) }} / {{ number(receipt.ledger_outstanding_units) }}</dd>
-      <dt>输入 / 输出 Token</dt><dd>{{ number(receipt.input_tokens) }} / {{ number(receipt.output_tokens) }}</dd>
-      <dt>供应商用量质量</dt><dd>{{ labelFor(usageQuality, receipt.provider_usage_quality) }}</dd>
-      <dt>供应商实付</dt><dd>{{ receipt.supplier_cost_minor == null ? '待核' : number(receipt.supplier_cost_minor) + '（最小货币单位）' }}</dd>
-      <dt>核对结果</dt><dd>{{ receipt.consistent ? '一致' : '有差异' }}</dd>
+      <dt>生成记录 ID</dt>
+      <dd>{{ receipt.run_id }}</dd>
+      <dt>用户 ID</dt>
+      <dd>{{ receipt.user_id }}</dd>
+      <dt>模型 ID</dt>
+      <dd>{{ receipt.model_id }}</dd>
+      <dt>状态</dt>
+      <dd>{{ labelFor(runStates, receipt.state) }}</dd>
+      <dt>收据预占 / 扣减</dt>
+      <dd>{{ number(receipt.quote_units) }} / {{ number(receipt.debited_units) }}</dd>
+      <dt>账本预占 / 扣减 / 未释放</dt>
+      <dd>
+        {{ number(receipt.ledger_held_units) }} / {{ number(receipt.ledger_debited_units) }} /
+        {{ number(receipt.ledger_outstanding_units) }}
+      </dd>
+      <dt>输入 / 输出 Token</dt>
+      <dd>{{ number(receipt.input_tokens) }} / {{ number(receipt.output_tokens) }}</dd>
+      <dt>供应商用量质量</dt>
+      <dd>{{ labelFor(usageQuality, receipt.provider_usage_quality) }}</dd>
+      <dt>供应商实付</dt>
+      <dd>
+        {{
+          receipt.supplier_cost_minor == null
+            ? '待核'
+            : number(receipt.supplier_cost_minor) + '（最小货币单位）'
+        }}
+      </dd>
+      <dt>核对结果</dt>
+      <dd>{{ receipt.consistent ? '一致' : '有差异' }}</dd>
     </dl>
-    <p class="ai-note ai-footnote">提示：仅适用于启用了隔离钱包的测试环境，使用合成单位对账，不作为正式计费依据。</p>
+    <p class="ai-note ai-footnote">
+      提示：仅适用于启用了隔离钱包的测试环境，使用合成单位对账，不作为正式计费依据。
+    </p>
 
-    <AiDialog v-if="grantOpen" title="发放隔离测试额度" :busy="busy" :error="error" @dismiss="closeGrant">
+    <AiDialog
+      v-if="grantOpen"
+      title="发放隔离测试额度"
+      :busy="busy"
+      :error="error"
+      @dismiss="closeGrant"
+    >
       <form class="ai-form" @submit.prevent="submitGrant">
         <p class="ai-note">将向用户 ID {{ selectedUser }} 发放合成测试额度。</p>
-        <label>额度单位<input v-model.number="grantDraft.units" name="units" type="number" min="1" max="1000000" step="1" :readonly="Boolean(lockedGrant)" required /></label>
-        <label>用途<select v-model="grantDraft.scope" :disabled="Boolean(lockedGrant)"><option v-for="(label, value) in scopes" :key="value" :value="value">{{ label }}</option></select></label>
-        <label>到期时间（UTC）<input v-model="grantDraft.expiresAt" type="datetime-local" :readonly="Boolean(lockedGrant)" required /></label>
-        <label>发放键<input v-model.trim="grantDraft.key" maxlength="80" :readonly="Boolean(lockedGrant)" required /></label>
+        <label
+          >额度单位<input
+            v-model.number="grantDraft.units"
+            name="units"
+            type="number"
+            min="1"
+            max="1000000"
+            step="1"
+            :readonly="Boolean(lockedGrant)"
+            required
+        /></label>
+        <label
+          >用途<select v-model="grantDraft.scope" :disabled="Boolean(lockedGrant)">
+            <option v-for="(label, value) in scopes" :key="value" :value="value">
+              {{ label }}
+            </option>
+          </select></label
+        >
+        <label
+          >到期时间（UTC）<input
+            v-model="grantDraft.expiresAt"
+            type="datetime-local"
+            :readonly="Boolean(lockedGrant)"
+            required
+        /></label>
+        <label
+          >发放键<input
+            v-model.trim="grantDraft.key"
+            maxlength="80"
+            :readonly="Boolean(lockedGrant)"
+            required
+        /></label>
         <p v-if="!lockedGrant" class="ai-note">再次确认同一笔发放时，请复用原发放键和参数。</p>
-        <p v-if="lockedGrant && !busy" class="ai-note">网络返回结果不确定。重试会沿用同一个发放键和参数。</p>
+        <p v-if="lockedGrant && !busy" class="ai-note">
+          网络返回结果不确定。重试会沿用同一个发放键和参数。
+        </p>
         <div class="ai-actions ai-dialog-actions">
-          <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="closeGrant">关闭</button>
-          <button class="btn btn-primary btn-sm" :disabled="busy">{{ lockedGrant ? '重试确认' : '确认发放' }}</button>
+          <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="closeGrant">
+            关闭
+          </button>
+          <button class="btn btn-primary btn-sm" :disabled="busy">
+            {{ lockedGrant ? '重试确认' : '确认发放' }}
+          </button>
         </div>
       </form>
     </AiDialog>

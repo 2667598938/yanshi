@@ -48,12 +48,24 @@ export function useAmbientSound({ createContext = defaultCreateContext } = {}) {
   function stopNodes() {
     clearCrackle()
     for (const node of nodes) {
-      try { node.stop?.() } catch { /* 已停的节点再停会抛错，忽略 */ }
-      try { node.disconnect?.() } catch { /* 已断开，忽略 */ }
+      try {
+        node.stop?.()
+      } catch {
+        /* 已停的节点再停会抛错，忽略 */
+      }
+      try {
+        node.disconnect?.()
+      } catch {
+        /* 已断开，忽略 */
+      }
     }
     nodes = []
     if (masterGain) {
-      try { masterGain.disconnect() } catch { /* 已断开，忽略 */ }
+      try {
+        masterGain.disconnect()
+      } catch {
+        /* 已断开，忽略 */
+      }
       masterGain = null
     }
   }
@@ -128,7 +140,9 @@ export function useAmbientSound({ createContext = defaultCreateContext } = {}) {
     }
     try {
       if (ctx.state === 'suspended') await ctx.resume()
-    } catch { /* 恢复失败时仍尝试建图播放 */ }
+    } catch {
+      /* 恢复失败时仍尝试建图播放 */
+    }
     if (playing.value && target === preset.value) return true
     stopNodes()
     preset.value = target
@@ -144,7 +158,11 @@ export function useAmbientSound({ createContext = defaultCreateContext } = {}) {
     stopNodes()
     playing.value = false
     if (ctx && ctx.state === 'running') {
-      try { await ctx.suspend() } catch { /* 挂起失败不影响停止状态 */ }
+      try {
+        await ctx.suspend()
+      } catch {
+        /* 挂起失败不影响停止状态 */
+      }
     }
   }
 
@@ -170,5 +188,16 @@ export function useAmbientSound({ createContext = defaultCreateContext } = {}) {
     playing.value = false
   })
 
-  return { presets: AMBIENT_PRESETS, preset, volume, playing, supported, statusLabel, start, stop, toggle, setVolume }
+  return {
+    presets: AMBIENT_PRESETS,
+    preset,
+    volume,
+    playing,
+    supported,
+    statusLabel,
+    start,
+    stop,
+    toggle,
+    setVolume,
+  }
 }

@@ -19,19 +19,24 @@ export const useTimeNodesStore = defineStore('timeNodes', {
           const rows = await timeNodeApi.list()
           if (!scope.isCurrent() || account !== activeAccountId()) return
           await db.transaction('rw', db.timeNodes, db.outbox, db.syncMeta, async () => {
-            const pending = new Set((await db.outbox.toArray()).map(row => row.recordId))
-            for (const row of await db.syncMeta.toArray()) if (row.key.startsWith('conflict:')) pending.add(row.key.slice(9))
-            const ids=new Set(rows.map(row=>row.id))
-            for(const local of await db.timeNodes.toArray())if(!ids.has(local.id)&&!pending.has(local.id))await db.timeNodes.delete(local.id)
-            for (const row of rows) if (!pending.has(row.id)) {
-              const { id, _rev, ...value } = row
-              await db.timeNodes.put({ id, _rev, value })
-            }
+            const pending = new Set((await db.outbox.toArray()).map((row) => row.recordId))
+            for (const row of await db.syncMeta.toArray())
+              if (row.key.startsWith('conflict:')) pending.add(row.key.slice(9))
+            const ids = new Set(rows.map((row) => row.id))
+            for (const local of await db.timeNodes.toArray())
+              if (!ids.has(local.id) && !pending.has(local.id)) await db.timeNodes.delete(local.id)
+            for (const row of rows)
+              if (!pending.has(row.id)) {
+                const { id, _rev, ...value } = row
+                await db.timeNodes.put({ id, _rev, value })
+              }
           })
           const latest = await scope.db.timeNodes.toArray()
           if (!scope.isCurrent()) return
           this.list = latest
-        } catch { /* 离线保留本人缓存 */ }
+        } catch {
+          /* 离线保留本人缓存 */
+        }
       }
       if (!scope.isCurrent()) return
       this.loaded = true

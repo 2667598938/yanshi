@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy import select
 
 from app.models import Room, User
-from app.tests.test_rooms import make_member, h, ADMIN
 from app.tests.conftest import login
+from app.tests.test_rooms import ADMIN, h, make_member
 
 
 def test_two_users_race_for_last_seat_only_one_joins(client):
@@ -53,20 +53,13 @@ def test_resting_and_idle_presence_and_private_online_flag(client):
             == 200
         )
         state = client.get("/api/v1/room", headers=owner).json()["data"]
-        assert any(
-            member["presence"]["status"] == status for member in state["members"]
-        )
+        assert any(member["presence"]["status"] == status for member in state["members"])
     with client.app.state.session_factory() as db:
         db.scalar(select(User).where(User.email == "rest@test.com")).privacy_mode = True
         db.commit()
     state = client.get("/api/v1/room", headers=owner).json()["data"]
-    hidden = next(
-        member for member in state["members"] if member["nickname"] == "休息同学"
-    )
+    hidden = next(member for member in state["members"] if member["nickname"] == "休息同学")
     assert hidden["online"] is False and hidden["presence"]["status"] == "private"
     assert state["room"]["online_count"] == 0
     mine = client.get("/api/v1/room", headers=guest).json()["data"]
-    assert any(
-        member["nickname"] == "休息同学" and member["online"]
-        for member in mine["members"]
-    )
+    assert any(member["nickname"] == "休息同学" and member["online"] for member in mine["members"])

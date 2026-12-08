@@ -60,14 +60,10 @@ def post_message(
 
 
 @router.delete("/messages/{message_id}")
-def remove_message(
-    message_id: int, db=Depends(get_db), user: User = Depends(get_current_user)
-):
+def remove_message(message_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
     return ok(room_service.delete_message(db, user, message_id, user.role == "admin"))
 
 
 @router.put("/goal")
-def set_goal(
-    body: GoalInput, db=Depends(get_db), user: User = Depends(get_current_user)
-):
+def set_goal(body: GoalInput, db=Depends(get_db), user: User = Depends(get_current_user)):
     return ok(room_service.upsert_goal(db, user, body))

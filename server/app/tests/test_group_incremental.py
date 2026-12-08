@@ -2,6 +2,7 @@
 
 import json
 import uuid
+
 from app.models import Inspiration, LearningChange, LearningRecord
 from app.tests.test_group_v1 import headers, push
 from app.tests.test_room import register_friend
@@ -37,26 +38,18 @@ def test_incremental_updates_deletions_and_private_ids(client):
     assert "secret" not in response.text
     change(client, peer, "math", 2, None)
     change(client, peer, "secret-id", 1, None)
-    data2 = client.get(
-        base + "/changes", headers=admin, params={"since": data["cursor"]}
-    ).json()["data"]
+    data2 = client.get(base + "/changes", headers=admin, params={"since": data["cursor"]}).json()[
+        "data"
+    ]
     assert data2["items"] == [{"id": "math", "record": None}]
     assert (
-        client.get(
-            base + "/changes", headers=admin, params={"since": data2["cursor"]}
-        ).json()["data"]["items"]
+        client.get(base + "/changes", headers=admin, params={"since": data2["cursor"]}).json()[
+            "data"
+        ]["items"]
         == []
     )
-    assert (
-        client.get(base + "/changes", headers=admin, params={"since": -1}).status_code
-        == 400
-    )
-    assert (
-        client.get(
-            base + "/changes", headers=admin, params={"since": 10**40}
-        ).status_code
-        == 400
-    )
+    assert client.get(base + "/changes", headers=admin, params={"since": -1}).status_code == 400
+    assert client.get(base + "/changes", headers=admin, params={"since": 10**40}).status_code == 400
 
 
 def test_snapshot_pagination_keeps_first_watermark_and_rechecks_acl(client):
@@ -70,9 +63,7 @@ def test_snapshot_pagination_keeps_first_watermark_and_rechecks_acl(client):
                 LearningRecord(
                     user_id=uid,
                     id=f"t{i:03}",
-                    body=json.dumps(
-                        {"id": f"t{i:03}", "type": "task", "title": "原记录"}
-                    ),
+                    body=json.dumps({"id": f"t{i:03}", "type": "task", "title": "原记录"}),
                     revision=1,
                 )
             )
@@ -84,27 +75,21 @@ def test_snapshot_pagination_keeps_first_watermark_and_rechecks_acl(client):
     change(client, peer, "t200", 1, {"id": "t200", "type": "task", "title": "更新"})
     last = client.get(base, headers=h, params={"after": page["next"]}).json()["data"]
     assert last["items"][0]["title"] == "更新"
-    delta = client.get(
-        base + "/changes", headers=h, params={"since": page["cursor"]}
-    ).json()["data"]
+    delta = client.get(base + "/changes", headers=h, params={"since": page["cursor"]}).json()[
+        "data"
+    ]
     assert {"id": "t001", "record": None} in delta["items"]
     assert (
-        client.put(
-            "/api/v1/users/me", headers=peer, json={"is_private_mode": True}
-        ).status_code
+        client.put("/api/v1/users/me", headers=peer, json={"is_private_mode": True}).status_code
         == 200
     )
     assert (
-        client.get(
-            base + "/changes", headers=h, params={"since": delta["cursor"]}
-        ).status_code
+        client.get(base + "/changes", headers=h, params={"since": delta["cursor"]}).status_code
         == 404
     )
     assert client.get(base + "/changes", headers=peer).status_code == 200
     assert (
-        client.put(
-            "/api/v1/users/me", headers=peer, json={"is_private_mode": False}
-        ).status_code
+        client.put("/api/v1/users/me", headers=peer, json={"is_private_mode": False}).status_code
         == 200
     )
     assert client.delete(f"/api/v1/rooms/1/members/{uid}", headers=h).status_code == 200
@@ -165,9 +150,7 @@ def test_bullet_preference_sync_is_personal(client):
         ],
     )
     with client.app.state.session_factory() as db:
-        value = json.loads(db.get(LearningRecord, (1, "learning-settings")).body)[
-            "value"
-        ]
+        value = json.loads(db.get(LearningRecord, (1, "learning-settings")).body)["value"]
         assert value["bulletEnabled"] is False and value["focusMin"] == 25
     shared = client.get("/api/v1/group/members/1/learning", headers=h).json()["data"]
     assert all(row["type"] != "preferences" for row in shared["items"])
@@ -201,6 +184,4 @@ def test_member_submission_enters_bullets_only_after_admin_approval(client):
     assert client.get("/api/v1/inspirations/bullets").json()["data"] == [
         {"id": iid, "content": "我们一起坚持到最后"}
     ]
-    assert any(
-        row["id"] == iid for row in client.get("/api/v1/inspirations").json()["data"]
-    )
+    assert any(row["id"] == iid for row in client.get("/api/v1/inspirations").json()["data"])

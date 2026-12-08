@@ -2,7 +2,15 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  ArrowLeft, Plus, Search, Heart, Star, Link as LinkIcon, Lock, ChevronRight, FolderOpen,
+  ArrowLeft,
+  Plus,
+  Search,
+  Heart,
+  Star,
+  Link as LinkIcon,
+  Lock,
+  ChevronRight,
+  FolderOpen,
 } from 'lucide-vue-next'
 import { resourceApi } from '../api'
 import { fmtDate as formatDate } from '../utils/time'
@@ -44,8 +52,12 @@ async function load() {
   const selectedTab = tab.value
   const selectedCategory = category.value
   const search = query.value.trim()
-  const sameRequest = () => id === requestId && owner === auth.user?.id
-    && path === route.path && selectedTab === tab.value && selectedCategory === category.value
+  const sameRequest = () =>
+    id === requestId &&
+    owner === auth.user?.id &&
+    path === route.path &&
+    selectedTab === tab.value &&
+    selectedCategory === category.value
   const isCurrent = () => sameRequest() && scope.isCurrent()
 
   rows.value = []
@@ -109,7 +121,9 @@ function fmtDate(v) {
 
 watch([tab, category, () => auth.user?.id], load)
 onMounted(load)
-onBeforeUnmount(() => { requestId += 1 })
+onBeforeUnmount(() => {
+  requestId += 1
+})
 </script>
 
 <template>
@@ -125,12 +139,9 @@ onBeforeUnmount(() => { requestId += 1 })
 
     <div class="page">
       <div class="tabs">
-        <button
-          v-for="t in TAB"
-          :key="t.id"
-          :class="{ on: tab === t.id }"
-          @click="tab = t.id"
-        >{{ t.label }}</button>
+        <button v-for="t in TAB" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
+          {{ t.label }}
+        </button>
       </div>
 
       <template v-if="tab === 'all'">
@@ -149,7 +160,9 @@ onBeforeUnmount(() => { requestId += 1 })
             class="cat-chip"
             :class="{ on: category === c }"
             @click="category = c"
-          >{{ c }}</button>
+          >
+            {{ c }}
+          </button>
         </div>
       </template>
 
@@ -160,15 +173,32 @@ onBeforeUnmount(() => { requestId += 1 })
       </div>
       <div v-else-if="!rows.length" class="empty-guide">
         <span class="empty-ic"><FolderOpen :size="28" /></span>
-        <div class="empty-title">{{ tab === 'fav' ? '还没有收藏资料' : tab === 'mine' ? '你还没有发布过资料' : '还没有资料' }}</div>
-        <div class="empty-sub">{{ tab === 'fav' ? '看到喜欢的资料就点收藏，它会出现在这里。' : '资料库收录研友分享的学习资料，每份资料都附一个外部网盘链接，站内不存文件。成为第一位分享者吧。' }}</div>
-        <button v-if="tab === 'fav'" class="btn btn-primary btn-sm" @click="tab = 'all'">去资料库看看</button>
-        <button v-else class="btn btn-primary btn-sm" @click="publish"><Plus :size="14" />发布第一份资料</button>
+        <div class="empty-title">
+          {{
+            tab === 'fav' ? '还没有收藏资料' : tab === 'mine' ? '你还没有发布过资料' : '还没有资料'
+          }}
+        </div>
+        <div class="empty-sub">
+          {{
+            tab === 'fav'
+              ? '看到喜欢的资料就点收藏，它会出现在这里。'
+              : '资料库收录研友分享的学习资料，每份资料都附一个外部网盘链接，站内不存文件。成为第一位分享者吧。'
+          }}
+        </div>
+        <button v-if="tab === 'fav'" class="btn btn-primary btn-sm" @click="tab = 'all'">
+          去资料库看看
+        </button>
+        <button v-else class="btn btn-primary btn-sm" @click="publish">
+          <Plus :size="14" />发布第一份资料
+        </button>
       </div>
       <div v-else class="res-list">
         <button v-for="r in rows" :key="r.id" class="res-card" @click="open(r)">
           <div class="res-top">
-            <span class="res-title">{{ r.title }}</span><span v-if="r.review_status!=='approved'">{{r.review_status==='pending'?'待审核':'已驳回'}}</span>
+            <span class="res-title">{{ r.title }}</span
+            ><span v-if="r.review_status !== 'approved'">{{
+              r.review_status === 'pending' ? '待审核' : '已驳回'
+            }}</span>
             <span v-if="r.is_premium" class="res-premium">精品</span>
             <span v-if="r.category" class="res-cat">{{ r.category }}</span>
           </div>
@@ -181,7 +211,9 @@ onBeforeUnmount(() => { requestId += 1 })
           </div>
           <div v-if="r.premium_hint" class="res-premium-hint">{{ r.premium_hint }}</div>
           <div class="res-foot">
-            <span class="res-owner">{{ r.owner?.nickname || '研友' }} · {{ fmtDate(r.created_at) }}</span>
+            <span class="res-owner"
+              >{{ r.owner?.nickname || '研友' }} · {{ fmtDate(r.created_at) }}</span
+            >
             <span class="res-stat"><Heart :size="13" />{{ r.like_count }}</span>
             <Star :size="13" :class="{ on: r.favorited }" />
             <ChevronRight :size="15" class="res-arrow" />
@@ -194,7 +226,13 @@ onBeforeUnmount(() => { requestId += 1 })
 
 <style scoped>
 @media (min-width: 960px) {
-  .nav { max-width: 1100px; margin: 0 auto; padding-left: 0; padding-right: 0; padding-top: 28px; }
+  .nav {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding-left: 0;
+    padding-right: 0;
+    padding-top: 28px;
+  }
 }
 .empty-ic {
   width: 56px;
@@ -233,14 +271,56 @@ onBeforeUnmount(() => { requestId += 1 })
   gap: 4px;
   cursor: pointer;
 }
-.publish.locked { background: #eef1f6; color: var(--faint); }
-.tabs { display: flex; gap: 6px; background: #fff; border-radius: 12px; padding: 4px; margin-bottom: 12px; box-shadow: var(--shadow-soft); }
-.tabs button { flex: 1; border: none; background: transparent; padding: 9px 0; border-radius: 9px; font-size: 14px; color: var(--sub); cursor: pointer; }
-.tabs button.on { background: var(--primary); color: #fff; font-weight: 600; }
-.empty-guide { text-align: center; padding: 30px 18px; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow-soft); }
-.empty-title { font-size: 16px; font-weight: 800; }
-.empty-sub { margin: 7px 0 14px; font-size: 14px; color: var(--sub); line-height: 1.7; }
-.search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.publish.locked {
+  background: #eef1f6;
+  color: var(--faint);
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-soft);
+}
+.tabs button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 9px 0;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--sub);
+  cursor: pointer;
+}
+.tabs button.on {
+  background: var(--primary);
+  color: #fff;
+  font-weight: 600;
+}
+.empty-guide {
+  text-align: center;
+  padding: 30px 18px;
+  background: #fff;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+.empty-title {
+  font-size: 16px;
+  font-weight: 800;
+}
+.empty-sub {
+  margin: 7px 0 14px;
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.7;
+}
+.search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
 .search-box {
   flex: 1;
   display: flex;
@@ -252,7 +332,14 @@ onBeforeUnmount(() => { requestId += 1 })
   padding: 0 12px;
   color: var(--faint);
 }
-.search-box input { flex: 1; height: 40px; border: none; background: none; outline: none; font-size: 14px; }
+.search-box input {
+  flex: 1;
+  height: 40px;
+  border: none;
+  background: none;
+  outline: none;
+  font-size: 14px;
+}
 .cat-row {
   display: flex;
   flex-wrap: wrap;
@@ -272,8 +359,16 @@ onBeforeUnmount(() => { requestId += 1 })
   cursor: pointer;
   white-space: nowrap;
 }
-.cat-chip.on { border-color: transparent; background: var(--primary); color: #fff; }
-.res-list { display: flex; flex-direction: column; gap: 10px; }
+.cat-chip.on {
+  border-color: transparent;
+  background: var(--primary);
+  color: #fff;
+}
+.res-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .res-card {
   text-align: left;
   background: #fff;
@@ -284,12 +379,43 @@ onBeforeUnmount(() => { requestId += 1 })
   cursor: pointer;
   color: var(--ink);
 }
-.res-top { display: flex; align-items: center; gap: 8px; }
-.res-title { flex: 1; font-size: 14px; font-weight: 700; }
-.res-cat { font-size: 12px; font-weight: 700; color: var(--primary); background: #eef4fb; padding: 2px 8px; border-radius: 999px; }
-.res-premium { font-size: 12px; font-weight: 700; color: #b45309; background: #fff3df; padding: 2px 8px; border-radius: 999px; }
-.res-premium-hint { font-size: 12px; color: var(--tomato-deep); margin-top: 6px; }
-.res-intro { margin-top: 5px; font-size: 14px; color: var(--sub); line-height: 1.6; }
+.res-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.res-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+}
+.res-cat {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  background: #eef4fb;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.res-premium {
+  font-size: 12px;
+  font-weight: 700;
+  color: #b45309;
+  background: #fff3df;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.res-premium-hint {
+  font-size: 12px;
+  color: var(--tomato-deep);
+  margin-top: 6px;
+}
+.res-intro {
+  margin-top: 5px;
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.6;
+}
 .res-link {
   margin-top: 9px;
   display: flex;
@@ -301,12 +427,43 @@ onBeforeUnmount(() => { requestId += 1 })
   color: var(--faint);
   font-size: 12px;
 }
-.res-url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.res-ext { color: var(--primary); font-weight: 700; flex-shrink: 0; }
-.res-mask { color: var(--tomato-deep); font-weight: 600; flex-shrink: 0; }
-.res-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--faint); }
-.res-owner { flex: 1; }
-.res-stat { display: inline-flex; align-items: center; gap: 3px; }
-.res-foot svg.on { color: var(--accent-deep); fill: currentColor; }
-.res-arrow { color: #cad2de; }
+.res-url {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.res-ext {
+  color: var(--primary);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.res-mask {
+  color: var(--tomato-deep);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.res-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.res-owner {
+  flex: 1;
+}
+.res-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.res-foot svg.on {
+  color: var(--accent-deep);
+  fill: currentColor;
+}
+.res-arrow {
+  color: #cad2de;
+}
 </style>

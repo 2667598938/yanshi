@@ -44,9 +44,7 @@ def client(tmp_path):
         )
         db.add(room)
         db.flush()
-        db.add(
-            RoomMember(room_id=room.id, user_id=1, role="owner", sharing_confirmed=True)
-        )
+        db.add(RoomMember(room_id=room.id, user_id=1, role="owner", sharing_confirmed=True))
         db.commit()
     test_client = TestClient(app)
     try:
@@ -66,9 +64,7 @@ def read_latest_code(mail_dir) -> str:
 
 
 def login(client, email, password):
-    resp = client.post(
-        "/api/v1/auth/login", json={"email": email, "password": password}
-    )
+    resp = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert resp.status_code == 200, resp.text
     return resp.json()["data"]
 

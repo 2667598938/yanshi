@@ -4,11 +4,20 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const authState = vi.hoisted(() => ({ isVip: false, isAdmin: false, user: { id: 1, nickname: '我' } }))
+const authState = vi.hoisted(() => ({
+  isVip: false,
+  isAdmin: false,
+  user: { id: 1, nickname: '我' },
+}))
 const apiState = vi.hoisted(() => ({
-  postList: vi.fn(), resourceList: vi.fn(), resourceMine: vi.fn(),
-  postCache: vi.fn(), favoriteRows: vi.fn(), pullMirrors: vi.fn(),
-  cacheGet: vi.fn(), cachePut: vi.fn(),
+  postList: vi.fn(),
+  resourceList: vi.fn(),
+  resourceMine: vi.fn(),
+  postCache: vi.fn(),
+  favoriteRows: vi.fn(),
+  pullMirrors: vi.fn(),
+  cacheGet: vi.fn(),
+  cachePut: vi.fn(),
 }))
 vi.mock('../src/stores/auth', async () => {
   const { reactive } = await import('vue')
@@ -20,7 +29,10 @@ vi.mock('../src/stores/notifications', () => ({ useNotificationsStore: () => ({ 
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   postApi: { list: (...a) => apiState.postList(...a) },
-  resourceApi: { list: (...a) => apiState.resourceList(...a), mine: (...a) => apiState.resourceMine(...a) },
+  resourceApi: {
+    list: (...a) => apiState.resourceList(...a),
+    mine: (...a) => apiState.resourceMine(...a),
+  },
   roomApi: { list: vi.fn().mockResolvedValue([]) },
   publicApi: { config: vi.fn().mockResolvedValue({}) },
   adminApi: {},
@@ -53,14 +65,21 @@ async function mountWithRouter(comp, path = '/rooms', stubs = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', component: Dummy }, { path: '/stats', component: Dummy },
-      { path: '/review', redirect: '/stats' }, { path: '/companion', redirect: '/rooms' },
+      { path: '/', component: Dummy },
+      { path: '/stats', component: Dummy },
+      { path: '/review', redirect: '/stats' },
+      { path: '/companion', redirect: '/rooms' },
       { path: '/focus', component: Dummy },
-      { path: '/rooms', component: Dummy }, { path: '/rooms/:id', component: Dummy },
-      { path: '/group', component: Dummy }, { path: '/me', component: Dummy },
-      { path: '/me/:id', component: Dummy }, { path: '/ai', component: Dummy },
-      { path: '/vip', component: Dummy }, { path: '/resources', component: Dummy },
-      { path: '/resources/edit', component: Dummy }, { path: '/posts', component: Dummy },
+      { path: '/rooms', component: Dummy },
+      { path: '/rooms/:id', component: Dummy },
+      { path: '/group', component: Dummy },
+      { path: '/me', component: Dummy },
+      { path: '/me/:id', component: Dummy },
+      { path: '/ai', component: Dummy },
+      { path: '/vip', component: Dummy },
+      { path: '/resources', component: Dummy },
+      { path: '/resources/edit', component: Dummy },
+      { path: '/posts', component: Dummy },
     ],
   })
   await router.push(path)
@@ -86,16 +105,25 @@ beforeEach(() => {
   apiState.cacheGet.mockResolvedValue(undefined)
   apiState.cachePut.mockResolvedValue(undefined)
 })
-afterEach(() => { wrapper?.unmount(); wrapper = undefined; router = undefined })
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  router = undefined
+})
 
 function pendingResponse() {
   let resolve
-  const promise = new Promise(done => { resolve = done })
+  const promise = new Promise((done) => {
+    resolve = done
+  })
   return { promise, resolve }
 }
 
 function clickButton(text) {
-  return wrapper.findAll('button').find(button => button.text() === text).trigger('click')
+  return wrapper
+    .findAll('button')
+    .find((button) => button.text() === text)
+    .trigger('click')
 }
 
 it('路由：/group 重定向到 /rooms，/room 与 /rooms 标题都是“一起学”', () => {
@@ -115,7 +143,7 @@ it('路由：/group 重定向到 /rooms，/room 与 /rooms 标题都是“一起
 it('移动底栏保留伴学入口和专注按钮，AI 作为独立一级入口', async () => {
   ;({ wrapper, router } = await mountWithRouter(TabBar))
   const links = wrapper.findAll('a')
-  expect(links.map(link => link.text())).toEqual(['今日', '复盘', '专注', '伴学', 'AI', '我的'])
+  expect(links.map((link) => link.text())).toEqual(['今日', '复盘', '专注', '伴学', 'AI', '我的'])
   expect(links[2].attributes('href')).toBe('/focus')
   expect(links[2].find('.tab-fab').exists()).toBe(true)
   expect(links[3].attributes('href')).toBe('/companion')
@@ -124,7 +152,14 @@ it('移动底栏保留伴学入口和专注按钮，AI 作为独立一级入口'
 
 it('桌面导航保留统一的伴学入口，AI 助教拥有独立入口', async () => {
   ;({ wrapper, router } = await mountWithRouter(DesktopNav))
-  expect(wrapper.findAll('nav a').map(link => link.text())).toEqual(['今日首页', '专注与模考', '复盘与真题', '伴学与资料', 'AI 助教', '我的与复试调剂工作台'])
+  expect(wrapper.findAll('nav a').map((link) => link.text())).toEqual([
+    '今日首页',
+    '专注与模考',
+    '复盘与真题',
+    '伴学与资料',
+    'AI 助教',
+    '我的与复试调剂工作台',
+  ])
   expect(wrapper.get('a[href="/companion"]').text()).toBe('伴学与资料')
   expect(wrapper.get('a[href="/ai"]').text()).toBe('AI 助教')
 })
@@ -176,7 +211,8 @@ it('资料空态：VIP 点“发布第一份资料”直接进发布页；收藏
 
 it('资料切换筛选后，迟到的旧列表不能覆盖当前筛选结果', async () => {
   const previous = pendingResponse()
-  apiState.resourceList.mockReturnValueOnce(previous.promise)
+  apiState.resourceList
+    .mockReturnValueOnce(previous.promise)
     .mockResolvedValueOnce([{ id: 2, title: '当前数学资料' }])
   ;({ wrapper } = await mountWithRouter(ResourcesView, '/resources'))
   await clickButton('数学')
@@ -191,7 +227,8 @@ it('资料切换筛选后，迟到的旧列表不能覆盖当前筛选结果', a
 
 it('资料新标签加载失败时清除旧标签结果，并允许重试当前标签', async () => {
   apiState.resourceList.mockResolvedValueOnce([{ id: 1, title: '旧标签资料' }])
-  apiState.resourceMine.mockRejectedValueOnce(new Error('资料服务暂不可用'))
+  apiState.resourceMine
+    .mockRejectedValueOnce(new Error('资料服务暂不可用'))
     .mockResolvedValueOnce([{ id: 2, title: '本人已发布资料' }])
   ;({ wrapper } = await mountWithRouter(ResourcesView, '/resources'))
   expect(wrapper.text()).toContain('旧标签资料')
@@ -237,7 +274,8 @@ it('切换到我的动态后，迟到的公共动态不会出现在当前标签'
 
 it('动态账号切换时，不接收旧账号请求的结果', async () => {
   const previous = pendingResponse()
-  apiState.postList.mockReturnValueOnce(previous.promise)
+  apiState.postList
+    .mockReturnValueOnce(previous.promise)
     .mockResolvedValueOnce([{ id: 2, content: '当前账号结果' }])
   ;({ wrapper } = await mountWithRouter(PostsView, '/posts', { BlobImage: true }))
   useAuthStore().user = { id: 2 }

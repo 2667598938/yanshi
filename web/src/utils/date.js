@@ -72,19 +72,21 @@ export function calcStreak(activeDaySet, today = todayKey()) {
 
 // 星期几（中文）
 export function weekLabel(d = new Date()) {
-  return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(d.getTime()+8*3600000).getUTCDay()]
+  return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][
+    new Date(d.getTime() + 8 * 3600000).getUTCDay()
+  ]
 }
 
 // 友好日期 M月D日
 export function mdLabel(key) {
-  return `${Number(key.slice(5,7))}月${Number(key.slice(8,10))}日`
+  return `${Number(key.slice(5, 7))}月${Number(key.slice(8, 10))}日`
 }
 
 // 日期 key 加 n 天
 export function addDaysKey(key, n) {
   const d = new Date(key + 'T00:00:00Z')
   d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0,10)
+  return d.toISOString().slice(0, 10)
 }
 
 // 今天加 n 天的 key

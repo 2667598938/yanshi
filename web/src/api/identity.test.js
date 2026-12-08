@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createIdentityClient } from './identity'
 
-const response = (data, status = 200, headers) => new Response(JSON.stringify(data), { status, headers })
+const response = (data, status = 200, headers) =>
+  new Response(JSON.stringify(data), { status, headers })
 
 function tokens(id, access) {
   return { session_id: id, access_token: access, expires_at: '2030-01-01T00:10:00Z' }
@@ -9,7 +10,9 @@ function tokens(id, access) {
 
 describe('isolated R1 identity client', () => {
   it('uses the confirmed registration intent, preserving the command key', async () => {
-    const send = vi.fn().mockResolvedValue(response({ account_id: 'account', login_required: true }))
+    const send = vi
+      .fn()
+      .mockResolvedValue(response({ account_id: 'account', login_required: true }))
     const client = createIdentityClient({ send })
     await client.confirmRegistration('intent', {
       intentTicket: 'proof',
@@ -19,7 +22,12 @@ describe('isolated R1 identity client', () => {
     })
     const [path, options] = send.mock.calls[0]
     expect(path).toBe('/api/v1/auth/registration-intents/intent/confirm')
-    expect(options).toMatchObject({ method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error' })
+    expect(options).toMatchObject({
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
+    })
     expect(options.headers['Idempotency-Key']).toBe('registration-command')
     expect(JSON.parse(options.body)).toEqual({
       intent_ticket: 'proof',
@@ -32,14 +40,21 @@ describe('isolated R1 identity client', () => {
     let locked = false
     const lock = async (task) => {
       locked = true
-      try { return await task() } finally { locked = false }
+      try {
+        return await task()
+      } finally {
+        locked = false
+      }
     }
-    const send = vi.fn()
+    const send = vi
+      .fn()
       .mockResolvedValueOnce(response(tokens('session', 'private-access')))
       .mockResolvedValueOnce(response({ items: [] }))
       .mockResolvedValueOnce(response({ data: { revoked: true } }))
     const client = createIdentityClient({
-      send, lock, csrf: () => {
+      send,
+      lock,
+      csrf: () => {
         expect(locked).toBe(true)
         return 'csrf-generation'
       },
@@ -59,7 +74,8 @@ describe('isolated R1 identity client', () => {
   })
 
   it('clears the in-memory session when another account replaces the shared cookie', async () => {
-    const send = vi.fn()
+    const send = vi
+      .fn()
       .mockResolvedValueOnce(response(tokens('first', 'first-access')))
       .mockResolvedValueOnce(response(tokens('second', 'second-access')))
     const client = createIdentityClient({ send, lock: (task) => task(), csrf: () => 'csrf' })
@@ -71,12 +87,18 @@ describe('isolated R1 identity client', () => {
   })
 
   it('surfaces retry metadata without exposing a backend error body', async () => {
-    const send = vi.fn().mockResolvedValue(response(
-      { code: 'RATE_LIMITED', detail: 'internal detail' }, 429, { 'Retry-After': '9' },
-    ))
+    const send = vi
+      .fn()
+      .mockResolvedValue(
+        response({ code: 'RATE_LIMITED', detail: 'internal detail' }, 429, { 'Retry-After': '9' }),
+      )
     const client = createIdentityClient({ send })
-    await expect(client.issueChallenge('email@example.test', 'challenge-command')).rejects.toMatchObject({
-      message: 'RATE_LIMITED', status: 429, retryAfter: 9,
+    await expect(
+      client.issueChallenge('email@example.test', 'challenge-command'),
+    ).rejects.toMatchObject({
+      message: 'RATE_LIMITED',
+      status: 429,
+      retryAfter: 9,
     })
   })
 })

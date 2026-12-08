@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Literal
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -7,9 +8,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env", extra="ignore", hide_input_in_errors=True
-    )
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     environment: str = "development"  # development | test | production
     database_url: str = "sqlite:///" + (BASE_DIR / "data" / "dev.sqlite").as_posix()
@@ -23,7 +22,9 @@ class Settings(BaseSettings):
 
     # 跨域
     public_origin: str = "http://localhost:27341"
-    cors_origins: str = "http://localhost:27341,http://127.0.0.1:27341,http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = (
+        "http://localhost:27341,http://127.0.0.1:27341,http://localhost:5173,http://127.0.0.1:5173"
+    )
 
     # 内测统一账号密码；关闭此部署开关后才允许配置其他登录方式。
     auth_password_only: bool = True
@@ -70,14 +71,12 @@ class Settings(BaseSettings):
     admin_password: str = ""
 
     # 图片存储：本地开发用 data/uploads；生产切七牛 Kodo（私有 bucket + S3 签名 URL）
-    image_storage: Literal['local', 'qiniu'] = "local"
+    image_storage: Literal["local", "qiniu"] = "local"
     image_directory: Path = BASE_DIR / "data" / "uploads"
     image_max_avatar_bytes: int = 2 * 1024 * 1024
     image_max_bytes: int = 5 * 1024 * 1024
     storage_min_free_bytes: int = Field(default=512 * 1024 * 1024, ge=0)
-    storage_quota_bytes: int = (
-        200 * 1024 * 1024
-    )  # 每用户 200MiB；站点总对象存储容量需另行规划
+    storage_quota_bytes: int = 200 * 1024 * 1024  # 每用户 200MiB；站点总对象存储容量需另行规划
     qiniu_access_key: str = ""
     qiniu_secret_key: str = ""
     qiniu_bucket: str = "sharearea"
@@ -92,7 +91,7 @@ class Settings(BaseSettings):
     ai_daily_limit: int = Field(default=100, ge=1, le=10000)
     # P5：AI 按量计费。审批授权用户每天 ai_daily_limit 次；无授权的免费用户
     # 每天 ai_free_daily_limit 次（默认 5 次）；VIP 包月用户在有效期内不限量
-    #（ai_vip_daily_limit=0 表示不限量，>0 则为 VIP 每日上限）。
+    # （ai_vip_daily_limit=0 表示不限量，>0 则为 VIP 每日上限）。
     ai_free_daily_limit: int = Field(default=5, ge=0, le=10000)
     ai_vip_daily_limit: int = Field(default=0, ge=0, le=10000)
     # P5：VIP 定价默认值（元）。“默认定价，用户可改”，见 services/billing.py。
@@ -139,11 +138,16 @@ class Settings(BaseSettings):
         """短信验证码能否实际发出：判定与 services.sms.send_sms 完全一致。
         腾讯云须六项齐全；未接提供商时仅非生产环境有控制台兜底，
         生产环境无提供商发不出码。"""
-        if self.sms_provider == 'tencent':
-            return bool(self.sms_secret_id and self.sms_secret_key and self.sms_sdk_app_id
-                        and self.sms_sign_name and self.sms_template_id)
-        if self.sms_provider in ('', 'console'):
-            return self.environment != 'production'
+        if self.sms_provider == "tencent":
+            return bool(
+                self.sms_secret_id
+                and self.sms_secret_key
+                and self.sms_sdk_app_id
+                and self.sms_sign_name
+                and self.sms_template_id
+            )
+        if self.sms_provider in ("", "console"):
+            return self.environment != "production"
         return False
 
     @property
@@ -155,13 +159,16 @@ class Settings(BaseSettings):
         if self.auth_password_only:
             return ["email"]
         gates = {
-            'github': bool(self.github_client_id and self.github_client_secret),
-            'wechat': bool(self.wechat_app_id and self.wechat_app_secret),
-            'qq': bool(self.qq_app_id and self.qq_app_secret),
-            'phone': self.sms_usable,
+            "github": bool(self.github_client_id and self.github_client_secret),
+            "wechat": bool(self.wechat_app_id and self.wechat_app_secret),
+            "qq": bool(self.qq_app_id and self.qq_app_secret),
+            "phone": self.sms_usable,
         }
-        return [x.strip() for x in self.auth_channels.split(",")
-                if x.strip() and gates.get(x.strip(), True)]
+        return [
+            x.strip()
+            for x in self.auth_channels.split(",")
+            if x.strip() and gates.get(x.strip(), True)
+        ]
 
     @property
     def cors_list(self):

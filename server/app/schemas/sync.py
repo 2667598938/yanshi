@@ -1,6 +1,7 @@
 """学习数据同步入参（字段名与前端同步引擎保持 camelCase）。"""
 
 from typing import Any, Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 

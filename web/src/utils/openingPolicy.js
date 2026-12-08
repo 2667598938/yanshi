@@ -1,5 +1,9 @@
 function browserSessionStorage() {
-  try { return window.sessionStorage } catch { return null }
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
 }
 
 export function createOpeningGate() {
@@ -13,7 +17,9 @@ export function createOpeningGate() {
     try {
       if (storage?.getItem(key)) return false
       storage?.setItem(key, 'seen')
-    } catch { /* 存储受限时，同一页面生命周期仍只播放一次。 */ }
+    } catch {
+      /* 存储受限时，同一页面生命周期仍只播放一次。 */
+    }
     return true
   }
 }

@@ -54,8 +54,13 @@ function expectCounts(total, completed, rate, actual) {
   expect(wrapper.get('.rate-r > div').text()).toBe(`今天 ${completed}/${total} 项`)
   expect(wrapper.get('.rate-num').text()).toBe(rate)
   expect(wrapper.get('.rate-l small').text()).toContain(`今天实际完成 ${actual} 项`)
-  expect(wrapper.get('.ws-kpis').findAll('b').slice(0, 2).map((item) => item.text()))
-    .toEqual([String(total), String(completed)])
+  expect(
+    wrapper
+      .get('.ws-kpis')
+      .findAll('b')
+      .slice(0, 2)
+      .map((item) => item.text()),
+  ).toEqual([String(total), String(completed)])
 }
 
 function expectAfterMidnight() {
@@ -87,8 +92,24 @@ it('已打开的任务页跨午夜更新归类和统计，原任务和待发队�
   await db.tasks.bulkAdd([
     { id: 'first-open', title: '前一天待办', dueDate: firstDay, done: 0, createdAt, _rev: 2 },
     { id: 'next-open', title: '次日待办', dueDate: nextDay, done: 0, createdAt, _rev: 1 },
-    { id: 'first-done', title: '前一天已完成', dueDate: firstDay, done: 1, doneAt, createdAt, _rev: 3 },
-    { id: 'late-done', title: '补做更早的任务', dueDate: '2026-12-05', done: 1, doneAt, createdAt, _rev: 4 },
+    {
+      id: 'first-done',
+      title: '前一天已完成',
+      dueDate: firstDay,
+      done: 1,
+      doneAt,
+      createdAt,
+      _rev: 3,
+    },
+    {
+      id: 'late-done',
+      title: '补做更早的任务',
+      dueDate: '2026-12-05',
+      done: 1,
+      doneAt,
+      createdAt,
+      _rev: 4,
+    },
   ])
   const unscheduled = await useTasksStore().add({ title: '未设截止日', dueDate: '' })
   const storedTasks = await db.tasks.orderBy('id').toArray()
@@ -96,7 +117,9 @@ it('已打开的任务页跨午夜更新归类和统计，原任务和待发队�
   expect(storedTasks).toHaveLength(5)
   expect(pending).toHaveLength(1)
   expect(pending[0]).toMatchObject({
-    type: 'task', recordId: unscheduled.id, expectedRevision: 0,
+    type: 'task',
+    recordId: unscheduled.id,
+    expectedRevision: 0,
     record: { id: unscheduled.id, dueDate: '' },
   })
   await mountTaskPage()

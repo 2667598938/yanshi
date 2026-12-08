@@ -3,7 +3,10 @@ const sessionLock = 'yanshi-r1-identity-session'
 
 function readCsrf() {
   const name = csrfCookie + '='
-  return document.cookie.split(/;\s*/).find((value) => value.startsWith(name))?.slice(name.length)
+  return document.cookie
+    .split(/;\s*/)
+    .find((value) => value.startsWith(name))
+    ?.slice(name.length)
 }
 
 function serializeSessionChange(task) {
@@ -47,8 +50,11 @@ export function createIdentityClient({
     const data = await response.json().catch(() => null)
     if (!response.ok || !data) {
       const retry = response.headers.get('Retry-After')
-      throw new IdentityError(data?.code ?? 'IDENTITY_REQUEST_FAILED', response.status,
-        retry && /^\d+$/.test(retry) ? Number(retry) : undefined)
+      throw new IdentityError(
+        data?.code ?? 'IDENTITY_REQUEST_FAILED',
+        response.status,
+        retry && /^\d+$/.test(retry) ? Number(retry) : undefined,
+      )
     }
     return data
   }
@@ -79,11 +85,17 @@ export function createIdentityClient({
       return request('/auth/challenges/' + encodeURIComponent(id) + '/verify', { body: { proof } })
     },
     createRegistrationIntent(verificationTicket) {
-      return request('/auth/registration-intents', { body: { verification_ticket: verificationTicket } })
+      return request('/auth/registration-intents', {
+        body: { verification_ticket: verificationTicket },
+      })
     },
     confirmRegistration(id, { intentTicket, documentIds, password, idempotencyKey }) {
       return request('/auth/registration-intents/' + encodeURIComponent(id) + '/confirm', {
-        body: { intent_ticket: intentTicket, accepted_document_ids: documentIds, new_password: password },
+        body: {
+          intent_ticket: intentTicket,
+          accepted_document_ids: documentIds,
+          new_password: password,
+        },
         idempotencyKey,
       })
     },
@@ -92,9 +104,13 @@ export function createIdentityClient({
       return request('/auth/legal-documents' + query)
     },
     login(identifier, password) {
-      return lock(async () => updateSession(await request('/auth/login', {
-        body: { identifier, password },
-      })))
+      return lock(async () =>
+        updateSession(
+          await request('/auth/login', {
+            body: { identifier, password },
+          }),
+        ),
+      )
     },
     refresh() {
       return lock(async () => {

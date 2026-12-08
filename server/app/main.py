@@ -1,9 +1,8 @@
-import secrets
 import asyncio
 import logging
 import re
-from contextlib import suppress
-from contextlib import asynccontextmanager
+import secrets
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,35 +11,35 @@ from fastapi.responses import JSONResponse
 from .config import BASE_DIR, Settings
 from .database import make_database
 from .errors import install_errors, ok
-from .services import ai_gateway, ai_key, ai_wallet
-from .services.persistent_transient import PersistentTransientStore
 from .routers import (
-    auth,
-    room_media,
     admin,
-    public,
-    sync,
-    room,
-    attachments,
-    schools,
     ai,
     ai_admin,
-    vip,
+    attachments,
+    auth,
     error_types,
-    oauth,
-    messages,
-    resources,
-    resource_review,
-    posts,
-    inspirations,
-    rooms,
-    phone,
     group,
+    group_admission,
+    inspirations,
+    messages,
+    oauth,
+    phone,
+    posts,
+    public,
+    resource_review,
+    resources,
+    room,
+    room_media,
+    rooms,
+    schools,
+    sync,
     time_nodes,
     timer,
-    group_admission,
     v3,
+    vip,
 )
+from .services import ai_gateway, ai_key, ai_wallet
+from .services.persistent_transient import PersistentTransientStore
 
 
 def resolve_secret(settings: Settings) -> str:
@@ -69,14 +68,14 @@ async def lifespan(app: FastAPI):
                     app.state.secret,
                 )
             except Exception:
-                logging.getLogger("yanshi.maintenance").exception(
-                    "Maintenance cycle failed"
-                )
+                logging.getLogger("yanshi.maintenance").exception("Maintenance cycle failed")
             if app.state.settings.ai_isolated_wallet_ready:
                 try:
                     await asyncio.to_thread(ai_wallet.sweep_expired, app.state.session_factory)
                 except Exception:
-                    logging.getLogger("yanshi.ai_wallet").exception("Isolated AI reservation reconciliation failed")
+                    logging.getLogger("yanshi.ai_wallet").exception(
+                        "Isolated AI reservation reconciliation failed"
+                    )
             await asyncio.sleep(30)
 
     job = asyncio.create_task(maintenance_loop())
@@ -123,9 +122,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "same-origin"
-        response.headers["Permissions-Policy"] = (
-            "camera=(self), microphone=(self), geolocation=()"
-        )
+        response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
         return response
 
     @app.get("/health")
@@ -145,11 +142,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health/version")
     def build_version():
         try:
-            revision = (BASE_DIR / '.release-revision').read_text(encoding='ascii').strip()
+            revision = (BASE_DIR / ".release-revision").read_text(encoding="ascii").strip()
         except (OSError, UnicodeError):
-            revision = ''
-        sha = revision if re.fullmatch(r'[0-9a-f]{40}', revision) else None
-        return JSONResponse({'source_sha': sha}, headers={'Cache-Control': 'no-store'})
+            revision = ""
+        sha = revision if re.fullmatch(r"[0-9a-f]{40}", revision) else None
+        return JSONResponse({"source_sha": sha}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/v1/ping")
     def ping():

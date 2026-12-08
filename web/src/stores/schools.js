@@ -24,9 +24,17 @@ function mergeRows(rows) {
 
 // 本人梦校目录：只读取自己的院校展示信息（名称/简称/校徽），不把相册或资料库带进房间。
 export const useSchoolsStore = defineStore('schools', {
-  state: () => ({ rows: [], hasSnapshot: false, loaded: false, loading: false, ownerId: null, generation: 0 }),
+  state: () => ({
+    rows: [],
+    hasSnapshot: false,
+    loaded: false,
+    loading: false,
+    ownerId: null,
+    generation: 0,
+  }),
   getters: {
-    choices: (state) => state.hasSnapshot ? mergeRows(state.rows) : SCHOOLS.map(row => ({ ...row })),
+    choices: (state) =>
+      state.hasSnapshot ? mergeRows(state.rows) : SCHOOLS.map((row) => ({ ...row })),
     nameFor() {
       return (value) => {
         const text = String(value || '').trim()
@@ -48,7 +56,9 @@ export const useSchoolsStore = defineStore('schools', {
     logoFor() {
       return (value) => {
         const name = this.nameFor(value)
-        return this.choices.find((item) => item.name === name)?.logo || SCHOOL_MAP[value]?.logo || ''
+        return (
+          this.choices.find((item) => item.name === name)?.logo || SCHOOL_MAP[value]?.logo || ''
+        )
       }
     },
   },

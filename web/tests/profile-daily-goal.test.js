@@ -62,31 +62,43 @@ it.each([
   { minutes: 30, rate: 50, fill: 50 },
   { minutes: 60, rate: 100, fill: 100 },
   { minutes: 72, rate: 120, fill: 100 },
-])('两处名片重开前后，今日 $minutes 分钟显示 $rate%、填充 $fill%', async ({ minutes, rate, fill }) => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(`${today}T12:00:00+08:00`))
-  await activateAccount(userId)
-  const valid = minutes ? [{
-    id: 'valid', date: today, mode: 'timer', plannedMin: minutes, actualSec: minutes * 60, status: 'done',
-  }] : []
-  await db.sessions.bulkAdd([
-    ...valid,
-    { id: 'conflict', date: today, actualSec: 1200, status: 'done', conflict_flag: true },
-    { id: 'invalid', date: today, actualSec: 1800, status: 'done', validation_issue: 'invalid' },
-    { id: 'yesterday', date: '2026-12-05', actualSec: 3600, status: 'done' },
-  ])
-  const before = await db.sessions.orderBy('id').toArray()
+])(
+  '两处名片重开前后，今日 $minutes 分钟显示 $rate%、填充 $fill%',
+  async ({ minutes, rate, fill }) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${today}T12:00:00+08:00`))
+    await activateAccount(userId)
+    const valid = minutes
+      ? [
+          {
+            id: 'valid',
+            date: today,
+            mode: 'timer',
+            plannedMin: minutes,
+            actualSec: minutes * 60,
+            status: 'done',
+          },
+        ]
+      : []
+    await db.sessions.bulkAdd([
+      ...valid,
+      { id: 'conflict', date: today, actualSec: 1200, status: 'done', conflict_flag: true },
+      { id: 'invalid', date: today, actualSec: 1800, status: 'done', validation_issue: 'invalid' },
+      { id: 'yesterday', date: '2026-12-05', actualSec: 3600, status: 'done' },
+    ])
+    const before = await db.sessions.orderBy('id').toArray()
 
-  const router = await openProfile('/me')
-  expect(useTimerStore().todayMin).toBe(minutes)
-  expectGoal(rate, fill)
-  await router.push('/me/account')
-  await flushPromises()
-  expectGoal(rate, fill)
+    const router = await openProfile('/me')
+    expect(useTimerStore().todayMin).toBe(minutes)
+    expectGoal(rate, fill)
+    await router.push('/me/account')
+    await flushPromises()
+    expectGoal(rate, fill)
 
-  await openProfile('/me/account')
-  expect(useTimerStore().todayMin).toBe(minutes)
-  expectGoal(rate, fill)
-  expect(await db.sessions.orderBy('id').toArray()).toEqual(before)
-  expect(await db.outbox.count()).toBe(0)
-})
+    await openProfile('/me/account')
+    expect(useTimerStore().todayMin).toBe(minutes)
+    expectGoal(rate, fill)
+    expect(await db.sessions.orderBy('id').toArray()).toEqual(before)
+    expect(await db.outbox.count()).toBe(0)
+  },
+)

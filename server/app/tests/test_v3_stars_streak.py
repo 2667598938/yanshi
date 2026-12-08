@@ -15,10 +15,7 @@ def push_rev(client, h, pairs):
         headers=h,
         json={
             "operationId": str(uuid.uuid4()),
-            "changes": [
-                {"id": r["id"], "expectedRevision": rev, "record": r}
-                for r, rev in pairs
-            ],
+            "changes": [{"id": r["id"], "expectedRevision": rev, "record": r} for r, rev in pairs],
         },
     )
     assert response.status_code == 200, response.text
@@ -31,9 +28,14 @@ def _balance(client, h):
 
 def _task(task_id, done):
     return {
-        "id": task_id, "type": "task", "title": "背单词",
-        "subjectId": "english", "dueDate": "2027-01-01", "estimatedMin": 30,
-        "acceptCriteria": "", "done": done,
+        "id": task_id,
+        "type": "task",
+        "title": "背单词",
+        "subjectId": "english",
+        "dueDate": "2027-01-01",
+        "estimatedMin": 30,
+        "acceptCriteria": "",
+        "done": done,
     }
 
 

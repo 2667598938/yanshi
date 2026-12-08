@@ -16,21 +16,34 @@ def test_legacy_daily_counter_still_limits_attempts_and_records_failures(client,
             ai_usage.reserve(db, uid, 2)
         assert error.value.status == 429
         usage = ai_usage.summary(db, uid, 2)
-        assert (usage["requests"], usage["succeeded"], usage["failed"], usage["remaining"]) == (2, 1, 1, 0)
+        assert (usage["requests"], usage["succeeded"], usage["failed"], usage["remaining"]) == (
+            2,
+            1,
+            1,
+            0,
+        )
 
 
 def test_context_turns_zero_and_learning_records_off(client, friend, fake_ark, monkeypatch):
     reservations = authorize_test_model(monkeypatch)
-    assert client.put("/api/v1/ai/preferences", headers=friend,
-                      json={"context_turns": 0}).status_code == 200
+    assert (
+        client.put("/api/v1/ai/preferences", headers=friend, json={"context_turns": 0}).status_code
+        == 200
+    )
     cid = client.post("/api/v1/ai/conversations", headers=friend, json={}).json()["data"]["id"]
     for text in ("first", "second"):
-        assert client.post("/api/v1/ai/chat", headers=friend,
-            json={"conversation_id": cid, "content": text}).status_code == 200
+        assert (
+            client.post(
+                "/api/v1/ai/chat", headers=friend, json={"conversation_id": cid, "content": text}
+            ).status_code
+            == 200
+        )
     assert len(fake_ark["messages"]) == 2
     assert [item[0] for item in reservations.values()] == ["succeeded", "succeeded"]
-    assert client.put("/api/v1/ai/preferences", headers=friend,
-                      json={"context_turns": 51}).status_code == 400
+    assert (
+        client.put("/api/v1/ai/preferences", headers=friend, json={"context_turns": 51}).status_code
+        == 400
+    )
 
 
 def test_failed_provider_result_is_sent_to_metering_boundary(client, friend, monkeypatch):

@@ -2,7 +2,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ArrowLeft, Crown, ShieldCheck, Sparkles, Ticket, ChevronRight, Check,
+  ArrowLeft,
+  Crown,
+  ShieldCheck,
+  Sparkles,
+  Ticket,
+  ChevronRight,
+  Check,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { vipApi } from '../api'
@@ -18,15 +24,21 @@ const plans = ref([])
 const loading = ref(true)
 
 const isVip = computed(() => status.value?.is_vip || false)
-const untilText = computed(() =>
-  status.value?.vip_until ? fmtDate(status.value.vip_until) : ''
-)
+const untilText = computed(() => (status.value?.vip_until ? fmtDate(status.value.vip_until) : ''))
 
 const benefits = [
-  { icon: Sparkles, title: 'AI 问答权限', sub: '免费每天少量次数，VIP 包月有效期内不限量，可查看当日用量' },
+  {
+    icon: Sparkles,
+    title: 'AI 问答权限',
+    sub: '免费每天少量次数，VIP 包月有效期内不限量，可查看当日用量',
+  },
   { icon: ShieldCheck, title: '功能申请免审核', sub: '免人工审批，功能以站点开放状态为准' },
   { icon: Crown, title: 'VIP 专属标识', sub: '个人中心展示会员身份' },
-  { icon: Ticket, title: '资料区权益', sub: '发布网盘资料，查看完整链接与提取码；精品资料需 VIP 查看' },
+  {
+    icon: Ticket,
+    title: '资料区权益',
+    sub: '发布网盘资料，查看完整链接与提取码；精品资料需 VIP 查看',
+  },
 ]
 
 async function load() {
@@ -68,10 +80,14 @@ onMounted(load)
         <div class="vh-state">
           <template v-if="loading">读取中…</template>
           <template v-else-if="status?.legacy_permanent">VIP · 历史永久权益</template>
-          <template v-else-if="isVip">VIP 有效期至 {{ untilText }} · 剩余 {{ status.days_left }} 天</template>
+          <template v-else-if="isVip"
+            >VIP 有效期至 {{ untilText }} · 剩余 {{ status.days_left }} 天</template
+          >
           <template v-else>尚未开通 VIP</template>
         </div>
-        <div v-if="status?.legacy_permanent" class="vh-legacy">账号记录为历史永久 VIP；当前权益按站点会员状态使用，如需续期可使用邀请码。</div>
+        <div v-if="status?.legacy_permanent" class="vh-legacy">
+          账号记录为历史永久 VIP；当前权益按站点会员状态使用，如需续期可使用邀请码。
+        </div>
         <div class="vh-actions">
           <button class="btn btn-accent" @click="router.push('/vip/redeem')">
             <Ticket :size="17" />{{ isVip ? '邀请码续期' : '邀请码开通' }}
@@ -92,7 +108,9 @@ onMounted(load)
             <div class="benefit-sub">有效期 {{ p.days }} 天</div>
           </div>
         </div>
-        <div v-if="plans.length" class="plan-note">以上为当前套餐展示价；开通或续期使用邀请码，不自动扣费。</div>
+        <div v-if="plans.length" class="plan-note">
+          以上为当前套餐展示价；开通或续期使用邀请码，不自动扣费。
+        </div>
       </div>
 
       <!-- 权益 -->
@@ -207,7 +225,7 @@ onMounted(load)
   margin-top: 8px;
   font-size: 12px;
   line-height: 1.7;
-  opacity: .85;
+  opacity: 0.85;
 }
 .benefit-row {
   display: flex;

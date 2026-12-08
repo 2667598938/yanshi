@@ -33,7 +33,9 @@ async function saveEdit() {
     editing.value = false
     scheduleSync(0)
     toast('修改已保存在本机，联网后同步')
-  } catch (e) { toast(e.message) }
+  } catch (e) {
+    toast(e.message)
+  }
 }
 
 const id = computed(() => Number(route.params.id))
@@ -52,8 +54,13 @@ async function load() {
     comments.value = cs
   } catch (e) {
     const cached = !e.status ? (await cachedPosts()).find((p) => p.id === id.value) : null
-    if (cached) { post.value = cached; toast('离线中，显示本机帖子') }
-    else { toast(e.message); router.replace('/posts') }
+    if (cached) {
+      post.value = cached
+      toast('离线中，显示本机帖子')
+    } else {
+      toast(e.message)
+      router.replace('/posts')
+    }
   } finally {
     loading.value = false
   }
@@ -87,7 +94,7 @@ async function send() {
 async function removeComment(c) {
   let reason = ''
   if (auth.isAdmin && !c.mine) {
-    reason = (await askInput('删除原因（必填，会通知作者）', { minLength: 5 }) || '').trim()
+    reason = ((await askInput('删除原因（必填，会通知作者）', { minLength: 5 })) || '').trim()
     if (reason.length < 5) return toast('删除原因至少5字')
   }
   if (!(await askConfirm('删除这条评论？', { danger: true }))) return
@@ -103,13 +110,15 @@ async function removeComment(c) {
 async function removePost() {
   let reason = ''
   if (auth.isAdmin && !post.value?.mine) {
-    reason = (await askInput('删除原因（必填，会通知作者）', { minLength: 5 }) || '').trim()
+    reason = ((await askInput('删除原因（必填，会通知作者）', { minLength: 5 })) || '').trim()
     if (reason.length < 5) return toast('删除原因至少5字')
   }
   if (!(await askConfirm('删除这条动态？', { danger: true }))) return
   try {
-    if (post.value.mine) { await queuePostDelete(post.value); scheduleSync(0) }
-    else await postApi.remove(id.value, reason, post.value?.revision)
+    if (post.value.mine) {
+      await queuePostDelete(post.value)
+      scheduleSync(0)
+    } else await postApi.remove(id.value, reason, post.value?.revision)
     toast('已删除')
     router.replace('/posts')
   } catch (e) {
@@ -118,6 +127,10 @@ async function removePost() {
 }
 
 onMounted(load)
+function startEditing() {
+  editText.value = post.value.content
+  editing.value = true
+}
 </script>
 
 <template>
@@ -125,7 +138,9 @@ onMounted(load)
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">动态详情</div>
-      <button v-if="post?.can_delete" class="del-btn" @click="removePost"><Trash2 :size="17" /></button>
+      <button v-if="post?.can_delete" class="del-btn" @click="removePost">
+        <Trash2 :size="17" />
+      </button>
     </div>
 
     <div class="page">
@@ -141,7 +156,13 @@ onMounted(load)
           </div>
           <div class="p-content">{{ post.content }}</div>
           <div v-if="post.pending" class="p-time">本机修改待同步</div>
-          <button v-if="post.mine && !editing" class="btn btn-outline btn-sm mt8" @click="editText = post.content; editing = true">编辑动态</button>
+          <button
+            v-if="post.mine && !editing"
+            class="btn btn-outline btn-sm mt8"
+            @click="startEditing"
+          >
+            编辑动态
+          </button>
           <div v-if="editing">
             <textarea v-model="editText" class="input mt8" rows="5" maxlength="2000"></textarea>
             <button class="btn btn-primary mt8" @click="saveEdit">保存修改</button>
@@ -157,7 +178,9 @@ onMounted(load)
               <div class="cmt-head">
                 <span class="cmt-name">{{ c.author?.nickname }}</span>
                 <span class="cmt-time">{{ fmtTime(c.created_at) }}</span>
-                <button v-if="c.can_delete" class="cmt-del" @click="removeComment(c)"><Trash2 :size="13" /></button>
+                <button v-if="c.can_delete" class="cmt-del" @click="removeComment(c)">
+                  <Trash2 :size="13" />
+                </button>
               </div>
               <div class="cmt-text">{{ c.content }}</div>
               <button class="reply-btn" @click="reply(c)">回复</button>
@@ -167,7 +190,9 @@ onMounted(load)
                 <span class="cmt-name">{{ r.author?.nickname }}</span>
                 <span v-if="r.reply_to" class="cmt-reply-to">回复 @{{ r.reply_to }}</span>
                 <span class="cmt-time">{{ fmtTime(r.created_at) }}</span>
-                <button v-if="r.can_delete" class="cmt-del" @click="removeComment(r)"><Trash2 :size="13" /></button>
+                <button v-if="r.can_delete" class="cmt-del" @click="removeComment(r)">
+                  <Trash2 :size="13" />
+                </button>
               </div>
               <div class="cmt-text">{{ r.content }}</div>
               <button class="reply-btn" @click="reply(r)">回复</button>
@@ -191,29 +216,165 @@ onMounted(load)
 </template>
 
 <style scoped>
-.back { border: none; background: #fff; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--sub); cursor: pointer; box-shadow: var(--shadow-soft); }
-.del-btn { margin-left: auto; border: none; background: #fdecec; color: var(--red); width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.post-head { display: flex; align-items: center; gap: 9px; }
-.p-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #eef3f9; }
-.p-name { font-size: 14px; font-weight: 700; }
-.p-time { font-size: 12px; color: var(--faint); margin-top: 1px; }
-.p-content { margin-top: 12px; font-size: 14px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
-.comments { padding: 4px 16px; }
-.cmt { padding: 12px 0; border-bottom: 1px solid var(--line); }
-.cmt:last-child { border-bottom: none; }
-.cmt.child { margin-left: 14px; padding-left: 12px; border-left: 2px solid var(--line); border-bottom: 1px solid var(--line); }
-.cmt-head { display: flex; align-items: baseline; gap: 7px; }
-.cmt-name { font-size: 14px; font-weight: 700; }
-.cmt-reply-to { font-size: 12px; color: var(--primary); }
-.cmt-time { margin-left: auto; font-size: 12px; color: var(--faint); }
-.cmt-del { border: none; background: none; color: var(--faint); cursor: pointer; padding: 0; display: inline-flex; }
-.cmt-text { margin-top: 4px; font-size: 14px; line-height: 1.7; color: var(--ink); word-break: break-word; }
-.reply-btn { border: none; background: none; color: var(--faint); font-size: 12px; cursor: pointer; padding: 3px 0 0; }
-.composer { margin-top: 14px; }
-.reply-hint { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--primary); background: #eef4fb; border-radius: 9px; padding: 7px 10px; margin-bottom: 8px; }
-.reply-hint button { border: none; background: none; color: var(--faint); cursor: pointer; font-size: 12px; }
-.composer-row { display: flex; gap: 8px; }
-.composer-row input { flex: 1; height: 44px; border: 1px solid var(--line); border-radius: 999px; padding: 0 16px; font-size: 14px; background: #fff; outline: none; }
-.composer-row button { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.composer-row button:disabled { opacity: .5; }
+.back {
+  border: none;
+  background: #fff;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sub);
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+.del-btn {
+  margin-left: auto;
+  border: none;
+  background: #fdecec;
+  color: var(--red);
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.post-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.p-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #eef3f9;
+}
+.p-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.p-time {
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 1px;
+}
+.p-content {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.comments {
+  padding: 4px 16px;
+}
+.cmt {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cmt:last-child {
+  border-bottom: none;
+}
+.cmt.child {
+  margin-left: 14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.cmt-head {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.cmt-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.cmt-reply-to {
+  font-size: 12px;
+  color: var(--primary);
+}
+.cmt-time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--faint);
+}
+.cmt-del {
+  border: none;
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+}
+.cmt-text {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink);
+  word-break: break-word;
+}
+.reply-btn {
+  border: none;
+  background: none;
+  color: var(--faint);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 3px 0 0;
+}
+.composer {
+  margin-top: 14px;
+}
+.reply-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--primary);
+  background: #eef4fb;
+  border-radius: 9px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+}
+.reply-hint button {
+  border: none;
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+  font-size: 12px;
+}
+.composer-row {
+  display: flex;
+  gap: 8px;
+}
+.composer-row input {
+  flex: 1;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 16px;
+  font-size: 14px;
+  background: #fff;
+  outline: none;
+}
+.composer-row button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.composer-row button:disabled {
+  opacity: 0.5;
+}
 </style>

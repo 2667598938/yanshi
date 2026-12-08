@@ -4,14 +4,12 @@
    ============================================================ */
 :root {
   --font-sans:
-    Inter, 'MiSans VF', 'Noto Sans SC', -apple-system, BlinkMacSystemFont,
-    'SF Pro Text', 'Segoe UI', 'HarmonyOS Sans SC', 'PingFang SC',
-    'Hiragino Sans GB', 'Noto Sans CJK SC', 'Source Han Sans SC',
-    'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+    Inter, 'MiSans VF', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    'Segoe UI', 'HarmonyOS Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC',
+    'Source Han Sans SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
   --font-number:
-    Inter, 'MiSans VF', 'Noto Sans SC', 'SF Pro Text', 'Segoe UI',
-    Roboto, -apple-system, BlinkMacSystemFont, 'PingFang SC',
-    'Microsoft YaHei', sans-serif;
+    Inter, 'MiSans VF', 'Noto Sans SC', 'SF Pro Text', 'Segoe UI', Roboto, -apple-system,
+    BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
 
   --text-xs: 12px;
   --text-sm: 13px;
@@ -48,35 +46,73 @@ html body {
   font-synthesis: none;
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   margin: 0;
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
 }
 
-h1 { font-size: var(--text-2xl); line-height: var(--leading-tight); }
-h2 { font-size: var(--text-xl); line-height: var(--leading-tight); }
-h3 { font-size: var(--text-lg); line-height: var(--leading-snug); }
-h4 { font-size: var(--text-md); line-height: var(--leading-snug); }
-h5 { font-size: var(--text-base); line-height: var(--leading-snug); }
-h6 { font-size: var(--text-sm); line-height: var(--leading-snug); }
+h1 {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+}
+h2 {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+h3 {
+  font-size: var(--text-lg);
+  line-height: var(--leading-snug);
+}
+h4 {
+  font-size: var(--text-md);
+  line-height: var(--leading-snug);
+}
+h5 {
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+}
+h6 {
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
 
-p { margin: 0; }
-small { font-size: var(--text-xs); line-height: var(--leading-snug); }
-b, strong { font-weight: var(--weight-bold); }
+p {
+  margin: 0;
+}
+small {
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+b,
+strong {
+  font-weight: var(--weight-bold);
+}
 
-button, input, textarea, select {
+button,
+input,
+textarea,
+select {
   font-family: inherit;
 }
 
-input, textarea, select {
+input,
+textarea,
+select {
   font-size: var(--text-md);
   line-height: var(--leading-snug);
 }
 
 /* 16px 可避免 iOS Safari 聚焦输入框时自动放大 */
 @media (max-width: 600px) {
-  input, textarea, select {
+  input,
+  textarea,
+  select {
     font-size: var(--text-md);
   }
 }
@@ -189,8 +225,12 @@ html body .card.card {
 
 /* ---------- 桌面端保持更稳的标题和阅读节奏 ---------- */
 @media (min-width: 960px) {
-  h1 { font-size: var(--text-3xl); }
-  h2 { font-size: var(--text-2xl); }
+  h1 {
+    font-size: var(--text-3xl);
+  }
+  h2 {
+    font-size: var(--text-2xl);
+  }
 
   html body .nav-title.nav-title {
     font-size: var(--text-2xl);

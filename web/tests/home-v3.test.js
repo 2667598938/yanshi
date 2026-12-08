@@ -26,12 +26,27 @@ const state = vi.hoisted(() => ({
     stars: { balance: 37, rules: {}, events: [] },
     highlights: [{ id: 1, date: '2026-12-01', text: '数学刷完一套真题' }],
     slots: [{ id: 1, title: '背单词', subject: '英语', minutes: 25 }],
-    overview: { date: '2026-12-01', tasks_done: 2, tasks_total: 4, focus_minutes_today: 90, mistakes: 12, stars: 37, streak: 5, papers: 3, cloze_cards: 8 },
+    overview: {
+      date: '2026-12-01',
+      tasks_done: 2,
+      tasks_total: 4,
+      focus_minutes_today: 90,
+      mistakes: 12,
+      stars: 37,
+      streak: 5,
+      papers: 3,
+      cloze_cards: 8,
+    },
   },
 }))
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: state.push }), useRoute: () => ({ query: {} }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1, nickname: '研友', exam_date: '2026-11-06' } }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: state.push }),
+  useRoute: () => ({ query: {} }),
+}))
+vi.mock('../src/stores/auth', () => ({
+  useAuthStore: () => ({ user: { id: 1, nickname: '研友', exam_date: '2026-11-06' } }),
+}))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: state.save }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: state.toast }) }))
 vi.mock('../src/api/http', () => {
@@ -46,7 +61,8 @@ vi.mock('../src/api/http', () => {
     throw new Error('未知接口 ' + path)
   })
   const post = vi.fn(async (path, body) => {
-    if (path === '/v3/bio-clock') return { date: '2026-12-01', item_key: body.item_key, done: body.done }
+    if (path === '/v3/bio-clock')
+      return { date: '2026-12-01', item_key: body.item_key, done: body.done }
     if (path === '/v3/leave-passes') {
       if (state.leaveError) throw new Error(state.leaveError)
       state.fixtures.streak.leave_used += 1
@@ -59,11 +75,28 @@ vi.mock('../src/api/http', () => {
       return row
     }
     if (path === '/v3/quick-task-slots') {
-      const row = { id: 7, title: body.title, subject: body.subject, minutes: body.minutes, sort: 0 }
+      const row = {
+        id: 7,
+        title: body.title,
+        subject: body.subject,
+        minutes: body.minutes,
+        sort: 0,
+      }
       state.fixtures.slots.push(row)
       return row
     }
-    if (path === '/v3/quick-task-slots/1/start') return { id: 'task-x', type: 'task', title: '背单词', subjectId: '英语', dueDate: '2026-12-01', estimatedMin: 25, done: 0, record_id: 'task-x', revision: 1 }
+    if (path === '/v3/quick-task-slots/1/start')
+      return {
+        id: 'task-x',
+        type: 'task',
+        title: '背单词',
+        subjectId: '英语',
+        dueDate: '2026-12-01',
+        estimatedMin: 25,
+        done: 0,
+        record_id: 'task-x',
+        revision: 1,
+      }
     if (path === '/v3/tasks/rollover') return clone(state.rolloverResult)
     throw new Error('未知接口 ' + path)
   })
@@ -95,7 +128,13 @@ beforeEach(() => {
   http.del.mockClear()
   state.leaveError = null
   state.checkinResult = { date: '2026-12-01', already: false, stars_awarded: 5 }
-  state.fixtures.streak = { date: '2026-12-01', streak: 5, today_valid: false, leave_used: 1, leave_limit: 2 }
+  state.fixtures.streak = {
+    date: '2026-12-01',
+    streak: 5,
+    today_valid: false,
+    leave_used: 1,
+    leave_limit: 2,
+  }
   state.fixtures.highlights = [{ id: 1, date: '2026-12-01', text: '数学刷完一套真题' }]
   state.fixtures.slots = [{ id: 1, title: '背单词', subject: '英语', minutes: 25 }]
 })
@@ -103,12 +142,18 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount()
   wrapper = null
-  try { useClockStore().stop() } catch { /* 已卸载 */ }
+  try {
+    useClockStore().stop()
+  } catch {
+    /* 已卸载 */
+  }
   vi.useRealTimers()
 })
 
 async function renderHome() {
-  wrapper = mount(HomeView, { global: { plugins: [pinia], stubs: { SchoolHero: true, RouterLink: routerLinkStub } } })
+  wrapper = mount(HomeView, {
+    global: { plugins: [pinia], stubs: { SchoolHero: true, RouterLink: routerLinkStub } },
+  })
   await flushPromises()
 }
 
@@ -121,7 +166,11 @@ describe('W2 今日首页 v3 卡片', () => {
     await wrapper.get('[aria-label="任务时段"]').setValue('evening')
     await wrapper.get('[aria-label="新任务"]').setValue('晚间复习')
     await wrapper.get('.today-tasks form').trigger('submit')
-    expect(add).toHaveBeenCalledWith({ title: '晚间复习', dueDate: useClockStore().today, dayPeriod: 'evening' })
+    expect(add).toHaveBeenCalledWith({
+      title: '晚间复习',
+      dueDate: useClockStore().today,
+      dayPeriod: 'evening',
+    })
     add.mockRestore()
   })
   it('加载后展示接口返回的真实数字：连续 5 天、星光 37、请假 1/2、生物钟与高光、快捷槽', async () => {
@@ -213,7 +262,11 @@ describe('W2 今日首页 v3 卡片', () => {
     await wrapper.find('input[aria-label="预计分钟"]').setValue(15)
     await wrapper.find('.v3-slot-form').trigger('submit')
     await flushPromises()
-    expect(http.post).toHaveBeenCalledWith('/v3/quick-task-slots', { title: '默写公式', subject: '数学', minutes: 15 })
+    expect(http.post).toHaveBeenCalledWith('/v3/quick-task-slots', {
+      title: '默写公式',
+      subject: '数学',
+      minutes: 15,
+    })
     expect(wrapper.text()).toContain('默写公式')
     await wrapper.find('button[aria-label="删除快捷任务 背单词"]').trigger('click')
     await flushPromises()

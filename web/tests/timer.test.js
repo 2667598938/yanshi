@@ -20,8 +20,10 @@ const atMinute = (n) => vi.setSystemTime(base + n * 60000)
 
 it('25 分钟有效专注和 10 分钟暂停序列化一致', async () => {
   timer.start({ subjectId: 'math', mode: 'stopwatch' })
-  atMinute(10); timer.pause()
-  atMinute(20); timer.resume()
+  atMinute(10)
+  timer.pause()
+  atMinute(20)
+  timer.resume()
   atMinute(35)
   const result = await timer.finish(false)
   expect(result.actualSec).toBe(1500)
@@ -32,10 +34,14 @@ it('25 分钟有效专注和 10 分钟暂停序列化一致', async () => {
 
 it('多次暂停累计 35 分钟，每次小于 30 分钟仍正常完成', async () => {
   timer.start({ subjectId: 'math', mode: 'stopwatch' })
-  atMinute(5); timer.pause()
-  atMinute(15); timer.resume()
-  atMinute(20); timer.pause()
-  atMinute(45); timer.resume()
+  atMinute(5)
+  timer.pause()
+  atMinute(15)
+  timer.resume()
+  atMinute(20)
+  timer.pause()
+  atMinute(45)
+  timer.resume()
   atMinute(50)
   const result = await timer.finish(false)
   expect(result.status).toBe('done')
@@ -46,7 +52,8 @@ it('多次暂停累计 35 分钟，每次小于 30 分钟仍正常完成', async
 
 it('后台暂停超过上限直接恢复也会判为暂停超时', async () => {
   timer.start({ subjectId: 'math', mode: 'stopwatch' })
-  atMinute(5); timer.pause()
+  atMinute(5)
+  timer.pause()
   atMinute(36)
   const result = await timer.resume()
   expect(result.status).toBe('quit')
@@ -57,7 +64,8 @@ it('后台暂停超过上限直接恢复也会判为暂停超时', async () => {
 
 it('暂停中手动结束不计入尚未恢复的暂停', async () => {
   timer.start({ subjectId: 'math', mode: 'stopwatch' })
-  atMinute(5); timer.pause()
+  atMinute(5)
+  timer.pause()
   atMinute(15)
   const result = await timer.finish(false)
   expect(result.actualSec).toBe(300)
@@ -92,10 +100,20 @@ it('180 分钟倒计时到计划时长按正常完成结算', async () => {
 
 it('正向计时超 180 分钟和主动放弃保留时长', async () => {
   timer.start({ subjectId: 'math', mode: 'stopwatch' })
-  atMinute(181); timer.now = Date.now(); timer.checkLimits()
+  atMinute(181)
+  timer.now = Date.now()
+  timer.checkLimits()
   await vi.waitFor(() => expect(timer.lastFinished).not.toBeNull())
-  expect(timer.lastFinished.session).toMatchObject({ actualSec: 10800, status: 'quit', end_reason: 'timeout' })
+  expect(timer.lastFinished.session).toMatchObject({
+    actualSec: 10800,
+    status: 'quit',
+    end_reason: 'timeout',
+  })
   timer.start({ subjectId: 'math', mode: 'stopwatch' })
   vi.setSystemTime(Date.now() + 5 * 60000)
-  expect(await timer.abort()).toMatchObject({ actualSec: 300, status: 'quit', end_reason: 'abandoned' })
+  expect(await timer.abort()).toMatchObject({
+    actualSec: 300,
+    status: 'quit',
+    end_reason: 'abandoned',
+  })
 })

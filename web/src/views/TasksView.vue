@@ -2,7 +2,14 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ChevronLeft, Plus, Check, Trash2, Pencil, AlertTriangle, Play, ListChecks,
+  ChevronLeft,
+  Plus,
+  Check,
+  Trash2,
+  Pencil,
+  AlertTriangle,
+  Play,
+  ListChecks,
 } from 'lucide-vue-next'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import { useTasksStore } from '../stores/tasks'
@@ -34,26 +41,33 @@ const fDue = ref(todayKey())
 const fEstimated = ref(0)
 
 const today = computed(() => clock.today)
-const overdue = computed(() =>
-  tasks.open.filter((t) => t.dueDate && t.dueDate < today.value))
-const todayTasks = computed(() =>
-  tasks.open.filter((t) => t.dueDate === today.value))
+const overdue = computed(() => tasks.open.filter((t) => t.dueDate && t.dueDate < today.value))
+const todayTasks = computed(() => tasks.open.filter((t) => t.dueDate === today.value))
 const future = computed(() =>
   tasks.open
     .filter((t) => !t.dueDate || t.dueDate > today.value)
-    .sort((a, b) => (a.dueDate||'9999').localeCompare(b.dueDate||'9999')))
+    .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')),
+)
 const doneList = computed(() =>
-  tasks.list.filter((t) => t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,30))
+  tasks.list
+    .filter((t) => t.done)
+    .sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0))
+    .slice(0, 30),
+)
 
 const todayTotal = computed(() => tasks.todayAll.length)
 const todayCompleted = computed(() => tasks.todayAll.filter((t) => t.done).length)
-const todayRate = computed(() => todayTotal.value
-  ? Math.round((todayCompleted.value / todayTotal.value) * 100)
-  : null)
+const todayRate = computed(() =>
+  todayTotal.value ? Math.round((todayCompleted.value / todayTotal.value) * 100) : null,
+)
 
 const dueLabel = computed(() => {
   if (!fDue.value) return ''
-  try { return mdWeekLabel(fDue.value) } catch { return '' }
+  try {
+    return mdWeekLabel(fDue.value)
+  } catch {
+    return ''
+  }
 })
 function stepEstimated(delta) {
   fEstimated.value = Math.max(0, Math.min(1440, (Number(fEstimated.value) || 0) + delta))
@@ -63,7 +77,7 @@ function subjOf(id) {
   return subjects.byId[id] || subjects.byId.other
 }
 function dateLabel(key) {
-  if(!key)return '未设截止日期'
+  if (!key) return '未设截止日期'
   if (key === today.value) return '今天'
   return mdWeekLabel(key)
 }
@@ -89,8 +103,10 @@ function openEdit(t) {
   sheet.value = true
 }
 function focusTask(task) {
-  router.push({ path: '/focus', query: { taskId: task.id, subjectId: task.subjectId,
-    content: task.title.slice(0, 100) } })
+  router.push({
+    path: '/focus',
+    query: { taskId: task.id, subjectId: task.subjectId, content: task.title.slice(0, 100) },
+  })
 }
 async function save() {
   if (saving.value) return
@@ -104,7 +120,7 @@ async function save() {
     phase: fPhase.value,
     acceptCriteria: fCriteria.value,
     dueDate: fDue.value,
-    estimatedMin: Math.max(0, Math.min(1440, Math.trunc(Number(fEstimated.value)||0))),
+    estimatedMin: Math.max(0, Math.min(1440, Math.trunc(Number(fEstimated.value) || 0))),
   }
   saving.value = true
   try {
@@ -116,8 +132,11 @@ async function save() {
       toast('已添加任务')
     }
     sheet.value = false
-  } catch (e) { toast(e.message || '任务保存失败，请重试') }
-  finally { saving.value = false }
+  } catch (e) {
+    toast(e.message || '任务保存失败，请重试')
+  } finally {
+    saving.value = false
+  }
 }
 async function toggleTask(task) {
   const wasDone = task.done
@@ -140,191 +159,307 @@ async function remove(id) {
 <template>
   <div class="nav">
     <router-link v-if="guest" to="/login" class="btn btn-outline">登录</router-link>
-    <button v-else class="back-btn" aria-label="返回" @click="router.back()"><ChevronLeft :size="20" /></button>
+    <button v-else class="back-btn" aria-label="返回" @click="router.back()">
+      <ChevronLeft :size="20" />
+    </button>
     <div>
       <div class="nav-title">{{ guest ? '游客任务' : '任务计划' }}</div>
-      <div class="nav-sub">{{ guest ? '任务保存在此浏览器。登录后仍保留在游客空间。' : '用验收标准检验，不只看时长' }}</div>
+      <div class="nav-sub">
+        {{ guest ? '任务保存在此浏览器。登录后仍保留在游客空间。' : '用验收标准检验，不只看时长' }}
+      </div>
     </div>
   </div>
 
   <div class="task-workspace">
-  <div class="page">
-    <!-- 今日完成率 -->
-    <div class="rate-card">
-      <div class="rate-l">
-        <div class="rate-num tnum" :class="{ 'is-empty': todayRate === null }">{{ todayRate === null ? '暂无' : todayRate + '%' }}</div>
-        <div class="rate-cap">今日计划完成率（按截止日）</div>
-        <small>今天实际完成 {{tasks.doneCountBetween(today,today)}} 项，包含补做的旧任务</small>
-      </div>
-      <div class="rate-r">
-        <div>今天 {{ todayCompleted }}/{{ todayTotal }} 项</div>
-        <div v-if="overdue.length" class="overdue">
-          <AlertTriangle :size="13" /> {{ overdue.length }} 项已逾期
-        </div>
-      </div>
-    </div>
-
-    <button class="btn btn-primary btn-block mt12" @click="openAdd">
-      <Plus :size="18" />新建任务
-    </button>
-
-    <!-- 逾期 -->
-    <template v-if="overdue.length">
-      <div class="section-title">已逾期</div>
-      <div class="card">
-        <div v-for="t in overdue" :key="t.id" class="task-row">
-          <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
-          <div class="task-body" @click="openEdit(t)">
-            <div class="task-title danger">{{ t.title }}</div>
-            <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
-            <div v-if="t.acceptCriteria" class="task-crit">{{ t.acceptCriteria }}</div>
-            <div class="task-meta">
-              <span class="meta-subj" :style="{ color: subjOf(t.subjectId)?.color }">
-                <SubjectIcon :name="subjOf(t.subjectId)?.icon" :size="12" />
-                {{ subjOf(t.subjectId)?.name }}
-              </span>
-              <span class="phase-tag" :style="{ background: (PHASE_MAP[t.phase]?.color || '#999') + '1a', color: PHASE_MAP[t.phase]?.color }">
-                {{ PHASE_MAP[t.phase]?.name }}
-              </span>
-              <span class="due overdue-text">{{ dateLabel(t.dueDate) }}</span>
-            </div>
+    <div class="page">
+      <!-- 今日完成率 -->
+      <div class="rate-card">
+        <div class="rate-l">
+          <div class="rate-num tnum" :class="{ 'is-empty': todayRate === null }">
+            {{ todayRate === null ? '暂无' : todayRate + '%' }}
           </div>
-          <button class="del" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)"><Trash2 :size="15" /></button>
-          <button v-if="!guest" class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
-          <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)"><Pencil :size="15" /></button>
+          <div class="rate-cap">今日计划完成率（按截止日）</div>
+          <small
+            >今天实际完成 {{ tasks.doneCountBetween(today, today) }} 项，包含补做的旧任务</small
+          >
         </div>
-      </div>
-    </template>
-
-    <!-- 今日 -->
-    <div class="section-title">今天</div>
-    <div class="card">
-      <div v-if="!todayTasks.length" class="empty">今天没有任务，新建一个吧</div>
-      <div v-for="t in todayTasks" :key="t.id" class="task-row">
-        <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
-        <div class="task-body" @click="openEdit(t)">
-          <div class="task-title">{{ t.title }}</div>
-          <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
-          <div v-if="t.acceptCriteria" class="task-crit">{{ t.acceptCriteria }}</div>
-          <div class="task-meta">
-            <span class="meta-subj" :style="{ color: subjOf(t.subjectId)?.color }">
-              <SubjectIcon :name="subjOf(t.subjectId)?.icon" :size="12" />
-              {{ subjOf(t.subjectId)?.name }}
-            </span>
-            <span class="phase-tag" :style="{ background: (PHASE_MAP[t.phase]?.color || '#999') + '1a', color: PHASE_MAP[t.phase]?.color }">
-              {{ PHASE_MAP[t.phase]?.name }}
-            </span>
+        <div class="rate-r">
+          <div>今天 {{ todayCompleted }}/{{ todayTotal }} 项</div>
+          <div v-if="overdue.length" class="overdue">
+            <AlertTriangle :size="13" /> {{ overdue.length }} 项已逾期
           </div>
         </div>
-        <button v-if="!guest" class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
-        <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)"><Pencil :size="15" /></button>
-      </div>
-    </div>
-
-    <!-- 未来 -->
-    <template v-if="future.length">
-      <div class="section-title">其他待办</div>
-      <div class="card">
-        <div v-for="t in future" :key="t.id" class="task-row">
-          <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
-          <div class="task-body" @click="openEdit(t)">
-            <div class="task-title">{{ t.title }}</div>
-            <div class="task-crit">已投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟 · 预估 {{t.estimatedMin||0}} 分钟</div>
-            <div v-if="t.acceptCriteria" class="task-crit">{{ t.acceptCriteria }}</div>
-            <div class="task-meta">
-              <span class="meta-subj" :style="{ color: subjOf(t.subjectId)?.color }">
-                <SubjectIcon :name="subjOf(t.subjectId)?.icon" :size="12" />
-                {{ subjOf(t.subjectId)?.name }}
-              </span>
-              <span class="phase-tag" :style="{ background: (PHASE_MAP[t.phase]?.color || '#999') + '1a', color: PHASE_MAP[t.phase]?.color }">
-                {{ PHASE_MAP[t.phase]?.name }}
-              </span>
-              <span class="due">{{ dateLabel(t.dueDate) }}</span>
-            </div>
-          </div>
-          <button v-if="!guest" class="edit" title="为此任务专注" :aria-label="`为此任务专注：${t.title}`" @click="focusTask(t)"><Play :size="15" /></button>
-          <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)"><Pencil :size="15" /></button>
-        </div>
-      </div>
-    </template>
-
-    <!-- 已完成 -->
-    <template v-if="doneList.length">
-      <div class="section-title">已完成</div>
-      <div class="card">
-        <div v-for="t in doneList" :key="t.id" class="task-row done">
-          <button class="check on" :aria-label="`重开任务：${t.title}`" @click="toggleTask(t)"><Check :size="15" :stroke-width="3" /></button>
-          <div class="task-body">
-            <div class="task-title">{{ t.title }}</div>
-            <div class="task-crit">累计投入 {{Math.round((taskEffort[t.id]||0)/60)}} 分钟</div>
-          </div>
-          <button class="del" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)"><Trash2 :size="15" /></button>
-        </div>
-      </div>
-    </template>
-  </div>
-
-  <!-- 新建/编辑 -->
-  <div v-if="sheet" class="mask task-editor-mask" @click.self="sheet = false">
-    <div class="sheet">
-      <div class="sheet-title">{{ editingId ? '编辑任务' : '新建任务' }}</div>
-
-      <div class="f-label">任务标题</div>
-      <input v-model="fTitle" class="input" placeholder="如：高数极限章节习题做完" maxlength="200" />
-
-      <div class="f-label">所属科目</div>
-      <div class="pill-row">
-        <button
-          v-for="s in subjects.active"
-          :key="s.id"
-          type="button"
-          class="pill"
-          :class="{ active: fSubject === s.id }"
-          :style="fSubject === s.id ? { background: s.color } : {}"
-          @click="fSubject = s.id"
-        ><span class="dot" :style="{ background: fSubject === s.id ? '#fff' : s.color }"></span>{{ s.name }}</button>
       </div>
 
-      <div class="f-label">考研阶段</div>
-      <div class="pill-row">
-        <button
-          v-for="p in PHASES"
-          :key="p.id"
-          class="pill"
-          :class="{ active: fPhase === p.id }"
-          :style="fPhase === p.id ? { background: p.color } : {}"
-          @click="fPhase = p.id"
-        >{{ p.name }}</button>
-      </div>
-
-      <div class="f-label">验收标准（做完的标准是什么）</div>
-      <textarea
-        v-model="fCriteria"
-        class="criteria-input"
-        rows="2"
-        placeholder="如：极限章节课后习题全做完、错题能独立讲清"
-      ></textarea>
-
-      <div class="form-grid">
-        <label class="form-field">
-          <span class="f-label">截止日期</span>
-          <input v-model="fDue" type="date" class="input" />
-          <span v-if="dueLabel" class="date-hint">{{ dueLabel }}</span>
-        </label>
-        <div class="form-field">
-          <span class="f-label">预计用时</span>
-          <div class="stepper"><button type="button" aria-label="预计用时减 15 分钟" @click="stepEstimated(-15)">−</button><span class="tnum">{{ fEstimated || 0 }} 分钟</span><button type="button" aria-label="预计用时加 15 分钟" @click="stepEstimated(15)">＋</button></div>
-          <span class="field-hint">0 表示未设置</span>
-        </div>
-      </div>
-
-      <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
-        <Check :size="18" />保存
+      <button class="btn btn-primary btn-block mt12" @click="openAdd">
+        <Plus :size="18" />新建任务
       </button>
-      <button class="btn btn-ghost btn-block mt8" @click="sheet = false">取消</button>
+
+      <!-- 逾期 -->
+      <template v-if="overdue.length">
+        <div class="section-title">已逾期</div>
+        <div class="card">
+          <div v-for="t in overdue" :key="t.id" class="task-row">
+            <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
+              <Check :size="15" :stroke-width="3" />
+            </button>
+            <div class="task-body" @click="openEdit(t)">
+              <div class="task-title danger">{{ t.title }}</div>
+              <div class="task-crit">
+                已投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟 · 预估
+                {{ t.estimatedMin || 0 }} 分钟
+              </div>
+              <div v-if="t.acceptCriteria" class="task-crit">{{ t.acceptCriteria }}</div>
+              <div class="task-meta">
+                <span class="meta-subj" :style="{ color: subjOf(t.subjectId)?.color }">
+                  <SubjectIcon :name="subjOf(t.subjectId)?.icon" :size="12" />
+                  {{ subjOf(t.subjectId)?.name }}
+                </span>
+                <span
+                  class="phase-tag"
+                  :style="{
+                    background: (PHASE_MAP[t.phase]?.color || '#999') + '1a',
+                    color: PHASE_MAP[t.phase]?.color,
+                  }"
+                >
+                  {{ PHASE_MAP[t.phase]?.name }}
+                </span>
+                <span class="due overdue-text">{{ dateLabel(t.dueDate) }}</span>
+              </div>
+            </div>
+            <button class="del" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)">
+              <Trash2 :size="15" />
+            </button>
+            <button
+              v-if="!guest"
+              class="edit"
+              title="为此任务专注"
+              :aria-label="`为此任务专注：${t.title}`"
+              @click="focusTask(t)"
+            >
+              <Play :size="15" />
+            </button>
+            <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)">
+              <Pencil :size="15" />
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <!-- 今日 -->
+      <div class="section-title">今天</div>
+      <div class="card">
+        <div v-if="!todayTasks.length" class="empty">今天没有任务，新建一个吧</div>
+        <div v-for="t in todayTasks" :key="t.id" class="task-row">
+          <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
+            <Check :size="15" :stroke-width="3" />
+          </button>
+          <div class="task-body" @click="openEdit(t)">
+            <div class="task-title">{{ t.title }}</div>
+            <div class="task-crit">
+              已投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟 · 预估
+              {{ t.estimatedMin || 0 }} 分钟
+            </div>
+            <div v-if="t.acceptCriteria" class="task-crit">{{ t.acceptCriteria }}</div>
+            <div class="task-meta">
+              <span class="meta-subj" :style="{ color: subjOf(t.subjectId)?.color }">
+                <SubjectIcon :name="subjOf(t.subjectId)?.icon" :size="12" />
+                {{ subjOf(t.subjectId)?.name }}
+              </span>
+              <span
+                class="phase-tag"
+                :style="{
+                  background: (PHASE_MAP[t.phase]?.color || '#999') + '1a',
+                  color: PHASE_MAP[t.phase]?.color,
+                }"
+              >
+                {{ PHASE_MAP[t.phase]?.name }}
+              </span>
+            </div>
+          </div>
+          <button
+            v-if="!guest"
+            class="edit"
+            title="为此任务专注"
+            :aria-label="`为此任务专注：${t.title}`"
+            @click="focusTask(t)"
+          >
+            <Play :size="15" />
+          </button>
+          <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)">
+            <Pencil :size="15" />
+          </button>
+        </div>
+      </div>
+
+      <!-- 未来 -->
+      <template v-if="future.length">
+        <div class="section-title">其他待办</div>
+        <div class="card">
+          <div v-for="t in future" :key="t.id" class="task-row">
+            <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
+              <Check :size="15" :stroke-width="3" />
+            </button>
+            <div class="task-body" @click="openEdit(t)">
+              <div class="task-title">{{ t.title }}</div>
+              <div class="task-crit">
+                已投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟 · 预估
+                {{ t.estimatedMin || 0 }} 分钟
+              </div>
+              <div v-if="t.acceptCriteria" class="task-crit">{{ t.acceptCriteria }}</div>
+              <div class="task-meta">
+                <span class="meta-subj" :style="{ color: subjOf(t.subjectId)?.color }">
+                  <SubjectIcon :name="subjOf(t.subjectId)?.icon" :size="12" />
+                  {{ subjOf(t.subjectId)?.name }}
+                </span>
+                <span
+                  class="phase-tag"
+                  :style="{
+                    background: (PHASE_MAP[t.phase]?.color || '#999') + '1a',
+                    color: PHASE_MAP[t.phase]?.color,
+                  }"
+                >
+                  {{ PHASE_MAP[t.phase]?.name }}
+                </span>
+                <span class="due">{{ dateLabel(t.dueDate) }}</span>
+              </div>
+            </div>
+            <button
+              v-if="!guest"
+              class="edit"
+              title="为此任务专注"
+              :aria-label="`为此任务专注：${t.title}`"
+              @click="focusTask(t)"
+            >
+              <Play :size="15" />
+            </button>
+            <button class="edit" :aria-label="`编辑任务：${t.title}`" @click="openEdit(t)">
+              <Pencil :size="15" />
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <!-- 已完成 -->
+      <template v-if="doneList.length">
+        <div class="section-title">已完成</div>
+        <div class="card">
+          <div v-for="t in doneList" :key="t.id" class="task-row done">
+            <button class="check on" :aria-label="`重开任务：${t.title}`" @click="toggleTask(t)">
+              <Check :size="15" :stroke-width="3" />
+            </button>
+            <div class="task-body">
+              <div class="task-title">{{ t.title }}</div>
+              <div class="task-crit">
+                累计投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟
+              </div>
+            </div>
+            <button class="del" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)">
+              <Trash2 :size="15" />
+            </button>
+          </div>
+        </div>
+      </template>
     </div>
-  </div>
-  <aside v-if="!sheet" class="workspace-placeholder"><ListChecks :size="32" /><h3>把目标拆成今天能完成的事</h3><p>从左侧列表选一个任务开始编辑，或点上方「新建任务」写清验收标准。右侧不会再重复一个入口。</p><div class="ws-kpis"><div><b>{{ todayTotal }}</b><span>今日任务</span></div><div><b>{{ todayCompleted }}</b><span>今日完成</span></div><div><b>{{ overdue.length }}</b><span>逾期</span></div></div></aside>
+
+    <!-- 新建/编辑 -->
+    <div v-if="sheet" class="mask task-editor-mask" @click.self="sheet = false">
+      <div class="sheet">
+        <div class="sheet-title">{{ editingId ? '编辑任务' : '新建任务' }}</div>
+
+        <div class="f-label">任务标题</div>
+        <input
+          v-model="fTitle"
+          class="input"
+          placeholder="如：高数极限章节习题做完"
+          maxlength="200"
+        />
+
+        <div class="f-label">所属科目</div>
+        <div class="pill-row">
+          <button
+            v-for="s in subjects.active"
+            :key="s.id"
+            type="button"
+            class="pill"
+            :class="{ active: fSubject === s.id }"
+            :style="fSubject === s.id ? { background: s.color } : {}"
+            @click="fSubject = s.id"
+          >
+            <span class="dot" :style="{ background: fSubject === s.id ? '#fff' : s.color }"></span
+            >{{ s.name }}
+          </button>
+        </div>
+
+        <div class="f-label">考研阶段</div>
+        <div class="pill-row">
+          <button
+            v-for="p in PHASES"
+            :key="p.id"
+            class="pill"
+            :class="{ active: fPhase === p.id }"
+            :style="fPhase === p.id ? { background: p.color } : {}"
+            @click="fPhase = p.id"
+          >
+            {{ p.name }}
+          </button>
+        </div>
+
+        <div class="f-label">验收标准（做完的标准是什么）</div>
+        <textarea
+          v-model="fCriteria"
+          class="criteria-input"
+          rows="2"
+          placeholder="如：极限章节课后习题全做完、错题能独立讲清"
+        ></textarea>
+
+        <div class="form-grid">
+          <label class="form-field">
+            <span class="f-label">截止日期</span>
+            <input v-model="fDue" type="date" class="input" />
+            <span v-if="dueLabel" class="date-hint">{{ dueLabel }}</span>
+          </label>
+          <div class="form-field">
+            <span class="f-label">预计用时</span>
+            <div class="stepper">
+              <button type="button" aria-label="预计用时减 15 分钟" @click="stepEstimated(-15)">
+                −</button
+              ><span class="tnum">{{ fEstimated || 0 }} 分钟</span
+              ><button type="button" aria-label="预计用时加 15 分钟" @click="stepEstimated(15)">
+                ＋
+              </button>
+            </div>
+            <span class="field-hint">0 表示未设置</span>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
+          <Check :size="18" />保存
+        </button>
+        <button class="btn btn-ghost btn-block mt8" @click="sheet = false">取消</button>
+      </div>
+    </div>
+    <aside v-if="!sheet" class="workspace-placeholder">
+      <ListChecks :size="32" />
+      <h3>把目标拆成今天能完成的事</h3>
+      <p>
+        从左侧列表选一个任务开始编辑，或点上方「新建任务」写清验收标准。右侧不会再重复一个入口。
+      </p>
+      <div class="ws-kpis">
+        <div>
+          <b>{{ todayTotal }}</b
+          ><span>今日任务</span>
+        </div>
+        <div>
+          <b>{{ todayCompleted }}</b
+          ><span>今日完成</span>
+        </div>
+        <div>
+          <b>{{ overdue.length }}</b
+          ><span>逾期</span>
+        </div>
+      </div>
+    </aside>
   </div>
 </template>
 
@@ -347,17 +482,31 @@ async function remove(id) {
   background: #f7f9fd;
   text-align: center;
 }
-.ws-kpis b { display: block; font-size: 17px; color: var(--ink); }
-.ws-kpis span { display: block; margin-top: 2px; font-size: 11px; color: var(--faint); }
+.ws-kpis b {
+  display: block;
+  font-size: 17px;
+  color: var(--ink);
+}
+.ws-kpis span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--faint);
+}
 .form-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-top: 4px;
 }
-.form-field .f-label { margin: 0; }
+.form-field .f-label {
+  margin: 0;
+}
 @media (max-width: 520px) {
-  .form-grid { grid-template-columns: 1fr; gap: 8px; }
+  .form-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
 }
 .back-btn {
   width: 36px;

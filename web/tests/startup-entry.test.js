@@ -8,13 +8,22 @@ import { authApi } from '../src/api'
 import { afterLogin } from '../src/sync/account'
 
 const state = vi.hoisted(() => ({ router: null }))
-vi.mock('../src/router', () => ({ get default() { return state.router } }))
-vi.mock('../src/api', () => ({ authApi: { refresh: vi.fn(), me: vi.fn() }, publicApi: { config: vi.fn(async () => ({ site_name: '研时' })) } }))
+vi.mock('../src/router', () => ({
+  get default() {
+    return state.router
+  },
+}))
+vi.mock('../src/api', () => ({
+  authApi: { refresh: vi.fn(), me: vi.fn() },
+  publicApi: { config: vi.fn(async () => ({ site_name: '研时' })) },
+}))
 vi.mock('../src/sync/account', () => ({ afterLogin: vi.fn(), afterLogout: vi.fn() }))
 vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ resumeOnLoad: vi.fn() }) }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ load: vi.fn() }) }))
 vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
-vi.mock('../src/stores/notifications', () => ({ useNotificationsStore: () => ({ start: vi.fn(), stop: vi.fn() }) }))
+vi.mock('../src/stores/notifications', () => ({
+  useNotificationsStore: () => ({ start: vi.fn(), stop: vi.fn() }),
+}))
 vi.mock('../src/stores/clock', () => ({ useClockStore: () => ({ start: vi.fn(), stop: vi.fn() }) }))
 vi.mock('../src/composables/useGroupPresence', () => ({ useGroupPresence: vi.fn() }))
 vi.mock('../src/composables/useTimerOwnership', () => ({ useTimerOwnership: vi.fn() }))
@@ -28,11 +37,19 @@ vi.mock('../src/components/OfflineBanner.vue', () => ({ default: { template: '<d
 beforeEach(() => {
   vi.resetAllMocks()
   document.body.innerHTML = '<div id="brand-opening"></div><div id="app">正在准备</div>'
-  state.router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: '/', name: 'home', component: { template: '<div>本人学习工作台</div>' } },
-    { path: '/login', name: 'login', component: { template: '<div>账号登录</div>' }, meta: { hideTabbar: true } },
-  ] })
-  state.router.beforeEach(to => authorizeRoute(to, useAuthStore()))
+  state.router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'home', component: { template: '<div>本人学习工作台</div>' } },
+      {
+        path: '/login',
+        name: 'login',
+        component: { template: '<div>账号登录</div>' },
+        meta: { hideTabbar: true },
+      },
+    ],
+  })
+  state.router.beforeEach((to) => authorizeRoute(to, useAuthStore()))
 })
 afterEach(async () => {
   document.getElementById('app')?.__vue_app__?.unmount()
@@ -42,11 +59,22 @@ afterEach(async () => {
 })
 // 注意：守卫把无任何资料（无梦校/考试日期/onboarding_state）的账号视为新用户，
 // 会重定向到 /onboarding；这里模拟的是回归老用户，所以 mock 用户带老用户资料。
-const oldUser = id => ({ id, role: 'member', target_school: 'fudan', exam_date: '2027-12-25', onboarding_state: 'done' })
+const oldUser = (id) => ({
+  id,
+  role: 'member',
+  target_school: 'fudan',
+  exam_date: '2027-12-25',
+  onboarding_state: 'done',
+})
 
 it('真实启动入口并行播放品牌层，等Cookie恢复后才进入本人首页', async () => {
   let resolve
-  authApi.refresh.mockImplementation(() => new Promise(done => { resolve = done }))
+  authApi.refresh.mockImplementation(
+    () =>
+      new Promise((done) => {
+        resolve = done
+      }),
+  )
   authApi.me.mockResolvedValue(oldUser(91))
   await import('../src/main.js?startup=valid')
   await flushPromises()
@@ -54,7 +82,9 @@ it('真实启动入口并行播放品牌层，等Cookie恢复后才进入本人�
   expect(state.router.currentRoute.value.matched).toHaveLength(0)
   expect(document.getElementById('app').textContent).toBe('正在准备')
   resolve({ access_token: 'test-access', user: oldUser(91) })
-  await vi.waitFor(() => expect(document.getElementById('app').textContent).toContain('本人学习工作台'))
+  await vi.waitFor(() =>
+    expect(document.getElementById('app').textContent).toContain('本人学习工作台'),
+  )
   expect(afterLogin).toHaveBeenCalledWith(91)
   expect(state.router.currentRoute.value.path).toBe('/')
 })
@@ -70,7 +100,9 @@ it('已在首页时会话失效，立即卸载学习内容并返回登录', asyn
   authApi.refresh.mockResolvedValueOnce({ access_token: 'test-access', user: oldUser(93) })
   authApi.me.mockResolvedValueOnce(oldUser(93))
   await import('../src/main.js?startup=cleared')
-  await vi.waitFor(() => expect(document.getElementById('app').textContent).toContain('本人学习工作台'))
+  await vi.waitFor(() =>
+    expect(document.getElementById('app').textContent).toContain('本人学习工作台'),
+  )
   useAuthStore().clear()
   await vi.waitFor(() => expect(state.router.currentRoute.value.path).toBe('/login'))
   expect(document.getElementById('app').textContent).not.toContain('本人学习工作台')

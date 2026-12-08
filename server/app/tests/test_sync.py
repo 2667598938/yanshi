@@ -144,9 +144,7 @@ def test_session_is_normalized_by_server(client):
 def test_sync_requires_auth(client):
     assert client.get("/api/v1/sync/records").status_code == 401
     assert (
-        client.post(
-            "/api/v1/sync/commands", json={"operationId": "x", "changes": []}
-        ).status_code
+        client.post("/api/v1/sync/commands", json={"operationId": "x", "changes": []}).status_code
         == 401
     )
 
@@ -211,9 +209,7 @@ def test_idempotent_replay_and_reused_id(client):
     assert replay.json()["data"]["changed"][0]["revision"] == rev
 
     # 相同 operationId + 不同内容 -> 拒绝
-    changed_payload = [
-        {"id": "s1", "expectedRevision": 0, "record": subject("s1", "改名")}
-    ]
+    changed_payload = [{"id": "s1", "expectedRevision": 0, "record": subject("s1", "改名")}]
     r = send(client, h, operation_id, changed_payload)
     assert r.status_code == 409
     assert r.json()["code"] == 40903
@@ -221,9 +217,7 @@ def test_idempotent_replay_and_reused_id(client):
 
 def test_soft_delete(client):
     h = headers(client)
-    send(
-        client, h, op_id(), [{"id": "t1", "expectedRevision": 0, "record": task("t1")}]
-    )
+    send(client, h, op_id(), [{"id": "t1", "expectedRevision": 0, "record": task("t1")}])
     r = send(client, h, op_id(), [{"id": "t1", "expectedRevision": 1, "record": None}])
     assert r.status_code == 200, r.text
     assert r.json()["data"]["changed"][0]["revision"] == 2
@@ -243,9 +237,7 @@ def test_type_immutable(client):
         [{"id": "s1", "expectedRevision": 0, "record": subject("s1")}],
     )
     # 用同 id 改成 task -> 拒绝
-    r = send(
-        client, h, op_id(), [{"id": "s1", "expectedRevision": 1, "record": task("s1")}]
-    )
+    r = send(client, h, op_id(), [{"id": "s1", "expectedRevision": 1, "record": task("s1")}])
     assert r.status_code == 400
     assert r.json()["code"] == 40003
 
@@ -254,9 +246,7 @@ def test_invalid_records(client):
     h = headers(client)
 
     # id 与 record.id 不一致
-    r = send(
-        client, h, op_id(), [{"id": "a", "expectedRevision": 0, "record": subject("b")}]
-    )
+    r = send(client, h, op_id(), [{"id": "a", "expectedRevision": 0, "record": subject("b")}])
     assert r.status_code == 400 and r.json()["code"] == 40004
 
     # 非法类型
@@ -267,9 +257,7 @@ def test_invalid_records(client):
     # 含保护字段
     protected = subject("s9")
     protected["revision"] = 5
-    r = send(
-        client, h, op_id(), [{"id": "s9", "expectedRevision": 0, "record": protected}]
-    )
+    r = send(client, h, op_id(), [{"id": "s9", "expectedRevision": 0, "record": protected}])
     assert r.status_code == 400
 
     # 一次命令内 ID 重复
@@ -302,9 +290,7 @@ def test_user_isolation(client):
         json={"remark": "x"},
         headers={"Authorization": "Bearer " + admin["access_token"]},
     ).json()["data"]["code"]
-    client.post(
-        "/api/v1/auth/email-code", json={"email": "f@test.com", "scene": "register"}
-    )
+    client.post("/api/v1/auth/email-code", json={"email": "f@test.com", "scene": "register"})
     code = read_latest_code(client.app.state.settings.mail_directory)
     reg = client.post(
         "/api/v1/auth/register",
@@ -320,9 +306,7 @@ def test_user_isolation(client):
     fh = {"Authorization": "Bearer " + reg["access_token"]}
 
     # 研友看不到管理员的记录
-    assert (
-        client.get("/api/v1/sync/records", headers=fh).json()["data"]["records"] == []
-    )
+    assert client.get("/api/v1/sync/records", headers=fh).json()["data"]["records"] == []
     # 研友也能用同 id（不同用户空间互不影响）
     r = send(
         client,

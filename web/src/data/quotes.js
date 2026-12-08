@@ -51,15 +51,14 @@ export const QUOTES = [
 
 // 按日期取一条稳定的金句（同一天不变）
 export function quoteOfDay(date = new Date()) {
-  const dayIndex =
-    date.getFullYear() * 372 + (date.getMonth() + 1) * 31 + date.getDate()
+  const dayIndex = date.getFullYear() * 372 + (date.getMonth() + 1) * 31 + date.getDate()
   return QUOTES[dayIndex % QUOTES.length]
 }
 
 let previous = -1
 export function randomQuote() {
- let index = Math.floor(Math.random()*QUOTES.length)
- if(index===previous && QUOTES.length>1) index=(index+1)%QUOTES.length
- previous=index
- return QUOTES[index]
+  let index = Math.floor(Math.random() * QUOTES.length)
+  if (index === previous && QUOTES.length > 1) index = (index + 1) % QUOTES.length
+  previous = index
+  return QUOTES[index]
 }

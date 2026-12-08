@@ -19,7 +19,8 @@
   --ac-warn: #fbbf24;
   --ac-ok: #34d399;
   --ac-ease: var(--n-ease, cubic-bezier(0.2, 0, 0, 1));
-  --ac-shadow: 0 24px 60px rgba(0, 0, 0, 0.54), 0 4px 16px rgba(0, 0, 0, 0.32),
+  --ac-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.54), 0 4px 16px rgba(0, 0, 0, 0.32),
     inset 0 1px 0 var(--ac-specular);
   --ac-ring: 0 0 0 2px rgba(169, 201, 255, 0.36);
   --ac-popover-bg: rgba(18, 20, 27, 0.985);
@@ -52,7 +53,8 @@
   --ac-error: var(--n-error, #be123c);
   --ac-warn: #b45309;
   --ac-ok: #059669;
-  --ac-shadow: 0 22px 52px rgba(49, 46, 129, 0.14), 0 4px 14px rgba(17, 24, 39, 0.05),
+  --ac-shadow:
+    0 22px 52px rgba(49, 46, 129, 0.14), 0 4px 14px rgba(17, 24, 39, 0.05),
     inset 0 1px 0 var(--ac-specular);
   --ac-ring: 0 0 0 2px rgba(79, 70, 229, 0.24);
   --ac-popover-bg: rgba(255, 255, 255, 0.985);
@@ -80,7 +82,8 @@
     --ac-error: var(--n-error, #be123c);
     --ac-warn: #b45309;
     --ac-ok: #059669;
-    --ac-shadow: 0 22px 52px rgba(49, 46, 129, 0.14), 0 4px 14px rgba(17, 24, 39, 0.05),
+    --ac-shadow:
+      0 22px 52px rgba(49, 46, 129, 0.14), 0 4px 14px rgba(17, 24, 39, 0.05),
       inset 0 1px 0 var(--ac-specular);
     --ac-ring: 0 0 0 2px rgba(79, 70, 229, 0.24);
     --ac-popover-bg: rgba(255, 255, 255, 0.985);
@@ -109,7 +112,9 @@
   cursor: pointer;
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
-  transition: background-color 180ms var(--ac-ease), border-color 180ms var(--ac-ease),
+  transition:
+    background-color 180ms var(--ac-ease),
+    border-color 180ms var(--ac-ease),
     box-shadow 180ms var(--ac-ease);
 }
 
@@ -178,8 +183,11 @@
   background: var(--ac-panel);
   color: var(--ac-sub);
   cursor: pointer;
-  transition: background-color 180ms var(--ac-ease), border-color 180ms var(--ac-ease),
-    color 180ms var(--ac-ease), transform 180ms var(--ac-ease);
+  transition:
+    background-color 180ms var(--ac-ease),
+    border-color 180ms var(--ac-ease),
+    color 180ms var(--ac-ease),
+    transform 180ms var(--ac-ease);
 }
 
 .ai-ctrl-icon-trigger:hover:not(:disabled) {
@@ -314,7 +322,9 @@
   color: var(--ac-text);
   text-align: left;
   cursor: pointer;
-  transition: background-color 150ms var(--ac-ease), border-color 150ms var(--ac-ease);
+  transition:
+    background-color 150ms var(--ac-ease),
+    border-color 150ms var(--ac-ease);
 }
 
 .ai-model-option:hover:not(:disabled) {
@@ -442,7 +452,9 @@
   border-radius: 50%;
   border: 1px solid var(--ac-line);
   color: transparent;
-  transition: background-color 150ms var(--ac-ease), border-color 150ms var(--ac-ease);
+  transition:
+    background-color 150ms var(--ac-ease),
+    border-color 150ms var(--ac-ease);
 }
 
 .ai-model-option.is-selected .ai-model-check {
@@ -486,7 +498,9 @@
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background-color 150ms var(--ac-ease), border-color 150ms var(--ac-ease);
+  transition:
+    background-color 150ms var(--ac-ease),
+    border-color 150ms var(--ac-ease);
 }
 
 .ai-attach-item:hover:not(:disabled) {
@@ -715,7 +729,9 @@
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 150ms var(--ac-ease), border-color 150ms var(--ac-ease),
+  transition:
+    background-color 150ms var(--ac-ease),
+    border-color 150ms var(--ac-ease),
     transform 150ms var(--ac-ease);
 }
 
@@ -741,13 +757,26 @@
 }
 
 @keyframes ai-ctrl-pulse {
-  0%, 100% { opacity: 0.45; transform: scale(0.86); }
-  50% { opacity: 1; transform: scale(1.12); }
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
 }
 
 @keyframes ai-ctrl-pop-in {
-  from { opacity: 0; transform: translateY(4px) scale(0.985); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* ---------- 手机端 390px 与软键盘适配 ---------- */

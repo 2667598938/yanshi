@@ -1,21 +1,21 @@
 import json
 from datetime import date
-from .public import config_get
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
+
 from ..deps import get_current_user, get_db
-from ..models import TimeNode, LearningRecord, LearningChange
 from ..errors import ok
+from ..models import LearningChange, LearningRecord, TimeNode
 from ..services.write_guard import account_write
+from .public import config_get
 
 router = APIRouter(prefix="/api/v1/time-nodes", tags=["time-nodes"])
 
 
 def _init_nodes(db, user):
     try:
-        exam_day = date.fromisoformat(
-            user.exam_date or config_get(db, "exam_date", "2027-12-25")
-        )
+        exam_day = date.fromisoformat(user.exam_date or config_get(db, "exam_date", "2027-12-25"))
     except (ValueError, TypeError):
         exam_day = date(2027, 12, 25)
     score_day = date(min(exam_day.year + 1, 9999), 2, 20)
@@ -54,9 +54,7 @@ def nodes(user=Depends(get_current_user), db=Depends(get_db)):
                 _init_nodes(db, user)
             db.commit()
     records = db.scalars(
-        select(LearningRecord).where(
-            LearningRecord.user_id == user.id, LearningRecord.deleted == 0
-        )
+        select(LearningRecord).where(LearningRecord.user_id == user.id, LearningRecord.deleted == 0)
     ).all()
     return ok(
         [

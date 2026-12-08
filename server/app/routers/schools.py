@@ -6,9 +6,9 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
-from ..deps import require_enabled_feature, get_admin, get_current_user, get_db
+from ..deps import get_admin, get_current_user, get_db, require_enabled_feature
 from ..errors import ApiError, ok
-from ..models import School, Attachment, DeletedBuiltinSchool
+from ..models import Attachment, DeletedBuiltinSchool, School
 from ..schemas.school import SchoolAlbumAppend, SchoolInput, SchoolUpdate
 from ..serializers import iso
 from ..services.schools import visible_schools
@@ -33,10 +33,18 @@ def personal_override(db, row, user_id):
     if row.owner_id is not None:
         return row
     override = School(
-        owner_id=user_id, key=row.key, name=row.name, short=row.short,
-        logo_key=row.logo_key, album_keys=row.album_keys, info=row.info,
-        is_builtin=row.is_builtin, sort_order=row.sort_order, assets_pending=row.assets_pending,
-        created_at=row.created_at, updated_at=row.updated_at,
+        owner_id=user_id,
+        key=row.key,
+        name=row.name,
+        short=row.short,
+        logo_key=row.logo_key,
+        album_keys=row.album_keys,
+        info=row.info,
+        is_builtin=row.is_builtin,
+        sort_order=row.sort_order,
+        assets_pending=row.assets_pending,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
     )
     db.add(override)
     return override
@@ -85,9 +93,7 @@ def get_school(key: str, db=Depends(get_db), user=Depends(get_current_user)):
 
 @router.post("/schools")
 @router.post("/admin/schools", dependencies=[Depends(get_admin)], deprecated=True)
-def create_school(
-    body: SchoolInput, db=Depends(get_db), admin=Depends(get_current_user)
-):
+def create_school(body: SchoolInput, db=Depends(get_db), admin=Depends(get_current_user)):
     with account_write(db, admin.id):
         validate_school_images(db, [body.logo_key, *body.album_keys], admin)
         if db.scalar(visible_schools(admin.id).where(School.key == body.key)):
@@ -147,7 +153,9 @@ def append_school_album(
         row = require_school(db, user, key)
         current = json.loads(row.album_keys or "[]")
         existing_keys = set(current)
-        added = list(dict.fromkeys(image for image in body.album_keys if image not in existing_keys))
+        added = list(
+            dict.fromkeys(image for image in body.album_keys if image not in existing_keys)
+        )
         if added:
             validate_school_images(db, added, user)
             row = personal_override(db, row, user.id)
@@ -161,15 +169,16 @@ def append_school_album(
 def delete_school(key: str, db=Depends(get_db), user=Depends(get_current_user)):
     with account_write(db, user.id):
         row = require_school(db, user, key)
-        has_shared_example = row.owner_id is None or row.is_builtin or db.scalar(
-            select(School.id).where(School.owner_id.is_(None), School.key == key).limit(1)
-        ) is not None
-        if has_shared_example and not db.get(DeletedBuiltinSchool, (user.id, key)):
-            db.add(
-                DeletedBuiltinSchool(
-                    user_id=user.id, key=key, deleted_at=utcnow()
-                )
+        has_shared_example = (
+            row.owner_id is None
+            or row.is_builtin
+            or db.scalar(
+                select(School.id).where(School.owner_id.is_(None), School.key == key).limit(1)
             )
+            is not None
+        )
+        if has_shared_example and not db.get(DeletedBuiltinSchool, (user.id, key)):
+            db.add(DeletedBuiltinSchool(user_id=user.id, key=key, deleted_at=utcnow()))
         if row.owner_id is not None:
             db.delete(row)
         db.commit()

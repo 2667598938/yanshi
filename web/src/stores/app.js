@@ -28,7 +28,14 @@ export const useAppStore = defineStore('app', {
       const { nickname, dreamSchool, dailyGoalMin, examDate, notifyEnabled, heroCollapsed } = this
       localStorage.setItem(
         APP_KEY,
-        JSON.stringify({ nickname, dreamSchool, dailyGoalMin, examDate, notifyEnabled, heroCollapsed })
+        JSON.stringify({
+          nickname,
+          dreamSchool,
+          dailyGoalMin,
+          examDate,
+          notifyEnabled,
+          heroCollapsed,
+        }),
       )
     },
     setDreamSchool(key) {

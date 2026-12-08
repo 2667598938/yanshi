@@ -16,7 +16,11 @@ vi.mock('../src/api', () => ({
 }))
 vi.mock('../src/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
-  return { db, activeAccountId: () => null, localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }) }
+  return {
+    db,
+    activeAccountId: () => null,
+    localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
+  }
 })
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
 vi.mock('../src/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
@@ -33,15 +37,24 @@ let wrapper
 let pinia
 
 const ROWS = [
-  { key: 'fudan', name: '复旦大学', short: '复旦', logo_key: 'fu-logo', album_keys: ['fu-1', 'fu-2'],
-    info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' } },
-  { key: 'tsinghua', name: '清华大学', short: '清华', logo_key: 'ts-logo', album_keys: ['ts-1', 'ts-2'],
-    info: { color: '#7c3aed', motto: '自强不息，厚德载物', city: '北京' } },
+  {
+    key: 'fudan',
+    name: '复旦大学',
+    short: '复旦',
+    logo_key: 'fu-logo',
+    album_keys: ['fu-1', 'fu-2'],
+    info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' },
+  },
+  {
+    key: 'tsinghua',
+    name: '清华大学',
+    short: '清华',
+    logo_key: 'ts-logo',
+    album_keys: ['ts-1', 'ts-2'],
+    info: { color: '#7c3aed', motto: '自强不息，厚德载物', city: '北京' },
+  },
 ]
-const ROWS_AFTER_UPLOAD = [
-  { ...ROWS[0], album_keys: ['fu-1', 'fu-2', 'new-key'] },
-  ROWS[1],
-]
+const ROWS_AFTER_UPLOAD = [{ ...ROWS[0], album_keys: ['fu-1', 'fu-2', 'new-key'] }, ROWS[1]]
 
 async function render() {
   wrapper = mount(DreamWallView, { global: { plugins: [pinia] } })
@@ -89,7 +102,11 @@ describe('P2 梦校墙上传', () => {
 
   it('上传过程中切换梦校，图片仍追加到开始上传时选定的学校', async () => {
     let finishUpload
-    attachmentApi.uploadImage.mockReturnValueOnce(new Promise((resolve) => { finishUpload = resolve }))
+    attachmentApi.uploadImage.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishUpload = resolve
+      }),
+    )
     await render()
     const input = wrapper.get('.dream-upload-input')
     const file = new File(['image'], 'campus.jpg', { type: 'image/jpeg' })
@@ -104,10 +121,17 @@ describe('P2 梦校墙上传', () => {
 
   it('换号后迟到的图片响应不会写入另一个账号', async () => {
     let finishUpload
-    attachmentApi.uploadImage.mockReturnValueOnce(new Promise((resolve) => { finishUpload = resolve }))
+    attachmentApi.uploadImage.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishUpload = resolve
+      }),
+    )
     await render()
     const input = wrapper.get('.dream-upload-input')
-    Object.defineProperty(input.element, 'files', { configurable: true, value: [new File(['photo'], 'campus.jpg')] })
+    Object.defineProperty(input.element, 'files', {
+      configurable: true,
+      value: [new File(['photo'], 'campus.jpg')],
+    })
     await input.trigger('change')
     useAuthStore().user = { id: 2, target_school: 'fudan' }
     finishUpload({ key: 'old-account-photo' })

@@ -1,6 +1,7 @@
 import re
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 EMAIL_RE = re.compile(r"^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$")
@@ -76,17 +77,17 @@ class TokenInput(Strict):
 
 
 class ProfileUpdate(Strict):
-    nickname: Optional[str] = Field(default=None, min_length=2, max_length=40)
-    target_school: Optional[str] = Field(default=None, max_length=32)
-    signature: Optional[str] = Field(default=None, max_length=80)
-    figure_id: Optional[str] = Field(default=None, max_length=24)
-    daily_goal_min: Optional[int] = Field(default=None, ge=1, le=1440)
-    exam_date: Optional[str] = Field(default=None, max_length=10)
-    notify_enabled: Optional[bool] = None
-    privacy_mode: Optional[bool] = None
-    is_private_mode: Optional[bool] = None
-    custom_motto: Optional[str] = Field(default=None, max_length=500)
-    onboarding_state: Optional[str] = Field(default=None, max_length=16)
+    nickname: str | None = Field(default=None, min_length=2, max_length=40)
+    target_school: str | None = Field(default=None, max_length=32)
+    signature: str | None = Field(default=None, max_length=80)
+    figure_id: str | None = Field(default=None, max_length=24)
+    daily_goal_min: int | None = Field(default=None, ge=1, le=1440)
+    exam_date: str | None = Field(default=None, max_length=10)
+    notify_enabled: bool | None = None
+    privacy_mode: bool | None = None
+    is_private_mode: bool | None = None
+    custom_motto: str | None = Field(default=None, max_length=500)
+    onboarding_state: str | None = Field(default=None, max_length=16)
 
     @field_validator("exam_date")
     @classmethod
@@ -153,7 +154,7 @@ class AdminCreateMember(Strict):
 
 
 class InviteCreate(Strict):
-    kind: Optional[Literal["register_only", "vip_only"]] = None
+    kind: Literal["register_only", "vip_only"] | None = None
 
     @model_validator(mode="after")
     def coherent_kind(self):
@@ -164,8 +165,8 @@ class InviteCreate(Strict):
         return self
 
     remark: str = Field(default="", max_length=200)
-    expires_days: Optional[int] = Field(default=None, ge=1, le=365)
-    vip_days: Optional[int] = Field(default=None, ge=0, le=3650)
+    expires_days: int | None = Field(default=None, ge=1, le=365)
+    vip_days: int | None = Field(default=None, ge=0, le=3650)
 
 
 class VipRedeemInput(Strict):
@@ -183,16 +184,14 @@ class FeatureRequestReview(Strict):
 
 
 class AdminMemberUpdate(Strict):
-    nickname: Optional[str] = Field(default=None, min_length=2, max_length=40)
-    target_school: Optional[str] = Field(default=None, max_length=32)
-    daily_goal_min: Optional[int] = Field(default=None, ge=1, le=1440)
-    status: Optional[Literal["active", "banned"]] = None
-    vip_action: Optional[
-        Literal["grant", "renew", "revoke", "permanent", "set_expiry"]
-    ] = None
-    vip_days: Optional[int] = Field(default=None, ge=1, le=3650)
-    vip_until: Optional[datetime] = None
-    note: Optional[str] = Field(default=None, max_length=300)
+    nickname: str | None = Field(default=None, min_length=2, max_length=40)
+    target_school: str | None = Field(default=None, max_length=32)
+    daily_goal_min: int | None = Field(default=None, ge=1, le=1440)
+    status: Literal["active", "banned"] | None = None
+    vip_action: Literal["grant", "renew", "revoke", "permanent", "set_expiry"] | None = None
+    vip_days: int | None = Field(default=None, ge=1, le=3650)
+    vip_until: datetime | None = None
+    note: str | None = Field(default=None, max_length=300)
 
 
 class AdminResetPassword(Strict):
@@ -206,6 +205,6 @@ class AnnouncementInput(Strict):
 
 
 class AnnouncementUpdate(Strict):
-    expected_revision: Optional[int] = Field(default=None, ge=1)
-    content: Optional[str] = Field(default=None, min_length=1, max_length=1000)
-    is_active: Optional[bool] = None
+    expected_revision: int | None = Field(default=None, ge=1)
+    content: str | None = Field(default=None, min_length=1, max_length=1000)
+    is_active: bool | None = None

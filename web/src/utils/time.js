@@ -13,16 +13,19 @@ function toDate(value) {
 export function fmtDateTime(value) {
   const d = toDate(value)
   if (!d) return ''
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
     `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  )
 }
 
 /** MM-DD HH:mm */
 export function fmtShort(value) {
   const d = toDate(value)
   if (!d) return ''
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
-    `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return (
+    `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` + `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  )
 }
 
 /** YYYY-MM-DD */

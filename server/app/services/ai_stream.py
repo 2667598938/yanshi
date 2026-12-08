@@ -1,11 +1,11 @@
 """Strict framing for upstream SSE. An invalid event invalidates the run."""
+
 import codecs
 import hashlib
 import json
 import re
 
 from ..errors import ApiError
-
 
 ACTIVE = {"waiting_first_token", "streaming"}
 MAX_EVENT = 1024 * 1024
@@ -20,7 +20,9 @@ class StreamInterrupted(ApiError):
 
 class OutputTruncated(ApiError):
     def __init__(self, content=""):
-        super().__init__(502, 50202, "回答达到模型输出上限，内容未完整生成。请缩短问题或分步生成计划后重试")
+        super().__init__(
+            502, 50202, "回答达到模型输出上限，内容未完整生成。请缩短问题或分步生成计划后重试"
+        )
         self.content = content
         self.args = (self.message,)
 
@@ -37,7 +39,10 @@ def token_observation(usage, request_id=None, latency_ms=None):
     usage = usage if isinstance(usage, dict) else {}
     value = {key: usage.get(key) for key in ("prompt_tokens", "completion_tokens")}
     return {
-        **{key: count if type(count) is int and count >= 0 else None for key, count in value.items()},
+        **{
+            key: count if type(count) is int and count >= 0 else None
+            for key, count in value.items()
+        },
         "provider_request_id": request_id,
         "latency_ms": latency_ms,
     }
@@ -56,7 +61,7 @@ async def sse_data(chunks):
         end = len(buffer) - int(not final and buffer.endswith("\r"))
         offset = 0
         for ending in LINE_END.finditer(buffer, 0, end):
-            line = buffer[offset:ending.start()]
+            line = buffer[offset : ending.start()]
             offset = ending.end()
             yield from field(line)
         buffer = buffer[offset:]

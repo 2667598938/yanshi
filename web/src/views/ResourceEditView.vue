@@ -12,12 +12,17 @@ const auth = useAuthStore()
 const { toast } = useToast()
 
 const CATEGORIES = ['英语', '数学', '政治', '专业课', '其他']
-const editingId = computed(() => route.params.id ? Number(route.params.id) : null)
+const editingId = computed(() => (route.params.id ? Number(route.params.id) : null))
 const loading = ref(false)
 const saving = ref(false)
-const revision=ref(null)
+const revision = ref(null)
 const form = ref({
-  title: '', url: '', code: '', category: '英语', intro: '',personal_note:'',
+  title: '',
+  url: '',
+  code: '',
+  category: '英语',
+  intro: '',
+  personal_note: '',
   is_premium: false,
 })
 
@@ -26,10 +31,14 @@ async function load() {
   loading.value = true
   try {
     const row = await resourceApi.get(editingId.value)
-    revision.value=row.revision
+    revision.value = row.revision
     form.value = {
-      title: row.title, url: row.url, code: row.code || '',
-      category: row.category || '其他', intro: row.intro || '',personal_note:row.personal_note||'',
+      title: row.title,
+      url: row.url,
+      code: row.code || '',
+      category: row.category || '其他',
+      intro: row.intro || '',
+      personal_note: row.personal_note || '',
       is_premium: !!row.is_premium || !!row.premium_requested,
     }
   } catch (e) {
@@ -47,10 +56,14 @@ async function save() {
   saving.value = true
   try {
     const payload = {
-      title: f.title.trim(), url: f.url.trim(), code: f.code.trim(),
-      category: f.category, intro: f.intro.trim(),personal_note:f.personal_note.trim(),
+      title: f.title.trim(),
+      url: f.url.trim(),
+      code: f.code.trim(),
+      category: f.category,
+      intro: f.intro.trim(),
+      personal_note: f.personal_note.trim(),
       is_premium: !!f.is_premium,
-      ...(editingId.value&&revision.value?{expected_revision:revision.value}:{}),
+      ...(editingId.value && revision.value ? { expected_revision: revision.value } : {}),
     }
     if (editingId.value) {
       const updated = await resourceApi.update(editingId.value, payload)
@@ -91,12 +104,24 @@ onMounted(() => {
         <p class="edit-lead">资料需审核通过后公开。修改已有公开资料时，旧版保留到新版通过。</p>
         <label class="field">
           <span>标题</span>
-          <input v-model="form.title" class="input" maxlength="80" placeholder="如：英语真题精析 2010-2026" />
+          <input
+            v-model="form.title"
+            class="input"
+            maxlength="80"
+            placeholder="如：英语真题精析 2010-2026"
+          />
         </label>
         <label class="field">
           <span>外部网盘链接</span>
-          <input v-model="form.url" class="input" maxlength="600" placeholder="https://pan.quark.cn/s/..." />
-          <span class="field-hint">站内不存储文件，只保存这个外部链接；发布后他人点击将在新窗口打开。</span>
+          <input
+            v-model="form.url"
+            class="input"
+            maxlength="600"
+            placeholder="https://pan.quark.cn/s/..."
+          />
+          <span class="field-hint"
+            >站内不存储文件，只保存这个外部链接；发布后他人点击将在新窗口打开。</span
+          >
         </label>
         <div class="form-row">
           <label class="field">
@@ -112,21 +137,38 @@ onMounted(() => {
                 class="cat-chip"
                 :class="{ on: form.category === c }"
                 @click="form.category = c"
-              >{{ c }}</button>
+              >
+                {{ c }}
+              </button>
             </div>
           </div>
         </div>
         <label class="field">
           <span>简介（可空）</span>
-          <textarea v-model="form.intro" class="ta" rows="3" maxlength="300" placeholder="简单说明资料内容与适用阶段"></textarea>
+          <textarea
+            v-model="form.intro"
+            class="ta"
+            rows="3"
+            maxlength="300"
+            placeholder="简单说明资料内容与适用阶段"
+          ></textarea>
         </label>
         <label class="field">
           <span>个人备注（仅本人可见）</span>
-          <textarea v-model="form.personal_note" class="ta" rows="2" maxlength="1000" placeholder="记给自己看的版本、来源或补充说明"></textarea>
+          <textarea
+            v-model="form.personal_note"
+            class="ta"
+            rows="2"
+            maxlength="1000"
+            placeholder="记给自己看的版本、来源或补充说明"
+          ></textarea>
         </label>
         <label class="field check-field">
           <span><input v-model="form.is_premium" type="checkbox" /> 申请标记为精品</span>
-          <span class="field-hint">精品资料需经审核批准后才生效；批准后非 VIP 仅看得到脱敏链接与付费提示，不做新支付。</span>
+          <span class="field-hint"
+            >精品资料需经审核批准后才生效；批准后非 VIP
+            仅看得到脱敏链接与付费提示，不做新支付。</span
+          >
         </label>
       </div>
 
@@ -140,19 +182,56 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.page { padding-bottom: 96px; }
-.edit-card { max-width: 760px; margin: 0 auto; }
-.edit-lead { margin: 0 0 14px; font-size: 13px; line-height: 1.7; color: var(--sub); }
-.form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .8fr); gap: 14px; }
-.form-row .field { margin-bottom: 13px; }
-.save-bar { position: sticky; bottom: 12px; z-index: 2; max-width: 760px; margin: 14px auto 0; padding-top: 6px; background: linear-gradient(180deg, rgba(247,248,250,0), var(--bg, #f7f8fa) 35%); }
+.page {
+  padding-bottom: 96px;
+}
+.edit-card {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.edit-lead {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--sub);
+}
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.8fr);
+  gap: 14px;
+}
+.form-row .field {
+  margin-bottom: 13px;
+}
+.save-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  max-width: 760px;
+  margin: 14px auto 0;
+  padding-top: 6px;
+  background: linear-gradient(180deg, rgba(247, 248, 250, 0), var(--bg, #f7f8fa) 35%);
+}
 @media (min-width: 960px) {
-  .nav { max-width: 760px; margin: 0 auto; padding-left: 0; padding-right: 0; padding-top: 28px; }
-  .save-bar { background: transparent; }
+  .nav {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-left: 0;
+    padding-right: 0;
+    padding-top: 28px;
+  }
+  .save-bar {
+    background: transparent;
+  }
 }
 @media (max-width: 600px) {
-  .form-row { grid-template-columns: 1fr; gap: 0; }
-  .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .page {
+    padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  }
   .save-bar {
     position: fixed;
     left: 0;
@@ -160,11 +239,16 @@ onMounted(() => {
     bottom: 0;
     margin: 0;
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, rgba(247,248,250,0), rgba(247,248,250,.94) 34%);
+    background: linear-gradient(180deg, rgba(247, 248, 250, 0), rgba(247, 248, 250, 0.94) 34%);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
   }
-  .save-bar .btn { max-width: 760px; margin: 0 auto; min-height: 46px; box-shadow: 0 12px 26px rgba(79, 70, 229, .24); }
+  .save-bar .btn {
+    max-width: 760px;
+    margin: 0 auto;
+    min-height: 46px;
+    box-shadow: 0 12px 26px rgba(79, 70, 229, 0.24);
+  }
 }
 .back {
   border: none;
@@ -179,10 +263,26 @@ onMounted(() => {
   cursor: pointer;
   box-shadow: var(--shadow-soft);
 }
-.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 13px; }
-.field > span { font-size: 14px; color: var(--sub); }
-.field-hint { font-size: 12px !important; color: var(--faint) !important; line-height: 1.6; }
-.cat-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 13px;
+}
+.field > span {
+  font-size: 14px;
+  color: var(--sub);
+}
+.field-hint {
+  font-size: 12px !important;
+  color: var(--faint) !important;
+  line-height: 1.6;
+}
+.cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
 .cat-chip {
   border: 1.5px solid var(--line);
   background: #fff;
@@ -193,7 +293,11 @@ onMounted(() => {
   font-weight: 600;
   cursor: pointer;
 }
-.cat-chip.on { border-color: transparent; background: var(--primary); color: #fff; }
+.cat-chip.on {
+  border-color: transparent;
+  background: var(--primary);
+  color: #fff;
+}
 .ta {
   width: 100%;
   box-sizing: border-box;
@@ -207,5 +311,7 @@ onMounted(() => {
   resize: vertical;
   outline: none;
 }
-.ta:focus { border-color: var(--primary); }
+.ta:focus {
+  border-color: var(--primary);
+}
 </style>

@@ -5,11 +5,26 @@ import { serviceWorkerSource } from '../build/offline'
 function worker() {
   const events = {}
   const cache = { addAll: vi.fn().mockResolvedValue(undefined), put: vi.fn(), match: vi.fn() }
-  const caches = { open: vi.fn().mockResolvedValue(cache), keys: vi.fn().mockResolvedValue([]), delete: vi.fn() }
+  const caches = {
+    open: vi.fn().mockResolvedValue(cache),
+    keys: vi.fn().mockResolvedValue([]),
+    delete: vi.fn(),
+  }
   const fetch = vi.fn()
-  const self = { addEventListener: (name, handler) => { events[name] = handler },
-    location: { origin: 'https://test.example' }, skipWaiting: vi.fn(), clients: { claim: vi.fn() } }
-  vm.runInNewContext(serviceWorkerSource(['/assets/app.js'], 'test-version'), { self, caches, fetch, URL })
+  const self = {
+    addEventListener: (name, handler) => {
+      events[name] = handler
+    },
+    location: { origin: 'https://test.example' },
+    skipWaiting: vi.fn(),
+    clients: { claim: vi.fn() },
+  }
+  vm.runInNewContext(serviceWorkerSource(['/assets/app.js'], 'test-version'), {
+    self,
+    caches,
+    fetch,
+    URL,
+  })
   return { events, cache, caches, fetch }
 }
 
@@ -34,12 +49,20 @@ it('断网导航使用已预缓存的应用壳，JS资源可独立从缓存恢�
   const response = { status: 200, body: 'cached page' }
   cache.match.mockResolvedValue(response)
   let result
-  events.fetch({ request: { method: 'GET', url: 'https://test.example/tasks', mode: 'navigate' },
-    respondWith: (promise) => { result = promise } })
+  events.fetch({
+    request: { method: 'GET', url: 'https://test.example/tasks', mode: 'navigate' },
+    respondWith: (promise) => {
+      result = promise
+    },
+  })
   expect(await result).toBe(response)
   expect(cache.match).toHaveBeenCalledWith('/index.html')
-  events.fetch({ request: { method: 'GET', url: 'https://test.example/assets/app.js', mode: 'cors' },
-    respondWith: (promise) => { result = promise } })
+  events.fetch({
+    request: { method: 'GET', url: 'https://test.example/assets/app.js', mode: 'cors' },
+    respondWith: (promise) => {
+      result = promise
+    },
+  })
   expect(await result).toBe(response)
 })
 
@@ -48,8 +71,10 @@ it('直接打开健康和版本地址时，运行状态响应不进入离线应�
   fetch.mockResolvedValue({ ok: true, clone: () => ({ body: 'runtime JSON' }) })
   const handled = []
   for (const path of ['/health', '/health/ready', '/health/version', '/version.json']) {
-    events.fetch({ request: { method: 'GET', url: `https://test.example${path}`, mode: 'navigate' },
-      respondWith: (promise) => handled.push(promise) })
+    events.fetch({
+      request: { method: 'GET', url: `https://test.example${path}`, mode: 'navigate' },
+      respondWith: (promise) => handled.push(promise),
+    })
   }
   await Promise.all(handled)
   expect(cache.put).not.toHaveBeenCalled()
@@ -59,11 +84,24 @@ it('直接打开健康和版本地址时，运行状态响应不进入离线应�
 it('安装预缓存静态资源；激活只清理自己的旧缓存，保留上一版本', async () => {
   const { events, cache, caches } = worker()
   let job
-  events.install({ waitUntil: (promise) => { job = promise } })
+  events.install({
+    waitUntil: (promise) => {
+      job = promise
+    },
+  })
   await job
   expect(cache.addAll).toHaveBeenCalledWith(['/index.html', '/assets/app.js'])
-  caches.keys.mockResolvedValue(['other-app', 'yanshi-static-old1', 'yanshi-static-old2', 'yanshi-static-test-version'])
-  events.activate({ waitUntil: (promise) => { job = promise } })
+  caches.keys.mockResolvedValue([
+    'other-app',
+    'yanshi-static-old1',
+    'yanshi-static-old2',
+    'yanshi-static-test-version',
+  ])
+  events.activate({
+    waitUntil: (promise) => {
+      job = promise
+    },
+  })
   await job
   expect(caches.delete).toHaveBeenCalledWith('yanshi-static-old1')
   expect(caches.delete).not.toHaveBeenCalledWith('other-app')

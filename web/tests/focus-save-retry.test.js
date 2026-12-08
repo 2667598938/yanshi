@@ -53,7 +53,12 @@ it.each([
   vi.setSystemTime(new Date('2026-12-06T12:00:00+08:00'))
   await activateAccount(userId)
   await db.subjects.put({
-    id: 'math', name: '数学', color: '#6366f1', icon: 'book', order: 0, archived: 0,
+    id: 'math',
+    name: '数学',
+    color: '#6366f1',
+    icon: 'book',
+    order: 0,
+    archived: 0,
   })
   const errorHandler = await mountFocus()
   await wrapper.get('.start-btn').trigger('click')
@@ -63,12 +68,15 @@ it.each([
   await wrapper.get('.note-input').setValue(note)
 
   // Fail the outbox write after the session insert inside the real Dexie transaction.
-  const fail = vi.fn(() => { throw new DOMException('test quota exhausted', 'QuotaExceededError') })
+  const fail = vi.fn(() => {
+    throw new DOMException('test quota exhausted', 'QuotaExceededError')
+  })
   db.outbox.hook('creating', fail)
   try {
     await wrapper.get(button).trigger('click')
-    await vi.waitFor(() => expect(wrapper.get('.sheet [role="alert"]').text())
-      .toContain('本机存储空间不足'))
+    await vi.waitFor(() =>
+      expect(wrapper.get('.sheet [role="alert"]').text()).toContain('本机存储空间不足'),
+    )
   } finally {
     db.outbox.hook('creating').unsubscribe(fail)
   }
@@ -81,8 +89,9 @@ it.each([
   expect(JSON.parse(localStorage.getItem(currentKey())).id).toBe(sessionId)
   expect(await db.sessions.count()).toBe(0)
   expect(await db.outbox.count()).toBe(0)
-  expect(toastState.list.some(({ msg }) => msg.includes('已记录') || msg.includes('已放弃')))
-    .toBe(false)
+  expect(toastState.list.some(({ msg }) => msg.includes('已记录') || msg.includes('已放弃'))).toBe(
+    false,
+  )
 
   await wrapper.get(button).trigger('click')
   expect(wrapper.get(recordButton).element.disabled).toBe(true)
@@ -91,9 +100,13 @@ it.each([
   await wrapper.get(button).trigger('click')
   await wrapper.get(button === recordButton ? abandonButton : recordButton).trigger('click')
 
-  await vi.waitFor(() => expect(timer.lastFinished?.session).toMatchObject({
-    id: sessionId, status, end_reason: reason,
-  }))
+  await vi.waitFor(() =>
+    expect(timer.lastFinished?.session).toMatchObject({
+      id: sessionId,
+      status,
+      end_reason: reason,
+    }),
+  )
   if (status === 'done') {
     await vi.waitFor(() => expect(wrapper.get('.sheet .sheet-title').text()).toBe('已记录'))
     expect(timer.lastFinished.session.note).toBe(note)
@@ -103,8 +116,12 @@ it.each([
   }
   expect(errorHandler).not.toHaveBeenCalled()
   expect(await db.sessions.toArray()).toEqual([timer.lastFinished.session])
-  expect(await db.outbox.toArray()).toMatchObject([{
-    type: 'session', recordId: sessionId, expectedRevision: 0,
-    record: { id: sessionId, status, end_reason: reason },
-  }])
+  expect(await db.outbox.toArray()).toMatchObject([
+    {
+      type: 'session',
+      recordId: sessionId,
+      expectedRevision: 0,
+      record: { id: sessionId, status, end_reason: reason },
+    },
+  ])
 })

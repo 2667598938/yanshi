@@ -1,10 +1,11 @@
 import json
-from datetime import timedelta
-from datetime import timezone
-from sqlalchemy import select, delete
-from ..models import DevicePresence, RoomPresence, RoomMember, Room
-from ..time import utcnow
+from datetime import UTC, timedelta
+
+from sqlalchemy import delete, select
+
 from ..errors import ApiError
+from ..models import DevicePresence, Room, RoomMember, RoomPresence
+from ..time import utcnow
 
 WINDOW = 90
 
@@ -91,15 +92,11 @@ def update_presence(db, user, body):
     device = db.get(DevicePresence, (user.id, body.device_id))
     if not device:
         count = len(
-            db.scalars(
-                select(DevicePresence).where(DevicePresence.user_id == user.id)
-            ).all()
+            db.scalars(select(DevicePresence).where(DevicePresence.user_id == user.id)).all()
         )
         if count >= 50:
             raise ApiError(429, 42901, "活动设备过多，请稍后重试")
-        device = DevicePresence(
-            user_id=user.id, device_id=body.device_id, entered_at=now
-        )
+        device = DevicePresence(user_id=user.id, device_id=body.device_id, entered_at=now)
         db.add(device)
     rid = body.room_id
     if rid:
@@ -132,8 +129,7 @@ def update_presence(db, user, body):
         # Project an effective clock anchor, excluding all pauses. Never use it
         # to create or update a historical learning record.
         detail["focus_started_at"] = (
-            int(now.replace(tzinfo=timezone.utc).timestamp() * 1000)
-            - body.focus_elapsed_sec * 1000
+            int(now.replace(tzinfo=UTC).timestamp() * 1000) - body.focus_elapsed_sec * 1000
         )
     device.detail = json.dumps(detail, ensure_ascii=False)
     db.flush()
@@ -141,11 +137,13 @@ def update_presence(db, user, body):
     if departed_room_id is not None:
         # A device explicitly left, but other devices may still be unconfirmed.
         remaining_device = db.scalar(
-            select(DevicePresence.device_id).where(
+            select(DevicePresence.device_id)
+            .where(
                 DevicePresence.user_id == user.id,
                 DevicePresence.room_id == departed_room_id,
                 DevicePresence.status != "offline",
-            ).limit(1)
+            )
+            .limit(1)
         )
         if remaining_device is None:
             cleared_room_id = departed_room_id
@@ -171,10 +169,7 @@ def member_states(db, viewer, owners):
         .join(Room)
         .where(
             RoomMember.user_id.in_(set(ids) | {viewer.id}),
-            (
-                (RoomMember.sharing_confirmed.is_(True))
-                | (Room.owner_id == RoomMember.user_id)
-            ),
+            ((RoomMember.sharing_confirmed.is_(True)) | (Room.owner_id == RoomMember.user_id)),
             Room.dissolved_at.is_(None),
         )
     ).all()

@@ -7,6 +7,7 @@
 用法：.venv\\Scripts\\python.exe scripts\\e2e_smoke.py
 结束后会删除临时注册的成员和邀请码，不污染固定 4 人自习室。
 """
+
 import io
 import os
 import re
@@ -35,7 +36,7 @@ def must(r, label):
     try:
         j = r.json()
     except Exception:
-        raise AssertionError(f"{label} 非 JSON: {r.status_code} {r.text[:200]}")
+        raise AssertionError(f"{label} 非 JSON: {r.status_code} {r.text[:200]}") from None
     if r.status_code != 200 or j.get("code") != 0:
         raise AssertionError(f"{label} 失败: HTTP {r.status_code} {j}")
     return j.get("data")
@@ -56,7 +57,6 @@ def main():
     member_password = "Member2028x"
     created_member_id = None
     created_invite_id = None
-    reg_open_was = None
 
     with httpx.Client(base_url=BASE, timeout=30.0) as http:
         ah = {}
@@ -65,8 +65,10 @@ def main():
             ah["Authorization"] = f"Bearer {t}"
 
         # 1. 管理员登录
-        d = must(http.post("/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}),
-                 "管理员登录")
+        d = must(
+            http.post("/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}),
+            "管理员登录",
+        )
         admin_token = d["access_token"]
         admin_auth(admin_token)
         check("管理员登录", bool(d["user"]))
@@ -81,32 +83,47 @@ def main():
 
         # 2b. 开放注册（冒烟结束统一恢复为关闭）
         must(http.put("/admin/config", headers=ah, json={"registration_open": True}), "开放注册")
-        inv = must(http.post("/admin/invites", headers=ah, json={"remark": "e2e冒烟", "expires_days": 7}),
-                   "建邀请码")
+        inv = must(
+            http.post("/admin/invites", headers=ah, json={"remark": "e2e冒烟", "expires_days": 7}),
+            "建邀请码",
+        )
         created_invite_id = inv["id"]
         invite_code = inv["code"]
         check("生成邀请码", bool(invite_code), invite_code)
 
         # 3. 发送注册邮件验证码
         before = time.time() - 1
-        must(http.post("/auth/email-code", json={"email": member_email, "scene": "register"}),
-             "发邮件验证码")
+        must(
+            http.post("/auth/email-code", json={"email": member_email, "scene": "register"}),
+            "发邮件验证码",
+        )
         time.sleep(0.5)
         code = read_latest_code(before)
         check("读取邮件验证码", bool(code), code)
 
         # 4. 注册
-        d = must(http.post("/auth/register", json={
-            "email": member_email, "code": code, "password": member_password,
-            "nickname": "冒烟研友", "invite_code": invite_code, "accepted_terms": True,
-        }), "注册")
-        member_token = d["access_token"]
+        d = must(
+            http.post(
+                "/auth/register",
+                json={
+                    "email": member_email,
+                    "code": code,
+                    "password": member_password,
+                    "nickname": "冒烟研友",
+                    "invite_code": invite_code,
+                    "accepted_terms": True,
+                },
+            ),
+            "注册",
+        )
         created_member_id = d["user"]["id"]
         check("第二账号注册", d["user"]["nickname"] == "冒烟研友")
 
         # 5. 第二账号登录
-        d = must(http.post("/auth/login", json={"email": member_email, "password": member_password}),
-                 "成员登录")
+        d = must(
+            http.post("/auth/login", json={"email": member_email, "password": member_password}),
+            "成员登录",
+        )
         mh = {"Authorization": f"Bearer {d['access_token']}"}
         check("第二账号登录", d["user"]["id"] == created_member_id)
 
@@ -119,26 +136,61 @@ def main():
         cn = time.gmtime(time.time() + 8 * 3600)
         today = time.strftime("%Y-%m-%d", cn)
         changes = [
-            {"id": subject_id, "expectedRevision": 0, "record": {
-                "type": "subject", "id": subject_id, "name": "冒烟数学",
-                "color": "#3b82f6", "icon": "math", "tags": [], "order": 99,
-                "archived": 0, "builtin": 0, "createdAt": now_ms}},
-            {"id": session_id, "expectedRevision": 0, "record": {
-                "type": "session", "id": session_id, "subjectId": subject_id,
-                "mode": "timer", "activityType": "practice", "plannedMin": 25,
-                "actualSec": 1500, "status": "done", "startedAt": now_ms - 1500 * 1000,
-                "endedAt": now_ms, "date": today, "note": "e2e", "createdAt": now_ms}},
+            {
+                "id": subject_id,
+                "expectedRevision": 0,
+                "record": {
+                    "type": "subject",
+                    "id": subject_id,
+                    "name": "冒烟数学",
+                    "color": "#3b82f6",
+                    "icon": "math",
+                    "tags": [],
+                    "order": 99,
+                    "archived": 0,
+                    "builtin": 0,
+                    "createdAt": now_ms,
+                },
+            },
+            {
+                "id": session_id,
+                "expectedRevision": 0,
+                "record": {
+                    "type": "session",
+                    "id": session_id,
+                    "subjectId": subject_id,
+                    "mode": "timer",
+                    "activityType": "practice",
+                    "plannedMin": 25,
+                    "actualSec": 1500,
+                    "status": "done",
+                    "startedAt": now_ms - 1500 * 1000,
+                    "endedAt": now_ms,
+                    "date": today,
+                    "note": "e2e",
+                    "createdAt": now_ms,
+                },
+            },
         ]
-        d = must(http.post("/sync/commands", headers=mh, json={"operationId": op_id, "changes": changes}),
-                 "同步推送")
+        d = must(
+            http.post(
+                "/sync/commands", headers=mh, json={"operationId": op_id, "changes": changes}
+            ),
+            "同步推送",
+        )
         check("同步推送(2条)", len(d.get("changed", [])) == 2, str(d))
 
         # 幂等：相同 operationId 重放返回首次结果（code 0）
         r = http.post("/sync/commands", headers=mh, json={"operationId": op_id, "changes": changes})
         check("相同操作重放幂等(返回首次结果)", r.json().get("code") == 0)
         # 同 ID 不同内容应 40903
-        diff = [{"id": subject_id, "expectedRevision": 0,
-                 "record": {**changes[0]["record"], "name": "被篡改的科目"}}]
+        diff = [
+            {
+                "id": subject_id,
+                "expectedRevision": 0,
+                "record": {**changes[0]["record"], "name": "被篡改的科目"},
+            }
+        ]
         r2 = http.post("/sync/commands", headers=mh, json={"operationId": op_id, "changes": diff})
         check("同ID不同内容拒绝(40903)", r2.json().get("code") == 40903)
 
@@ -148,30 +200,55 @@ def main():
         check("同步拉取含新记录", session_id in ids and subject_id in ids)
 
         # 7. 自习室心跳 + 状态
-        must(http.post("/room/heartbeat", headers=mh, json={
-            "status": "focusing", "subject_client_id": subject_id,
-            "subject_name": "冒烟数学", "activity_type": "practice",
-            "mode": "timer", "focus_started_at": now_ms - 600 * 1000,
-        }), "心跳")
+        must(
+            http.post(
+                "/room/heartbeat",
+                headers=mh,
+                json={
+                    "status": "focusing",
+                    "subject_client_id": subject_id,
+                    "subject_name": "冒烟数学",
+                    "activity_type": "practice",
+                    "mode": "timer",
+                    "focus_started_at": now_ms - 600 * 1000,
+                },
+            ),
+            "心跳",
+        )
         room = must(http.get("/room", headers=mh), "自习室")
         me = next((m for m in room["members"] if m["user_id"] == created_member_id), None)
         check("自习室含我", me is not None)
         check("心跳聚焦状态", me and me["presence"]["status"] == "focusing")
-        check("排行榜聚合到时长",
-              any(x.get("user_id") == created_member_id for x in room["ranking"]["today"]),
-              str(room["ranking"].get("today")))
+        check(
+            "排行榜聚合到时长",
+            any(x.get("user_id") == created_member_id for x in room["ranking"]["today"]),
+            str(room["ranking"].get("today")),
+        )
 
         # 留言 + 目标墙
         msg = must(http.post("/room/messages", headers=mh, json={"content": "e2e 加油"}), "留言")
         check("自习室留言", bool(msg.get("id")))
-        goal = must(http.put("/room/goal", headers=mh,
-                             json={"target_school": "fudan", "target_score": "400", "words": "e2e"}), "目标墙")
+        goal = must(
+            http.put(
+                "/room/goal",
+                headers=mh,
+                json={"target_school": "fudan", "target_score": "400", "words": "e2e"},
+            ),
+            "目标墙",
+        )
         check("目标墙", goal.get("target_school") == "fudan")
 
         # 8. AI 对话（真实火山方舟）
         try:
-            ai = must(http.post("/ai/chat", headers=mh, json={
-                "scene": "kaoyan", "content": "用一句话鼓励我坚持考研复习。"}, timeout=60), "AI 对话")
+            ai = must(
+                http.post(
+                    "/ai/chat",
+                    headers=mh,
+                    json={"scene": "kaoyan", "content": "用一句话鼓励我坚持考研复习。"},
+                    timeout=60,
+                ),
+                "AI 对话",
+            )
             check("AI 对话返回", bool(ai.get("reply")), str(ai)[:120])
             if ai.get("conversation_id"):
                 created_cid = ai["conversation_id"]
@@ -183,8 +260,14 @@ def main():
         img = Image.new("RGB", (600, 600), (120, 90, 200))
         buf = io.BytesIO()
         img.save(buf, "JPEG", quality=90)
-        up = must(http.post("/attachments/avatar", headers=mh,
-                            files={"file": ("avatar.jpg", buf.getvalue(), "image/jpeg")}), "上传头像")
+        up = must(
+            http.post(
+                "/attachments/avatar",
+                headers=mh,
+                files={"file": ("avatar.jpg", buf.getvalue(), "image/jpeg")},
+            ),
+            "上传头像",
+        )
         check("头像上传(方裁)", up.get("key", "").startswith("avatar/"))
         me2 = must(http.get("/auth/me", headers=mh), "拉取资料")
         check("头像已绑定", me2["avatar_key"] == up["key"])
@@ -194,8 +277,9 @@ def main():
             http.delete(f"/admin/members/{created_member_id}", headers=ah)
         if created_invite_id:
             http.delete(f"/admin/invites/{created_invite_id}", headers=ah)
-        must(http.put("/admin/config", headers=ah,
-                      json={"registration_open": False}), "恢复注册开关")
+        must(
+            http.put("/admin/config", headers=ah, json={"registration_open": False}), "恢复注册开关"
+        )
         check("清理临时成员", True)
 
     print("\n================ 结果 ================")

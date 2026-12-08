@@ -46,7 +46,9 @@ async function resolve() {
     if (isKey(props.src)) {
       // 附件对象 key，需要带鉴权头拉取
       try {
-        const blob = await resolveCachedImage(props.src, () => fetchBlob(attachmentApi.viewUrl(props.src)))
+        const blob = await resolveCachedImage(props.src, () =>
+          fetchBlob(attachmentApi.viewUrl(props.src)),
+        )
         if (current !== generation || !blob) return
         objectUrl = URL.createObjectURL(blob)
         url.value = objectUrl
@@ -66,7 +68,10 @@ async function resolve() {
 }
 
 watch([() => props.blob, () => props.src, () => auth.user?.id], resolve, { immediate: true })
-onBeforeUnmount(() => { generation += 1; clearObject() })
+onBeforeUnmount(() => {
+  generation += 1
+  clearObject()
+})
 
 function onError() {
   if (props.fallback && url.value !== props.fallback) {
@@ -76,5 +81,10 @@ function onError() {
 </script>
 
 <template>
-  <img v-if="url || failed" :src="failed && fallback ? fallback : url" :alt="alt" @error="onError" />
+  <img
+    v-if="url || failed"
+    :src="failed && fallback ? fallback : url"
+    :alt="alt"
+    @error="onError"
+  />
 </template>

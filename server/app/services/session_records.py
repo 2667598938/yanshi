@@ -1,8 +1,10 @@
 """Validated session projection and conservative interval conflict detection."""
 
 import json
+
 from sqlalchemy import select
-from ..models import SessionFact, LearningRecord, LearningChange
+
+from ..models import LearningChange, LearningRecord, SessionFact
 from ..schemas.session import normalize_session
 
 
@@ -18,15 +20,9 @@ def display_record(db, uid, record, facts=None):
             "validation_issue": "历史计时缺少合法起止时间，暂不计入统计",
             "conflict_flag": True,
         }
-    fact = (
-        db.get(SessionFact, (uid, record["id"]))
-        if facts is None
-        else facts.get(record["id"])
-    )
+    fact = db.get(SessionFact, (uid, record["id"])) if facts is None else facts.get(record["id"])
     if fact and fact.conflict:
-        clean.update(
-            conflict_flag=True, conflict_duration_sec=clean["actualSec"], actualSec=0
-        )
+        clean.update(conflict_flag=True, conflict_duration_sec=clean["actualSec"], actualSec=0)
     else:
         clean["conflict_flag"] = False
     return clean
@@ -91,10 +87,7 @@ def refresh_facts(db, uid, primary_ids=()):
         end = max(end, f.ended_at)
     flag()
     for f in valid:
-        if (
-            bool(f.conflict) != previous.get(f.record_id, False)
-            and f.record_id not in primary_ids
-        ):
+        if bool(f.conflict) != previous.get(f.record_id, False) and f.record_id not in primary_ids:
             row = sessions[f.record_id]
             row.revision += 1
             db.add(

@@ -38,8 +38,13 @@ function taskBody(title) {
 
 function expectToday(total) {
   expect(wrapper.get('.rate-r > div').text()).toBe(`今天 1/${total} 项`)
-  expect(wrapper.get('.ws-kpis').findAll('b').slice(0, 2).map((kpi) => kpi.text()))
-    .toEqual([String(total), '1'])
+  expect(
+    wrapper
+      .get('.ws-kpis')
+      .findAll('b')
+      .slice(0, 2)
+      .map((kpi) => kpi.text()),
+  ).toEqual([String(total), '1'])
 }
 
 afterEach(async () => {
@@ -53,12 +58,25 @@ it('清空既有任务的截止日期后保留原任务，其他待办和今日�
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await activateAccount(userId)
   const task = {
-    id: 'reschedule-me', title: '重读高数笔记', dueDate: today, done: 0,
-    doneAt: null, createdAt: 1, subjectId: 'math', phase: 'custom',
-    acceptCriteria: '整理要点', estimatedMin: 20, _rev: 7,
+    id: 'reschedule-me',
+    title: '重读高数笔记',
+    dueDate: today,
+    done: 0,
+    doneAt: null,
+    createdAt: 1,
+    subjectId: 'math',
+    phase: 'custom',
+    acceptCriteria: '整理要点',
+    estimatedMin: 20,
+    _rev: 7,
   }
   const other = {
-    ...task, id: 'keep-completed', title: '已完成的英语复习', done: 1, doneAt: 2, _rev: 3,
+    ...task,
+    id: 'keep-completed',
+    title: '已完成的英语复习',
+    done: 1,
+    doneAt: 2,
+    _rev: 3,
   }
   await db.tasks.bulkAdd([task, other])
   await mountTasks()
@@ -76,7 +94,12 @@ it('清空既有任务的截止日期后保留原任务，其他待办和今日�
   expect(await db.tasks.get(task.id)).toEqual(updated)
   expect(await db.tasks.get(other.id)).toEqual(other)
   expect(await db.outbox.toArray()).toMatchObject([
-    { recordId: task.id, type: 'task', expectedRevision: task._rev, record: { id: task.id, dueDate: '' } },
+    {
+      recordId: task.id,
+      type: 'task',
+      expectedRevision: task._rev,
+      record: { id: task.id, dueDate: '' },
+    },
   ])
   expectToday(1)
 
@@ -91,7 +114,9 @@ it('清空既有任务的截止日期后保留原任务，其他待办和今日�
   expect(reloaded.list).toHaveLength(2)
   const undated = taskBody(task.title)
   expect(undated.get('.due').text()).toBe('未设截止日期')
-  expect(undated.element.closest('.card').previousElementSibling.textContent.trim()).toBe('其他待办')
+  expect(undated.element.closest('.card').previousElementSibling.textContent.trim()).toBe(
+    '其他待办',
+  )
   expectToday(1)
 
   await undated.trigger('click')

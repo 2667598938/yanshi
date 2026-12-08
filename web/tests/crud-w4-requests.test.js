@@ -7,14 +7,21 @@ import RequestsView from '../src/views/RequestsView.vue'
 import { requestApi } from '../src/api'
 
 const toast = vi.hoisted(() => vi.fn())
-vi.mock('vue-router', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }), useRoute: () => ({ query: {} }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
+  useRoute: () => ({ query: {} }),
+}))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isVip: false }) }))
 vi.mock('../src/api', () => ({ requestApi: { mine: vi.fn(), create: vi.fn(), withdraw: vi.fn() } }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
 
 let wrapper
-beforeEach(() => { vi.clearAllMocks() })
-afterEach(() => { wrapper?.unmount() })
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+afterEach(() => {
+  wrapper?.unmount()
+})
 
 async function render(rows = []) {
   requestApi.mine.mockResolvedValue(rows)
@@ -24,7 +31,9 @@ async function render(rows = []) {
 }
 
 function submitBtn() {
-  return wrapper.findAll('button').find((b) => b.text().includes('提交申请') || b.text().includes('提交中'))
+  return wrapper
+    .findAll('button')
+    .find((b) => b.text().includes('提交申请') || b.text().includes('提交中'))
 }
 
 it('功能胶囊、字符计数、空态都在', async () => {
@@ -47,9 +56,19 @@ it('理由不足 5 字时提交按钮禁用，写够后才可点', async () => {
 
 it('提交中按钮禁用并显示提交中，成功后理由清空、新记录进列表', async () => {
   await render([])
-  const created = { id: 7, feature_label: 'AI 问答权限', status: 'pending', reason: '需要下载数学讲义', created_at: '2026-12-01T00:00:00Z' }
+  const created = {
+    id: 7,
+    feature_label: 'AI 问答权限',
+    status: 'pending',
+    reason: '需要下载数学讲义',
+    created_at: '2026-12-01T00:00:00Z',
+  }
   let finish
-  requestApi.create.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+  requestApi.create.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
   await wrapper.get('textarea').setValue('需要下载数学讲义')
   await submitBtn().trigger('click')
   await flushPromises()

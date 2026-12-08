@@ -24,7 +24,7 @@ function level(cell) {
   return 'l4'
 }
 function dowOf(key) {
-  return DOW[((new Date(key + 'T00:00:00').getDay() + 6) % 7)]
+  return DOW[(new Date(key + 'T00:00:00').getDay() + 6) % 7]
 }
 function dayNum(key) {
   return Number(key.slice(8, 10))
@@ -34,14 +34,19 @@ function dayNum(key) {
 <template>
   <div class="heatmap-root">
     <!-- 周列热力图 -->
-    <div v-if="view === 'year' || view === 'recent'" class="hm-year" :class="{ 'hm-recent': view === 'recent' }">
+    <div
+      v-if="view === 'year' || view === 'recent'"
+      class="hm-year"
+      :class="{ 'hm-recent': view === 'recent' }"
+    >
       <div class="hm-months">
         <span
           v-for="ml in monthLabs"
           :key="ml.col"
           class="hm-ml"
           :style="{ left: (ml.col / Math.max(yearWeeks.length, 1)) * 100 + '%' }"
-        >{{ ml.name }}</span>
+          >{{ ml.name }}</span
+        >
       </div>
       <div class="hm-cols">
         <div v-for="(col, ci) in yearWeeks" :key="ci" class="hm-col">
@@ -73,7 +78,9 @@ function dayNum(key) {
           @mouseenter="emit('select', cell.key)"
         >
           <span class="cal-num">{{ dayNum(cell.key) }}</span>
-          <span v-if="cell.min" class="cal-min tnum">{{ cell.min >= 60 ? (cell.min / 60).toFixed(1).replace(/\.0$/, '') + 'h' : cell.min + 'm' }}</span>
+          <span v-if="cell.min" class="cal-min tnum">{{
+            cell.min >= 60 ? (cell.min / 60).toFixed(1).replace(/\.0$/, '') + 'h' : cell.min + 'm'
+          }}</span>
         </div>
       </div>
     </div>
@@ -109,7 +116,10 @@ function dayNum(key) {
 .heatmap-root {
   width: 100%;
 }
-.hm-recent { max-width: 440px; margin: 0 auto; }
+.hm-recent {
+  max-width: 440px;
+  margin: 0 auto;
+}
 /* 年视图 */
 .hm-months {
   position: relative;

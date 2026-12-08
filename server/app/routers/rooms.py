@@ -38,7 +38,14 @@ def create_room(
     request.app.state.transient.limit(f"room-create:{user.id}", 5, 3600)
     require_sharing(body.accept_sharing)
     room = room_service.create_room(
-        db, user, body.name, body.intro, body.visibility, body.room_type, body.capacity, body.media_mode
+        db,
+        user,
+        body.name,
+        body.intro,
+        body.visibility,
+        body.room_type,
+        body.capacity,
+        body.media_mode,
     )
     audit(db, request, "room.create", user_id=user.id, detail=f"{room.id} {room.name}")
     db.commit()
@@ -90,16 +97,12 @@ def join_room(
 
 
 @router.post("/{room_id}/leave")
-def leave_room(
-    room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)
-):
+def leave_room(room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
     return ok(room_service.leave_room(db, user, room_service.get_room(db, room_id)))
 
 
 @router.get("/{room_id}/preview")
-def preview_room(
-    room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)
-):
+def preview_room(room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
     """私密房间未加入时的公开预览：只给房间信息与本人申请状态。"""
     room = room_service.get_room(db, room_id)
     return ok(room_service.room_preview(db, user, room))
@@ -116,8 +119,8 @@ def apply_room(
     request.app.state.transient.limit(f"room-apply:{user.id}", 10, 3600)
     room = room_service.get_room(db, room_id)
     require_sharing(body.accept_sharing)
-    if room.visibility == 'private':
-        raise ApiError(410,41001,'私密房间请凭房间码加入')
+    if room.visibility == "private":
+        raise ApiError(410, 41001, "私密房间请凭房间码加入")
     row = room_service.apply_join(db, user, room, body.message)
     audit(db, request, "room.apply", user_id=user.id, detail=f"{room_id} {row['id']}")
     db.commit()
@@ -167,32 +170,33 @@ def update_room(
     room = room_service.get_room(db, room_id)
     return ok(
         room_service.update_room(
-            db, user, room, body.name, body.intro, body.visibility,
-            room_type=body.room_type, capacity=body.capacity, media_mode=body.media_mode,
+            db,
+            user,
+            room,
+            body.name,
+            body.intro,
+            body.visibility,
+            room_type=body.room_type,
+            capacity=body.capacity,
+            media_mode=body.media_mode,
         )
     )
 
 
 @router.post("/{room_id}/code")
-def regenerate_code(
-    room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)
-):
+def regenerate_code(room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
     room = room_service.get_room(db, room_id)
     return ok(room_service.regenerate_code(db, user, room))
 
 
 @router.delete("/{room_id}/members/{uid}")
-def kick_member(
-    room_id: int, uid: int, db=Depends(get_db), user: User = Depends(get_current_user)
-):
+def kick_member(room_id: int, uid: int, db=Depends(get_db), user: User = Depends(get_current_user)):
     room = room_service.get_room(db, room_id)
     return ok(room_service.kick_member(db, user, room, uid))
 
 
 @router.delete("/{room_id}")
-def dissolve_room(
-    room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)
-):
+def dissolve_room(room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
     room = room_service.get_room(db, room_id)
     return ok(room_service.dissolve_room(db, user, room))
 
@@ -251,9 +255,7 @@ def remove_message(
     user: User = Depends(get_current_user),
 ):
     room = room_service.get_room(db, room_id)
-    return ok(
-        room_service.delete_message(db, user, message_id, user.role == "admin", room)
-    )
+    return ok(room_service.delete_message(db, user, message_id, user.role == "admin", room))
 
 
 @router.put("/{room_id}/goal")

@@ -29,7 +29,9 @@ export async function afterLogin(userId) {
 
 export function afterLogout() {
   if (!guestActivation) {
-    guestActivation = reloadGuestAccount().finally(() => { guestActivation = null })
+    guestActivation = reloadGuestAccount().finally(() => {
+      guestActivation = null
+    })
   }
   return guestActivation
 }

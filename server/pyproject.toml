@@ -1,0 +1,33 @@
+[tool.ruff]
+# 后端统一代码规范（2026-12-08 引入）
+# 目的：让 `ruff format --check` 与 `ruff check` 成为 CI 的硬门禁。
+target-version = "py312"
+line-length = 100
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = [
+  "E",    # pycodestyle
+  "F",    # pyflakes
+  "I",    # isort
+  "UP",   # pyupgrade
+  "B",    # bugbear
+  "SIM",  # simplify
+  "RUF",  # ruff 自有规则
+]
+ignore = [
+  "B008",   # FastAPI 的 Depends() 默认参数写法，属框架约定
+  "RUF001", # 中文全角标点
+  "RUF002",
+  "RUF003",
+  "E501",   # 行宽交给 formatter 处理
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/models/__init__.py" = ["F401"]  # 聚合导出
+# 测试模块之间以 import 复用 pytest fixture（按名字注入，静态分析看不到引用），
+# 因此 F401/F811 在 tests 下不成立；fixture 收口到 conftest 后可移除本段。
+"app/tests/*" = ["F401", "F811"]
+
+[tool.pytest.ini_options]
+testpaths = ["app/tests"]

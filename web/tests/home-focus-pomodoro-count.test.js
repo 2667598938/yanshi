@@ -27,14 +27,19 @@ async function openRoute(path) {
   })
   await router.push(path)
   wrapper = mount(RouterView, {
-    global: { plugins: [pinia, router], stubs: { SchoolHero: true, ProfileCard: true, TimeNodesHome: true } },
+    global: {
+      plugins: [pinia, router],
+      stubs: { SchoolHero: true, ProfileCard: true, TimeNodesHome: true },
+    },
   })
   await flushPromises()
   return router
 }
 
 function readMetric(container, label) {
-  const metric = wrapper.get(container).findAll('div')
+  const metric = wrapper
+    .get(container)
+    .findAll('div')
     .find((item) => item.find('span').exists() && item.get('span').text() === label)
   expect(metric).toBeDefined()
   return metric.get('strong').text()

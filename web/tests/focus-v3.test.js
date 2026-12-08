@@ -10,7 +10,10 @@ import { http } from '../src/api/http'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), query: {} }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: mocks.query }), useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: mocks.query }),
+  useRouter: () => ({ push: vi.fn() }),
+}))
 vi.mock('../src/api/http', () => ({ http: { post: vi.fn() } }))
 
 class MockAudioContext {
@@ -19,26 +22,49 @@ class MockAudioContext {
     this.currentTime = 0
     this.sampleRate = 44100
     this.destination = {}
-    this.resume = vi.fn(async () => { this.state = 'running' })
-    this.suspend = vi.fn(async () => { this.state = 'suspended' })
+    this.resume = vi.fn(async () => {
+      this.state = 'running'
+    })
+    this.suspend = vi.fn(async () => {
+      this.state = 'suspended'
+    })
   }
   createBuffer(_channels, length) {
     return { getChannelData: () => new Float32Array(length), duration: length / this.sampleRate }
   }
   createBufferSource() {
-    return { buffer: null, loop: false, connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn() }
+    return {
+      buffer: null,
+      loop: false,
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+    }
   }
   createGain() {
     return {
-      gain: { value: 0, setTargetAtTime: vi.fn(), setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-      connect: vi.fn(), disconnect: vi.fn(),
+      gain: {
+        value: 0,
+        setTargetAtTime: vi.fn(),
+        setValueAtTime: vi.fn(),
+        exponentialRampToValueAtTime: vi.fn(),
+      },
+      connect: vi.fn(),
+      disconnect: vi.fn(),
     }
   }
   createBiquadFilter() {
     return { type: '', frequency: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() }
   }
   createOscillator() {
-    return { frequency: { value: 0 }, connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn() }
+    return {
+      frequency: { value: 0 },
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+    }
   }
 }
 
@@ -65,7 +91,14 @@ function modeButton(wrapper, text) {
 function openReview(wrapper, sessionId = 'sess-1') {
   const timer = useTimerStore()
   timer.lastFinished = {
-    session: { id: sessionId, actualSec: 1500, subjectId: 's1', mode: 'timer', plannedMin: 25, status: 'done' },
+    session: {
+      id: sessionId,
+      actualSec: 1500,
+      subjectId: 's1',
+      mode: 'timer',
+      plannedMin: 25,
+      status: 'done',
+    },
     at: Date.now(),
     auto: false,
   }
@@ -114,9 +147,17 @@ it('模考进行中按已过时间显示节奏提示', async () => {
   setupSubjects()
   const timer = useTimerStore()
   timer.current = {
-    id: 's-mock', subjectId: 's1', mode: 'timer', plannedMin: 180,
-    activityType: '', learningContent: '', taskId: null,
-    startedAt: 0, pauseAccum: 0, paused: false, pausedAt: null,
+    id: 's-mock',
+    subjectId: 's1',
+    mode: 'timer',
+    plannedMin: 180,
+    activityType: '',
+    learningContent: '',
+    taskId: null,
+    startedAt: 0,
+    pauseAccum: 0,
+    paused: false,
+    pausedAt: null,
   }
   timer.now = 30 * 60 * 1000
   const wrapper = mount(FocusView)
@@ -140,9 +181,17 @@ it('普通倒计时不显示模考节奏提示', async () => {
   setupSubjects()
   const timer = useTimerStore()
   timer.current = {
-    id: 's-normal', subjectId: 's1', mode: 'timer', plannedMin: 25,
-    activityType: '', learningContent: '', taskId: null,
-    startedAt: 0, pauseAccum: 0, paused: false, pausedAt: null,
+    id: 's-normal',
+    subjectId: 's1',
+    mode: 'timer',
+    plannedMin: 25,
+    activityType: '',
+    learningContent: '',
+    taskId: null,
+    startedAt: 0,
+    pauseAccum: 0,
+    paused: false,
+    pausedAt: null,
   }
   timer.now = 10 * 60 * 1000
   const wrapper = mount(FocusView)
@@ -186,7 +235,12 @@ it('完成记录出现时弹复盘，提交调接口，同一记录只弹一次'
 it('复盘在途时只提交一次，明确失败后保留草稿并可重试', async () => {
   setupSubjects()
   let rejectAttempt
-  http.post.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectAttempt = reject }))
+  http.post.mockImplementationOnce(
+    () =>
+      new Promise((_resolve, reject) => {
+        rejectAttempt = reject
+      }),
+  )
   const wrapper = mount(FocusView)
   try {
     await openReview(wrapper, 'review-retry')
@@ -220,7 +274,12 @@ it('复盘在途时只提交一次，明确失败后保留草稿并可重试', a
 it('旧复盘的成功响应不会关闭后来打开的复盘', async () => {
   setupSubjects()
   let confirmOldReview
-  http.post.mockImplementationOnce(() => new Promise(resolve => { confirmOldReview = resolve }))
+  http.post.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        confirmOldReview = resolve
+      }),
+  )
   const wrapper = mount(FocusView)
   try {
     await openReview(wrapper, 'older-review')
@@ -235,7 +294,10 @@ it('旧复盘的成功响应不会关闭后来打开的复盘', async () => {
     expect(wrapper.get('.review-sheet .btn-primary').element.disabled).toBe(false)
     await wrapper.get('.review-sheet .btn-primary').trigger('click')
     await flushPromises()
-    expect(http.post.mock.calls.map(([, payload]) => payload.session_id)).toEqual(['older-review', 'newer-review'])
+    expect(http.post.mock.calls.map(([, payload]) => payload.session_id)).toEqual([
+      'older-review',
+      'newer-review',
+    ])
     expect(wrapper.find('.review-sheet').exists()).toBe(false)
   } finally {
     wrapper.unmount()

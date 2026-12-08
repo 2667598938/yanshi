@@ -69,9 +69,7 @@ def _owned(db, model, row_id, user_id):
 
 def _exam_date(db, user) -> date:
     try:
-        return date.fromisoformat(
-            user.exam_date or config_get(db, "exam_date", "2027-12-25")
-        )
+        return date.fromisoformat(user.exam_date or config_get(db, "exam_date", "2027-12-25"))
     except (ValueError, TypeError):
         return date(2027, 12, 25)
 
@@ -116,9 +114,7 @@ def _create_time_node(db, user_id, record_id, name, target_day):
     """建一个真实时间节点（与 time_nodes._init_nodes 同构）；已存在则跳过。"""
     if db.get(LearningRecord, (user_id, record_id)):
         return False
-    value = dict(
-        node_name=name, target_date=target_day, show_on_home=True, custom_msg=""
-    )
+    value = dict(node_name=name, target_date=target_day, show_on_home=True, custom_msg="")
     db.add(TimeNode(user_id=user_id, id=record_id, **value))
     db.add(
         LearningRecord(
@@ -137,6 +133,7 @@ def _create_time_node(db, user_id, record_id, name, target_day):
 
 
 # ---------------------------------------------------------------- 挖空背诵
+
 
 class ClozeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -181,7 +178,9 @@ def get_cloze(card_id: int, user=Depends(get_current_user), db=Depends(get_db)):
 
 
 @router.put("/cloze-cards/{card_id}")
-def update_cloze(card_id: int, body: ClozeInput, user=Depends(get_current_user), db=Depends(get_db)):
+def update_cloze(
+    card_id: int, body: ClozeInput, user=Depends(get_current_user), db=Depends(get_db)
+):
     with account_write(db, user.id):
         row = _owned(db, ClozeCard, card_id, user.id)
         row.front, row.answer, row.subject = body.front, body.answer, body.subject
@@ -199,6 +198,7 @@ def delete_cloze(card_id: int, user=Depends(get_current_user), db=Depends(get_db
 
 
 # ---------------------------------------------------------------- 真题套卷
+
 
 class PaperInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -231,7 +231,9 @@ def list_papers(
         query = query.where(PaperScore.year == year)
     if subject:
         query = query.where(PaperScore.subject == subject)
-    rows = db.scalars(query.order_by(PaperScore.year, PaperScore.subject, PaperScore.attempt).limit(500)).all()
+    rows = db.scalars(
+        query.order_by(PaperScore.year, PaperScore.subject, PaperScore.attempt).limit(500)
+    ).all()
     return ok([_paper_payload(r) for r in rows])
 
 
@@ -249,8 +251,11 @@ def create_paper(body: PaperInput, user=Depends(get_current_user), db=Depends(ge
         if dup is not None:
             raise ApiError(409, 40902, "该年份该科目该刷次已有得分，请先删除再记")
         row = PaperScore(
-            user_id=user.id, year=body.year, subject=body.subject,
-            score=body.score, attempt=body.attempt,
+            user_id=user.id,
+            year=body.year,
+            subject=body.subject,
+            score=body.score,
+            attempt=body.attempt,
         )
         db.add(row)
         db.flush()
@@ -354,7 +359,9 @@ def create_reward(body: RewardInput, user=Depends(get_current_user), db=Depends(
 
 
 @router.put("/rewards/{reward_id}")
-def update_reward(reward_id: int, body: RewardInput, user=Depends(get_current_user), db=Depends(get_db)):
+def update_reward(
+    reward_id: int, body: RewardInput, user=Depends(get_current_user), db=Depends(get_db)
+):
     with account_write(db, user.id):
         row = _owned(db, Reward, reward_id, user.id)
         if row.user_id is None:
@@ -384,12 +391,16 @@ def redeem_reward(reward_id: int, user=Depends(get_current_user), db=Depends(get
         balance = star_balance(db, user.id)
         if balance < row.cost:
             raise ApiError(
-                400, 40001, "星光不足",
+                400,
+                40001,
+                "星光不足",
                 data={"balance": balance, "cost": row.cost},
             )
         rec = Redemption(
-            user_id=user.id, reward_id=row.id,
-            reward_title=row.title, cost=row.cost,
+            user_id=user.id,
+            reward_id=row.id,
+            reward_title=row.title,
+            cost=row.cost,
         )
         db.add(rec)
         db.commit()
@@ -430,6 +441,7 @@ def list_redemptions(user=Depends(get_current_user), db=Depends(get_db)):
 
 # ---------------------------------------------------------------- 专注复盘
 
+
 class FocusReviewInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str | None = Field(default=None, max_length=500)
@@ -451,8 +463,10 @@ def _review_payload(row):
 def create_review(body: FocusReviewInput, user=Depends(get_current_user), db=Depends(get_db)):
     with account_write(db, user.id):
         row = FocusReview(
-            user_id=user.id, session_id=body.session_id,
-            rating=body.rating, note=body.note,
+            user_id=user.id,
+            session_id=body.session_id,
+            rating=body.rating,
+            note=body.note,
         )
         db.add(row)
         db.flush()
@@ -474,6 +488,7 @@ def list_reviews(
     rows = db.scalars(query.order_by(FocusReview.id.desc()).limit(100)).all()
     return ok([_review_payload(r) for r in rows])
 
+
 # ---------------------------------------------------------------- 请假条 / 打卡 / 连续签到
 #
 # 连续规则（本批定稿）：
@@ -483,6 +498,7 @@ def list_reviews(
 # - 当天还没完成时，连续天数算到昨天（今天不算断，也不算续）。
 # - 日期取北京时间，与 SessionFact.study_date 口径一致。
 
+
 class LeaveInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     date: str | None = Field(default=None, max_length=10)
@@ -490,17 +506,9 @@ class LeaveInput(BaseModel):
 
 
 def _valid_days(db, user_id):
-    days = {
-        r[0]
-        for r in db.execute(
-            select(Checkin.date).where(Checkin.user_id == user_id)
-        ).all()
-    }
+    days = {r[0] for r in db.execute(select(Checkin.date).where(Checkin.user_id == user_id)).all()}
     days |= {
-        r[0]
-        for r in db.execute(
-            select(LeavePass.date).where(LeavePass.user_id == user_id)
-        ).all()
+        r[0] for r in db.execute(select(LeavePass.date).where(LeavePass.user_id == user_id)).all()
     }
     days |= {
         r[0]
@@ -531,9 +539,7 @@ def _streak_days(db, user_id, today: str) -> tuple[int, bool]:
 def checkin(user=Depends(get_current_user), db=Depends(get_db)):
     today = _today()
     with account_write(db, user.id):
-        row = db.scalar(
-            select(Checkin).where(Checkin.user_id == user.id, Checkin.date == today)
-        )
+        row = db.scalar(select(Checkin).where(Checkin.user_id == user.id, Checkin.date == today))
         if row is not None:
             return ok({"date": today, "already": True, "stars_awarded": 0})
         db.add(Checkin(user_id=user.id, date=today))
@@ -589,9 +595,7 @@ def create_leave(body: LeaveInput, user=Depends(get_current_user), db=Depends(ge
         if (used or 0) >= LEAVE_MONTH_LIMIT:
             raise ApiError(400, 40001, "本月请假条已用完（每月限 2 张）")
         dup = db.scalar(
-            select(LeavePass.id).where(
-                LeavePass.user_id == user.id, LeavePass.date == day
-            )
+            select(LeavePass.id).where(LeavePass.user_id == user.id, LeavePass.date == day)
         )
         if dup is not None:
             raise ApiError(409, 40902, "当天已使用请假条")
@@ -631,6 +635,7 @@ def list_leaves(user=Depends(get_current_user), db=Depends(get_db)):
 
 
 # ---------------------------------------------------------------- 今日高光
+
 
 class HighlightInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -696,6 +701,7 @@ def delete_highlight(hl_id: int, user=Depends(get_current_user), db=Depends(get_
 
 # ---------------------------------------------------------------- 快捷任务槽
 
+
 class QuickSlotInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=1, max_length=200)
@@ -730,8 +736,11 @@ def list_slots(user=Depends(get_current_user), db=Depends(get_db)):
 def create_slot(body: QuickSlotInput, user=Depends(get_current_user), db=Depends(get_db)):
     with account_write(db, user.id):
         row = QuickTaskSlot(
-            user_id=user.id, title=body.title, subject=body.subject,
-            minutes=body.minutes, sort=body.sort,
+            user_id=user.id,
+            title=body.title,
+            subject=body.subject,
+            minutes=body.minutes,
+            sort=body.sort,
         )
         db.add(row)
         db.commit()
@@ -740,11 +749,16 @@ def create_slot(body: QuickSlotInput, user=Depends(get_current_user), db=Depends
 
 
 @router.put("/quick-task-slots/{slot_id}")
-def update_slot(slot_id: int, body: QuickSlotInput, user=Depends(get_current_user), db=Depends(get_db)):
+def update_slot(
+    slot_id: int, body: QuickSlotInput, user=Depends(get_current_user), db=Depends(get_db)
+):
     with account_write(db, user.id):
         row = _owned(db, QuickTaskSlot, slot_id, user.id)
         row.title, row.subject, row.minutes, row.sort = (
-            body.title, body.subject, body.minutes, body.sort,
+            body.title,
+            body.subject,
+            body.minutes,
+            body.sort,
         )
         db.commit()
         return ok(_slot_payload(row))
@@ -765,8 +779,13 @@ def start_slot(slot_id: int, user=Depends(get_current_user), db=Depends(get_db))
         slot = _owned(db, QuickTaskSlot, slot_id, user.id)
         record_id = "task-" + uuid.uuid4().hex[:16]
         body = _create_task_record(
-            db, user.id, record_id, slot.title, slot.subject,
-            _today(), slot.minutes,
+            db,
+            user.id,
+            record_id,
+            slot.title,
+            slot.subject,
+            _today(),
+            slot.minutes,
         )
         db.commit()
         return ok({**body, "record_id": record_id, "revision": 1})
@@ -805,10 +824,7 @@ def get_bio_clock(
     return ok(
         {
             "date": day,
-            "items": [
-                {**item, "done": item["key"] in checked}
-                for item in BIO_CLOCK_ITEMS
-            ],
+            "items": [{**item, "done": item["key"] in checked} for item in BIO_CLOCK_ITEMS],
         }
     )
 
@@ -836,6 +852,7 @@ def set_bio_clock(body: BioClockInput, user=Depends(get_current_user), db=Depend
 
 
 # ---------------------------------------------------------------- 复试调剂
+
 
 class AdmissionProfileInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -874,7 +891,9 @@ def get_admission_profile(user=Depends(get_current_user), db=Depends(get_db)):
 
 
 @router.put("/admission/profile")
-def put_admission_profile(body: AdmissionProfileInput, user=Depends(get_current_user), db=Depends(get_db)):
+def put_admission_profile(
+    body: AdmissionProfileInput, user=Depends(get_current_user), db=Depends(get_db)
+):
     with account_write(db, user.id):
         row = db.get(AdmissionProfile, user.id)
         if row is None:
@@ -893,6 +912,7 @@ def put_admission_profile(body: AdmissionProfileInput, user=Depends(get_current_
 
 class AdmissionCalcInput(BaseModel):
     """纯计算，不写库：缺省的满分与权重取本人档案里的值，再取默认值。"""
+
     model_config = ConfigDict(extra="forbid")
     initial_score: float = Field(ge=0, le=1000)
     retest_score: float = Field(ge=0, le=1000)
@@ -906,8 +926,10 @@ def calc_admission(body: AdmissionCalcInput, user=Depends(get_current_user), db=
     profile = db.get(AdmissionProfile, user.id)
     initial_full = body.initial_full or (profile.initial_full if profile else 500)
     retest_full = body.retest_full or (profile.retest_full if profile else 100)
-    weight = body.initial_weight if body.initial_weight is not None else (
-        profile.initial_weight if profile else 0.6
+    weight = (
+        body.initial_weight
+        if body.initial_weight is not None
+        else (profile.initial_weight if profile else 0.6)
     )
     if body.initial_score > initial_full or body.retest_score > retest_full:
         raise ApiError(400, 40001, "分数不能超过满分")
@@ -1012,11 +1034,31 @@ SCHEDULE_TEMPLATES = [
         "name": "基础版",
         "description": "打地基：过大纲、过基础课、过第一轮专业课",
         "items": [
-            {"title": "基础阶段启动：通读全部考试大纲，定科目与资料", "offset_days_before_exam": 365, "note": "先定方向再动手"},
-            {"title": "数学基础课 + 核心公式过一遍", "offset_days_before_exam": 300, "note": "公式要能默写"},
-            {"title": "英语核心词过半，长难句每天 10 句", "offset_days_before_exam": 270, "note": "单词不断档"},
-            {"title": "专业课第一轮通读，画知识框架", "offset_days_before_exam": 240, "note": "先搭框架再填细节"},
-            {"title": "基础阶段复盘：查漏补缺，调下一阶段计划", "offset_days_before_exam": 180, "note": "复盘后再进强化"},
+            {
+                "title": "基础阶段启动：通读全部考试大纲，定科目与资料",
+                "offset_days_before_exam": 365,
+                "note": "先定方向再动手",
+            },
+            {
+                "title": "数学基础课 + 核心公式过一遍",
+                "offset_days_before_exam": 300,
+                "note": "公式要能默写",
+            },
+            {
+                "title": "英语核心词过半，长难句每天 10 句",
+                "offset_days_before_exam": 270,
+                "note": "单词不断档",
+            },
+            {
+                "title": "专业课第一轮通读，画知识框架",
+                "offset_days_before_exam": 240,
+                "note": "先搭框架再填细节",
+            },
+            {
+                "title": "基础阶段复盘：查漏补缺，调下一阶段计划",
+                "offset_days_before_exam": 180,
+                "note": "复盘后再进强化",
+            },
         ],
     },
     {
@@ -1024,11 +1066,31 @@ SCHEDULE_TEMPLATES = [
         "name": "强化版",
         "description": "提能力：真题分类刷、错题归档、专业课二轮",
         "items": [
-            {"title": "强化阶段启动：真题分类刷题", "offset_days_before_exam": 180, "note": "按题型刷，不按年份刷"},
-            {"title": "数学强化题册过半，错题开始归档", "offset_days_before_exam": 150, "note": "错题本从这里开始"},
-            {"title": "英语真题一刷完成，阅读方法定型", "offset_days_before_exam": 120, "note": "方法定型比题量重要"},
-            {"title": "专业课第二轮：背诵 + 框架默写", "offset_days_before_exam": 90, "note": "能默写才算会"},
-            {"title": "强化复盘：模考一次，定冲刺重点", "offset_days_before_exam": 60, "note": "用模考找短板"},
+            {
+                "title": "强化阶段启动：真题分类刷题",
+                "offset_days_before_exam": 180,
+                "note": "按题型刷，不按年份刷",
+            },
+            {
+                "title": "数学强化题册过半，错题开始归档",
+                "offset_days_before_exam": 150,
+                "note": "错题本从这里开始",
+            },
+            {
+                "title": "英语真题一刷完成，阅读方法定型",
+                "offset_days_before_exam": 120,
+                "note": "方法定型比题量重要",
+            },
+            {
+                "title": "专业课第二轮：背诵 + 框架默写",
+                "offset_days_before_exam": 90,
+                "note": "能默写才算会",
+            },
+            {
+                "title": "强化复盘：模考一次，定冲刺重点",
+                "offset_days_before_exam": 60,
+                "note": "用模考找短板",
+            },
         ],
     },
     {
@@ -1036,13 +1098,41 @@ SCHEDULE_TEMPLATES = [
         "name": "冲刺版",
         "description": "收口：全真模考、二刷错题、调作息",
         "items": [
-            {"title": "冲刺阶段启动：全真模考每周 1 套", "offset_days_before_exam": 60, "note": "按考场时间做"},
-            {"title": "真题二刷：只刷错题与高频题型", "offset_days_before_exam": 45, "note": "不再开新题"},
-            {"title": "专业课背诵收口，押题范围确认", "offset_days_before_exam": 30, "note": "收口不贪多"},
-            {"title": "作息调到考场生物钟", "offset_days_before_exam": 14, "note": "按生物钟清单执行"},
-            {"title": "最后模考 + 证件 / 文具 / 路线确认", "offset_days_before_exam": 7, "note": "提前踩点"},
-            {"title": "只看错题本与框架，不开新题", "offset_days_before_exam": 3, "note": "稳住心态"},
-            {"title": "考前一天：早睡，检查考试用品", "offset_days_before_exam": 1, "note": "早睡比多看一页重要"},
+            {
+                "title": "冲刺阶段启动：全真模考每周 1 套",
+                "offset_days_before_exam": 60,
+                "note": "按考场时间做",
+            },
+            {
+                "title": "真题二刷：只刷错题与高频题型",
+                "offset_days_before_exam": 45,
+                "note": "不再开新题",
+            },
+            {
+                "title": "专业课背诵收口，押题范围确认",
+                "offset_days_before_exam": 30,
+                "note": "收口不贪多",
+            },
+            {
+                "title": "作息调到考场生物钟",
+                "offset_days_before_exam": 14,
+                "note": "按生物钟清单执行",
+            },
+            {
+                "title": "最后模考 + 证件 / 文具 / 路线确认",
+                "offset_days_before_exam": 7,
+                "note": "提前踩点",
+            },
+            {
+                "title": "只看错题本与框架，不开新题",
+                "offset_days_before_exam": 3,
+                "note": "稳住心态",
+            },
+            {
+                "title": "考前一天：早睡，检查考试用品",
+                "offset_days_before_exam": 1,
+                "note": "早睡比多看一页重要",
+            },
         ],
     },
 ]
@@ -1082,6 +1172,7 @@ def apply_template(key: str, user=Depends(get_current_user), db=Depends(get_db))
 
 # ---------------------------------------------------------------- 任务结转 / 总览板
 
+
 @router.post("/tasks/rollover")
 def rollover_tasks(user=Depends(get_current_user), db=Depends(get_db)):
     """把未完成的今日任务结转到明日。
@@ -1101,8 +1192,10 @@ def rollover_tasks(user=Depends(get_current_user), db=Depends(get_db)):
                 record.updated_at = utcnow()
                 db.add(
                     LearningChange(
-                        user_id=user.id, record_id=record.id,
-                        revision=record.revision, record_type="task",
+                        user_id=user.id,
+                        record_id=record.id,
+                        revision=record.revision,
+                        record_type="task",
                     )
                 )
                 moved.append(record.id)
@@ -1132,14 +1225,10 @@ def get_overview(user=Depends(get_current_user), db=Depends(get_db)):
     )
     streak, _ = _streak_days(db, user.id, today)
     papers = db.scalar(
-        select(func.count())
-        .select_from(PaperScore)
-        .where(PaperScore.user_id == user.id)
+        select(func.count()).select_from(PaperScore).where(PaperScore.user_id == user.id)
     )
     clozes = db.scalar(
-        select(func.count())
-        .select_from(ClozeCard)
-        .where(ClozeCard.user_id == user.id)
+        select(func.count()).select_from(ClozeCard).where(ClozeCard.user_id == user.id)
     )
     done = sum(1 for b in tasks if b.get("done"))
     return ok(

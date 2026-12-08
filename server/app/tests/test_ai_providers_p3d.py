@@ -41,9 +41,7 @@ def openai_ok(text="你好，同学"):
     return httpx.Response(
         200,
         json={
-            "choices": [
-                {"message": {"content": text}, "finish_reason": "stop"}
-            ],
+            "choices": [{"message": {"content": text}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 5},
         },
     )
@@ -51,26 +49,37 @@ def openai_ok(text="你好，同学"):
 
 # ---------------------------------------------------------------- 服务商表
 
+
 def test_providers_cover_ten_and_claude_has_no_tools():
     assert set(ai.PROVIDERS) == {
-        "deepseek", "moonshot", "zhipu", "siliconflow", "openai", "custom",
-        "claude", "gemini", "qwen", "doubao",
-        "qianfan", "spark", "baichuan", "minimax", "stepfun", "hunyuan", "yi",
+        "deepseek",
+        "moonshot",
+        "zhipu",
+        "siliconflow",
+        "openai",
+        "custom",
+        "claude",
+        "gemini",
+        "qwen",
+        "doubao",
+        "qianfan",
+        "spark",
+        "baichuan",
+        "minimax",
+        "stepfun",
+        "hunyuan",
+        "yi",
     }
     assert ai.PROVIDERS["claude"]["base_url"] == "https://api.anthropic.com"
     assert ai.PROVIDERS["gemini"]["base_url"] == (
         "https://generativelanguage.googleapis.com/v1beta/openai"
     )
-    assert ai.PROVIDERS["qwen"]["base_url"] == (
-        "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    )
+    assert ai.PROVIDERS["qwen"]["base_url"] == ("https://dashscope.aliyuncs.com/compatible-mode/v1")
     assert ai.PROVIDERS["doubao"]["base_url"] == "https://ark.cn-beijing.volces.com/api/v3"
     # 2026-12-01 扩展：新增 7 家的 base_url 以官方文档为准。
     assert ai.PROVIDERS["qianfan"]["base_url"] == "https://qianfan.baidubce.com/v2"
     assert ai.PROVIDERS["qianfan"]["default_model"] == "ernie-5.1"
-    assert ai.PROVIDERS["spark"]["base_url"] == (
-        "https://maas-api.cn-huabei-1.xf-yun.com/v2"
-    )
+    assert ai.PROVIDERS["spark"]["base_url"] == ("https://maas-api.cn-huabei-1.xf-yun.com/v2")
     assert ai.PROVIDERS["spark"]["default_model"] == "spark-x2.6"
     assert ai.PROVIDERS["baichuan"]["base_url"] == "https://api.baichuan-ai.com/v1"
     assert ai.PROVIDERS["baichuan"]["default_model"] == "Baichuan4-Turbo"
@@ -78,9 +87,7 @@ def test_providers_cover_ten_and_claude_has_no_tools():
     assert ai.PROVIDERS["minimax"]["default_model"] == "MiniMax-M3.1-Flash"
     assert ai.PROVIDERS["stepfun"]["base_url"] == "https://api.stepfun.com/v1"
     assert ai.PROVIDERS["stepfun"]["default_model"] == "step-5-preview"
-    assert ai.PROVIDERS["hunyuan"]["base_url"] == (
-        "https://api.hunyuan.cloud.tencent.com/v1"
-    )
+    assert ai.PROVIDERS["hunyuan"]["base_url"] == ("https://api.hunyuan.cloud.tencent.com/v1")
     assert ai.PROVIDERS["hunyuan"]["default_model"] == "hunyuan-turbos-latest"
     assert ai.PROVIDERS["yi"]["base_url"] == "https://api.lingyiwanwu.com/v1"
     assert ai.PROVIDERS["yi"]["default_model"] == "yi-lightning"
@@ -95,6 +102,7 @@ def test_providers_cover_ten_and_claude_has_no_tools():
 
 # ---------------------------------------------------------------- Claude：模型列表
 
+
 def test_fetch_models_claude_uses_anthropic_endpoint(monkeypatch):
     seen = {}
 
@@ -103,15 +111,18 @@ def test_fetch_models_claude_uses_anthropic_endpoint(monkeypatch):
         seen["key"] = request.headers.get("x-api-key")
         seen["version"] = request.headers.get("anthropic-version")
         assert request.url.path == "/v1/models"
-        return httpx.Response(200, json={"data": [
-            {"id": "claude-sonnet-4-5"},
-            {"id": "claude-haiku-4-5"},
-        ]})
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": "claude-sonnet-4-5"},
+                    {"id": "claude-haiku-4-5"},
+                ]
+            },
+        )
 
     mock_async(monkeypatch, handle)
-    result = asyncio.run(
-        ai.fetch_models("https://api.anthropic.com", "sk-ant-mock-key", "claude")
-    )
+    result = asyncio.run(ai.fetch_models("https://api.anthropic.com", "sk-ant-mock-key", "claude"))
     assert result == ["claude-sonnet-4-5", "claude-haiku-4-5"]
     assert seen["key"] == "sk-ant-mock-key"
     assert seen["version"] == "2023-06-01"
@@ -120,9 +131,7 @@ def test_fetch_models_claude_uses_anthropic_endpoint(monkeypatch):
 
 def test_fetch_models_claude_key_error_is_explicit(monkeypatch):
     mock_async(monkeypatch, lambda r: httpx.Response(401, json={"error": {"message": "bad key"}}))
-    result = asyncio.run(
-        ai.fetch_models("https://api.anthropic.com", "bad-key", "claude")
-    )
+    result = asyncio.run(ai.fetch_models("https://api.anthropic.com", "bad-key", "claude"))
     assert not result
     assert result.error["code"] == "AI_KEY_INVALID"
 
@@ -134,26 +143,31 @@ def test_fetch_models_claude_follows_pagination(monkeypatch):
         after = request.url.params.get("after_id")
         seen.append(after)
         if after is None:
-            return httpx.Response(200, json={
-                "data": [{"id": "claude-a"}],
-                "has_more": True,
+            return httpx.Response(
+                200,
+                json={
+                    "data": [{"id": "claude-a"}],
+                    "has_more": True,
+                    "last_id": "page-2",
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "data": [{"id": "claude-b"}],
+                "has_more": False,
                 "last_id": "page-2",
-            })
-        return httpx.Response(200, json={
-            "data": [{"id": "claude-b"}],
-            "has_more": False,
-            "last_id": "page-2",
-        })
+            },
+        )
 
     mock_async(monkeypatch, handle)
-    result = asyncio.run(
-        ai.fetch_models("https://api.anthropic.com", "sk-ant-mock-key", "claude")
-    )
+    result = asyncio.run(ai.fetch_models("https://api.anthropic.com", "sk-ant-mock-key", "claude"))
     assert result == ["claude-a", "claude-b"]
     assert seen == [None, "page-2"]
 
 
 # ---------------------------------------------------------------- Claude：对话
+
 
 def test_call_anthropic_converts_openai_messages(monkeypatch):
     seen = {}
@@ -168,7 +182,9 @@ def test_call_anthropic_converts_openai_messages(monkeypatch):
     mock_async(monkeypatch, handle)
     result = asyncio.run(
         ai.call_anthropic(
-            "https://api.anthropic.com", "sk-ant-mock-key", "claude-sonnet-4-5",
+            "https://api.anthropic.com",
+            "sk-ant-mock-key",
+            "claude-sonnet-4-5",
             [
                 {"role": "system", "content": "系统人设"},
                 {"role": "user", "content": "讲一下极限"},
@@ -192,7 +208,9 @@ def test_call_anthropic_key_error_is_explicit(monkeypatch):
     with pytest.raises(ApiError, match="Key 无效"):
         asyncio.run(
             ai.call_anthropic(
-                "https://api.anthropic.com", "bad-key", "claude-sonnet-4-5",
+                "https://api.anthropic.com",
+                "bad-key",
+                "claude-sonnet-4-5",
                 [{"role": "user", "content": "hi"}],
             )
         )
@@ -217,7 +235,9 @@ def test_stream_anthropic_yields_deltas_then_usage(monkeypatch):
         return [
             chunk
             async for chunk in ai.stream_anthropic(
-                "https://api.anthropic.com", "sk-ant-mock-key", "claude-sonnet-4-5",
+                "https://api.anthropic.com",
+                "sk-ant-mock-key",
+                "claude-sonnet-4-5",
                 [{"role": "user", "content": "hi"}],
             )
         ]
@@ -237,8 +257,13 @@ def test_call_model_dispatches_by_provider(monkeypatch):
 
     mock_async(monkeypatch, handle)
     claude = asyncio.run(
-        ai.call_model("claude", "https://api.anthropic.com", "k", "claude-sonnet-4-5",
-                      [{"role": "user", "content": "hi"}])
+        ai.call_model(
+            "claude",
+            "https://api.anthropic.com",
+            "k",
+            "claude-sonnet-4-5",
+            [{"role": "user", "content": "hi"}],
+        )
     )
     assert claude["content"] == "claude 回复"
     for provider, base in (
@@ -253,6 +278,7 @@ def test_call_model_dispatches_by_provider(monkeypatch):
 
 
 # ---------------------------------------------------------------- OpenAI 兼容新服务商：模型列表
+
 
 @pytest.mark.parametrize(
     "provider,base",
@@ -283,6 +309,7 @@ def test_fetch_models_openai_compat_key_error(monkeypatch):
 
 # ---------------------------------------------------------------- 火山方舟占位复用为适配器
 
+
 def test_call_ark_adapter_reuses_openai_compat_path(monkeypatch):
     seen = {}
 
@@ -308,10 +335,7 @@ def test_call_ark_adapter_reuses_openai_compat_path(monkeypatch):
 
 
 def test_stream_ark_adapter_reuses_openai_compat_path(monkeypatch):
-    data = (
-        'data: {"choices": [{"delta": {"content": "方舟流式"}}]}\n\n'
-        "data: [DONE]\n\n"
-    )
+    data = 'data: {"choices": [{"delta": {"content": "方舟流式"}}]}\n\ndata: [DONE]\n\n'
 
     def handle(request):
         assert request.url.path.endswith("/chat/completions")
@@ -331,31 +355,46 @@ def test_stream_ark_adapter_reuses_openai_compat_path(monkeypatch):
     assert asyncio.run(read())[0]["delta"] == "方舟流式"
 
 
-@pytest.mark.parametrize("settings", [
-    {"provider": "claude", "model": "claude-sonnet-4-5"},
-    {"provider": "deepseek", "model": "deepseek-chat", "supports_images": True},
-    {"provider": "custom", "base_url": "https://example.com/v1", "model": "vendor-model"},
-])
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"provider": "claude", "model": "claude-sonnet-4-5"},
+        {"provider": "deepseek", "model": "deepseek-chat", "supports_images": True},
+        {"provider": "custom", "base_url": "https://example.com/v1", "model": "vendor-model"},
+    ],
+)
 def test_ordinary_user_cannot_write_personal_provider_credentials(client, friend, settings):
-    result = client.put("/api/v1/ai/key", headers=friend, json={**settings, "api_key": "fixture-secret"})
+    result = client.put(
+        "/api/v1/ai/key", headers=friend, json={**settings, "api_key": "fixture-secret"}
+    )
     assert result.status_code == 403
     assert "fixture-secret" not in result.text
 
 
-def test_claude_chat_works_without_tools(client, friend, monkeypatch):  # noqa: F811
-    authorize_test_model(monkeypatch, provider="anthropic",
-                         base_url="https://api.anthropic.com/v1", model="claude-sonnet-4-5")
+def test_claude_chat_works_without_tools(client, friend, monkeypatch):
+    authorize_test_model(
+        monkeypatch,
+        provider="anthropic",
+        base_url="https://api.anthropic.com/v1",
+        model="claude-sonnet-4-5",
+    )
     mock_async(monkeypatch, lambda r: anthropic_ok("Claude 真实回答"))
     r = client.post(
-        "/api/v1/ai/chat", headers=friend, json={"content": "讲一下极限的定义"},
+        "/api/v1/ai/chat",
+        headers=friend,
+        json={"content": "讲一下极限的定义"},
     )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["reply"] == "Claude 真实回答"
 
 
-def test_claude_chat_stream_works(client, friend, monkeypatch):  # noqa: F811
-    authorize_test_model(monkeypatch, provider="anthropic",
-                         base_url="https://api.anthropic.com/v1", model="claude-sonnet-4-5")
+def test_claude_chat_stream_works(client, friend, monkeypatch):
+    authorize_test_model(
+        monkeypatch,
+        provider="anthropic",
+        base_url="https://api.anthropic.com/v1",
+        model="claude-sonnet-4-5",
+    )
     sse = (
         'event: message_start\ndata: {"type": "message_start", "message": {"usage": {"input_tokens": 3, "output_tokens": 0}}}\n\n'
         'event: content_block_delta\ndata: {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Claude 流式回答"}}\n\n'
@@ -369,15 +408,21 @@ def test_claude_chat_stream_works(client, friend, monkeypatch):  # noqa: F811
 
     mock_async(monkeypatch, handle)
     r = client.post(
-        "/api/v1/ai/chat/stream", headers=friend, json={"content": "讲一下极限的定义"},
+        "/api/v1/ai/chat/stream",
+        headers=friend,
+        json={"content": "讲一下极限的定义"},
     )
     assert r.status_code == 200, r.text
     assert "Claude 流式回答" in r.text
 
 
-def test_claude_tools_rejected_with_clear_message(client, friend, monkeypatch):  # noqa: F811
-    authorize_test_model(monkeypatch, provider="anthropic",
-                         base_url="https://api.anthropic.com/v1", model="claude-sonnet-4-5")
+def test_claude_tools_rejected_with_clear_message(client, friend, monkeypatch):
+    authorize_test_model(
+        monkeypatch,
+        provider="anthropic",
+        base_url="https://api.anthropic.com/v1",
+        model="claude-sonnet-4-5",
+    )
     r = client.post(
         "/api/v1/ai/chat",
         headers=friend,
@@ -388,24 +433,30 @@ def test_claude_tools_rejected_with_clear_message(client, friend, monkeypatch): 
 
 
 @pytest.mark.parametrize("provider", ["claude", "gemini"])
-def test_legacy_models_endpoint_closes_before_any_provider_request(client, friend, monkeypatch, provider):
+def test_legacy_models_endpoint_closes_before_any_provider_request(
+    client, friend, monkeypatch, provider
+):
     def unexpected(request):
         pytest.fail("ordinary model discovery reached an external provider")
 
     mock_async(monkeypatch, unexpected)
-    r = client.post("/api/v1/ai/models", headers=friend,
-                    json={"provider": provider, "api_key": "fixture-key", "force_refresh": True})
+    r = client.post(
+        "/api/v1/ai/models",
+        headers=friend,
+        json={"provider": provider, "api_key": "fixture-key", "force_refresh": True},
+    )
     assert (r.status_code, r.json()["code"]) == (409, 40920)
     assert "fixture-key" not in r.text
 
 
 # ---------------------------------------------------------------- 出口校验
 
+
 def test_production_accepts_new_providers(monkeypatch):
     from app.services.outbound import validate_ai_base
 
     def public_dns(host, port, *args, **kwargs):
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ("93.184.216.34", port))]
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
 
     monkeypatch.setattr(socket, "getaddrinfo", public_dns)
     settings = Settings(_env_file=None, environment="production")

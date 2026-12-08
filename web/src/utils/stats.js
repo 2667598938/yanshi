@@ -7,39 +7,49 @@ import { ACTIVITY_MAP } from '../data/subjects'
 // 连续天数只计已完成（done）的专注；有冲突/校验问题的计时不计入任何数字，
 // 但会在统计页单独列出条数与分钟数，不静默丢弃。
 export const STATS_GLOSSARY = {
-  '今日': '所选日期（默认今天）内有效计时的总时长。内容分布饼图选「日」时就是今日。',
-  '本周': '本周一 00:00 到今天 24:00 内的有效计时总时长；饼图选「周」时按整周（周一到周日）算。',
-  '本周日均': '本周有效总时长 ÷ 本周一到今天的天数（不是 ÷7）。',
-  '连续天数': '连续有已完成（done）专注的天数；今天还没练不中断（从昨天起算），断开 1 天即归零，只宽限 1 天；中途放弃（quit）不算。',
-  '每周目标': '每周目标 = 每日目标 × 7；默认每日 300 分钟，即每周 35 小时（不是 56 小时）。每日目标在设置里改，改完每周目标跟着变。',
-  '累计专注': '全部有效计时的总时长（done 与 quit 的实际时长都算）。',
-  '最长单次': '单次有效计时里实际专注最长的一次（done 与 quit 都算）。',
-  '本周时长': '与「本周」同一口径：本周一到今天的有效计时总时长。',
-  '任务完成': '本周一到今天到期任务里已完成任务的占比；本周无到期任务时显示 —。',
+  今日: '所选日期（默认今天）内有效计时的总时长。内容分布饼图选「日」时就是今日。',
+  本周: '本周一 00:00 到今天 24:00 内的有效计时总时长；饼图选「周」时按整周（周一到周日）算。',
+  本周日均: '本周有效总时长 ÷ 本周一到今天的天数（不是 ÷7）。',
+  连续天数:
+    '连续有已完成（done）专注的天数；今天还没练不中断（从昨天起算），断开 1 天即归零，只宽限 1 天；中途放弃（quit）不算。',
+  每周目标:
+    '每周目标 = 每日目标 × 7；默认每日 300 分钟，即每周 35 小时（不是 56 小时）。每日目标在设置里改，改完每周目标跟着变。',
+  累计专注: '全部有效计时的总时长（done 与 quit 的实际时长都算）。',
+  最长单次: '单次有效计时里实际专注最长的一次（done 与 quit 都算）。',
+  本周时长: '与「本周」同一口径：本周一到今天的有效计时总时长。',
+  任务完成: '本周一到今天到期任务里已完成任务的占比；本周无到期任务时显示 —。',
   '错题已掌握 · 总数': '已掌握的错题数与错题本总数。本周新增按错题归属日期统计。',
-  '学习内容分布': '所选周期内按「学什么」内容分组的有效时长占比；饼图中央是该周期总专注。',
-  '热力图': '每天的有效专注分钟数（done 与 quit 都算）；点一天看当天各科明细、错题与任务。',
-  '无效计时': '有冲突标记或校验问题的计时不计入任何统计数字，但会在本页单独列出条数与被排除的总分钟数；处理后重新计入。',
+  学习内容分布: '所选周期内按「学什么」内容分组的有效时长占比；饼图中央是该周期总专注。',
+  热力图: '每天的有效专注分钟数（done 与 quit 都算）；点一天看当天各科明细、错题与任务。',
+  无效计时:
+    '有冲突标记或校验问题的计时不计入任何统计数字，但会在本页单独列出条数与被排除的总分钟数；处理后重新计入。',
 }
 
 export function filterSessions(sessions, { start, end, subjectId, activityType } = {}) {
   return sessions.filter(
     (s) =>
-      (s.status === 'done' || s.status === 'quit') && !s.conflict_flag && !s.validation_issue &&
+      (s.status === 'done' || s.status === 'quit') &&
+      !s.conflict_flag &&
+      !s.validation_issue &&
       (!start || s.date >= start) &&
       (!end || s.date <= end) &&
       (!subjectId || s.subjectId === subjectId) &&
-      (!activityType || (s.activityType || '') === activityType)
+      (!activityType || (s.activityType || '') === activityType),
   )
 }
 
 export function periodBounds(period, key = todayKey()) {
   const date = new Date(key + 'T00:00:00')
   if (!Number.isFinite(date.getTime())) throw new Error('日期无效')
-  const year = date.getFullYear(), month = date.getMonth()
+  const year = date.getFullYear(),
+    month = date.getMonth()
   if (period === 'day') return { start: key, end: key }
-  if (period === 'week') { const start = weekStartKey(key); return { start, end: addDaysKey(start, 6) } }
-  if (period === 'month') return { start: dayKey(new Date(year, month, 1)), end: dayKey(new Date(year, month + 1, 0)) }
+  if (period === 'week') {
+    const start = weekStartKey(key)
+    return { start, end: addDaysKey(start, 6) }
+  }
+  if (period === 'month')
+    return { start: dayKey(new Date(year, month, 1)), end: dayKey(new Date(year, month + 1, 0)) }
   if (period === 'year') return { start: `${year}-01-01`, end: `${year}-12-31` }
   throw new Error('统计周期无效')
 }
@@ -51,11 +61,28 @@ export function contentBreakdown(rows) {
     grouped.set(name, (grouped.get(name) || 0) + Math.max(0, Number(row.actualSec) || 0))
   }
   const total = [...grouped.values()].reduce((sum, sec) => sum + sec, 0)
-  const colors = ['#4f46e5', '#8b5cf6', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6']
-  return [...grouped].map(([name, sec]) => ({ name, sec, pct: total ? sec / total * 100 : 0,
-    color: name === '未填写学习内容' ? '#94a3b8'
-      : colors[[...name].reduce((hash, char) => hash + char.codePointAt(0), 0) % colors.length] }))
-    .filter((row) => row.sec > 0).sort((a, b) => b.sec - a.sec || a.name.localeCompare(b.name))
+  const colors = [
+    '#4f46e5',
+    '#8b5cf6',
+    '#0ea5e9',
+    '#10b981',
+    '#f59e0b',
+    '#ec4899',
+    '#6366f1',
+    '#14b8a6',
+  ]
+  return [...grouped]
+    .map(([name, sec]) => ({
+      name,
+      sec,
+      pct: total ? (sec / total) * 100 : 0,
+      color:
+        name === '未填写学习内容'
+          ? '#94a3b8'
+          : colors[[...name].reduce((hash, char) => hash + char.codePointAt(0), 0) % colors.length],
+    }))
+    .filter((row) => row.sec > 0)
+    .sort((a, b) => b.sec - a.sec || a.name.localeCompare(b.name))
 }
 
 export function sumMin(rows) {
@@ -75,7 +102,7 @@ export function dailySeries(rows, startKey, endKey) {
   const m = minByDateMap(rows)
   const out = []
   let cur = startKey
-  while(cur <= endKey) {
+  while (cur <= endKey) {
     out.push({ date: cur, min: Math.round(m[cur] || 0) })
     cur = addDaysKey(cur, 1)
   }
@@ -128,13 +155,15 @@ export function activityBreakdown(rows) {
     m[k] = (m[k] || 0) + x.actualSec / 60
   })
   const total = Object.values(m).reduce((a, b) => a + b, 0)
-  return Object.entries(m).map(([id, min]) => ({
-    id,
-    name: id === 'none' ? '未标类型' : ACTIVITY_MAP[id]?.name || '其他',
-    color: id === 'none' ? '#97a4b6' : ACTIVITY_MAP[id]?.color || '#97a4b6',
-    min,
-    pct: total ? Math.round((min / total) * 100) : 0,
-  })).sort((a, b) => b.min - a.min)
+  return Object.entries(m)
+    .map(([id, min]) => ({
+      id,
+      name: id === 'none' ? '未标类型' : ACTIVITY_MAP[id]?.name || '其他',
+      color: id === 'none' ? '#97a4b6' : ACTIVITY_MAP[id]?.color || '#97a4b6',
+      min,
+      pct: total ? Math.round((min / total) * 100) : 0,
+    }))
+    .sort((a, b) => b.min - a.min)
 }
 
 export function longestSec(rows) {
@@ -143,7 +172,10 @@ export function longestSec(rows) {
 
 // 全部记录中的最早日期
 export function firstDate(sessions) {
-  const dates = sessions.map((x) => x.date).filter(Boolean).sort()
+  const dates = sessions
+    .map((x) => x.date)
+    .filter(Boolean)
+    .sort()
   return dates[0] || todayKey()
 }
 
@@ -228,7 +260,13 @@ export function buildWeekDays(weekStart, minMap, today = todayKey()) {
 export function daySubjectDetail(sessions, date) {
   const m = {}
   sessions
-    .filter((s) => (s.status === 'done' || s.status === 'quit') && !s.conflict_flag && !s.validation_issue && s.date === date)
+    .filter(
+      (s) =>
+        (s.status === 'done' || s.status === 'quit') &&
+        !s.conflict_flag &&
+        !s.validation_issue &&
+        s.date === date,
+    )
     .forEach((s) => {
       if (!m[s.subjectId]) m[s.subjectId] = 0
       m[s.subjectId] += s.actualSec / 60
@@ -239,11 +277,19 @@ export function daySubjectDetail(sessions, date) {
 // 某一天的总时长（含 quit 保留的实际时长）
 export function dayTotalMin(sessions, date) {
   return sessions
-    .filter((s) => (s.status === 'done' || s.status === 'quit') && !s.conflict_flag && !s.validation_issue && s.date === date)
+    .filter(
+      (s) =>
+        (s.status === 'done' || s.status === 'quit') &&
+        !s.conflict_flag &&
+        !s.validation_issue &&
+        s.date === date,
+    )
     .reduce((a, s) => a + s.actualSec / 60, 0)
 }
 
 // 某一天的番茄数
 export function dayCount(sessions, date) {
-  return sessions.filter((s) => s.status === 'done' && !s.conflict_flag && !s.validation_issue && s.date === date).length
+  return sessions.filter(
+    (s) => s.status === 'done' && !s.conflict_flag && !s.validation_issue && s.date === date,
+  ).length
 }

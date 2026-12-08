@@ -31,20 +31,34 @@ afterEach(() => {
 })
 
 it('摄像头权限被拒后仍能通过房间留言板发送并看到已保存的留言', async () => {
-  const capture = vi.fn().mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError'))
+  const capture = vi
+    .fn()
+    .mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError'))
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: capture } })
 
   const room = {
-    id: 4, capacity: 6, my_role: 'member', room_type: 'av_room', media_mode: 'mesh',
+    id: 4,
+    capacity: 6,
+    my_role: 'member',
+    room_type: 'av_room',
+    media_mode: 'mesh',
   }
   const content = '今天一起复习'
   const saved = {
-    id: 41, user_id: 1, mine: true, nickname: '研友', content,
+    id: 41,
+    user_id: 1,
+    mine: true,
+    nickname: '研友',
+    content,
     created_at: '2026-12-06T08:00:00Z',
   }
   let messages = []
   roomApi.get.mockImplementation(async () => ({
-    room, joined: true, members: [], ranking: { today: [], week: [], all: [] }, messages,
+    room,
+    joined: true,
+    members: [],
+    ranking: { today: [], week: [], all: [] },
+    messages,
   }))
   roomApi.postMessage.mockImplementation(async () => {
     messages = [saved]
@@ -77,11 +91,16 @@ it('留言已保存但刷新失败时仍显示回执，重试刷新不会重复�
   const room = { id: 4, capacity: 50, my_role: 'member', room_type: 'text_room' }
   const content = '今晚一起复习'
   const saved = {
-    id: 42, user_id: 1, mine: true, nickname: '研友', content,
+    id: 42,
+    user_id: 1,
+    mine: true,
+    nickname: '研友',
+    content,
     created_at: '2026-12-07T08:00:00Z',
   }
   const state = { room, joined: true, members: [] }
-  roomApi.get.mockReset()
+  roomApi.get
+    .mockReset()
     .mockResolvedValueOnce({ ...state, messages: [] })
     .mockRejectedValueOnce(new Error('网络暂不可用'))
     .mockResolvedValue({ ...state, messages: [saved] })
@@ -114,13 +133,20 @@ it('旧轮询返回且随后刷新失败时保留已确认留言，恢复后按�
   const room = { id: 4, capacity: 50, my_role: 'member', room_type: 'text_room' }
   const content = '等网络恢复后一起复习'
   const saved = {
-    id: 43, user_id: 1, mine: true, nickname: '研友', content,
+    id: 43,
+    user_id: 1,
+    mine: true,
+    nickname: '研友',
+    content,
     created_at: '2026-12-07T08:00:00Z',
   }
   const state = { room, joined: true, members: [], messages: [] }
   let finishOldPoll
-  const oldPoll = new Promise(resolve => { finishOldPoll = resolve })
-  roomApi.get.mockReset()
+  const oldPoll = new Promise((resolve) => {
+    finishOldPoll = resolve
+  })
+  roomApi.get
+    .mockReset()
     .mockResolvedValueOnce(state)
     .mockReturnValueOnce(oldPoll)
     .mockRejectedValueOnce(new Error('网络暂不可用'))

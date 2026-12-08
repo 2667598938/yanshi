@@ -4,9 +4,17 @@
 import { beforeEach, it, expect, vi } from 'vitest'
 import { http } from '../src/api/http'
 
-const auth = vi.hoisted(() => ({ user: { id: 1 }, accessToken: 'token', canRefresh: false, tryRefresh: vi.fn() }))
+const auth = vi.hoisted(() => ({
+  user: { id: 1 },
+  accessToken: 'token',
+  canRefresh: false,
+  tryRefresh: vi.fn(),
+}))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => auth }))
-beforeEach(() => { auth.user = { id: 1 }; auth.accessToken = 'token' })
+beforeEach(() => {
+  auth.user = { id: 1 }
+  auth.accessToken = 'token'
+})
 
 function okResponse(body = { code: 0, data: {}, message: 'ok' }) {
   return new Response(JSON.stringify(body), { status: 200 })

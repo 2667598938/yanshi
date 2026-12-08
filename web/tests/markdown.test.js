@@ -1,18 +1,22 @@
 import { describe, it, expect } from 'vitest'
 import { renderMarkdown } from '../src/utils/markdown'
 
-it('排版分式、积分与矩阵；代码中的美元符保持原文',()=>{
-  const html=renderMarkdown(String.raw`行内 $\frac{\sin x}{x}$，块级：
+it('排版分式、积分与矩阵；代码中的美元符保持原文', () => {
+  const html = renderMarkdown(
+    String.raw`行内 $\frac{\sin x}{x}$，块级：
 $$\begin{pmatrix}1&2\\3&4\end{pmatrix}$$
 \[\int_0^1 x^2\,dx\]
-`+'\n`$not_math$`')
+` + '\n`$not_math$`',
+  )
   expect(html).toContain('class="katex"')
   expect(html).toContain('katex-display')
   expect(html).toContain('<code>$not_math$</code>')
 })
 
-it('不执行公式中的链接、图片或HTML扩展，流式未闭合公式可安全显示',()=>{
-  const html=renderMarkdown(String.raw`$\href{javascript:alert(1)}{x}$ $\includegraphics{https://evil.test/a}$`)
+it('不执行公式中的链接、图片或HTML扩展，流式未闭合公式可安全显示', () => {
+  const html = renderMarkdown(
+    String.raw`$\href{javascript:alert(1)}{x}$ $\includegraphics{https://evil.test/a}$`,
+  )
   expect(html).not.toContain('href="javascript:')
   expect(html).not.toContain('<img')
   expect(renderMarkdown('未结束：$\\frac{1}{')).toContain('$\\frac{1}{')
@@ -46,8 +50,12 @@ describe('AI 回复 Markdown 渲染', () => {
   })
 
   it('有序与无序列表', () => {
-    expect(renderMarkdown('- 第一点\n- 第二点')).toContain('<ul><li>第一点</li><li>第二点</li></ul>')
-    expect(renderMarkdown('1. 第一步\n2. 第二步')).toContain('<ol><li>第一步</li><li>第二步</li></ol>')
+    expect(renderMarkdown('- 第一点\n- 第二点')).toContain(
+      '<ul><li>第一点</li><li>第二点</li></ul>',
+    )
+    expect(renderMarkdown('1. 第一步\n2. 第二步')).toContain(
+      '<ol><li>第一步</li><li>第二步</li></ol>',
+    )
   })
 
   it('渲染表格', () => {

@@ -164,8 +164,13 @@ it('已保存的同 ID 会话作为原结果返回，重试不改时长或待发
   const store = await beginSession()
   const { id, startedAt, subjectId } = store.current
   const saved = {
-    id, subjectId, mode: 'stopwatch', status: 'done',
-    startedAt, endedAt: startedAt + 60000, actualSec: 60,
+    id,
+    subjectId,
+    mode: 'stopwatch',
+    status: 'done',
+    startedAt,
+    endedAt: startedAt + 60000,
+    actualSec: 60,
   }
   await db.sessions.add(saved)
   await db.outbox.add({ recordId: id, type: 'session', record: saved })

@@ -36,7 +36,12 @@ it.each(['login', 'logout'])('%s 等待旧同步批次结束，再切换凭证�
   await db.tasks.put(row)
   await enqueueRecord('tasks', row)
   let release
-  syncApi.commands.mockImplementation(() => new Promise((resolve) => { release = resolve }))
+  syncApi.commands.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        release = resolve
+      }),
+  )
   const running = syncNow()
   await vi.waitFor(() => expect(release).toBeTypeOf('function'))
   const switching = action === 'login' ? auth.login('b@example.com', 'password') : auth.logout()

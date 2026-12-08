@@ -7,9 +7,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const authState = vi.hoisted(() => ({
   user: { id: 1, nickname: '研友', target_school: '', exam_date: '', onboarding_state: '' },
-  isVip: false, isAdmin: false, fetchMe: vi.fn(),
+  isVip: false,
+  isAdmin: false,
+  fetchMe: vi.fn(),
 }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), useRoute: () => ({ params: { category: 'account' }, query: {} }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ params: { category: 'account' }, query: {} }),
+}))
 vi.mock('../src/api', () => ({
   schoolApi: { list: vi.fn().mockResolvedValue([]) },
   timerApi: {},
@@ -19,11 +24,21 @@ vi.mock('../src/api', () => ({
   messageApi: { unread: vi.fn().mockResolvedValue({ count: 0 }) },
 }))
 vi.mock('../src/db', () => {
-  const db = { kv: { get: vi.fn(), put: vi.fn() }, syncMeta: { get: vi.fn().mockResolvedValue(undefined) } }
-  return { db, activeAccountId: () => null, localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }), currentKey: () => 'test' }
+  const db = {
+    kv: { get: vi.fn(), put: vi.fn() },
+    syncMeta: { get: vi.fn().mockResolvedValue(undefined) },
+  }
+  return {
+    db,
+    activeAccountId: () => null,
+    localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
+    currentKey: () => 'test',
+  }
 })
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/composables/useNotificationPreference', () => ({ useNotificationPreference: () => ({ toggle: vi.fn(), busy: false }) }))
+vi.mock('../src/composables/useNotificationPreference', () => ({
+  useNotificationPreference: () => ({ toggle: vi.fn(), busy: false }),
+}))
 vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn(), askInput: vi.fn() }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => authState }))
 
@@ -59,7 +74,13 @@ afterEach(() => {
 })
 
 it('没学完时设置里有新手引导入口，文案区分第一次与继续', async () => {
-  authState.user = reactive({ id: 1, nickname: '研友', target_school: '', exam_date: '', onboarding_state: '' })
+  authState.user = reactive({
+    id: 1,
+    nickname: '研友',
+    target_school: '',
+    exam_date: '',
+    onboarding_state: '',
+  })
   await render()
   expect(wrapper.get('.onboarding-entry').text()).toContain('新手引导')
   expect(wrapper.get('.onboarding-entry').text()).toContain('第一次')
@@ -70,7 +91,13 @@ it('没学完时设置里有新手引导入口，文案区分第一次与继续'
 })
 
 it('学完后依然可以从账号设置找到使用指引', async () => {
-  authState.user = reactive({ id: 1, nickname: '研友', target_school: 'fudan', exam_date: '2027-12-25', onboarding_state: 'done' })
+  authState.user = reactive({
+    id: 1,
+    nickname: '研友',
+    target_school: 'fudan',
+    exam_date: '2027-12-25',
+    onboarding_state: 'done',
+  })
   await render()
   expect(wrapper.get('.onboarding-entry').text()).toContain('查看使用指引')
 })

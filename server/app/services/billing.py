@@ -20,7 +20,9 @@ Settings 里定义一次，其他模块只引用，不各自硬编码。
   其他用户每天免费 ai_free_daily_limit 次（默认 5 次）。
 - 自习室免费容量：文字房 20/50 人、音视频房 6 人；超出即高级功能。
 """
-from ..services.features import has_feature, is_vip as _is_vip
+
+from ..services.features import has_feature
+from ..services.features import is_vip as _is_vip
 
 # 默认定价（元）。“默认定价，用户可改”——见 Settings 的同名字段。
 VIP_PLANS_DEFAULT = {
@@ -37,8 +39,7 @@ PRICING_NOTE = (
 ROOM_FREE_CAPACITY = {"text_room": 50, "av_room": 6}
 
 LEGACY_PERMANENT_NOTE = (
-    "历史永久 VIP（P5 前发放），待管理员确认并按月/季/年转为有到期时间的 VIP；"
-    "新发永久已停售。"
+    "历史永久 VIP（P5 前发放），待管理员确认并按月/季/年转为有到期时间的 VIP；新发永久已停售。"
 )
 
 

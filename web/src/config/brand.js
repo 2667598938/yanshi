@@ -7,15 +7,25 @@ export const BRAND = Object.freeze({
   tagline: '每一份坚持，都在靠近理想。',
   supportingText: '专注当下 · 稳步向前',
   colors: {
-    background: '#f2f5ff', wash: '#e0e7ff', primary: '#4f46e5',
-    title: '#111827', secondary: '#4b5563', accent: '#8b5cf6',
+    background: '#f2f5ff',
+    wash: '#e0e7ff',
+    primary: '#4f46e5',
+    title: '#111827',
+    secondary: '#4b5563',
+    accent: '#8b5cf6',
   },
   opening: {
     enabled: true,
     policy: 'session', // session：本次标签页访问一次；always：每次加载；off：关闭。
     storageKey: 'yanshi:brand-opening:v2',
-    colors: { background: '#1e1b4b', wash: '#312e81', primary: '#818cf8',
-      title: '#f3f0ff', secondary: '#c7c2f5', accent: '#a5b4fc' },
+    colors: {
+      background: '#1e1b4b',
+      wash: '#312e81',
+      primary: '#818cf8',
+      title: '#f3f0ff',
+      secondary: '#c7c2f5',
+      accent: '#a5b4fc',
+    },
     durationMs: 3800,
     fadeOutMs: 700,
     skipFadeMs: 160,
@@ -27,5 +37,7 @@ export const BRAND = Object.freeze({
 })
 
 export function brandColorVars(brand = BRAND) {
-  return Object.fromEntries(Object.entries(brand.colors).map(([key, value]) => [`--brand-${key}`, value]))
+  return Object.fromEntries(
+    Object.entries(brand.colors).map(([key, value]) => [`--brand-${key}`, value]),
+  )
 }

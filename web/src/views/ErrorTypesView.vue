@@ -115,7 +115,12 @@ onMounted(load)
       <div v-else class="card list">
         <div v-for="row in custom" :key="row.id" class="row">
           <template v-if="editingId === row.id">
-            <input v-model="editName" class="input inline-input" maxlength="20" @keyup.enter="saveEdit(row)" />
+            <input
+              v-model="editName"
+              class="input inline-input"
+              maxlength="20"
+              @keyup.enter="saveEdit(row)"
+            />
             <button class="mini ok" @click="saveEdit(row)"><Check :size="15" /></button>
             <button class="mini" @click="editingId = null"><X :size="15" /></button>
           </template>
@@ -144,11 +149,29 @@ onMounted(load)
   cursor: pointer;
   box-shadow: var(--shadow-soft);
 }
-.card-title { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
-.add-row { display: flex; gap: 8px; }
-.add-row .input { flex: 1; }
-.hint { font-size: 12px; color: var(--faint); margin-top: 9px; line-height: 1.6; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.add-row {
+  display: flex;
+  gap: 8px;
+}
+.add-row .input {
+  flex: 1;
+}
+.hint {
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 9px;
+  line-height: 1.6;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .chip-static {
   background: #eef3f9;
   color: var(--sub);
@@ -157,7 +180,9 @@ onMounted(load)
   font-size: 14px;
   font-weight: 600;
 }
-.list { padding: 2px 16px; }
+.list {
+  padding: 2px 16px;
+}
 .row {
   display: flex;
   align-items: center;
@@ -165,9 +190,19 @@ onMounted(load)
   padding: 11px 0;
   border-bottom: 1px solid var(--line);
 }
-.row:last-child { border-bottom: none; }
-.row-name { flex: 1; font-size: 14px; font-weight: 600; }
-.inline-input { flex: 1; padding: 8px 10px; font-size: 14px; }
+.row:last-child {
+  border-bottom: none;
+}
+.row-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+.inline-input {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 14px;
+}
 .mini {
   width: 34px;
   height: 34px;
@@ -180,6 +215,10 @@ onMounted(load)
   justify-content: center;
   cursor: pointer;
 }
-.mini.ok { color: var(--green); }
-.mini.danger { color: var(--red); }
+.mini.ok {
+  color: var(--green);
+}
+.mini.danger {
+  color: var(--red);
+}
 </style>

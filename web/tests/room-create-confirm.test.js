@@ -21,7 +21,9 @@ vi.mock('../src/api', () => ({
   roomApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), joinByCode: vi.fn() },
 }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
-vi.mock('../src/composables/useClipboard', () => ({ useClipboard: () => ({ copy: vi.fn(), manualCopy: { value: null } }) }))
+vi.mock('../src/composables/useClipboard', () => ({
+  useClipboard: () => ({ copy: vi.fn(), manualCopy: { value: null } }),
+}))
 vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
 
 beforeEach(() => {
@@ -50,9 +52,14 @@ it('点“创建并进入”后经应用内确认框确认，调 roomApi.create 
   await flushPromises()
   expect(askConfirm).toHaveBeenCalled()
   expect(askConfirm.mock.calls[0][0]).toContain('互看任务、错题、番茄记录')
-  expect(roomApi.create).toHaveBeenCalledWith(expect.objectContaining({
-    name: '测试自习室', room_type: 'text_room', capacity: 50, accept_sharing: true,
-  }))
+  expect(roomApi.create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      name: '测试自习室',
+      room_type: 'text_room',
+      capacity: 50,
+      accept_sharing: true,
+    }),
+  )
   expect(window.confirm).not.toHaveBeenCalled()
   wrapper.unmount()
 })

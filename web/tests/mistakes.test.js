@@ -6,24 +6,28 @@ import { useMistakesStore } from '../src/stores/mistakes'
 import { afterLogin } from '../src/sync/account'
 import { enqueueRecord } from '../src/sync/engine'
 
-it('未到期的自由练习不推进节点；同一到期轮次并发确认只写一次',async()=>{
-  const store=useMistakesStore()
-  const row=await store.add({content:'交换积分次序'})
-  for(let i=0;i<8;i++)await store.review(row.id,true)
+it('未到期的自由练习不推进节点；同一到期轮次并发确认只写一次', async () => {
+  const store = useMistakesStore()
+  const row = await store.add({ content: '交换积分次序' })
+  for (let i = 0; i < 8; i++) await store.review(row.id, true)
   expect(store.list[0].mastered).toBe(0)
   expect(store.list[0].stage).toBe(0)
-  await store.update(row.id,{nextReviewAt:Date.now()-1})
-  await Promise.all([store.review(row.id,true),store.review(row.id,true)])
-  const saved=await db.mistakes.get(row.id)
+  await store.update(row.id, { nextReviewAt: Date.now() - 1 })
+  await Promise.all([store.review(row.id, true), store.review(row.id, true)])
+  const saved = await db.mistakes.get(row.id)
   expect(saved.stage).toBe(1)
   expect(saved.history).toHaveLength(1)
 })
 
 vi.mock('../src/sync/engine', () => ({
-  enqueueRecord: vi.fn(), enqueueDelete: vi.fn(),
-  initSyncForUser: vi.fn(), resetSyncRuntime: vi.fn(),
+  enqueueRecord: vi.fn(),
+  enqueueDelete: vi.fn(),
+  initSyncForUser: vi.fn(),
+  resetSyncRuntime: vi.fn(),
 }))
-beforeEach(async () => { await activateAccount(null) })
+beforeEach(async () => {
+  await activateAccount(null)
+})
 afterEach(async () => {
   const { useTimerStore } = await import('../src/stores/timer')
   useTimerStore().current = null
@@ -35,7 +39,13 @@ afterEach(async () => {
 
 it('实际登录载入本人账号的错题时迁移旧日期，待复习可见并加入同步队列', async () => {
   await activateAccount(21)
-  await db.mistakes.put({ id: 'old', stage: 0, nextReviewAt: '2020-01-01', mastered: 0, history: ['keep'] })
+  await db.mistakes.put({
+    id: 'old',
+    stage: 0,
+    nextReviewAt: '2020-01-01',
+    mastered: 0,
+    history: ['keep'],
+  })
   await activateAccount(null)
   await afterLogin(21)
   const store = useMistakesStore()
@@ -43,7 +53,10 @@ it('实际登录载入本人账号的错题时迁移旧日期，待复习可见�
   expect(store.dueReview.map((x) => x.id)).toEqual(['old'])
   expect(store.list[0]).toMatchObject({ stage: 3, history: ['keep'] })
   expect(typeof (await db.mistakes.get('old')).nextReviewAt).toBe('number')
-  expect(enqueueRecord).toHaveBeenCalledWith('mistakes', expect.objectContaining({ id: 'old', stage: 3 }))
+  expect(enqueueRecord).toHaveBeenCalledWith(
+    'mistakes',
+    expect.objectContaining({ id: 'old', stage: 3 }),
+  )
 })
 
 it('强制刷新用于账号切换/云端拉取，保留 revision，迁移只发生一次', async () => {
@@ -63,14 +76,22 @@ it('旧已掌握记录不重新排期，新格式记录保持原值', async () =
     { id: 'new', stage: 4, mastered: 0, nextReviewAt: future },
   ])
   await useMistakesStore().load(true)
-  expect(await db.mistakes.get('mastered')).toMatchObject({ nextReviewAt: null, mastered: 1, stage: 8 })
+  expect(await db.mistakes.get('mastered')).toMatchObject({
+    nextReviewAt: null,
+    mastered: 1,
+    stage: 8,
+  })
   expect(await db.mistakes.get('new')).toMatchObject({ stage: 4, nextReviewAt: future })
   expect(useMistakesStore().dueReview).toHaveLength(0)
 })
 
 it('实际表单传入的响应式标签和两类图片可保存到 IndexedDB', async () => {
-  const payload = reactive({ content: '图片同步测试', tags: ['真题'],
-    images: [new Blob(['question'])], answerImages: [new Blob(['answer'])] })
+  const payload = reactive({
+    content: '图片同步测试',
+    tags: ['真题'],
+    images: [new Blob(['question'])],
+    answerImages: [new Blob(['answer'])],
+  })
   const row = await useMistakesStore().add(payload)
   const saved = await db.mistakes.get(row.id)
   expect(saved.tags).toEqual(['真题'])
@@ -82,7 +103,10 @@ it('实际表单传入的响应式标签和两类图片可保存到 IndexedDB', 
 it('编辑时响应式数组也可写入，保留原记录而不重复新增', async () => {
   const store = useMistakesStore()
   const row = await store.add({ content: '原记录' })
-  await store.update(row.id, reactive({ tags: ['高频'], images: [new Blob(['new'])], content: '已修改' }))
+  await store.update(
+    row.id,
+    reactive({ tags: ['高频'], images: [new Blob(['new'])], content: '已修改' }),
+  )
   const saved = await db.mistakes.get(row.id)
   expect(saved).toMatchObject({ content: '已修改', tags: ['高频'] })
   expect(await saved.images[0].text()).toBe('new')
@@ -92,9 +116,9 @@ it('编辑时响应式数组也可写入，保留原记录而不重复新增', a
 it('每次到期后复习响应式记录，保留不同轮次的历史', async () => {
   const store = useMistakesStore()
   const row = await store.add({ content: '复习' })
-  await store.update(row.id,{nextReviewAt:Date.now()-1})
+  await store.update(row.id, { nextReviewAt: Date.now() - 1 })
   await store.review(row.id, true)
-  await store.update(row.id,{nextReviewAt:Date.now()-1})
+  await store.update(row.id, { nextReviewAt: Date.now() - 1 })
   await store.review(row.id, false)
   const saved = await db.mistakes.get(row.id)
   expect(saved.history).toHaveLength(2)

@@ -6,6 +6,7 @@
 - 不改容量：文字房 20/50/100、音视频房 6/25；四席是否成为硬限制
   待产品拍板，见 docs/room-seats-rules.md。
 """
+
 from app.tests.conftest import login
 from app.tests.test_admin import ADMIN, h, make_member
 
@@ -15,15 +16,21 @@ def _headers(client, email):
 
 
 def _room(client, owner_headers):
-    r = client.post("/api/v1/rooms", headers=owner_headers,
-                    json={"name": "席位房", "accept_sharing": True, "visibility": "private"})
+    r = client.post(
+        "/api/v1/rooms",
+        headers=owner_headers,
+        json={"name": "席位房", "accept_sharing": True, "visibility": "private"},
+    )
     assert r.status_code == 200, r.text
     return r.json()["data"]
 
 
 def _join(client, headers, room_id, code):
-    r = client.post(f"/api/v1/rooms/{room_id}/join", headers=headers,
-                    json={"code": code, "accept_sharing": True})
+    r = client.post(
+        f"/api/v1/rooms/{room_id}/join",
+        headers=headers,
+        json={"code": code, "accept_sharing": True},
+    )
     assert r.status_code == 200, r.text
 
 
@@ -39,11 +46,12 @@ def _seats(members):
 
 def test_seats_follow_join_order_and_rejoin_goes_last(client):
     ah = h(login(client, **ADMIN)["access_token"])
-    owner = make_member(client, ah, "seat-owner@test.com", "房主")
-    member_b = make_member(client, ah, "seat-b@test.com", "乙同学")
-    member_c = make_member(client, ah, "seat-c@test.com", "丙同学")
-    oh, bh, ch = (_headers(client, e) for e in
-                  ("seat-owner@test.com", "seat-b@test.com", "seat-c@test.com"))
+    make_member(client, ah, "seat-owner@test.com", "房主")
+    make_member(client, ah, "seat-b@test.com", "乙同学")
+    make_member(client, ah, "seat-c@test.com", "丙同学")
+    oh, bh, ch = (
+        _headers(client, e) for e in ("seat-owner@test.com", "seat-b@test.com", "seat-c@test.com")
+    )
     room = _room(client, oh)
     _join(client, bh, room["id"], room["code"])
     _join(client, ch, room["id"], room["code"])
@@ -61,11 +69,13 @@ def test_seats_follow_join_order_and_rejoin_goes_last(client):
 
 def test_kicked_member_rejoins_at_last_seat_with_new_code(client):
     ah = h(login(client, **ADMIN)["access_token"])
-    owner = make_member(client, ah, "seat-owner2@test.com", "房主")
-    member_b = make_member(client, ah, "seat-b2@test.com", "乙同学")
+    make_member(client, ah, "seat-owner2@test.com", "房主")
+    make_member(client, ah, "seat-b2@test.com", "乙同学")
     member_c = make_member(client, ah, "seat-c2@test.com", "丙同学")
-    oh, bh, ch = (_headers(client, e) for e in
-                  ("seat-owner2@test.com", "seat-b2@test.com", "seat-c2@test.com"))
+    oh, bh, ch = (
+        _headers(client, e)
+        for e in ("seat-owner2@test.com", "seat-b2@test.com", "seat-c2@test.com")
+    )
     room = _room(client, oh)
     _join(client, bh, room["id"], room["code"])
     _join(client, ch, room["id"], room["code"])
@@ -73,8 +83,11 @@ def test_kicked_member_rejoins_at_last_seat_with_new_code(client):
     r = client.delete(f"/api/v1/rooms/{room['id']}/members/{member_c['id']}", headers=oh)
     assert r.status_code == 200, r.text
     assert _seats(_members(client, oh, room["id"])) == [("房主", 1), ("乙同学", 2)]
-    r = client.post(f"/api/v1/rooms/{room['id']}/join", headers=ch,
-                    json={"code": room["code"], "accept_sharing": True})
+    r = client.post(
+        f"/api/v1/rooms/{room['id']}/join",
+        headers=ch,
+        json={"code": room["code"], "accept_sharing": True},
+    )
     assert r.status_code == 403  # 旧码已轮换
     new_code = client.get(f"/api/v1/rooms/{room['id']}", headers=oh).json()["data"]["room"]["code"]
     _join(client, ch, room["id"], new_code)
