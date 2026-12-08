@@ -2,13 +2,13 @@
 import {beforeEach,afterEach,it,expect,vi} from 'vitest'
 import {useTimerStore} from '../src/stores/timer'
 import {timerApi} from '../src/api'
-import {db,currentKey} from '../src/db'
+import {activateAccount,db,currentKey} from '../src/db'
 vi.mock('../src/stores/auth',()=>({useAuthStore:()=>({isLoggedIn:true,user:{id:7}})}))
 vi.mock('../src/api',()=>({timerApi:{start:vi.fn(),release:vi.fn()}}))
 vi.mock('../src/sync/engine',()=>({enqueueRecord:vi.fn(),enqueueDelete:vi.fn()}))
 let timer
-beforeEach(async()=>{await db.open();timer=useTimerStore();timerApi.start.mockReset()})
-afterEach(async()=>{timer.current=null;timer.rest=null;timer.stopTicker();await db.delete()})
+beforeEach(async()=>{await activateAccount(7);timer=useTimerStore();timerApi.start.mockReset();timerApi.release.mockReset()})
+afterEach(async()=>{timer.current=null;timer.rest=null;timer.stopTicker();await db.delete();await activateAccount(null)})
 it('等待服务端取得全局主计时后才创建本机当前计时',async()=>{
  let done;timerApi.start.mockImplementation(()=>new Promise(resolve=>{done=resolve}))
  const request=timer.start({subjectId:'math'});expect(timer.current).toBeNull();expect(timer.claiming).toBe(true)
@@ -44,4 +44,12 @@ it('失去主计时权刷新后仍保留状态，不能通过刷新再点继续�
  timer.leaseLost=false;timer.resumeOnLoad();timer.resume()
  expect(timer.leaseLost).toBe(true)
  expect(timer.current.paused).toBe(true)
+})
+
+it('游客库中的计时即使遇到未清除的认证缓存，也不会操作服务器租约', async () => {
+ await activateAccount(null)
+ expect(await timer.start({subjectId:'math'})).toBe(true)
+ expect(await timer.finish(false)).toMatchObject({source:'guest_local'})
+ expect(timerApi.start).not.toHaveBeenCalled()
+ expect(timerApi.release).not.toHaveBeenCalled()
 })
