@@ -1,0 +1,1 @@
+{"browser": "146.0.7680.31", "starts": [{"started": true, "id": "s_mxeom2yzxgxnhr", "source": "guest_local"}, {"started": false, "id": null, "source": null}], "finishes": [true, false], "state": {"sessions": [{"id": "s_mxeom2yzxgxnhr", "source": "guest_local", "actualSec": 2}], "outbox": 0, "current": null}}
