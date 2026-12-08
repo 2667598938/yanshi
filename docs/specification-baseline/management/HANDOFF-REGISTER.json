@@ -17,7 +17,7 @@
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "next_task_id": "4C-COLLAB-AI-008",
-    "next_action": "核实自动部署开关或备份恢复、迁移和回滚证据后，复查并处理 #130 集成；先跟踪 #144、#146、#166、#167 当前候选 CI 与独立复审。",
+    "next_action": "跟踪 #168 科目下钻的 CI 与独立复审。核实自动部署开关或恢复、迁移和回滚证据后处理 #130 集成。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "project": "Yanshi",
@@ -54,8 +54,8 @@
     ],
     "current_pr": 144,
     "executor_model": "GPT-6 based Codex",
-    "last_observed_head": "6f57bf79ab3c8ff767f81b2bba001e1014c89f5f",
-    "last_observed_remote_sha": "6f57bf79ab3c8ff767f81b2bba001e1014c89f5f",
+    "last_observed_head": "76b9edb18ef2afa58b63ce5e714e3430e467822a",
+    "last_observed_remote_sha": "76b9edb18ef2afa58b63ce5e714e3430e467822a",
     "working_tree_at_last_boundary": "clean",
     "last_verified_candidates": [
       {
@@ -365,6 +365,19 @@
         "local_status": "9 targeted passed; 692 frontend passed, 1 skipped; Chromium at two viewport sizes and build passed",
         "audit_status": "pending",
         "evidence": "https://github.com/2667598938/yanshi/pull/167"
+      },
+      {
+        "task_id": "STAT-D03",
+        "pr": 168,
+        "candidate_sha": "4ec0e4cf0b5b40915cf464be3ce0999838532027",
+        "branch": "fix/stats-heatmap-subject-drilldown-20261207",
+        "workspace": "/workspace/yanshi-stats-heatmap-subject",
+        "paths": ["web/src/views/StatsView.vue", "web/tests/stats-csv-classification.test.js"],
+        "local_status": "9 targeted passed; 692 frontend passed, 1 skipped; build passed",
+        "combination_test_tree": "c78a758604d0541dbe341e973df909f1dc24b6ef",
+        "combination_resolution": "保留筛选后的 selRows，复用 #167 的 breakdownBySubject(selRows.value)。组合定向 9 项通过。",
+        "audit_status": "pending",
+        "evidence": "https://github.com/2667598938/yanshi/pull/168"
       },
       {
         "task_id": "ONB-D01-R01",

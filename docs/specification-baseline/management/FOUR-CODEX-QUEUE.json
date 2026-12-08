@@ -16,7 +16,7 @@
     "target_branch": "docs/single-agent-cutover-20261207",
     "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
     "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "current_action": "回读本轮候选、CI、独立审查和阻断证据。",
+    "current_action": "回读 #168 的候选、CI 和独立审查，保留与 #167 的组合验证。",
     "next_task_id": "4C-COLLAB-AI-008",
     "next_action": "先核实 DEPLOY_ENABLED 或生产发布前置条件，再接续已独立复验的 #130 集成。",
     "identity_source_pr": 32,
@@ -4363,6 +4363,30 @@
       ],
       "source_evidence": ["https://github.com/2667598938/yanshi/pull/130#issuecomment-7488390505"],
       "external_gates": ["main CI 成功可触发发布流程。读取 DEPLOY_ENABLED 返回 403，部署安全条件待核。"]
+    },
+    {
+      "id": "STAT-D03",
+      "title": "热力图日期详情沿用科目筛选",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "dev_status": "implemented",
+      "audit_status": "pending",
+      "runtime_status": "9 targeted passed; 692 frontend passed, 1 skipped; build passed; #167 combination: 9 targeted passed",
+      "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
+      "candidate_sha": "4ec0e4cf0b5b40915cf464be3ce0999838532027",
+      "target_branch": "fix/stats-heatmap-subject-drilldown-20261207",
+      "base_branch": "main",
+      "workspace": "/workspace/yanshi-stats-heatmap-subject",
+      "pr": 168,
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/StatsView.vue",
+        "web/tests/stats-csv-classification.test.js"
+      ],
+      "source_evidence": ["https://github.com/2667598938/yanshi/pull/168"],
+      "external_gates": ["同提交 CI 和独立审查。与 #167 集成时保留筛选后的 selRows 和 #167 的分类计算。"]
     }
   ],
   "required_workflows_by_pr": {
