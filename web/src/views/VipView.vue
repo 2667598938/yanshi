@@ -25,9 +25,16 @@ const plans = ref([])
 const commerce = ref({ items: [], purchasable: false, payment_mode: 'disabled' })
 const loading = ref(true)
 const buying = ref('')
-const membershipPlans = computed(() =>
-  commerce.value.items.filter((item) => item.kind === 'membership'),
-)
+const membershipPlans = computed(() => {
+  const items = commerce.value.items.filter((item) => item.kind === 'membership')
+  if (items.length) {
+    return items.map((item) => ({
+      ...item,
+      label: item.title.replace(/^研时 VIP /, ''),
+    }))
+  }
+  return plans.value.map((plan) => ({ ...plan, sku: plan.key }))
+})
 
 async function buy(plan) {
   if (!commerce.value.purchasable || buying.value) return
@@ -128,7 +135,7 @@ onMounted(load)
         <div v-for="p in membershipPlans" :key="p.sku" class="benefit-row">
           <span class="benefit-ic"><Crown :size="18" /></span>
           <div class="benefit-main">
-            <div class="benefit-title">{{ p.title }} · ¥{{ p.price_cny }}</div>
+            <div class="benefit-title">{{ p.label }} · ¥{{ p.price_cny }}</div>
             <div class="benefit-sub">有效期 {{ p.days }} 天 · 到期不自动续费</div>
           </div>
           <button
@@ -144,8 +151,8 @@ onMounted(load)
         <div v-if="membershipPlans.length" class="plan-note">
           {{
             commerce.purchasable
-              ? '支付结果以渠道回调为准；沙箱模式仅供本地验收，不会真实扣款。'
-              : '当前未开放在线购买，可使用邀请码或等待管理员开启。'
+              ? '当前套餐展示价 · 使用邀请码可开通；支付结果以渠道回调为准，沙箱模式仅供本地验收。'
+              : '当前套餐展示价 · 使用邀请码；在线购买暂未开放，不会静默扣费。'
           }}
         </div>
       </div>
