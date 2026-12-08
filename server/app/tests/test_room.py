@@ -44,12 +44,13 @@ def today():
     return datetime.now(CN).date().isoformat()
 
 
-def session_record(rid, sec, day=None):
-    now_ms = int(time.time() * 1000)
-    if day and day != today():
-        now_ms = int(
-            datetime.fromisoformat(day).replace(hour=12, tzinfo=CN).timestamp() * 1000
-        )
+def session_record(rid, sec, day=None, *, ended_at=None):
+    if ended_at is None:
+        if day and day != today():
+            ended_at = datetime.fromisoformat(day).replace(hour=12, tzinfo=CN)
+        else:
+            ended_at = datetime.now(CN)
+    now_ms = int(ended_at.timestamp() * 1000)
     return {
         "id": rid,
         "type": "session",
@@ -61,7 +62,7 @@ def session_record(rid, sec, day=None):
         "status": "done",
         "startedAt": now_ms - sec * 1000,
         "endedAt": now_ms,
-        "date": day or today(),
+        "date": day or ended_at.astimezone(CN).date().isoformat(),
         "note": "",
         "createdAt": now_ms,
     }
@@ -343,19 +344,35 @@ def test_room_detail_distinguishes_unknown_stale_and_offline(client, monkeypatch
     assert (member["presence"]["status"], member["online"], count) == ("offline", False, 0)
 
 
-def test_ranking_today_week_all_aggregation(client):
-    """今日 / 本周 / 累计三种聚合口径：今天 100s + 30 天前 200s。"""
+def test_ranking_today_week_all_aggregation(client, monkeypatch):
+    """周一凌晨查看排行榜，周日跨午夜的记录仍归开始日。"""
+    from app.services import room as room_service
+
+    ranking_time = datetime(2026, 3, 2, 0, 5, tzinfo=CN)
+
+    class RankingClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return ranking_time.astimezone(tz)
+
+    monkeypatch.setattr(room_service, "datetime", RankingClock)
     admin = login(client, **ADMIN)
     ah = auth_header(admin["access_token"])
     _, fh = _admin_create_member(client, ah, "rk@test.com", "排行同学")
 
-    today_str = today()
-    old_str = (datetime.now(CN).date() - timedelta(days=30)).isoformat()
+    old_str = (ranking_time.date() - timedelta(days=30)).isoformat()
     changes = [
         {
             "id": "s_today",
             "expectedRevision": 0,
-            "record": session_record("s_today", 100, day=today_str),
+            "record": session_record("s_today", 100, ended_at=ranking_time),
+        },
+        {
+            "id": "s_sunday",
+            "expectedRevision": 0,
+            "record": session_record(
+                "s_sunday", 60, ended_at=ranking_time.replace(minute=0, second=30)
+            ),
         },
         {
             "id": "s_old",
@@ -374,7 +391,7 @@ def test_ranking_today_week_all_aggregation(client):
     me = find_member(state, "排行同学")
     assert me["today_sec"] == 100, me  # 只有今天那条
     assert me["week_sec"] == 100, me  # 30 天前不计入本周
-    assert me["total_sec"] == 300, me  # 累计两条都算
+    assert me["total_sec"] == 360, me  # 累计三条都算
 
     # 独立排行榜接口三种 range
     wk = client.get(
@@ -387,7 +404,7 @@ def test_ranking_today_week_all_aggregation(client):
     my_week = next(x for x in wk["items"] if x["user_id"] == me["user_id"])
     my_all = next(x for x in al["items"] if x["user_id"] == me["user_id"])
     assert my_week["sec"] == 100
-    assert my_all["sec"] == 300
+    assert my_all["sec"] == 360
 
 
 def test_message_validation(client):
