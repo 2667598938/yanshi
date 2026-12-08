@@ -1,0 +1,253 @@
+"""商业化接口：商品、订单、沙箱支付、退款、财务与后台商品管理。"""
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
+
+from ..deps import audit, get_admin, get_current_user, get_db
+from ..errors import ApiError, ok
+from ..models import CommerceProduct
+from ..schemas.commerce import (
+    CommerceConfigInput,
+    CreateOrderInput,
+    ProductInput,
+    ProductPatchInput,
+    RefundRequestInput,
+    RefundReviewInput,
+    StartPaymentInput,
+)
+from ..services import commerce
+from ..time import utcnow
+
+router = APIRouter(prefix="/api/v1", tags=["commerce"])
+
+
+@router.get("/commerce/products")
+def products(request: Request, db=Depends(get_db)):
+    mode = commerce.payment_mode(db, request.app.state.settings)
+    return ok(
+        {
+            "payment_mode": mode,
+            "purchasable": commerce.purchasable(db, request.app.state.settings),
+            "items": commerce.list_products(db),
+        }
+    )
+
+
+@router.post("/commerce/orders")
+def create_order(
+    body: CreateOrderInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
+):
+    row = commerce.create_order(
+        db, request.app.state.settings, user, body.sku, body.idempotency_key
+    )
+    audit(db, request, "commerce.order.create", user.id, detail=row.order_no)
+    db.commit()
+    return ok(commerce.order_payload(row, include_payments=True, db=db))
+
+
+@router.get("/commerce/orders")
+def my_orders(user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(commerce.list_user_orders(db, user.id))
+
+
+@router.get("/commerce/orders/{order_no}")
+def order_detail(order_no: str, user=Depends(get_current_user), db=Depends(get_db)):
+    row = commerce._get_order(db, order_no)
+    if row.user_id != user.id:
+        raise ApiError(404, 40401, "订单不存在")
+    return ok(commerce.order_payload(row, include_payments=True, db=db))
+
+
+@router.post("/commerce/orders/{order_no}/pay")
+def pay(
+    order_no: str,
+    body: StartPaymentInput,
+    request: Request,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    payment = commerce.start_payment(db, request.app.state.settings, user, order_no, body.provider)
+    audit(db, request, "commerce.payment.start", user.id, detail=f"{order_no}:{body.provider}")
+    db.commit()
+    return ok(
+        {
+            "provider": payment.provider,
+            "provider_trade_no": payment.provider_trade_no,
+            "payment_url": payment.payment_url,
+            "amount_cents": payment.amount_cents,
+            "expires_in": 900,
+        }
+    )
+
+
+@router.post("/commerce/orders/{order_no}/sandbox-pay")
+def sandbox_pay(
+    order_no: str,
+    request: Request,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    """仅非生产 sandbox 模式；真实渠道不得走此入口。"""
+    row = commerce.pay_sandbox(db, request.app.state.settings, user, order_no)
+    audit(db, request, "commerce.payment.sandbox", user.id, detail=order_no)
+    db.commit()
+    return ok(commerce.order_payload(row, include_payments=True, db=db))
+
+
+@router.post("/commerce/refunds")
+def request_refund(
+    body: RefundRequestInput,
+    request: Request,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    row = commerce.request_refund(db, user, body.order_no, body.reason, body.amount_cents)
+    audit(db, request, "commerce.refund.request", user.id, detail=row.refund_no)
+    db.commit()
+    return ok(
+        {
+            "refund_no": row.refund_no,
+            "status": row.status,
+            "amount_cents": row.amount_cents,
+        }
+    )
+
+
+@router.post("/commerce/webhooks/{provider}")
+def webhook(provider: str):
+    # 微信/支付宝真实回调必须验签、解密、核验商户与金额；未完成商户联调前不开放。
+    raise ApiError(503, 50301, f"{provider} 支付回调尚未启用")
+
+
+# ---------------------------------------------------------------- 管理后台
+@router.get("/admin/commerce/config")
+def admin_config(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
+    settings = request.app.state.settings
+    mode = commerce.payment_mode(db, settings)
+    return ok(
+        {
+            "payment_mode": mode,
+            "sandbox_allowed": settings.environment != "production",
+            "wechat_configured": bool(
+                settings.wechat_pay_mch_id
+                and settings.wechat_pay_app_id
+                and settings.wechat_pay_private_key
+            ),
+            "alipay_configured": bool(settings.alipay_app_id and settings.alipay_private_key),
+        }
+    )
+
+
+@router.put("/admin/commerce/config")
+def admin_set_config(
+    body: CommerceConfigInput, request: Request, db=Depends(get_db), admin=Depends(get_admin)
+):
+    if body.payment_mode == "sandbox" and request.app.state.settings.environment == "production":
+        raise ApiError(403, 40301, "生产环境禁止沙箱支付")
+    commerce.set_payment_mode(db, body.payment_mode, admin.id)
+    audit(db, request, "commerce.config", admin.id, detail=body.payment_mode)
+    db.commit()
+    return ok({"payment_mode": body.payment_mode})
+
+
+@router.get("/admin/commerce/products")
+def admin_products(db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(commerce.list_products(db, include_inactive=True))
+
+
+@router.post("/admin/commerce/products")
+def admin_create_product(
+    body: ProductInput, request: Request, db=Depends(get_db), admin=Depends(get_admin)
+):
+    if body.kind == "membership" and body.days <= 0:
+        raise ApiError(400, 40001, "会员商品必须设置有效天数")
+    if body.kind == "token" and body.token_units <= 0:
+        raise ApiError(400, 40001, "Token 商品必须设置发放额度")
+    exists = db.scalar(select(CommerceProduct).where(CommerceProduct.sku == body.sku))
+    if exists is not None:
+        raise ApiError(409, 40901, "SKU 已存在")
+    row = CommerceProduct(
+        sku=body.sku,
+        kind=body.kind,
+        title=body.title,
+        description=body.description,
+        price_cents=body.price_cents,
+        currency=body.currency,
+        days=body.days if body.kind == "membership" else 0,
+        token_units=body.token_units if body.kind == "token" else 0,
+        token_valid_days=body.token_valid_days,
+        active=1 if body.active else 0,
+        sort_order=body.sort_order,
+    )
+    db.add(row)
+    audit(db, request, "commerce.product.create", admin.id, detail=body.sku)
+    db.commit()
+    db.refresh(row)
+    return ok(commerce.product_payload(row))
+
+
+@router.patch("/admin/commerce/products/{sku}")
+def admin_patch_product(
+    sku: str,
+    body: ProductPatchInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    row = db.scalar(select(CommerceProduct).where(CommerceProduct.sku == sku))
+    if row is None:
+        raise ApiError(404, 40401, "商品不存在")
+    changed = False
+    for field in (
+        "title",
+        "description",
+        "price_cents",
+        "days",
+        "token_units",
+        "token_valid_days",
+        "sort_order",
+    ):
+        value = getattr(body, field)
+        if value is not None and getattr(row, field) != value:
+            setattr(row, field, value)
+            changed = True
+    if body.active is not None and bool(row.active) != body.active:
+        row.active = 1 if body.active else 0
+        changed = True
+    if changed:
+        row.version += 1
+        row.updated_at = utcnow()
+    audit(db, request, "commerce.product.patch", admin.id, detail=sku)
+    db.commit()
+    return ok(commerce.product_payload(row))
+
+
+@router.get("/admin/commerce/orders")
+def admin_orders(db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(commerce.admin_orders(db))
+
+
+@router.get("/admin/commerce/refunds")
+def admin_refunds(db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(commerce.admin_refunds(db))
+
+
+@router.post("/admin/commerce/refunds/{refund_no}/review")
+def admin_review_refund(
+    refund_no: str,
+    body: RefundReviewInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    row = commerce.review_refund(
+        db, request.app.state.settings, admin, refund_no, body.decision, body.note
+    )
+    audit(db, request, "commerce.refund.review", admin.id, detail=f"{refund_no}:{body.decision}")
+    db.commit()
+    return ok(commerce.refund_payload(row))
+
+
+@router.get("/admin/commerce/finance")
+def admin_finance(db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(commerce.finance_summary(db))

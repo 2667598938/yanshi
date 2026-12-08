@@ -429,6 +429,8 @@ function openReset(m) {
     <div class="admin-group-caption">快捷入口</div>
     <nav class="admin-subnav" aria-label="后台功能">
       <router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商业化与财务</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/support">客服工单</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/resources">资料审核</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/email-jobs"
         >通知邮件任务与重试</router-link

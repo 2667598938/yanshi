@@ -1,0 +1,105 @@
+"""客服工单：用户端与管理员端。"""
+
+from fastapi import APIRouter, Depends, Request
+
+from ..deps import audit, get_admin, get_current_user, get_db
+from ..errors import ok
+from ..models import User
+from ..schemas.support import TicketInput, TicketReplyInput, TicketUpdateInput
+from ..services import support
+from ..services.messages import create_message
+
+router = APIRouter(prefix="/api/v1", tags=["support"])
+
+
+@router.post("/support/tickets")
+def create_ticket(
+    body: TicketInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
+):
+    row = support.create_ticket(
+        db, user, body.category, body.subject, body.description, body.attachment_ids
+    )
+    audit(db, request, "support.ticket.create", user.id, detail=row.ticket_no)
+    return ok(support.ticket_payload(db, row))
+
+
+@router.get("/support/tickets")
+def my_tickets(user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(support.list_user_tickets(db, user.id))
+
+
+@router.get("/support/tickets/{ticket_no}")
+def ticket_detail(ticket_no: str, user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(support.ticket_payload(db, support.get_ticket(db, ticket_no, user)))
+
+
+@router.post("/support/tickets/{ticket_no}/messages")
+def reply(
+    ticket_no: str,
+    body: TicketReplyInput,
+    request: Request,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    row = support.get_ticket(db, ticket_no, user)
+    support.add_message(db, row, user, body.body)
+    audit(db, request, "support.ticket.reply", user.id, detail=ticket_no)
+    return ok(support.ticket_payload(db, row))
+
+
+# ---------------------------------------------------------------- 管理后台
+@router.get("/admin/support/tickets")
+def admin_tickets(status: str | None = None, db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(support.list_admin_tickets(db, status))
+
+
+@router.get("/admin/support/tickets/{ticket_no}")
+def admin_ticket(ticket_no: str, db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(support.ticket_payload(db, support.get_ticket(db, ticket_no), include_internal=True))
+
+
+@router.post("/admin/support/tickets/{ticket_no}/messages")
+def admin_reply(
+    ticket_no: str,
+    body: TicketReplyInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    row = support.get_ticket(db, ticket_no)
+    support.add_message(db, row, admin, body.body, internal=body.internal)
+    if not body.internal:
+        owner = db.get(User, row.user_id)
+        create_message(
+            db,
+            owner,
+            "support",
+            "客服回复了你的工单",
+            body.body,
+            link=f"/support/{row.ticket_no}",
+            dedupe_key=None,
+        )
+        db.commit()
+    audit(db, request, "support.ticket.admin_reply", admin.id, detail=ticket_no)
+    return ok(support.ticket_payload(db, row, include_internal=True))
+
+
+@router.patch("/admin/support/tickets/{ticket_no}")
+def admin_update(
+    ticket_no: str,
+    body: TicketUpdateInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    row = support.get_ticket(db, ticket_no)
+    support.update_ticket(
+        db,
+        row,
+        admin,
+        status=body.status,
+        priority=body.priority,
+        assignee_id=body.assignee_id,
+    )
+    audit(db, request, "support.ticket.update", admin.id, detail=ticket_no)
+    return ok(support.ticket_payload(db, row, include_internal=True))

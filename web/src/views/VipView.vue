@@ -9,9 +9,10 @@ import {
   Ticket,
   ChevronRight,
   Check,
+  ReceiptText,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
-import { vipApi } from '../api'
+import { commerceApi, vipApi } from '../api'
 import { fmtDate } from '../utils/time'
 import { useToast } from '../composables/useToast'
 
@@ -21,7 +22,26 @@ const { toast } = useToast()
 
 const status = ref(null)
 const plans = ref([])
+const commerce = ref({ items: [], purchasable: false, payment_mode: 'disabled' })
 const loading = ref(true)
+const buying = ref('')
+const membershipPlans = computed(() =>
+  commerce.value.items.filter((item) => item.kind === 'membership'),
+)
+
+async function buy(plan) {
+  if (!commerce.value.purchasable || buying.value) return
+  buying.value = plan.sku
+  try {
+    const key = globalThis.crypto?.randomUUID?.() || `buy-${Date.now()}-${plan.sku}`
+    const order = await commerceApi.createOrder(plan.sku, key)
+    router.push(`/orders/${order.order_no}`)
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    buying.value = ''
+  }
+}
 
 const isVip = computed(() => status.value?.is_vip || false)
 const untilText = computed(() => (status.value?.vip_until ? fmtDate(status.value.vip_until) : ''))
@@ -45,6 +65,7 @@ async function load() {
   try {
     status.value = await vipApi.status()
     plans.value = await vipApi.plans()
+    commerce.value = await commerceApi.products()
     if (auth.user && status.value) {
       auth.setUser({
         ...auth.user,
@@ -92,6 +113,9 @@ onMounted(load)
           <button class="btn btn-accent" @click="router.push('/vip/redeem')">
             <Ticket :size="17" />{{ isVip ? '邀请码续期' : '邀请码开通' }}
           </button>
+          <button class="btn btn-ghost btn-sm" @click="router.push('/orders')">
+            <ReceiptText :size="15" />我的订单
+          </button>
           <button class="btn btn-ghost btn-sm" @click="router.push('/requests')">
             功能申请<ChevronRight :size="15" />
           </button>
@@ -101,15 +125,28 @@ onMounted(load)
       <!-- 套餐：月/季/年三档，默认定价；暂未接支付网关，只展示 -->
       <div class="section-title">套餐 · 月 / 季 / 年</div>
       <div class="card plan-card">
-        <div v-for="p in plans" :key="p.key" class="benefit-row">
+        <div v-for="p in membershipPlans" :key="p.sku" class="benefit-row">
           <span class="benefit-ic"><Crown :size="18" /></span>
           <div class="benefit-main">
-            <div class="benefit-title">{{ p.label }} · ¥{{ p.price_cny }}</div>
-            <div class="benefit-sub">有效期 {{ p.days }} 天</div>
+            <div class="benefit-title">{{ p.title }} · ¥{{ p.price_cny }}</div>
+            <div class="benefit-sub">有效期 {{ p.days }} 天 · 到期不自动续费</div>
           </div>
+          <button
+            v-if="commerce.purchasable"
+            class="buy-btn"
+            :disabled="buying === p.sku"
+            @click="buy(p)"
+          >
+            {{ buying === p.sku ? '创建中…' : '购买' }}
+          </button>
+          <span v-else class="plan-closed">暂未开放</span>
         </div>
-        <div v-if="plans.length" class="plan-note">
-          以上为当前套餐展示价；开通或续期使用邀请码，不自动扣费。
+        <div v-if="membershipPlans.length" class="plan-note">
+          {{
+            commerce.purchasable
+              ? '支付结果以渠道回调为准；沙箱模式仅供本地验收，不会真实扣款。'
+              : '当前未开放在线购买，可使用邀请码或等待管理员开启。'
+          }}
         </div>
       </div>
 
@@ -214,6 +251,25 @@ onMounted(load)
 }
 .plan-card {
   padding: 4px 16px;
+}
+.buy-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(120deg, #f59e0b, #d97706);
+  cursor: pointer;
+}
+.buy-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.plan-closed {
+  font-size: 12px;
+  color: var(--faint);
+  white-space: nowrap;
 }
 .plan-note {
   padding: 10px 0 12px;

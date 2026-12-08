@@ -26,6 +26,18 @@ export const routes = [
     meta: { requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
+    path: '/admin/support',
+    name: 'admin-support',
+    component: () => import('../views/AdminSupportView.vue'),
+    meta: { title: '客服工单', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
+    path: '/admin/commerce',
+    name: 'admin-commerce',
+    component: () => import('../views/AdminCommerceView.vue'),
+    meta: { title: '商业化与财务', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
     path: '/admin/resources',
     component: () => import('../views/ResourceReviewView.vue'),
     meta: { requiresAuth: true, requiresAdmin: true, hideTabbar: true },
@@ -97,6 +109,30 @@ export const routes = [
     name: 'vip',
     component: () => import('../views/VipView.vue'),
     meta: { title: '会员中心', requiresAuth: true, hideTabbar: true, navigation: 'me' },
+  },
+  {
+    path: '/support',
+    name: 'support',
+    component: () => import('../views/SupportView.vue'),
+    meta: { title: '联系客服', requiresAuth: true, hideTabbar: true, navigation: 'me' },
+  },
+  {
+    path: '/support/:ticketNo',
+    name: 'support-ticket',
+    component: () => import('../views/SupportView.vue'),
+    meta: { title: '工单详情', requiresAuth: true, hideTabbar: true, navigation: 'me' },
+  },
+  {
+    path: '/orders',
+    name: 'orders',
+    component: () => import('../views/OrdersView.vue'),
+    meta: { title: '我的订单', requiresAuth: true, hideTabbar: true, navigation: 'me' },
+  },
+  {
+    path: '/orders/:orderNo',
+    name: 'order-detail',
+    component: () => import('../views/OrdersView.vue'),
+    meta: { title: '订单详情', requiresAuth: true, hideTabbar: true, navigation: 'me' },
   },
   {
     path: '/vip/redeem',

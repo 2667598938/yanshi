@@ -17,6 +17,7 @@ from .routers import (
     ai_admin,
     attachments,
     auth,
+    commerce,
     error_types,
     group,
     group_admission,
@@ -32,6 +33,7 @@ from .routers import (
     room_media,
     rooms,
     schools,
+    support,
     sync,
     time_nodes,
     timer,
@@ -174,6 +176,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ai_admin.router)
     app.include_router(error_types.router)
     app.include_router(vip.router)
+    app.include_router(commerce.router)
+    app.include_router(support.router)
     app.include_router(messages.router)
     app.include_router(resources.router)
     app.include_router(resource_review.router)

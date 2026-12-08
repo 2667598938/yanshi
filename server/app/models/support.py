@@ -1,0 +1,62 @@
+"""客服工单：用户提交、后台回复、内部备注与状态流转。"""
+
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+
+from ..database import Base
+from ..time import utcnow
+
+
+def now():
+    return utcnow()
+
+
+class SupportTicket(Base):
+    __tablename__ = "support_tickets"
+    __table_args__ = (
+        UniqueConstraint("ticket_no", name="uq_support_ticket_no"),
+        CheckConstraint(
+            "category IN ('account', 'learning', 'ai', 'payment', 'membership', 'other')",
+            name="ck_support_ticket_category",
+        ),
+        CheckConstraint("priority IN ('low', 'normal', 'high')", name="ck_support_ticket_priority"),
+        CheckConstraint(
+            "status IN ('open', 'processing', 'waiting_user', 'resolved', 'closed')",
+            name="ck_support_ticket_status",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    ticket_no = Column(String(32), nullable=False, index=True)
+    user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
+    category = Column(String(16), nullable=False, default="other", server_default="other")
+    subject = Column(String(120), nullable=False)
+    description = Column(Text, nullable=False)
+    priority = Column(String(8), nullable=False, default="normal", server_default="normal")
+    status = Column(String(16), nullable=False, default="open", server_default="open", index=True)
+    attachment_ids = Column(JSON, nullable=False, default=list)
+    assignee_id = Column(ForeignKey("users.id"), nullable=True, index=True)
+    created_at = Column(DateTime, default=now, nullable=False, index=True)
+    updated_at = Column(DateTime, default=now, nullable=False, onupdate=now)
+    closed_at = Column(DateTime)
+
+
+class SupportMessage(Base):
+    __tablename__ = "support_messages"
+    __table_args__ = (CheckConstraint("internal IN (0, 1)", name="ck_support_message_internal"),)
+
+    id = Column(Integer, primary_key=True)
+    ticket_id = Column(ForeignKey("support_tickets.id"), nullable=False, index=True)
+    author_id = Column(ForeignKey("users.id"), nullable=False)
+    body = Column(Text, nullable=False)
+    internal = Column(Integer, nullable=False, default=0, server_default="0")
+    created_at = Column(DateTime, default=now, nullable=False, index=True)

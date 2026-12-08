@@ -94,6 +94,7 @@ const quickGroups = [
         tone: 'blue',
       },
       { to: '/me/group', name: '一起学', desc: '房间 · 共享 · 隐私', icon: Users, tone: 'green' },
+      { to: '/support', name: '联系客服', desc: '问题反馈 · 工单进度', icon: Bell, tone: 'amber' },
       {
         to: '/me/data',
         name: '数据与关于',

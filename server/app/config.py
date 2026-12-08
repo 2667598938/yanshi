@@ -98,6 +98,17 @@ class Settings(BaseSettings):
     vip_price_monthly: int = Field(default=19, ge=0)
     vip_price_quarterly: int = Field(default=49, ge=0)
     vip_price_yearly: int = Field(default=149, ge=0)
+    # 商业化：disabled 关闭购买；sandbox 仅本地/测试可用；wechat/alipay 需真实商户凭证。
+    commerce_payment_mode: str = "disabled"  # disabled | sandbox | wechat | alipay
+    commerce_sandbox_secret: str = ""
+    wechat_pay_mch_id: str = ""
+    wechat_pay_app_id: str = ""
+    wechat_pay_api_v3_key: str = ""
+    wechat_pay_cert_serial: str = ""
+    wechat_pay_private_key: str = ""
+    alipay_app_id: str = ""
+    alipay_private_key: str = ""
+    alipay_public_key: str = ""
     # 兼容旧部署；生产出口已改为允许任意公网 HTTPS，本字段不再参与域名限制。
     ai_custom_hosts: str = ""
     ai_allow_private_hosts: bool = False

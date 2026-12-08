@@ -2,12 +2,21 @@ from .account import Invite, LoginLog, RefreshToken, User, UserAuth, UserErrorTy
 from .admission import GroupApply, GroupInvite
 from .ai import AIConversation, AIMessage, AIModelCache, AIUsageDaily, UserAIKey
 from .attachment import Attachment, DeletedBuiltinSchool, School
+from .commerce import (
+    CommerceLedger,
+    CommerceOrder,
+    CommercePayment,
+    CommercePaymentEvent,
+    CommerceProduct,
+    CommerceRefund,
+)
 from .community import Comment, Inspiration, Post
 from .content import Resource, ResourceFavorite, ResourceLike
 from .group import StudyGroup, StudyGroupMember, TimeNode
 from .learning import LearningChange, LearningOperation, LearningRecord
 from .room import Room, RoomGoal, RoomJoinApply, RoomMember, RoomMessage, RoomPresence
 from .session import SessionFact, TimerLease
+from .support import SupportMessage, SupportTicket
 from .system import (
     Announcement,
     Audit,
@@ -51,6 +60,12 @@ __all__ = [
     "Checkin",
     "ClozeCard",
     "Comment",
+    "CommerceLedger",
+    "CommerceOrder",
+    "CommercePayment",
+    "CommercePaymentEvent",
+    "CommerceProduct",
+    "CommerceRefund",
     "Config",
     "DevicePresence",
     "EmailJob",
@@ -88,6 +103,8 @@ __all__ = [
     "StarEvent",
     "StudyGroup",
     "StudyGroupMember",
+    "SupportMessage",
+    "SupportTicket",
     "TimeNode",
     "TimerLease",
     "TransientState",

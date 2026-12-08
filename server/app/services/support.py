@@ -1,0 +1,147 @@
+"""客服工单业务：用户提交、客服回复、内部备注与状态机。"""
+
+import secrets
+
+from sqlalchemy import select
+
+from ..errors import ApiError
+from ..models import Attachment, SupportMessage, SupportTicket, User
+from ..time import utcnow
+
+OPEN_STATUSES = {"open", "processing", "waiting_user"}
+STATUSES = OPEN_STATUSES | {"resolved", "closed"}
+
+
+def _ticket_no():
+    return "TK" + utcnow().strftime("%Y%m%d") + secrets.token_hex(4).upper()
+
+
+def create_ticket(db, user, category, subject, description, attachment_ids=None):
+    ids = attachment_ids or []
+    if ids:
+        owned = db.scalars(
+            select(Attachment.id).where(
+                Attachment.id.in_(ids),
+                Attachment.uploader_id == user.id,
+                Attachment.deleted_at.is_(None),
+            )
+        ).all()
+        if set(owned) != set(ids):
+            raise ApiError(403, 40301, "附件不属于当前用户")
+    row = SupportTicket(
+        ticket_no=_ticket_no(),
+        user_id=user.id,
+        category=category,
+        subject=subject,
+        description=description,
+        attachment_ids=ids,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def ticket_payload(db, row, *, include_internal=False):
+    messages = db.scalars(
+        select(SupportMessage).where(SupportMessage.ticket_id == row.id).order_by(SupportMessage.id)
+    ).all()
+    visible = [
+        {
+            "id": m.id,
+            "author_id": m.author_id,
+            "body": m.body,
+            "internal": bool(m.internal),
+            "created_at": m.created_at.isoformat() if m.created_at else None,
+        }
+        for m in messages
+        if include_internal or not m.internal
+    ]
+    assignee = None
+    if row.assignee_id:
+        user = db.get(User, row.assignee_id)
+        assignee = user.nickname if user else None
+    return {
+        "ticket_no": row.ticket_no,
+        "category": row.category,
+        "subject": row.subject,
+        "description": row.description,
+        "priority": row.priority,
+        "status": row.status,
+        "attachment_ids": row.attachment_ids or [],
+        "assignee_id": row.assignee_id,
+        "assignee": assignee,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+        "messages": visible,
+    }
+
+
+def get_ticket(db, ticket_no, user=None):
+    row = db.scalar(select(SupportTicket).where(SupportTicket.ticket_no == ticket_no))
+    if row is None:
+        raise ApiError(404, 40401, "工单不存在")
+    if user is not None and row.user_id != user.id:
+        raise ApiError(404, 40401, "工单不存在")
+    return row
+
+
+def add_message(db, row, author, body, internal=False):
+    if row.status in {"resolved", "closed"}:
+        raise ApiError(409, 40901, "工单已结束，请重新提交工单")
+    if internal and author.role != "admin":
+        raise ApiError(403, 40301, "无权添加内部备注")
+    msg = SupportMessage(
+        ticket_id=row.id, author_id=author.id, body=body, internal=1 if internal else 0
+    )
+    if internal:
+        row.status = "processing"
+    elif author.role == "admin":
+        row.status = "waiting_user" if row.status != "closed" else row.status
+    else:
+        row.status = "processing" if row.status != "closed" else row.status
+    row.updated_at = utcnow()
+    db.add(msg)
+    db.commit()
+    return msg
+
+
+def update_ticket(db, row, admin, *, status=None, priority=None, assignee_id=None):
+    if status is not None:
+        if status not in STATUSES:
+            raise ApiError(400, 40001, "未知工单状态")
+        row.status = status
+        row.closed_at = utcnow() if status in {"resolved", "closed"} else None
+    if priority is not None:
+        row.priority = priority
+    if assignee_id is not None:
+        if assignee_id == 0:
+            row.assignee_id = None
+        else:
+            if db.get(User, assignee_id) is None:
+                raise ApiError(404, 40401, "客服账号不存在")
+            row.assignee_id = assignee_id
+    row.updated_at = utcnow()
+    db.commit()
+    return row
+
+
+def list_user_tickets(db, user_id, limit=50):
+    rows = db.scalars(
+        select(SupportTicket)
+        .where(SupportTicket.user_id == user_id)
+        .order_by(SupportTicket.id.desc())
+        .limit(limit)
+    ).all()
+    return [ticket_payload(db, row) for row in rows]
+
+
+def list_admin_tickets(db, status=None, limit=100):
+    query = select(SupportTicket).order_by(SupportTicket.id.desc()).limit(limit)
+    if status:
+        if status not in STATUSES:
+            raise ApiError(400, 40001, "未知工单状态")
+        query = query.where(SupportTicket.status == status)
+    rows = db.scalars(query).all()
+    return [ticket_payload(db, row, include_internal=True) for row in rows]

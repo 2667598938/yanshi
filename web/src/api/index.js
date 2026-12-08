@@ -176,6 +176,47 @@ export const vipApi = {
   redeem: (code) => http.post('/vip/redeem', { code }),
 }
 
+export const commerceApi = {
+  products: () => http.get('/commerce/products', { auth: false }),
+  createOrder: (sku, idempotencyKey) =>
+    http.post('/commerce/orders', { sku, idempotency_key: idempotencyKey }),
+  orders: () => http.get('/commerce/orders'),
+  order: (orderNo) => http.get(`/commerce/orders/${orderNo}`),
+  pay: (orderNo, provider = 'sandbox') =>
+    http.post(`/commerce/orders/${orderNo}/pay`, { provider }),
+  sandboxPay: (orderNo) => http.post(`/commerce/orders/${orderNo}/sandbox-pay`, {}),
+  refund: (orderNo, reason, amountCents = null) =>
+    http.post('/commerce/refunds', { order_no: orderNo, reason, amount_cents: amountCents }),
+}
+
+export const supportApi = {
+  list: () => http.get('/support/tickets'),
+  create: (body) => http.post('/support/tickets', body),
+  get: (ticketNo) => http.get(`/support/tickets/${ticketNo}`),
+  reply: (ticketNo, body) => http.post(`/support/tickets/${ticketNo}/messages`, { body }),
+}
+
+export const adminSupportApi = {
+  list: (status = '') => http.get('/admin/support/tickets', { query: { status } }),
+  get: (ticketNo) => http.get(`/admin/support/tickets/${ticketNo}`),
+  reply: (ticketNo, body, internal = false) =>
+    http.post(`/admin/support/tickets/${ticketNo}/messages`, { body, internal }),
+  update: (ticketNo, body) => http.patch(`/admin/support/tickets/${ticketNo}`, body),
+}
+
+export const adminCommerceApi = {
+  config: () => http.get('/admin/commerce/config'),
+  setConfig: (paymentMode) => http.put('/admin/commerce/config', { payment_mode: paymentMode }),
+  products: () => http.get('/admin/commerce/products'),
+  createProduct: (body) => http.post('/admin/commerce/products', body),
+  patchProduct: (sku, body) => http.patch(`/admin/commerce/products/${sku}`, body),
+  orders: () => http.get('/admin/commerce/orders'),
+  refunds: () => http.get('/admin/commerce/refunds'),
+  reviewRefund: (refundNo, decision, note = '') =>
+    http.post(`/admin/commerce/refunds/${refundNo}/review`, { decision, note }),
+  finance: () => http.get('/admin/commerce/finance'),
+}
+
 export const requestApi = {
   mine: () => http.get('/requests/mine'),
   create: (body) => http.post('/requests', body),

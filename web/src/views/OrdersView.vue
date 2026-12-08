@@ -1,0 +1,343 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ArrowLeft, CheckCircle2, Clock3, ReceiptText, RotateCcw } from 'lucide-vue-next'
+import { commerceApi } from '../api'
+import { useToast } from '../composables/useToast'
+
+const route = useRoute()
+const router = useRouter()
+const { toast } = useToast()
+
+const loading = ref(true)
+const mode = ref('disabled')
+const orders = ref([])
+const order = ref(null)
+const refundReason = ref('')
+const busy = ref(false)
+
+const orderNo = computed(() => route.params.orderNo || '')
+const isSandbox = computed(() => mode.value === 'sandbox')
+const canPay = computed(
+  () => order.value && order.value.payment_status !== 'paid' && order.value.status === 'pending',
+)
+const canRefund = computed(
+  () => order.value && ['paid', 'fulfilled', 'partially_refunded'].includes(order.value.status),
+)
+
+const STATUS = {
+  pending: '待支付',
+  paid: '已支付',
+  fulfilled: '已开通',
+  closed: '已关闭',
+  refunded: '已退款',
+  partially_refunded: '部分退款',
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const products = await commerceApi.products()
+    mode.value = products.payment_mode
+    if (orderNo.value) {
+      order.value = await commerceApi.order(orderNo.value)
+    } else {
+      orders.value = await commerceApi.orders()
+    }
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function sandboxPay() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await commerceApi.pay(order.value.order_no, 'sandbox')
+    order.value = await commerceApi.sandboxPay(order.value.order_no)
+    toast('沙箱支付成功，订单已履约')
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function requestRefund() {
+  if (busy.value) return
+  const reason = refundReason.value.trim()
+  if (reason.length < 2) {
+    toast('请填写退款原因')
+    return
+  }
+  busy.value = true
+  try {
+    const result = await commerceApi.refund(order.value.order_no, reason)
+    toast(`退款申请已提交：${result.refund_no}`)
+    refundReason.value = ''
+    order.value = await commerceApi.order(order.value.order_no)
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    busy.value = false
+  }
+}
+
+function fmt(cents) {
+  return `¥${(Number(cents || 0) / 100).toFixed(2)}`
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div>
+    <div class="nav">
+      <button class="back" @click="router.push('/vip')"><ArrowLeft :size="20" /></button>
+      <div class="nav-title">{{ orderNo ? '订单详情' : '我的订单' }}</div>
+      <button class="back" @click="router.push('/vip')"><ReceiptText :size="18" /></button>
+    </div>
+
+    <div class="page">
+      <div v-if="loading" class="empty">读取订单中…</div>
+
+      <template v-else-if="order">
+        <div class="card order-card">
+          <div class="row">
+            <span class="label">订单号</span>
+            <span class="mono">{{ order.order_no }}</span>
+          </div>
+          <div class="row">
+            <span class="label">商品</span>
+            <span>{{ order.product.title }}</span>
+          </div>
+          <div class="row">
+            <span class="label">金额</span>
+            <span class="amount">{{ fmt(order.amount_cents) }}</span>
+          </div>
+          <div class="row">
+            <span class="label">状态</span>
+            <span class="status" :class="order.status">
+              {{ STATUS[order.status] || order.status }}
+            </span>
+          </div>
+          <div v-if="order.fulfilled_at" class="row">
+            <span class="label">开通时间</span>
+            <span>{{ new Date(order.fulfilled_at).toLocaleString() }}</span>
+          </div>
+          <p v-if="order.product.kind === 'membership'" class="hint">
+            会员有效期增加 {{ order.product.days }} 天；到期不自动续费。
+          </p>
+          <p v-else-if="order.product.kind === 'token'" class="hint">
+            Token 额度 {{ order.product.token_units }}，有效期
+            {{ order.product.token_valid_days }} 天。
+          </p>
+        </div>
+
+        <div v-if="canPay" class="card pay-card">
+          <div class="pay-title"><Clock3 :size="18" />待支付</div>
+          <p v-if="isSandbox" class="hint">
+            当前为沙箱模式：点击下面按钮会走真实订单/回调/履约链路，但不会产生真实扣款。
+          </p>
+          <p v-else class="hint">在线购买尚未开放；订单不会自动扣费，可联系管理员或使用邀请码。</p>
+          <button v-if="isSandbox" class="primary" :disabled="busy" @click="sandboxPay">
+            {{ busy ? '处理中…' : '沙箱模拟支付' }}
+          </button>
+        </div>
+
+        <div v-if="canRefund" class="card pay-card">
+          <div class="pay-title"><RotateCcw :size="18" />申请退款</div>
+          <p class="hint">退款需管理员审核；Token 已使用或会员权益已消费时可能转人工处理。</p>
+          <textarea v-model="refundReason" maxlength="300" placeholder="请填写退款原因" />
+          <button class="ghost" :disabled="busy" @click="requestRefund">提交退款申请</button>
+        </div>
+
+        <div v-for="refund in order.refunds || []" :key="refund.refund_no" class="card refund-item">
+          <div class="row">
+            <span class="label">退款单</span>
+            <span class="mono">{{ refund.refund_no }}</span>
+          </div>
+          <div class="row">
+            <span class="label">金额</span><span>{{ fmt(refund.amount_cents) }}</span>
+          </div>
+          <div class="row">
+            <span class="label">状态</span><span>{{ refund.status }}</span>
+          </div>
+        </div>
+      </template>
+
+      <template v-else>
+        <div v-if="!orders.length" class="empty">
+          <CheckCircle2 :size="34" />
+          <p>还没有订单。会员与 Token 商品会在开放购买后显示在这里。</p>
+        </div>
+        <button
+          v-for="item in orders"
+          :key="item.order_no"
+          class="card order-row"
+          @click="router.push(`/orders/${item.order_no}`)"
+        >
+          <div>
+            <div class="order-title">{{ item.product.title }}</div>
+            <div class="order-sub">{{ item.order_no }} · {{ item.created_at?.slice(0, 10) }}</div>
+          </div>
+          <div class="order-right">
+            <div class="amount">{{ fmt(item.amount_cents) }}</div>
+            <div class="status" :class="item.status">{{ STATUS[item.status] || item.status }}</div>
+          </div>
+        </button>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 6px;
+}
+.back {
+  border: none;
+  background: #fff;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sub);
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+.nav-title {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 800;
+}
+.page {
+  padding: 10px 16px 32px;
+  display: grid;
+  gap: 12px;
+}
+.card {
+  background: #fff;
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--shadow-soft);
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.row:last-child {
+  border-bottom: none;
+}
+.label {
+  color: var(--faint);
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+.amount {
+  font-weight: 800;
+  color: #b45309;
+}
+.status {
+  font-weight: 700;
+  font-size: 13px;
+}
+.status.fulfilled,
+.status.paid {
+  color: #15803d;
+}
+.status.pending {
+  color: #b45309;
+}
+.status.refunded,
+.status.partially_refunded {
+  color: #6b7280;
+}
+.hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--faint);
+}
+.primary,
+.ghost {
+  width: 100%;
+  margin-top: 12px;
+  border: none;
+  border-radius: 12px;
+  padding: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.primary {
+  color: #fff;
+  background: linear-gradient(120deg, #4f46e5, #312e81);
+}
+.primary:disabled,
+.ghost:disabled {
+  opacity: 0.55;
+}
+.ghost {
+  color: #4f46e5;
+  background: #eef2ff;
+}
+textarea {
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  min-height: 74px;
+  font: inherit;
+  box-sizing: border-box;
+  resize: vertical;
+}
+.pay-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+.order-row {
+  width: 100%;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+}
+.order-title {
+  font-weight: 750;
+}
+.order-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.order-right {
+  text-align: right;
+  display: grid;
+  gap: 4px;
+}
+.empty {
+  padding: 64px 20px;
+  text-align: center;
+  color: var(--faint);
+  line-height: 1.8;
+}
+</style>

@@ -1,0 +1,362 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ArrowLeft, LifeBuoy, Send } from 'lucide-vue-next'
+import { adminSupportApi } from '../api'
+import { useToast } from '../composables/useToast'
+
+const router = useRouter()
+const { toast } = useToast()
+const loading = ref(true)
+const tickets = ref([])
+const ticket = ref(null)
+const filter = ref('')
+const reply = ref('')
+const internal = ref(false)
+const busy = ref(false)
+
+const STATUS = {
+  open: '待处理',
+  processing: '处理中',
+  waiting_user: '等待用户',
+  resolved: '已解决',
+  closed: '已关闭',
+}
+const CATEGORY = {
+  account: '账号',
+  learning: '学习',
+  ai: 'AI',
+  payment: '支付',
+  membership: '会员',
+  other: '其他',
+}
+const statusOptions = computed(() => Object.entries(STATUS))
+
+async function load() {
+  loading.value = true
+  try {
+    tickets.value = await adminSupportApi.list(filter.value)
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function open(item) {
+  try {
+    ticket.value = await adminSupportApi.get(item.ticket_no)
+  } catch (e) {
+    toast(e.message)
+  }
+}
+
+async function send() {
+  const body = reply.value.trim()
+  if (!body || busy.value) return
+  busy.value = true
+  try {
+    ticket.value = await adminSupportApi.reply(ticket.value.ticket_no, body, internal.value)
+    reply.value = ''
+    toast(internal.value ? '内部备注已保存' : '回复已发送')
+    await load()
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function update(field, value) {
+  try {
+    ticket.value = await adminSupportApi.update(ticket.value.ticket_no, { [field]: value })
+    await load()
+  } catch (e) {
+    toast(e.message)
+  }
+}
+
+function fmtDate(value) {
+  return value ? new Date(value).toLocaleString() : ''
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div>
+    <div class="nav">
+      <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <div class="nav-title">客服工单</div>
+    </div>
+
+    <div class="page">
+      <div v-if="loading" class="empty">读取工单中…</div>
+
+      <template v-else-if="ticket">
+        <button class="link" @click="ticket = null">← 返回工单列表</button>
+        <div class="card">
+          <div class="head">
+            <div>
+              <div class="title">{{ ticket.subject }}</div>
+              <div class="sub">
+                {{ ticket.ticket_no }} · {{ CATEGORY[ticket.category] }} ·
+                {{ fmtDate(ticket.created_at) }}
+              </div>
+            </div>
+            <span class="badge">{{ STATUS[ticket.status] || ticket.status }}</span>
+          </div>
+          <p class="desc">{{ ticket.description }}</p>
+          <div class="controls">
+            <select :value="ticket.status" @change="update('status', $event.target.value)">
+              <option v-for="[key, label] in statusOptions" :key="key" :value="key">
+                {{ label }}
+              </option>
+            </select>
+            <select :value="ticket.priority" @change="update('priority', $event.target.value)">
+              <option value="low">低优先级</option>
+              <option value="normal">普通</option>
+              <option value="high">高优先级</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section"><LifeBuoy :size="18" />处理记录</div>
+          <div v-if="!ticket.messages.length" class="empty small">暂无消息</div>
+          <div
+            v-for="m in ticket.messages"
+            :key="m.id"
+            class="message"
+            :class="{ internal: m.internal }"
+          >
+            <div class="message-head">
+              <span>{{ m.internal ? '内部备注' : '对话' }}</span>
+              <span>{{ fmtDate(m.created_at) }}</span>
+            </div>
+            <div class="message-body">{{ m.body }}</div>
+          </div>
+          <div v-if="ticket.status !== 'closed'" class="reply">
+            <textarea v-model="reply" maxlength="2000" placeholder="回复用户或记录内部备注" />
+            <label class="check"
+              ><input v-model="internal" type="checkbox" />仅内部备注（用户不可见）</label
+            >
+            <button class="primary" :disabled="busy" @click="send">
+              <Send :size="16" />{{ internal ? '保存备注' : '发送回复' }}
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="filter">
+          <select v-model="filter" @change="load">
+            <option value="">全部状态</option>
+            <option v-for="[key, label] in statusOptions" :key="key" :value="key">
+              {{ label }}
+            </option>
+          </select>
+        </div>
+        <div class="card">
+          <div class="section">工单列表</div>
+          <div v-if="!tickets.length" class="empty small">暂无工单</div>
+          <button
+            v-for="item in tickets"
+            :key="item.ticket_no"
+            class="ticket-row"
+            @click="open(item)"
+          >
+            <div>
+              <div class="title">{{ item.subject }}</div>
+              <div class="sub">
+                {{ item.ticket_no }} · {{ CATEGORY[item.category] }} ·
+                {{ fmtDate(item.created_at) }}
+              </div>
+            </div>
+            <span class="badge">{{ STATUS[item.status] || item.status }}</span>
+          </button>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 6px;
+}
+.back {
+  border: none;
+  background: #fff;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sub);
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+.nav-title {
+  font-size: 17px;
+  font-weight: 800;
+}
+.page {
+  padding: 10px 16px 36px;
+  display: grid;
+  gap: 12px;
+}
+.card {
+  background: #fff;
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--shadow-soft);
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.title {
+  font-weight: 750;
+}
+.sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.desc {
+  margin: 12px 0;
+  line-height: 1.75;
+  font-size: 14px;
+}
+.badge {
+  align-self: flex-start;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  white-space: nowrap;
+}
+.section {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+.controls,
+.filter {
+  display: flex;
+  gap: 8px;
+}
+select,
+textarea {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  font: inherit;
+  background: #fff;
+  box-sizing: border-box;
+}
+.controls select {
+  flex: 1;
+}
+.filter select {
+  width: 100%;
+}
+textarea {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+}
+.message {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.message.internal {
+  background: #fffbeb;
+  margin: 0 -16px;
+  padding: 12px 16px;
+}
+.message-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--faint);
+}
+.message-body {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.reply {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.primary {
+  width: 100%;
+  margin-top: 10px;
+  border: none;
+  border-radius: 12px;
+  padding: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: #4f46e5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+}
+.ticket-row {
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.ticket-row:first-of-type {
+  border-top: none;
+}
+.empty {
+  padding: 56px 12px;
+  text-align: center;
+  color: var(--faint);
+}
+.empty.small {
+  padding: 14px;
+  font-size: 12px;
+}
+.link {
+  border: none;
+  background: transparent;
+  color: #4f46e5;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+</style>

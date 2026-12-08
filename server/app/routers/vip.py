@@ -53,7 +53,7 @@ def vip_payload(user):
 
 @router.get("/vip/plans")
 def vip_plans(request: Request):
-    """P5：VIP 月/季/年三档与默认定价；公开可见，只展示，不接支付网关。"""
+    """VIP 月/季/年三档与默认定价；公开可见。在线购买由 commerce 模块开关控制。"""
     return ok(billing.vip_plans(request.app.state.settings))
 
 

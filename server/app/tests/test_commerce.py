@@ -1,0 +1,169 @@
+"""商业化核心：商品、订单、沙箱履约、幂等、退款与跨用户隔离。"""
+
+from app.tests.conftest import login
+
+
+def h(token):
+    return {"Authorization": "Bearer " + token}
+
+
+def member(client, admin_headers, email="buyer@test.com"):
+    client.post(
+        "/api/v1/admin/members",
+        headers=admin_headers,
+        json={"email": email, "nickname": "购买者", "password": "Friend2028"},
+    )
+    return login(client, email, "Friend2028")
+
+
+def test_purchase_disabled_by_default(client):
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    m = member(client, ah)
+    mh = h(m["access_token"])
+    products = client.get("/api/v1/commerce/products").json()["data"]
+    assert products["purchasable"] is False
+    assert any(p["sku"] == "vip_monthly" for p in products["items"])
+    r = client.post(
+        "/api/v1/commerce/orders",
+        headers=mh,
+        json={"sku": "vip_monthly", "idempotency_key": "disabled-001"},
+    )
+    assert r.status_code == 403
+
+
+def test_membership_order_sandbox_fulfill_and_refund(client):
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    m = member(client, ah)
+    mh = h(m["access_token"])
+
+    cfg = client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": "sandbox"})
+    assert cfg.status_code == 200, cfg.text
+
+    payload = {"sku": "vip_monthly", "idempotency_key": "membership-001"}
+    first = client.post("/api/v1/commerce/orders", headers=mh, json=payload)
+    assert first.status_code == 200, first.text
+    order = first.json()["data"]
+    assert order["amount_cents"] == 1900 and order["status"] == "pending"
+    again = client.post("/api/v1/commerce/orders", headers=mh, json=payload).json()["data"]
+    assert again["order_no"] == order["order_no"]
+    assert (
+        client.post(
+            "/api/v1/commerce/orders",
+            headers=mh,
+            json={"sku": "vip_quarterly", "idempotency_key": "membership-001"},
+        ).status_code
+        == 409
+    )
+
+    pay = client.post(
+        f"/api/v1/commerce/orders/{order['order_no']}/pay",
+        headers=mh,
+        json={"provider": "sandbox"},
+    )
+    assert pay.status_code == 200, pay.text
+    assert pay.json()["data"]["payment_url"].startswith("/orders/")
+
+    paid = client.post(f"/api/v1/commerce/orders/{order['order_no']}/sandbox-pay", headers=mh)
+    assert paid.status_code == 200, paid.text
+    data = paid.json()["data"]
+    assert data["status"] == "fulfilled" and data["fulfillment_status"] == "done"
+
+    status = client.get("/api/v1/vip/status", headers=mh).json()["data"]
+    assert status["is_vip"] is True
+
+    # 重复支付回调不得重复加会员天数
+    repeat = client.post(f"/api/v1/commerce/orders/{order['order_no']}/sandbox-pay", headers=mh)
+    assert repeat.status_code == 200
+    assert repeat.json()["data"]["status"] == "fulfilled"
+    status2 = client.get("/api/v1/vip/status", headers=mh).json()["data"]
+    assert status2["days_left"] == status["days_left"]
+
+    # 其他用户不可读取/退款
+    other = member(client, ah, email="other-buyer@test.com")
+    oh = h(other["access_token"])
+    assert client.get(f"/api/v1/commerce/orders/{order['order_no']}", headers=oh).status_code == 404
+
+    refund = client.post(
+        "/api/v1/commerce/refunds",
+        headers=mh,
+        json={"order_no": order["order_no"], "reason": "误购，申请全额退款"},
+    )
+    assert refund.status_code == 200, refund.text
+    refund_no = refund.json()["data"]["refund_no"]
+    reviewed = client.post(
+        f"/api/v1/admin/commerce/refunds/{refund_no}/review",
+        headers=ah,
+        json={"decision": "approve", "note": "测试沙箱退款"},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    assert reviewed.json()["data"]["status"] == "success"
+    assert client.get("/api/v1/vip/status", headers=mh).json()["data"]["is_vip"] is False
+    finance = client.get("/api/v1/admin/commerce/finance", headers=ah).json()["data"]
+    assert finance["paid_cents"] >= 1900
+    assert finance["refunded_cents"] >= 1900
+
+
+def test_token_product_grants_wallet_and_rejects_after_use(client):
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": "sandbox"})
+    created = client.post(
+        "/api/v1/admin/commerce/products",
+        headers=ah,
+        json={
+            "sku": "token_100k",
+            "kind": "token",
+            "title": "Token 10万",
+            "price_cents": 1000,
+            "token_units": 100000,
+            "token_valid_days": 365,
+        },
+    )
+    assert created.status_code == 200, created.text
+    m = member(client, ah, email="token-buyer@test.com")
+    mh = h(m["access_token"])
+    order = client.post(
+        "/api/v1/commerce/orders",
+        headers=mh,
+        json={"sku": "token_100k", "idempotency_key": "token-001"},
+    ).json()["data"]
+    client.post(
+        f"/api/v1/commerce/orders/{order['order_no']}/pay", headers=mh, json={"provider": "sandbox"}
+    )
+    paid = client.post(f"/api/v1/commerce/orders/{order['order_no']}/sandbox-pay", headers=mh)
+    assert paid.status_code == 200, paid.text
+    # 已消费（这里直接把桶标记为 reserved）后，不得自动全额退款
+    from app.models import User
+    from app.models.ai import AIWalletBucket, AIWalletEvent
+
+    with client.app.state.session_factory() as db:
+        bucket = db.query(AIWalletBucket).filter_by(grant_key=f"commerce:{order['order_no']}").one()
+        assert bucket.available == 100000
+        user = db.query(User).filter_by(email="token-buyer@test.com").one()
+        bucket.reserved = 1
+        bucket.available -= 1
+        db.add(
+            AIWalletEvent(
+                bucket_id=bucket.id,
+                actor_id=user.id,
+                kind="reserve",
+                available_delta=-1,
+                reserved_delta=1,
+            )
+        )
+        db.commit()
+    refund = client.post(
+        "/api/v1/commerce/refunds",
+        headers=mh,
+        json={"order_no": order["order_no"], "reason": "Token 已用，测试人工处理"},
+    )
+    refund_no = refund.json()["data"]["refund_no"]
+    reviewed = client.post(
+        f"/api/v1/admin/commerce/refunds/{refund_no}/review",
+        headers=ah,
+        json={"decision": "approve"},
+    )
+    assert reviewed.status_code == 409, reviewed.text
+    assert "人工" in reviewed.json()["message"]
