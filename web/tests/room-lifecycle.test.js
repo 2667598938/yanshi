@@ -3,9 +3,9 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
 import RoomView from '../src/views/RoomView.vue'
 import { roomApi } from '../src/api'
-import { confirmCancel, confirmOk, confirmState } from '../src/composables/useConfirm'
+import { confirmState, confirmCancel, confirmOk } from '../src/composables/useConfirm'
 vi.mock('vue-router',()=>({useRoute:()=>({params:{id:'1'},name:'room-detail'}),useRouter:()=>({replace:vi.fn(),push:vi.fn(),back:vi.fn()})}))
-vi.mock('../src/api',()=>({roomApi:{get:vi.fn(),postMessage:vi.fn(),deleteMessage:vi.fn(),leave:vi.fn()}}))
+vi.mock('../src/api',()=>({roomApi:{get:vi.fn(),postMessage:vi.fn(),deleteMessage:vi.fn(),leave:vi.fn(),applies:vi.fn(),dissolve:vi.fn()}}))
 vi.mock('../src/stores/auth',()=>({useAuthStore:()=>({user:{id:1},isAdmin:false})}))
 vi.mock('../src/stores/timer',()=>({useTimerStore:()=>({current:null})}))
 vi.mock('../src/stores/subjects',()=>({useSubjectsStore:()=>({byId:{}})}))
@@ -77,6 +77,68 @@ it('席位按加入顺序展示并标席号，在线不顶到前面', async () =
  expect(wrapper.findAll('.seat-card.filled')).toHaveLength(2) // 本人那席是 .me，不是 .filled
  expect(wrapper.findAll('.seat-card.me')).toHaveLength(1)
  wrapper.unmount()
+})
+
+it('解散只确认一次，提交期间禁用；失败后仍可重试原房间', async () => {
+  roomApi.get.mockResolvedValue({
+    room: { id: 1, name: '数学自习室', capacity: 4, my_role: 'owner' },
+    joined: true, members: [], messages: [],
+  })
+  roomApi.applies.mockResolvedValue({ items: [] })
+  let rejectDissolve
+  roomApi.dissolve.mockReset().mockImplementationOnce(() => new Promise((_, reject) => {
+    rejectDissolve = reject
+  })).mockResolvedValueOnce({})
+  const wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  try {
+    await flushPromises()
+    await wrapper.get('[aria-label="房间设置"]').trigger('click')
+    const dissolve = wrapper.findAll('button').find(button => button.text() === '解散自习室')
+    await dissolve.trigger('click')
+    await dissolve.trigger('click')
+    expect(confirmState.visible).toBe(true)
+    confirmCancel()
+    await flushPromises()
+    expect(confirmState.visible).toBe(false)
+    expect(roomApi.dissolve).not.toHaveBeenCalled()
+
+    await dissolve.trigger('click')
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.dissolve).toHaveBeenCalledExactlyOnceWith(1)
+    expect(dissolve.element.disabled).toBe(true)
+    await dissolve.trigger('click')
+    expect(confirmState.visible).toBe(false)
+
+    rejectDissolve(new Error('网络暂不可用'))
+    await flushPromises()
+    expect(dissolve.element.disabled).toBe(false)
+    await dissolve.trigger('click')
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.dissolve.mock.calls).toEqual([[1], [1]])
+  } finally {
+    while (confirmState.visible) confirmCancel()
+    wrapper.unmount()
+  }
+})
+
+it('房间页已离开时，晚到的确认不会解散刚才的房间', async () => {
+  roomApi.get.mockResolvedValue({
+    room: { id: 1, name: '数学自习室', capacity: 4, my_role: 'owner' },
+    joined: true, members: [], messages: [],
+  })
+  roomApi.applies.mockResolvedValue({ items: [] })
+  roomApi.dissolve.mockReset().mockResolvedValue({})
+  const wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  await flushPromises()
+  await wrapper.get('[aria-label="房间设置"]').trigger('click')
+  const dissolve = wrapper.findAll('button').find(button => button.text() === '解散自习室')
+  await dissolve.trigger('click')
+  wrapper.unmount()
+  confirmOk()
+  await flushPromises()
+  expect(roomApi.dissolve).not.toHaveBeenCalled()
 })
 
 it('退出只保留一个确认和请求，取消或失败后可重试', async () => {

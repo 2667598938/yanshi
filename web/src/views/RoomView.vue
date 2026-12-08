@@ -78,6 +78,7 @@ const goalDraft = ref({ target_school: '', target_score: '', words: '' })
 const showManage = ref(false)
 const manageForm = ref({ name: '', intro: '', visibility: 'public' })
 const manageSaving = ref(false)
+const dissolving = ref(false)
 const isOwner = computed(() => room.value?.my_role === 'owner')
 const preview = ref(null)
 const joinCode = ref('')
@@ -501,14 +502,23 @@ async function changeCode() {
 }
 
 async function dissolve() {
-  if (!(await askConfirm('解散后成员会被移出，且不可恢复，确定解散？'))) return
+  if (dissolving.value || !isOwner.value) return
+  const target = room.value
+  const routeRoomId = roomId.value
+  const isCurrentRoom = () => alive && roomId.value === routeRoomId && room.value?.id === target.id
+  dissolving.value = true
   try {
-    await roomApi.dissolve(roomId.value)
-    if(studyRoom.room?.id===roomId.value)studyRoom.leave()
+    const confirmed = await askConfirm(`解散「${target.name}」后成员会被移出，且不可恢复，确定解散？`)
+    if (!confirmed || !isCurrentRoom() || !isOwner.value) return
+    await roomApi.dissolve(target.id)
+    if (studyRoom.room?.id === target.id) studyRoom.leave()
+    if (!isCurrentRoom()) return
     toast('自习室已解散')
-    router.replace('/rooms')
+    await router.replace('/rooms')
   } catch (e) {
-    toast(e.message)
+    if (isCurrentRoom()) toast(e.message)
+  } finally {
+    dissolving.value = false
   }
 }
 
@@ -878,7 +888,7 @@ onBeforeUnmount(() => {
           </div>
         </label>
         <button class="btn btn-outline btn-block mt8" @click="changeCode">更换房间码</button>
-        <button class="btn btn-danger btn-block mt8" @click="dissolve">解散自习室</button>
+        <button class="btn btn-danger btn-block mt8" :disabled="dissolving" @click="dissolve">解散自习室</button>
         </template>
         </div>
         <div class="sheet-foot manage-footer">
