@@ -27,7 +27,9 @@ async function openStats(rows) {
     { id: 'math', name: '数学', color: '#2563eb', archived: 0, order: 0 },
     { id: 'old', name: '历史科目', color: '#64748b', archived: 1, order: 1 },
   ])
-  await db.sessions.bulkAdd([...rows, ...excludedRows].map(row => ({ date: today, status: 'done', ...row })))
+  await db.sessions.bulkAdd(
+    [...rows, ...excludedRows].map((row) => ({ date: today, status: 'done', ...row })),
+  )
   const pinia = createPinia()
   setActivePinia(pinia)
   useClockStore(pinia).today = today
@@ -46,10 +48,9 @@ async function openStats(rows) {
 }
 
 function subjectShares() {
-  return wrapper.findAll('.subj-row').map(row => [
-    row.get('.subj-name').text(),
-    row.get('.subj-val').text(),
-  ])
+  return wrapper
+    .findAll('.subj-row')
+    .map((row) => [row.get('.subj-name').text(), row.get('.subj-val').text()])
 }
 
 afterEach(async () => {
@@ -75,8 +76,11 @@ it('科目占比保留归档科目，把失配和缺科目时长归到同一个�
     ['历史科目', '15 分钟 · 25%'],
   ])
   const sessions = await db.sessions.orderBy('id').toArray()
-  expect(sessions.find(row => row.id === 'unmatched')).toMatchObject({ subjectId: 'missing', date: today })
-  expect(sessions.find(row => row.id === 'unassigned').subjectId).toBeUndefined()
+  expect(sessions.find((row) => row.id === 'unmatched')).toMatchObject({
+    subjectId: 'missing',
+    date: today,
+  })
+  expect(sessions.find((row) => row.id === 'unassigned').subjectId).toBeUndefined()
   expect(await db.outbox.count()).toBe(0)
 })
 

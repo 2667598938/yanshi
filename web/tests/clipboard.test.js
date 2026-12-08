@@ -6,7 +6,13 @@ import RoomsView from '../src/views/RoomsView.vue'
 import RoomView from '../src/views/RoomView.vue'
 import { roomApi } from '../src/api'
 
-const mocks = vi.hoisted(() => ({ toast: vi.fn(), push: vi.fn(), replace: vi.fn(), askConfirm: vi.fn(), timer: { current: null, rest: null } }))
+const mocks = vi.hoisted(() => ({
+  toast: vi.fn(),
+  push: vi.fn(),
+  replace: vi.fn(),
+  askConfirm: vi.fn(),
+  timer: { current: null, rest: null },
+}))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push, replace: mocks.replace, back: vi.fn() }),
   useRoute: () => ({ params: { id: '2' } }),
@@ -16,13 +22,25 @@ vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }
 vi.mock('../src/stores/timer', () => ({ useTimerStore: () => mocks.timer }))
 vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 }, isAdmin: false }) }))
-vi.mock('../src/api', () => ({ publicApi: { config: vi.fn().mockResolvedValue({ features: ['checkin_room'] }) }, roomApi: { get: vi.fn(), list: vi.fn(), heartbeat: vi.fn(), putGoal: vi.fn(), leave: vi.fn() } }))
+vi.mock('../src/api', () => ({
+  publicApi: { config: vi.fn().mockResolvedValue({ features: ['checkin_room'] }) },
+  roomApi: { get: vi.fn(), list: vi.fn(), heartbeat: vi.fn(), putGoal: vi.fn(), leave: vi.fn() },
+}))
 
 let wrapper
 let originalClipboard
 let originalExecCommand
-const room = { id: 2, name: '私密验收001', visibility: 'private', joined: true,
-  code: 'AB12CD', my_role: 'owner', capacity: 4, member_count: 1, owner: { nickname: 'A' } }
+const room = {
+  id: 2,
+  name: '私密验收001',
+  visibility: 'private',
+  joined: true,
+  code: 'AB12CD',
+  my_role: 'owner',
+  capacity: 4,
+  member_count: 1,
+  owner: { nickname: 'A' },
+}
 
 function clipboard(value) {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value })
@@ -34,7 +52,7 @@ beforeEach(() => {
   originalExecCommand = Object.getOwnPropertyDescriptor(document, 'execCommand')
   clipboard(undefined) // 模拟局域网 HTTP 下没有现代 Clipboard API
   Object.defineProperty(document, 'execCommand', { configurable: true, value: vi.fn(() => false) })
-  roomApi.list.mockResolvedValue([{...room,visibility:'public'}])
+  roomApi.list.mockResolvedValue([{ ...room, visibility: 'public' }])
   roomApi.get.mockResolvedValue({ room, joined: true, members: [], messages: [], ranking: {} })
   roomApi.heartbeat.mockResolvedValue({})
   roomApi.putGoal.mockResolvedValue({})
@@ -89,7 +107,9 @@ it('现代接口拒绝权限时仍尝试兼容复制', async () => {
 })
 
 it('浏览器复制报错时返回失败并清理临时节点', async () => {
-  document.execCommand.mockImplementation(() => { throw new Error('unsupported') })
+  document.execCommand.mockImplementation(() => {
+    throw new Error('unsupported')
+  })
   expect(await copyText('链接')).toBe(false)
   expect(document.querySelector('textarea')).toBeNull()
 })
@@ -108,7 +128,7 @@ it.each([
   document.execCommand.mockReturnValue(true)
   wrapper = mount(component, { global: { stubs: { BlobImage: true } } })
   await flushPromises()
-  if(component===RoomView) await wrapper.get('[aria-label="房间设置"]').trigger('click')
+  if (component === RoomView) await wrapper.get('[aria-label="房间设置"]').trigger('click')
   await wrapper.get(selector).trigger('click')
   await flushPromises()
   expect(document.execCommand).toHaveBeenCalledWith('copy')
@@ -123,7 +143,7 @@ it.each([
 ])('%s 复制受限时显示可选择的房间码，关闭后仍在原页面', async (_name, component, selector) => {
   wrapper = mount(component, { attachTo: document.body, global: { stubs: { BlobImage: true } } })
   await flushPromises()
-  if(component===RoomView) await wrapper.get('[aria-label="房间设置"]').trigger('click')
+  if (component === RoomView) await wrapper.get('[aria-label="房间设置"]').trigger('click')
   await wrapper.get(selector).trigger('click')
   await flushPromises()
   expect(wrapper.get('[role="dialog"]').attributes('aria-label')).toBe('手动复制')
@@ -133,17 +153,36 @@ it.each([
   expect(field.element.selectionStart).toBe(0)
   expect(field.element.selectionEnd).toBe(6)
   expect(mocks.toast).not.toHaveBeenCalledWith(expect.stringContaining('已复制'))
-  await wrapper.findAll('button').find((button) => button.text() === '全选').trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '全选')
+    .trigger('click')
   expect(field.element.selectionEnd).toBe(6)
-  await wrapper.findAll('button').find((button) => button.text() === '关闭').trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '关闭')
+    .trigger('click')
   expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
 })
 
 it('房间展示选定形象和休息状态，心跳也上报休息', async () => {
   mocks.timer.rest = { finished: false }
-  roomApi.get.mockResolvedValue({ room: { ...room, online_count: 1 }, joined: true,
-    members: [{ user_id: 2, nickname: 'A', figure_id: 'figure-8', online: true,
-      role: 'owner', presence: { status: 'resting' } }], messages: [], ranking: {} })
+  roomApi.get.mockResolvedValue({
+    room: { ...room, online_count: 1 },
+    joined: true,
+    members: [
+      {
+        user_id: 2,
+        nickname: 'A',
+        figure_id: 'figure-8',
+        online: true,
+        role: 'owner',
+        presence: { status: 'resting' },
+      },
+    ],
+    messages: [],
+    ranking: {},
+  })
   wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
   await flushPromises()
   expect(wrapper.text()).toContain('🌲')
@@ -154,19 +193,34 @@ it('房间展示选定形象和休息状态，心跳也上报休息', async () =
 it('目标分数字段提交字符串，空字段不传null', async () => {
   wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
   await flushPromises()
-  await wrapper.findAll('button').find((button) => button.text() === '目标墙').trigger('click')
-  await wrapper.findAll('button').find((button) => button.text() === '填写我的目标').trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '目标墙')
+    .trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '填写我的目标')
+    .trigger('click')
   await wrapper.get('input[placeholder="如 400"]').setValue('400')
-  await wrapper.findAll('button').find((button) => button.text() === '保存').trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '保存')
+    .trigger('click')
   await flushPromises()
-  expect(roomApi.putGoal).toHaveBeenCalledWith({ target_school: '', target_score: '400', words: '' }, 2)
+  expect(roomApi.putGoal).toHaveBeenCalledWith(
+    { target_school: '', target_score: '400', words: '' },
+    2,
+  )
 })
 
 it('申请分享链接只暴露预览入口，不附带房间码', async () => {
   wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
   await flushPromises()
   await wrapper.get('[aria-label="房间设置"]').trigger('click')
-  await wrapper.findAll('button').find((button) => button.text() === '复制房间入口').trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '复制房间入口')
+    .trigger('click')
   await flushPromises()
   const value = wrapper.get('textarea[aria-label="待复制内容"]').element.value
   expect(new URL(value).pathname).toBe('/rooms/2')
@@ -175,12 +229,20 @@ it('申请分享链接只暴露预览入口，不附带房间码', async () => {
 
 it('普通成员可退出房间，立即停止以成员身份继续参与', async () => {
   mocks.askConfirm.mockResolvedValue(true)
-  roomApi.get.mockResolvedValue({ room: { ...room, my_role: 'member' }, joined: true,
-    members: [], messages: [], ranking: {} })
+  roomApi.get.mockResolvedValue({
+    room: { ...room, my_role: 'member' },
+    joined: true,
+    members: [],
+    messages: [],
+    ranking: {},
+  })
   wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
   await flushPromises()
   await wrapper.get('[aria-label="房间设置"]').trigger('click')
-  await wrapper.findAll('button').find((button) => button.text() === '退出房间并停止同步').trigger('click')
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '退出房间并停止同步')
+    .trigger('click')
   await flushPromises()
   expect(roomApi.leave).toHaveBeenCalledWith(2)
   expect(mocks.replace).toHaveBeenCalledWith('/rooms')

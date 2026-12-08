@@ -7,25 +7,76 @@ import { confirmOk } from '../src/composables/useConfirm'
 
 const base = '/api/v1/admin/ai'
 const envelope = (data) => ({ ok: true, status: 200, json: async () => ({ code: 0, data }) })
-const denied = (message, status) => ({ ok: false, status, json: async () => ({ code: status, message }) })
-const item = { id: 'conn', name: '服务商 A', protocol: 'openai_compatible', base_url: 'https://api.example.com/v1', enabled: true, key_configured: true }
-const draft = { id: 'model-uuid', connection_id: item.id, provider_model_id: 'example-model', name: '问答模型', status: 'draft', access: 'restricted', capabilities: ['text', 'vision'], verified_capabilities: [] }
+const denied = (message, status) => ({
+  ok: false,
+  status,
+  json: async () => ({ code: status, message }),
+})
+const item = {
+  id: 'conn',
+  name: '服务商 A',
+  protocol: 'openai_compatible',
+  base_url: 'https://api.example.com/v1',
+  enabled: true,
+  key_configured: true,
+}
+const draft = {
+  id: 'model-uuid',
+  connection_id: item.id,
+  provider_model_id: 'example-model',
+  name: '问答模型',
+  status: 'draft',
+  access: 'restricted',
+  capabilities: ['text', 'vision'],
+  verified_capabilities: [],
+}
 const observation = {
-  id: 41, model_id: draft.id, capability: 'text', status: 'succeeded', usage_quality: 'reported', input_tokens: 12,
-  output_tokens: 7, provider_request_id: 'trace-safe', latency_ms: 150, cost_minor: null, currency: 'CNY',
-  estimated_cost_minor: 1, reserved_cost_minor: 3, reserved_currency: 'CNY',
+  id: 41,
+  model_id: draft.id,
+  capability: 'text',
+  status: 'succeeded',
+  usage_quality: 'reported',
+  input_tokens: 12,
+  output_tokens: 7,
+  provider_request_id: 'trace-safe',
+  latency_ms: 150,
+  cost_minor: null,
+  currency: 'CNY',
+  estimated_cost_minor: 1,
+  reserved_cost_minor: 3,
+  reserved_currency: 'CNY',
   usage_details: { cached_input_tokens: 0, reasoning_tokens: 2 },
   created_at: '2026-12-07T06:00:00Z',
 }
 const supplierRates = { currency: 'CNY', input_minor_per_million: 0, output_minor_per_million: 2 }
-const probeBudget = { enabled: true, attempts: 0, daily_limit: 5, daily_budget_minor: 20, reserved_minor: 0, currency: 'CNY', estimate_exceeded: false, max_concurrency: 2 }
+const probeBudget = {
+  enabled: true,
+  attempts: 0,
+  daily_limit: 5,
+  daily_budget_minor: 20,
+  reserved_minor: 0,
+  currency: 'CNY',
+  estimate_exceeded: false,
+  max_concurrency: 2,
+}
 const overview = {
-  connections: 1, models: 1, billing_ready: false,
-  routing: { default_model_id: null, fallback_model_id: null }, probe_budget: probeBudget,
+  connections: 1,
+  models: 1,
+  billing_ready: false,
+  routing: { default_model_id: null, fallback_model_id: null },
+  probe_budget: probeBudget,
 }
 const freeUsage = {
-  day: '2026-12-07', requests: 0, known_tokens: 0, held_tokens: 0, awaiting_statement: 0,
-  held_minor: null, currency: null, matched_statement_minor: null, statement_exceeded: false, warning: null,
+  day: '2026-12-07',
+  requests: 0,
+  known_tokens: 0,
+  held_tokens: 0,
+  awaiting_statement: 0,
+  held_minor: null,
+  currency: null,
+  matched_statement_minor: null,
+  statement_exceeded: false,
+  warning: null,
 }
 let wrapper
 
@@ -45,7 +96,9 @@ async function submit() {
 async function render(handler) {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const fetch = vi.fn(async (url, options) => handler(url, options.method, options.body && JSON.parse(options.body)))
+  const fetch = vi.fn(async (url, options) =>
+    handler(url, options.method, options.body && JSON.parse(options.body)),
+  )
   vi.stubGlobal('fetch', fetch)
   wrapper = mount(AdminAIView, { global: { plugins: [pinia] }, attachTo: document.body })
   await flushPromises()
@@ -53,7 +106,9 @@ async function render(handler) {
 }
 
 beforeEach(() => {
-  vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function () { this.open = true })
+  vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function () {
+    this.open = true
+  })
 })
 afterEach(() => {
   wrapper?.unmount()
@@ -65,8 +120,10 @@ describe('AI 管理合同', () => {
     const path = base + '/free-ai/policies/users/17'
     const fetch = await render((url, method, body) => {
       if (url === base + '/overview') return envelope(overview)
-      if (url === path && method === 'GET') return envelope({ daily_tokens: 300, daily_requests: 5, paused: false })
-      if (url === base + '/free-ai/usage/users/17') return envelope({ ...freeUsage, known_tokens: 180, held_tokens: 70 })
+      if (url === path && method === 'GET')
+        return envelope({ daily_tokens: 300, daily_requests: 5, paused: false })
+      if (url === base + '/free-ai/usage/users/17')
+        return envelope({ ...freeUsage, known_tokens: 180, held_tokens: 70 })
       if (url === path && method === 'PUT') {
         expect(body).toEqual({ daily_tokens: 900, paused: false })
         return envelope(body)
@@ -119,7 +176,13 @@ describe('AI 管理合同', () => {
 
   it('按模型保存单次成本上限并拒绝无效值', async () => {
     const path = base + '/free-ai/policies/models/model-uuid'
-    const budget = { currency: 'CNY', daily_minor: 150, warning_percent: 80, paused: false, max_request_minor: 15 }
+    const budget = {
+      currency: 'CNY',
+      daily_minor: 150,
+      warning_percent: 80,
+      paused: false,
+      max_request_minor: 15,
+    }
     const fetch = await render((url, method, body) => {
       if (url === base + '/overview') return envelope(overview)
       if (url === path && method === 'GET') return envelope({ ...budget, max_request_minor: 10 })
@@ -152,7 +215,14 @@ describe('AI 管理合同', () => {
   })
 
   it('按网关预警展示预算，并在刷新后显示匹配金额、剩余预留和暂停', async () => {
-    let snapshot = { ...freeUsage, day: '2026-12-07', currency: 'CNY', held_minor: 80, awaiting_statement: 1, warning: true }
+    let snapshot = {
+      ...freeUsage,
+      day: '2026-12-07',
+      currency: 'CNY',
+      held_minor: 80,
+      awaiting_statement: 1,
+      warning: true,
+    }
     await render((url) => {
       if (url === base + '/overview') return envelope(overview)
       if (url === base + '/free-ai/policies/platform/default') {
@@ -168,7 +238,14 @@ describe('AI 管理合同', () => {
     expect(usage.text()).toContain('已达到预算预警阈值')
     expect(usage.text()).toContain('已匹配实际金额待核')
     expect(usage.text()).toContain('未结成本预留CNY 80')
-    snapshot = { ...snapshot, held_minor: 0, matched_statement_minor: 0, awaiting_statement: 0, statement_exceeded: true, warning: false }
+    snapshot = {
+      ...snapshot,
+      held_minor: 0,
+      matched_statement_minor: 0,
+      awaiting_statement: 0,
+      statement_exceeded: true,
+      warning: false,
+    }
     await click('刷新用量')
     expect(usage.text()).not.toContain('已达到预算预警阈值')
     expect(usage.text()).toContain('已匹配实际金额CNY 0')
@@ -179,13 +256,18 @@ describe('AI 管理合同', () => {
   })
 
   it('管理员单独保存并确认发布研时 Token 价目', async () => {
-    const rates = { input_units_per_million: 100000, output_units_per_million: 300000, max_output: 256 }
+    const rates = {
+      input_units_per_million: 100000,
+      output_units_per_million: 300000,
+      max_output: 256,
+    }
     const version = 'draft-version'
     const path = base + '/models/model-uuid/user-credit-pricing'
     const fetch = await render((url, method, body) => {
       if (url === base + '/overview') return envelope(overview)
       if (url === base + '/connections') return envelope({ items: [item] })
-      if (url === base + '/models') return envelope({ items: [{ ...draft, user_credit_pricing: null }] })
+      if (url === base + '/models')
+        return envelope({ items: [{ ...draft, user_credit_pricing: null }] })
       if (url === path + '/draft' && method === 'PUT') {
         expect(body).toEqual(rates)
         return envelope({ draft: { ...rates, version } })
@@ -200,7 +282,8 @@ describe('AI 管理合同', () => {
     await click('研时 Token 价目')
     expect(button('发布价目').attributes('disabled')).toBeDefined()
     const inputs = wrapper.findAll('dialog input[type="number"]')
-    for (const [index, value] of Object.values(rates).entries()) await inputs[index].setValue(String(value))
+    for (const [index, value] of Object.values(rates).entries())
+      await inputs[index].setValue(String(value))
     await submit()
     expect(button('发布价目').attributes('disabled')).toBeDefined()
     await wrapper.get('dialog input[type="checkbox"]').setValue(true)
@@ -216,17 +299,26 @@ describe('AI 管理合同', () => {
     const fetch = await render((url, method, body) => {
       const [path] = url.split('?')
       switch (method + ' ' + path) {
-        case 'GET ' + base + '/overview': return envelope(overview)
-        case 'GET ' + base + '/connections': return envelope({ items: connectionSaved ? [item] : [] })
+        case 'GET ' + base + '/overview':
+          return envelope(overview)
+        case 'GET ' + base + '/connections':
+          return envelope({ items: connectionSaved ? [item] : [] })
         case 'POST ' + base + '/connections':
-          expect(body).toEqual({ name: item.name, protocol: item.protocol, base_url: item.base_url, enabled: true, api_key: 'example-secret' })
+          expect(body).toEqual({
+            name: item.name,
+            protocol: item.protocol,
+            base_url: item.base_url,
+            enabled: true,
+            api_key: 'example-secret',
+          })
           connectionSaved = true
           return envelope({ ...item, api_key: 'example-secret' })
         case 'POST ' + base + '/connections/conn/discover':
           expect(body).toBeUndefined()
           model = { ...draft, capabilities: [] }
           return envelope({ items: [model] })
-        case 'GET ' + base + '/models': return envelope({ items: model ? [model] : [] })
+        case 'GET ' + base + '/models':
+          return envelope({ items: model ? [model] : [] })
         case 'POST ' + base + '/models/model-uuid/probe':
           expect(body).toEqual({ capability: 'text' })
           probed = true
@@ -238,15 +330,20 @@ describe('AI 管理合同', () => {
             expect(probed).toBe(true)
           } else {
             expect(body).toEqual({
-              name: draft.name, capabilities: draft.capabilities, access: 'restricted',
-              supplier_rates: supplierRates, probe_max_cost_minor: 3,
+              name: draft.name,
+              capabilities: draft.capabilities,
+              access: 'restricted',
+              supplier_rates: supplierRates,
+              probe_max_cost_minor: 3,
             })
           }
           model = { ...model, ...body }
           return envelope(model)
         case 'GET ' + base + '/usage':
-        case 'GET ' + base + '/logs': return envelope({ items: probed ? [observation] : [], next_before_id: null })
-        default: throw new Error('Unexpected API request ' + method + ' ' + url)
+        case 'GET ' + base + '/logs':
+          return envelope({ items: probed ? [observation] : [], next_before_id: null })
+        default:
+          throw new Error('Unexpected API request ' + method + ' ' + url)
       }
     })
 
@@ -269,8 +366,14 @@ describe('AI 管理合同', () => {
     expect(button('开始探测').element.disabled).toBe(true)
     expect(wrapper.get('dialog').text()).toContain('先声明要探测的模型能力')
     await click('编辑能力、费率和探测上限')
-    for (const field of wrapper.findAll('dialog fieldset input').slice(0, 2)) await field.setValue(true)
-    for (const [name, value] of Object.entries({ currency: 'cny', inputRate: '0', outputRate: '2', probeMax: '3' })) {
+    for (const field of wrapper.findAll('dialog fieldset input').slice(0, 2))
+      await field.setValue(true)
+    for (const [name, value] of Object.entries({
+      currency: 'cny',
+      inputRate: '0',
+      outputRate: '2',
+      probeMax: '3',
+    })) {
       await wrapper.get(`dialog input[name="${name}"]`).setValue(value)
     }
     await submit()
@@ -296,7 +399,10 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('dialog').text()).toContain('缓存输入 Token0')
     expect(wrapper.get('dialog').text()).toContain('推理 Token2')
     expect(wrapper.get('dialog').text()).not.toContain('创建缓存 Token')
-    expect(fetch).toHaveBeenCalledWith(base + '/logs?limit=25', expect.objectContaining({ method: 'GET' }))
+    expect(fetch).toHaveBeenCalledWith(
+      base + '/logs?limit=25',
+      expect.objectContaining({ method: 'GET' }),
+    )
   })
 
   it('保留真实游标并按模型从第一页查询', async () => {
@@ -306,20 +412,28 @@ describe('AI 管理合同', () => {
       if (pathname === base + '/connections') return envelope({ items: [item] })
       if (pathname === base + '/models') return envelope({ items: [draft] })
       if (pathname === base + '/usage') {
-        return envelope(searchParams.has('before_id')
-          ? { items: [{ ...observation, id: 39, status: 'truncated' }], next_before_id: null }
-          : { items: [observation], next_before_id: observation.id })
+        return envelope(
+          searchParams.has('before_id')
+            ? { items: [{ ...observation, id: 39, status: 'truncated' }], next_before_id: null }
+            : { items: [observation], next_before_id: observation.id },
+        )
       }
       throw new Error('Unexpected API request ' + url)
     })
     await click('用量与日志')
     await click('下一页')
     expect(wrapper.text()).toContain('已截断')
-    expect(fetch).toHaveBeenCalledWith(base + '/usage?limit=25&before_id=41', expect.objectContaining({ method: 'GET' }))
+    expect(fetch).toHaveBeenCalledWith(
+      base + '/usage?limit=25&before_id=41',
+      expect.objectContaining({ method: 'GET' }),
+    )
     await click('上一页')
     await wrapper.get('.ai-filters select').setValue(draft.id)
     await flushPromises()
-    expect(fetch).toHaveBeenCalledWith(base + '/usage?model_id=model-uuid&limit=25', expect.objectContaining({ method: 'GET' }))
+    expect(fetch).toHaveBeenCalledWith(
+      base + '/usage?model_id=model-uuid&limit=25',
+      expect.objectContaining({ method: 'GET' }),
+    )
   })
 
   it('使用预算快照拦截探测，并允许清除费率和上限', async () => {
@@ -335,7 +449,8 @@ describe('AI 管理合同', () => {
         model = { ...model, ...body }
         return envelope(model)
       }
-      if (path === base + '/usage') return envelope({ items: [observation, { ...observation, id: 42, status: 'dispatching' }] })
+      if (path === base + '/usage')
+        return envelope({ items: [observation, { ...observation, id: 42, status: 'dispatching' }] })
       throw new Error('Unexpected API request ' + method + ' ' + url)
     })
     expect(wrapper.text()).toContain('已暂停')
@@ -351,7 +466,10 @@ describe('AI 管理合同', () => {
     budget = { ...budget, currency: 'USD', reserved_minor: null }
     await click('刷新预算')
     expect(wrapper.get('dialog').text()).toContain('币种须与运维预算一致')
-    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/probe'), expect.objectContaining({ method: 'POST' }))
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('/probe'),
+      expect.objectContaining({ method: 'POST' }),
+    )
     await click('编辑能力、费率和探测上限')
     for (const name of ['currency', 'inputRate', 'outputRate', 'probeMax']) {
       await wrapper.get(`dialog input[name="${name}"]`).setValue('')
@@ -368,7 +486,8 @@ describe('AI 管理合同', () => {
       if (path === base + '/overview') return envelope(overview)
       if (path === base + '/connections') return envelope({ items: [item] })
       if (path === base + '/models') return envelope({ items: [draft] })
-      if (path === base + '/usage') return envelope({ items: [rejected, rawError], next_before_id: null })
+      if (path === base + '/usage')
+        return envelope({ items: [rejected, rawError], next_before_id: null })
       throw new Error('Unexpected API request ' + url)
     })
     await click('用量与日志')
@@ -383,15 +502,32 @@ describe('AI 管理合同', () => {
 
   it('按真实游标读取配置审计，并仅展示经过选择的变更字段', async () => {
     const rotation = {
-      id: 79, actor_id: 123, action: 'connection.rotate', resource_id: 'channel-uuid', created_at: observation.created_at,
+      id: 79,
+      actor_id: 123,
+      action: 'connection.rotate',
+      resource_id: 'channel-uuid',
+      created_at: observation.created_at,
       changes: {
-        before: { name: '测试渠道', enabled: true, key_configured: true, key_cipher: 'synthetic-ciphertext' },
-        after: { name: '测试渠道', enabled: false, key_configured: true, api_key: 'synthetic-plaintext' },
-        key_replaced: true, invalidated_model_ids: ['model-id'],
+        before: {
+          name: '测试渠道',
+          enabled: true,
+          key_configured: true,
+          key_cipher: 'synthetic-ciphertext',
+        },
+        after: {
+          name: '测试渠道',
+          enabled: false,
+          key_configured: true,
+          api_key: 'synthetic-plaintext',
+        },
+        key_replaced: true,
+        invalidated_model_ids: ['model-id'],
       },
     }
     const grant = {
-      ...rotation, id: 44, action: 'model.grant',
+      ...rotation,
+      id: 44,
+      action: 'model.grant',
       changes: { user_id: 456, before: false, after: true },
     }
     const fetch = await render((url) => {
@@ -402,9 +538,11 @@ describe('AI 管理合同', () => {
       if (pathname === base + '/usage') return envelope({ items: [], next_before_id: null })
       if (pathname === base + '/audit') {
         expect(searchParams.has('model_id')).toBe(false)
-        return envelope(searchParams.has('before_id')
-          ? { items: [grant], next_before_id: null }
-          : { items: [rotation], next_before_id: 79 })
+        return envelope(
+          searchParams.has('before_id')
+            ? { items: [grant], next_before_id: null }
+            : { items: [rotation], next_before_id: 79 },
+        )
       }
       throw new Error('Unexpected API request ' + url)
     })
@@ -425,7 +563,10 @@ describe('AI 管理合同', () => {
     await dialog.get('button[aria-label="关闭"]').trigger('click')
     await wrapper.get('input[type="search"]').setValue('')
     await click('下一页')
-    expect(fetch).toHaveBeenCalledWith(base + '/audit?limit=25&before_id=79', expect.objectContaining({ method: 'GET' }))
+    expect(fetch).toHaveBeenCalledWith(
+      base + '/audit?limit=25&before_id=79',
+      expect.objectContaining({ method: 'GET' }),
+    )
     await click('查看变更')
     expect(wrapper.get('dialog').text()).toContain('目标用户 ID456')
     expect(wrapper.get('dialog').text()).toContain('用户权限已授权')
@@ -462,7 +603,11 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('dialog').text()).toContain('默认模型和备用模型必须不同')
     expect(button('保存').element.disabled).toBe(true)
     await submit()
-    expect(fetch.mock.calls.some(([path, options]) => path === base + '/routing' && options.method === 'PUT')).toBe(false)
+    expect(
+      fetch.mock.calls.some(
+        ([path, options]) => path === base + '/routing' && options.method === 'PUT',
+      ),
+    ).toBe(false)
     await wrapper.get('select[name=fallback_model_id]').setValue('')
     await submit()
     expect(wrapper.get('.ai-notice').text()).toContain('默认模型 问答模型')
@@ -481,7 +626,8 @@ describe('AI 管理合同', () => {
       if (path === base + '/overview') return envelope(overview)
       if (path === base + '/connections') return envelope({ items: [item] })
       if (path === base + '/models') return envelope({ items: [draft] })
-      if (method === 'PUT' && path === base + '/models/model-uuid/grants/42') return envelope({ allowed: body.allowed })
+      if (method === 'PUT' && path === base + '/models/model-uuid/grants/42')
+        return envelope({ allowed: body.allowed })
       throw new Error('Unexpected API request ' + method + ' ' + url)
     })
     const grantRequests = () => fetch.mock.calls.filter(([path]) => path.includes('/grants/'))
@@ -501,12 +647,22 @@ describe('AI 管理合同', () => {
     expect(grantRequests()).toHaveLength(1)
     await wrapper.get('dialog input[type=checkbox]').setValue(true)
     await submit()
-    expect(grantRequests().map(([, options]) => JSON.parse(options.body))).toEqual([{ allowed: true }, { allowed: false }])
+    expect(grantRequests().map(([, options]) => JSON.parse(options.body))).toEqual([
+      { allowed: true },
+      { allowed: false },
+    ])
     expect(wrapper.text()).toContain('用户授权已撤销')
   })
 
   it('在概览展示各模型能力的最近异常并打开对应观测', async () => {
-    const visionFailure = { ...observation, id: 45, capability: 'vision', status: 'failed', provider_request_id: 'vision-trace', error: 'upstream_http_error' }
+    const visionFailure = {
+      ...observation,
+      id: 45,
+      capability: 'vision',
+      status: 'failed',
+      provider_request_id: 'vision-trace',
+      error: 'upstream_http_error',
+    }
     let recent = [
       { ...observation, id: 46, capability: 'vision', status: 'dispatching' },
       visionFailure,
@@ -541,12 +697,30 @@ describe('AI 管理合同', () => {
     const wallet = base + '/wallet'
     const runId = '84fc0c84-b03e-4636-abb4-5fc856d136bd'
     const receipt = {
-      run_id: runId, user_id: 42, model_id: draft.id, state: 'succeeded',
-      quote_units: 200, debited_units: 13, input_tokens: 10, output_tokens: 3,
-      ledger_held_units: 200, ledger_debited_units: 13, ledger_outstanding_units: 0,
-      provider_usage_quality: 'exact', supplier_cost_minor: null, consistent: true,
+      run_id: runId,
+      user_id: 42,
+      model_id: draft.id,
+      state: 'succeeded',
+      quote_units: 200,
+      debited_units: 13,
+      input_tokens: 10,
+      output_tokens: 3,
+      ledger_held_units: 200,
+      ledger_debited_units: 13,
+      ledger_outstanding_units: 0,
+      provider_usage_quality: 'exact',
+      supplier_cost_minor: null,
+      consistent: true,
     }
-    const bucket = { bucket_id: 12, scope: 'local_only', available: 200, reserved: 0, ledger_available: 201, ledger_reserved: 0, consistent: false }
+    const bucket = {
+      bucket_id: 12,
+      scope: 'local_only',
+      available: 200,
+      reserved: 0,
+      ledger_available: 201,
+      ledger_reserved: 0,
+      consistent: false,
+    }
     const requests = []
     const fetch = await render((url, method, body) => {
       const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
@@ -556,9 +730,22 @@ describe('AI 管理合同', () => {
       if (pathname === base + '/usage') return envelope({ items: [], next_before_id: null })
       if (pathname === wallet + '/reconciliation') {
         expect(searchParams.get('user_id')).toBe('42')
-        return envelope(searchParams.get('after_id') === '12'
-          ? { items: [{ ...bucket, bucket_id: 13, scope: 'general', ledger_available: 200, consistent: true }], next_after_id: null }
-          : { items: [bucket], next_after_id: 12 })
+        return envelope(
+          searchParams.get('after_id') === '12'
+            ? {
+                items: [
+                  {
+                    ...bucket,
+                    bucket_id: 13,
+                    scope: 'general',
+                    ledger_available: 200,
+                    consistent: true,
+                  },
+                ],
+                next_after_id: null,
+              }
+            : { items: [bucket], next_after_id: 12 },
+        )
       }
       if (pathname === wallet + '/grants' && method === 'POST') {
         requests.push(body)
@@ -641,7 +828,12 @@ describe('AI 管理合同', () => {
       if (path === base + '/audit') {
         return envelope({
           items: edits.map((changes, i) => ({
-            id: i + 1, actor_id: 42, action: 'model.update', resource_id: model.id, created_at: observation.created_at, changes,
+            id: i + 1,
+            actor_id: 42,
+            action: 'model.update',
+            resource_id: model.id,
+            created_at: observation.created_at,
+            changes,
           })),
           next_before_id: null,
         })
@@ -666,16 +858,24 @@ describe('AI 管理合同', () => {
       { condition: '其他档', input: '0.75', output: '2.00', cache_write_1h: '0' },
     ]
     for (const [i, tier] of tiers.entries()) {
-      for (const [name, value] of Object.entries(prices[i])) await tier.get(`[name="${name}"]`).setValue(value)
+      for (const [name, value] of Object.entries(prices[i]))
+        await tier.get(`[name="${name}"]`).setValue(value)
     }
     await submit()
     expect(model.supplier_pricing_draft).toEqual({
-      basis: 'per_million_tokens', unit: 'platform_credit', tiers: prices,
+      basis: 'per_million_tokens',
+      unit: 'platform_credit',
+      tiers: prices,
       credit_conversion: { currency: 'CNY', currency_per_credit: '1.00000000' },
-      group: 'DEEPSEEK', group_multiplier: '0.5', source: '供应商公开价目',
+      group: 'DEEPSEEK',
+      group_multiplier: '0.5',
+      source: '供应商公开价目',
     })
     expect(model.supplier_rates).toEqual(supplierRates)
-    expect(fetch).toHaveBeenCalledWith(base + '/models/model-uuid', expect.objectContaining({ method: 'PATCH' }))
+    expect(fetch).toHaveBeenCalledWith(
+      base + '/models/model-uuid',
+      expect.objectContaining({ method: 'PATCH' }),
+    )
 
     await click('价目草稿')
     expect(wrapper.findAll('dialog [name="output"]')[0].element.value).toBe('1.50000001')
@@ -683,7 +883,9 @@ describe('AI 管理合同', () => {
     expect(wrapper.findAll('dialog [name="input"]')).toHaveLength(0)
     for (const tier of wrapper.findAll('dialog [name="per_request"]')) await tier.setValue('0.1250')
     await submit()
-    expect(model.supplier_pricing_draft.tiers).toEqual(prices.map(({ condition }) => ({ condition, per_request: '0.1250' })))
+    expect(model.supplier_pricing_draft.tiers).toEqual(
+      prices.map(({ condition }) => ({ condition, per_request: '0.1250' })),
+    )
     await click('价目草稿')
     await click('清除草稿')
     expect(model.supplier_pricing_draft).not.toBeNull()
@@ -703,11 +905,25 @@ describe('AI 管理合同', () => {
   it('按渠道录入零金额账单、保留匹配状态并按游标读取账单', async () => {
     const path = base + '/connections/conn/statement-entries'
     const row = {
-      id: 18, statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe',
-      currency: 'CNY', amount_minor: 0, status: 'amount_difference', attempt_id: 41, created_at: observation.created_at,
+      id: 18,
+      statement_ref: 'bill-1',
+      line_ref: 'row-1',
+      provider_request_id: 'trace-safe',
+      currency: 'CNY',
+      amount_minor: 0,
+      status: 'amount_difference',
+      attempt_id: 41,
+      created_at: observation.created_at,
     }
-    const freeRow = { ...row, id: 19, line_ref: 'row-2', amount_minor: 25,
-      status: 'ceiling_exceeded', attempt_id: null, free_run_id: 'free-run-19' }
+    const freeRow = {
+      ...row,
+      id: 19,
+      line_ref: 'row-2',
+      amount_minor: 25,
+      status: 'ceiling_exceeded',
+      attempt_id: null,
+      free_run_id: 'free-run-19',
+    }
     let saved = false
     const calls = await render((url, method, body) => {
       const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
@@ -716,15 +932,26 @@ describe('AI 管理合同', () => {
       if (pathname === base + '/models') return envelope({ items: [draft] })
       if (pathname === base + '/usage') return envelope({ items: [], next_before_id: null })
       if (pathname === path && method === 'POST') {
-        expect(body).toEqual({ statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe', currency: 'CNY', amount_minor: 0 })
+        expect(body).toEqual({
+          statement_ref: 'bill-1',
+          line_ref: 'row-1',
+          provider_request_id: 'trace-safe',
+          currency: 'CNY',
+          amount_minor: 0,
+        })
         saved = true
         return envelope(row)
       }
       if (pathname === path && method === 'GET') {
         if (!saved) return envelope({ items: [], next_before_id: null })
-        return envelope(searchParams.get('before_id') === '18'
-          ? { items: [{ ...row, id: 11, status: 'currency_mismatch', attempt_id: null }], next_before_id: null }
-          : { items: [freeRow, row], next_before_id: 18 })
+        return envelope(
+          searchParams.get('before_id') === '18'
+            ? {
+                items: [{ ...row, id: 11, status: 'currency_mismatch', attempt_id: null }],
+                next_before_id: null,
+              }
+            : { items: [freeRow, row], next_before_id: 18 },
+        )
       }
       throw new Error('Unexpected API request ' + method + ' ' + url)
     })
@@ -734,8 +961,12 @@ describe('AI 管理合同', () => {
     expect(wrapper.text()).toContain('该渠道暂无账单明细')
     await click('录入账单明细')
     for (const [name, value] of Object.entries({
-      statement_ref: 'bill-1', line_ref: 'row-1', provider_request_id: 'trace-safe', statement_currency: 'cny',
-    })) await wrapper.get(`dialog input[name="${name}"]`).setValue(value)
+      statement_ref: 'bill-1',
+      line_ref: 'row-1',
+      provider_request_id: 'trace-safe',
+      statement_currency: 'cny',
+    }))
+      await wrapper.get(`dialog input[name="${name}"]`).setValue(value)
     await submit()
     expect(wrapper.get('dialog').text()).toContain('账单金额须为')
     expect(saved).toBe(false)
@@ -750,16 +981,27 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('tbody').text()).toContain('免费运行 ID free-run-19')
     await click('下一页')
     expect(wrapper.get('tbody').text()).toContain('币种不符')
-    expect(calls).toHaveBeenCalledWith(path + '?limit=25&before_id=18', expect.objectContaining({ method: 'GET' }))
+    expect(calls).toHaveBeenCalledWith(
+      path + '?limit=25&before_id=18',
+      expect.objectContaining({ method: 'GET' }),
+    )
   })
 
   it('展示账单已匹配的零费用及超预留暂停，并阻止继续探测', async () => {
     const fetch = await render((url) => {
       const [path] = url.split('?')
-      if (path === base + '/overview') return envelope({ ...overview, probe_budget: { ...probeBudget, statement_exceeded: true } })
+      if (path === base + '/overview')
+        return envelope({ ...overview, probe_budget: { ...probeBudget, statement_exceeded: true } })
       if (path === base + '/connections') return envelope({ items: [item] })
-      if (path === base + '/models') return envelope({ items: [{ ...draft, supplier_rates: supplierRates, probe_max_cost_minor: 1 }] })
-      if (path === base + '/usage') return envelope({ items: [{ ...observation, cost_minor: 0, statement_entry_id: 18 }], next_before_id: null })
+      if (path === base + '/models')
+        return envelope({
+          items: [{ ...draft, supplier_rates: supplierRates, probe_max_cost_minor: 1 }],
+        })
+      if (path === base + '/usage')
+        return envelope({
+          items: [{ ...observation, cost_minor: 0, statement_entry_id: 18 }],
+          next_before_id: null,
+        })
       throw new Error('Unexpected API request ' + url)
     })
     expect(wrapper.text()).toContain('今日已匹配账单超过探测预留')

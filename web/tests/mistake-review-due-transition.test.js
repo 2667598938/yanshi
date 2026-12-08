@@ -34,7 +34,8 @@ it('未到期可以查看解析，到期后从错题页确认一次只推进一�
   const clock = useClockStore(pinia)
   const mistakes = useMistakesStore(pinia)
   const mistake = await mistakes.add({
-    content: '换元积分练习', analysis: '先用换元法简化被积式。',
+    content: '换元积分练习',
+    analysis: '先用换元法简化被积式。',
   })
   await mistakes.update(mistake.id, { nextReviewAt: dueAt })
 
@@ -62,7 +63,9 @@ it('未到期可以查看解析，到期后从错题页确认一次只推进一�
   await wrapper.get('.sheet button[aria-expanded="false"]').trigger('click')
   expect(wrapper.get('.dk-block').text()).toContain(mistake.analysis)
   expect(await db.mistakes.get(mistake.id)).toMatchObject({
-    stage: 0, nextReviewAt: dueAt, history: [],
+    stage: 0,
+    nextReviewAt: dueAt,
+    history: [],
   })
 
   vi.setSystemTime(dueAt)
@@ -80,7 +83,6 @@ it('未到期可以查看解析，到期后从错题页确认一次只推进一�
   expect(saved.history[0]).toMatchObject({ at: dueAt, fromStage: 0, remembered: true })
   expect(wrapper.get('.stage-text').text()).toMatch(/^第 2 \/ \d+ 轮复习$/)
 })
-
 
 it('末轮自评只写一次历史，列表与详情说明复习周期已完成', async () => {
   const dueAt = Date.parse('2026-10-29T12:00:00+08:00')

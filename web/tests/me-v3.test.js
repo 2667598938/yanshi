@@ -27,18 +27,44 @@ const starsFixture = {
   events: [{ id: 1, source: 'task', amount: 5, ref: 't-1', created_at: '2026-11-30T10:00:00' }],
 }
 const redemptionsFixture = [
-  { id: 9, reward_id: 1, reward_title: '看一集喜欢的剧', cost: 50, created_at: '2026-11-30T09:00:00' },
+  {
+    id: 9,
+    reward_id: 1,
+    reward_title: '看一集喜欢的剧',
+    cost: 50,
+    created_at: '2026-11-30T09:00:00',
+  },
 ]
 const templatesFixture = [
-  { key: 'foundation', name: '基础版', description: '打地基', items: [{ title: '基础阶段启动', offset_days_before_exam: 365 }] },
-  { key: 'intensive', name: '强化版', description: '提能力', items: [{ title: '强化阶段启动', offset_days_before_exam: 180 }] },
-  { key: 'sprint', name: '冲刺版', description: '收口', items: [{ title: '冲刺阶段启动', offset_days_before_exam: 60 }] },
+  {
+    key: 'foundation',
+    name: '基础版',
+    description: '打地基',
+    items: [{ title: '基础阶段启动', offset_days_before_exam: 365 }],
+  },
+  {
+    key: 'intensive',
+    name: '强化版',
+    description: '提能力',
+    items: [{ title: '强化阶段启动', offset_days_before_exam: 180 }],
+  },
+  {
+    key: 'sprint',
+    name: '冲刺版',
+    description: '收口',
+    items: [{ title: '冲刺阶段启动', offset_days_before_exam: 60 }],
+  },
 ]
 
 function mockRewardsApi() {
   http.get.mockImplementation((url) => {
     // 每次返回拷贝：视图会原地改 balance、往兑换记录 unshift，须防止跨测试污染 fixture。
-    if (url === '/v3/stars') return Promise.resolve({ ...starsFixture, rules: { ...starsFixture.rules }, events: [...starsFixture.events] })
+    if (url === '/v3/stars')
+      return Promise.resolve({
+        ...starsFixture,
+        rules: { ...starsFixture.rules },
+        events: [...starsFixture.events],
+      })
     if (url === '/v3/rewards') return Promise.resolve([...rewardsFixture])
     if (url === '/v3/redemptions') return Promise.resolve([...redemptionsFixture])
     return Promise.reject(new Error(`unexpected GET ${url}`))
@@ -78,7 +104,14 @@ function resetFixtures() {
     { id: 2, user_id: 7, official: false, title: '我的奖励', cost: 30 },
   ]
   choicesFixture = [
-    { id: 1, school: '复旦大学', major: '计算机技术', locked: false, locked_at: null, created_at: '2026-11-30' },
+    {
+      id: 1,
+      school: '复旦大学',
+      major: '计算机技术',
+      locked: false,
+      locked_at: null,
+      created_at: '2026-11-30',
+    },
   ]
 }
 
@@ -112,7 +145,14 @@ describe('星光奖励商店', () => {
     mockRewardsApi()
     http.post.mockImplementationOnce((url) => {
       expect(url).toBe('/v3/rewards/1/redeem')
-      return Promise.resolve({ id: 10, reward_id: 1, reward_title: '看一集喜欢的剧', cost: 50, balance: 70, created_at: '2026-12-01T10:00:00' })
+      return Promise.resolve({
+        id: 10,
+        reward_id: 1,
+        reward_title: '看一集喜欢的剧',
+        cost: 50,
+        balance: 70,
+        created_at: '2026-12-01T10:00:00',
+      })
     })
     const wrapper = mount(RewardsView)
     await flushPromises()
@@ -182,14 +222,28 @@ describe('复试与调剂工作台', () => {
   function mockAdmissionApi() {
     http.get.mockImplementation((url) => {
       if (url === '/v3/admission/profile') {
-        return Promise.resolve({ initial_total: 380, initial_full: 500, retest_total: 85, retest_full: 100, initial_weight: 0.6, target_total: 390 })
+        return Promise.resolve({
+          initial_total: 380,
+          initial_full: 500,
+          retest_total: 85,
+          retest_full: 100,
+          initial_weight: 0.6,
+          target_total: 390,
+        })
       }
       if (url === '/v3/admission/choices') return Promise.resolve(choicesFixture)
       return Promise.reject(new Error(`unexpected GET ${url}`))
     })
     http.post.mockImplementation((url, body) => {
       if (url === '/v3/admission/calc') {
-        return Promise.resolve({ ...body, initial_full: 500, retest_full: 100, initial_weight: 0.6, weighted_percent: 76, total: 380 })
+        return Promise.resolve({
+          ...body,
+          initial_full: 500,
+          retest_full: 100,
+          initial_weight: 0.6,
+          weighted_percent: 76,
+          total: 380,
+        })
       }
       const lock = url.match(/^\/v3\/admission\/choices\/(\d+)\/(lock|unlock)$/)
       if (lock) {
@@ -199,7 +253,13 @@ describe('复试与调剂工作台', () => {
         return Promise.resolve({ ...row })
       }
       if (url === '/v3/admission/choices') {
-        const created = { id: 2, school: body.school, major: body.major, locked: false, locked_at: null }
+        const created = {
+          id: 2,
+          school: body.school,
+          major: body.major,
+          locked: false,
+          locked_at: null,
+        }
         choicesFixture.push(created)
         return Promise.resolve(created)
       }
@@ -222,7 +282,10 @@ describe('复试与调剂工作台', () => {
     await inputs[1].setValue(85)
     await findButton(wrapper, '换算综合总分').trigger('click')
     await flushPromises()
-    expect(http.post).toHaveBeenCalledWith('/v3/admission/calc', expect.objectContaining({ initial_score: 380, retest_score: 85 }))
+    expect(http.post).toHaveBeenCalledWith(
+      '/v3/admission/calc',
+      expect.objectContaining({ initial_score: 380, retest_score: 85 }),
+    )
     expect(wrapper.text()).toContain('折合综合总分')
     expect(wrapper.text()).toContain('380')
     expect(wrapper.text()).toContain('76')
@@ -238,7 +301,10 @@ describe('复试与调剂工作台', () => {
     await profileGrid.findAll('input')[5].setValue(400)
     await findButton(wrapper, '保存档案').trigger('click')
     await flushPromises()
-    expect(http.put).toHaveBeenCalledWith('/v3/admission/profile', expect.objectContaining({ target_total: 400 }))
+    expect(http.put).toHaveBeenCalledWith(
+      '/v3/admission/profile',
+      expect.objectContaining({ target_total: 400 }),
+    )
     wrapper.unmount()
   })
 
@@ -260,7 +326,9 @@ describe('复试与调剂工作台', () => {
 
   it('模拟面试官入口链到 /ai 且写清在 AI 助教里面试', async () => {
     mockAdmissionApi()
-    const wrapper = mount(AdmissionView, { global: { stubs: { RouterLink: { template: '<a :href="to"><slot /></a>', props: ['to'] } } } })
+    const wrapper = mount(AdmissionView, {
+      global: { stubs: { RouterLink: { template: '<a :href="to"><slot /></a>', props: ['to'] } } },
+    })
     await flushPromises()
     expect(wrapper.text()).toContain('复试模拟面试官')
     expect(wrapper.text()).toContain('本页不直接面试')
@@ -276,7 +344,13 @@ describe('排程模板（时间节点页）', () => {
       if (url === '/v3/schedule-templates') return Promise.resolve(templatesFixture)
       return Promise.reject(new Error(`unexpected GET ${url}`))
     })
-    http.post.mockResolvedValue({ template: 'foundation', exam_date: '2026-12-26', created: 5, skipped: 2, nodes: [] })
+    http.post.mockResolvedValue({
+      template: 'foundation',
+      exam_date: '2026-12-26',
+      created: 5,
+      skipped: 2,
+      nodes: [],
+    })
     const wrapper = mount(TimeNodesView)
     await flushPromises()
     expect(http.get).toHaveBeenCalledWith('/v3/schedule-templates')

@@ -62,9 +62,18 @@ it.each([
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(`${today}T12:00:00+08:00`))
   await activateAccount(userId)
-  const valid = minutes ? [{
-    id: 'valid', date: today, mode: 'timer', plannedMin: minutes, actualSec: minutes * 60, status: 'done',
-  }] : []
+  const valid = minutes
+    ? [
+        {
+          id: 'valid',
+          date: today,
+          mode: 'timer',
+          plannedMin: minutes,
+          actualSec: minutes * 60,
+          status: 'done',
+        },
+      ]
+    : []
   await db.sessions.bulkAdd([
     ...valid,
     { id: 'conflict', date: today, actualSec: 1200, status: 'done', conflict_flag: true },

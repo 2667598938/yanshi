@@ -9,9 +9,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const authState = vi.hoisted(() => ({
   user: { id: 1, nickname: '研友', target_school: '', exam_date: '', onboarding_state: '' },
-  isVip: false, isAdmin: false, fetchMe: vi.fn(),
+  isVip: false,
+  isAdmin: false,
+  fetchMe: vi.fn(),
 }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), useRoute: () => ({ params: { category: 'account' }, query: {} }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ params: { category: 'account' }, query: {} }),
+}))
 vi.mock('../src/api', () => ({
   schoolApi: { list: vi.fn().mockResolvedValue([]) },
   timerApi: {},
@@ -21,11 +26,21 @@ vi.mock('../src/api', () => ({
   messageApi: { unread: vi.fn().mockResolvedValue({ count: 0 }) },
 }))
 vi.mock('../src/db', () => {
-  const db = { kv: { get: vi.fn(), put: vi.fn() }, syncMeta: { get: vi.fn().mockResolvedValue(undefined) } }
-  return { db, activeAccountId: () => null, localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }), currentKey: () => 'test' }
+  const db = {
+    kv: { get: vi.fn(), put: vi.fn() },
+    syncMeta: { get: vi.fn().mockResolvedValue(undefined) },
+  }
+  return {
+    db,
+    activeAccountId: () => null,
+    localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
+    currentKey: () => 'test',
+  }
 })
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/composables/useNotificationPreference', () => ({ useNotificationPreference: () => ({ toggle: vi.fn(), busy: false }) }))
+vi.mock('../src/composables/useNotificationPreference', () => ({
+  useNotificationPreference: () => ({ toggle: vi.fn(), busy: false }),
+}))
 vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn(), askInput: vi.fn() }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => authState }))
 
@@ -44,7 +59,9 @@ beforeEach(() => {
   db.kv.get.mockResolvedValue(undefined)
   db.kv.put.mockResolvedValue(undefined)
 })
-afterEach(() => { wrapper?.unmount() })
+afterEach(() => {
+  wrapper?.unmount()
+})
 
 it('编辑资料弹层：昵称/签名是文本输入，虚拟形象 8 选胶囊，无裸下拉/数字/checkbox', async () => {
   wrapper = mount(SettingsCategoryView, {
@@ -68,5 +85,10 @@ it('编辑资料弹层：昵称/签名是文本输入，虚拟形象 8 选胶囊
   const saveBtn = sheet.findAll('button').find((b) => b.text().includes('保存'))
   expect(saveBtn.exists()).toBe(true)
   expect(saveBtn.element.disabled).toBe(false)
-  expect(sheet.findAll('button').find((b) => b.text().trim() === '取消').exists()).toBe(true)
+  expect(
+    sheet
+      .findAll('button')
+      .find((b) => b.text().trim() === '取消')
+      .exists(),
+  ).toBe(true)
 })

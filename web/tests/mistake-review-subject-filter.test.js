@@ -30,15 +30,52 @@ it('按科目切换错题卡和到期数量，切回全部后恢复总数', asyn
     { id: 'english', name: '英语', icon: 'book', color: '#16a34a', order: 1, archived: 0 },
   ])
   const fixtures = [
-    { id: 'math-due', subjectId: 'math', content: '数学已到期', nextReviewAt: now - 1, mastered: 0 },
-    { id: 'math-later', subjectId: 'math', content: '数学未到期', nextReviewAt: now + 60000, mastered: 0 },
-    { id: 'english-due-1', subjectId: 'english', content: '英语到期甲', nextReviewAt: now - 1, mastered: 0 },
-    { id: 'english-due-2', subjectId: 'english', content: '英语到期乙', nextReviewAt: now, mastered: 0 },
-    { id: 'english-mastered', subjectId: 'english', content: '英语旧完成条目', nextReviewAt: now - 1, mastered: 1 },
+    {
+      id: 'math-due',
+      subjectId: 'math',
+      content: '数学已到期',
+      nextReviewAt: now - 1,
+      mastered: 0,
+    },
+    {
+      id: 'math-later',
+      subjectId: 'math',
+      content: '数学未到期',
+      nextReviewAt: now + 60000,
+      mastered: 0,
+    },
+    {
+      id: 'english-due-1',
+      subjectId: 'english',
+      content: '英语到期甲',
+      nextReviewAt: now - 1,
+      mastered: 0,
+    },
+    {
+      id: 'english-due-2',
+      subjectId: 'english',
+      content: '英语到期乙',
+      nextReviewAt: now,
+      mastered: 0,
+    },
+    {
+      id: 'english-mastered',
+      subjectId: 'english',
+      content: '英语旧完成条目',
+      nextReviewAt: now - 1,
+      mastered: 1,
+    },
   ]
-  await db.mistakes.bulkAdd(fixtures.map((row, index) => ({
-    ...row, stage: 0, createdAt: now - index, tags: [], images: [], answerImages: [],
-  })))
+  await db.mistakes.bulkAdd(
+    fixtures.map((row, index) => ({
+      ...row,
+      stage: 0,
+      createdAt: now - index,
+      tags: [],
+      images: [],
+      answerImages: [],
+    })),
+  )
   await useSubjectsStore(pinia).load()
   await useMistakesStore(pinia).load()
 
@@ -53,9 +90,11 @@ it('按科目切换错题卡和到期数量，切回全部后恢复总数', asyn
     expect(wrapper.get('.due-num').text()).toBe(`${dueCount} 道待复习`)
     const cards = wrapper.findAll('.mk-card')
     expect(cards).toHaveLength(Object.keys(expectedCards).length)
-    expect(Object.fromEntries(cards.map((card) => [
-      card.get('.mk-content').text(), card.find('.mk-due').exists(),
-    ]))).toEqual(expectedCards)
+    expect(
+      Object.fromEntries(
+        cards.map((card) => [card.get('.mk-content').text(), card.find('.mk-due').exists()]),
+      ),
+    ).toEqual(expectedCards)
   }
 
   async function chooseSubject(label) {
@@ -74,7 +113,9 @@ it('按科目切换错题卡和到期数量，切回全部后恢复总数', asyn
   expectCards(2, english)
   expect(wrapper.get('.mk-ok').text()).toBe('复习周期已完成')
   const reviewFilter = wrapper.get('select[aria-label="复习状态"]')
-  const completed = reviewFilter.findAll('option').find(option => option.text() === '复习周期已完成')
+  const completed = reviewFilter
+    .findAll('option')
+    .find((option) => option.text() === '复习周期已完成')
   expect(completed).toBeDefined()
   await reviewFilter.setValue(completed.element.value)
   expectCards(2, { 英语旧完成条目: false })

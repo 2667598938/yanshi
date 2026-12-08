@@ -2,8 +2,10 @@ import Dexie from 'dexie'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../src/sync/engine', () => ({
-  enqueueRecord: vi.fn(), enqueueDelete: vi.fn(),
-  initSyncForUser: vi.fn(), resetSyncRuntime: vi.fn(),
+  enqueueRecord: vi.fn(),
+  enqueueDelete: vi.fn(),
+  initSyncForUser: vi.fn(),
+  resetSyncRuntime: vi.fn(),
 }))
 
 let database
@@ -90,9 +92,12 @@ describe('账号独立本地库', () => {
     await db.tasks.add({ id: 'guest' })
     await db.sessions.add({ id: 'session' })
     const failTargetWrite = (instance) => {
-      if (instance.name === 'yanshi_db_u5') instance.on('ready', () => {
-        instance.tasks.hook('creating', () => { throw new Error('disk full') })
-      })
+      if (instance.name === 'yanshi_db_u5')
+        instance.on('ready', () => {
+          instance.tasks.hook('creating', () => {
+            throw new Error('disk full')
+          })
+        })
     }
     Dexie.addons.push(failTargetWrite)
     try {

@@ -4,23 +4,40 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const authState = vi.hoisted(() => ({ isVip: true, isAdmin: true, user: { id: 1, nickname: '管理员' } }))
+const authState = vi.hoisted(() => ({
+  isVip: true,
+  isAdmin: true,
+  user: { id: 1, nickname: '管理员' },
+}))
 const apiState = vi.hoisted(() => ({ resourceGet: vi.fn() }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => authState }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/composables/useClipboard', () => ({ useClipboard: () => ({ copy: vi.fn(), manualCopy: { value: null } }) }))
+vi.mock('../src/composables/useClipboard', () => ({
+  useClipboard: () => ({ copy: vi.fn(), manualCopy: { value: null } }),
+}))
 vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn(), askInput: vi.fn() }))
 vi.mock('../src/api', () => ({
   resourceApi: {
     get: (...a) => apiState.resourceGet(...a),
-    create: vi.fn(), update: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
   },
   adminApi: {
-    overview: vi.fn(), members: vi.fn(), invites: vi.fn(), announcements: vi.fn(),
-    requests: vi.fn(), reviewRequest: vi.fn(), revokeRequest: vi.fn(),
-    createInvite: vi.fn(), deleteInvite: vi.fn(), createMember: vi.fn(),
-    updateMember: vi.fn(), resetMemberPassword: vi.fn(),
-    createAnnouncement: vi.fn(), deleteAnnouncement: vi.fn(), updateAnnouncement: vi.fn(),
+    overview: vi.fn(),
+    members: vi.fn(),
+    invites: vi.fn(),
+    announcements: vi.fn(),
+    requests: vi.fn(),
+    reviewRequest: vi.fn(),
+    revokeRequest: vi.fn(),
+    createInvite: vi.fn(),
+    deleteInvite: vi.fn(),
+    createMember: vi.fn(),
+    updateMember: vi.fn(),
+    resetMemberPassword: vi.fn(),
+    createAnnouncement: vi.fn(),
+    deleteAnnouncement: vi.fn(),
+    updateAnnouncement: vi.fn(),
   },
   inspirationApi: {
     adminList: vi.fn().mockResolvedValue([]),
@@ -41,8 +58,10 @@ async function mountWithRouter(comp, path, stubs = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', component: Dummy }, { path: '/me', component: Dummy },
-      { path: '/vip', component: Dummy }, { path: '/resources', component: Dummy },
+      { path: '/', component: Dummy },
+      { path: '/me', component: Dummy },
+      { path: '/vip', component: Dummy },
+      { path: '/resources', component: Dummy },
       { path: '/resources/edit', component: Dummy },
       { path: '/resources/edit/:id', component: Dummy },
       { path: '/resources/:id', component: Dummy },
@@ -67,29 +86,52 @@ beforeEach(() => {
   authState.isVip = true
   authState.isAdmin = true
   apiState.resourceGet.mockResolvedValue({
-    id: 5, title: '英语真题', url: 'https://pan.quark.cn/s/abc123', code: 'x7k2',
-    category: '英语', intro: '真题合集', masked: false, can_edit: true, can_delete: true,
-    owner: { id: 1, nickname: '管理员' }, like_count: 0, favorited: false, review_status: 'approved',
+    id: 5,
+    title: '英语真题',
+    url: 'https://pan.quark.cn/s/abc123',
+    code: 'x7k2',
+    category: '英语',
+    intro: '真题合集',
+    masked: false,
+    can_edit: true,
+    can_delete: true,
+    owner: { id: 1, nickname: '管理员' },
+    like_count: 0,
+    favorited: false,
+    review_status: 'approved',
   })
   adminApi.overview.mockResolvedValue({
-    member_count: 3, vip_count: 1, room_member_count: 2, online_count: 1,
-    attachment_bytes: 2048, record_count: 10,
+    member_count: 3,
+    vip_count: 1,
+    room_member_count: 2,
+    online_count: 1,
+    attachment_bytes: 2048,
+    record_count: 10,
   })
   adminApi.members.mockResolvedValue([])
   adminApi.invites.mockResolvedValue([])
   adminApi.announcements.mockResolvedValue([])
   adminApi.requests.mockResolvedValue([])
 })
-afterEach(() => { wrapper?.unmount(); wrapper = undefined; router = undefined })
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  router = undefined
+})
 
 it('发布资料：外链字段明确标注“外部网盘链接”，并说明站内不存文件', async () => {
-  ;({ wrapper, router } = await mountWithRouter(ResourceEditView, '/resources/edit', { BlobImage: true }))
+  ;({ wrapper, router } = await mountWithRouter(ResourceEditView, '/resources/edit', {
+    BlobImage: true,
+  }))
   expect(wrapper.text()).toContain('外部网盘链接')
   expect(wrapper.text()).toContain('站内不存储文件')
 })
 
 it('资料详情：链接区明确标注“外部网盘链接”，并说明站内不存文件', async () => {
-  ;({ wrapper, router } = await mountWithRouter(ResourceDetailView, '/resources/5', { BlobImage: true, CopyFallback: true }))
+  ;({ wrapper, router } = await mountWithRouter(ResourceDetailView, '/resources/5', {
+    BlobImage: true,
+    CopyFallback: true,
+  }))
   expect(apiState.resourceGet).toHaveBeenCalledWith(5)
   expect(wrapper.text()).toContain('外部网盘链接')
   expect(wrapper.text()).toContain('站内不存储文件')
@@ -97,7 +139,10 @@ it('资料详情：链接区明确标注“外部网盘链接”，并说明站�
 })
 
 it('管理后台：快捷入口不再叫“好友房间”，5 个管理分类与 4 个快捷入口仍全部可达', async () => {
-  ;({ wrapper, router } = await mountWithRouter(AdminView, '/admin', { BlobImage: true, CopyFallback: true }))
+  ;({ wrapper, router } = await mountWithRouter(AdminView, '/admin', {
+    BlobImage: true,
+    CopyFallback: true,
+  }))
   const text = wrapper.text()
   expect(text).not.toContain('好友房间')
   expect(text).toContain('一起学')
@@ -123,7 +168,10 @@ it('管理后台：快捷入口不再叫“好友房间”，5 个管理分类�
 })
 
 it('管理后台：公告发布框文案不再写“四名成员”，改为全体成员可见', async () => {
-  ;({ wrapper, router } = await mountWithRouter(AdminView, '/admin', { BlobImage: true, CopyFallback: true }))
+  ;({ wrapper, router } = await mountWithRouter(AdminView, '/admin', {
+    BlobImage: true,
+    CopyFallback: true,
+  }))
   expect(wrapper.text()).not.toContain('四名成员')
   const tabs = wrapper.findAll('.tabs button')
   await tabs[4].trigger('click')

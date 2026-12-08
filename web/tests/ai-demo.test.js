@@ -4,15 +4,27 @@ import { Window } from 'happy-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 let browser
 beforeEach(() => vi.useFakeTimers())
-afterEach(async () => { await browser?.happyDOM.close(); vi.useRealTimers() })
+afterEach(async () => {
+  await browser?.happyDOM.close()
+  vi.useRealTimers()
+})
 function load(reduced = false) {
-  browser = new Window({ url: 'file:///preview/ai-neural.html', settings: { enableJavaScriptEvaluation: true } })
+  browser = new Window({
+    url: 'file:///preview/ai-neural.html',
+    settings: { enableJavaScriptEvaluation: true },
+  })
   const source = readFileSync('public/previews/ai-neural.html', 'utf8')
   const script = source.match(/<script>([\s\S]*?)<\/script>/)[1]
   browser.document.write(source.replace(/<script>[\s\S]*?<\/script>/, ''))
-  browser.setTimeout = setTimeout; browser.clearTimeout = clearTimeout
-  browser.fetch = vi.fn(() => { throw Error('视觉演示不应请求任何接口') })
-  browser.matchMedia = query => ({ matches: query.includes('reduced-motion') && reduced, addEventListener() {} })
+  browser.setTimeout = setTimeout
+  browser.clearTimeout = clearTimeout
+  browser.fetch = vi.fn(() => {
+    throw Error('视觉演示不应请求任何接口')
+  })
+  browser.matchMedia = (query) => ({
+    matches: query.includes('reduced-motion') && reduced,
+    addEventListener() {},
+  })
   browser.eval(script)
   return browser.document
 }

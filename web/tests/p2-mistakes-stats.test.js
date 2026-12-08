@@ -8,8 +8,12 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { getActivePinia } from 'pinia'
 
 const mocks = vi.hoisted(() => ({
-  push: vi.fn(), back: vi.fn(), toast: vi.fn(), saveProfile: vi.fn(),
-  query: {}, auth: { user: { id: 1, nickname: '研友', exam_date: '2027-12-25' } },
+  push: vi.fn(),
+  back: vi.fn(),
+  toast: vi.fn(),
+  saveProfile: vi.fn(),
+  query: {},
+  auth: { user: { id: 1, nickname: '研友', exam_date: '2027-12-25' } },
 }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push, back: mocks.back }),
@@ -65,7 +69,9 @@ afterEach(async () => {
 
 describe('P2 错题：只做文字记录', () => {
   function renderEdit() {
-    wrapper = mount(MistakeEditView, { global: { plugins: [getActivePinia()], stubs: { BlobImage: true } } })
+    wrapper = mount(MistakeEditView, {
+      global: { plugins: [getActivePinia()], stubs: { BlobImage: true } },
+    })
     return wrapper
   }
 
@@ -91,11 +97,22 @@ describe('P2 错题：只做文字记录', () => {
 
   it('此前已上传的图片仍可查看（只读，不可再传）', async () => {
     const blob = new Blob(['x'], { type: 'image/jpeg' })
-    useMistakesStore().list = [{
-      id: 'mk_1', subjectId: 'math', chapter: '极限', reason: 'concept', tags: [],
-      images: [blob, blob], answerImages: [blob],
-      content: '旧题干', idea: '', analysis: '', sourceDate: todayKey(), sessionId: null,
-    }]
+    useMistakesStore().list = [
+      {
+        id: 'mk_1',
+        subjectId: 'math',
+        chapter: '极限',
+        reason: 'concept',
+        tags: [],
+        images: [blob, blob],
+        answerImages: [blob],
+        content: '旧题干',
+        idea: '',
+        analysis: '',
+        sourceDate: todayKey(),
+        sessionId: null,
+      },
+    ]
     mocks.query = { id: 'mk_1' }
     renderEdit()
     await flushPromises()
@@ -106,7 +123,15 @@ describe('P2 错题：只做文字记录', () => {
 
 describe('P2 统计口径：规则写死、可查', () => {
   it('口径说明覆盖每个页面数字：今日/本周/连续天数/每周目标/累计/最长单次/无效计时', () => {
-    for (const key of ['今日', '本周', '连续天数', '每周目标', '累计专注', '最长单次', '无效计时']) {
+    for (const key of [
+      '今日',
+      '本周',
+      '连续天数',
+      '每周目标',
+      '累计专注',
+      '最长单次',
+      '无效计时',
+    ]) {
       expect(STATS_GLOSSARY[key], `缺口径：${key}`).toBeTruthy()
     }
     expect(STATS_GLOSSARY['每周目标']).toContain('300')
@@ -139,7 +164,14 @@ describe('P2 统计口径：规则写死、可查', () => {
     const timer = useTimerStore()
     timer.sessions = [
       { id: 's1', date: today, status: 'done', actualSec: 3600, subjectId: 'math' },
-      { id: 's2', date: today, status: 'done', actualSec: 1800, subjectId: 'math', conflict_flag: 1 },
+      {
+        id: 's2',
+        date: today,
+        status: 'done',
+        actualSec: 1800,
+        subjectId: 'math',
+        conflict_flag: 1,
+      },
     ]
     wrapper = mount(StatsView, {
       global: { plugins: [getActivePinia()], stubs: { Heatmap: true, SubjectIcon: true } },
@@ -164,7 +196,10 @@ describe('P2 统计口径：规则写死、可查', () => {
       { id: 'two', sourceDate: today, mastered: 0 },
     ]
     wrapper = mount(StatsView, {
-      global: { plugins: [getActivePinia()], stubs: { Heatmap: true, RouterLink: { template: '<a><slot /></a>' } } },
+      global: {
+        plugins: [getActivePinia()],
+        stubs: { Heatmap: true, RouterLink: { template: '<a><slot /></a>' } },
+      },
     })
     expect(wrapper.text()).toContain('还没有专注记录')
     expect(wrapper.get('#stats-overview').text()).toContain('100%')
@@ -188,12 +223,28 @@ describe('P2 首页到期提醒', () => {
 
   it('有错题到期当天，首页置顶出现提醒并指向错题本', async () => {
     useClockStore().now = Date.now()
-    useMistakesStore().list = [{
-      id: 'mk_1', subjectId: 'math', chapter: '', reason: 'concept', tags: [],
-      content: '到期题', idea: '', analysis: '', images: [], answerImages: [],
-      mastered: 0, nextReviewAt: Date.now() - 60000, stage: 0, history: [],
-      createdAt: Date.now(), updatedAt: Date.now(), sourceDate: todayKey(), sessionId: null,
-    }]
+    useMistakesStore().list = [
+      {
+        id: 'mk_1',
+        subjectId: 'math',
+        chapter: '',
+        reason: 'concept',
+        tags: [],
+        content: '到期题',
+        idea: '',
+        analysis: '',
+        images: [],
+        answerImages: [],
+        mastered: 0,
+        nextReviewAt: Date.now() - 60000,
+        stage: 0,
+        history: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        sourceDate: todayKey(),
+        sessionId: null,
+      },
+    ]
     renderHome()
     await flushPromises()
     const banner = wrapper.get('.due-review-banner')

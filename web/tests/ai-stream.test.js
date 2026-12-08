@@ -16,15 +16,27 @@ function serve(...pieces) {
       controller.close()
     },
   })
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(body, {
-    headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
-  })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(body, {
+          headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        }),
+    ),
+  )
 }
 
 const event = (sequence, type, extra = {}) =>
-  'data: ' + JSON.stringify({
-    run_id: 'run', sequence, type, ...(type === 'delta' ? { text: '片段' } : {}), ...extra,
-  }) + '\r\n\r\n'
+  'data: ' +
+  JSON.stringify({
+    run_id: 'run',
+    sequence,
+    type,
+    ...(type === 'delta' ? { text: '片段' } : {}),
+    ...extra,
+  }) +
+  '\r\n\r\n'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -50,7 +62,9 @@ it.each([
 ])('rejects interrupted streams with %s', async (_name, wire) => {
   serve(wire)
   const receive = vi.fn()
-  await expect(streamPost('/ai/chat/stream', {}, receive)).rejects.toMatchObject({ state: 'interrupted' })
+  await expect(streamPost('/ai/chat/stream', {}, receive)).rejects.toMatchObject({
+    state: 'interrupted',
+  })
   expect(receive.mock.calls.some(([frame]) => frame.type === 'done')).toBe(false)
 })
 

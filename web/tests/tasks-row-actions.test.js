@@ -31,7 +31,7 @@ async function openTasks() {
 }
 
 function rowWithTitle(title) {
-  return wrapper.findAll('.task-row').find(row => row.get('.task-title').text() === title)
+  return wrapper.findAll('.task-row').find((row) => row.get('.task-title').text() === title)
 }
 
 afterEach(() => {
@@ -47,8 +47,11 @@ it('逾期、今日、未来和已完成行的现有操作按任务标题区分'
     ['已完成任务', ['重开任务', '删除任务']],
   ]
   for (const [title, actions] of expected) {
-    expect(rowWithTitle(title).findAll('button').map(button => button.attributes('aria-label')))
-      .toEqual(actions.map(action => `${action}：${title}`))
+    expect(
+      rowWithTitle(title)
+        .findAll('button')
+        .map((button) => button.attributes('aria-label')),
+    ).toEqual(actions.map((action) => `${action}：${title}`))
   }
 })
 

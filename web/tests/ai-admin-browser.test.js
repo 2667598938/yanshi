@@ -216,13 +216,21 @@ with sync_playwright() as playwright:
         browser.close()
 `
 
-test.runIf(process.env.AI_ADMIN_BROWSER === '1')('administrator workflow in desktop and mobile Chromium', async () => {
-  const { stdout } = await promisify(execFile)(process.env.AI_ADMIN_PYTHON || 'python3', ['-c', workflow, root], {
-    cwd: root,
-    timeout: 85_000,
-  }).catch((error) => {
-    throw new Error(error.stdout + error.stderr || error.message)
-  })
-  expect(stdout).toContain('Chromium 1280px: administrator workflow passed')
-  expect(stdout).toContain('Chromium 390px: administrator workflow passed')
-}, 90_000)
+test.runIf(process.env.AI_ADMIN_BROWSER === '1')(
+  'administrator workflow in desktop and mobile Chromium',
+  async () => {
+    const { stdout } = await promisify(execFile)(
+      process.env.AI_ADMIN_PYTHON || 'python3',
+      ['-c', workflow, root],
+      {
+        cwd: root,
+        timeout: 85_000,
+      },
+    ).catch((error) => {
+      throw new Error(error.stdout + error.stderr || error.message)
+    })
+    expect(stdout).toContain('Chromium 1280px: administrator workflow passed')
+    expect(stdout).toContain('Chromium 390px: administrator workflow passed')
+  },
+  90_000,
+)

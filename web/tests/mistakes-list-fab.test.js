@@ -28,12 +28,47 @@ beforeEach(async () => {
     { id: 'math', name: '数学', color: '#2563eb', icon: 'sigma', archived: 0, order: 0 },
   ]
   useMistakesStore().list = [
-    { id: 'm1', subjectId: 'math', chapter: '极限', reason: 'concept', tags: ['高频'], content: '第一道错题内容', stage: 0, mastered: 0, nextReviewAt: Date.now() + 3600000, images: [] },
-    { id: 'm2', subjectId: 'math', chapter: '积分', reason: 'concept', tags: [], content: '第二道错题内容', stage: 0, mastered: 0, nextReviewAt: Date.now() + 3600000, images: [] },
-    { id: 'm3', subjectId: 'math', chapter: '级数', reason: 'careless', tags: [], content: '最后一条错题内容', stage: 0, mastered: 0, nextReviewAt: Date.now() + 3600000, images: [] },
+    {
+      id: 'm1',
+      subjectId: 'math',
+      chapter: '极限',
+      reason: 'concept',
+      tags: ['高频'],
+      content: '第一道错题内容',
+      stage: 0,
+      mastered: 0,
+      nextReviewAt: Date.now() + 3600000,
+      images: [],
+    },
+    {
+      id: 'm2',
+      subjectId: 'math',
+      chapter: '积分',
+      reason: 'concept',
+      tags: [],
+      content: '第二道错题内容',
+      stage: 0,
+      mastered: 0,
+      nextReviewAt: Date.now() + 3600000,
+      images: [],
+    },
+    {
+      id: 'm3',
+      subjectId: 'math',
+      chapter: '级数',
+      reason: 'careless',
+      tags: [],
+      content: '最后一条错题内容',
+      stage: 0,
+      mastered: 0,
+      nextReviewAt: Date.now() + 3600000,
+      images: [],
+    },
   ]
 })
-afterEach(() => { wrapper?.unmount() })
+afterEach(() => {
+  wrapper?.unmount()
+})
 
 it('列表容器底部留白盖过浮动按钮高度，最后一条卡片能滑到按钮上方', async () => {
   wrapper = mount(MistakesView, {

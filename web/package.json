@@ -9,8 +9,8 @@
     "prebuild": "node scripts/build-neural-demo.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "format": "prettier --write src",
-    "format:check": "prettier --check src"
+    "format": "prettier --write src tests",
+    "format:check": "prettier --check src tests"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

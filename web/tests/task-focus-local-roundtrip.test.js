@@ -44,9 +44,16 @@ async function openSwitchedTaskResult(changeOriginal) {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
   vi.setSystemTime(new Date('2026-12-06T12:00:00+08:00'))
   await activateAccount(userId)
-  const subject = await useSubjectsStore().add({ id: 'math', name: '数学', color: '#6366f1', icon: 'book' })
+  const subject = await useSubjectsStore().add({
+    id: 'math',
+    name: '数学',
+    color: '#6366f1',
+    icon: 'book',
+  })
   const original = await useTasksStore().add({
-    title: '原任务积分题', subjectId: subject.id, acceptCriteria: '写出积分过程',
+    title: '原任务积分题',
+    subjectId: subject.id,
+    acceptCriteria: '写出积分过程',
   })
   const next = await useTasksStore().add({ title: '新入口极限题', subjectId: subject.id })
   const router = await mountLearningPages()
@@ -105,13 +112,15 @@ it('从 B 入口结束 A 的专注时，结果只允许显式完成 A，下次�
 })
 
 it.each([
-  ['已完成', id => useTasksStore().toggle(id)],
-  ['已删除', id => useTasksStore().remove(id)],
+  ['已完成', (id) => useTasksStore().toggle(id)],
+  ['已删除', (id) => useTasksStore().remove(id)],
 ])('原任务%s时，专注结果没有任务确认操作', async (_state, changeOriginal) => {
   const { original, next } = await openSwitchedTaskResult(changeOriginal)
 
   expect(wrapper.find('.sheet .finished-task-result button').exists()).toBe(false)
-  expect(await db.sessions.toArray()).toMatchObject([{ taskId: original.id, actualSec: elapsedSeconds }])
+  expect(await db.sessions.toArray()).toMatchObject([
+    { taskId: original.id, actualSec: elapsedSeconds },
+  ])
   expect(await db.tasks.get(next.id)).toEqual(next)
 })
 
@@ -121,13 +130,19 @@ it('任务发起专注只记录一次时长，显式确认后才完成原任务'
   await activateAccount(userId)
 
   const subject = await useSubjectsStore().add({
-    id: 'math', name: '数学', color: '#6366f1', icon: 'book',
+    id: 'math',
+    name: '数学',
+    color: '#6366f1',
+    icon: 'book',
   })
   const target = await useTasksStore().add({
-    title: '独立订正积分题', subjectId: subject.id, acceptCriteria: '写出换元过程',
+    title: '独立订正积分题',
+    subjectId: subject.id,
+    acceptCriteria: '写出换元过程',
   })
   const other = await useTasksStore().add({
-    title: '整理极限题', subjectId: subject.id,
+    title: '整理极限题',
+    subjectId: subject.id,
   })
   const router = await mountLearningPages()
   const timer = useTimerStore()
@@ -157,9 +172,13 @@ it('任务发起专注只记录一次时长，显式确认后才完成原任务'
   const sessions = await db.sessions.toArray()
   expect(sessions).toHaveLength(1)
   expect(sessions[0]).toMatchObject({
-    taskId: target.id, subjectId: subject.id, learningContent: target.title,
-    status: 'done', actualSec: elapsedSeconds,
-    startedAt, endedAt,
+    taskId: target.id,
+    subjectId: subject.id,
+    learningContent: target.title,
+    status: 'done',
+    actualSec: elapsedSeconds,
+    startedAt,
+    endedAt,
   })
   expect(await db.tasks.get(target.id)).toEqual(target)
   expect(await db.tasks.get(other.id)).toEqual(other)
@@ -175,14 +194,17 @@ it('任务发起专注只记录一次时长，显式确认后才完成原任务'
   expect(wrapper.get('.rate-r > div').text()).toBe('今天 0/2 项')
 
   await taskRow(target.title).get('button[title="为此任务专注"]').trigger('click')
-  await vi.waitFor(() => expect(wrapper.get('.task-focus-result button').text())
-    .toBe('已达到标准，标记任务完成'))
+  await vi.waitFor(() =>
+    expect(wrapper.get('.task-focus-result button').text()).toBe('已达到标准，标记任务完成'),
+  )
   const confirmedAt = Date.now()
   await wrapper.get('.task-focus-result button').trigger('click')
   await vi.waitFor(() => expect(wrapper.get('.task-focus-result').text()).toContain('此任务已完成'))
   const completed = await db.tasks.get(target.id)
   expect(completed).toEqual({
-    ...target, done: 1, doneAt: confirmedAt,
+    ...target,
+    done: 1,
+    doneAt: confirmedAt,
   })
   expect(await db.tasks.get(other.id)).toEqual(other)
   expect(await db.sessions.toArray()).toEqual(sessions)

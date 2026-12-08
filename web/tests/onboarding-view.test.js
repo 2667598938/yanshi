@@ -5,11 +5,18 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), replace: vi.fn() }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push, replace: mocks.replace }), useRoute: () => ({ query: {} }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+  useRoute: () => ({ query: {} }),
+}))
 vi.mock('../src/api', () => ({ schoolApi: { list: vi.fn() } }))
 vi.mock('../src/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
-  return { db, activeAccountId: () => null, localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }) }
+  return {
+    db,
+    activeAccountId: () => null,
+    localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
+  }
 })
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
@@ -24,10 +31,22 @@ let wrapper
 let pinia
 
 const ROWS = [
-  { key: 'fudan', name: '复旦大学', short: '复旦', logo_key: 'fu-logo', album_keys: ['fu-1'],
-    info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' } },
-  { key: 'tsinghua', name: '清华大学', short: '清华', logo_key: 'ts-logo', album_keys: ['ts-1'],
-    info: { color: '#7c3aed', motto: '自强不息，厚德载物', city: '北京' } },
+  {
+    key: 'fudan',
+    name: '复旦大学',
+    short: '复旦',
+    logo_key: 'fu-logo',
+    album_keys: ['fu-1'],
+    info: { color: '#0e419c', motto: '博学而笃志，切问而近思', city: '上海' },
+  },
+  {
+    key: 'tsinghua',
+    name: '清华大学',
+    short: '清华',
+    logo_key: 'ts-logo',
+    album_keys: ['ts-1'],
+    info: { color: '#7c3aed', motto: '自强不息，厚德载物', city: '北京' },
+  },
 ]
 
 async function render() {

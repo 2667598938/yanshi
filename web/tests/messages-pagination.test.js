@@ -15,11 +15,19 @@ vi.mock('../src/api', () => ({
 
 it('消息中心可加载更早消息，并说明未读数与全部已读的范围', async () => {
   const newest = Array.from({ length: 50 }, (_, i) => ({
-    id: 55 - i, title: `消息${55 - i}`, content: '内容', kind: 'system', is_read: false,
+    id: 55 - i,
+    title: `消息${55 - i}`,
+    content: '内容',
+    kind: 'system',
+    is_read: false,
     created_at: '2026-10-26T00:00:00Z',
   }))
   const older = Array.from({ length: 5 }, (_, i) => ({
-    id: 5 - i, title: `消息${5 - i}`, content: '内容', kind: 'system', is_read: false,
+    id: 5 - i,
+    title: `消息${5 - i}`,
+    content: '内容',
+    kind: 'system',
+    is_read: false,
     created_at: '2026-10-25T00:00:00Z',
   }))
   messageApi.list.mockResolvedValueOnce(newest).mockResolvedValueOnce(older)

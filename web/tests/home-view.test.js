@@ -6,8 +6,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { diffDayKeys } from '../src/utils/date'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn() }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }), useRoute: () => ({ query: {} }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1, nickname: '研友', exam_date: '2026-11-06' } }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mocks.push }),
+  useRoute: () => ({ query: {} }),
+}))
+vi.mock('../src/stores/auth', () => ({
+  useAuthStore: () => ({ user: { id: 1, nickname: '研友', exam_date: '2026-11-06' } }),
+}))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 
@@ -28,12 +33,21 @@ beforeEach(() => {
 
 afterEach(() => {
   wrapper?.unmount()
-  try { useClockStore().stop() } catch { /* 已卸载 */ }
+  try {
+    useClockStore().stop()
+  } catch {
+    /* 已卸载 */
+  }
   vi.useRealTimers()
 })
 
 async function render() {
-  wrapper = mount(HomeView, { global: { plugins: [pinia], stubs: { SchoolHero: true, RouterLink: { template: '<a><slot/></a>' } } } })
+  wrapper = mount(HomeView, {
+    global: {
+      plugins: [pinia],
+      stubs: { SchoolHero: true, RouterLink: { template: '<a><slot/></a>' } },
+    },
+  })
   await flushPromises()
 }
 

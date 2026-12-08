@@ -98,7 +98,10 @@ describe('任务抽屉：科目色点胶囊 + 预计用时步进器 + 截止日�
   async function openSheet() {
     wrapper = mount(TasksView, { global: { plugins: [getActivePinia()] } })
     await flushPromises()
-    await wrapper.findAll('button').find((b) => b.text().includes('新建任务')).trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('新建任务'))
+      .trigger('click')
     await flushPromises()
     return wrapper.get('.sheet')
   }

@@ -4,7 +4,11 @@ import { createPinia, setActivePinia } from 'pinia'
 vi.mock('../src/api', () => ({ schoolApi: { list: vi.fn() } }))
 vi.mock('../src/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
-  return { db, activeAccountId: () => null, localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }) }
+  return {
+    db,
+    activeAccountId: () => null,
+    localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
+  }
 })
 import { schoolApi } from '../src/api'
 import { db } from '../src/db'
@@ -45,8 +49,18 @@ it('内置目录扩充到十二所，新增五所标照片待补、校徽与纹�
   expect(store.choices.length).toBe(12)
   const keys = store.choices.map((row) => row.key)
   expect(keys).toEqual([
-    'tsinghua', 'pku', 'nju', 'fudan', 'sjtu', 'ustc', 'zju',
-    'njust', 'qqu', 'csu', 'seu', 'buaa',
+    'tsinghua',
+    'pku',
+    'nju',
+    'fudan',
+    'sjtu',
+    'ustc',
+    'zju',
+    'njust',
+    'qqu',
+    'csu',
+    'seu',
+    'buaa',
   ])
   const pending = store.choices.filter((row) => row.assetsPending)
   expect(pending.map((row) => row.key)).toEqual(['njust', 'qqu', 'csu', 'seu', 'buaa'])
