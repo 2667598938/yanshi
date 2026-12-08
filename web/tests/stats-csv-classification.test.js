@@ -54,6 +54,7 @@ it('CSV 保留统计页的科目和学习类型标签，以及当前科目的全
 
   await db.subjects.add({ id: 'math', name: '数学', archived: 0, order: 2 })
   await db.sessions.bulkAdd([
+    { id: 'archive-yesterday', date: '2026-12-05', status: 'done', subjectId: 'old', actualSec: 900 },
     { id: 'math-recent', subjectId: 'math', activityType: 'practice', date, status: 'done', actualSec: 600, note: '本周样例' },
     { id: 'math-earlier', subjectId: 'math', activityType: 'retired-type', date: '2026-06-10', status: 'done', actualSec: 1200, note: '旧日期样例' },
     { id: 'math-invalid', subjectId: 'math', date, status: 'done', actualSec: 1200, validation_issue: '校验失败', note: '筛选内无效样例' },
@@ -65,6 +66,17 @@ it('CSV 保留统计页的科目和学习类型标签，以及当前科目的全
 
   await wrapper.findAll('#stats-heatmap .fpill').find(b => b.text() === '数学').trigger('click')
   await wrapper.findAll('#stats-heatmap .seg button').find(b => b.text() === '周').trigger('click')
+  const heatmapDay = (label) => wrapper.findAll('.hm-week .wk-cell')
+    .find(cell => cell.get('.wk-date').text() === label)
+  const detail = wrapper.get('.day-detail')
+  expect(heatmapDay('12/06').get('.wk-min').text()).toBe('10 分钟')
+  expect(detail.get('.dd-sum').text()).toBe('10 分钟 · 1 次专注')
+  expect(detail.findAll('.dd-subj-name').map(row => row.text())).toEqual(['数学'])
+
+  await heatmapDay('12/05').trigger('click')
+  expect(detail.get('.dd-sum').text()).toBe('0 分钟 · 0 次专注')
+  expect(detail.get('.dd-empty').text()).toBe('这一天没有该科目的专注记录')
+
   await wrapper.get('button[title^="CSV 导出"]').trigger('click')
   const filtered = await url.mock.calls[1][0].text()
   expect(filtered.split('\r\n')).toHaveLength(3)
@@ -73,4 +85,9 @@ it('CSV 保留统计页的科目和学习类型标签，以及当前科目的全
   expect(filtered).toContain('数学,未标注,20,旧日期样例')
   expect(filtered).not.toContain('筛选内无效样例')
   expect(filtered).not.toContain('归档样例')
+
+  await wrapper.findAll('#stats-heatmap .fpill').find(b => b.text() === '全部').trigger('click')
+  expect(heatmapDay('12/05').get('.wk-min').text()).toBe('15 分钟')
+  expect(detail.get('.dd-sum').text()).toBe('15 分钟 · 1 次专注')
+  expect(detail.findAll('.dd-subj-name').map(row => row.text())).toEqual(['归档科目'])
 })
