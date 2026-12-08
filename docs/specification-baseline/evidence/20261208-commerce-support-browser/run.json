@@ -1,0 +1,15 @@
+{
+  "browser": "Chromium 146.0.7680.31",
+  "origin": "http://127.0.0.1:27341",
+  "api": "http://127.0.0.1:8000",
+  "payment_mode": "sandbox",
+  "order_url": "http://127.0.0.1:27341/orders/YS2026120851BC865A",
+  "order_fulfilled": true,
+  "ticket_url": "http://127.0.0.1:27341/support/TK20261208E942C7A2",
+  "admin_commerce": true,
+  "admin_support": true,
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "note": "401 is the expected unauthenticated refresh probe before login; purchase/ticket/admin flows passed."
+}

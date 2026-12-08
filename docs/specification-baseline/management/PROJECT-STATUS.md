@@ -1,5 +1,7 @@
 # 项目状态 C2
 
+2026-12-08 扩展范围：已落地会员/Token 订单、沙箱支付履约、退款与财务流水，以及客服工单闭环；真实微信/支付宝仍因商户凭证关闭。验证基线为后端全量 `489 passed, 1 skipped`、前端分片全量 `739 passed, 1 skipped`、生产构建通过，并完成本地 Chromium 购买→沙箱履约→工单→后台查看闭环。运行说明见 [commerce-support-operation.md](../../commerce-support-operation.md)。
+
 2026-12-08 全项目对账见 [RECONCILIATION-2026-12-08.md](RECONCILIATION-2026-12-08.md)：1,773 行矩阵仅 70 行完成台账对账，555 项 F5 与 114 项不变量仍为候选 `not_run`；本轮修复游客计时双标签重叠并完成本地、空库与生产只读核验。
 
 ## 单执行者接手 · 2026-12-07

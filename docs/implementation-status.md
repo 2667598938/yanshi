@@ -2,6 +2,8 @@
 
 > **2026-12-08 对账说明**：本页正文保留 2026-10 的历史记录，其中的测试计数、登录渠道和“PR #3 未合并”等表述已过时。当前代码基线、CI、已合并 PR、运行验收及外部阻断以仓库根 [README](../README.md)、[PROJECT-STATUS](specification-baseline/management/PROJECT-STATUS.md) 和最新 GitHub CI 为准；各表“已实现待验收”不等于正式验收完成。
 
+2026-12-08 扩展实现：会员/Token 商品、幂等订单、沙箱支付履约、退款审核、财务流水与客服工单已落入 main，用户端 `/orders`、`/support` 与后台 `/admin/commerce`、`/admin/support` 已接入；运行说明见 [commerce-support-operation](commerce-support-operation.md)。真实微信/支付宝因商户凭证未配置保持关闭，sandbox 验收不等于真实收款验收。后端全量 489 passed / 1 skipped；本地 Chromium 已完成购买→沙箱履约→工单→后台查看闭环。
+
 2026-10-29学习流程整改：[14组诊断问题的修复、当前规则与验证记录](student-workflow-repair-2026-10-29.md)。新增独立共学与跨页计时、AI截断/摘要/科目/预览修正、公式、复习防连点和午夜节点。当前内测仅密码登录；旧版本的渠道描述与测试计数不作为当前验收依据。浏览器连接未完成，真实设备仍未标通过。
 
 2026-10-29再次复查：[连续操作与异常场景报告](deep-review-2026-10-29.md)记录6类明确复现并修复的问题，包含主计时失权绕过、留言回滚丢新消息、AI切换模型/配置错误、流式中断历史丢失和多行输入。测试通过不等于真实手机/电脑端已无其他问题。

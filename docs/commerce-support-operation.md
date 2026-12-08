@@ -1,0 +1,62 @@
+# 商业化与客服工单运行说明
+
+本文件对应提交 `0648f7ad` 起的会员/Token 商品、订单、支付、履约、退款、财务流水和客服工单能力。未完成真实商户联调前，在线收款保持关闭。
+
+## 1. 支付模式
+
+后台路径：`/admin/commerce`。支付模式写入 `system_config.commerce_payment_mode`，默认 `disabled`。
+
+| 模式 | 行为 |
+| --- | --- |
+| `disabled` | 商品只展示，不创建订单；保留邀请码与管理员发放 |
+| `sandbox` | 仅非生产环境；可走完整订单→支付→回调→履约→退款链路，不产生真实扣款 |
+| `wechat` / `alipay` | 仅登记模式与配置状态；真实适配器待商户凭证和联调，当前不会创建可支付订单 |
+
+生产环境设置 `sandbox` 会被后端拒绝（`403`）。商品接口的 `purchasable` 只在非生产 `sandbox` 下为 `true`，前端据此隐藏或禁用购买按钮。
+
+## 2. 用户链路
+
+1. `GET /api/v1/commerce/products` 获取商品与购买开放状态。
+2. `POST /api/v1/commerce/orders` 创建订单，必须带 `idempotency_key`；同一用户同一键重复请求返回同一订单，换商品返回 `409`。
+3. `POST /api/v1/commerce/orders/{order_no}/pay` 创建支付尝试，返回 `payment_url`。
+4. 沙箱：`POST /api/v1/commerce/orders/{order_no}/sandbox-pay` 写支付成功事件并履约。
+5. 会员履约增加 `vip_until`；Token 履约写入 `AIWalletBucket` 与 `AIWalletEvent`，额度有效期取商品快照。
+6. 订单、支付流水、退款流水和财务流水均落库；`GET /api/v1/commerce/orders` 可查看自己的订单。
+
+真实微信/支付宝回调入口保留为 `POST /api/v1/commerce/webhooks/{provider}`，在验签、解密、商户号/金额核验完成前固定返回 `503`。
+
+## 3. 退款与财务
+
+- 用户 `POST /api/v1/commerce/refunds` 提交退款申请；后台 `POST /api/v1/admin/commerce/refunds/{refund_no}/review` 审核。
+- 沙箱退款可自动成功并收回会员天数/未使用 Token；Token 已使用或存在预占时返回 `409`，进入人工处理。
+- 真实渠道退款未联调，后台审核会返回 `503`，不会把未成功的渠道退款伪造成成功。
+- `GET /api/v1/admin/commerce/finance` 返回订单数、履约数、实收、退款和净额；净额不等于利润，未扣渠道手续费。
+
+## 4. 客服工单
+
+用户端：`/support`。
+
+- `POST /api/v1/support/tickets` 创建工单（账号/学习/AI/支付/会员/其他），可绑定本人附件 ID。
+- `GET /api/v1/support/tickets`、`GET /api/v1/support/tickets/{ticket_no}` 查看列表与对话。
+- `POST /api/v1/support/tickets/{ticket_no}/messages` 用户补充回复。
+
+后台：`/admin/support`。
+
+- `GET /api/v1/admin/support/tickets` 按状态筛选；`GET .../{ticket_no}` 查看含内部备注的完整记录。
+- `POST .../messages` 公开回复会写站内消息通知；`internal=true` 只进内部备注。
+- `PATCH .../{ticket_no}` 更新状态、优先级、指派客服；`resolved/closed` 后用户不能继续回复。
+
+内部备注对用户接口不可见；附件只允许使用当前用户自己的、未删除附件。工单号码格式 `TKYYYYMMDDXXXXXXXX`。
+
+## 5. 验证
+
+- 后端定向测试：`app/tests/test_commerce.py`、`app/tests/test_support.py`、`app/tests/test_migration_consistency.py`。
+- 后端全量：`489 passed, 1 skipped`（2026-12-08）。
+- 前端全量分片：`739 passed, 1 skipped`；`npm run build` 通过。
+- 空库迁移：`DATABASE_URL=sqlite:////tmp/commerce-mig.sqlite alembic upgrade head`，已验证创建六张 commerce 表与两张 support 表。
+- 浏览器闭环：`docs/specification-baseline/evidence/20261208-commerce-support-browser/`，覆盖会员购买、沙箱支付、履约、客服工单、后台查看。
+- 真实浏览器/接口验收仍受外部凭证与生产权限限制，不能以沙箱结果替代真实商户验收。
+
+## 6. 外部阻断
+
+真实微信/支付宝需要商户号、应用 ID、API v3 密钥、证书序列号/私钥或支付宝应用私钥/平台公钥；当前均未配置，因此真实收款、真实退款、渠道账单对账不可验收。配置后需补齐验签、主动查单、关闭订单、渠道账单下载和沙箱/生产分离，再开放对应模式。
