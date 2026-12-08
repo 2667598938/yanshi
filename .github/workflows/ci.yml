@@ -24,7 +24,7 @@ jobs:
         working-directory: server
     steps:
       - name: 检出代码
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, Node 24; verified 2026-10-29
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6, Node 24; verified 2026-10-29
 
       - name: 安装 Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6, Node 24; verified 2026-10-29
@@ -60,7 +60,7 @@ jobs:
         working-directory: web
     steps:
       - name: 检出代码
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, Node 24; verified 2026-10-29
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6, Node 24; verified 2026-10-29
 
       - name: 安装 Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6, Node 24; verified 2026-10-29
@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, Node 24; verified 2026-10-29
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6, Node 24; verified 2026-10-29
       - name: 构建镜像并验证生产路径
         run: bash deploy/azure/ci-smoke.sh
 
@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - run: python3 tools/codex_queue.py
