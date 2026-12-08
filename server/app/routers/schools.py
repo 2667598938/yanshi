@@ -1,4 +1,4 @@
-"""本人梦校：个人CRUD、多图相册和排序；旧全局目录仅作首次可删除示例。"""
+"""本人梦校及可隐藏的共享目录示例。"""
 
 import json
 from datetime import timedelta
@@ -11,6 +11,7 @@ from ..errors import ApiError, ok
 from ..models import School, Attachment, DeletedBuiltinSchool
 from ..schemas.school import SchoolAlbumAppend, SchoolInput, SchoolUpdate
 from ..serializers import iso
+from ..services.schools import visible_schools
 from ..services.write_guard import account_write
 from ..time import utcnow
 
@@ -21,55 +22,24 @@ router = APIRouter(
 )
 
 
-def initialize_schools(db, user):
-    """首次把全局内置目录复制给本人；之后每次调用再补发缺失的内置院校。
-
-    补发规则（第二批）：只补全局目录里有、本人目录里没有、且本人没有主动
-    删过的 key。主动删过的以 deleted_builtin_schools 登记为准，不复活；
-    本人自建院校与当前梦校选择一律不动。
-    """
-    with account_write(db, user.id):
-        db.refresh(user)
-        existing = set(
-            db.scalars(
-                select(School.key).where(School.owner_id == user.id)
-            ).all()
-        )
-        deleted = set(
-            db.scalars(
-                select(DeletedBuiltinSchool.key).where(
-                    DeletedBuiltinSchool.user_id == user.id
-                )
-            ).all()
-        )
-        for source in db.scalars(
-            select(School).where(School.owner_id.is_(None))
-        ).all():
-            if source.key in existing or source.key in deleted:
-                continue
-            db.add(
-                School(
-                    owner_id=user.id,
-                    key=source.key,
-                    name=source.name,
-                    short=source.short,
-                    logo_key=source.logo_key,
-                    album_keys=source.album_keys,
-                    info=source.info,
-                    is_builtin=source.is_builtin,
-                    sort_order=source.sort_order,
-                    assets_pending=source.assets_pending,
-                )
-            )
-        user.schools_initialized = True
-        db.commit()
-
-
-def owned_school(db, user, key):
-    row = db.scalar(select(School).where(School.key == key, School.owner_id == user.id))
+def require_school(db, user, key):
+    row = db.scalar(visible_schools(user.id).where(School.key == key))
     if not row:
         raise ApiError(404, 40401, "院校不存在")
     return row
+
+
+def personal_override(db, row, user_id):
+    if row.owner_id is not None:
+        return row
+    override = School(
+        owner_id=user_id, key=row.key, name=row.name, short=row.short,
+        logo_key=row.logo_key, album_keys=row.album_keys, info=row.info,
+        is_builtin=row.is_builtin, sort_order=row.sort_order, assets_pending=row.assets_pending,
+        created_at=row.created_at, updated_at=row.updated_at,
+    )
+    db.add(override)
+    return override
 
 
 def validate_school_images(db, keys, user):
@@ -104,20 +74,13 @@ def to_dict(row: School):
 
 @router.get("/schools")
 def list_schools(db=Depends(get_db), user=Depends(get_current_user)):
-    initialize_schools(db, user)
-    rows = db.scalars(
-        select(School)
-        .where(School.owner_id == user.id)
-        .order_by(School.sort_order, School.id)
-    ).all()
+    rows = db.scalars(visible_schools(user.id).order_by(School.sort_order, School.id)).all()
     return ok([to_dict(r) for r in rows])
 
 
 @router.get("/schools/{key}")
 def get_school(key: str, db=Depends(get_db), user=Depends(get_current_user)):
-    initialize_schools(db, user)
-    row = owned_school(db, user, key)
-    return ok(to_dict(row))
+    return ok(to_dict(require_school(db, user, key)))
 
 
 @router.post("/schools")
@@ -125,12 +88,9 @@ def get_school(key: str, db=Depends(get_db), user=Depends(get_current_user)):
 def create_school(
     body: SchoolInput, db=Depends(get_db), admin=Depends(get_current_user)
 ):
-    initialize_schools(db, admin)
     with account_write(db, admin.id):
         validate_school_images(db, [body.logo_key, *body.album_keys], admin)
-        if db.scalar(
-            select(School.id).where(School.key == body.key, School.owner_id == admin.id)
-        ):
+        if db.scalar(visible_schools(admin.id).where(School.key == body.key)):
             raise ApiError(409, 40901, "院校标识已存在")
         now = utcnow()
         row = School(
@@ -156,12 +116,12 @@ def create_school(
 def update_school(
     key: str, body: SchoolUpdate, db=Depends(get_db), admin=Depends(get_current_user)
 ):
-    initialize_schools(db, admin)
     with account_write(db, admin.id):
-        row = owned_school(db, admin, key)
+        row = require_school(db, admin, key)
         if body.expected_updated_at is not None and body.expected_updated_at != iso(row.updated_at):
             raise ApiError(409, 40902, "院校资料已更新，请重置载入最新资料后再保存")
         validate_school_images(db, [body.logo_key or "", *(body.album_keys or [])], admin)
+        row = personal_override(db, row, admin.id)
         if body.name:
             row.name = body.name
         if body.short:
@@ -183,14 +143,14 @@ def update_school(
 def append_school_album(
     key: str, body: SchoolAlbumAppend, db=Depends(get_db), user=Depends(get_current_user)
 ):
-    initialize_schools(db, user)
     with account_write(db, user.id):
-        row = owned_school(db, user, key)
+        row = require_school(db, user, key)
         current = json.loads(row.album_keys or "[]")
         existing_keys = set(current)
         added = list(dict.fromkeys(image for image in body.album_keys if image not in existing_keys))
         if added:
             validate_school_images(db, added, user)
+            row = personal_override(db, row, user.id)
             row.album_keys = json.dumps([*current, *added], ensure_ascii=False)
             row.updated_at = max(utcnow(), row.updated_at + timedelta(microseconds=1))
         db.commit()
@@ -199,17 +159,18 @@ def append_school_album(
 
 @router.delete("/schools/{key}")
 def delete_school(key: str, db=Depends(get_db), user=Depends(get_current_user)):
-    initialize_schools(db, user)
     with account_write(db, user.id):
-        row = owned_school(db, user, key)
-        if row.is_builtin and not db.get(
-            DeletedBuiltinSchool, (user.id, key)
-        ):
+        row = require_school(db, user, key)
+        has_shared_example = row.owner_id is None or row.is_builtin or db.scalar(
+            select(School.id).where(School.owner_id.is_(None), School.key == key).limit(1)
+        ) is not None
+        if has_shared_example and not db.get(DeletedBuiltinSchool, (user.id, key)):
             db.add(
                 DeletedBuiltinSchool(
                     user_id=user.id, key=key, deleted_at=utcnow()
                 )
             )
-        db.delete(row)
+        if row.owner_id is not None:
+            db.delete(row)
         db.commit()
     return ok()
