@@ -1,11 +1,15 @@
 import asyncio
+import contextlib
 import io
 import json
+from typing import ClassVar
+
 import jwt
 import pytest
 from PIL import Image
 from sqlalchemy import delete
-from app.models import RoomMember, User, Attachment
+
+from app.models import Attachment, RoomMember, User
 from app.routers import room_media
 from app.tests.conftest import login
 
@@ -84,7 +88,7 @@ def test_silent_media_peer_loses_access_after_revocation(client, monkeypatch, re
     async def check():
         class Socket:
             app = client.app
-            headers = {"origin": client.app.state.settings.public_origin}
+            headers: ClassVar[dict] = {"origin": client.app.state.settings.public_origin}
 
             def __init__(self):
                 self.welcome = asyncio.Event()
@@ -139,10 +143,8 @@ def test_silent_media_peer_loses_access_after_revocation(client, monkeypatch, re
             assert 4403 in socket.closed
         finally:
             task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await task
-            except asyncio.CancelledError:
-                pass
 
     asyncio.run(check())
 

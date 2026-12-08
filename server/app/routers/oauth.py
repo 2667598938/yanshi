@@ -4,16 +4,16 @@
 渠道未启用时统一返回 403「暂未开放」，前端按 /config/public 下发值灰显入口。
 """
 
-import json
-import secrets
 import base64
 import hashlib
+import json
+import secrets
 from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, clock, get_db

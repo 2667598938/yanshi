@@ -8,7 +8,6 @@ user_id = 当前用户过滤；跨用户访问按不存在处理（404）。
 """
 
 from sqlalchemy import (
-    Boolean,
     Column,
     DateTime,
     Float,
@@ -18,6 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+
 from ..database import Base
 from ..time import utcnow
 

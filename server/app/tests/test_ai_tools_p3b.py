@@ -15,8 +15,10 @@ from app.errors import ApiError
 from app.models import LearningRecord
 from app.services import ai_agent
 from app.tests.conftest import login
-from app.tests.test_ai import friend  # noqa: F401  (复用已登录的成员 fixture)
-from app.tests.test_ai import authorize_test_model
+from app.tests.test_ai import (
+    authorize_test_model,
+    friend,
+)
 from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 
 
@@ -148,7 +150,7 @@ def test_create_tasks_drafts_without_writing_then_confirm_imports_and_undoes(
 def test_create_tasks_invalid_args_rejected_without_draft_or_write(
     client, friend, monkeypatch, bad_tasks
 ):
-    cid, data = chat_with_tools(
+    _cid, data = chat_with_tools(
         client,
         friend,
         monkeypatch,
@@ -172,7 +174,7 @@ def test_execute_tool_create_tasks_validates_and_never_touches_db():
     assert result["draft_tasks"][0]["title"] == "背单词"
     assert result["draft_tasks"][1]["estimated_min"] == 45
     assert "未写入" in result["notice"]
-    with pytest.raises(Exception):
+    with pytest.raises(Exception):  # noqa: B017 - 校验非法参数必须被拒绝，具体异常类型由实现决定
         asyncio.run(
             ai_agent.execute_tool(
                 "create_tasks",
@@ -218,7 +220,7 @@ def test_code_block_fallback_still_works_with_tools(client, friend, monkeypatch)
     block = (
         '计划如下。\n```yanshi_tasks\n{"tasks":[{"title":"代码块任务","estimated_min":20}]}\n```'
     )
-    cid, data = chat_with_tools(client, friend, monkeypatch, [], final=block)
+    _cid, data = chat_with_tools(client, friend, monkeypatch, [], final=block)
     assert data["tools"] == []
     assert data["draft_tasks"] == []
     assert data["suggested_tasks"] == [
@@ -250,7 +252,7 @@ def test_tool_draft_wins_when_both_tool_and_code_block_present(client, friend, m
     block = (
         '计划如下。\n```yanshi_tasks\n{"tasks":[{"title":"代码块任务","estimated_min":20}]}\n```'
     )
-    cid, data = chat_with_tools(
+    _cid, data = chat_with_tools(
         client,
         friend,
         monkeypatch,

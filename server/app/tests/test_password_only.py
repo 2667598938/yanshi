@@ -1,8 +1,8 @@
 """内测登录策略直接校验接口、旧验证码/票据、密码重置与管理员登录。"""
 
 from app.config import Settings
-from app.tests.conftest import login, read_latest_code
 from app.services.transient import digest
+from app.tests.conftest import login, read_latest_code
 
 
 def test_password_only_is_default():

@@ -1,14 +1,16 @@
 import json
 import os
-from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
-from datetime import datetime, timedelta, timezone
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from datetime import UTC, datetime, timedelta, timezone
 from threading import Barrier
 from uuid import uuid4
 
 import pytest
+from conftest import login
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
+from test_ai_platform_gateway import ADMIN, AI, connection, data, upstream  # shared TLS fixture
 
 from app.config import Settings
 from app.database import Base
@@ -23,15 +25,12 @@ from app.models.ai import (
     AIWalletQuote,
     AIWalletRun,
 )
+from app.schemas.ai import AIPlatformChatInput
 from app.seed import seed
 from app.services import ai_wallet
 from app.services.ai_providers import Provider, ProviderError
 from app.services.security import hash_password
-from app.schemas.ai import AIPlatformChatInput
 from app.time import utcnow
-
-from conftest import login
-from test_ai_platform_gateway import ADMIN, AI, connection, data, upstream  # shared TLS fixture
 
 
 @pytest.fixture
@@ -139,7 +138,7 @@ def grant(wallet, units, key="fund-1", minutes=60, **fields):
                 "user_id": uid,
                 "grant_key": key,
                 "units": units,
-                "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat(),
+                "expires_at": (datetime.now(UTC) + timedelta(minutes=minutes)).isoformat(),
                 **fields,
             },
         )
@@ -656,7 +655,7 @@ def test_wallet_reserve_actual_usage_release_and_idempotent_replay(wallet, upstr
 
 def test_wallet_local_grant_cannot_fund_external_model(wallet, upstream):
     client, admin, _, _, uid, _, _ = wallet
-    expiration = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+    expiration = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
     payload = dict(
         user_id=uid, grant_key="local", units=700, expires_at=expiration, scope="local_only"
     )

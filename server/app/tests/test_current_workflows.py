@@ -1,11 +1,14 @@
-import json, uuid
+import json
+import uuid
 from datetime import timedelta
+
 from sqlalchemy import select
-from app.tests.test_ai import friend as friend
+
+from app.models import Audit, DevicePresence, LearningRecord, RoomPresence
 from app.tests.ai_history_fixtures import historical_reply, history_owner
 from app.tests.conftest import login
+from app.tests.test_ai import friend as friend
 from app.tests.test_group_v1 import push
-from app.models import LearningRecord, Audit, RoomPresence, DevicePresence
 from app.time import utcnow
 
 

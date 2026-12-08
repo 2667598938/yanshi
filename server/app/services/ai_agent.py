@@ -8,12 +8,14 @@
 
 import asyncio
 import json
-import re
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
+
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-from sqlalchemy import select, func
+from sqlalchemy import func, select
+
+from ..errors import ApiError
 from ..models import (
     Comment,
     Inspiration,
@@ -25,7 +27,6 @@ from ..models import (
     RoomMember,
     User,
 )
-from ..errors import ApiError
 from ..time import utcnow
 from .ai_search import fetch_search_pages, search_web
 from .ai_stream import OutputTruncated
@@ -208,7 +209,7 @@ def _done_on(data, today):
 def learning_summary(db, user_id, days):
     today = day_key()
     start = (utcnow() + timedelta(hours=8) - timedelta(days=days - 1)).date().isoformat()
-    now_ms = int(utcnow().replace(tzinfo=timezone.utc).timestamp() * 1000)
+    now_ms = int(utcnow().replace(tzinfo=UTC).timestamp() * 1000)
     rows = db.scalars(
         select(LearningRecord).where(
             LearningRecord.user_id == user_id,
@@ -468,7 +469,7 @@ def my_data(db, user_id, sections, limit):
             db.scalar(
                 select(func.count())
                 .select_from(ResourceFavorite)
-                .where(ResourceFavorite.user_id == user_id, ResourceFavorite.active == True)
+                .where(ResourceFavorite.user_id == user_id, ResourceFavorite.active.is_(True))
             )
             or 0
         )

@@ -10,7 +10,6 @@ from ..errors import ApiError
 from ..models import Attachment
 from .image_storage import ImageStorage
 
-
 MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
 

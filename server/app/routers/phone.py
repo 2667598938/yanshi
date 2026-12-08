@@ -1,16 +1,18 @@
 """登录账号绑定手机号；登录渠道关闭时仍由同一后端开关阻止调用。"""
 
 import secrets
+
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
-from ..deps import get_current_user, get_db, audit
+
+from ..deps import audit, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..models import User, UserAuth
 from ..schemas.account import PhoneCodeInput, PhoneVerifyInput
+from ..services.security import user_payload
 from ..services.sms import send_sms
 from ..services.transient import digest
-from ..services.security import user_payload
 
 router = APIRouter(prefix="/api/v1/users/me/phone", tags=["phone"])
 

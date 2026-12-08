@@ -1,7 +1,8 @@
 """Retired global-group grants cannot be used to bypass room consent."""
 
-from app.models import StudyGroupMember, RoomMember
 from sqlalchemy import select
+
+from app.models import RoomMember, StudyGroupMember
 from app.tests.test_sync import headers
 
 

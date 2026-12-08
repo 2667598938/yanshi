@@ -1,7 +1,9 @@
 from pathlib import Path
-from alembic import command
+
 from alembic.config import Config
 from sqlalchemy import select, text
+
+from alembic import command
 from app.config import Settings
 from app.database import make_database
 from app.models import User
@@ -72,8 +74,9 @@ def test_upgrade_legacy_null_mask_preserves_ciphertext_and_schema_matches(tmp_pa
 def test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_consent(
     tmp_path, monkeypatch
 ):
-    from app.models import Room, RoomMember, LearningRecord, SessionFact
     import json
+
+    from app.models import LearningRecord, Room, RoomMember, SessionFact
 
     server = Path(__file__).resolve().parents[2]
     url = "sqlite:///" + (tmp_path / "room-migration.sqlite").as_posix()

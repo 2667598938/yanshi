@@ -13,7 +13,7 @@ def test_health_and_public_config(client):
 
 def test_admin_login_and_member_requires_admin(client):
     admin = login(client, **ADMIN)
-    headers = {"Authorization": "Bearer " + admin["access_token"]}
+    {"Authorization": "Bearer " + admin["access_token"]}
 
     # 普通成员访问后台被拒
     resp = client.get("/api/v1/admin/members", headers={"Authorization": "Bearer bad"})

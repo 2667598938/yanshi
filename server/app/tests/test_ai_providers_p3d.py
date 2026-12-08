@@ -371,7 +371,7 @@ def test_ordinary_user_cannot_write_personal_provider_credentials(client, friend
     assert "fixture-secret" not in result.text
 
 
-def test_claude_chat_works_without_tools(client, friend, monkeypatch):  # noqa: F811
+def test_claude_chat_works_without_tools(client, friend, monkeypatch):
     authorize_test_model(
         monkeypatch,
         provider="anthropic",
@@ -388,7 +388,7 @@ def test_claude_chat_works_without_tools(client, friend, monkeypatch):  # noqa: 
     assert r.json()["data"]["reply"] == "Claude 真实回答"
 
 
-def test_claude_chat_stream_works(client, friend, monkeypatch):  # noqa: F811
+def test_claude_chat_stream_works(client, friend, monkeypatch):
     authorize_test_model(
         monkeypatch,
         provider="anthropic",
@@ -416,7 +416,7 @@ def test_claude_chat_stream_works(client, friend, monkeypatch):  # noqa: F811
     assert "Claude 流式回答" in r.text
 
 
-def test_claude_tools_rejected_with_clear_message(client, friend, monkeypatch):  # noqa: F811
+def test_claude_tools_rejected_with_clear_message(client, friend, monkeypatch):
     authorize_test_model(
         monkeypatch,
         provider="anthropic",

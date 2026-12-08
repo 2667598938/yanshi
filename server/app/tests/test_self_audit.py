@@ -1,12 +1,13 @@
 import json
-from datetime import timedelta, timezone
+from datetime import UTC, timedelta, timezone
+
 from app.models import UserAIKey
+from app.services.ai_context import account_context
+from app.tests.ai_history_fixtures import historical_key, history_owner
+from app.tests.conftest import login
 from app.tests.test_ai import friend
 from app.tests.test_current_workflows import admin, me
 from app.tests.test_group_v1 import push
-from app.tests.ai_history_fixtures import historical_key, history_owner
-from app.tests.conftest import login
-from app.services.ai_context import account_context
 from app.time import utcnow
 
 
@@ -52,8 +53,8 @@ def test_private_note_full_form_does_not_reopen_approved_review(client, friend):
 
 def test_ai_summary_prioritizes_recent_accomplishments_and_balances_lists(client, friend):
     now = utcnow()
-    current = int(now.replace(tzinfo=timezone.utc).timestamp() * 1000)
-    old = int((now - timedelta(days=70)).replace(tzinfo=timezone.utc).timestamp() * 1000)
+    current = int(now.replace(tzinfo=UTC).timestamp() * 1000)
+    old = int((now - timedelta(days=70)).replace(tzinfo=UTC).timestamp() * 1000)
     records = [
         {"id": f"pending-{i}", "type": "task", "title": f"待办{i}", "done": 0} for i in range(20)
     ]

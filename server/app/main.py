@@ -1,8 +1,7 @@
-import secrets
 import asyncio
 import logging
-from contextlib import suppress
-from contextlib import asynccontextmanager
+import secrets
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,35 +9,35 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import BASE_DIR, Settings
 from .database import make_database
 from .errors import install_errors, ok
-from .services import ai_gateway, ai_key, ai_wallet
-from .services.persistent_transient import PersistentTransientStore
 from .routers import (
-    auth,
-    room_media,
     admin,
-    public,
-    sync,
-    room,
-    attachments,
-    schools,
     ai,
     ai_admin,
-    vip,
+    attachments,
+    auth,
     error_types,
-    oauth,
-    messages,
-    resources,
-    resource_review,
-    posts,
-    inspirations,
-    rooms,
-    phone,
     group,
+    group_admission,
+    inspirations,
+    messages,
+    oauth,
+    phone,
+    posts,
+    public,
+    resource_review,
+    resources,
+    room,
+    room_media,
+    rooms,
+    schools,
+    sync,
     time_nodes,
     timer,
-    group_admission,
     v3,
+    vip,
 )
+from .services import ai_gateway, ai_key, ai_wallet
+from .services.persistent_transient import PersistentTransientStore
 
 
 def resolve_secret(settings: Settings) -> str:
@@ -131,6 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health/ready")
     def ready():
         from fastapi.responses import JSONResponse
+
         from .services.readiness import database_ready
 
         healthy = database_ready(app.state.engine)

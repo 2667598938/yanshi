@@ -8,6 +8,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import synonym
+
 from ..database import Base
 from ..time import utcnow
 

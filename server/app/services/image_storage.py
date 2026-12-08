@@ -4,6 +4,7 @@
 view 接口，七牛私有 bucket 由服务端生成短期 S3 签名 URL 后 302 跳转。
 """
 
+import contextlib
 import re
 import shutil
 
@@ -63,10 +64,8 @@ class ImageStorage:
             except FileExistsError:
                 raise ApiError(409, 40901, "图片标识冲突，请重试") from None
             except OSError:
-                try:
+                with contextlib.suppress(OSError):
                     path.unlink(missing_ok=True)
-                except OSError:
-                    pass
                 raise ApiError(507, 50701, "图片保存失败，请稍后重试") from None
         if not self.s.qiniu_access_key:
             raise ApiError(503, 50301, "七牛存储未配置")

@@ -1,12 +1,11 @@
 """v3 端点：CRUD、鉴权隔离、校验、兑换、请假限额、打卡幂等、结转、总览。"""
 
-from datetime import datetime, timedelta, timezone
 import json
+from datetime import UTC, datetime, timedelta, timezone
 
 from sqlalchemy import select
 
 from app.models import LearningRecord
-
 from app.tests.test_attachment import register_friend
 from app.tests.test_group_v1 import headers, push
 from app.tests.test_room import session_record
@@ -16,13 +15,11 @@ BASE = "/api/v1/v3"
 
 
 def today():
-    return (datetime.now(timezone.utc) + timedelta(hours=8)).date().isoformat()
+    return (datetime.now(UTC) + timedelta(hours=8)).date().isoformat()
 
 
 def other_day(offset):
-    return (
-        (datetime.now(timezone.utc) + timedelta(hours=8)).date() + timedelta(days=offset)
-    ).isoformat()
+    return ((datetime.now(UTC) + timedelta(hours=8)).date() + timedelta(days=offset)).isoformat()
 
 
 def session_today(rid, sec):
@@ -31,11 +28,7 @@ def session_today(rid, sec):
     直接定在今天北京时间 12:00 结束；study_date 由服务端按 startedAt
     的北京时间重算，必为今天。
     """
-    noon = (
-        datetime.now(timezone.utc)
-        .astimezone(CN)
-        .replace(hour=12, minute=0, second=0, microsecond=0)
-    )
+    noon = datetime.now(UTC).astimezone(CN).replace(hour=12, minute=0, second=0, microsecond=0)
     end_ms = int(noon.timestamp() * 1000)
     return {
         "id": rid,

@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select, update
 
-from ..deps import require_enabled_feature, audit, get_admin, get_current_user, get_db
+from ..deps import audit, get_admin, get_current_user, get_db, require_enabled_feature
 from ..errors import ApiError, ok
 from ..models import Attachment, Inspiration, User
 from ..schemas.community import (

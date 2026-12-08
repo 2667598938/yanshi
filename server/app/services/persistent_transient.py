@@ -1,13 +1,15 @@
 """共享数据库中的验证码、限流和一次性票据；重启/多进程仍保持原子消费。"""
 
+import secrets
 import threading
 import time
-import secrets
 from contextlib import contextmanager
+
 from sqlalchemy import select
+
 from ..database import begin_development_transaction
-from ..models import TransientState
 from ..errors import ApiError
+from ..models import TransientState
 from . import ai_key
 
 
@@ -21,6 +23,7 @@ class PersistentTransientStore:
             begin_development_transaction(db)
             if db.get_bind().dialect.name != "sqlite":
                 from sqlalchemy import update
+
                 from ..models import User
 
                 db.execute(

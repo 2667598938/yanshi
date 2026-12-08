@@ -10,13 +10,13 @@ from datetime import timedelta
 
 from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
+
 from ..errors import ApiError
 from ..models.ai import AIFreeReservation, AIPlatformAttempt, AIPlatformStatementEntry, AIUsageDaily
 from ..serializers import iso
 from ..time import utcnow
 from .ai_model_governance import lock_configuration, record_change
 from .ai_platform_connections import get_connection
-
 
 PLATFORM_ATTEMPT_TIMEOUT = timedelta(minutes=2)
 

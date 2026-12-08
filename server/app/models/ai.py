@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+
 from ..database import Base
 from ..time import utcnow
 

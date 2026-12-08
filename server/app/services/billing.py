@@ -21,7 +21,8 @@ Settings 里定义一次，其他模块只引用，不各自硬编码。
 - 自习室免费容量：文字房 20/50 人、音视频房 6 人；超出即高级功能。
 """
 
-from ..services.features import has_feature, is_vip as _is_vip
+from ..services.features import has_feature
+from ..services.features import is_vip as _is_vip
 
 # 默认定价（元）。“默认定价，用户可改”——见 Settings 的同名字段。
 VIP_PLANS_DEFAULT = {

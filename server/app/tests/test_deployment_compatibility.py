@@ -7,10 +7,10 @@ from cryptography.exceptions import InvalidTag
 from sqlalchemy import select
 
 from app.models import Attachment
-from app.services import ai_key, ai_images
+from app.services import ai_images, ai_key
 from app.services.image_storage import ImageStorage
 from app.tests.conftest import login
-from app.tests.test_attachment import upload, ah, ADMIN
+from app.tests.test_attachment import ADMIN, ah, upload
 from app.time import utcnow
 
 

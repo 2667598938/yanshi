@@ -1,14 +1,15 @@
 from sqlalchemy import (
-    Column,
-    Integer,
     BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
     String,
     Text,
-    DateTime,
-    Boolean,
-    ForeignKey,
-    CheckConstraint,
 )
+
 from ..database import Base
 from ..time import utcnow
 

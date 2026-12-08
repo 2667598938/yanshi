@@ -4,8 +4,8 @@ from sqlalchemy import select
 
 from ..errors import ApiError
 from ..models import User
-from ..time import utcnow
 from ..models.ai import AIPlatformModel, AIPlatformModelGrant
+from ..time import utcnow
 from .ai_model_governance import (
     get_model,
     lock_configuration,

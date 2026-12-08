@@ -6,9 +6,9 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
-from ..deps import require_enabled_feature, get_admin, get_current_user, get_db
+from ..deps import get_admin, get_current_user, get_db, require_enabled_feature
 from ..errors import ApiError, ok
-from ..models import School, Attachment, DeletedBuiltinSchool
+from ..models import Attachment, DeletedBuiltinSchool, School
 from ..schemas.school import SchoolAlbumAppend, SchoolInput, SchoolUpdate
 from ..serializers import iso
 from ..services.write_guard import account_write

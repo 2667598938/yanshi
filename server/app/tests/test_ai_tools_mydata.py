@@ -13,7 +13,7 @@
 
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 
 import pytest
 from pydantic import ValidationError
@@ -31,8 +31,7 @@ from app.models import (
     User,
 )
 from app.services import ai_agent
-from app.tests.test_ai import ADMIN, friend, h, login  # noqa: F401
-from app.tests.test_ai import authorize_test_model
+from app.tests.test_ai import ADMIN, authorize_test_model, friend, h, login
 from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 
 
@@ -55,7 +54,7 @@ def _add_member(client, email, nickname):
 
 def _seed_user_data(client, uid, marker):
     """给 uid 播一份带 marker 的全分区本人数据；返回播入前的各表行数。"""
-    started = int(datetime(2026, 11, 29, 2, 0, tzinfo=timezone.utc).timestamp() * 1000)
+    started = int(datetime(2026, 11, 29, 2, 0, tzinfo=UTC).timestamp() * 1000)
     records = [
         ("subject-1", {"type": "subject", "id": "subj-math", "name": "数学"}),
         ("prefs-1", {"type": "preferences", "value": {"majorTrack": "econ"}}),

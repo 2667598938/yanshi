@@ -1,14 +1,16 @@
-import io
 import asyncio
+import io
+
 import httpx
 import pytest
 from PIL import Image
 from sqlalchemy import func, select
-from app.models import User, UserAuth, Room
+
+from app.errors import ApiError
+from app.models import Room, User, UserAuth
 from app.routers import oauth
 from app.tests.conftest import login
-from app.tests.test_rooms import make_member, h, ADMIN
-from app.errors import ApiError
+from app.tests.test_rooms import ADMIN, h, make_member
 
 
 def test_primary_admin_payload_marks_backend_only(client):
@@ -162,17 +164,19 @@ def test_github_profile_only_uses_verified_emails(client, monkeypatch):
 def test_media_auth_requires_same_origin_and_room_membership(client):
     from starlette.websockets import WebSocketDisconnect
 
-    with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect(
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(
             "/api/v1/rooms/1/media", headers={"Origin": "https://wrong.example"}
-        ):
-            pass
+        ),
+    ):
+        pass
 
 
 def test_mesh_signaling_uses_authenticated_identity_and_does_not_leak_to_nonmembers(client):
     session = login(client, **ADMIN)
     headers = h(session["access_token"])
-    uid = make_member(client, headers, "media@test.com", "音视频同学")
+    make_member(client, headers, "media@test.com", "音视频同学")
     guest = login(client, "media@test.com", "Friend2028")
     client.app.state.settings.features += ",av_room"
     with client.app.state.session_factory() as db:
@@ -194,7 +198,8 @@ def test_mesh_signaling_uses_authenticated_identity_and_does_not_leak_to_nonmemb
     )
     url = f"/api/v1/rooms/{room['id']}/media"
     origin = {"Origin": client.app.state.settings.public_origin}
-    with client:  # Both sockets share the application's event loop, as with one production worker.
+    # 两层 with 分别表达“事件循环”与“连接”语义，合并后难以定位失败点
+    with client:  # noqa: SIM117
         with client.websocket_connect(url, headers=origin) as first:
             first.send_json({"token": session["access_token"]})
             assert first.receive_json()["peers"] == []

@@ -1,14 +1,17 @@
 """Authenticated single-worker WebRTC signaling for small mesh rooms."""
 
 import asyncio
+import contextlib
 import json
 import time
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
+
 from ..deps import decode
-from ..models import Room, RoomMember, User
 from ..errors import ApiError
+from ..models import Room, RoomMember, User
 from ..services.room import guard_room_type
 from ..services.room_ice import ice_servers
 
@@ -82,10 +85,10 @@ async def signaling(socket: WebSocket, room_id: int):
         while True:
             try:
                 raw = await asyncio.wait_for(socket.receive_text(), timeout=RECHECK_INTERVAL)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 await run_in_threadpool(authorize, socket, room_id, token)
                 if time.monotonic() - last_message >= 60:
-                    raise ValueError("Media connection idle")
+                    raise ValueError("Media connection idle") from None
                 continue
             last_message = time.monotonic()
             if len(raw) > 65536:
@@ -115,7 +118,7 @@ async def signaling(socket: WebSocket, room_id: int):
                 raise ValueError("Unknown signal")
             target = room_peers.get(int(message.get("to", 0)))
             if target and target[0] is not socket:
-                try:
+                with contextlib.suppress(RuntimeError, WebSocketDisconnect):
                     await target[0].send_json(
                         {
                             "type": message["type"],
@@ -124,9 +127,7 @@ async def signaling(socket: WebSocket, room_id: int):
                             "payload": message.get("payload"),
                         }
                     )
-                except (RuntimeError, WebSocketDisconnect):
-                    pass
-    except (ApiError, ValueError, KeyError, TypeError, asyncio.TimeoutError):
+    except (TimeoutError, ApiError, ValueError, KeyError, TypeError):
         await socket.close(code=4403)
     except WebSocketDisconnect:
         pass
@@ -134,9 +135,7 @@ async def signaling(socket: WebSocket, room_id: int):
         if room_peers is not None and uid in room_peers and room_peers[uid][0] is socket:
             del room_peers[uid]
             for peer, _ in list(room_peers.values()):
-                try:
+                with contextlib.suppress(RuntimeError, WebSocketDisconnect):
                     await peer.send_json({"type": "left", "id": uid})
-                except (RuntimeError, WebSocketDisconnect):
-                    pass
             if not room_peers:
                 connections.pop(room_id, None)

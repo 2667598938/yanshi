@@ -7,7 +7,6 @@ import re
 
 from ..errors import ApiError
 
-
 ACTIVE = {"waiting_first_token", "streaming"}
 MAX_EVENT = 1024 * 1024
 LINE_END = re.compile(r"\r\n|[\r\n]")

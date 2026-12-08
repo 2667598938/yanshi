@@ -11,24 +11,24 @@
 import hashlib
 import json
 import threading
-from datetime import timezone
+from datetime import UTC
 
-from sqlalchemy import BLOB, cast, func, select
 from pydantic import ValidationError
+from sqlalchemy import BLOB, cast, func, select
 
+from ..database import begin_development_transaction
 from ..errors import ApiError
 from ..models import (
+    LearningChange,
     LearningOperation,
     LearningRecord,
-    LearningChange,
-    User,
     SessionFact,
+    User,
 )
-from ..schemas.sync import LearningPreferences
 from ..schemas.account import ProfileUpdate
+from ..schemas.sync import LearningPreferences
 from ..time import utcnow
 from .session_records import display_record, refresh_facts
-from ..database import begin_development_transaction
 
 # 允许的学习记录类型（与前端 v0.2 的分表对应；userSchool 为梦校）
 ALLOWED_TYPES = {
@@ -112,7 +112,7 @@ def pull_records(db, user_id: int, since: int | None = None):
             "records": list_records(db, user_id),
             "cursor": latest,
             "hasMore": False,
-            "serverTime": int(utcnow().replace(tzinfo=timezone.utc).timestamp() * 1000),
+            "serverTime": int(utcnow().replace(tzinfo=UTC).timestamp() * 1000),
         }
     changes = db.scalars(
         select(LearningChange)
@@ -147,7 +147,7 @@ def pull_records(db, user_id: int, since: int | None = None):
         ],
         "cursor": cursor,
         "hasMore": cursor < latest,
-        "serverTime": int(utcnow().replace(tzinfo=timezone.utc).timestamp() * 1000),
+        "serverTime": int(utcnow().replace(tzinfo=UTC).timestamp() * 1000),
     }
 
 

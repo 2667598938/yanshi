@@ -2,7 +2,7 @@
 
 from sqlalchemy import select
 
-from ..models import Message, EmailJob
+from ..models import EmailJob, Message
 from ..time import utcnow
 
 

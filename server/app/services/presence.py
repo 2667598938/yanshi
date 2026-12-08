@@ -1,10 +1,11 @@
 import json
-from datetime import timedelta
-from datetime import timezone
-from sqlalchemy import select, delete
-from ..models import DevicePresence, RoomPresence, RoomMember, Room
-from ..time import utcnow
+from datetime import UTC, timedelta
+
+from sqlalchemy import delete, select
+
 from ..errors import ApiError
+from ..models import DevicePresence, Room, RoomMember, RoomPresence
+from ..time import utcnow
 
 WINDOW = 90
 
@@ -128,7 +129,7 @@ def update_presence(db, user, body):
         # Project an effective clock anchor, excluding all pauses. Never use it
         # to create or update a historical learning record.
         detail["focus_started_at"] = (
-            int(now.replace(tzinfo=timezone.utc).timestamp() * 1000) - body.focus_elapsed_sec * 1000
+            int(now.replace(tzinfo=UTC).timestamp() * 1000) - body.focus_elapsed_sec * 1000
         )
     device.detail = json.dumps(detail, ensure_ascii=False)
     db.flush()

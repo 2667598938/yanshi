@@ -1,9 +1,11 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
+
 import pytest
 from sqlalchemy.exc import IntegrityError
+
+from app.models import LearningRecord, SessionFact
 from app.tests.test_sync import headers
-from app.models import SessionFact, LearningRecord
 
 
 def send(c, h, rows):
@@ -18,7 +20,7 @@ def send(c, h, rows):
 
 
 def record(key="valid"):
-    end = int(datetime.now(timezone.utc).timestamp() * 1000)
+    end = int(datetime.now(UTC).timestamp() * 1000)
     return {
         "id": key,
         "type": "session",
@@ -70,7 +72,7 @@ def test_duration_date_and_database_constraints(client):
 
 def test_180_minute_countdown_is_completed_not_timeout(client):
     h = headers(client)
-    end = int(datetime.now(timezone.utc).timestamp() * 1000)
+    end = int(datetime.now(UTC).timestamp() * 1000)
     row = {
         **record("full-180"),
         "startedAt": end - 180 * 60 * 1000,
@@ -108,7 +110,7 @@ def test_overlap_retained_but_not_counted(client):
 
 
 def _window(start_hour, end_hour, key):
-    day = datetime(2026, 10, 26, tzinfo=timezone.utc)
+    day = datetime(2026, 10, 26, tzinfo=UTC)
     return {
         **record(key),
         "plannedMin": 180,
@@ -275,6 +277,7 @@ def test_two_devices_racing_for_global_timer_have_exactly_one_winner(client):
 
 def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(client, monkeypatch):
     from datetime import timedelta
+
     from app.time import utcnow
 
     h = headers(client)

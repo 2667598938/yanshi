@@ -2,6 +2,7 @@
 
 import json
 import uuid
+
 from app.models import Inspiration, LearningChange, LearningRecord
 from app.tests.test_group_v1 import headers, push
 from app.tests.test_room import register_friend

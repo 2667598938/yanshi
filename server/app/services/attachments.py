@@ -1,7 +1,8 @@
 """图片处理与附件编排（私有学习图片：无审核，统一转 JPEG，按用户配额）。"""
 
-import secrets
+import contextlib
 import json
+import secrets
 import tempfile
 import threading
 import warnings
@@ -76,7 +77,10 @@ def transform(upload, *, avatar, max_bytes):
                     image = flat
                 else:
                     image = image.convert("RGB")
-                result = tempfile.SpooledTemporaryFile(max_size=64 * 1024, mode="w+b")
+                # 返回给调用方的临时文件，生命周期由其 with 语句管理，不能用 with 提前关闭
+                result = tempfile.SpooledTemporaryFile(  # noqa: SIM115 - 返回给调用方，不能提前关闭
+                    max_size=64 * 1024, mode="w+b"
+                )
                 image.save(result, format="JPEG", quality=88)
                 size = result.tell()
                 result.seek(0)
@@ -117,8 +121,8 @@ def can_view(row, user, db=None):
     if row.biz_type in {"mistake", "ai"}:
         if row.biz_type == "ai" or db is None:
             return False
+        from ..models import LearningRecord, User
         from .group import can_read
-        from ..models import User, LearningRecord
 
         if not can_read(db, user, db.get(User, row.uploader_id)):
             return False
@@ -237,10 +241,8 @@ def referenced_keys(db, user_id):
     for school in db.scalars(select(School).where(School.owner_id == user_id)).all():
         if school.logo_key:
             keys.add(school.logo_key)
-        try:
+        with contextlib.suppress(TypeError, ValueError):
             keys.update(key for key in json.loads(school.album_keys or "[]") if key)
-        except (TypeError, ValueError):
-            pass
     for row in db.scalars(select(Inspiration).where(Inspiration.user_id == user_id)).all():
         if row.image_key:
             keys.add(row.image_key)
@@ -249,10 +251,8 @@ def referenced_keys(db, user_id):
         .join(AIConversation, AIConversation.id == AIMessage.conversation_id)
         .where(AIConversation.user_id == user_id)
     ).all():
-        try:
+        with contextlib.suppress(TypeError, ValueError):
             keys.update(key for key in json.loads(image_keys or "[]") if key)
-        except (TypeError, ValueError):
-            pass
     return keys
 
 

@@ -1,6 +1,7 @@
 """社区：动态帖子、二级评论、励志区投稿。"""
 
 from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String
+
 from ..database import Base
 from ..time import utcnow
 

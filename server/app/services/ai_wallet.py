@@ -22,7 +22,6 @@ from ..models.ai import (
 from ..time import utcnow
 from . import ai_free_budget, ai_model_governance, ai_platform_connections
 
-
 # This version uses synthetic credits only. It is unreachable in production.
 POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
 QUOTE_LIFETIME = timedelta(minutes=2)

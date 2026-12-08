@@ -1,19 +1,23 @@
 """Owner-only global timer lease and explicit resolution of overlapping history."""
 
-import json, hashlib
-from datetime import timedelta, timezone
+import hashlib
+import json
+from datetime import UTC, timedelta
+from itertools import pairwise
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from ..deps import get_current_user, get_db, audit
-from ..models import TimerLease, LearningRecord, SessionFact
+
+from ..deps import audit, get_current_user, get_db
 from ..errors import ApiError, ok
-from ..time import utcnow
-from ..serializers import iso
+from ..models import LearningRecord, SessionFact, TimerLease
 from ..schemas.session import MIN_START_MS
-from ..services.write_guard import account_write
+from ..serializers import iso
 from ..services.session_records import display_record
 from ..services.sync import execute_commands
+from ..services.write_guard import account_write
+from ..time import utcnow
 
 router = APIRouter(prefix="/api/v1/timer", tags=["timer"])
 
@@ -57,7 +61,7 @@ def start(
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if body.started_at > int(now.replace(tzinfo=timezone.utc).timestamp() * 1000) + 300000:
+        if body.started_at > int(now.replace(tzinfo=UTC).timestamp() * 1000) + 300000:
             raise ApiError(422, 42201, "开始时间不能在未来")
         if (
             row
@@ -228,7 +232,7 @@ def resolve(
         if len(kept) != len(keep_ids):
             raise ApiError(409, 40902, "保留记录不存在，请刷新后处理")
         kept.sort(key=lambda i: (i["started_at"], i["id"]))
-        for prev, current in zip(kept, kept[1:]):
+        for prev, current in pairwise(kept):
             if prev["ended_at"] > current["started_at"]:
                 raise ApiError(400, 40001, "所选保留记录仍互相重叠，请放弃至少一条")
         changes = [

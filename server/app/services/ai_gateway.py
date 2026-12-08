@@ -4,7 +4,6 @@ from ..deps import get_current_user, get_db
 from ..errors import ApiError
 from . import ai_model_governance
 
-
 BILLING_BLOCKED_CODE = 40920
 BILLING_READY = False
 

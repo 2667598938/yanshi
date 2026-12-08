@@ -1,19 +1,19 @@
 """Actual local parsers, owner checks, and unavailable-provider responses."""
 
-from io import BytesIO
 import json
 import struct
 import wave
+from io import BytesIO
 from zipfile import ZipFile
 
-from PIL import Image
 import pytest
+from PIL import Image
+from test_ai_stream_reliability import owner_headers
 
 from app.errors import ApiError
 from app.models import Attachment
 from app.services import ai_audio, ai_documents, ai_images, ai_search
 from app.services.image_storage import ImageStorage
-from test_ai_stream_reliability import owner_headers
 
 
 def office_file(entries):

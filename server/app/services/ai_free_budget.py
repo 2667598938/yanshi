@@ -95,7 +95,7 @@ def reserve(db, run, connection_id, at):
     ).one()
     if mismatches or any(
         used + ceiling > policy["daily_minor"]
-        for used, policy in zip((total, connection_total, model_total), budgets)
+        for used, policy in zip((total, connection_total, model_total), budgets, strict=True)
     ):
         raise ApiError(429, 42926, "免费 AI 今日供应商预算不足")
     db.add(

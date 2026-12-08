@@ -1,6 +1,5 @@
 """资料区入参。"""
 
-from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -30,19 +29,19 @@ class ResourceInput(Strict):
 
 class FavoriteState(Strict):
     favorited: bool
-    expected_revision: Optional[int] = Field(default=None, ge=0)
+    expected_revision: int | None = Field(default=None, ge=0)
 
 
 class ResourceUpdate(Strict):
-    title: Optional[str] = Field(default=None, min_length=2, max_length=80)
-    url: Optional[str] = Field(default=None, min_length=8, max_length=600)
-    code: Optional[str] = Field(default=None, max_length=20)
-    category: Optional[str] = Field(default=None, max_length=20)
-    intro: Optional[str] = Field(default=None, max_length=300)
-    personal_note: Optional[str] = Field(default=None, max_length=1000)
+    title: str | None = Field(default=None, min_length=2, max_length=80)
+    url: str | None = Field(default=None, min_length=8, max_length=600)
+    code: str | None = Field(default=None, max_length=20)
+    category: str | None = Field(default=None, max_length=20)
+    intro: str | None = Field(default=None, max_length=300)
+    personal_note: str | None = Field(default=None, max_length=1000)
     # P5：True=申请精品（审核后生效），False=取消精品标记。
-    is_premium: Optional[bool] = None
-    expected_revision: Optional[int] = Field(default=None, ge=1)
+    is_premium: bool | None = None
+    expected_revision: int | None = Field(default=None, ge=1)
 
     @field_validator("url")
     @classmethod

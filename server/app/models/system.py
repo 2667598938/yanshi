@@ -2,13 +2,14 @@ from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
     Text,
-    Float,
     UniqueConstraint,
 )
+
 from ..database import Base
 from ..time import utcnow
 

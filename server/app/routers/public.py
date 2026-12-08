@@ -1,11 +1,13 @@
 import json
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
+
 from ..deps import get_db
 from ..errors import ok
+from ..legal_text import DISCLAIMER, LEGAL_VERSION, PRIVACY, TERMS
 from ..models import Announcement, Config
 from ..serializers import iso
-from ..legal_text import LEGAL_VERSION, TERMS, PRIVACY, DISCLAIMER
 
 router = APIRouter(prefix="/api/v1", tags=["public"])
 

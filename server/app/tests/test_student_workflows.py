@@ -2,13 +2,15 @@
 
 import asyncio
 import json
-from datetime import timedelta, timezone
+from datetime import UTC, timedelta, timezone
+
 import httpx
 import pytest
+
 from app.errors import ApiError
+from app.models import LearningRecord
 from app.services import ai
 from app.services.ai_context import account_context
-from app.models import LearningRecord
 from app.tests.ai_history_fixtures import historical_reply, history_owner
 from app.tests.test_ai import friend
 from app.tests.test_current_workflows import admin, me
@@ -18,7 +20,7 @@ from app.time import utcnow
 
 def test_pauses_excluded_from_room_display_and_background_keeps_co_study(client, friend):
     ah, uid = admin(client), me(client, friend)
-    now = int(utcnow().replace(tzinfo=timezone.utc).timestamp() * 1000)
+    now = int(utcnow().replace(tzinfo=UTC).timestamp() * 1000)
     body = {
         "device_id": "student-laptop",
         "room_id": 1,
@@ -98,7 +100,7 @@ def test_upstream_noncompletion_and_historical_partial_reply(
 def test_summary_preserves_today_amid_overdue_backlog_with_hard_byte_bound(client, friend):
     now = utcnow()
     day = (now + timedelta(hours=8)).date()
-    stamp = int(now.replace(tzinfo=timezone.utc).timestamp() * 1000)
+    stamp = int(now.replace(tzinfo=UTC).timestamp() * 1000)
     records = [
         {
             "id": f"old-{i}",

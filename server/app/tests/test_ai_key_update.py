@@ -1,12 +1,12 @@
-from app.models import UserAIKey
-from app.tests.test_ai import authorize_test_model, friend
-from app.services.ai_stream import StreamInterrupted
 import asyncio
+
 import pytest
 from starlette.requests import Request
-from app.models import User, AIConversation
-from app.routers.ai import ChatRequest
-from app.routers.ai import chat_stream
+
+from app.models import AIConversation, User, UserAIKey
+from app.routers.ai import ChatRequest, chat_stream
+from app.services.ai_stream import StreamInterrupted
+from app.tests.test_ai import authorize_test_model, friend
 
 
 def test_legacy_credential_cannot_be_read_or_updated_but_owner_can_delete(client, friend):

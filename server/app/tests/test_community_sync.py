@@ -1,5 +1,5 @@
-from app.tests.test_community import ADMIN, h, make_member
 from app.tests.conftest import login
+from app.tests.test_community import ADMIN, h, make_member
 
 
 def test_post_revision_replay_conflict_and_deleted_mirror(client):

@@ -1,12 +1,14 @@
 """后台管理接口（仅管理员）：概览、成员、邀请码、配置、公告、审计、数据导出。"""
 
-from sqlalchemy.exc import IntegrityError
 import json
-from datetime import timedelta, timezone
+from datetime import UTC, date, timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import and_, func, or_, select, update as sa_update
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy import update as sa_update
+from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, get_admin, get_db
 from ..errors import ApiError, ok
@@ -16,6 +18,7 @@ from ..models import (
     Attachment,
     Audit,
     Config,
+    EmailJob,
     FeatureRequest,
     Invite,
     LearningOperation,
@@ -25,7 +28,6 @@ from ..models import (
     RoomMessage,
     RoomPresence,
     User,
-    EmailJob,
 )
 from ..schemas.account import (
     AdminCreateMember,
@@ -41,11 +43,12 @@ from ..services import billing
 from ..services import features as feature_service
 from ..services import room as room_service
 from ..services.group import shared_user_ids
-from ..services.presence import WINDOW
 from ..services.messages import create_message
-from ..services.security import hash_password, new_invite_code
-from ..services.transient import digest
+from ..services.presence import WINDOW
 from ..services.profile import profile_write
+from ..services.security import hash_password, new_invite_code
+from ..services.sync import sync_write_lock
+from ..services.transient import digest
 from ..time import utcnow
 from .vip import FEATURE_LABELS
 
@@ -344,7 +347,7 @@ def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depend
                 raise ApiError(400, 40001, "请指定到期时间")
             until = body.vip_until
             if until.tzinfo:
-                until = until.astimezone(timezone.utc).replace(tzinfo=None)
+                until = until.astimezone(UTC).replace(tzinfo=None)
             if until <= now:
                 raise ApiError(400, 40001, "到期时间必须晚于当前时间")
             user.vip_permanent, user.vip_until = False, until
@@ -763,10 +766,6 @@ def audit_logs(
 
 
 # ---------------------------------------------------------------- 站点配置
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from datetime import date
-from ..services.sync import sync_write_lock
-
 CONFIG_WHITELIST = {"site_name", "exam_date", "exam_year", "registration_open"}
 
 

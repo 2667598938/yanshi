@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import StreamRequestHandler, ThreadingTCPServer
 
 import pytest
+from conftest import login
 from sqlalchemy import update
 
 from app.config import Settings
@@ -25,9 +26,6 @@ from app.models.ai import (
 from app.services import ai_providers
 from app.services.security import hash_password
 from app.time import utcnow
-
-from conftest import login
-
 
 ADMIN = "/api/v1/admin/ai"
 AI = "/api/v1/ai"
@@ -934,10 +932,11 @@ def test_production_requires_independent_key(secret):
 def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, monkeypatch):
     from pathlib import Path
 
-    from alembic import command
     from alembic.config import Config
     from sqlalchemy import create_engine, inspect, text
     from sqlalchemy.orm import Session
+
+    from alembic import command
 
     root = Path(__file__).resolve().parents[2]
     config = Config(str(root / "alembic.ini"))

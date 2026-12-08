@@ -1,6 +1,7 @@
 """自习室入参。"""
 
-from typing import Literal, Optional
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -12,9 +13,9 @@ class HeartbeatInput(BaseModel):
     subject_name: str = Field(default="", max_length=100)
     activity_type: str = Field(default="", max_length=20)
     mode: str = Field(default="", max_length=12)
-    focus_started_at: Optional[int] = Field(default=None, ge=0)
+    focus_started_at: int | None = Field(default=None, ge=0)
     # Display only; learning totals are still derived from validated session facts.
-    focus_elapsed_sec: Optional[int] = Field(default=None, ge=0, le=10800)
+    focus_elapsed_sec: int | None = Field(default=None, ge=0, le=10800)
 
 
 class MessageInput(BaseModel):
@@ -37,7 +38,7 @@ class RoomCreate(BaseModel):
 
     name: str = Field(min_length=2, max_length=20)
     room_type: Literal["text_room", "av_room"] = "text_room"
-    capacity: Optional[Literal[6, 20, 25, 50, 100]] = None
+    capacity: Literal[6, 20, 25, 50, 100] | None = None
     media_mode: Literal["mesh", "sfu"] = "mesh"
     intro: str = Field(default="", max_length=200)
     visibility: Literal["public", "private"] = "private"
@@ -46,12 +47,12 @@ class RoomCreate(BaseModel):
 class RoomUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    name: Optional[str] = Field(default=None, min_length=2, max_length=20)
-    intro: Optional[str] = Field(default=None, max_length=200)
-    visibility: Optional[Literal["public", "private"]] = None
-    room_type: Optional[Literal["text_room", "av_room"]] = None
-    capacity: Optional[Literal[6, 20, 25, 50, 100]] = None
-    media_mode: Optional[Literal["mesh", "sfu"]] = None
+    name: str | None = Field(default=None, min_length=2, max_length=20)
+    intro: str | None = Field(default=None, max_length=200)
+    visibility: Literal["public", "private"] | None = None
+    room_type: Literal["text_room", "av_room"] | None = None
+    capacity: Literal[6, 20, 25, 50, 100] | None = None
+    media_mode: Literal["mesh", "sfu"] | None = None
 
 
 class RoomJoin(BaseModel):

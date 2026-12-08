@@ -4,14 +4,12 @@
 在线 / 正在学由心跳维持（room_presence），与学习记录解耦。
 """
 
-from .group import shared_user_ids
-from .presence import WINDOW as ONLINE_WINDOW_SEC
 import secrets
 import string
-import time
 import threading
-from functools import wraps
+import time
 from datetime import datetime, timedelta, timezone
+from functools import wraps
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
@@ -32,6 +30,8 @@ from ..time import utcnow
 from . import billing
 from . import messages as message_service
 from .features import is_vip
+from .group import shared_user_ids
+from .presence import WINDOW as ONLINE_WINDOW_SEC
 
 # 中国时区固定 UTC+8（无夏令时），用固定偏移避免依赖系统时区库
 CN = timezone(timedelta(hours=8))
@@ -170,7 +170,7 @@ def room_summary(
                     (
                         (User.id == user.id)
                         | (
-                            (User.is_private_mode == False)
+                            (User.is_private_mode.is_(False))
                             & User.id.in_(shared_user_ids(user.id, room.id))
                         )
                     ),
@@ -319,7 +319,7 @@ def _require_large_room_vip(user, room_type, capacity):
                 403,
                 40301,
                 f"{capacity} 人房间为 VIP 高级功能（月/季/年），"
-                f"{room_type == 'av_room' and '音视频房' or '文字房'}免费容量为 {free} 人；"
+                f"{(room_type == 'av_room' and '音视频房') or '文字房'}免费容量为 {free} 人；"
                 "开通 VIP 见会员中心，基础房间不受影响",
             )
 

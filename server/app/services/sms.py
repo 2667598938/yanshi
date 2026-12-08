@@ -4,13 +4,15 @@ import hashlib
 import hmac
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 import httpx
+
 from ..errors import ApiError
 
 
 def tencent_headers(settings, payload, timestamp):
-    date = datetime.fromtimestamp(timestamp, timezone.utc).strftime("%Y-%m-%d")
+    date = datetime.fromtimestamp(timestamp, UTC).strftime("%Y-%m-%d")
     host, content_type = "sms.tencentcloudapi.com", "application/json; charset=utf-8"
     signed = "content-type;host"
     canonical = "\n".join(

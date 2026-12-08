@@ -8,7 +8,6 @@ import httpx
 
 from ..errors import ApiError
 
-
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MAX_TRANSCRIPT_BYTES = 128 * 1024
 FORMATS = {
@@ -48,38 +47,35 @@ async def audio_request(target, endpoint, limit, expected_media, **payload):
         raise ApiError(503, 50301, "语音服务商凭据未配置")
     try:
         async with asyncio.timeout(45):
-            async with httpx.AsyncClient(
-                timeout=30, trust_env=False, follow_redirects=False
-            ) as client:
-                async with client.stream(
+            async with (
+                httpx.AsyncClient(timeout=30, trust_env=False, follow_redirects=False) as client,
+                client.stream(
                     "POST",
                     target.base_url.rstrip("/") + endpoint,
                     headers={"Authorization": f"Bearer {target.api_key}"},
                     **payload,
-                ) as response:
-                    hints = {
-                        401: "语音服务商凭据无效",
-                        403: "当前账号缺少语音模型权限",
-                        404: "语音模型或接口不可用",
-                        429: "语音服务商额度不足或请求过多",
-                    }
-                    if response.status_code != 200:
-                        raise ApiError(
-                            502, 50201, hints.get(response.status_code, "语音服务暂时不可用")
-                        )
-                    if (
-                        response.headers.get("content-type", "").split(";")[0].lower()
-                        != expected_media
-                    ):
-                        raise ApiError(502, 50201, "语音服务返回了未知响应格式")
-                    output = bytearray()
-                    async for chunk in response.aiter_bytes(chunk_size=8192):
-                        output.extend(chunk)
-                        if len(output) > limit:
-                            raise ApiError(502, 50201, "语音服务响应超出大小限制")
-                    if not output:
-                        raise ApiError(502, 50201, "语音服务未返回有效内容")
-                    return bytes(output)
+                ) as response,
+            ):
+                hints = {
+                    401: "语音服务商凭据无效",
+                    403: "当前账号缺少语音模型权限",
+                    404: "语音模型或接口不可用",
+                    429: "语音服务商额度不足或请求过多",
+                }
+                if response.status_code != 200:
+                    raise ApiError(
+                        502, 50201, hints.get(response.status_code, "语音服务暂时不可用")
+                    )
+                if response.headers.get("content-type", "").split(";")[0].lower() != expected_media:
+                    raise ApiError(502, 50201, "语音服务返回了未知响应格式")
+                output = bytearray()
+                async for chunk in response.aiter_bytes(chunk_size=8192):
+                    output.extend(chunk)
+                    if len(output) > limit:
+                        raise ApiError(502, 50201, "语音服务响应超出大小限制")
+                if not output:
+                    raise ApiError(502, 50201, "语音服务未返回有效内容")
+                return bytes(output)
     except (httpx.HTTPError, TimeoutError):
         raise ApiError(502, 50201, "语音服务连接失败或超时") from None
 

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from ..deps import require_enabled_feature, audit, get_current_user, get_db
+from ..deps import audit, get_current_user, get_db, require_enabled_feature
 from ..errors import ApiError, ok
 from ..models import Comment, Post, User
 from ..schemas.community import CommentInput, PostInput, PostUpdate

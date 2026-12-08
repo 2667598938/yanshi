@@ -1,8 +1,9 @@
 """账号名额独立于房间容量；0表示不设置账号数上限。"""
 
 from sqlalchemy import select, update
-from ..models import User
+
 from ..errors import ApiError
+from ..models import User
 
 
 def check_capacity(db, settings):

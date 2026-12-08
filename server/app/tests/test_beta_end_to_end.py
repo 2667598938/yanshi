@@ -1,7 +1,8 @@
 """密码内测策略下的历史 AI 管理和自习室闭环。"""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
+
 from app.tests.ai_history_fixtures import historical_key, historical_reply
 from app.tests.conftest import login
 from app.tests.test_rooms import h, make_member
@@ -148,7 +149,7 @@ def test_private_room_code_presence_privacy_and_global_timer(client):
     session = {
         "session_id": "desktop-round",
         "device_id": "desktop",
-        "started_at": int(datetime.now(timezone.utc).timestamp() * 1000),
+        "started_at": int(datetime.now(UTC).timestamp() * 1000),
     }
     assert client.post("/api/v1/timer/start", headers=owner, json=session).status_code == 200
     assert (

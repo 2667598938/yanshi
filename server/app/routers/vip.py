@@ -4,7 +4,7 @@ import math
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select, update, or_
+from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, get_current_user, get_db
@@ -13,9 +13,9 @@ from ..models import FeatureRequest, Invite
 from ..schemas.account import FeatureRequestInput, VipRedeemInput
 from ..serializers import iso
 from ..services import billing
+from ..services.features import is_vip as user_is_vip
 from ..services.transient import digest
 from ..time import utcnow
-from ..services.features import is_vip as user_is_vip
 
 router = APIRouter(prefix="/api/v1", tags=["vip"])
 

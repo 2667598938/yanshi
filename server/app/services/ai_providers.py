@@ -9,14 +9,13 @@ import re
 import socket
 import ssl
 import time
-from io import BufferedReader, BytesIO, RawIOBase
 from functools import partial
+from io import BufferedReader, BytesIO, RawIOBase
 from urllib.parse import urlencode, urlsplit
 
 from PIL import Image
 
 from ..errors import ApiError
-
 
 _LOGGER = logging.getLogger("yanshi.ai")
 

@@ -1,10 +1,8 @@
 """Extract private request-scoped documents with bounded inputs and citations."""
 
 import importlib.util
-from io import BytesIO
 import json
 import os
-from pathlib import Path
 import posixpath
 import re
 import shutil
@@ -12,11 +10,12 @@ import subprocess
 import sys
 import tempfile
 import threading
+from io import BytesIO
+from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
 from ..errors import ApiError
-
 
 MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
 MAX_SECTIONS = 80

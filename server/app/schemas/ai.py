@@ -1,13 +1,14 @@
 """AI 入参。"""
 
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Literal
+
 from pydantic import (
+    UUID4,
     BaseModel,
     ConfigDict,
     Field,
     SecretStr,
     StringConstraints,
-    UUID4,
     model_validator,
 )
 
@@ -31,11 +32,11 @@ class ChatInput(BaseModel):
 
     scene: Scene = "general"
     content: str = Field(min_length=1, max_length=4000)
-    conversation_id: Optional[int] = None
+    conversation_id: int | None = None
     image_keys: list[str] = Field(default_factory=list, max_length=4)
     use_tools: bool = False
     use_search: bool = False
-    context: Optional[dict] = None  # 复盘等场景附带的本地统计数据
+    context: dict | None = None  # 复盘等场景附带的本地统计数据
 
 
 class MistakeExtractInput(BaseModel):
@@ -69,14 +70,14 @@ class AIPreferencesInput(BaseModel):
 
 class AIKeyInput(BaseModel):
     # None = 未指定：由服务端按服务商自动探测（见 save_key）；显式 true/false 为手动改写。
-    supports_images: Optional[bool] = None
-    supports_tools: Optional[bool] = None
+    supports_images: bool | None = None
+    supports_tools: bool | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     provider: Provider = "deepseek"
     base_url: str = Field(default="", max_length=200)
     model: str = Field(default="", max_length=120)
-    api_key: Optional[str] = Field(default=None, min_length=8, max_length=400)
+    api_key: str | None = Field(default=None, min_length=8, max_length=400)
 
 
 class AIModelsInput(BaseModel):

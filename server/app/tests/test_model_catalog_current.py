@@ -1,8 +1,10 @@
 import asyncio
+
 import httpx
 import pytest
-from app.tests.test_ai import friend
+
 from app.services.ai import fetch_models
+from app.tests.test_ai import friend
 
 
 @pytest.mark.parametrize(

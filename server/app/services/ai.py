@@ -22,6 +22,7 @@ from contextlib import aclosing
 
 import httpx
 
+from ..errors import ApiError
 from .ai_stream import (
     OutputTruncated,
     StreamInterrupted,
@@ -30,7 +31,6 @@ from .ai_stream import (
     sse_data,
     token_observation,
 )
-from ..errors import ApiError
 
 ANTHROPIC_VERSION = "2023-06-01"
 
@@ -438,43 +438,43 @@ async def stream_anthropic(
     saw_content = False
     request_id = None
     try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(90, connect=15), trust_env=False
-        ) as client:
-            async with client.stream(
+        async with (
+            httpx.AsyncClient(timeout=httpx.Timeout(90, connect=15), trust_env=False) as client,
+            client.stream(
                 "POST",
                 _anthropic_endpoint(base_url),
                 headers={**_anthropic_headers(api_key), "Accept": "text/event-stream"},
                 json=payload,
-            ) as resp:
-                request_id = response_request_id(resp.headers, api_key)
-                if resp.status_code != 200:
-                    await resp.aread()
-                    raise ApiError(502, 50201, _anthropic_error_hint(resp.status_code))
-                async for data in sse_data(resp.aiter_bytes()):
-                    if finished:
-                        raise StreamInterrupted("Claude 在结束标记后继续输出")
-                    obj = decode_event(data)
-                    if obj.get("type") == "error":
-                        raise ApiError(502, 50201, "Claude 返回流式错误，请检查模型权限和额度")
-                    if obj.get("type") == "message_start":
-                        start_usage = (obj.get("message") or {}).get("usage") or {}
-                        usage = {
-                            "prompt_tokens": start_usage.get("input_tokens"),
-                            "completion_tokens": start_usage.get("output_tokens"),
-                        }
-                    elif obj.get("type") == "content_block_delta":
-                        delta = (obj.get("delta") or {}).get("text")
-                        if isinstance(delta, str) and delta:
-                            saw_content = True
-                            yield {"delta": delta}
-                    elif obj.get("type") == "message_delta":
-                        delta_usage = obj.get("usage") or {}
-                        if delta_usage.get("output_tokens") is not None:
-                            usage["completion_tokens"] = delta_usage["output_tokens"]
-                        stop_reason = (obj.get("delta") or {}).get("stop_reason") or stop_reason
-                    elif obj.get("type") == "message_stop":
-                        finished = True
+            ) as resp,
+        ):
+            request_id = response_request_id(resp.headers, api_key)
+            if resp.status_code != 200:
+                await resp.aread()
+                raise ApiError(502, 50201, _anthropic_error_hint(resp.status_code))
+            async for data in sse_data(resp.aiter_bytes()):
+                if finished:
+                    raise StreamInterrupted("Claude 在结束标记后继续输出")
+                obj = decode_event(data)
+                if obj.get("type") == "error":
+                    raise ApiError(502, 50201, "Claude 返回流式错误，请检查模型权限和额度")
+                if obj.get("type") == "message_start":
+                    start_usage = (obj.get("message") or {}).get("usage") or {}
+                    usage = {
+                        "prompt_tokens": start_usage.get("input_tokens"),
+                        "completion_tokens": start_usage.get("output_tokens"),
+                    }
+                elif obj.get("type") == "content_block_delta":
+                    delta = (obj.get("delta") or {}).get("text")
+                    if isinstance(delta, str) and delta:
+                        saw_content = True
+                        yield {"delta": delta}
+                elif obj.get("type") == "message_delta":
+                    delta_usage = obj.get("usage") or {}
+                    if delta_usage.get("output_tokens") is not None:
+                        usage["completion_tokens"] = delta_usage["output_tokens"]
+                    stop_reason = (obj.get("delta") or {}).get("stop_reason") or stop_reason
+                elif obj.get("type") == "message_stop":
+                    finished = True
     except ApiError as error:
         error.observation = token_observation(
             usage, request_id, int((time.monotonic() - started) * 1000)
@@ -611,61 +611,61 @@ async def stream_openai_compat(url: str, api_key: str, payload: dict, label: str
         if attempt == 0:
             body["stream_options"] = {"include_usage": True}
         try:
-            async with httpx.AsyncClient(
-                timeout=httpx.Timeout(90, connect=15), trust_env=False
-            ) as client:
-                async with client.stream("POST", url, headers=headers, json=body) as resp:
-                    request_id = response_request_id(resp.headers, api_key)
-                    if resp.status_code == 400 and attempt == 0:
-                        detail = bytearray()
-                        async for piece in resp.aiter_bytes(chunk_size=4096):
-                            detail.extend(piece)
-                            if len(detail) >= 16384:
-                                break
-                        try:
-                            upstream = json.loads(detail).get("error") or {}
-                        except (ValueError, AttributeError):
-                            upstream = {}
-                        if isinstance(upstream, dict) and upstream.get("param") == "stream_options":
-                            continue
-                    if resp.status_code != 200:
-                        hint = {
-                            401: "API Key 无效或已失效",
-                            403: "模型权限不足",
-                            404: "模型不可用，请检查模型名",
-                            429: "调用频率超限或额度不足",
-                        }.get(resp.status_code)
-                        raise ApiError(502, 50201, hint or f"{label}服务暂时不可用，请稍后重试")
-                    async for data in sse_data(resp.aiter_bytes()):
-                        if done_marker:
+            async with (
+                httpx.AsyncClient(timeout=httpx.Timeout(90, connect=15), trust_env=False) as client,
+                client.stream("POST", url, headers=headers, json=body) as resp,
+            ):
+                request_id = response_request_id(resp.headers, api_key)
+                if resp.status_code == 400 and attempt == 0:
+                    detail = bytearray()
+                    async for piece in resp.aiter_bytes(chunk_size=4096):
+                        detail.extend(piece)
+                        if len(detail) >= 16384:
+                            break
+                    try:
+                        upstream = json.loads(detail).get("error") or {}
+                    except (ValueError, AttributeError):
+                        upstream = {}
+                    if isinstance(upstream, dict) and upstream.get("param") == "stream_options":
+                        continue
+                if resp.status_code != 200:
+                    hint = {
+                        401: "API Key 无效或已失效",
+                        403: "模型权限不足",
+                        404: "模型不可用，请检查模型名",
+                        429: "调用频率超限或额度不足",
+                    }.get(resp.status_code)
+                    raise ApiError(502, 50201, hint or f"{label}服务暂时不可用，请稍后重试")
+                async for data in sse_data(resp.aiter_bytes()):
+                    if done_marker:
+                        raise StreamInterrupted("模型在结束标记后继续输出")
+                    if data.strip() == "[DONE]":
+                        done_marker = True
+                        continue
+                    obj = decode_event(data)
+                    if obj.get("error"):
+                        raise ApiError(502, 50201, "模型返回流式错误，请检查模型权限和额度")
+                    if obj.get("usage"):
+                        usage = obj["usage"]
+                    choices = obj.get("choices") or []
+                    if choices:
+                        if not isinstance(choices, list) or not isinstance(choices[0], dict):
+                            raise StreamInterrupted("模型流式内容格式无效")
+                        choice = choices[0]
+                        delta_frame = choice.get("delta") or {}
+                        if not isinstance(delta_frame, dict):
+                            raise StreamInterrupted("模型流式内容格式无效")
+                        delta = delta_frame.get("content")
+                        if finish_reason and (delta or choice.get("finish_reason")):
                             raise StreamInterrupted("模型在结束标记后继续输出")
-                        if data.strip() == "[DONE]":
-                            done_marker = True
-                            continue
-                        obj = decode_event(data)
-                        if obj.get("error"):
-                            raise ApiError(502, 50201, "模型返回流式错误，请检查模型权限和额度")
-                        if obj.get("usage"):
-                            usage = obj["usage"]
-                        choices = obj.get("choices") or []
-                        if choices:
-                            if not isinstance(choices, list) or not isinstance(choices[0], dict):
+                        if choice.get("finish_reason"):
+                            finish_reason = choice["finish_reason"]
+                        if delta:
+                            if not isinstance(delta, str):
                                 raise StreamInterrupted("模型流式内容格式无效")
-                            choice = choices[0]
-                            delta_frame = choice.get("delta") or {}
-                            if not isinstance(delta_frame, dict):
-                                raise StreamInterrupted("模型流式内容格式无效")
-                            delta = delta_frame.get("content")
-                            if finish_reason and (delta or choice.get("finish_reason")):
-                                raise StreamInterrupted("模型在结束标记后继续输出")
-                            if choice.get("finish_reason"):
-                                finish_reason = choice["finish_reason"]
-                            if delta:
-                                if not isinstance(delta, str):
-                                    raise StreamInterrupted("模型流式内容格式无效")
-                                saw_content = True
-                                yield {"delta": delta}
-                    break
+                            saw_content = True
+                            yield {"delta": delta}
+                break
         except ApiError as error:
             error.observation = token_observation(
                 usage, request_id, int((time.monotonic() - started) * 1000)

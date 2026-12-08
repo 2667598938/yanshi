@@ -1,13 +1,15 @@
 from typing import Literal
+
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
-from ..deps import get_current_user, get_db, get_admin
-from ..models import User, RoomMember, Room
-from ..schemas.room import HeartbeatInput
-from ..services.presence import member_states, update_presence
 from pydantic import Field
-from ..errors import ok, ApiError
-from ..services.group import shared_user_ids, shared_records, shared_changes
+from sqlalchemy import select
+
+from ..deps import get_admin, get_current_user, get_db
+from ..errors import ApiError, ok
+from ..models import Room, RoomMember, User
+from ..schemas.room import HeartbeatInput
+from ..services.group import shared_changes, shared_records, shared_user_ids
+from ..services.presence import member_states, update_presence
 
 router = APIRouter(prefix="/api/v1", tags=["study-group"])
 

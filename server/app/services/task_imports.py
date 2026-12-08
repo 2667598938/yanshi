@@ -1,18 +1,20 @@
 import json
-from datetime import timezone
+from datetime import UTC
+
 from sqlalchemy import select
+
+from ..errors import ApiError
 from ..models import (
-    AITaskImport,
-    AIMessage,
     AIConversation,
-    LearningRecord,
+    AIMessage,
+    AITaskImport,
     LearningOperation,
+    LearningRecord,
     User,
 )
-from ..errors import ApiError
+from .ai_context import subject_catalog
 from .ai_tasks import message_tasks
 from .sync import execute_commands, sync_write_lock
-from .ai_context import subject_catalog
 
 
 def owned_message(db, user, mid):
@@ -92,7 +94,7 @@ def import_tasks(db, user, mid, selected, edits=None):
                 raise ApiError(409, 40901, "该回复已导入，不能更换选项或修正内容再次导入")
             db.commit()
             return receipt_state(receipt)
-        stamp = int(m.created_at.replace(tzinfo=timezone.utc).timestamp() * 1000)
+        stamp = int(m.created_at.replace(tzinfo=UTC).timestamp() * 1000)
         changes = []
         catalog = subject_catalog(db, user.id)
         valid_ids = {s["id"] for s in catalog}

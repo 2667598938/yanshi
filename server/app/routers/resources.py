@@ -1,14 +1,14 @@
+"""资料区：VIP 发布、后端脱敏、点赞、收藏、编辑删除。"""
+
 import json
 from types import SimpleNamespace
-
-"""资料区：VIP 发布、后端脱敏、点赞、收藏、编辑删除。"""
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import func, select, update, case, or_, type_coerce, JSON
+from sqlalchemy import JSON, case, func, or_, select, type_coerce, update
 from sqlalchemy.exc import IntegrityError
 
-from ..deps import require_enabled_feature, audit, get_current_user, get_db
+from ..deps import audit, get_current_user, get_db, require_enabled_feature
 from ..errors import ApiError, ok
 from ..models import Resource, ResourceFavorite, ResourceLike, User
 from ..schemas.content import FavoriteState, ResourceInput, ResourceUpdate

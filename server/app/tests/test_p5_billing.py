@@ -11,9 +11,9 @@
 
 import uuid
 
-from app.tests.conftest import login
 from app.models import AIUsageDaily
 from app.services.ai_usage import day_key
+from app.tests.conftest import login
 from app.tests.test_rooms import ADMIN, h, make_member
 
 
@@ -182,6 +182,7 @@ def test_vip_plans_default_pricing(client):
 
 def test_vip_expires_by_until_and_plans_cover_terms(client):
     from datetime import timedelta
+
     from sqlalchemy import select
 
     from app.models import User

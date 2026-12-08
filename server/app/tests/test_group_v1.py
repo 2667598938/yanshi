@@ -2,7 +2,9 @@
 
 import json
 import uuid
+
 from sqlalchemy import select
+
 from app.models import LearningRecord, TimeNode
 from app.services.ai import build_messages
 from app.services.ai_context import account_context

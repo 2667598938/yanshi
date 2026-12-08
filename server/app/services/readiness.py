@@ -1,5 +1,6 @@
 from alembic.script import ScriptDirectory
 from sqlalchemy import text
+
 from ..config import BASE_DIR
 
 

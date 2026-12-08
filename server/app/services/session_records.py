@@ -1,8 +1,10 @@
 """Validated session projection and conservative interval conflict detection."""
 
 import json
+
 from sqlalchemy import select
-from ..models import SessionFact, LearningRecord, LearningChange
+
+from ..models import LearningChange, LearningRecord, SessionFact
 from ..schemas.session import normalize_session
 
 

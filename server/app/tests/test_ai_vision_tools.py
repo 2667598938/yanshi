@@ -1,11 +1,13 @@
 import json
-from concurrent.futures import ThreadPoolExecutor
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
+
+from app.tests.conftest import login
 from app.tests.test_ai import authorize_test_model, friend
 from app.tests.test_attachment import upload
-from app.tests.conftest import login
 from app.tests.test_community import ADMIN, h
 from app.tests.test_sync import send, session
 

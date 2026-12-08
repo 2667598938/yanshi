@@ -4,10 +4,11 @@ import socket
 
 import httpx
 import pytest
+
+from app.config import Settings
 from app.errors import ApiError
 from app.services import ai, ai_agent
 from app.services.outbound import validate_ai_base
-from app.config import Settings
 
 
 def mock_async(monkeypatch, handler):

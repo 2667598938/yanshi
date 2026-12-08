@@ -1,11 +1,13 @@
 import json
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+
 from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
-from ..deps import get_admin, get_db, audit
-from ..models import Resource, User
+
+from ..deps import audit, get_admin, get_db
 from ..errors import ApiError, ok
+from ..models import Resource, User
 from ..services.messages import create_message
 from ..time import utcnow
 

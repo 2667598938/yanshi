@@ -3,15 +3,16 @@
 import json
 
 from sqlalchemy import event, select
+
 from app.models import (
-    User,
+    LearningChange,
+    LearningRecord,
     Room,
     RoomMember,
+    SessionFact,
     StudyGroup,
     StudyGroupMember,
-    LearningRecord,
-    SessionFact,
-    LearningChange,
+    User,
 )
 from app.tests.conftest import login
 from app.tests.test_group_v1 import push
@@ -109,7 +110,7 @@ def test_public_room_requires_invitation_or_owner_approval_before_any_member_dat
 ):
     ah = admin(client)
     aid, a = account(client, ah, 1)
-    bid, b = account(client, ah, 2)
+    _bid, b = account(client, ah, 2)
     r = room(client, a, visibility="public")
     rid = r["id"]
     push(client, a, [{"id": "history", "type": "task", "title": "加入前的历史任务"}])
@@ -387,8 +388,9 @@ def test_100_member_room_list_and_presence_use_constant_number_of_queries(client
 
 
 def test_seed_never_rejoins_or_creates_friendship_on_redeployment(client):
-    from app.seed import seed
     from sqlalchemy import delete
+
+    from app.seed import seed
 
     with client.app.state.session_factory() as db:
         db.execute(delete(RoomMember))

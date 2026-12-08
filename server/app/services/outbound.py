@@ -3,6 +3,7 @@
 import ipaddress
 import socket
 from urllib.parse import urlsplit
+
 from ..errors import ApiError
 
 _LOCAL_SUFFIXES = (".localhost", ".local", ".internal")
@@ -27,7 +28,7 @@ def _address_is_private(hostname: str) -> bool:
             except ValueError:
                 return True
         if not addresses:
-            raise ApiError(400, 40001, "AI服务地址无法解析")
+            raise ApiError(400, 40001, "AI服务地址无法解析") from None
     return any(not address.is_global for address in addresses)
 
 
@@ -50,7 +51,6 @@ def validate_ai_base(settings, base):
     private = _address_is_private(hostname)
     if private and not (settings.environment != "production" and settings.ai_allow_private_hosts):
         raise ApiError(400, 40001, "AI服务地址不能指向本机或内网")
-    if settings.environment == "production":
-        if url.scheme != "https" or port not in (None, 443):
-            raise ApiError(400, 40001, "生产环境仅支持公网 HTTPS 服务商地址")
+    if settings.environment == "production" and (url.scheme != "https" or port not in (None, 443)):
+        raise ApiError(400, 40001, "生产环境仅支持公网 HTTPS 服务商地址")
     return base

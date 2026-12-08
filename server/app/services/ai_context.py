@@ -1,11 +1,13 @@
 """Owner-only, bounded summaries. Today's work survives overdue backlogs."""
 
 import json
-from datetime import datetime, timedelta, timezone
-from sqlalchemy import select, func
+from datetime import UTC, datetime, timedelta, timezone
+
+from sqlalchemy import func, select
+
 from ..models import LearningRecord, RoomPresence
 from ..time import utcnow
-from .presence import primary, active_devices
+from .presence import active_devices, primary
 from .session_records import display_record
 
 CN = timezone(timedelta(hours=8))
@@ -229,7 +231,7 @@ def account_context(db, user_id, budget=6000, scene="review"):
         anchor = detail.get("focus_started_at")
         if anchor:
             optional["current_focus_seconds"] = bounded_int(
-                (now.replace(tzinfo=timezone.utc).timestamp() * 1000 - anchor) // 1000, 10800
+                (now.replace(tzinfo=UTC).timestamp() * 1000 - anchor) // 1000, 10800
             )
     for key, value in optional.items():
         if value:

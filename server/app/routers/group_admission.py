@@ -4,6 +4,7 @@ Historical invite/application rows remain for audit, never as sharing rights.
 """
 
 from fastapi import APIRouter, Depends
+
 from ..deps import get_current_user
 from ..errors import ApiError
 

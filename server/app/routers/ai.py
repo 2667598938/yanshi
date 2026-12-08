@@ -1,9 +1,9 @@
 """AI chat, history and owner-only attachments under the platform gateway."""
 
-import json
-import time
 import asyncio
+import json
 import secrets
+import time
 from contextlib import aclosing
 from datetime import timedelta
 from importlib import import_module
@@ -11,33 +11,31 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response, StreamingResponse
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import delete, or_, select, update
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
-from sqlalchemy import delete, select, update, or_
 
 from ..deps import audit, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..models import AIConversation, AIMessage, UserAIKey
-from ..services import ai_usage, task_imports
-from ..services.ai_images import user_content
-from ..services.ai_context import account_context, subject_catalog, TASK_INSTRUCTION
-from ..schemas.ai import MistakeExtractInput, MistakeExtraction
-from ..services.ai_tasks import message_tasks, SuggestedTask
-from pydantic import BaseModel, ConfigDict, Field
 from ..schemas.ai import (
+    AIPreferencesInput,
     ChatInput,
     ConversationCreate,
     ConversationUpdate,
-    AIPreferencesInput,
+    MistakeExtractInput,
+    MistakeExtraction,
 )
 from ..serializers import iso
 from ..services import ai as ai_service
-from ..services import ai_agent, ai_audio, ai_documents, ai_search
-from ..services.ai_stream import ACTIVE, OutputTruncated, StreamInterrupted, encode_event
-from ..services import billing
+from ..services import ai_agent, ai_audio, ai_documents, ai_search, ai_usage, billing, task_imports
 from ..services import features as feature_service
+from ..services.ai_context import TASK_INSTRUCTION, account_context, subject_catalog
+from ..services.ai_images import user_content
+from ..services.ai_stream import ACTIVE, OutputTruncated, StreamInterrupted, encode_event
+from ..services.ai_tasks import SuggestedTask, message_tasks
 from ..time import utcnow
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])

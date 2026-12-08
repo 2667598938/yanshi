@@ -1,9 +1,10 @@
 """Global audit regressions: review assets and complete, private-safe search."""
 
 import json
+
 from app.models import Resource
-from app.tests.test_group_v1 import headers
 from app.tests.test_attachment import register_friend, upload
+from app.tests.test_group_v1 import headers
 
 
 def test_admin_can_review_pending_inspiration_image_without_private_learning_bypass(

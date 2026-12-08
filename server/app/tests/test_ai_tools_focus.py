@@ -15,8 +15,10 @@ from sqlalchemy import select
 
 from app.models import LearningRecord, User
 from app.services import ai_agent
-from app.tests.test_ai import friend  # noqa: F401  (复用已登录的成员 fixture)
-from app.tests.test_ai import authorize_test_model
+from app.tests.test_ai import (
+    authorize_test_model,
+    friend,
+)
 from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 
 

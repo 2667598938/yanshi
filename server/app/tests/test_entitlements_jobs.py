@@ -3,12 +3,12 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.models import User, Message, EmailJob, FeatureRequest
+from app.models import EmailJob, FeatureRequest, Message, User
+from app.services.features import is_vip
 from app.services.maintenance import deliver_email_jobs, enqueue_expiry_notifications
 from app.services.messages import create_message
-from app.services.features import is_vip
 from app.tests.conftest import login
-from app.tests.test_rooms import make_member, h, ADMIN
+from app.tests.test_rooms import ADMIN, h, make_member
 from app.time import utcnow
 
 
@@ -55,7 +55,7 @@ def test_permanent_no_longer_issued_and_explicit_expiry_vip(client):
 
 
 def test_same_code_race_only_one_user_can_redeem(client):
-    owner, member, first = setup_user(client)
+    owner, _member, first = setup_user(client)
     make_member(client, owner, "entitlement2@test.com", "权益乙")
     second = h(login(client, "entitlement2@test.com", "Friend2028")["access_token"])
     code = client.post("/api/v1/admin/invites", headers=owner, json={"vip_days": 30}).json()[

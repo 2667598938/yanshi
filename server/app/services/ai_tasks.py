@@ -1,7 +1,8 @@
 import json
 import re
 from datetime import date
-from pydantic import BaseModel, ConfigDict, Field, field_validator, ValidationError
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 
 class SuggestedTask(BaseModel):

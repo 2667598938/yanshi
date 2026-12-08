@@ -2,7 +2,8 @@
 
 import json
 from functools import wraps
-from ..models import LearningRecord, LearningChange
+
+from ..models import LearningChange, LearningRecord
 from ..schemas.account import ProfileUpdate
 from ..time import utcnow
 

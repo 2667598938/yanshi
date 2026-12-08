@@ -1,5 +1,6 @@
 import time
 
+from ..errors import ApiError
 from . import ai_probe_budget
 from .ai_model_governance import (
     get_model,
@@ -10,7 +11,6 @@ from .ai_model_governance import (
 )
 from .ai_platform_connections import get_connection, open_provider
 from .ai_providers import ProviderError
-from ..errors import ApiError
 
 
 def probe(db, settings, actor_id, model_id, capability):

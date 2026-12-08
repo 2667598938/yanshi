@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy import select
 
 from app.models import Room, User
-from app.tests.test_rooms import make_member, h, ADMIN
 from app.tests.conftest import login
+from app.tests.test_rooms import ADMIN, h, make_member
 
 
 def test_two_users_race_for_last_seat_only_one_joins(client):

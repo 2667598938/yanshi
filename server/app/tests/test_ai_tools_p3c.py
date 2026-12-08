@@ -9,7 +9,7 @@
 import asyncio
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from pydantic import ValidationError
@@ -21,8 +21,7 @@ from app.schemas import session as session_schema
 from app.services import ai_agent, ai_context, ai_usage
 from app.services.session_records import refresh_facts
 from app.tests.conftest import login
-from app.tests.test_ai import friend, fake_ark  # noqa: F401  (复用已登录的成员 fixture)
-from app.tests.test_ai import authorize_test_model
+from app.tests.test_ai import authorize_test_model, fake_ark, friend
 from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 
 CN = timezone(timedelta(hours=8))
@@ -31,7 +30,7 @@ STUDY_NOW = datetime(2026, 11, 30, 12, tzinfo=CN)
 
 @pytest.fixture(autouse=True)
 def fixed_study_clock(monkeypatch):
-    now_utc = STUDY_NOW.astimezone(timezone.utc).replace(tzinfo=None)
+    now_utc = STUDY_NOW.astimezone(UTC).replace(tzinfo=None)
     for module in (ai_agent, ai_context, ai_usage, session_schema):
         monkeypatch.setattr(module, "utcnow", lambda: now_utc)
 
@@ -278,7 +277,7 @@ def test_today_summary_returns_complete_today_breakdown(client, friend):
 def test_learning_summary_reuses_same_today_breakdown(client, friend):
     uid = friend_id(client)
     seed_today(client, uid)
-    settings = Settings(_env_file=None)
+    Settings(_env_file=None)
     with client.app.state.session_factory() as db:
         result = ai_agent.learning_summary(db, uid, 7)
     # 旧字段原样保留；窗口统计含昨日，今日子对象只含今日
@@ -364,11 +363,8 @@ def test_today_summary_empty_day_reports_zeros(client, friend):
 def test_today_summary_rejects_extra_args(client, friend):
     uid = friend_id(client)
     settings = Settings(_env_file=None)
-    with client.app.state.session_factory() as db:
-        with pytest.raises(ValidationError):
-            asyncio.run(
-                ai_agent.execute_tool("today_summary", {"days": 7}, db, settings, uid, False)
-            )
+    with client.app.state.session_factory() as db, pytest.raises(ValidationError):
+        asyncio.run(ai_agent.execute_tool("today_summary", {"days": 7}, db, settings, uid, False))
 
 
 def test_review_with_tools_calls_today_summary_not_prompt_summary(client, friend, monkeypatch):
@@ -407,7 +403,7 @@ def test_review_with_tools_calls_today_summary_not_prompt_summary(client, friend
 def test_review_empty_day_tool_result_fed_to_model_and_no_invented_numbers(
     client, friend, monkeypatch
 ):
-    cid, data, captured = chat_with_tools(
+    _cid, data, captured = chat_with_tools(
         client,
         friend,
         monkeypatch,
@@ -527,7 +523,7 @@ def test_review_stream_done_event_carries_today_summary_trace(client, friend, mo
 
 
 def test_today_summary_invalid_args_recorded_as_failed_tool_call(client, friend, monkeypatch):
-    cid, data, _ = chat_with_tools(
+    _cid, data, _ = chat_with_tools(
         client,
         friend,
         monkeypatch,

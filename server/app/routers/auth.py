@@ -1,7 +1,6 @@
-import secrets
 import re
+import secrets
 from datetime import timedelta
-from typing import Optional
 
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select, update
@@ -20,6 +19,7 @@ from ..schemas.account import (
     ResetVerifyInput,
     TokenInput,
 )
+from ..services.profile import profile_write
 from ..services.security import (
     REFRESH_COOKIE,
     clear_refresh_cookie,
@@ -29,7 +29,6 @@ from ..services.security import (
     verify_password,
 )
 from ..services.transient import deliver, digest
-from ..services.profile import profile_write
 from .public import config_get
 
 router = APIRouter(prefix="/api/v1", tags=["auth"])
@@ -358,7 +357,7 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
 def refresh(
     request: Request,
     response: Response,
-    body: Optional[TokenInput] = None,
+    body: TokenInput | None = None,
     db=Depends(get_db),
 ):
     token = (body.refresh_token if body and body.refresh_token else "") or request.cookies.get(
@@ -396,7 +395,7 @@ def refresh(
 def logout(
     request: Request,
     response: Response,
-    body: Optional[TokenInput] = None,
+    body: TokenInput | None = None,
     db=Depends(get_db),
 ):
     token = (body.refresh_token if body and body.refresh_token else "") or request.cookies.get(
@@ -424,8 +423,7 @@ def logout(
                 )
                 .values(revoked_at=clock(request))
             )
-            from ..models import RoomPresence
-            from ..models import DevicePresence
+            from ..models import DevicePresence, RoomPresence
 
             if not db.scalar(
                 select(DevicePresence.user_id)

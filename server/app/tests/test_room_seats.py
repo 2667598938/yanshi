@@ -46,9 +46,9 @@ def _seats(members):
 
 def test_seats_follow_join_order_and_rejoin_goes_last(client):
     ah = h(login(client, **ADMIN)["access_token"])
-    owner = make_member(client, ah, "seat-owner@test.com", "房主")
-    member_b = make_member(client, ah, "seat-b@test.com", "乙同学")
-    member_c = make_member(client, ah, "seat-c@test.com", "丙同学")
+    make_member(client, ah, "seat-owner@test.com", "房主")
+    make_member(client, ah, "seat-b@test.com", "乙同学")
+    make_member(client, ah, "seat-c@test.com", "丙同学")
     oh, bh, ch = (
         _headers(client, e) for e in ("seat-owner@test.com", "seat-b@test.com", "seat-c@test.com")
     )
@@ -69,8 +69,8 @@ def test_seats_follow_join_order_and_rejoin_goes_last(client):
 
 def test_kicked_member_rejoins_at_last_seat_with_new_code(client):
     ah = h(login(client, **ADMIN)["access_token"])
-    owner = make_member(client, ah, "seat-owner2@test.com", "房主")
-    member_b = make_member(client, ah, "seat-b2@test.com", "乙同学")
+    make_member(client, ah, "seat-owner2@test.com", "房主")
+    make_member(client, ah, "seat-b2@test.com", "乙同学")
     member_c = make_member(client, ah, "seat-c2@test.com", "丙同学")
     oh, bh, ch = (
         _headers(client, e)

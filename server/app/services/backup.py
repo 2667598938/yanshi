@@ -7,8 +7,9 @@ import sqlite3
 import tempfile
 import zipfile
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
+
 from sqlalchemy.engine import make_url
 
 
@@ -28,7 +29,7 @@ def create_backup(settings, output):
         raise ValueError("数据库文件不存在")
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-%f")
     destination = output / f"yanshi-backup-{stamp}.zip"
     with tempfile.TemporaryDirectory(prefix="yanshi-backup-") as scratch:
         snapshot = Path(scratch) / "database.sqlite"
@@ -56,7 +57,7 @@ def create_backup(settings, output):
                     files["uploads/" + path.relative_to(uploads).as_posix()] = path
         manifest = {
             "format": 1,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
             "storage": settings.image_storage,
             "objects_included": settings.image_storage == "local" and not has_cloud_objects,
             "remote_objects_included": False,

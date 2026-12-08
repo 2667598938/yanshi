@@ -5,13 +5,13 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from conftest import login
 
 from app.models import AIConversation, AIMessage
 from app.routers.ai import checkpoint, msg_dict, run_trace
 from app.services import ai
 from app.services.ai_stream import OutputTruncated, StreamInterrupted, decode_event, sse_data
 from app.time import utcnow
-from conftest import login
 
 
 def read_wire(wire):

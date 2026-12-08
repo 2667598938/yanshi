@@ -1,12 +1,11 @@
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from pydantic import UUID4, BaseModel, ConfigDict, Field
-
 from fastapi import APIRouter, Depends, Header, Query, Request
+from pydantic import UUID4, BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
 from ..deps import get_admin, get_current_user, get_db
@@ -35,7 +34,6 @@ from ..schemas.ai import (
     AIWalletRunInput,
 )
 from ..serializers import iso
-from ..time import utcnow
 from ..services import (
     ai_capability_probe,
     ai_free_budget,
@@ -48,7 +46,7 @@ from ..services import (
     ai_wallet,
     ai_wallet_stream,
 )
-
+from ..time import utcnow
 
 router = APIRouter(prefix="/api/v1/admin/ai", tags=["admin-ai"], dependencies=[Depends(get_admin)])
 catalog_router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
@@ -158,7 +156,7 @@ def grant_wallet(body: WalletGrant, request: Request, actor=Depends(get_admin), 
     require_isolated_wallet(request)
     if body.expires_at.tzinfo is None:
         raise ApiError(400, 40022, "到期时间须带时区")
-    expiry = body.expires_at.astimezone(timezone.utc).replace(tzinfo=None)
+    expiry = body.expires_at.astimezone(UTC).replace(tzinfo=None)
     bucket_id = ai_wallet.grant(
         db, body.user_id, actor.id, body.grant_key, body.units, expiry, scope=body.scope
     )

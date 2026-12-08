@@ -2,9 +2,10 @@
 
 import secrets
 from datetime import timedelta
-from sqlalchemy import or_, select, update, case
 
-from ..models import EmailJob, User, FeatureRequest
+from sqlalchemy import case, or_, select, update
+
+from ..models import EmailJob, FeatureRequest, User
 from ..time import utcnow
 from .messages import create_message
 from .transient import deliver
@@ -137,8 +138,10 @@ def refresh_model_catalogs(session_factory, settings, secret):
     import asyncio
     import hashlib
     import json
+
     from sqlalchemy.exc import IntegrityError
-    from ..models import AIModelCache, UserAIKey, Config
+
+    from ..models import AIModelCache, Config, UserAIKey
     from . import ai, ai_key
     from .features import has_feature
 
@@ -212,7 +215,9 @@ def refresh_model_catalogs(session_factory, settings, secret):
 
 def run_maintenance(session_factory, settings, secret=None):
     import time
+
     from sqlalchemy import delete
+
     from .persistent_transient import TransientState
 
     with session_factory() as db:
