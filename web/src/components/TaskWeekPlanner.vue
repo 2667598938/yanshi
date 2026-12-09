@@ -294,7 +294,7 @@ function dropTask(event, day) {
       </template>
     </div>
 
-    <TaskDayLoad v-if="period === 'day'" :tasks="columns[0].entries" />
+    <TaskDayLoad v-if="period === 'day'" :day="activeDay" :tasks="columns[0].entries" />
 
     <div v-if="message || (error && !dateForm)" class="week-feedback">
       <p v-if="error && !dateForm" role="alert">{{ error }}</p>

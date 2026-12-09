@@ -1,9 +1,13 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { Clock3 } from 'lucide-vue-next'
+import TaskCapacityPreview from './TaskCapacityPreview.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
 
-const props = defineProps({ tasks: { type: Array, required: true } })
+const props = defineProps({
+  day: { type: String, required: true },
+  tasks: { type: Array, required: true },
+})
 const settings = useLearningSettingsStore()
 const budget = computed(() => settings.value.planningBudgetMin || 0)
 const load = computed(() => {
@@ -101,6 +105,13 @@ async function saveBudget(value) {
       <p v-if="error" class="overload" role="alert">{{ error }}</p>
     </form>
     <p v-if="message" class="budget-status" role="status">{{ message }}</p>
+    <TaskCapacityPreview
+      v-if="settings.loaded"
+      :key="day"
+      :budget="budget"
+      :estimated="load.minutes"
+      :unestimated="load.unestimated"
+    />
   </section>
 </template>
 
