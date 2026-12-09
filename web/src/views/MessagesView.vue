@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
@@ -24,9 +24,12 @@ const { toast } = useToast()
 const rows = ref([])
 const loading = ref(true)
 const loadingMore = ref(false)
+const refreshing = ref(false)
 const hasMore = ref(false)
 const detail = ref(null)
 const PAGE_SIZE = 50
+let refreshPending = false
+let active = true
 const loadedUnread = computed(() => rows.value.filter((m) => !m.is_read).length)
 const unreadHint = computed(() => notifications.unread > loadedUnread.value)
 
@@ -41,20 +44,34 @@ function fmtTime(v) {
   return fmtDateTime(v)
 }
 
-async function load() {
+async function refreshWhenIdle() {
+  if (!active || !refreshPending || detail.value || loadingMore.value || refreshing.value) return
+  refreshPending = false
+  refreshing.value = true
   try {
     const next = await messageApi.list(PAGE_SIZE)
+    const readIds = new Set(rows.value.filter((row) => row.is_read).map((row) => row.id))
+    for (const row of next) {
+      if (readIds.has(row.id)) row.is_read = true
+    }
     rows.value = next
     hasMore.value = next.length === PAGE_SIZE
   } catch (e) {
     toast(e.message)
   } finally {
     loading.value = false
+    refreshing.value = false
+    void refreshWhenIdle()
   }
 }
 
+function requestRefresh() {
+  refreshPending = true
+  void refreshWhenIdle()
+}
+
 async function loadEarlier() {
-  if (!rows.value.length || loadingMore.value || !hasMore.value) return
+  if (!rows.value.length || refreshing.value || loadingMore.value || !hasMore.value) return
   loadingMore.value = true
   try {
     const before = rows.value[rows.value.length - 1].id
@@ -66,6 +83,7 @@ async function loadEarlier() {
     toast(e.message)
   } finally {
     loadingMore.value = false
+    void refreshWhenIdle()
   }
 }
 
@@ -75,6 +93,8 @@ async function open(row) {
     try {
       const next = await messageApi.read(row.id)
       Object.assign(row, next)
+      const current = rows.value.find((item) => item.id === row.id)
+      if (current && current !== row) Object.assign(current, next)
       await notifications.refresh()
     } catch {
       /* 已读失败不阻断查看 */
@@ -102,17 +122,12 @@ function goLink() {
   router.push(link)
 }
 
-onMounted(load)
-watch(
-  () => live.messagesSeq,
-  () => {
-    if (detail.value) {
-      void notifications.refresh()
-      return
-    }
-    void load()
-  },
-)
+onMounted(requestRefresh)
+onBeforeUnmount(() => {
+  active = false
+})
+watch(() => live.messagesSeq, requestRefresh)
+watch(detail, refreshWhenIdle)
 </script>
 
 <template>
@@ -147,7 +162,12 @@ watch(
           </div>
           <span v-if="!m.is_read" class="unread-dot"></span>
         </div>
-        <button v-if="hasMore" class="load-earlier" :disabled="loadingMore" @click="loadEarlier">
+        <button
+          v-if="hasMore"
+          class="load-earlier"
+          :disabled="loadingMore || refreshing"
+          @click="loadEarlier"
+        >
           {{ loadingMore ? '加载中…' : '加载更早消息' }}
         </button>
       </div>

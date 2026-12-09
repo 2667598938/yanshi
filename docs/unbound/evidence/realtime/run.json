@@ -1,0 +1,26 @@
+{
+  "browser": "156.0.8078.79",
+  "oldDraftAndNewPublication": true,
+  "dismissalSurvivesRouteRemount": true,
+  "openDetailPreservedAndCloseCatchesUp": true,
+  "inboxCatchesUpOnReconnect": true,
+  "homeCatchesUpOnReconnect": true,
+  "revokedNoticeRemoved": true,
+  "transportInterruption": "browser EventSource error dispatched, app closes and reconnects",
+  "streamEvents": {
+    "message": 3,
+    "ready": 3,
+    "notice": 4
+  },
+  "viewports": [
+    [
+      1440,
+      900
+    ],
+    [
+      390,
+      844
+    ]
+  ],
+  "pageErrors": []
+}
