@@ -1,0 +1,16 @@
+{
+  "browser": "156.0.8078.79",
+  "keyboardSchedule": true,
+  "dragAndUndo": true,
+  "deadlineWarning": true,
+  "distinctArrivalTransforms": 4,
+  "desktopWidth": 1440,
+  "mobileWidth": 360,
+  "darkAndReducedMotion": true,
+  "offlineWrite": true,
+  "crossDeviceConflictWithBothDates": true,
+  "cloudChoiceSurvivesReload": true,
+  "originalDayAndDeadlineRetained": true,
+  "guestScheduleSurvivesReload": true,
+  "pageErrors": []
+}

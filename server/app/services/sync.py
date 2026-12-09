@@ -164,9 +164,12 @@ def _validate_record(record_id: str, record):
         from ..schemas.task import TaskValue
 
         try:
-            TaskValue.model_validate(record)
+            parsed = TaskValue.model_validate(record)
         except ValidationError:
             raise ApiError(400, 40004, "任务字段无效，请检查标题、日期和预估分钟") from None
+        for key in ("scheduledDay", "originalScheduledDay"):
+            if key in record:
+                record[key] = getattr(parsed, key)
     if record.get("type") == "timeNode":
         from ..schemas.time_node import TimeNodeValue
 
@@ -294,6 +297,7 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                         for key, value in record["value"].items():
                             setattr(user, key, value)
                     # 类型不可变
+                    old_record = {}
                     if old and not old.deleted:
                         old_record = json.loads(old.body)
                         if old_record.get("type") != record_type:
@@ -303,6 +307,18 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                             previous_track = (old_record.get("value") or {}).get("majorTrack")
                             if previous_track is not None:
                                 record["value"]["majorTrack"] = previous_track
+                    if record_type == "task":
+                        # Older clients can edit a task without knowing its scheduling fields.
+                        if "scheduledDay" in old_record:
+                            record.setdefault("scheduledDay", old_record["scheduledDay"])
+                        original_day = (
+                            old_record.get("originalScheduledDay")
+                            or old_record.get("scheduledDay")
+                            or record.get("originalScheduledDay")
+                            or record.get("scheduledDay")
+                        )
+                        if original_day:
+                            record["originalScheduledDay"] = original_day
                     body_text = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
                     if len(body_text.encode("utf-8")) > MAX_RECORD_BYTES:
                         raise ApiError(413, 41301, "单条学习记录过大，请把图片改为附件上传")
