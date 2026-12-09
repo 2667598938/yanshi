@@ -111,19 +111,25 @@ if [[ $needs_seed == yes ]]; then
   compose run --rm --no-deps api python -m app.seed --quiet
 fi
 compose up -d --force-recreate --wait --wait-timeout 180 api web
-curl --fail --silent --show-error http://127.0.0.1:18080/health/ready
+curl --noproxy 127.0.0.1 --max-time 10 --fail --silent --show-error http://127.0.0.1:18080/health/ready
 
 # 运行时事实核验：公开登录策略与支付模式必须与发布门槛一致。
 compose run --rm --no-deps api python -c '
 import json
 import urllib.request
 
-public = json.load(urllib.request.urlopen("http://web:8080/api/v1/config/public"))["data"]
+# Resolve the Compose service on its private network, even on proxy-configured hosts.
+local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+def read_public(path):
+    with local.open("http://web:8080/api/v1/" + path, timeout=10) as response:
+        return json.load(response)["data"]
+
+public = read_public("config/public")
 assert public["auth_password_only"] is False, "Public auth policy changed"
 assert public["email_code_available"] is True, "QQ email code is not available"
 assert public["registration_open"] is True, "Database registration switch is closed"
 assert public["enabled_auth_channels"] == ["email"], "Unexpected public channel enabled"
-products = json.load(urllib.request.urlopen("http://web:8080/api/v1/commerce/products"))["data"]
+products = read_public("commerce/products")
 assert products["payment_mode"] == "manual", "Database payment mode is not manual"
 assert products["purchasable"] is False, "Online purchasing is unexpectedly enabled"
 print("Public auth and payment policy verified")
