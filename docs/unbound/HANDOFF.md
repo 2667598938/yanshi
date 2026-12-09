@@ -1,13 +1,15 @@
 # Unbound 串行交接
 
-当前执行者 `codex-current`，工作目录 `/workspace/yanshi`。远端默认分支及本次规范基线 `4bb15f9aff7abf229f6b4b6b22a38c05c81e0188`。下次执行先刷新默认分支、检查三个工作树及各 PR 实际 HEAD、CI 和独立审计。研发分支叠加交付，均遵守合并及生产发布门禁。
+当前执行者 `codex-current`，工作目录 `/workspace/yanshi`。开工时远端默认分支及本次规范基线 `4bb15f9aff7abf229f6b4b6b22a38c05c81e0188`。下次执行先刷新默认分支、检查三个工作树及各 PR 实际 HEAD、CI 和独立审计。研发分支叠加交付，均遵守合并及生产发布门禁。交接前再次读取远端 main 为 `7ae87bf8f441af204c165747eb2949201ea27a4f`，它比开工基线领先一项帮助反馈搜索分页提交。GitHub 对比未发现与本轮源码修改重叠的路径。新基线的干净浅克隆位于 `/workspace/scratch/yanshi-upstream`，下一任务须核对该主线后继续。
 
 | 任务 | 研发分支与已回读候选 | 验收记录 |
 | --- | --- | --- |
 | UB-01 | `feat/unbound-brand-motion` · `90183845343f0a7ecfd3c7cfc1210440c6767a29` · [PR #206](https://github.com/2667598938/yanshi/pull/206) | Chromium 品牌和真实登录，7 个视口深浅主题。GitHub CI `48225976034` 通过。原三项独立复验通过；遮罩点击的最终候选已自测，仍待独立回读。 |
 | UB-02 | `feat/unbound-focus-objects` · `ade9d44384a4124c4c07bb9e64f8bfe81cf9d100` · [PR #207](https://github.com/2667598938/yanshi/pull/207) | 六物件可见，Chromium 覆盖沙漏位移与冻结、番茄自然结算、隔离同步。焦点、对比度与跨路由复盘已整改，最后同会话单次提交自测通过，仍待独立回读。 |
 | UB-03A | `feat/unbound-study-space` · `86c3cc7df67b9815ea90bf3863f58178df500bf7` · [PR #208](https://github.com/2667598938/yanshi/pull/208) | 双空间及考研首页流程 Chromium 通过，定向 91 项通过。考公仅为未开放的入口展示。 |
-| UB-04A | `feat/unbound-statistics-motion` · 实现提交 `7565102b9fe7052e350514739d57070f2f41e372` | 统计真实数据、趋势过渡、图例和键盘运行通过；证据在 `evidence/statistics/`，独立审计待办。 |
+| UB-04A | `feat/unbound-statistics-motion` · 实现提交 `7565102b9fe7052e350514739d57070f2f41e372` | 统计真实数据、趋势过渡、图例和键盘运行通过；证据在 `evidence/statistics/`，独立审计待办。 [PR #209](https://github.com/2667598938/yanshi/pull/209) |
+
+组合工作树格式检查和生产构建通过，前端 756 通过、1 跳过。
 
 ## 继续执行
 
