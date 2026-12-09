@@ -6,18 +6,19 @@
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
   "note": "foundation evidence ref is not assumed to be actual local code parent",
   "unbound_frontend": {
-    "task_id": "UB-01",
+    "task_id": "UB-04A",
     "executor": "codex-current",
     "workspace": "/workspace/yanshi",
-    "target_branch": "feat/unbound-brand-motion",
+    "target_branch": "feat/unbound-statistics-motion",
     "spec_ref": "4bb15f9aff7abf229f6b4b6b22a38c05c81e0188",
-    "code_base_ref": "4bb15f9aff7abf229f6b4b6b22a38c05c81e0188",
+    "code_base_ref": "86c3cc7df67b9815ea90bf3863f58178df500bf7",
+    "last_implementation_commit": "7565102b9fe7052e350514739d57070f2f41e372",
     "local_status": "INTEGRATION_PASSED",
     "audit_status": "AUDIT_PENDING",
-    "evidence": "docs/unbound/evidence/brand/",
-    "candidate_ref": "HEAD of feat/unbound-brand-motion after remote readback",
-    "next_task_id": "UB-02",
-    "next_action": "在现有 Pinia 计时、租约、同步和休息状态上集成独立计时物件。"
+    "evidence": "docs/unbound/evidence/statistics/",
+    "handoff": "docs/unbound/HANDOFF.md",
+    "next_task_id": "UB-03B",
+    "next_action": "核对真实认证渠道与导航合同，继续用户端与后台切片。"
   },
   "serial_cutover": {
     "mode": "serial",
