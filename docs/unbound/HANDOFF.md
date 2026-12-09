@@ -13,8 +13,9 @@
 | UB-03B-NOTICE-FEED | `fix/unbound-notice-placement` · `dbd2f0bd6c2ea2ad5a46cf3b3fd0b06809f788e0` · [PR #212](https://github.com/2667598938/yanshi/pull/212) | `INTEGRATION_PASSED`。用隔离 FastAPI 和手机视口 Chromium 复验 #200，在 29、30、32 条无关展位公告时继续显示匹配的首页公告。后端 10 项通过，生产构建通过。[运行记录](evidence/notice-placement/run.json) |
 | UB-07-APPEARANCE-AUDIT | `fix/unbound-appearance-audit` · `8794c6581a7231c3dda46f47ab0f9e18e36909a3` · [PR #213](https://github.com/2667598938/yanshi/pull/213) | `INTEGRATION_PASSED`。后端累计定向回归 38 项通过；Chromium 管理员实际保存、修改、发布 v1/v2 和回滚成 v3，新会话读取 7 条审计并核对操作者、目标和源版本。[运行记录](evidence/appearance-audit/run.json) |
 | UB-06-PAYMENT-AVAILABILITY | `fix/unbound-closed-payment-channel` · `462b1758648ededde987a29404f1cb237f0bb369` · [PR #214](https://github.com/2667598938/yanshi/pull/214) | `INTEGRATION_PASSED`。前端 763 通过、1 跳过，后端订单与支付 17 项通过，格式和构建通过。Chromium 在同一订单验证微信和支付宝关闭，另复验人工待联系与沙箱履约。[运行记录](evidence/payment-availability/run.json) |
+| UB-07-SEGMENT-PREVIEW | `fix/unbound-segment-preview` · `79665f6012004b440cd1d9f10e38cd897d5d466c` · [PR #215](https://github.com/2667598938/yanshi/pull/215) | `INTEGRATION_PASSED`。前端 765 通过、1 跳过，后端分群和客服 5 项通过，格式和构建通过。Chromium 从真实工单验证预览条件变更、旧结果清除和保存后成员数量一致。[运行记录](evidence/segment-preview/run.json) |
 
-UB-03B 仍为 `IN_PROGRESS`，全局搜索、导航、账号安全与实际渠道联调待接续。下一项为 #201 的运营分群预览一致性。UB-04B 到 UB-07 保留 [现有状态](README.md)。本轮预览使用 3000 和隔离后端 8301，运行文件位于新环境的 `/workspace/scratch/unbound-runtime`。
+UB-03B 仍为 `IN_PROGRESS`，全局搜索、导航、账号安全与实际渠道联调待接续。实际复跑前任烟测时，品牌、双空间及六种计时物件通过。统计趋势的固定时间采样没有稳定复验，下一项先检查图表位置和真实连续帧。UB-04B 到 UB-07 保留 [现有状态](README.md)。本轮预览使用 3000 和隔离后端 8301，运行文件位于新环境的 `/workspace/scratch/unbound-runtime`。
 
 ## 前任交接记录
 
