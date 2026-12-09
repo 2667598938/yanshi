@@ -1,0 +1,12 @@
+{
+  "passed": 5,
+  "checks": [
+    "early end never harvests",
+    "cancel end restores active state",
+    "pause freezes tomato",
+    "reduced motion stable final",
+    "no page errors"
+  ],
+  "errors": [],
+  "scope": "isolated fixture; no real backend"
+}

@@ -19,6 +19,8 @@ import {
 } from 'lucide-vue-next'
 import FocusDialog from '../components/FocusDialog.vue'
 import FocusObject from '../components/FocusObject.vue'
+import FocusCelebration from '../components/unbound/FocusCelebration.vue'
+import FocusRecordSync from '../components/unbound/FocusRecordSync.vue'
 import FocusReviewModal from '../components/FocusReviewModal.vue'
 import MajorTrackSelect from '../components/MajorTrackSelect.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
@@ -184,6 +186,13 @@ const isStopwatch = computed(() =>
 )
 const completion = ref(null)
 const pendingRun = ref(null)
+watch(() => timer.rest?.finished, (done, previous) => {
+  if (done && previous === false && !completion.value && document.visibilityState !== 'hidden' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    completion.value = { kind: 'rest', elapsed: timer.rest?.plannedSec || 0, sessionId: null }
+    clearTimeout(completionTimer)
+    completionTimer = setTimeout(() => { completion.value = null }, 3400)
+  }
+})
 watch(
   () => timer.current,
   (current, previous) => {
@@ -435,12 +444,13 @@ function showNaturalCompletion(lastFinished) {
   completion.value = {
     kind: visualModeFor(session, lastFinished.visualMode),
     elapsed: session.actualSec,
+    sessionId: session.id,
   }
   clearTimeout(completionTimer)
   completionTimer = setTimeout(() => {
     completion.value = null
     maybeOpenReview(lastFinished)
-  }, 750)
+  }, 3400)
 }
 watch(
   () => timer.lastFinished?.at,
@@ -499,7 +509,13 @@ function openCustomPlan() {
 
     <div class="page focus-page">
       <div class="focus-hero">
+        <FocusCelebration
+          v-if="completion"
+          :key="completion.sessionId"
+          :mode="completion.kind === 'tomato' ? 'pomodoro' : completion.kind === 'hourglass' ? 'countdown' : completion.kind"
+        />
         <FocusObject
+          v-else
           :key="objectKind"
           :kind="objectKind"
           :time="displayTime"
@@ -516,11 +532,12 @@ function openCustomPlan() {
             {{ completion ? '本轮已完成' : awaitingSave ? '正在保存记录' : phaseText }}</span
           >
         </div>
+        <FocusRecordSync v-if="!timer.current && !sheet && timer.lastFinished?.session?.id" :session-id="timer.lastFinished.session.id" />
         <div v-if="mockPace" class="mock-pace" aria-live="polite">
           <strong v-if="mockUrgent">剩余时间不足 5 分钟。 </strong>{{ mockPace }}
         </div>
 
-        <div v-if="timer.rest && !awaitingSave" class="active-controls">
+        <div v-if="timer.rest && !awaitingSave && !completion" class="active-controls">
           <button v-if="timer.rest.finished" class="ctl-main" @click="startNext">
             <Play :size="20" />开始下一个番茄
           </button>
@@ -528,7 +545,7 @@ function openCustomPlan() {
             {{ timer.rest.finished ? '返回设置' : '跳过休息' }}
           </button>
         </div>
-        <template v-else-if="phase !== 'idle' && !awaitingSave">
+        <template v-else-if="phase !== 'idle' && !awaitingSave && !completion">
           <div class="active-controls">
             <button class="ctl-main" :disabled="timer.leaseLost" @click="toggle">
               <component :is="timer.isPaused ? Play : Pause" :size="22" :stroke-width="2.4" />
@@ -876,8 +893,13 @@ function openCustomPlan() {
 
       <!-- 记录后 -->
       <template v-else>
+        <FocusCelebration
+          v-if="finished?.mode === 'stopwatch'"
+          mode="stopwatch"
+          :celebrate="false"
+        />
         <FocusObject
-          v-if="finished"
+          v-else-if="finished"
           class="result-object"
           :kind="visualModeFor(finished, timer.lastFinished?.visualMode)"
           :time="fmtClock(finished.actualSec)"
@@ -885,7 +907,8 @@ function openCustomPlan() {
           :progress="finished.plannedMin ? finished.actualSec / (finished.plannedMin * 60) : 0"
           phase="settling"
         />
-        <div class="sheet-title">已记录</div>
+        <div class="sheet-title">本机已记录</div>
+        <FocusRecordSync v-if="finished?.id" :session-id="finished.id" />
         <div class="sheet-sub">
           实际专注
           <b class="tnum"
