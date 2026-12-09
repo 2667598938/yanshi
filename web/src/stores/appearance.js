@@ -3,7 +3,7 @@ import { publicApi } from '../api'
 
 const CACHE_KEY = 'yanshi:site-appearance:v1'
 export const DEFAULT_APPEARANCE = Object.freeze({
-  brand_name: '研时',
+  brand_name: 'Unbound',
   tagline: '每一份坚持，都在靠近理想。',
   nav_subtitle: '沉潜一日，功不唐捐',
   hero_title: '沉潜一日，功不唐捐。',
@@ -11,11 +11,11 @@ export const DEFAULT_APPEARANCE = Object.freeze({
   hero_image_url: '',
   hero_cta_label: '开始一次专注',
   hero_cta_path: '/focus',
-  primary_color: '#4f46e5',
+  primary_color: '#2866d2',
   accent_color: '#8b5cf6',
-  background_color: '#f2f5ff',
-  wash_color: '#e0e7ff',
-  footer_text: '研时 · 专注每一天',
+  background_color: '#f5f7fb',
+  wash_color: '#e7efff',
+  footer_text: 'Unbound · 专注每一天',
   show_home_hero: false,
 })
 
@@ -35,7 +35,7 @@ export const useAppearanceStore = defineStore('appearance', {
     loaded: false,
   }),
   getters: {
-    brandInitial: (state) => (state.config.brand_name || '研').slice(0, 1),
+    brandInitial: (state) => state.config.brand_name === 'Unbound' ? '∞' : (state.config.brand_name || 'U').slice(0, 1),
   },
   actions: {
     apply(config) {
