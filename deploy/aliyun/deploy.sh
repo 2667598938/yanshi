@@ -1,22 +1,118 @@
 #!/usr/bin/env bash
-# 阿里云小规格实例部署/更新脚本：拉取最新 :main 镜像并重启。
-# 首次使用前请先安装 Docker、放好 /etc/yanshi/server.env 与 /opt/yanshi/compose.yaml。
+# 阿里云 ECS 手动发布脚本。只允许在用户确认后执行：
+#   sudo env YANSHI_CONFIRM_DEPLOY=YES bash deploy.sh <40位commit> <api镜像@sha256> <web镜像@sha256>
+# 不接受 :main 等可变 tag；必须使用 CI 记录过的完整 digest。
 set -Eeuo pipefail
+umask 077
 [[ $(id -u) == 0 ]] || { echo 'Run with sudo.' >&2; exit 1; }
+[[ ${YANSHI_CONFIRM_DEPLOY:-} == YES ]] || {
+  echo 'Deployment is gated. Set YANSHI_CONFIRM_DEPLOY=YES only after the owner confirms.' >&2
+  exit 2
+}
+[[ $# == 3 && $1 =~ ^[0-9a-f]{40}$ ]] || {
+  echo 'Usage: sudo env YANSHI_CONFIRM_DEPLOY=YES yanshi-deploy COMMIT_SHA API_IMAGE@sha256 WEB_IMAGE@sha256' >&2
+  exit 2
+}
+[[ $2 =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ && $3 =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]] || {
+  echo 'Images must be immutable repo@sha256 references.' >&2
+  exit 2
+}
+
 exec 9>/var/lock/yanshi-deploy.lock
-flock -n 9 || { echo 'Another release is running.' >&2; exit 1; }
+flock -n 9 || { echo 'Another release or backup is running.' >&2; exit 1; }
+trap 'echo "Release failed. Check logs; database/image rollback is NOT automatic." >&2' ERR
+
+sha=$1
+export API_IMAGE=$2
+export WEB_IMAGE=$3
 compose() { docker compose -p yanshi -f /opt/yanshi/compose.yaml "$@"; }
-[[ -r /etc/yanshi/server.env && -f /opt/yanshi/compose.yaml ]]
+
+[[ -r /etc/yanshi/server.env && -f /opt/yanshi/compose.yaml ]] || {
+  echo 'Missing /etc/yanshi/server.env or /opt/yanshi/compose.yaml.' >&2
+  exit 1
+}
 compose config --quiet
 compose pull
-# 在迁移前判断是否首次部署：数据库文件不存在则迁移后需要 seed 管理员。
+
+# 镜像必须带同一份 commit 的构建标记，防止把别的版本发上线。
+api_revision=$(compose run --rm --no-deps --entrypoint cat api .release-revision)
+[[ $api_revision == "$sha" ]] || {
+  echo "API image revision '$api_revision' does not match release '$sha'." >&2
+  exit 1
+}
+web_version=$(compose run --rm --no-deps --entrypoint cat web /usr/share/nginx/html/version.json)
+[[ $web_version == *\"source_sha\":\"$sha\"* ]] || {
+  echo 'Web image revision does not match release commit.' >&2
+  exit 1
+}
+
+# 生产配置预检：不打印任何密钥，失败即中止。
+compose run --rm --no-deps api python -c '
+from importlib.metadata import version
+from app.config import Settings
+
+s = Settings(_env_file=None)
+assert s.environment == "production", "Production settings required"
+assert s.public_origin.startswith("https://"), "HTTPS PUBLIC_ORIGIN required"
+assert s.cors_list == [s.public_origin], "CORS must match PUBLIC_ORIGIN"
+assert len(s.jwt_secret) >= 48, "JWT secret too short"
+assert len(s.ai_key_enc_secret) >= 48, "AI key encryption secret too short"
+assert s.jwt_secret != s.ai_key_enc_secret, "Secrets must be independent"
+assert not s.auth_password_only, "Public QQ email login requires AUTH_PASSWORD_ONLY=false"
+assert [x.strip() for x in s.auth_channels.split(",") if x.strip()] == ["email"], "Only email channel is allowed at launch"
+assert "qq.com" in [x.strip().lower() for x in s.auth_email_domains.split(",")], "QQ email domain required"
+assert s.registration_open, "QQ email registration must be enabled"
+assert not s.mail_console, "Production must not print email codes"
+assert s.smtp_host and s.smtp_user and s.smtp_password, "SMTP required before registration"
+assert not s.commerce_online_enabled, "Real payments must stay off until separate payment approval"
+assert s.commerce_payment_mode == "manual", "Payment mode must stay manual at launch"
+assert s.image_storage in ("local", "qiniu"), "Supported image storage required"
+if s.image_storage == "qiniu":
+    assert s.qiniu_access_key and s.qiniu_secret_key and s.qiniu_bucket, "Qiniu credentials required"
+else:
+    assert str(s.image_directory).startswith("/var/lib/yanshi/"), "Local images must stay on the data volume"
+assert len(s.admin_password) >= 12 and len(s.admin_password.encode()) <= 72, "Strong administrator password required"
+assert not any("REPLACE_WITH" in str(v) for v in s.model_dump().values()), "Replace template values first"
+assert tuple(map(int, version("cryptography").split(".")[:3])) >= (50, 0, 2), "Security dependency upgrade required"
+print("Production configuration preflight passed")
+'
+
+compose stop web api || true
+install -d -m 0700 /var/backups/yanshi
+chown 10001:10001 /var/backups/yanshi
 database_exists=$(compose run --rm --no-deps api python -c 'from pathlib import Path; print("yes" if Path("/var/lib/yanshi/prod.sqlite").exists() else "no")')
-# 镜像内已含 Alembic，升级失败则中止，不会强行上线。
+if [[ $database_exists == yes ]]; then
+  compose run --rm --no-deps -v /var/backups/yanshi:/backup api \
+    python scripts/backup.py --output /backup --keep 14 --verify-restore
+  echo 'Pre-migration backup completed.'
+fi
 compose run --rm --no-deps api python -m alembic upgrade head
 if [[ $database_exists == no ]]; then
   compose run --rm --no-deps api python -m app.seed --quiet
 fi
-compose up -d --force-recreate --wait --wait-timeout 120
+compose up -d --force-recreate --wait --wait-timeout 180 api web
 curl --fail --silent --show-error http://127.0.0.1:18080/health/ready
+
+# 运行时事实核验：公开登录策略与支付模式必须与发布门槛一致。
+compose run --rm --no-deps api python -c '
+import json
+import urllib.request
+
+public = json.load(urllib.request.urlopen("http://web:8080/api/v1/config/public"))["data"]
+assert public["auth_password_only"] is False, "Public auth policy changed"
+assert public["email_code_available"] is True, "QQ email code is not available"
+assert public["registration_open"] is True, "Database registration switch is closed"
+assert public["enabled_auth_channels"] == ["email"], "Unexpected public channel enabled"
+products = json.load(urllib.request.urlopen("http://web:8080/api/v1/commerce/products"))["data"]
+assert products["payment_mode"] == "manual", "Database payment mode is not manual"
+assert products["purchasable"] is False, "Online purchasing is unexpectedly enabled"
+print("Public auth and payment policy verified")
+'
+
+if [[ -f /etc/yanshi/release.env ]]; then
+  cp /etc/yanshi/release.env /etc/yanshi/previous-release.env
+fi
+printf 'RELEASE_SHA=%s\nAPI_IMAGE=%s\nWEB_IMAGE=%s\n' "$sha" "$API_IMAGE" "$WEB_IMAGE" > /etc/yanshi/release.env.new
+mv /etc/yanshi/release.env.new /etc/yanshi/release.env
 echo
-echo "YANSHI_DEPLOY_OK"
+echo "YANSHI_DEPLOY_OK $sha"

@@ -167,7 +167,7 @@ git push -u origin feat/room-invite
 
 ## 部署
 
-Azure Ubuntu 24.04 + 已有 Nginx/Certbot 的正式入口见 [Compose部署手册](deploy/azure/README.md)。宿主Nginx继续管理80/443，转发至仅回环监听的18080；应用、持久卷、备份和镜像digest由Compose管理。发布工作流默认关闭自动部署，首次需完成服务器与第三方服务验收。
+阿里云 ECS Ubuntu 24.04 + 宿主 Nginx/Certbot 的正式入口见 [阿里云 Compose 部署手册](deploy/aliyun/README.md)。宿主 Nginx 管理 80/443，转发至仅回环监听的 18080；应用、持久卷、备份和镜像 digest 由 Compose 管理。发布脚本带确认闸门，未明确确认前不会执行部署；Azure 资产仅保留为历史方案。
 
 不使用容器时，可另选 `server/deploy/` 的 systemd 方案。两套方案不要同时写同一数据库。通用要点：
 
@@ -188,7 +188,8 @@ Azure Ubuntu 24.04 + 已有 Nginx/Certbot 的正式入口见 [Compose部署手�
 - 当前架构基线（v4.0，2026-10-25）：[server/docs/ARCHITECTURE.md](server/docs/ARCHITECTURE.md)
 - 产品 / 数据 / 同步设计原文：[docs/design-2026-10-25/](docs/design-2026-10-25/)
 - 历史四人版架构（仅存档）：`server/docs/ARCHITECTURE-v3-4person-HISTORICAL.md`
-- 当前Azure部署：[deploy/azure/README.md](deploy/azure/README.md)；systemd备选：`server/deploy/部署步骤.md`
+- 当前阿里云部署：[deploy/aliyun/README.md](deploy/aliyun/README.md)；历史 Azure 资产：[deploy/azure/README.md](deploy/azure/README.md)；systemd 备选：`server/deploy/部署步骤.md`
+- 发布就绪与未完成清单：[release-readiness-2026-12-09.md](docs/release-readiness-2026-12-09.md)
 - 前端说明：[web/README.md](web/README.md)
 
 当前共享规则、旧数据升级与验收：[好友房间说明](docs/room-sharing-2026-10-29.md)。旧“全站小组1”和“固定四人”不再生效。

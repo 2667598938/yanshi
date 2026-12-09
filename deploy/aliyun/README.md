@@ -1,152 +1,206 @@
-# 阿里云 ECS 部署指南（研时 yanshi）
+# 阿里云 ECS 部署（研时 yanshi）
 
-适用：阿里云 ECS 2核2G、Ubuntu 24.04、公网 IP 139.196.205.43。
-域名 duzhi.xin 已在阿里云完成备案，同厂商换机无需重新备案，只改解析。
-本目录为全新部署，不迁移旧数据。
+> **当前状态：部署资产已准备，尚未执行任何阿里云发布。**
+> 必须等全部开发完成、你明确确认后，才运行带 `YANSHI_CONFIRM_DEPLOY=YES` 的发布命令。
+> 本目录不会自动登录 ECS、不会自动拉线上流量、不会自动改域名解析。
 
----
+适用目标（沿用仓库已记录的阿里云实例；如换机请替换 IP/域名）：
 
-## 1. 配置安全组（阿里云控制台）
+- ECS 2 核 2G / Ubuntu 24.04 / 公网 IP `139.196.205.43`
+- 域名 `duzhi.xin`，已在阿里云备案；同厂商换机只需改解析
+- 浏览器 HTTPS → 宿主 Nginx → `127.0.0.1:18080` → web/api 容器
+- SQLite 单 worker，数据与 uploads 在 Docker volume `yanshi-data`
 
-在实例的安全组入方向只放行以下端口：
+## 硬性发布门槛
 
-| 端口 | 协议 | 来源 | 用途 |
-| --- | --- | --- | --- |
-| 22 | TCP | 建议限制为你的固定 IP | SSH 登录 |
-| 80 | TCP | 0.0.0.0/0 | HTTP、certbot 验证 |
-| 443 | TCP | 0.0.0.0/0 | HTTPS |
+1. 代码已合并到 `main`，CI 通过；部署使用 **commit + 镜像 digest**，禁止 `:main`、`:latest`。
+2. 真实 SMTP 已配置，QQ 邮箱验证码可真实送达。
+3. 生产环境保持：`AUTH_PASSWORD_ONLY=false`、`AUTH_CHANNELS=email`、`AUTH_EMAIL_DOMAINS=qq.com`、`REGISTRATION_OPEN=true`。
+4. 微信/QQ/手机号/GitHub 默认不加入 `AUTH_CHANNELS`；没有凭证和真实联调不启用。
+5. `COMMERCE_PAYMENT_MODE=manual`、`COMMERCE_ONLINE_ENABLED=false`；真实扣费/退款联调另行确认。
+6. 你本人确认后，才执行第 6 节。
 
-18080 只绑定在 127.0.0.1，不要在安全组放行。
+## 1. 安全组
 
-## 2. 系统更新与 Docker 安装
+入方向只放行：
+
+| 端口 | 来源 | 用途 |
+| --- | --- | --- |
+| 22 | 你的固定 IP | SSH |
+| 80 | 0.0.0.0/0 | HTTP / ACME |
+| 443 | 0.0.0.0/0 | HTTPS |
+
+`18080`/`8000` 只绑定本机，安全组不要放行。
+
+## 2. Docker 与 swap
 
 ```bash
 sudo apt update && sudo apt upgrade -y
+sudo apt install -y ca-certificates curl
 curl -fsSL https://get.docker.com | sudo sh
 sudo systemctl enable --now docker
-docker --version && docker compose version
+sudo docker version && sudo docker compose version   # Compose 需 2.30+
 ```
 
-## 3. 配置 2G swap（小内存必备）
+2G 内存建议加 2G swap：
 
 ```bash
-sudo fallocate -l 2G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 free -h
 ```
 
-## 4. 目录与配置文件
+## 3. 安装部署资产
 
 ```bash
-sudo mkdir -p /opt/yanshi /etc/yanshi
-sudo cp deploy/aliyun/compose.yaml /opt/yanshi/compose.yaml
-sudo cp deploy/aliyun/server.env.example /etc/yanshi/server.env
-sudo chmod 600 /etc/yanshi/server.env
+sudo install -d -m 0755 /opt/yanshi
+sudo install -d -m 0700 /etc/yanshi
+sudo install -d -o 10001 -g 10001 -m 0700 /var/backups/yanshi
+sudo install -m 0644 deploy/aliyun/compose.yaml /opt/yanshi/compose.yaml
+sudo install -m 0600 deploy/aliyun/server.env.example /etc/yanshi/server.env
+sudo install -m 0750 deploy/aliyun/deploy.sh /usr/local/sbin/yanshi-deploy
+sudo install -m 0750 deploy/aliyun/backup.sh /usr/local/sbin/yanshi-backup
+sudo install -m 0644 deploy/aliyun/yanshi-backup.service /etc/systemd/system/
+sudo install -m 0644 deploy/aliyun/yanshi-backup.timer /etc/systemd/system/
+sudo install -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yanshi-security-headers.conf
 ```
 
-生成两个独立的强密钥（各执行一次，把输出分别填入 server.env）：
+编辑 `/etc/yanshi/server.env`，至少替换：
 
-```bash
-openssl rand -hex 48   # 填 JWT_SECRET
-openssl rand -hex 48   # 填 AI_KEY_ENC_SECRET
-```
-
-编辑 `/etc/yanshi/server.env`，至少替换这些字段：
-
-- `JWT_SECRET`、`AI_KEY_ENC_SECRET`：上面生成的值，两者必须不同。
+- `JWT_SECRET`、`AI_KEY_ENC_SECRET`：各运行一次 `openssl rand -hex 48`，两个值必须不同。
 - `ADMIN_EMAIL`、`ADMIN_PASSWORD`：管理员账号，密码至少 12 位。
-- `SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`：QQ 邮箱及授权码（用于发验证码）。
-- `IMAGE_STORAGE=local` 已默认，七牛字段留空即可。
-- 确认所有 `REPLACE_WITH_*` 占位都已替换。
+- `SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`：QQ 邮箱与授权码。
+- `PUBLIC_ORIGIN`、`CORS_ORIGINS`：必须为同一个 HTTPS 域名。
+- 所有 `REPLACE_WITH_*` 占位都必须替换。
 
-## 5. 首次部署
+`IMAGE_STORAGE=local` 使用数据卷保存图片；如改七牛，填写 AK/SK/bucket，并另做对象备份。
+
+## 4. 镜像来源
+
+### 方案 A：阿里云 ACR（推荐）
+
+在本地或 CI 的 Buildx 中构建并推送；不要在服务器上构建（2C2G 会拖垮生产）：
 
 ```bash
-sudo bash deploy/aliyun/deploy.sh
+SHA=$(git rev-parse HEAD)
+REGISTRY=registry.cn-hangzhou.aliyuncs.com
+NAMESPACE=yanshi
+
+docker buildx build --push --platform linux/amd64 \
+  -f deploy/azure/Dockerfile.api \
+  --build-arg SOURCE_REVISION="$SHA" \
+  -t "$REGISTRY/$NAMESPACE/api:$SHA" .
+
+docker buildx build --push --platform linux/amd64 \
+  -f deploy/azure/Dockerfile.web \
+  --build-arg SOURCE_REVISION="$SHA" \
+  -t "$REGISTRY/$NAMESPACE/web:$SHA" .
 ```
 
-脚本会自动：拉取镜像 → 数据库迁移 → 首次 seed 管理员 → 启动容器 → 健康检查。
-看到 `YANSHI_DEPLOY_OK` 即成功。此时容器只监听本机 127.0.0.1:18080。
+推送前先 `docker login "$REGISTRY"`。推送后取摘要：
 
-## 6. 宿主 Nginx 反向代理
+```bash
+docker buildx imagetools inspect "$REGISTRY/$NAMESPACE/api:$SHA"
+docker buildx imagetools inspect "$REGISTRY/$NAMESPACE/web:$SHA"
+```
+
+把输出中的 `Digest: sha256:...` 与仓库名拼成 `repo@sha256:...`，交给第 6 节。
+仓库现有 `release-azure.yml` 只构建 GHCR；ACR 沿用上面的手工/CI 构建，不新增自动部署工作流。
+
+### 方案 B：GHCR
+
+如果 ECS 可稳定访问 GHCR，可使用专用只读 PAT：
+
+```bash
+sudo docker login ghcr.io -u 2667598938 --password-stdin
+```
+
+阿里云发布只使用摘要，不使用可变 tag。
+
+## 5. 宿主 Nginx 与 TLS
+
+先只配 HTTP 站点，域名解析指向新 ECS 后再申请证书。
 
 ```bash
 sudo apt install -y nginx
-sudo tee /etc/nginx/sites-available/yanshi >/dev/null <<'EOF'
-server {
-    listen 80;
-    listen [::]:80;
-    server_name duzhi.xin;
+sudo cp deploy/aliyun/nginx-host-location.conf /tmp/yanshi-location.conf
+```
 
-    client_max_body_size 8m;
+把 `/tmp/yanshi-location.conf` 的 `location` 合并进 `/etc/nginx/sites-available/yanshi` 的
+`server { listen 80; server_name duzhi.xin; ... }`，并在 `server` 块内加：
 
-    location / {
-        proxy_pass http://127.0.0.1:18080;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_buffering off;
-        proxy_read_timeout 180s;
-    }
-}
-EOF
+```nginx
+include /etc/nginx/snippets/yanshi-security-headers.conf;
+```
+
+然后：
+
+```bash
 sudo ln -sf /etc/nginx/sites-available/yanshi /etc/nginx/sites-enabled/yanshi
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
-```
-
-## 7. 切换域名解析
-
-在域名控制台把 `duzhi.xin` 的 A 记录改为 `139.196.205.43`，删除旧的 A 记录。
-等待解析生效（可用 `dig +short duzhi.xin` 确认返回新 IP）。
-
-## 8. 申请 HTTPS 证书
-
-解析生效后执行，按提示输入邮箱、同意条款：
-
-```bash
 sudo apt install -y certbot python3-certbot-nginx
 sudo certbot --nginx -d duzhi.xin --redirect
 ```
 
-certbot 会自动把站点改为 443 并加 HTTP 跳 HTTPS，证书到期自动续期。
-完成后把安全头加进 HTTPS server 块：在 `include /etc/nginx/security-headers.conf;` 前先
-`sudo cp deploy/azure/security-headers.conf /etc/nginx/security-headers.conf`，再在站点
-配置的 server 块内引用，reload 生效。
-
-## 9. 上线验证
-
-- 打开 https://duzhi.xin ，确认锁形图标、无证书告警。
-- 用管理员账号登录，确认页脚显示 ICP 号并可点击跳转。
-- 上传一张图片，然后在服务器执行 `sudo ls /var/lib/docker/volumes/yanshi-data/_data/uploads`，
-  确认文件确实落在持久卷，而不是容器临时层。
-- 健康检查：`curl -f http://127.0.0.1:18080/health/ready`。
-
-## 10. 后续更新代码
-
-代码合并到 main 后，CI 会自动构建并更新 `:main` 镜像。服务器上执行：
+证书生效后确认：
 
 ```bash
-sudo bash deploy/aliyun/deploy.sh
+curl -I https://duzhi.xin/
+curl -f https://duzhi.xin/health/ready
 ```
 
-## 11. 备份（重要）
+不要在纯 HTTP 下验收 Secure refresh cookie 登录。
 
-本地存储后，图片是服务器上的唯一权威副本，现有备份只覆盖数据库。建议：
+## 6. 首次发布（需你确认后执行）
 
-- 定期对 `yanshi-data` 卷做快照（阿里云可对系统盘/数据盘创建快照）。
-- 或定期把 uploads 目录与数据库打包，下载到本机或异地保存。
-
-## 日常运维命令
+从 ACR/GHCR 摘要复制完整引用。命令本身带确认闸门，缺少 `YANSHI_CONFIRM_DEPLOY=YES` 会直接拒绝：
 
 ```bash
-docker compose -p yanshi -f /opt/yanshi/compose.yaml ps      # 查看容器状态
-docker compose -p yanshi -f /opt/yanshi/compose.yaml logs -f # 查看日志
-docker stats                                                 # 实时内存占用
+sudo env YANSHI_CONFIRM_DEPLOY=YES /usr/local/sbin/yanshi-deploy \
+  <40位commit> \
+  registry.cn-hangzhou.aliyuncs.com/yanshi/api@sha256:<api摘要> \
+  registry.cn-hangzhou.aliyuncs.com/yanshi/web@sha256:<web摘要>
 ```
+
+脚本会依次：
+
+1. 校验镜像引用是 `repo@sha256`，不接受 `:main`。
+2. 校验 API 镜像内 `.release-revision` 与 web 镜像 `version.json` 都是同一 commit。
+3. 在生产配置上做预检：强密钥、HTTPS 域名、QQ 邮箱登录/注册、SMTP、人工支付关闭。
+4. 停 web/api，备份现有 SQLite 与本地附件并校验恢复，再迁移、首次 seed。
+5. 启动并检查 `/health/ready`。
+6. 通过 API 再次核验：公开只有 email 渠道、注册开放、支付为 manual 且不可在线购买。
+7. 记录 `/etc/yanshi/release.env` 与上一版 `previous-release.env`。
+
+看到 `YANSHI_DEPLOY_OK <commit>` 才算部署成功。**脚本不会自动回滚数据库。**
+
+## 7. 上线后验证
+
+- QQ 邮箱注册、验证码登录、密码登录；第三方按钮为 0。
+- 非 QQ 邮箱发验证码返回 400。
+- `/api/v1/commerce/products` 的 `payment_mode=manual`、`purchasable=false`。
+- 上传头像，确认文件落在 `yanshi-data` 卷而不是容器临时层。
+- 页脚 ICP、HTTPS、HSTS、`/health/ready` 正常。
+- 备份定时器：
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now yanshi-backup.timer
+sudo systemctl list-timers yanshi-backup.timer
+```
+
+## 8. 更新与回滚
+
+更新只能使用新 commit 的新摘要，重复第 6 节。旧摘要和旧 commit 保存在 `/etc/yanshi/previous-release.env`；回滚前必须确认数据库迁移可降级，否则应恢复备份到新目录，不能盲目换镜像。
+
+## 9. 尚未完成的外部依赖
+
+- 真实 SMTP 授权码与发信送达。
+- 阿里云 ACR 仓库/账号（若选 ACR）。
+- 微信/支付宝商户凭证、真实小额支付与退款联调（本轮明确不做）。
+- 微信/QQ/GitHub 第三方登录 AppID/Secret、短信签名模板。
+- 生产验收与独立审计；不能把本地冒烟当成线上验收。
+
+`deploy/aliyun/` 只是部署准备，不代表已经部署。
