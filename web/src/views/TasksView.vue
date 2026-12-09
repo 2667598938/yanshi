@@ -12,6 +12,7 @@ import {
   ListChecks,
 } from 'lucide-vue-next'
 import SubjectIcon from '../components/SubjectIcon.vue'
+import TaskWeekPlanner from '../components/TaskWeekPlanner.vue'
 import { useTasksStore } from '../stores/tasks'
 import { useSubjectsStore } from '../stores/subjects'
 import { useClockStore } from '../stores/clock'
@@ -31,6 +32,7 @@ const taskEffort = computed(() => timer.taskSeconds || {})
 const { toast } = useToast()
 
 const saving = ref(false)
+const view = ref('list')
 const sheet = ref(false)
 const editingId = ref(null)
 const fTitle = ref('')
@@ -39,6 +41,7 @@ const fPhase = ref('custom')
 const fCriteria = ref('')
 const fDue = ref(todayKey())
 const fEstimated = ref(0)
+const editedTask = computed(() => tasks.list.find((task) => task.id === editingId.value))
 
 const today = computed(() => clock.today)
 const overdue = computed(() => tasks.open.filter((t) => t.dueDate && t.dueDate < today.value))
@@ -93,6 +96,7 @@ function openAdd() {
   sheet.value = true
 }
 function openEdit(t) {
+  view.value = 'list'
   editingId.value = t.id
   fTitle.value = t.title
   fSubject.value = t.subjectId
@@ -168,9 +172,14 @@ async function remove(id) {
         {{ guest ? '任务保存在此浏览器。登录后仍保留在游客空间。' : '用验收标准检验，不只看时长' }}
       </div>
     </div>
+    <div v-if="!sheet" class="task-view-switch" role="group" aria-label="任务视图">
+      <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'">列表</button>
+      <button type="button" :aria-pressed="view === 'week'" @click="view = 'week'">周排期</button>
+    </div>
   </div>
 
-  <div class="task-workspace">
+  <TaskWeekPlanner v-if="view === 'week'" :today="today" @edit="openEdit" />
+  <div v-else class="task-workspace">
     <div class="page">
       <!-- 今日完成率 -->
       <div class="rate-card">
@@ -366,6 +375,15 @@ async function remove(id) {
     <div v-if="sheet" class="mask task-editor-mask" @click.self="sheet = false">
       <div class="sheet">
         <div class="sheet-title">{{ editingId ? '编辑任务' : '新建任务' }}</div>
+        <p
+          v-if="editedTask?.originalScheduledDay || editedTask?.scheduledDay"
+          class="task-schedule-summary"
+        >
+          排期 {{ editedTask.scheduledDay ? mdWeekLabel(editedTask.scheduledDay) : '待排' }}
+          <span v-if="editedTask.originalScheduledDay">
+            · 原定 {{ mdWeekLabel(editedTask.originalScheduledDay) }}
+          </span>
+        </p>
 
         <div class="f-label">任务标题</div>
         <input
@@ -461,6 +479,33 @@ async function remove(id) {
 </template>
 
 <style scoped>
+.task-view-switch {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.task-view-switch button {
+  min-height: 40px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sub);
+  font-size: 13px;
+}
+.task-view-switch button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+}
+.task-schedule-summary {
+  margin: 0 0 10px;
+  color: var(--sub);
+  font-size: 13px;
+}
 .form-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

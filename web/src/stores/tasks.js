@@ -69,16 +69,47 @@ export const useTasksStore = defineStore('tasks', {
       const scope = localAccountScope()
       let row
       if (activeAccountId() === null) {
-        await scope.db.tasks.update(id, patch)
-        row = await scope.db.tasks.get(id)
+        await scope.db.transaction('rw', scope.db.tasks, async () => {
+          const current = await scope.db.tasks.get(id)
+          if (!current) return
+          const changes = typeof patch === 'function' ? patch(current) : patch
+          if (!changes) return
+          row = { ...current, ...changes }
+          await scope.db.tasks.put(row)
+        })
       } else {
         row = await patchRecord('tasks', id, patch)
       }
       scope.assertCurrent()
       const i = this.list.findIndex((x) => x.id === id)
-      if (i >= 0) {
-        if (row) this.list[i] = row
+      if (i >= 0 && row) this.list[i] = row
+      return row
+    },
+    async schedule(id, day, previousDay) {
+      if (day !== '') {
+        const date = new Date(`${day}T00:00:00Z`)
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+          day.startsWith('0000-') ||
+          Number.isNaN(date.valueOf()) ||
+          date.toISOString().slice(0, 10) !== day
+        ) {
+          throw new Error('请选择有效的排期日期')
+        }
       }
+      const saved = await this.update(id, (current) => {
+        const currentDay = current.scheduledDay || ''
+        if (current.done || currentDay !== previousDay) {
+          throw new Error('任务已更新，请查看最新排期后再试')
+        }
+        if (day === currentDay) return null
+        return {
+          scheduledDay: day,
+          originalScheduledDay: current.originalScheduledDay || currentDay || day,
+        }
+      })
+      if (!saved && day !== previousDay) throw new Error('找不到任务，请刷新后再试')
+      return saved
     },
     async toggle(id) {
       const t = this.list.find((x) => x.id === id)

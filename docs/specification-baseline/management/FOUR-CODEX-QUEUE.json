@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-05-AI-LEGACY-HISTORY",
-    "scope": "旧 AI 续聊状态兼容，以及最新主线组合回归",
+    "task_id": "UB-04B-WEEK-PLANNER",
+    "scope": "任务周排期、日期史与旧同步兼容",
     "workspace": "/workspace/yanshi",
-    "target_branch": "fix/unbound-ai-legacy-history",
-    "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
-    "code_base_ref": "bd12bb71e1b6030dcd31767358e35115c3784f3c",
-    "current_action": "#198 隔离模型夹具联调通过，代码和证据在 #216，待独立审计。",
-    "next_task_id": "UB-04B",
-    "next_action": "沿用 TasksView 与现有任务存储，接续计划与日历调度、拖放和键盘等价操作，再验证离线与冲突回归。",
+    "target_branch": "feat/unbound-task-week-planner",
+    "spec_ref": "f55ca70ead39c2bb90908c7a0afb0155a6799acf",
+    "code_base_ref": "8a2466aa4d1ae69198e4484a133595fdb7a3fb60",
+    "current_action": "周排期通过隔离 Chromium 和同步回归，#217 候选已回读，等待独立审计。",
+    "next_task_id": "UB-04B-STATS-DAY-PLANNING",
+    "next_action": "从统计日详情显示当日排期并定位到对应周和日，同时保留原截止日统计口径。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 216
+    "current_pr": 217
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,38 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-04B-WEEK-PLANNER",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "周排期与截止日分离，支持拖放、键盘及同步冲突裁决",
+      "target_branch": "feat/unbound-task-week-planner",
+      "base_branch": "fix/unbound-ai-legacy-history",
+      "pr": 217,
+      "spec_ref": "f55ca70ead39c2bb90908c7a0afb0155a6799acf",
+      "code_base_ref": "8a2466aa4d1ae69198e4484a133595fdb7a3fb60",
+      "candidate_sha": "b19b51016368bfb0c32d227fac3afe999ae3db01",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "server/app/schemas/task.py",
+        "server/app/services/sync.py",
+        "server/app/tests/test_sync_conflict.py",
+        "web/src/components/TaskWeekPlanner.vue",
+        "web/src/components/ConflictDialog.vue",
+        "web/src/stores/tasks.js",
+        "web/src/sync/engine.js",
+        "web/src/views/TasksView.vue",
+        "docs/unbound/evidence/task-week-planner/"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/task-week-planner/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/217"
+      }
+    },
     {
       "id": "UB-05-AI-LEGACY-HISTORY",
       "owner": "codex-current",

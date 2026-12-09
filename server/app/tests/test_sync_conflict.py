@@ -79,6 +79,39 @@ def test_push_pull_consistency_multi_records(client):
     assert records["k1"]["revision"] == 1 and records["k1"]["record"]["title"] == "刷第一章"
 
 
+def test_task_scheduling_keeps_deadline_original_day_and_revision(client):
+    h = h_of(login(client, **ADMIN)["access_token"])
+    legacy = {**task("scheduled-task"), "dueDate": "2026-12-12"}
+    first = {**legacy, "scheduledDay": "2026-12-09"}
+
+    def save(record, revision):
+        return send(
+            client, h, op_id(),
+            [{"id": legacy["id"], "expectedRevision": revision, "record": record}],
+        )
+
+    created = save(first, 0)
+    assert created.status_code == 200
+    assert created.json()["data"]["changed"][0]["record"]["originalScheduledDay"] == "2026-12-09"
+    moved = save({**first, "scheduledDay": "2026-12-11", "originalScheduledDay": "2026-12-11"}, 1)
+    assert moved.status_code == 200
+    conflict = save({**first, "scheduledDay": "2026-12-10"}, 1)
+    assert conflict.status_code == 409
+    assert conflict.json()["data"]["conflicts"][0]["record"]["scheduledDay"] == "2026-12-11"
+    assert save({**legacy, "title": "旧客户端改标题"}, 2).status_code == 200
+    assert save({**legacy, "scheduledDay": "2026-02-30"}, 3).status_code == 400
+    saved = pull(client, h)[0]["record"]
+    assert (saved["scheduledDay"], saved["originalScheduledDay"], saved["dueDate"], saved["title"]) == (
+        "2026-12-11",
+        "2026-12-09",
+        "2026-12-12",
+        "旧客户端改标题",
+    )
+    assert save({**saved, "scheduledDay": ""}, 3).status_code == 200
+    saved = pull(client, h)[0]["record"]
+    assert saved["scheduledDay"] == "" and saved["originalScheduledDay"] == "2026-12-09"
+
+
 def test_two_device_conflict_returns_server_version(client):
     """同账号两次会话（设备 A / 设备 B）基于过期 expectedRevision 改同一条记录：
     设备 B 收到 40902，data.conflicts 带回服务端当前 revision 与记录内容。"""
