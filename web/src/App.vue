@@ -125,7 +125,8 @@ watch(
   (at) => {
     if (!at || at === lastHandled) return
     lastHandled = at
-    const session = timer.lastFinished.session
+    const { session, auto } = timer.lastFinished
+    if (!auto || session.status !== 'done') return
     const subj = subjects.byId[session.subjectId]?.name || ''
     playChime()
     if (app.notifyEnabled && 'Notification' in window && Notification.permission === 'granted') {

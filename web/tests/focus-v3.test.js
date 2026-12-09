@@ -271,6 +271,35 @@ it('复盘在途时只提交一次，明确失败后保留草稿并可重试', a
   }
 })
 
+it('复盘提交中离开再进入时不重复请求，成功后关闭同条复盘', async () => {
+  setupSubjects()
+  let resolveRequest
+  http.post.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveRequest = resolve
+      }),
+  )
+  const first = mount(FocusView)
+  await openReview(first, 'same-review')
+  await first.get('button[aria-label="4 星"]').trigger('click')
+  await first.get('.review-sheet .btn-primary').trigger('click')
+  first.unmount()
+
+  const reopened = mount(FocusView)
+  try {
+    await reopened.get('button[aria-label="5 星"]').trigger('click')
+    expect(reopened.get('.review-sheet .btn-primary').element.disabled).toBe(true)
+    await reopened.get('.review-sheet .btn-primary').trigger('click')
+    expect(http.post).toHaveBeenCalledTimes(1)
+    resolveRequest({})
+    await flushPromises()
+    expect(reopened.find('.review-sheet').exists()).toBe(false)
+  } finally {
+    reopened.unmount()
+  }
+})
+
 it('旧复盘的成功响应不会关闭后来打开的复盘', async () => {
   setupSubjects()
   let confirmOldReview
