@@ -53,7 +53,7 @@ def read_latest_code(before):
 
 def main():
     ts = int(time.time())
-    member_email = f"e2e_{ts}@yanshi.test"
+    member_email = f"e2e_{ts}@qq.com"
     member_password = "Member2028x"
     created_member_id = None
     created_invite_id = None
@@ -73,6 +73,9 @@ def main():
         admin_token = d["access_token"]
         admin_auth(admin_token)
         check("管理员登录", bool(d["user"]))
+        before_registration = must(http.get("/admin/config", headers=ah), "读取后台配置")[
+            "values"
+        ]["registration_open"]
 
         # 2a. 清理上次异常可能残留的 e2e 成员 / 邀请码
         for m in must(http.get("/admin/members", headers=ah), "成员列表"):
@@ -82,7 +85,7 @@ def main():
             if iv.get("remark") == "e2e冒烟" and not iv.get("is_used"):
                 http.delete(f"/admin/invites/{iv['id']}", headers=ah)
 
-        # 2b. 开放注册（冒烟结束统一恢复为关闭）
+        # 2b. 临时开放注册（结束时恢复原值）
         must(http.put("/admin/config", headers=ah, json={"registration_open": True}), "开放注册")
         inv = must(
             http.post("/admin/invites", headers=ah, json={"remark": "e2e冒烟", "expires_days": 7}),
@@ -295,7 +298,7 @@ def main():
         me2 = must(http.get("/auth/me", headers=mh), "拉取资料")
         check("头像已绑定", me2["avatar_key"] == up["key"])
 
-        # 10. 清理：先解散临时房（需要成员 token），再删临时成员、邀请码并恢复注册开关
+        # 10. 清理：先解散临时房（需要成员 token），再删临时成员、邀请码并恢复注册开关原值
         if created_room_id:
             r = http.delete(f"/rooms/{created_room_id}", headers=mh)
             check("临时房解散", r.json().get("code") == 0)
@@ -304,7 +307,12 @@ def main():
         if created_invite_id:
             http.delete(f"/admin/invites/{created_invite_id}", headers=ah)
         must(
-            http.put("/admin/config", headers=ah, json={"registration_open": False}), "恢复注册开关"
+            http.put(
+                "/admin/config",
+                headers=ah,
+                json={"registration_open": before_registration},
+            ),
+            "恢复注册开关",
         )
         check("清理临时成员", True)
 

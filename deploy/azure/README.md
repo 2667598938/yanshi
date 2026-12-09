@@ -64,7 +64,7 @@ sudo install -m 0600 server.env.example /etc/yanshi/server.env
 sudoedit /etc/yanshi/server.env
 ```
 
-新库用两次`openssl rand -hex 48`生成独立JWT_SECRET与AI_KEY_ENC_SECRET；在服务器填写，不提交Git或镜像。填真实管理员强密码、SMTP授权码、七牛**私有**bucket与地域，替换全部REPLACE_WITH。raw文件直接写字面值，无包围引号。内测保持AUTH_PASSWORD_ONLY=true，注册关闭，账号上限100，视频房型关闭。
+新库用两次`openssl rand -hex 48`生成独立JWT_SECRET与AI_KEY_ENC_SECRET；在服务器填写，不提交Git或镜像。填真实管理员强密码、SMTP授权码、七牛**私有**bucket与地域，替换全部REPLACE_WITH。raw文件直接写字面值，无包围引号。公开登录只开放 QQ 邮箱验证码、密码和 QQ 邮箱注册；生产必须配置 SMTP 后注册才会真正开放，账号上限100，视频房型关闭。
 
 容器以10001身份读写卷`yanshi-data`，新卷自动继承镜像内目录所有权；不要改卷名或用`down -v`删除数据。root文件系统只读，临时文件在受限tmpfs。备份目录所有者必须10001，否则备份会失败。
 

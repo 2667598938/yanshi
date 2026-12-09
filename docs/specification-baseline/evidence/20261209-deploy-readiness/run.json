@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-12-09T13:51:58+08:00",
+  "health_ready": "200",
+  "alembic_head": "b4d6f8a0c2e4",
+  "public_config": {
+    "auth_password_only": false,
+    "email_code_available": true,
+    "registration_open": true,
+    "enabled_auth_channels": [
+      "email"
+    ]
+  },
+  "e2e_smoke": {
+    "passed": 18,
+    "failed": 0,
+    "skipped": 1,
+    "skip_reason": "平台模型计量与结算尚未启用"
+  },
+  "tests": {
+    "backend": "541 passed, 1 skipped",
+    "frontend": "754 passed, 1 skipped",
+    "build": "vite build ok"
+  },
+  "limits": [
+    "真实 SMTP 未配置，验证码邮件只在开发目录验证",
+    "真实微信/支付宝商户凭证未配置，退款仅适配器 mock 测试",
+    "生产 Azure 尚未发布本提交"
+  ]
+}
