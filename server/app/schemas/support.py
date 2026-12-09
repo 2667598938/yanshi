@@ -18,6 +18,8 @@ class TicketInput(Strict):
 class TicketReplyInput(Strict):
     body: str = Field(min_length=1, max_length=2000)
     internal: bool = False
+    attachment_ids: list[int] = Field(default_factory=list, max_length=9)
+    attachment_keys: list[str] = Field(default_factory=list, max_length=9)
 
 
 class TicketUpdateInput(Strict):

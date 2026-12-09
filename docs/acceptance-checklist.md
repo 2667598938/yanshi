@@ -473,4 +473,14 @@
 | T207 | 附件归属与查看鉴权 | 非上传者使用 key 建单返回 403；非上传者访问 `/attachments/view` 返回 404；管理员可查看 | 后端通过 |
 | T208 | 附件生命周期 | 工单附件 key 纳入已引用集合，空间清理不当作孤儿；用户端与后台详情均能加载缩略图 | 后端与浏览器通过 |
 
-工单附件最多 9 张图片，不支持回复附件、文件、OCR、打码或病毒扫描。浏览器证据见 `docs/specification-baseline/evidence/20261209-support-attachments-browser/`。
+工单附件与双方回复最多各 9 张图片，不支持文件、OCR、打码或病毒扫描。浏览器证据见 `docs/specification-baseline/evidence/20261209-support-attachments-browser/`。
+
+
+## 客服回复附件（2026-12-09 新增）
+
+| 编号 | 操作 | 通过标准 | 验证状态 |
+| --- | --- | --- | --- |
+| T209 | 用户在工单回复中附图 | `SupportMessage` 保存附件 ID；回复消息返回 `attachments`；用户端和后台都能按鉴权加载 | 后端与浏览器通过 |
+| T210 | 客服回图与内部备注附图 | 客服公开回复图片对工单提交者可见；内部备注图片只对管理员可见；其他用户访问仍 404 | 后端与浏览器通过 |
+
+回复附件最多 9 张图片，仅支持 `proof` 图片；工单关闭后不能继续回复。浏览器证据见 `docs/specification-baseline/evidence/20261209-support-reply-attachments-browser/`。

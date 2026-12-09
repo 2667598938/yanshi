@@ -145,10 +145,28 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
     assert len(data["attachments"]) == 1
     assert data["attachments"][0]["key"] == key
     assert data["attachments"][0]["url"].startswith("/api/v1/attachments/view?key=")
+    user_reply = client.post(
+        f"/api/v1/support/tickets/{data['ticket_no']}/messages",
+        headers=mh,
+        json={"body": "补充截图。", "attachment_keys": [key]},
+    )
+    assert user_reply.status_code == 200, user_reply.text
+    reply_payload = user_reply.json()["data"]["messages"][-1]
+    assert reply_payload["attachments"][0]["key"] == key
+
+    admin_image = BytesIO()
+    Image.new("RGB", (48, 48), (180, 120, 20)).save(admin_image, "JPEG")
+    admin_image.seek(0)
+    admin_key = client.post(
+        "/api/v1/attachments/image?biz=proof",
+        headers=ah,
+        files={"file": ("admin-proof.jpg", admin_image, "image/jpeg")},
+    ).json()["data"]["key"]
     admin_view = client.get(
         f"/api/v1/admin/support/tickets/{data['ticket_no']}", headers=ah
     ).json()["data"]
     assert admin_view["attachments"][0]["key"] == key
+    assert admin_view["messages"][-1]["attachments"][0]["key"] == key
 
     from sqlalchemy import select
 
@@ -159,6 +177,37 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
         uid = db.scalar(select(User.id).where(User.email == "ticket-img@test.com"))
         assert key in referenced_keys(db, uid)
 
+    admin_public = client.post(
+        f"/api/v1/admin/support/tickets/{data['ticket_no']}/messages",
+        headers=ah,
+        json={"body": "后台回图。", "attachment_keys": [admin_key]},
+    )
+    assert admin_public.status_code == 200, admin_public.text
+    user_view = client.get(f"/api/v1/support/tickets/{data['ticket_no']}", headers=mh).json()[
+        "data"
+    ]
+    admin_reply = next(item for item in user_view["messages"] if item["body"] == "后台回图。")
+    assert admin_reply["attachments"][0]["key"] == admin_key
+    assert client.get(f"/api/v1/attachments/view?key={admin_key}", headers=mh).status_code == 200
+
+    internal = client.post(
+        f"/api/v1/admin/support/tickets/{data['ticket_no']}/messages",
+        headers=ah,
+        json={
+            "body": "内部：核对这张后台凭证。",
+            "internal": True,
+            "attachment_keys": [admin_key],
+        },
+    )
+    assert internal.status_code == 200, internal.text
+    admin_internal = internal.json()["data"]["messages"][-1]
+    assert admin_internal["internal"] is True
+    assert admin_internal["attachments"][0]["key"] == admin_key
+    user_view = client.get(f"/api/v1/support/tickets/{data['ticket_no']}", headers=mh).json()[
+        "data"
+    ]
+    assert all(item["body"] != "内部：核对这张后台凭证。" for item in user_view["messages"])
+
     client.post(
         "/api/v1/admin/members",
         headers=ah,
@@ -166,6 +215,7 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
     )
     oh = h(login(client, "ticket-img-other@test.com", "Friend2028")["access_token"])
     assert client.get(f"/api/v1/attachments/view?key={key}", headers=oh).status_code == 404
+    assert client.get(f"/api/v1/attachments/view?key={admin_key}", headers=oh).status_code == 404
     bad = client.post(
         "/api/v1/support/tickets",
         headers=oh,

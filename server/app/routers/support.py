@@ -48,7 +48,14 @@ def reply(
     db=Depends(get_db),
 ):
     row = support.get_ticket(db, ticket_no, user)
-    support.add_message(db, row, user, body.body)
+    support.add_message(
+        db,
+        row,
+        user,
+        body.body,
+        attachment_ids=body.attachment_ids,
+        attachment_keys=body.attachment_keys,
+    )
     audit(db, request, "support.ticket.reply", user.id, detail=ticket_no)
     return ok(support.ticket_payload(db, row))
 
@@ -73,7 +80,15 @@ def admin_reply(
     admin=Depends(get_admin),
 ):
     row = support.get_ticket(db, ticket_no)
-    support.add_message(db, row, admin, body.body, internal=body.internal)
+    support.add_message(
+        db,
+        row,
+        admin,
+        body.body,
+        internal=body.internal,
+        attachment_ids=body.attachment_ids,
+        attachment_keys=body.attachment_keys,
+    )
     if not body.internal:
         owner = db.get(User, row.user_id)
         create_message(

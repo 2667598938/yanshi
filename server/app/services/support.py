@@ -16,11 +16,9 @@ def _ticket_no():
     return "TK" + utcnow().strftime("%Y%m%d") + secrets.token_hex(4).upper()
 
 
-def create_ticket(
-    db, user, category, subject, description, attachment_ids=None, attachment_keys=None
-):
-    ids = list(dict.fromkeys(attachment_ids or []))
-    keys = [key for key in dict.fromkeys(attachment_keys or []) if key]
+def _resolve_attachment_ids(db, user, ids=None, keys=None):
+    ids = list(dict.fromkeys(ids or []))
+    keys = [key for key in dict.fromkeys(keys or []) if key]
     if ids:
         owned = db.scalars(
             select(Attachment.id).where(
@@ -44,6 +42,32 @@ def create_ticket(
         ids = list(dict.fromkeys([*ids, *[row.id for row in rows]]))
     if len(ids) > 9:
         raise ApiError(400, 40001, "附件最多九个")
+    return ids
+
+
+def _attachment_payload(db, ids):
+    if not ids:
+        return []
+    rows = db.scalars(select(Attachment).where(Attachment.id.in_(ids))).all()
+    return [
+        {
+            "id": item.id,
+            "key": item.object_key,
+            "url": f"/api/v1/attachments/view?key={item.object_key}",
+            "content_type": item.content_type,
+            "width": item.width,
+            "height": item.height,
+            "size": item.size_bytes,
+        }
+        for item in rows
+        if not item.deleted_at
+    ]
+
+
+def create_ticket(
+    db, user, category, subject, description, attachment_ids=None, attachment_keys=None
+):
+    ids = _resolve_attachment_ids(db, user, attachment_ids, attachment_keys)
     row = SupportTicket(
         ticket_no=_ticket_no(),
         user_id=user.id,
@@ -68,6 +92,7 @@ def ticket_payload(db, row, *, include_internal=False):
             "author_id": m.author_id,
             "body": m.body,
             "internal": bool(m.internal),
+            "attachments": _attachment_payload(db, m.attachment_ids),
             "created_at": m.created_at.isoformat() if m.created_at else None,
         }
         for m in messages
@@ -77,22 +102,7 @@ def ticket_payload(db, row, *, include_internal=False):
     if row.assignee_id:
         user = db.get(User, row.assignee_id)
         assignee = user.nickname if user else None
-    attachments = []
-    if row.attachment_ids:
-        rows = db.scalars(select(Attachment).where(Attachment.id.in_(row.attachment_ids))).all()
-        attachments = [
-            {
-                "id": item.id,
-                "key": item.object_key,
-                "url": f"/api/v1/attachments/view?key={item.object_key}",
-                "content_type": item.content_type,
-                "width": item.width,
-                "height": item.height,
-                "size": item.size_bytes,
-            }
-            for item in rows
-            if not item.deleted_at
-        ]
+    attachments = _attachment_payload(db, row.attachment_ids)
     return {
         "ticket_no": row.ticket_no,
         "category": row.category,
@@ -120,13 +130,26 @@ def get_ticket(db, ticket_no, user=None):
     return row
 
 
-def add_message(db, row, author, body, internal=False):
+def add_message(
+    db,
+    row,
+    author,
+    body,
+    internal=False,
+    attachment_ids=None,
+    attachment_keys=None,
+):
     if row.status in {"resolved", "closed"}:
         raise ApiError(409, 40901, "工单已结束，请重新提交工单")
     if internal and author.role != "admin":
         raise ApiError(403, 40301, "无权添加内部备注")
+    ids = _resolve_attachment_ids(db, author, attachment_ids, attachment_keys)
     msg = SupportMessage(
-        ticket_id=row.id, author_id=author.id, body=body, internal=1 if internal else 0
+        ticket_id=row.id,
+        author_id=author.id,
+        body=body,
+        attachment_ids=ids,
+        internal=1 if internal else 0,
     )
     if internal:
         row.status = "processing"

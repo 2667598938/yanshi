@@ -58,5 +58,6 @@ class SupportMessage(Base):
     ticket_id = Column(ForeignKey("support_tickets.id"), nullable=False, index=True)
     author_id = Column(ForeignKey("users.id"), nullable=False)
     body = Column(Text, nullable=False)
+    attachment_ids = Column(JSON, nullable=False, default=list)
     internal = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime, default=now, nullable=False, index=True)

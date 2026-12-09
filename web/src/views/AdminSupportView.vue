@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ArrowLeft, LifeBuoy, Send } from 'lucide-vue-next'
 import { adminSupportApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
+import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
@@ -13,6 +14,7 @@ const tickets = ref([])
 const ticket = ref(null)
 const filter = ref('')
 const reply = ref('')
+const replyKeys = ref([])
 const internal = ref(false)
 const busy = ref(false)
 
@@ -57,8 +59,14 @@ async function send() {
   if (!body || busy.value) return
   busy.value = true
   try {
-    ticket.value = await adminSupportApi.reply(ticket.value.ticket_no, body, internal.value)
+    ticket.value = await adminSupportApi.reply(
+      ticket.value.ticket_no,
+      body,
+      internal.value,
+      replyKeys.value,
+    )
     reply.value = ''
+    replyKeys.value = []
     toast(internal.value ? '内部备注已保存' : '回复已发送')
     await load()
   } catch (e) {
@@ -145,9 +153,19 @@ onMounted(load)
               <span>{{ fmtDate(m.created_at) }}</span>
             </div>
             <div class="message-body">{{ m.body }}</div>
+            <div v-if="m.attachments?.length" class="message-attachments">
+              <BlobImage
+                v-for="item in m.attachments"
+                :key="item.key"
+                :src="item.key"
+                class="message-attachment"
+                alt="工单回复附件"
+              />
+            </div>
           </div>
-          <div v-if="ticket.status !== 'closed'" class="reply">
+          <div v-if="ticket.status !== 'resolved' && ticket.status !== 'closed'" class="reply">
             <textarea v-model="reply" maxlength="2000" placeholder="回复用户或记录内部备注" />
+            <ProofAttachmentUploader v-model="replyKeys" :disabled="busy" label="添加回复图片" />
             <label class="check"
               ><input v-model="internal" type="checkbox" />仅内部备注（用户不可见）</label
             >
@@ -375,6 +393,19 @@ button:disabled {
   flex-wrap: wrap;
   gap: 8px;
   margin: 10px 0;
+}
+.message-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.message-attachment {
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 9px;
+  border: 1px solid var(--line);
 }
 .attachment-thumb {
   width: 92px;

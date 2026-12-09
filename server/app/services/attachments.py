@@ -20,6 +20,7 @@ from ..models import (
     Inspiration,
     LearningRecord,
     School,
+    SupportMessage,
     SupportTicket,
     User,
 )
@@ -118,7 +119,21 @@ def can_view(row, user, db=None):
     if row.biz_type == "ops":
         return True  # 运营二维码/客服图片是公开素材，仅允许查看，不允许改写。
     if row.biz_type == "proof":
-        return row.uploader_id == user.id or user.role == "admin"
+        if row.uploader_id == user.id or user.role == "admin":
+            return True
+        if db is None:
+            return False
+        # 客服在工单中的回复图片，需要让该工单的提交者查看。
+        for ids in db.scalars(
+            select(SupportMessage.attachment_ids)
+            .join(SupportTicket, SupportTicket.id == SupportMessage.ticket_id)
+            .where(SupportTicket.user_id == user.id, SupportMessage.internal == 0)
+        ).all():
+            for item in ids or []:
+                with contextlib.suppress(TypeError, ValueError):
+                    if int(item) == row.id:
+                        return True
+        return False
     if row.uploader_id == user.id:
         return True
     if row.biz_type in {"mistake", "ai"}:
@@ -262,6 +277,17 @@ def referenced_keys(db, user_id):
     if ticket_ids:
         keys.update(
             db.scalars(select(Attachment.object_key).where(Attachment.id.in_(ticket_ids))).all()
+        )
+    message_ids = [
+        int(item)
+        for ids in db.scalars(
+            select(SupportMessage.attachment_ids).where(SupportMessage.author_id == user_id)
+        ).all()
+        for item in (ids or [])
+    ]
+    if message_ids:
+        keys.update(
+            db.scalars(select(Attachment.object_key).where(Attachment.id.in_(message_ids))).all()
         )
     for image_keys in db.scalars(
         select(AIMessage.image_keys)

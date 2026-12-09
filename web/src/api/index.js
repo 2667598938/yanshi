@@ -247,14 +247,22 @@ export const supportApi = {
   list: () => http.get('/support/tickets'),
   create: (body) => http.post('/support/tickets', body),
   get: (ticketNo) => http.get(`/support/tickets/${ticketNo}`),
-  reply: (ticketNo, body) => http.post(`/support/tickets/${ticketNo}/messages`, { body }),
+  reply: (ticketNo, body, attachmentKeys = []) =>
+    http.post(`/support/tickets/${ticketNo}/messages`, {
+      body,
+      attachment_keys: attachmentKeys,
+    }),
 }
 
 export const adminSupportApi = {
   list: (status = '') => http.get('/admin/support/tickets', { query: { status } }),
   get: (ticketNo) => http.get(`/admin/support/tickets/${ticketNo}`),
-  reply: (ticketNo, body, internal = false) =>
-    http.post(`/admin/support/tickets/${ticketNo}/messages`, { body, internal }),
+  reply: (ticketNo, body, internal = false, attachmentKeys = []) =>
+    http.post(`/admin/support/tickets/${ticketNo}/messages`, {
+      body,
+      internal,
+      attachment_keys: attachmentKeys,
+    }),
   update: (ticketNo, body) => http.patch(`/admin/support/tickets/${ticketNo}`, body),
 }
 
