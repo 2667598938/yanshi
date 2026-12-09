@@ -1,0 +1,48 @@
+{
+  "390x844": {
+    "width": 390,
+    "height": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 844,
+    "summaryBottom": 705.625,
+    "dockTop": 780,
+    "ctaBottom": 394.84375
+  },
+  "390x844_review": true,
+  "390x844_focus": true,
+  "390x844_home": true,
+  "360x800": {
+    "width": 360,
+    "height": 800,
+    "scrollWidth": 360,
+    "scrollHeight": 800,
+    "summaryBottom": 695.625,
+    "dockTop": 736,
+    "ctaBottom": 384.84375
+  },
+  "360x800_review": true,
+  "360x800_focus": true,
+  "360x800_home": true,
+  "390x700": {
+    "width": 390,
+    "height": 700,
+    "scrollWidth": 390,
+    "scrollHeight": 710,
+    "summaryBottom": 613.9375,
+    "dockTop": 636,
+    "ctaBottom": 310.75
+  },
+  "390x700_review": true,
+  "390x700_focus": true,
+  "390x700_home": true,
+  "1440x900": {
+    "width": 1440,
+    "height": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1047,
+    "summaryBottom": 973.96875,
+    "dockTop": 0,
+    "ctaBottom": 635.171875
+  },
+  "errors": []
+}

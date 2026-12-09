@@ -1,0 +1,37 @@
+/* Homepage motion refinement; no new screen controls. */
+:root{--motion-ease:cubic-bezier(.16,1,.3,1)}
+#homeview button,header button,aside button,.mobile-dock button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#homeview button:active,header button:active,aside button:active{transform:scale(.975)}
+#homeview button:focus-visible,header button:focus-visible,aside button:focus-visible,.mobile-dock button:focus-visible{outline:2px solid #6ca2f7;outline-offset:2px}
+.hero{transition:height .44s var(--motion-ease),min-height .44s var(--motion-ease)}
+.hero .picture{transform:scale(1);transition:transform .6s var(--motion-ease)}
+.hero.collapsed .picture{transform:scale(1.04)}
+#herobody{transition:opacity .2s,transform .35s var(--motion-ease)}
+.hero.collapsed #herobody{opacity:0;transform:translateY(-9px);pointer-events:none}
+.hero .square .icon{transition:transform .22s var(--motion-ease)}
+#next:active .icon{transform:translateX(3px)}#prev:active .icon{transform:translateX(-3px)}
+.hero-progress{position:absolute;bottom:0;height:3px;left:0;width:100%;z-index:4;background:#ffffff28;overflow:hidden;pointer-events:none}.hero-progress i{display:block;height:100%;width:100%;transform-origin:left;background:#f1f7ffcc;transform:scaleX(0)}
+.hero.collapsed .hero-progress{opacity:0}
+.focuscta .playdisc{transition:transform .34s var(--motion-ease),background .2s}.focuscta:active .playdisc{transform:scale(.86) rotate(-7deg);background:#ffffff48}
+.focuscta .focusarrow{transition:transform .25s var(--motion-ease)}
+.metric .tile .icon{transition:transform .3s var(--motion-ease)}.metric:hover .tile .icon,.metric:focus-visible .tile .icon{transform:scale(1.12)}.metric:active .tile .icon{transform:scale(.86)}
+.metric strong,.days b{display:inline-block;transform-origin:50% 70%}
+.overlay:not([hidden]){animation:veil-in .24s ease both}.overlay:not([hidden]) .dialog{animation:sheet-in .38s var(--motion-ease) both}
+.overlay.closing{animation:veil-out .18s ease both}.overlay.closing .dialog{animation:sheet-out .2s ease both}
+.dialog{max-height:calc(100dvh - 42px);overflow:auto}.dialog .close{z-index:3}
+.dialog .album button,.dock-links button,.searchresults button{transition:transform .22s var(--motion-ease),background .22s;min-height:44px}.dialog .album button:active,.dock-links button:active{transform:scale(.97)}
+.dialog .album button{animation:tile-in .32s var(--motion-ease) both;animation-delay:calc(var(--i,0)*42ms)}
+.album-detail{overflow:hidden;border-radius:12px;position:relative;touch-action:pan-y}.album-detail svg{display:block;width:100%;height:auto;transition:transform .32s var(--motion-ease)}.album-detail.zoomed svg{transform:scale(1.5)}.album-tools{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.album-tools button{flex:1;min-height:44px}
+.notice .msg{display:block}.noticeglyph .icon{transform-origin:center}.notice-row{padding:13px 0;border-bottom:1px solid var(--line)}.notice-row:last-child{border:0}.notice-row p{margin:4px 0}.notice-row small{color:var(--muted)}
+.searchresults button{animation:tile-in .25s var(--motion-ease) both;animation-delay:calc(var(--i,0)*20ms)}.search-empty{padding:16px 0;color:var(--muted)}
+#theme .icon,#bell .icon{transform-origin:center}
+.toast:not([hidden]){animation:tile-in .27s var(--motion-ease) both}
+#homeview.view-enter,#focusview.view-enter{animation:page-enter .38s var(--motion-ease) both}
+.mobile-dock{isolation:isolate}.mobile-dock button[aria-current=page]{background:transparent}.mobile-dock button{z-index:1}.dock-indicator{position:absolute;z-index:0;left:0;top:4px;height:54px;background:var(--soft);border-radius:12px;transition:transform .32s var(--motion-ease),width .32s var(--motion-ease);pointer-events:none}
+.mobile-dock button[aria-current=page] .icon{stroke-width:2.3}.dock-links button{animation:tile-in .28s var(--motion-ease) both;animation-delay:calc(var(--i,0)*26ms)}
+body.theme-transition :is(header,aside,.metric,.count,.notice,.goal-ribbon,.mobile-dock,.dialog,main){transition:background-color .28s,color .28s,border-color .28s}
+.focuspreview .focusdial{background:radial-gradient(circle at 36% 23%,#ff9282,#ed5245 48%,#b91f2c);border-radius:45% 45% 48% 48%;position:relative;box-shadow:inset 0 -13px 20px #8f183849,0 14px 34px #df473d26}.focuspreview .focusdial:before{content:'';position:absolute;top:-12px;left:calc(50% - 33px);width:66px;height:28px;background:#3f8450;clip-path:polygon(50% 0,58% 32%,100% 12%,76% 64%,100% 100%,50% 71%,0 100%,23% 60%,0 12%,42% 32%);transform:rotate(-8deg)}.focuspreview .focusdial>div{background:none;color:white}.focuspreview .focusdial small{color:#fff9}
+@keyframes veil-in{from{opacity:0}to{opacity:1}}@keyframes veil-out{to{opacity:0}}@keyframes sheet-in{from{transform:translateY(18px) scale(.96);opacity:0}to{transform:none;opacity:1}}@keyframes sheet-out{to{transform:translateY(12px) scale(.98);opacity:0}}@keyframes tile-in{from{opacity:0;transform:translateY(7px) scale(.98)}to{opacity:1;transform:none}}@keyframes page-enter{from{opacity:.2;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(max-width:780px){.overlay{align-items:end;padding:0}.overlay .dialog{width:100%;max-height:85dvh;border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom,0px))}.overlay:not([hidden]) .dialog{animation:mobile-sheet .36s var(--motion-ease) both}.overlay.closing .dialog{animation:mobile-sheet-out .2s ease both}.dialog .album{gap:7px}.dialog .album span{font-size:11px}.focuspreview{margin:12px auto;padding:26px 12px}.focuspreview .focusdial{width:200px;height:200px}.focuspreview .focusdial>div{width:180px;height:180px}.focuspreview h1{font-size:25px}.dock-indicator{display:block}.notice .iconbtn{min-width:44px}}
+@keyframes mobile-sheet{from{transform:translateY(100%)}to{transform:none}}@keyframes mobile-sheet-out{to{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
