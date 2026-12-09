@@ -1,24 +1,20 @@
 <script setup>
-import { computed, reactive, ref, onMounted, onUnmounted } from 'vue'
+import { computed, reactive, ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { GUEST_TASK_PATH } from '../../router/access'
 import { useAuthStore } from '../../stores/auth'
 import { useAppearanceStore } from '../../stores/appearance'
 import { authApi, publicApi } from '../../api'
 import { initSyncForUser } from '../../sync/engine'
-import PixelBookMark from '../../components/PixelBookMark.vue'
+import MoreLoginDialog from '../../components/MoreLoginDialog.vue'
+import LoginBrandScene from '../../components/LoginBrandScene.vue'
 import {
   Github,
   Smartphone,
-  Timer,
-  NotebookPen,
-  Sparkles,
-  Users,
   ArrowLeft,
   ArrowUpRight,
   Eye,
   EyeOff,
-  ShieldCheck,
 } from 'lucide-vue-next'
 
 const WECHAT_PATH =
@@ -30,13 +26,10 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const appearance = useAppearanceStore()
-const pixelArt = '/art/pixel-study-room.webp'
-const desktopArtUnavailable = ref(false)
-const mobileArtUnavailable = ref(false)
-
 const mode = ref(route.query.mode === 'forgot' ? 'forgot' : 'login')
 const passwordOnly = ref(true) // 配置未到达或读取失败时，默认只开放密码登录。
 const emailCodeAvailable = ref(false)
+const passwordResetAvailable = ref(true)
 const configLoading = ref(true)
 const loginMode = ref('password') // code | password
 const loading = ref(false)
@@ -76,15 +69,37 @@ const thirdProviders = [
 const availableProviders = computed(() =>
   passwordOnly.value ? [] : thirdProviders.filter((provider) => hasChannel(provider.id)),
 )
-const features = [
-  { icon: Timer, title: '任务与专注' },
-  { icon: NotebookPen, title: '错题与复习' },
-  { icon: Sparkles, title: 'AI 学习助教' },
-  { icon: Users, title: '一起学' },
-]
-
 function hasChannel(id) {
   return channels.value.includes(id)
+}
+
+const loginMethods = computed(() => {
+  const thirdPartyIds = new Set(availableProviders.value.map(({ id }) => id))
+  const alternatives = configLoading.value || configError.value ? '待确认' : '暂未开放'
+  return [
+    ['邮箱验证码', emailCodeAvailable.value],
+    ['邮箱密码', true],
+    ['手机号验证码', thirdPartyIds.has('phone')],
+    ['手机号密码', false],
+    ['微信', thirdPartyIds.has('wechat')],
+    ['QQ', thirdPartyIds.has('qq')],
+    ['抖音', false],
+    ['Google', false],
+    ['Microsoft', false],
+    ['Apple', false],
+    ['GitHub', thirdPartyIds.has('github')],
+    ['微博', false],
+    ['Passkey', false],
+  ].map(([label, available]) => ({ label, available, status: available ? '可用' : alternatives }))
+})
+
+function chooseLoginMethod(label) {
+  if (label === '邮箱密码') return usePasswordLogin()
+  if (label === '邮箱验证码' && emailCodeAvailable.value) return useCodeLogin()
+  const provider = availableProviders.value.find(
+    item => (item.id === 'phone' ? '手机号验证码' : item.label) === label,
+  )
+  if (provider) return thirdParty(provider.id)
 }
 
 async function finishOAuth(ticket) {
@@ -189,6 +204,7 @@ async function sendCode(scene) {
     error.value = '注册暂未开放，请联系管理员创建账号'
     return
   }
+  if (scene === 'reset' && !passwordResetAvailable.value) return
   if (!/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(form.email)) {
     error.value = '请先输入正确的邮箱'
     return
@@ -256,12 +272,18 @@ async function submit() {
         accepted_terms: true,
       })
     } else {
+      if (!passwordResetAvailable.value) return
       await authApi.resetPassword({
         email: form.email.trim().toLowerCase(),
         code: form.code,
         password: form.password,
       })
       mode.value = 'login'
+      loginMode.value = 'password'
+      passwordVisible.value = false
+      form.code = ''
+      form.password = ''
+      form.confirm = ''
       info.value = '密码已重置，请用新密码登录'
       loading.value = false
       return
@@ -277,6 +299,7 @@ async function submit() {
 
 function switchMode(m) {
   if (loading.value) return
+  if (m === 'forgot' && !passwordResetAvailable.value) return
   if (m === 'register' && registrationOpen.value !== true) {
     error.value = '注册暂未开放，请联系管理员创建账号'
     return
@@ -308,14 +331,14 @@ const submitLabel = computed(() => {
 })
 const heading = computed(
   () =>
-    ({ login: '欢迎回来', register: '开始你的研时', forgot: '找回密码', phone: '手机号登录' })[
+    ({ login: '欢迎回来', register: '创建学习账号', forgot: '找回密码', phone: '手机号登录' })[
       mode.value
     ],
 )
 const description = computed(
   () =>
     ({
-      login: '登录你的小天地，接着积累今天的进步。',
+      login: '登录后继续你的学习计划。',
       register: '创建账号，把学习计划和每次进步留下来。',
       forgot: '使用账号邮箱验证身份，设置新的密码。',
       phone: '使用已开通的手机号渠道验证身份。',
@@ -328,26 +351,38 @@ const codeLoginHint = computed(() =>
       ? '仅限已有账号登录。'
       : '使用已有账号的邮箱接收验证码。',
 )
-// 协议弹层
-const showLegal = ref(false)
+// The browser owns modal focus containment, Escape, and focus restoration.
+const legalDialog = ref(null)
 const legal = ref(null)
+const legalBusy = ref(false)
 const legalTab = ref('terms')
 async function openLegal(tab) {
   legalTab.value = tab
-  if (!legal.value) {
-    try {
-      legal.value = await publicApi.legal()
-    } catch {
-      legal.value = {
-        terms: '协议加载失败',
-        privacy: '隐私政策加载失败',
-        disclaimer: '免责声明加载失败',
-      }
-    }
+  await nextTick()
+  if (!legalDialog.value?.open) legalDialog.value?.showModal()
+  if (legal.value || legalBusy.value) return
+  legalBusy.value = true
+  try {
+    legal.value = await publicApi.legal()
+  } catch {
+    // Keep the unavailable state visible and allow a later retry.
+  } finally {
+    legalBusy.value = false
   }
-  showLegal.value = true
 }
-
+function closeLegal() {
+  legalDialog.value?.close()
+}
+function dismissLegalBackdrop(event) {
+  const bounds = event.currentTarget.getBoundingClientRect()
+  if (
+    event.clientX < bounds.left ||
+    event.clientX > bounds.right ||
+    event.clientY < bounds.top ||
+    event.clientY > bounds.bottom
+  )
+    closeLegal()
+}
 async function loadPublicConfig() {
   configLoading.value = true
   configError.value = false
@@ -355,8 +390,11 @@ async function loadPublicConfig() {
     const cfg = await publicApi.config()
     if (!alive) return
     passwordOnly.value = cfg.auth_password_only !== false
-    emailCodeAvailable.value = !passwordOnly.value && cfg.email_code_available !== false
-    loginMode.value = emailCodeAvailable.value ? 'code' : 'password'
+    emailCodeAvailable.value = !passwordOnly.value && cfg.email_code_available === true
+    passwordResetAvailable.value = cfg.password_reset_available !== false
+    if (!emailCodeAvailable.value) loginMode.value = 'password'
+    else if (!loading.value && !form.password && document.activeElement?.id !== 'auth-password')
+      loginMode.value = 'code'
     if (Array.isArray(cfg.enabled_auth_channels)) channels.value = cfg.enabled_auth_channels
     registrationOpen.value = !passwordOnly.value && cfg.registration_open === true
     if (registrationOpen.value && route.query.mode === 'register' && mode.value === 'login')
@@ -367,6 +405,8 @@ async function loadPublicConfig() {
       configError.value = true
       registrationOpen.value = null
       passwordOnly.value = true
+      emailCodeAvailable.value = false
+      passwordResetAvailable.value = true
       loginMode.value = 'password'
     }
   } finally {
@@ -392,65 +432,19 @@ function usePasswordLogin() {
 </script>
 
 <template>
-  <div class="auth-page pixel-auth">
+  <div class="auth-page">
     <div class="auth-window">
-      <div class="pixel-windowbar">
-        <span><i aria-hidden="true"></i>{{ appearance.config.brand_name }} · 学习小屋</span
-        ><span class="window-pixels" aria-hidden="true"><i></i><i></i><i></i></span>
-      </div>
       <div class="auth-layout">
         <aside class="auth-intro" :aria-label="`关于${appearance.config.brand_name}`">
-          <div class="intro-brand" :aria-label="appearance.config.brand_name">
-            <span class="brand-logo"><PixelBookMark /></span>
-            <span class="brand-name"
-              >{{ appearance.config.brand_name }}<small>考研伴学空间</small></span
-            >
-          </div>
-          <div class="intro-badge">✨ {{ appearance.config.brand_name }} · 考研伴学空间</div>
-          <div class="intro-copy">
-            <h2>沉潜一日，<br /><span>功不唐捐。</span></h2>
-            <p>收拾好书桌，和 AI、研友一起，<br />向理想再靠近一点点。</p>
-          </div>
-          <figure class="pixel-scene">
-            <img
-              v-if="!desktopArtUnavailable"
-              :src="pixelArt"
-              width="1448"
-              height="1086"
-              alt=""
-              fetchpriority="high"
-              @error="desktopArtUnavailable = true"
-            />
-            <div v-else class="pixel-scene-fallback" aria-hidden="true">
-              <PixelBookMark /><span>今天，也一起慢慢进步。</span>
-            </div>
-            <figcaption><span aria-hidden="true">✦</span> 一页一题，慢慢靠近理想。</figcaption>
-          </figure>
-          <div class="feature-trail" aria-label="学习功能">
-            <span v-for="feature in features" :key="feature.title"
-              ><component :is="feature.icon" :size="13" />{{ feature.title }}</span
-            >
-          </div>
+          <LoginBrandScene :name="appearance.config.brand_name" />
         </aside>
 
         <section class="auth-form-area" aria-labelledby="auth-heading">
           <div class="mobile-brand">
-            <span class="brand-logo"><PixelBookMark /></span
-            ><span>{{ appearance.config.brand_name }}<small>考研伴学空间</small></span>
-          </div>
-          <div class="pixel-mobile-scene" aria-hidden="true">
-            <img
-              v-if="!mobileArtUnavailable"
-              :src="pixelArt"
-              width="1448"
-              height="1086"
-              alt=""
-              @error="mobileArtUnavailable = true"
-            /><span v-else>今天，也一起慢慢进步。</span>
+            <LoginBrandScene :name="appearance.config.brand_name" compact />
           </div>
           <div class="auth-card">
             <header class="form-heading">
-              <div class="form-eyebrow"><span aria-hidden="true">✦</span> 一起开启今天的学习</div>
               <h1 id="auth-heading">{{ heading }}</h1>
               <p>{{ description }}</p>
             </header>
@@ -501,7 +495,13 @@ function usePasswordLogin() {
               </button>
             </div>
 
-            <form class="form" :aria-busy="loading" @submit.prevent="submit">
+            <div v-if="mode === 'forgot' && !passwordResetAvailable" class="recovery-unavailable">
+              <p class="info" role="status">邮箱找回服务暂不可用，请联系管理员。</p>
+              <button type="button" class="forgot-btn" @click="switchMode('login')">
+                <ArrowLeft :size="14" />返回邮箱登录
+              </button>
+            </div>
+            <form v-else class="form" :aria-busy="loading" @submit.prevent="submit">
               <template v-if="mode !== 'phone'">
                 <label class="field" for="auth-email"
                   ><span>邮箱</span
@@ -708,7 +708,7 @@ function usePasswordLogin() {
                 {{ loading ? '请稍候…' : submitLabel }}<ArrowUpRight v-if="!loading" :size="18" />
               </button>
               <button
-                v-if="mode === 'login'"
+                v-if="mode === 'login' && passwordResetAvailable"
                 type="button"
                 class="forgot-btn"
                 :disabled="loading"
@@ -716,6 +716,9 @@ function usePasswordLogin() {
               >
                 忘记密码？用邮箱验证码找回
               </button>
+              <p v-else-if="mode === 'login'" class="login-hint">
+                邮箱找回服务暂不可用，请联系管理员。
+              </p>
               <p v-if="isCodeLogin && registrationOpen !== false" class="login-hint">
                 {{ codeLoginHint }}
               </p>
@@ -739,7 +742,7 @@ function usePasswordLogin() {
               注册暂未开放，新账号请联系管理员创建。
             </p>
             <p v-else-if="configError" class="admission-note">
-              暂时无法确认注册状态。已有账号仍可登录。<button
+              暂时无法确认登录方式与注册状态。已有账号仍可用邮箱密码登录。<button
                 type="button"
                 class="text-button"
                 @click="loadPublicConfig"
@@ -747,7 +750,9 @@ function usePasswordLogin() {
                 重试
               </button>
             </p>
-            <p v-if="passwordOnly" class="admission-note">内测期间仅支持账号密码登录。</p>
+            <p v-if="passwordOnly && !configLoading && !configError" class="admission-note">
+              内测期间仅支持账号密码登录。
+            </p>
             <div v-if="passwordOnly" class="agree">
               <button type="button" class="legal-link" @click="openLegal('terms')">用户协议</button
               ><button type="button" class="legal-link" @click="openLegal('privacy')">
@@ -786,33 +791,39 @@ function usePasswordLogin() {
                 </button>
               </div>
             </div>
+            <MoreLoginDialog
+              v-if="mode === 'login'"
+              :methods="loginMethods"
+              :loading="loading"
+              @choose="chooseLoginMethod"
+            />
           </div>
-          <p class="pixel-private-note"><ShieldCheck :size="13" />AI 对话与密钥，仅本人可见</p>
         </section>
       </div>
     </div>
-    <p class="pixel-page-note">不必一下子很厉害，每天前进一点就很好。</p>
 
-    <div v-if="showLegal" class="modal-mask" @click.self="showLegal = false">
-      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-legal-heading">
-        <div class="modal-head">
-          <h2 id="auth-legal-heading">
-            {{
-              legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明'
-            }}
-          </h2>
-          <button type="button" @click="showLegal = false">关闭</button>
-        </div>
-        <pre class="modal-body">{{
-          legalTab === 'terms'
-            ? legal?.terms
-            : legalTab === 'privacy'
-              ? legal?.privacy
-              : legal?.disclaimer
-        }}</pre>
-      </section>
-    </div>
+    <dialog
+      ref="legalDialog"
+      class="modal"
+      aria-labelledby="auth-legal-heading"
+      @click.self="dismissLegalBackdrop"
+    >
+      <div class="modal-head">
+        <h2 id="auth-legal-heading">
+          {{ legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明' }}
+        </h2>
+        <button type="button" autofocus @click="closeLegal">关闭</button>
+      </div>
+      <p v-if="legalBusy" class="modal-body" role="status">正在读取协议…</p>
+      <pre v-else-if="legal" class="modal-body" tabindex="0">{{ legal[legalTab] }}</pre>
+      <div v-else class="modal-body" role="status">
+        暂时无法读取协议。<button type="button" class="text-button" @click="openLegal(legalTab)">
+          重试
+        </button>
+      </div>
+    </dialog>
   </div>
 </template>
 
-<style src="../../assets/styles/pixel-auth.css" scoped></style>
+<style src="../../assets/styles/auth.css" scoped></style>
+<style src="../../assets/styles/auth-redesign.css" scoped></style>

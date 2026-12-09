@@ -36,6 +36,7 @@ beforeEach(() => {
   state.route.query = { redirect: '/rooms/1' }
   publicApi.config.mockResolvedValue({
     auth_password_only: false,
+    email_code_available: true,
     enabled_auth_channels: ['email'],
     registration_open: false,
   })
@@ -65,12 +66,11 @@ async function submit() {
   await flushPromises()
 }
 
-it('像素插画加载失败可降级，仍能正常输入并登录', async () => {
+it('Unbound 品牌场景不依赖远程插画，仍能正常输入并登录', async () => {
   await render()
-  await wrapper.get('.pixel-scene img').trigger('error')
+  expect(wrapper.find('.auth-intro .login-scene svg').exists()).toBe(true)
+  expect(wrapper.find('.mobile-brand .scene-compact svg').exists()).toBe(true)
   expect(wrapper.find('.pixel-scene img').exists()).toBe(false)
-  expect(wrapper.get('.pixel-scene-fallback').text()).toContain('慢慢进步')
-  expect(wrapper.find('.pixel-mobile-scene img').exists()).toBe(true)
   await click('账号密码')
   await wrapper.get('#auth-email').setValue('user@example.com')
   await wrapper.get('#auth-password').setValue('Password2026')
@@ -119,12 +119,51 @@ it('配置读取失败仍可密码登录，加载提示结束且能找回密码'
 it('未开放的第三方渠道不显示占位按钮，关闭注册时不承诺自动创建账号', async () => {
   await render()
   expect(wrapper.findAll('.tp-btn')).toHaveLength(0)
-  expect(wrapper.text()).not.toContain('暂不开放')
+  expect(wrapper.get('.methods-dialog').attributes('open')).toBeUndefined()
   expect(wrapper.get('.admission-note').text()).toContain('注册暂未开放')
   expect(wrapper.find('.tabs').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('先看看今日')
   expect(wrapper.find('.browse-link').exists()).toBe(false)
   expect(wrapper.get('button[type="submit"]').text()).toBe('验证并登录')
+})
+it('按实际配置登记全部 13 项方式，只为已有能力展示登录按钮', async () => {
+  publicApi.config.mockResolvedValue({
+    auth_password_only: false,
+    email_code_available: false,
+    enabled_auth_channels: ['email', 'phone', 'google', 'passkey'],
+  })
+  await render()
+  const methods = wrapper.findAll('.channel-tile')
+  await wrapper.get('.more-login-trigger').trigger('click')
+  expect(wrapper.get('.methods-dialog').element.open).toBe(true)
+  expect(methods).toHaveLength(13)
+  expect(
+    methods
+      .filter((item) => item.element.tagName === 'BUTTON')
+      .map((item) => item.get('span:nth-child(2)').text()),
+  ).toEqual(['邮箱密码', '手机号验证码'])
+  expect(wrapper.findAll('.tp-btn').map((button) => button.text())).toEqual(['手机号'])
+  expect(wrapper.find('#auth-password').exists()).toBe(true)
+  await methods.find(item => item.text().includes('手机号验证码')).trigger('click')
+  expect(wrapper.get('#auth-phone').exists()).toBe(true)
+})
+it('登录方式读取失败时区分未知与内测，确认后更新状态', async () => {
+  publicApi.config.mockRejectedValueOnce(new Error('offline'))
+  await render()
+  expect(wrapper.get('.channel-tile:last-child').text()).toContain('待确认')
+  expect(wrapper.text()).not.toContain('内测期间')
+  await click('重试')
+  expect(wrapper.get('.channel-tile:last-child').text()).toContain('暂未开放')
+})
+it('邮件服务关闭时，直接访问找回页面也不会展示可提交的表单', async () => {
+  state.route.query = { mode: 'forgot' }
+  publicApi.config.mockResolvedValue({ auth_password_only: true, password_reset_available: false })
+  await render()
+  expect(wrapper.find('form').exists()).toBe(false)
+  expect(wrapper.get('.recovery-unavailable [role="status"]').text()).toContain('暂不可用')
+  await click('返回邮箱登录')
+  expect(wrapper.find('#auth-password').exists()).toBe(true)
+  expect(wrapper.find('form .forgot-btn').exists()).toBe(false)
 })
 it('密码登录复用真实账号动作并返回原目标页面，可切换密码可见性', async () => {
   await render()
@@ -219,6 +258,8 @@ it('找回密码的两次输入不一致时禁止请求，相同时重置并返�
   })
   expect(wrapper.get('#auth-heading').text()).toBe('欢迎回来')
   expect(wrapper.get('[role="status"]').text()).toContain('密码已重置')
+  expect(wrapper.get('#auth-password').element.value).toBe('')
+  expect(wrapper.find('#auth-email-code').exists()).toBe(false)
 })
 it('手机号入口有独立协议、成功与失败提示，不依赖先去邮箱页勾选', async () => {
   publicApi.config.mockResolvedValue({
@@ -284,13 +325,14 @@ it('公共配置失败时不开放注册，重试成功后才显示真实入口'
 it('协议使用可键盘操作的按钮，并实际打开对应条款', async () => {
   await render()
   await click('隐私政策')
-  expect(wrapper.get('[role="dialog"]').text()).toContain('隐私政策内容')
+  expect(wrapper.get('dialog[open]').text()).toContain('隐私政策内容')
   await click('关闭')
-  expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  expect(wrapper.find('dialog[open]').exists()).toBe(false)
 })
 it('切到密码登录后仍能同意已开放第三方渠道所需的协议', async () => {
   publicApi.config.mockResolvedValue({
     auth_password_only: false,
+    email_code_available: true,
     enabled_auth_channels: ['email', 'qq'],
   })
   authApi.oauthAuthorize.mockResolvedValue({})
@@ -306,6 +348,7 @@ it('切到密码登录后仍能同意已开放第三方渠道所需的协议', a
 it('登录进行中不能重复提交或切换注册', async () => {
   publicApi.config.mockResolvedValue({
     auth_password_only: false,
+    email_code_available: true,
     enabled_auth_channels: ['email'],
     registration_open: true,
   })

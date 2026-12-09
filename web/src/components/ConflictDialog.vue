@@ -44,6 +44,39 @@ async function choose(entry, choice) {
           云端：{{ c.serverRecord ? '已修改' : '已删除' }}
         </span>
       </div>
+      <p
+        v-if="
+          c.type === 'task' &&
+          c.localRecord &&
+          c.serverRecord &&
+          (c.localRecord.scheduledDay || '') !== (c.serverRecord.scheduledDay || '')
+        "
+        class="cf-desc"
+      >
+        排期 · 本机 {{ c.localRecord.scheduledDay || '待排' }} · 云端
+        {{ c.serverRecord.scheduledDay || '待排' }}
+      </p>
+      <p
+        v-if="
+          c.type === 'preferences' &&
+          (c.localRecord?.value?.planningBudgetMin || 0) !==
+            (c.serverRecord?.value?.planningBudgetMin || 0)
+        "
+        class="cf-desc"
+      >
+        每日时间预算 · 本机
+        {{
+          c.localRecord?.value?.planningBudgetMin
+            ? `${c.localRecord.value.planningBudgetMin} 分钟`
+            : '未设置'
+        }}
+        · 云端
+        {{
+          c.serverRecord?.value?.planningBudgetMin
+            ? `${c.serverRecord.value.planningBudgetMin} 分钟`
+            : '未设置'
+        }}
+      </p>
       <div class="cf-actions">
         <button class="cf-btn cloud" @click="choose(c, 'cloud')">
           {{ c.invalidSession ? '确认后放弃本机无效修改' : '用云端' }}

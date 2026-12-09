@@ -94,7 +94,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <CopyFallback v-model="manualCopy" />
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
@@ -333,4 +333,9 @@ onMounted(load)
 .fill {
   fill: currentColor;
 }
+</style>
+
+<style scoped>
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .intro{line-height:1.8;overflow-wrap:anywhere;}.ub-r2 .link-box{border:1px solid var(--line);border-radius:14px;}.ub-r2 :is(.link-main,.link-url,.mask-url){min-width:0;overflow-wrap:anywhere;}.ub-r2 .action-row{gap:8px;flex-wrap:wrap;}.ub-r2 :is(.act,.code-btn){min-height:40px;}.ub-r2 .head{gap:8px;flex-wrap:wrap;}
 </style>

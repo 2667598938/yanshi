@@ -40,6 +40,14 @@ def issue_ticket(request: Request, user=Depends(get_current_user)):
     return ok(_ticket(request, user))
 
 
+def _notice_revision(db):
+    # Publication changes a version, even when an older draft gets published.
+    # Keep revoked publications in the revision so their removal also refreshes the UI.
+    return db.scalar(
+        select(func.coalesce(func.sum(Notice.version), 0)).where(Notice.published_at.is_not(None))
+    )
+
+
 @router.get("/stream")
 async def stream(request: Request, ticket: str):
     data = decode(request, ticket, "events")
@@ -55,7 +63,7 @@ async def stream(request: Request, ticket: str):
         last_message_id = (
             db.scalar(select(func.max(Message.id)).where(Message.user_id == user.id)) or 0
         )
-        last_notice_id = db.scalar(select(func.max(Notice.id))) or 0
+        last_notice_revision = _notice_revision(db)
         unread = db.scalar(
             select(func.count(Message.id)).where(
                 Message.user_id == user.id, Message.is_read.is_(False)
@@ -65,7 +73,7 @@ async def stream(request: Request, ticket: str):
 
     async def events():
         sent_message = int(last_message_id)
-        sent_notice = int(last_notice_id)
+        sent_notice_revision = last_notice_revision
         ticks = 0
         yield "retry: 4000\n\n"
         yield f"event: ready\ndata: {json.dumps({'unread': int(unread or 0)}, ensure_ascii=False)}\n\n"
@@ -102,14 +110,9 @@ async def stream(request: Request, ticket: str):
                             "created_at": row.created_at.isoformat() if row.created_at else None,
                         }
                         yield f"event: message\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
-                    new_notices = db.scalars(
-                        select(Notice)
-                        .where(Notice.status == "published", Notice.id > sent_notice)
-                        .order_by(Notice.id.asc())
-                        .limit(10)
-                    ).all()
-                    for row in new_notices:
-                        sent_notice = max(sent_notice, row.id)
+                    notice_revision = _notice_revision(db)
+                    if notice_revision != sent_notice_revision:
+                        sent_notice_revision = notice_revision
                         # 公告标题可能只对定向人群可见，事件里只给刷新信号。
                         yield f"event: notice\ndata: {json.dumps({'refresh': True})}\n\n"
             except Exception:

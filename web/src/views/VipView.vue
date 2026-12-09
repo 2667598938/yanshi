@@ -122,7 +122,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">会员中心</div>
@@ -495,4 +495,9 @@ onMounted(load)
   font-size: 14px;
   line-height: 1.7;
 }
+</style>
+
+<style scoped>
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .vip-hero{border-radius:18px;border:1px solid var(--line);}.ub-r2 .vh-state{font-variant-numeric:tabular-nums;line-height:1.5;}.ub-r2 .vh-actions{flex-wrap:wrap;gap:8px;}.ub-r2 :is(.plan-card,.benefit-card){border:1px solid var(--line);border-radius:15px;}.ub-r2 .benefit-main{min-width:0;}.ub-r2 :is(.benefit-sub,.plan-perks){line-height:1.7;}.ub-r2 .buy-btn{min-height:44px;transition:box-shadow .2s;}.ub-r2 .coupon-picked{animation:ub-local-in .25s both;}.ub-r2 .coupon-input-row{gap:8px;flex-wrap:wrap;}.ub-r2 .plan-closed{line-height:1.6;}
 </style>

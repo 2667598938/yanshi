@@ -51,13 +51,14 @@ it('可直接填写学习内容并开始，次要选项收进“更多设置”'
   try {
     expect(wrapper.get('#learning-content').exists()).toBe(true)
     expect(wrapper.get('.start-btn').exists()).toBe(true)
-    expect(wrapper.get('.track-select').findAll('button')).toHaveLength(5)
-    expect(wrapper.find('.mode-switch').exists()).toBe(false)
+    expect(wrapper.find('.track-select').exists()).toBe(false)
+    expect(wrapper.get('.mode-switch').findAll('button')).toHaveLength(5)
+    expect(wrapper.get('.mode-switch [aria-pressed=true]').text()).toBe('番茄钟')
     expect(wrapper.find('.pill-row').exists()).toBe(false)
     expect(wrapper.get('.more-toggle').text()).toContain('更多设置')
 
     await wrapper.get('.more-toggle').trigger('click')
-    expect(wrapper.find('.mode-switch').exists()).toBe(true)
+    expect(wrapper.get('.track-select').findAll('button')).toHaveLength(5)
     expect(wrapper.findAll('.pill').length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain('专注时长')
   } finally {

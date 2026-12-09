@@ -966,3 +966,16 @@
     transition: none !important;
   }
 }
+
+/* Unbound Studio R2: all five panels retain their existing backend operations. */
+.admin-ai .ai-heading h1 {font-weight:650;letter-spacing:-.035em}
+.admin-ai .ai-nav {background:var(--ad-surface-strong);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.admin-ai .ai-nav button[aria-current]{color:var(--primary,#2866d2)}
+.admin-ai :is(.ai-filters,.ai-table-wrap,.ai-metrics>div){backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 4px 18px #243a5e08}
+.admin-ai .ai-table-wrap{overscroll-behavior-inline:contain}
+.admin-ai .ai-metrics dd{font-weight:650;letter-spacing:-.03em}
+.admin-ai .ai-table tbody tr:focus-within{background:#3478eb0d}
+.admin-ai :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px}
+.admin-ai :is(.ai-section-head,.ai-actions,.ai-dialog-head,.ai-pager){min-width:0}
+@media(max-width:640px){.admin-ai .ai-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;width:100%}.admin-ai .ai-nav button{flex:0 0 auto;white-space:nowrap;min-height:42px}.admin-ai .ai-filters label{min-width:min(100%,160px)}.admin-ai :is(.ai-filters,.ai-form) :is(input:not([type=checkbox]),select,textarea){font-size:16px}}
+@media(prefers-reduced-motion:reduce){.admin-ai :where(*,*::before,*::after){animation:none!important;transition:none!important}}

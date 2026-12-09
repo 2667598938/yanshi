@@ -12,6 +12,15 @@ public_router = APIRouter(prefix="/api/v1/site", tags=["site"])
 admin_router = APIRouter(prefix="/api/v1/admin/appearance", tags=["appearance"])
 
 
+def _commit_change(db, request, admin_id, action, theme, source_id=None):
+    detail = f"theme_id={theme['id']},version={theme['version']}"
+    if source_id is not None:
+        detail += f",source_id={source_id}"
+    audit(db, request, f"admin.appearance.{action}", admin_id, detail=detail)
+    db.commit()
+    return ok(theme)
+
+
 @public_router.get("/appearance")
 def get_appearance(db=Depends(get_db)):
     return ok(appearance.public_payload(db))
@@ -35,8 +44,7 @@ def create_theme(
     admin=Depends(get_admin),
 ):
     data = appearance.create(db, body.name, body.config, admin.id)
-    audit(db, request, "admin.appearance.create", admin.id, detail=str(data["id"]))
-    return ok(data)
+    return _commit_change(db, request, admin.id, "create", data)
 
 
 @admin_router.patch("/{theme_id}")
@@ -51,8 +59,7 @@ def patch_theme(
     if not row:
         raise ApiError(404, 40401, "装修版本不存在")
     data = appearance.patch(db, row, body.name, body.config)
-    audit(db, request, "admin.appearance.update", admin.id, detail=str(theme_id))
-    return ok(data)
+    return _commit_change(db, request, admin.id, "update", data)
 
 
 @admin_router.post("/{theme_id}/publish")
@@ -66,8 +73,7 @@ def publish_theme(
     if not row:
         raise ApiError(404, 40401, "装修版本不存在")
     data = appearance.publish(db, row)
-    audit(db, request, "admin.appearance.publish", admin.id, detail=str(theme_id))
-    return ok(data)
+    return _commit_change(db, request, admin.id, "publish", data)
 
 
 @admin_router.post("/{theme_id}/rollback")
@@ -81,5 +87,4 @@ def rollback_theme(
     if not row:
         raise ApiError(404, 40401, "装修版本不存在")
     data = appearance.rollback(db, row, admin.id)
-    audit(db, request, "admin.appearance.rollback", admin.id, detail=str(theme_id))
-    return ok(data)
+    return _commit_change(db, request, admin.id, "rollback", data, source_id=theme_id)

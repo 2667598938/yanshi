@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Plus, RefreshCw, SlidersHorizontal, Users, X } from 'lucide-vue-next'
 import { adminSegmentApi } from '../api'
@@ -13,6 +13,8 @@ const showForm = ref(false)
 const editingId = ref(null)
 const preview = ref(null)
 const previewing = ref(false)
+const previewNeedsRefresh = ref(false)
+let previewAttempt = 0
 const memberPanel = ref(null)
 const members = ref(null)
 const memberLoading = ref(false)
@@ -50,6 +52,25 @@ function rulesFromForm() {
   if (form.onboarding) rules.onboarding = form.onboarding
   return rules
 }
+
+function clearPreview(needsRefresh = false) {
+  previewAttempt += 1
+  preview.value = null
+  previewing.value = false
+  previewNeedsRefresh.value = needsRefresh
+}
+
+watch(
+  () => JSON.stringify(rulesFromForm()),
+  () => {
+    if (preview.value || previewing.value) clearPreview(true)
+  },
+  { flush: 'sync' },
+)
+watch(showForm, (visible) => {
+  if (!visible) clearPreview()
+})
+
 function displayRules(rules) {
   const labels = []
   if (rules.vip)
@@ -77,7 +98,7 @@ async function load() {
 function openCreate() {
   Object.assign(form, empty())
   editingId.value = null
-  preview.value = null
+  clearPreview()
   showForm.value = true
 }
 function openEdit(row) {
@@ -100,18 +121,21 @@ function openEdit(row) {
   form.has_purchase = !!rules.has_purchase
   form.has_support = !!rules.has_support
   editingId.value = row.id
-  preview.value = null
+  clearPreview()
   showForm.value = true
 }
 async function runPreview() {
+  if (previewing.value) return
+  clearPreview()
+  const attempt = previewAttempt
   previewing.value = true
   try {
-    preview.value = await adminSegmentApi.preview(rulesFromForm())
+    const result = await adminSegmentApi.preview(rulesFromForm())
+    if (attempt === previewAttempt) preview.value = result
   } catch (e) {
-    toast(e.message)
-    preview.value = null
+    if (attempt === previewAttempt) toast(e.message)
   } finally {
-    previewing.value = false
+    if (attempt === previewAttempt) previewing.value = false
   }
 }
 async function save() {
@@ -156,7 +180,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-studio">
     <div class="nav">
       <button class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">用户分群</div>
@@ -247,11 +271,12 @@ onMounted(load)
           <button class="ghost" :disabled="previewing" @click="runPreview">
             <SlidersHorizontal :size="14" /> {{ previewing ? '计算中…' : '预览人数' }}
           </button>
-          <span v-if="preview"
+          <span v-if="preview" role="status"
             >当前命中 <b>{{ preview.member_count }}</b> 人<span v-if="preview.sample?.length"
               >，例如 {{ preview.sample.map((x) => x.nickname).join('、') }}</span
             ></span
           >
+          <span v-else-if="previewNeedsRefresh" role="status">条件已修改，请重新预览。</span>
         </div>
         <div class="actions end">
           <button class="ghost" @click="showForm = false">取消</button>
@@ -517,4 +542,9 @@ onMounted(load)
     flex-direction: column;
   }
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .list{gap:12px;}.ub-studio .head{flex-wrap:wrap;gap:8px;}.ub-studio .desc,.ub-studio .code{overflow-wrap:anywhere;line-height:1.65;}.ub-studio .preview{border:1px solid var(--line);border-radius:13px;padding:14px;}.ub-studio .member-list{max-height:320px;overflow:auto;overscroll-behavior:contain;}.ub-studio .member{padding-block:10px;}.ub-studio .checks{gap:8px;}.ub-studio .form{min-width:0;}
 </style>

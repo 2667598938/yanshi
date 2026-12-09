@@ -44,6 +44,10 @@ export const useLiveEventsStore = defineStore('liveEvents', {
           if (stopped || mine !== generation) return
           this.connected = true
           this.lastEventAt = Date.now()
+          // Each stream starts at the server's current cursor. Read both
+          // resources again to cover changes made before this connection.
+          this.messagesSeq += 1
+          this.noticesSeq += 1
           void useNotificationsStore().refresh()
         })
         socket.addEventListener('message', () => {

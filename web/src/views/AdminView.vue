@@ -418,7 +418,7 @@ function openReset(m) {
 </script>
 
 <template>
-  <div class="admin-page">
+  <div class="admin-page ub-studio">
     <CopyFallback v-model="manualCopy" />
     <div class="nav">
       <button v-if="!auth.isSuperAdmin" class="back" @click="router.back()">
@@ -1290,4 +1290,9 @@ function openReset(m) {
   outline: none;
   border-color: var(--primary);
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .ov-grid{gap:10px;}.ub-studio .ov{border:1px solid var(--line);border-radius:13px;background:var(--card,#fff);}.ub-studio .ov-n{font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:-.035em;}.ub-studio .admin-list-tools{gap:8px;flex-wrap:wrap;}.ub-studio :is(.member-row,.invite-row){padding-block:13px;gap:10px;}.ub-studio :is(.member-main,.invite-main){min-width:0;}.ub-studio :is(.member-name,.invite-code){overflow-wrap:anywhere;}.ub-studio .member-actions{flex-wrap:wrap;gap:6px;}.ub-studio .req-card{border:1px solid var(--line);border-radius:13px;}
 </style>

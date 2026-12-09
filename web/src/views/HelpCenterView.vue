@@ -76,7 +76,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="icon" @click="router.push('/support')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">帮助中心</div>
@@ -442,4 +442,9 @@ onMounted(async () => {
   color: var(--muted, #6b7280);
   font-size: 13px;
 }
+</style>
+
+<style scoped>
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .search{min-width:0;}.ub-r2 .cats{gap:8px;}.ub-r2 .category{min-height:40px;}.ub-r2 .featured-card{border:1px solid var(--line);border-radius:15px;transition:border-color .2s;}.ub-r2 .article .content{line-height:1.85;overflow-wrap:anywhere;}.ub-r2 .article-image{max-width:100%;border-radius:11px;}.ub-r2 .feedback{border:1px solid var(--line);border-radius:13px;padding:14px;}.ub-r2 .row{gap:10px;}.ub-r2 .row .arrow{transition:transform .2s;}@media(hover:hover){.ub-r2 .row:hover .arrow{transform:translateX(3px);}.ub-r2 .featured-card:hover{border-color:var(--primary);}}
 </style>

@@ -49,6 +49,8 @@ web_version=$(compose run --rm --no-deps --entrypoint cat web /usr/share/nginx/h
 # 生产配置预检：不打印任何密钥，失败即中止。
 compose run --rm --no-deps api python -c '
 from importlib.metadata import version
+from pathlib import Path
+from sqlalchemy.engine import make_url
 from app.config import Settings
 
 s = Settings(_env_file=None)
@@ -60,7 +62,7 @@ assert len(s.ai_key_enc_secret) >= 48, "AI key encryption secret too short"
 assert s.jwt_secret != s.ai_key_enc_secret, "Secrets must be independent"
 assert not s.auth_password_only, "Public QQ email login requires AUTH_PASSWORD_ONLY=false"
 assert [x.strip() for x in s.auth_channels.split(",") if x.strip()] == ["email"], "Only email channel is allowed at launch"
-assert "qq.com" in [x.strip().lower() for x in s.auth_email_domains.split(",")], "QQ email domain required"
+assert {d.strip().lower() for d in s.auth_email_domains.split(",") if d.strip()} == {"qq.com"}, "Only QQ email is allowed at launch"
 assert s.registration_open, "QQ email registration must be enabled"
 assert not s.mail_console, "Production must not print email codes"
 assert s.smtp_host and s.smtp_user and s.smtp_password, "SMTP required before registration"
@@ -69,28 +71,43 @@ assert s.commerce_payment_mode == "manual", "Payment mode must stay manual at la
 if s.room_sfu_enabled:
     assert s.room_sfu_url.startswith("wss://"), "ROOM_SFU_URL must be a browser-facing wss:// URL"
     assert s.room_sfu_api_key and s.room_sfu_api_secret, "LiveKit API key/secret required"
+data_root = Path("/var/lib/yanshi")
+database = make_url(s.database_url)
+assert database.get_backend_name() == "sqlite" and database.database, "SQLite database file required"
+assert data_root in Path(database.database).resolve().parents, "Database must stay on the data volume"
 assert s.image_storage in ("local", "qiniu"), "Supported image storage required"
 if s.image_storage == "qiniu":
     assert s.qiniu_access_key and s.qiniu_secret_key and s.qiniu_bucket, "Qiniu credentials required"
 else:
-    assert str(s.image_directory).startswith("/var/lib/yanshi/"), "Local images must stay on the data volume"
+    assert data_root in s.image_directory.resolve().parents, "Local images must stay on the data volume"
 assert len(s.admin_password) >= 12 and len(s.admin_password.encode()) <= 72, "Strong administrator password required"
 assert not any("REPLACE_WITH" in str(v) for v in s.model_dump().values()), "Replace template values first"
 assert tuple(map(int, version("cryptography").split(".")[:3])) >= (50, 0, 2), "Security dependency upgrade required"
 print("Production configuration preflight passed")
 '
 
-compose stop web api || true
+compose stop web api
 install -d -m 0700 /var/backups/yanshi
 chown 10001:10001 /var/backups/yanshi
-database_exists=$(compose run --rm --no-deps api python -c 'from pathlib import Path; print("yes" if Path("/var/lib/yanshi/prod.sqlite").exists() else "no")')
+database_exists=$(compose run --rm --no-deps api python -c 'from pathlib import Path; from sqlalchemy.engine import make_url; from app.config import Settings; print("yes" if Path(make_url(Settings().database_url).database).is_file() else "no")')
 if [[ $database_exists == yes ]]; then
   compose run --rm --no-deps -v /var/backups/yanshi:/backup api \
     python scripts/backup.py --output /backup --keep 14 --verify-restore
   echo 'Pre-migration backup completed.'
 fi
 compose run --rm --no-deps api python -m alembic upgrade head
-if [[ $database_exists == no ]]; then
+# A migration may have succeeded before an interrupted first seed. Check the rows
+# after upgrading so a retry can initialize the empty database.
+needs_seed=$(compose run --rm --no-deps api python -c '
+from sqlalchemy import select
+from app.config import Settings
+from app.database import make_database
+from app.models import User
+_, sessions = make_database(Settings().database_url)
+with sessions() as db:
+    print("yes" if db.scalar(select(User.id).limit(1)) is None else "no")
+')
+if [[ $needs_seed == yes ]]; then
   compose run --rm --no-deps api python -m app.seed --quiet
 fi
 compose up -d --force-recreate --wait --wait-timeout 180 api web

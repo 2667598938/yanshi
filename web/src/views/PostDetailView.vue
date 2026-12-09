@@ -134,7 +134,7 @@ function startEditing() {
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">动态详情</div>
@@ -377,4 +377,10 @@ function startEditing() {
 .composer-row button:disabled {
   opacity: 0.5;
 }
+</style>
+
+<style scoped>
+/* R2: preserve existing business events, permissions and data. */
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .post{border:1px solid var(--line);border-radius:16px;}.ub-r2 .p-content,.ub-r2 .cmt-text{line-height:1.8;overflow-wrap:anywhere;}.ub-r2 .cmt{padding-block:14px;}.ub-r2 .cmt.child{border-inline-start:2px solid var(--line);}.ub-r2 .reply-btn{min-height:36px;}.ub-r2 .composer-row{gap:8px;}.ub-r2 .composer-row .input{min-width:0;}.ub-r2 .reply-hint{border-radius:8px;animation:ub-local-in .2s both;}
 </style>
