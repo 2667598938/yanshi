@@ -232,6 +232,35 @@ def test_refresh_cookie_is_http_only(client):
     assert "httponly" in cookie
     assert "samesite=lax" in cookie
     assert "path=/api/v1/auth" in cookie
+    assert "max-age=2592000" in cookie
+
+
+def test_remember_me_rotates_persistent_cookie(client):
+    """默认保持登录 30 天，刷新轮换后仍是持久 Cookie。"""
+    client.cookies.clear()
+    resp = client.post("/api/v1/auth/login", json={**ADMIN, "remember": True})
+    assert resp.status_code == 200, resp.text
+    assert "max-age=2592000" in resp.headers["set-cookie"].lower()
+
+    resp = client.post("/api/v1/auth/refresh")
+    assert resp.status_code == 200, resp.text
+    assert "max-age=2592000" in resp.headers["set-cookie"].lower()
+
+
+def test_not_remember_me_uses_session_cookie(client):
+    """关闭保持登录时只发浏览器会话 Cookie，刷新也不能变回持久 Cookie。"""
+    client.cookies.clear()
+    resp = client.post("/api/v1/auth/login", json={**ADMIN, "remember": False})
+    assert resp.status_code == 200, resp.text
+    cookie = resp.headers["set-cookie"].lower()
+    assert "max-age=" not in cookie
+    assert "expires=" not in cookie
+
+    resp = client.post("/api/v1/auth/refresh")
+    assert resp.status_code == 200, resp.text
+    cookie = resp.headers["set-cookie"].lower()
+    assert "max-age=" not in cookie
+    assert "expires=" not in cookie
 
 
 def test_email_code_five_minutes_and_attempt_limit(client):

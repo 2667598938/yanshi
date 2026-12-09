@@ -266,7 +266,7 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
         detail="register" if registered else "login",
     )
     db.commit()
-    result = issue_session(request, db, user, response, now)
+    result = issue_session(request, db, user, response, now, remember=body.remember)
     db.commit()
     return ok({**result, "registered": registered})
 
@@ -341,7 +341,7 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
     )
     audit(db, request, "login.success", user_id=user.id)
     db.commit()
-    result = issue_session(request, db, user, response, now)
+    result = issue_session(request, db, user, response, now, remember=body.remember)
     db.commit()
     return ok(result)
 
@@ -382,7 +382,15 @@ def refresh(
     if result.rowcount != 1:
         raise ApiError(401, 40101, "此刷新凭证已失效，请重新登录")
     db.commit()
-    tokens = issue_session(request, db, user, response, now, session_id=data.get("sid"))
+    tokens = issue_session(
+        request,
+        db,
+        user,
+        response,
+        now,
+        session_id=data.get("sid"),
+        remember=bool(data.get("remember", True)),
+    )
     db.commit()
     return ok(tokens)
 

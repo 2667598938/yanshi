@@ -75,7 +75,7 @@ it('像素插画加载失败可降级，仍能正常输入并登录', async () =
   await wrapper.get('#auth-email').setValue('user@example.com')
   await wrapper.get('#auth-password').setValue('Password2026')
   await submit()
-  expect(state.auth.login).toHaveBeenCalledExactlyOnceWith('user@example.com', 'Password2026')
+  expect(state.auth.login).toHaveBeenCalledExactlyOnceWith('user@example.com', 'Password2026', true)
 })
 
 it('内测只显示密码登录，忽略注册入口、第三方渠道和OAuth票据', async () => {
@@ -94,7 +94,11 @@ it('内测只显示密码登录，忽略注册入口、第三方渠道和OAuth�
   await wrapper.get('#auth-email').setValue('admin@example.com')
   await wrapper.get('#auth-password').setValue('Password2026')
   await submit()
-  expect(state.auth.login).toHaveBeenCalledExactlyOnceWith('admin@example.com', 'Password2026')
+  expect(state.auth.login).toHaveBeenCalledExactlyOnceWith(
+    'admin@example.com',
+    'Password2026',
+    true,
+  )
   expect(state.replace).toHaveBeenCalledWith('/ai')
 })
 
@@ -131,8 +135,23 @@ it('密码登录复用真实账号动作并返回原目标页面，可切换密�
   await wrapper.get('button[aria-label="显示密码"]').trigger('click')
   expect(wrapper.get('#auth-password').attributes('type')).toBe('text')
   await submit()
-  expect(state.auth.login).toHaveBeenCalledExactlyOnceWith('user@example.com', 'Password2026')
+  expect(state.auth.login).toHaveBeenCalledExactlyOnceWith('user@example.com', 'Password2026', true)
   expect(state.replace).toHaveBeenCalledWith('/rooms/1')
+})
+it('可取消保持登录，密码登录参数传 false', async () => {
+  await render()
+  await click('账号密码')
+  await wrapper.get('#auth-email').setValue('user@example.com')
+  await wrapper.get('#auth-password').setValue('Password2026')
+  const remember = wrapper.get('#auth-remember')
+  expect(remember.element.checked).toBe(true)
+  await remember.setValue(false)
+  await submit()
+  expect(state.auth.login).toHaveBeenCalledExactlyOnceWith(
+    'user@example.com',
+    'Password2026',
+    false,
+  )
 })
 it('验证码登录必须手动同意协议，确认后传给原账号接口', async () => {
   await render()
@@ -147,6 +166,7 @@ it('验证码登录必须手动同意协议，确认后传给原账号接口', a
     email: 'user@example.com',
     code: '123456',
     accepted_terms: true,
+    remember: true,
   })
 })
 it('注册校验确认密码，保留昵称、邀请码与邮箱验证参数', async () => {

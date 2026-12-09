@@ -66,8 +66,8 @@ export const useAuthStore = defineStore('auth', {
         sync.resumeSyncAfterAccountSwitch()
       }
     },
-    async login(email, password) {
-      return this.authenticate(() => authApi.login(email, password))
+    async login(email, password, remember = true) {
+      return this.authenticate(() => authApi.login(email, password, remember))
     },
     async emailLogin(payload) {
       return this.authenticate(() => authApi.emailLogin(payload))

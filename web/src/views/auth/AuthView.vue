@@ -63,6 +63,7 @@ const form = reactive({
   code: '',
   phone: '',
   accepted: false,
+  remember: true,
 })
 
 const channels = ref(['email'])
@@ -231,9 +232,10 @@ async function submit() {
           email: form.email.trim().toLowerCase(),
           code: form.code,
           accepted_terms: true,
+          remember: form.remember,
         })
       } else {
-        await auth.login(form.email.trim().toLowerCase(), form.password)
+        await auth.login(form.email.trim().toLowerCase(), form.password, form.remember)
       }
     } else if (mode.value === 'register') {
       if (registrationOpen.value !== true) {
@@ -691,6 +693,15 @@ function usePasswordLogin() {
                   </button>
                 </div>
               </div>
+              <label v-if="mode === 'login'" class="remember-row">
+                <input
+                  id="auth-remember"
+                  v-model="form.remember"
+                  type="checkbox"
+                  :disabled="loading"
+                />
+                <span>在此设备保持登录<small>30 天内免登录</small></span>
+              </label>
               <p v-if="error" class="error" role="alert">{{ error }}</p>
               <p v-if="info" class="info" role="status">{{ info }}</p>
               <button class="primary-btn" type="submit" :disabled="loading">

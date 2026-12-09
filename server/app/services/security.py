@@ -15,17 +15,23 @@ REFRESH_COOKIE = "yanshi_refresh"
 REFRESH_COOKIE_PATH = "/api/v1/auth"
 
 
-def set_refresh_cookie(response, token: str, settings) -> None:
-    """refresh token 只放 httpOnly Cookie，前端不可读。"""
-    response.set_cookie(
-        key=REFRESH_COOKIE,
-        value=token,
-        max_age=settings.refresh_seconds,
-        httponly=True,
-        secure=settings.environment == "production",
-        samesite="lax",
-        path=REFRESH_COOKIE_PATH,
-    )
+def set_refresh_cookie(response, token: str, settings, *, persistent: bool = True) -> None:
+    """refresh token 只放 httpOnly Cookie，前端不可读。
+
+    persistent=True 时写 Max-Age，关浏览器后仍保留；False 时使用会话
+    Cookie，浏览器关闭即清除，适合公共电脑上的短会话。
+    """
+    options = {
+        "key": REFRESH_COOKIE,
+        "value": token,
+        "httponly": True,
+        "secure": settings.environment == "production",
+        "samesite": "lax",
+        "path": REFRESH_COOKIE_PATH,
+    }
+    if persistent:
+        options["max_age"] = settings.refresh_seconds
+    response.set_cookie(**options)
 
 
 def clear_refresh_cookie(response) -> None:
@@ -47,16 +53,21 @@ def new_invite_code(n: int = 8) -> str:
     return "".join(_secrets.choice(INVITE_ALPHABET) for _ in range(n))
 
 
-def issue_tokens(request, db, user, now=None, *, session_id=None):
-    """签发 access + refresh（同属一个 family，refresh 落库以便旋转/吊销）。"""
+def issue_tokens(request, db, user, now=None, *, session_id=None, remember=True):
+    """签发 access + refresh（同属一个 family，refresh 落库以便旋转/吊销）。
+
+    remember=True 使用 30 天滑动 refresh；False 仅在本次浏览器会话保留，
+    服务端凭证最多 12 小时。refresh 轮换时沿用 token 里的 remember 标记。
+    """
     now = now or utcnow()
     settings = request.app.state.settings
     result = {}
     family = _secrets.token_hex(24)
     session_id = session_id or _secrets.token_hex(24)
+    refresh_duration = settings.refresh_seconds if remember else settings.session_refresh_seconds
     for kind, duration in (
         ("access", settings.access_seconds),
-        ("refresh", settings.refresh_seconds),
+        ("refresh", refresh_duration),
     ):
         token_id = family if kind == "refresh" else _secrets.token_hex(24)
         payload = {
@@ -71,6 +82,8 @@ def issue_tokens(request, db, user, now=None, *, session_id=None):
             "fid": digest(family),
             "sid": session_id,
         }
+        if kind == "refresh":
+            payload["remember"] = bool(remember)
         result[kind + "_token"] = jwt.encode(payload, request.app.state.secret, algorithm="HS256")
         if kind == "refresh":
             db.add(
@@ -83,11 +96,16 @@ def issue_tokens(request, db, user, now=None, *, session_id=None):
     return result
 
 
-def issue_session(request, db, user, response, now=None, *, session_id=None):
+def issue_session(request, db, user, response, now=None, *, session_id=None, remember=True):
     """签发会话：access 返回 JSON，refresh 写入 httpOnly Cookie。"""
-    tokens = issue_tokens(request, db, user, now, session_id=session_id)
+    tokens = issue_tokens(request, db, user, now, session_id=session_id, remember=remember)
     refresh_token = tokens.pop("refresh_token")
-    set_refresh_cookie(response, refresh_token, request.app.state.settings)
+    set_refresh_cookie(
+        response,
+        refresh_token,
+        request.app.state.settings,
+        persistent=remember,
+    )
     tokens["user"] = user_payload(user, request.app.state.settings)
     return tokens
 

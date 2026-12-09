@@ -41,8 +41,10 @@ export const authApi = {
     ),
   register: (body) =>
     sessionCookieRequest(() => http.post('/auth/register', body, { auth: false })),
-  login: (email, password) =>
-    sessionCookieRequest(() => http.post('/auth/login', { email, password }, { auth: false })),
+  login: (email, password, remember = true) =>
+    sessionCookieRequest(() =>
+      http.post('/auth/login', { email, password, remember }, { auth: false }),
+    ),
   refresh: () => sessionCookieRequest(() => http.post('/auth/refresh', {}, { auth: false })),
   logout: () => sessionCookieRequest(() => http.post('/auth/logout', {})),
   resetPassword: (body) => http.post('/auth/reset-password', body, { auth: false }),

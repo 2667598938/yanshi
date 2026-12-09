@@ -18,7 +18,10 @@ class Settings(BaseSettings):
     jwt_issuer: str = "yanshi"
     jwt_audience: str = "yanshi-web"
     access_seconds: int = Field(default=7200, ge=60, le=86400)  # 2 小时
-    refresh_seconds: int = Field(default=1209600, ge=3600, le=2592000)  # 14 天
+    # 勾选“保持登录”时 refresh Cookie 的滑动有效期；默认 30 天。
+    refresh_seconds: int = Field(default=2592000, ge=3600, le=2592000)
+    # 不勾选时使用浏览器会话 Cookie，刷新凭证最多保留 12 小时。
+    session_refresh_seconds: int = Field(default=43200, ge=3600, le=604800)
 
     # 跨域
     public_origin: str = "http://localhost:27341"

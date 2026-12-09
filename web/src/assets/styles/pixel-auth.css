@@ -457,6 +457,29 @@
   text-decoration-color: #c7d2fe;
   text-underline-offset: 3px;
 }
+.remember-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 2px 0 12px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.6;
+  cursor: pointer;
+  user-select: none;
+}
+.remember-row > input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #4f46e5;
+}
+.remember-row small {
+  margin-left: 6px;
+  color: var(--faint);
+  font-size: 11px;
+}
 .primary-btn {
   position: relative;
   display: flex;
