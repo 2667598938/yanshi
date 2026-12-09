@@ -7,7 +7,15 @@ import { useAppearanceStore } from '../../stores/appearance'
 import { authApi, publicApi } from '../../api'
 import { initSyncForUser } from '../../sync/engine'
 import InfinityMark from '../../components/InfinityMark.vue'
-import { Github, Smartphone, ArrowLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-vue-next'
+import {
+  Github,
+  Smartphone,
+  ArrowLeft,
+  ArrowUpRight,
+  ChevronDown,
+  Eye,
+  EyeOff,
+} from 'lucide-vue-next'
 
 const WECHAT_PATH =
   'M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 0 1 .213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 0 0 .167-.054l1.903-1.114a.864.864 0 0 1 .717-.098 10.16 10.16 0 0 0 2.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178A1.17 1.17 0 0 1 4.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178 1.17 1.17 0 0 1-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 0 1 .598.082l1.584.926a.272.272 0 0 0 .14.047c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 0 1-.023-.156.49.49 0 0 1 .201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.03zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.969-.982z'
@@ -21,6 +29,7 @@ const appearance = useAppearanceStore()
 const mode = ref(route.query.mode === 'forgot' ? 'forgot' : 'login')
 const passwordOnly = ref(true) // 配置未到达或读取失败时，默认只开放密码登录。
 const emailCodeAvailable = ref(false)
+const passwordResetAvailable = ref(true)
 const configLoading = ref(true)
 const loginMode = ref('password') // code | password
 const loading = ref(false)
@@ -62,6 +71,26 @@ const availableProviders = computed(() =>
 function hasChannel(id) {
   return channels.value.includes(id)
 }
+
+const loginMethods = computed(() => {
+  const thirdPartyIds = new Set(availableProviders.value.map(({ id }) => id))
+  const alternatives = configLoading.value || configError.value ? '待确认' : '暂未开放'
+  return [
+    ['邮箱验证码', emailCodeAvailable.value],
+    ['邮箱密码', true],
+    ['手机号验证码', thirdPartyIds.has('phone')],
+    ['手机号密码', false],
+    ['微信', thirdPartyIds.has('wechat')],
+    ['QQ', thirdPartyIds.has('qq')],
+    ['抖音', false],
+    ['Google', false],
+    ['Microsoft', false],
+    ['Apple', false],
+    ['GitHub', thirdPartyIds.has('github')],
+    ['微博', false],
+    ['Passkey', false],
+  ].map(([label, available]) => ({ label, available, status: available ? '可用' : alternatives }))
+})
 
 async function finishOAuth(ticket) {
   if (passwordOnly.value) {
@@ -165,6 +194,7 @@ async function sendCode(scene) {
     error.value = '注册暂未开放，请联系管理员创建账号'
     return
   }
+  if (scene === 'reset' && !passwordResetAvailable.value) return
   if (!/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(form.email)) {
     error.value = '请先输入正确的邮箱'
     return
@@ -231,12 +261,18 @@ async function submit() {
         accepted_terms: true,
       })
     } else {
+      if (!passwordResetAvailable.value) return
       await authApi.resetPassword({
         email: form.email.trim().toLowerCase(),
         code: form.code,
         password: form.password,
       })
       mode.value = 'login'
+      loginMode.value = 'password'
+      passwordVisible.value = false
+      form.code = ''
+      form.password = ''
+      form.confirm = ''
       info.value = '密码已重置，请用新密码登录'
       loading.value = false
       return
@@ -252,6 +288,7 @@ async function submit() {
 
 function switchMode(m) {
   if (loading.value) return
+  if (m === 'forgot' && !passwordResetAvailable.value) return
   if (m === 'register' && registrationOpen.value !== true) {
     error.value = '注册暂未开放，请联系管理员创建账号'
     return
@@ -342,8 +379,11 @@ async function loadPublicConfig() {
     const cfg = await publicApi.config()
     if (!alive) return
     passwordOnly.value = cfg.auth_password_only !== false
-    emailCodeAvailable.value = !passwordOnly.value && cfg.email_code_available !== false
-    loginMode.value = emailCodeAvailable.value ? 'code' : 'password'
+    emailCodeAvailable.value = !passwordOnly.value && cfg.email_code_available === true
+    passwordResetAvailable.value = cfg.password_reset_available !== false
+    if (!emailCodeAvailable.value) loginMode.value = 'password'
+    else if (!loading.value && !form.password && document.activeElement?.id !== 'auth-password')
+      loginMode.value = 'code'
     if (Array.isArray(cfg.enabled_auth_channels)) channels.value = cfg.enabled_auth_channels
     registrationOpen.value = !passwordOnly.value && cfg.registration_open === true
     if (registrationOpen.value && route.query.mode === 'register' && mode.value === 'login')
@@ -354,6 +394,8 @@ async function loadPublicConfig() {
       configError.value = true
       registrationOpen.value = null
       passwordOnly.value = true
+      emailCodeAvailable.value = false
+      passwordResetAvailable.value = true
       loginMode.value = 'password'
     }
   } finally {
@@ -446,7 +488,13 @@ function usePasswordLogin() {
               </button>
             </div>
 
-            <form class="form" :aria-busy="loading" @submit.prevent="submit">
+            <div v-if="mode === 'forgot' && !passwordResetAvailable" class="recovery-unavailable">
+              <p class="info" role="status">邮箱找回服务暂不可用，请联系管理员。</p>
+              <button type="button" class="forgot-btn" @click="switchMode('login')">
+                <ArrowLeft :size="14" />返回邮箱登录
+              </button>
+            </div>
+            <form v-else class="form" :aria-busy="loading" @submit.prevent="submit">
               <template v-if="mode !== 'phone'">
                 <label class="field" for="auth-email"
                   ><span>邮箱</span
@@ -644,7 +692,7 @@ function usePasswordLogin() {
                 {{ loading ? '请稍候…' : submitLabel }}<ArrowUpRight v-if="!loading" :size="18" />
               </button>
               <button
-                v-if="mode === 'login'"
+                v-if="mode === 'login' && passwordResetAvailable"
                 type="button"
                 class="forgot-btn"
                 :disabled="loading"
@@ -652,6 +700,9 @@ function usePasswordLogin() {
               >
                 忘记密码？用邮箱验证码找回
               </button>
+              <p v-else-if="mode === 'login'" class="login-hint">
+                邮箱找回服务暂不可用，请联系管理员。
+              </p>
               <p v-if="isCodeLogin && registrationOpen !== false" class="login-hint">
                 {{ codeLoginHint }}
               </p>
@@ -675,7 +726,7 @@ function usePasswordLogin() {
               注册暂未开放，新账号请联系管理员创建。
             </p>
             <p v-else-if="configError" class="admission-note">
-              暂时无法确认注册状态。已有账号仍可登录。<button
+              暂时无法确认登录方式与注册状态。已有账号仍可用邮箱密码登录。<button
                 type="button"
                 class="text-button"
                 @click="loadPublicConfig"
@@ -683,7 +734,9 @@ function usePasswordLogin() {
                 重试
               </button>
             </p>
-            <p v-if="passwordOnly" class="admission-note">内测期间仅支持账号密码登录。</p>
+            <p v-if="passwordOnly && !configLoading && !configError" class="admission-note">
+              内测期间仅支持账号密码登录。
+            </p>
             <div v-if="passwordOnly" class="agree">
               <button type="button" class="legal-link" @click="openLegal('terms')">用户协议</button
               ><button type="button" class="legal-link" @click="openLegal('privacy')">
@@ -722,6 +775,15 @@ function usePasswordLogin() {
                 </button>
               </div>
             </div>
+            <details v-if="mode === 'login'" class="method-directory">
+              <summary>查看全部登录方式 <ChevronDown :size="16" aria-hidden="true" /></summary>
+              <ul aria-label="登录方式可用状态">
+                <li v-for="method in loginMethods" :key="method.label">
+                  <span>{{ method.label }}</span>
+                  <span :class="{ available: method.available }">{{ method.status }}</span>
+                </li>
+              </ul>
+            </details>
           </div>
         </section>
       </div>
