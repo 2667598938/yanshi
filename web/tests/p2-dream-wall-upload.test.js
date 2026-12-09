@@ -97,7 +97,12 @@ describe('P2 梦校墙上传', () => {
     const card = wrapper.findAll('.school-card').find((c) => c.text().includes('复旦大学'))
     await card.trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('.sheet .btn-outline')).toHaveLength(3)
+    const pages = Array.from(document.querySelectorAll('.campus-index button'))
+    expect(pages.map((button) => button.getAttribute('aria-label'))).toEqual([
+      '查看第 1 张照片',
+      '查看第 2 张照片',
+      '查看第 3 张照片',
+    ])
   })
 
   it('上传过程中切换梦校，图片仍追加到开始上传时选定的学校', async () => {
