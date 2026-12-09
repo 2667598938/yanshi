@@ -21,6 +21,7 @@ from ..models.ai import (
 )
 from ..time import utcnow
 from . import ai_free_budget, ai_model_governance, ai_platform_connections
+from .ai_stream import assistant_message_state
 
 # This version uses synthetic credits only. It is unreachable in production.
 POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
@@ -332,7 +333,7 @@ def _prepare_context(db, user_id, body, at):
             break
         if row.role == "assistant":
             trace = json.loads(row.tool_trace or "{}")
-            if trace.get("state") != "succeeded":
+            if assistant_message_state(trace) != "succeeded":
                 break
         size += len(row.content.encode()) + 64
         if size > 16384:

@@ -14,12 +14,15 @@
 | UB-07-APPEARANCE-AUDIT | `fix/unbound-appearance-audit` · `8794c6581a7231c3dda46f47ab0f9e18e36909a3` · [PR #213](https://github.com/2667598938/yanshi/pull/213) | `INTEGRATION_PASSED`。后端累计定向回归 38 项通过；Chromium 管理员实际保存、修改、发布 v1/v2 和回滚成 v3，新会话读取 7 条审计并核对操作者、目标和源版本。[运行记录](evidence/appearance-audit/run.json) |
 | UB-06-PAYMENT-AVAILABILITY | `fix/unbound-closed-payment-channel` · `462b1758648ededde987a29404f1cb237f0bb369` · [PR #214](https://github.com/2667598938/yanshi/pull/214) | `INTEGRATION_PASSED`。前端 763 通过、1 跳过，后端订单与支付 17 项通过，格式和构建通过。Chromium 在同一订单验证微信和支付宝关闭，另复验人工待联系与沙箱履约。[运行记录](evidence/payment-availability/run.json) |
 | UB-07-SEGMENT-PREVIEW | `fix/unbound-segment-preview` · `79665f6012004b440cd1d9f10e38cd897d5d466c` · [PR #215](https://github.com/2667598938/yanshi/pull/215) | `INTEGRATION_PASSED`。前端 765 通过、1 跳过，后端分群和客服 5 项通过，格式和构建通过。Chromium 从真实工单验证预览条件变更、旧结果清除和保存后成员数量一致。[运行记录](evidence/segment-preview/run.json) |
+| UB-05-AI-LEGACY-HISTORY | `fix/unbound-ai-legacy-history` · `dfeadf0f8b6c94972f69b50a016df919ba80e0f3` · [PR #216](https://github.com/2667598938/yanshi/pull/216) | `INTEGRATION_PASSED`。使用本机 TLS 模型夹具验证真实网关请求，只续接成功的旧历史，保留免费结算和幂等。网关与流式定向 83 项通过，最终旧标记优先级调整后 8 个历史用例通过。[运行记录](evidence/ai-history/run.json) |
 
-UB-03B 仍为 `IN_PROGRESS`，全局搜索、导航、账号安全与实际渠道联调待接续。前任品牌、双空间及六种计时物件通过本轮烟测。统计趋势的固定时间采样不稳定，将图表置于视口内后实际捕获到 15 个不同 SVG 路径值，键盘与减少动态效果也通过。[统计回归记录](evidence/statistics/recheck-20261209.json)
+UB-03B 仍为 `IN_PROGRESS`，全局搜索、导航、账号安全与实际渠道联调待接续。前任品牌、双空间及六种计时物件通过本轮烟测。品牌开场并行回归的帧间隔中位数 16.7 ms，最大 99.9 ms，全站 60 FPS 性能验收待办。统计趋势的固定时间采样不稳定，将图表置于视口内后实际捕获到 15 个不同 SVG 路径值，键盘与减少动态效果也通过。[统计回归记录](evidence/statistics/recheck-20261209.json)
 
 候选堆叠全量后端回归分四组运行，535 项通过、1 项跳过。当前候选与主线 `1750ba7cde4ad82f5d1d641b9f5dcd1681792f91` 的隔离组合树 `54b0879a4c1c2cb27a592dc39d62d1ad6b5492af` 前端生产构建通过。组合测试只在临时目录进行。
 
-下一项为 #198 旧 AI 会话续聊的历史状态兼容。UB-04B 到 UB-07 保留 [现有状态](README.md)。本轮预览使用 3000 和隔离后端 8301，运行文件位于新环境的 `/workspace/scratch/unbound-runtime`。
+交接前再次读取主线 `f55ca70ead39c2bb90908c7a0afb0155a6799acf`，新增 QQ 邮箱策略和退款工程。与本轮候选的隔离组合树 `97911162f6d792babc80dd654c27befe3653d4a4` 无冲突，前端 765 通过、1 跳过且构建通过，后端认证、退款适配器和 AI 历史定向 45 项通过。使用该生产构建、Chromium 和隔离邮件目录，验证非 QQ 邮箱被拒绝及 QQ 别名注册成功。组合验证未写入 main。
+
+下一项为 UB-04B 的任务计划与日历调度。现有 `TasksView.vue` 已支持任务详情编辑和专注关联，继续从未完成的拖放、键盘等价操作及离线冲突着手。全站覆盖、Motion Studio、真机性能、真实外部渠道和独立审计仍按 [台账](README.md) 推进。本轮预览使用 3000 和隔离后端 8301，运行文件位于新环境的 `/workspace/scratch/unbound-runtime`。
 
 ## 前任交接记录
 

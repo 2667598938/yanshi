@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-07-SEGMENT-PREVIEW",
-    "scope": "分群规则、预览请求与成员结果一致性",
+    "task_id": "UB-05-AI-LEGACY-HISTORY",
+    "scope": "旧 AI 续聊状态兼容，以及最新主线组合回归",
     "workspace": "/workspace/yanshi",
-    "target_branch": "fix/unbound-segment-preview",
+    "target_branch": "fix/unbound-ai-legacy-history",
     "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
-    "code_base_ref": "73767daa6f03ddc521cec7823c7455be2f08861b",
-    "current_action": "#201 隔离联调通过，代码和证据在 #215，等待独立审计。",
-    "next_task_id": "UB-05-AI-LEGACY-HISTORY",
-    "next_action": "按 #198 修复旧 AI 会话的成功消息续接，复验失败和中断状态、额度与幂等。",
+    "code_base_ref": "bd12bb71e1b6030dcd31767358e35115c3784f3c",
+    "current_action": "#198 隔离模型夹具联调通过，代码和证据在 #216，待独立审计。",
+    "next_task_id": "UB-04B",
+    "next_action": "沿用 TasksView 与现有任务存储，接续计划与日历调度、拖放和键盘等价操作，再验证离线与冲突回归。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 215
+    "current_pr": 216
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,34 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-05-AI-LEGACY-HISTORY",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "旧会话成功问答纳入后续 AI 上下文",
+      "target_branch": "fix/unbound-ai-legacy-history",
+      "base_branch": "fix/unbound-segment-preview",
+      "pr": 216,
+      "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
+      "code_base_ref": "bd12bb71e1b6030dcd31767358e35115c3784f3c",
+      "candidate_sha": "dfeadf0f8b6c94972f69b50a016df919ba80e0f3",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "server/app/routers/ai.py",
+        "server/app/services/ai_stream.py",
+        "server/app/services/ai_wallet.py",
+        "server/app/tests/test_ai_isolated_wallet.py",
+        "docs/unbound/evidence/ai-history/"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/ai-history/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/216"
+      }
+    },
     {
       "id": "UB-07-SEGMENT-PREVIEW",
       "owner": "codex-current",
