@@ -109,6 +109,12 @@ export const routes = [
     meta: { title: '今日首页' },
   },
   {
+    path: '/spaces',
+    name: 'spaces',
+    component: () => import('../views/StudySpacesView.vue'),
+    meta: { title: '学习空间', requiresAuth: true, hideTabbar: true, navigation: 'home' },
+  },
+  {
     path: '/focus',
     name: 'focus',
     component: () => import('../views/FocusView.vue'),
