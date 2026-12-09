@@ -325,6 +325,16 @@ async function openLegal(tab) {
 function closeLegal() {
   legalDialog.value?.close()
 }
+function dismissLegalBackdrop(event) {
+  const bounds = event.currentTarget.getBoundingClientRect()
+  if (
+    event.clientX < bounds.left ||
+    event.clientX > bounds.right ||
+    event.clientY < bounds.top ||
+    event.clientY > bounds.bottom
+  )
+    closeLegal()
+}
 async function loadPublicConfig() {
   configLoading.value = true
   configError.value = false
@@ -717,7 +727,12 @@ function usePasswordLogin() {
       </div>
     </div>
 
-    <dialog ref="legalDialog" class="modal" aria-labelledby="auth-legal-heading">
+    <dialog
+      ref="legalDialog"
+      class="modal"
+      aria-labelledby="auth-legal-heading"
+      @click.self="dismissLegalBackdrop"
+    >
       <div class="modal-head">
         <h2 id="auth-legal-heading">
           {{ legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明' }}

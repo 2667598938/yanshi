@@ -3,6 +3,7 @@
   "lateMountFocus": true,
   "legalInitialFocus": true,
   "legalTabContained": true,
+  "legalBackdropDismissal": true,
   "legalEscapeRestoresTrigger": true,
   "motionPreferenceSwitch": true
 }
