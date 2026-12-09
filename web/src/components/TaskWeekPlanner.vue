@@ -1,14 +1,17 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { CalendarClock, ChevronLeft, ChevronRight, GripVertical, Undo2 } from 'lucide-vue-next'
 import { useTasksStore } from '../stores/tasks'
 import { addDaysKey, mdLabel, mdWeekLabel } from '../utils/date'
 
-const props = defineProps({ today: { type: String, required: true } })
+const props = defineProps({
+  today: { type: String, required: true },
+  selectedDate: { type: String, default: '' },
+})
 const emit = defineEmits(['edit'])
 const tasks = useTasksStore()
 const selected = ref('')
-const activeDay = computed(() => selected.value || props.today)
+const activeDay = computed(() => selected.value || props.selectedDate || props.today)
 const firstDay = computed(() => {
   const weekday = new Date(`${activeDay.value}T00:00:00Z`).getUTCDay()
   return addDaysKey(activeDay.value, -((weekday + 6) % 7))
@@ -40,6 +43,19 @@ const deadlineWarning = computed(() => {
   const { task, day } = dateForm.value || {}
   return Boolean(day && task.dueDate && day > task.dueDate)
 })
+
+function focusLinkedWeek() {
+  if (props.selectedDate) heading.value?.focus()
+}
+onMounted(focusLinkedWeek)
+watch(
+  () => props.selectedDate,
+  () => {
+    selected.value = ''
+    focusLinkedWeek()
+  },
+  { flush: 'post' },
+)
 
 function jumpWeek(offset) {
   selected.value = addDaysKey(firstDay.value, offset * 7)

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ChevronLeft,
@@ -18,7 +18,7 @@ import { useSubjectsStore } from '../stores/subjects'
 import { useClockStore } from '../stores/clock'
 import { useTimerStore } from '../stores/timer'
 import { PHASES, PHASE_MAP } from '../data/subjects'
-import { todayKey, mdWeekLabel } from '../utils/date'
+import { todayKey, mdWeekLabel, isDayKey } from '../utils/date'
 import { useToast } from '../composables/useToast'
 
 defineProps({ guest: Boolean })
@@ -32,7 +32,12 @@ const taskEffort = computed(() => timer.taskSeconds || {})
 const { toast } = useToast()
 
 const saving = ref(false)
+const scheduleDate = computed(() => {
+  const day = router.currentRoute?.value?.query?.schedule
+  return isDayKey(day) ? day : ''
+})
 const view = ref('list')
+watch(scheduleDate, (date) => (view.value = date ? 'week' : 'list'), { immediate: true })
 const sheet = ref(false)
 const editingId = ref(null)
 const fTitle = ref('')
@@ -178,7 +183,12 @@ async function remove(id) {
     </div>
   </div>
 
-  <TaskWeekPlanner v-if="view === 'week'" :today="today" @edit="openEdit" />
+  <TaskWeekPlanner
+    v-if="view === 'week'"
+    :today="today"
+    :selected-date="scheduleDate"
+    @edit="openEdit"
+  />
   <div v-else class="task-workspace">
     <div class="page">
       <!-- 今日完成率 -->
