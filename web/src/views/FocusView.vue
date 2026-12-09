@@ -29,7 +29,6 @@ import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useNotificationPreference } from '../composables/useNotificationPreference'
 import { useAmbientSound } from '../composables/useAmbientSound'
 import { useTasksStore } from '../stores/tasks'
-import { http } from '../api/http'
 import {
   DURATIONS,
   MIN_DURATION,
@@ -278,7 +277,7 @@ const ambient = useAmbientSound()
 const reviewOpen = ref(false)
 const reviewSession = ref(null)
 const pendingReview = ref(null)
-const reviewSubmitting = ref(false)
+const reviewSubmitting = computed(() => Boolean(timer.reviewPendingFocusId))
 function maybeOpenReview(lastFinished) {
   const s = lastFinished?.session
   if (!s?.id || !s.actualSec || timer.reviewedFocusId === s.id || reviewSession.value?.id === s.id)
@@ -293,21 +292,21 @@ function maybeOpenReview(lastFinished) {
 async function submitReview({ rating, note }) {
   const sessionId = reviewSession.value?.id
   if (!sessionId || reviewSubmitting.value) return
-  reviewSubmitting.value = true
   try {
-    await http.post('/v3/focus-reviews', {
-      session_id: sessionId,
-      rating,
-      note,
-    })
-    toast('复盘已记录')
-    if (reviewSession.value?.id === sessionId) skipReview()
-  } catch (e) {
-    toast(e.message || '复盘提交失败，请重试')
-  } finally {
-    reviewSubmitting.value = false
+    if (await timer.saveFocusReview(sessionId, { rating, note })) toast('复盘已记录')
+  } catch (error) {
+    toast(error.message || '复盘提交失败，请重试')
   }
 }
+watch(
+  () => timer.reviewedFocusId,
+  (id) => {
+    if (reviewSession.value?.id === id) {
+      reviewOpen.value = false
+      reviewSession.value = null
+    }
+  },
+)
 function skipReview() {
   if (reviewSession.value?.id) timer.reviewedFocusId = reviewSession.value.id
   reviewOpen.value = false

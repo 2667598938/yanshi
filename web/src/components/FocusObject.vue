@@ -663,9 +663,6 @@ const isLong = computed(() => props.time.length > 5)
   .grains,
   .last-grain,
   .candle-smoke,
-  [data-phase='restReady'] .steam path {
-    animation: none;
-  }
   [data-phase='restReady'] .steam {
     display: none;
   }
