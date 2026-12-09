@@ -5,7 +5,7 @@ import re
 from sqlalchemy import func, or_, select
 
 from ..errors import ApiError
-from ..models import HelpArticle, HelpCategory, HelpFeedback
+from ..models import HelpArticle, HelpCategory, HelpFeedback, User
 from ..time import utcnow
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -231,6 +231,10 @@ def feedback(db, row, user, helpful, comment):
     if existing:
         existing.helpful = int(helpful)
         existing.comment = comment.strip()
+        existing.status = "open"
+        existing.admin_note = ""
+        existing.handled_by = None
+        existing.handled_at = None
     else:
         db.add(
             HelpFeedback(
@@ -242,6 +246,49 @@ def feedback(db, row, user, helpful, comment):
         )
     db.commit()
     return {"article_id": row.id, "helpful": helpful, "comment": comment.strip()}
+
+
+def _feedback_payload(db, row):
+    article = db.get(HelpArticle, row.article_id)
+    user = db.get(User, row.user_id)
+    return {
+        "id": row.id,
+        "article_id": row.article_id,
+        "article_title": article.title if article else "已删除文章",
+        "article_slug": article.slug if article else "",
+        "user_id": row.user_id,
+        "user_nickname": user.nickname if user else "已删除用户",
+        "helpful": bool(row.helpful),
+        "comment": row.comment,
+        "status": row.status,
+        "admin_note": row.admin_note or "",
+        "handled_by": row.handled_by,
+        "handled_at": row.handled_at.isoformat() if row.handled_at else None,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def list_feedback(db, status=None, helpful=None, limit=100):
+    query = select(HelpFeedback).order_by(HelpFeedback.id.desc()).limit(limit)
+    if status:
+        if status not in {"open", "handled", "ignored"}:
+            raise ApiError(400, 40001, "未知反馈状态")
+        query = query.where(HelpFeedback.status == status)
+    if helpful is not None:
+        query = query.where(HelpFeedback.helpful == int(helpful))
+    return [_feedback_payload(db, row) for row in db.scalars(query).all()]
+
+
+def handle_feedback(db, row, admin, status, note=""):
+    if status not in {"handled", "ignored"}:
+        raise ApiError(400, 40001, "反馈处置状态只能是 handled 或 ignored")
+    row.status = status
+    row.admin_note = note.strip()
+    row.handled_by = admin.id
+    row.handled_at = utcnow()
+    db.commit()
+    db.refresh(row)
+    return _feedback_payload(db, row)
 
 
 def admin_summary(db):
@@ -256,10 +303,23 @@ def admin_summary(db):
     negative = int(
         db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.helpful.is_(False))) or 0
     )
+    feedback_open = int(
+        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.status == "open")) or 0
+    )
+    feedback_negative_open = int(
+        db.scalar(
+            select(func.count(HelpFeedback.id)).where(
+                HelpFeedback.status == "open", HelpFeedback.helpful.is_(False)
+            )
+        )
+        or 0
+    )
     return {
         "articles": total,
         "published": published,
         "views": views,
         "helpful": positive,
         "not_helpful": negative,
+        "feedback_open": feedback_open,
+        "feedback_negative_open": feedback_negative_open,
     }

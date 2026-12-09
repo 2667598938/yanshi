@@ -1,0 +1,12 @@
+{
+  "user": "help-feedback-96785858@test.com",
+  "slug": "feedback-96785858",
+  "comment": "第三步截图看不清，希望补一张（96785858）。",
+  "comment_visible": true,
+  "pending_card_visible": 1,
+  "handled_visible": true,
+  "pending_before": 3,
+  "pending_after": 2,
+  "cockpit_feedback_open": true,
+  "passed": true
+}

@@ -63,6 +63,7 @@ class HelpFeedback(Base):
     __tablename__ = "help_feedback"
     __table_args__ = (
         CheckConstraint("helpful IN (0,1)", name="ck_help_feedback_helpful"),
+        CheckConstraint("status IN ('open','handled','ignored')", name="ck_help_feedback_status"),
         UniqueConstraint("article_id", "user_id", name="uq_help_feedback_article_user"),
     )
 
@@ -71,4 +72,8 @@ class HelpFeedback(Base):
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     helpful = Column(Integer, nullable=False)
     comment = Column(String(500), nullable=False, default="", server_default="")
+    status = Column(String(12), nullable=False, default="open", server_default="open", index=True)
+    admin_note = Column(String(500), nullable=False, default="", server_default="")
+    handled_by = Column(ForeignKey("users.id"), nullable=True)
+    handled_at = Column(DateTime)
     created_at = Column(DateTime, default=now, nullable=False)

@@ -12,6 +12,9 @@ const loading = ref(true)
 const summary = ref(null)
 const categories = ref([])
 const articles = ref([])
+const feedback = ref([])
+const feedbackFilter = ref('open')
+const feedbackNotes = ref({})
 const showArticle = ref(false)
 const showCategory = ref(false)
 const editingId = ref(null)
@@ -31,19 +34,25 @@ const emptyCategory = () => ({ name: '', slug: '', description: '', sort_order: 
 const articleForm = reactive(emptyArticle())
 const categoryForm = reactive(emptyCategory())
 
+function fmtDate(value) {
+  return value ? new Date(value).toLocaleString() : ''
+}
+
 const publishedCount = computed(() => articles.value.filter((x) => x.status === 'published').length)
 
 async function load() {
   loading.value = true
   try {
-    const [s, c, a] = await Promise.all([
+    const [s, c, a, f] = await Promise.all([
       adminHelpApi.summary(),
       adminHelpApi.categories(),
       adminHelpApi.articles(),
+      adminHelpApi.feedback(feedbackFilter.value),
     ])
     summary.value = s
     categories.value = c
     articles.value = a
+    feedback.value = f
     if (!articleForm.category_id && c.length) articleForm.category_id = c[0].id
   } catch (e) {
     toast(e.message)
@@ -149,6 +158,27 @@ async function toggleCategory(row) {
     toast(e.message)
   }
 }
+async function loadFeedback() {
+  try {
+    feedback.value = await adminHelpApi.feedback(feedbackFilter.value)
+  } catch (e) {
+    toast(e.message)
+  }
+}
+async function handleFeedback(row, status) {
+  try {
+    await adminHelpApi.handleFeedback(row.id, {
+      status,
+      note: feedbackNotes.value[row.id] || '',
+    })
+    delete feedbackNotes.value[row.id]
+    toast(status === 'handled' ? '反馈已标记处理' : '反馈已忽略')
+    await loadFeedback()
+    summary.value = await adminHelpApi.summary()
+  } catch (e) {
+    toast(e.message)
+  }
+}
 onMounted(load)
 </script>
 
@@ -189,6 +219,9 @@ onMounted(load)
         <div>
           <b>{{ summary.not_helpful }}</b><span>未解决</span>
         </div>
+        <div>
+          <b>{{ summary.feedback_open }}</b><span>待处理反馈</span>
+        </div>
       </div>
 
       <div class="tabs">
@@ -197,6 +230,9 @@ onMounted(load)
         </button>
         <button :class="{ active: tab === 'categories' }" @click="tab = 'categories'">
           分类 {{ categories.length }}
+        </button>
+        <button :class="{ active: tab === 'feedback' }" @click="tab = 'feedback'">
+          反馈 {{ summary?.feedback_open || 0 }}
         </button>
       </div>
 
@@ -229,7 +265,7 @@ onMounted(load)
           </article>
         </div>
       </template>
-      <template v-else>
+      <template v-else-if="tab === 'categories'">
         <div class="list">
           <article v-for="row in categories" :key="row.id" class="card">
             <div class="head">
@@ -246,6 +282,52 @@ onMounted(load)
               <button class="ghost" @click="toggleCategory(row)">
                 {{ row.enabled ? '停用' : '启用' }}
               </button>
+            </div>
+          </article>
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="feedback-filter">
+          <select v-model="feedbackFilter" @change="loadFeedback">
+            <option value="open">待处理</option>
+            <option value="handled">已处理</option>
+            <option value="ignored">已忽略</option>
+            <option value="">全部反馈</option>
+          </select>
+        </div>
+        <div v-if="!feedback.length" class="empty">
+          <BookOpen :size="28" />
+          <p>当前筛选下没有反馈</p>
+        </div>
+        <div v-else class="list">
+          <article v-for="row in feedback" :key="row.id" class="card">
+            <div class="head">
+              <strong>{{ row.article_title }}</strong>
+              <span :class="['chip', row.status]">
+                {{
+                  row.status === 'open' ? '待处理' : row.status === 'handled' ? '已处理' : '已忽略'
+                }}
+              </span>
+            </div>
+            <p class="summary">{{ row.comment || '未填写补充说明' }}</p>
+            <div class="meta">
+              <span>{{ row.user_nickname }}</span>
+              <span>{{ row.helpful ? '有帮助' : '未解决' }}</span>
+              <span>{{ fmtDate(row.created_at) }}</span>
+            </div>
+            <div v-if="row.status === 'open'" class="feedback-actions">
+              <input
+                v-model="feedbackNotes[row.id]"
+                maxlength="500"
+                placeholder="处理备注（选填，最多 500 字）"
+              />
+              <button class="primary" @click="handleFeedback(row, 'handled')">标记已处理</button>
+              <button class="ghost" @click="handleFeedback(row, 'ignored')">忽略</button>
+            </div>
+            <div v-else class="feedback-result">
+              <span v-if="row.admin_note">处理备注：{{ row.admin_note }}</span>
+              <span>{{ fmtDate(row.handled_at) }}</span>
             </div>
           </article>
         </div>
@@ -529,5 +611,45 @@ onMounted(load)
   .intro {
     flex-direction: column;
   }
+}
+
+.feedback-filter {
+  margin-bottom: 10px;
+}
+.feedback-filter select {
+  width: 180px;
+}
+.feedback-actions {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.feedback-actions input {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #e6e8e2);
+  border-radius: 8px;
+}
+.feedback-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--muted, #6b7280);
+  font-size: 12px;
+}
+.chip.open {
+  background: #fff4e5;
+  color: #9a5b00;
+}
+.chip.handled {
+  background: #e5f5eb;
+  color: #2f6b4f;
+}
+.chip.ignored {
+  background: #f1f3ee;
+  color: #6b7280;
 }
 </style>

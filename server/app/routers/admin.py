@@ -22,6 +22,7 @@ from ..models import (
     EmailJob,
     FeatureRequest,
     HelpArticle,
+    HelpFeedback,
     Invite,
     LearningOperation,
     LearningRecord,
@@ -379,6 +380,9 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
     help_draft = (
         db.scalar(select(func.count(HelpArticle.id)).where(HelpArticle.status == "draft")) or 0
     )
+    help_feedback_open = (
+        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.status == "open")) or 0
+    )
     manual_received_today = (
         db.scalar(
             select(func.coalesce(func.sum(CommerceManualLedger.amount_cents), 0)).where(
@@ -495,6 +499,7 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
                 "help": {
                     "articles": int(help_articles),
                     "draft": int(help_draft),
+                    "feedback_open": int(help_feedback_open),
                 },
             },
             "commerce": {

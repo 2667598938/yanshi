@@ -138,7 +138,8 @@ onMounted(load)
             <BookOpen :size="20" />
             <div>
               <strong>{{ data.queues.help.draft }}</strong><span
-                >帮助文章草稿 · 共 {{ data.queues.help.articles }} 篇</span
+                >帮助文章草稿 · {{ data.queues.help.feedback_open }} 条待处理反馈 · 共
+                {{ data.queues.help.articles }} 篇</span
               >
             </div>
             <ChevronRight :size="18" />

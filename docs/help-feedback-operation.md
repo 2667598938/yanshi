@@ -1,0 +1,50 @@
+# 帮助文章反馈处置
+
+用户对帮助文章点“未解决”时可填写最多 500 字评语；管理员在 `/admin/help` 的“反馈”页查看、备注并处置。该流程只处理文章质量反馈，不等同于客服工单。
+
+## 用户侧
+
+- 入口：`/help` 文章详情底部“这篇文章对你有帮助吗？”。
+- 每个用户每篇文章只有一条反馈；再次提交会覆盖原反馈，并把状态重置为 `open`、清空处理人/处理时间/管理员备注。
+- 反馈保存 `helpful`（有帮助/未解决）、`comment`、`created_at/updated_at`。
+- 用户端不展示“已处理/忽略”状态，也不允许回复管理员备注；需要人工答复请走 `/support` 工单。
+
+## 后台侧
+
+- 入口：`/admin/help` → “反馈”标签页。
+- 筛选：状态（待处理 `open` / 已处理 `handled` / 已忽略 `ignored`）、结果（有帮助 `helpful=true` / 未解决 `helpful=false`）。
+- 每条反馈展示文章标题、用户昵称、结果、评语、提交时间；待处理行提供备注输入和“标记已处理”“忽略”按钮。
+- 已处理行只展示备注与处理时间，不再提供二次处置按钮。
+- 状态只能改为 `handled` 或 `ignored`；备注最多 500 字，可留空。
+- 处理人记录当前管理员账号；处理时间由服务端写入，不能由客户端指定。
+- “待处理反馈”统计指 `status=open` 的全部反馈；“未解决”统计指 `helpful=false` 的反馈，二者口径不同。
+
+## 接口
+
+- `GET /api/v1/admin/help/feedback?status=open&helpful=false`：管理员读取反馈，默认最多 100 条。
+- `PATCH /api/v1/admin/help/feedback/{feedback_id}`：body `{"status":"handled"|"ignored","note":"..."}`；非法状态 400，非管理员 401/404。
+- `GET /api/v1/admin/help/summary`：返回 `feedback_open`、`feedback_negative_open` 等统计。
+- `GET /api/v1/admin/cockpit`：`queues.help.feedback_open` 供驾驶舱待办展示。
+
+## 数据与迁移
+
+- 表 `help_feedback` 新增：
+  - `status varchar(12) not null default 'open'`，索引 `ix_help_feedback_status`。
+  - `admin_note varchar(500) not null default ''`。
+  - `handled_by` 外键 `users.id`，可空。
+  - `handled_at datetime`，可空。
+- 迁移 `a2c4e6b8d0f2_help_feedback_handling.py`，依赖 `f1d3b5c7e9a2`。
+- 升级：`DATABASE_URL=sqlite:///./data/dev.sqlite PYTHONPATH=. alembic upgrade head`。
+- 空库验证已通过 `upgrade → downgrade -1 → upgrade` 与 `alembic check`。
+
+## 已验证
+
+- 后端 `app/tests/test_help_feedback.py`：用户未解决反馈 → 管理员按 open/negative 筛选可见 → 标记 handled 并写备注 → 用户修改反馈后重新 open；summary/cockpit 计数同步。
+- 浏览器证据 `docs/specification-baseline/evidence/20261209-help-feedback-browser/`：待处理反馈可见、备注后标记已处理、已处理列表显示备注、待处理数减 1、驾驶舱显示一致。
+
+## 未做
+
+- 反馈列表固定上限 100，无分页、全文搜索或批量处置。
+- 无低分/未解决自动通知、回访、文章作者指派或 SLA。
+- 用户修改反馈会重置处理状态，历史处理备注不保留版本；如需审计需另建历史表。
+- 反馈处置不自动修改文章内容或下线文章。

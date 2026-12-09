@@ -5,8 +5,15 @@ from sqlalchemy import select
 
 from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
-from ..models import HelpArticle, HelpCategory
-from ..schemas.help import ArticleInput, ArticlePatch, CategoryInput, CategoryPatch, FeedbackInput
+from ..models import HelpArticle, HelpCategory, HelpFeedback
+from ..schemas.help import (
+    ArticleInput,
+    ArticlePatch,
+    CategoryInput,
+    CategoryPatch,
+    FeedbackHandleInput,
+    FeedbackInput,
+)
 from ..services import help
 
 router = APIRouter(prefix="/api/v1", tags=["help"])
@@ -44,6 +51,32 @@ def article_feedback(
     if not row or row.status != "published":
         raise ApiError(404, 40401, "文章不存在")
     return ok(help.feedback(db, row, user, body.helpful, body.comment))
+
+
+@router.get("/admin/help/feedback")
+def admin_feedback(
+    status: str | None = None,
+    helpful: bool | None = None,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    return ok(help.list_feedback(db, status=status, helpful=helpful))
+
+
+@router.patch("/admin/help/feedback/{feedback_id}")
+def handle_feedback(
+    feedback_id: int,
+    body: FeedbackHandleInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    row = db.get(HelpFeedback, feedback_id)
+    if not row:
+        raise ApiError(404, 40401, "反馈不存在")
+    data = help.handle_feedback(db, row, admin, body.status, body.note)
+    audit(db, request, "admin.help.feedback.handle", admin.id, detail=str(feedback_id))
+    return ok(data)
 
 
 @router.get("/admin/help/summary")

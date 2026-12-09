@@ -48,3 +48,8 @@ class ArticlePatch(Strict):
 class FeedbackInput(Strict):
     helpful: bool
     comment: str = Field(default="", max_length=500)
+
+
+class FeedbackHandleInput(Strict):
+    status: str = Field(min_length=1, max_length=12)
+    note: str = Field(default="", max_length=500)
