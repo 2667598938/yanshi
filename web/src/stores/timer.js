@@ -1,4 +1,5 @@
 import { timerApi } from '../api'
+import { http } from '../api/http'
 import { useAuthStore } from './auth'
 import { presenceDeviceId } from '../utils/presence'
 import { defineStore } from 'pinia'
@@ -97,6 +98,7 @@ export const useTimerStore = defineStore('timer', {
     leaseLost: !!loadCurrent()?.leaseLost,
     now: clockNow(),
     reviewedFocusId: null,
+    reviewPendingFocusId: null,
     lastFinished: null, // { session, at, auto }
     ...loadCycle(),
     persisting: false,
@@ -343,6 +345,7 @@ export const useTimerStore = defineStore('timer', {
       this.loaded = false
       this.lastFinished = null
       this.reviewedFocusId = null
+      this.reviewPendingFocusId = null
       return this.resumeOnLoad()
     },
 
@@ -579,6 +582,21 @@ export const useTimerStore = defineStore('timer', {
     async abort() {
       if (!this.current) return null
       return this.finish(false, '', 'abandoned')
+    },
+    async saveFocusReview(sessionId, { rating, note }) {
+      if (this.reviewPendingFocusId || this.reviewedFocusId === sessionId) return false
+      const scope = localAccountScope()
+      this.reviewPendingFocusId = sessionId
+      try {
+        await http.post('/v3/focus-reviews', { session_id: sessionId, rating, note })
+        if (!scope.isCurrent()) return false
+        this.reviewedFocusId = sessionId
+        return true
+      } finally {
+        if (scope.isCurrent() && this.reviewPendingFocusId === sessionId) {
+          this.reviewPendingFocusId = null
+        }
+      }
     },
     async removeSession(id) {
       await enqueueDelete('sessions', id)
