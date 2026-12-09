@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-03B-AUTH",
-    "scope": "接续 Unbound 认证渠道状态、账号找回与全局交互",
+    "task_id": "UB-03B-SSE",
+    "scope": "公告与消息 SSE 重连、详情期间补读及公告隐藏状态",
     "workspace": "/workspace/yanshi",
-    "target_branch": "feat/unbound-auth-capabilities",
+    "target_branch": "fix/unbound-realtime-catchup",
     "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
-    "code_base_ref": "628ff55127ba6f361970456db304ba7df32be897",
-    "current_action": "认证状态与密码找回切片已推送、回读和本地联调。仍待独立审计。",
-    "next_task_id": "UB-03B-SSE",
-    "next_action": "按 #203 与 #202 复验收件箱和首页公告，修复有真实复现的事件与回读缺口。",
+    "code_base_ref": "91e88f1fa3b806794fdd9c408b12c53fab68de32",
+    "current_action": "已推送和回读 #211；Chromium 验证真实接口和重新连接，等待独立审计。",
+    "next_task_id": "UB-03B-NOTICE-FEED",
+    "next_action": "处理 #200 的公告筛选与条数上限，保持现有受众、排序和已读统计。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 210
+    "current_pr": 211
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,36 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-03B-SSE",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "公告与消息实时补读",
+      "target_branch": "fix/unbound-realtime-catchup",
+      "base_branch": "feat/unbound-auth-capabilities",
+      "pr": 211,
+      "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
+      "code_base_ref": "91e88f1fa3b806794fdd9c408b12c53fab68de32",
+      "candidate_sha": "638588130c75ca1d31c723875fd4c04303ee6536",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "server/app/routers/events.py",
+        "web/src/components/NoticeBar.vue",
+        "web/src/stores/liveEvents.js",
+        "web/src/views/MessagesView.vue",
+        "web/tests/messages-pagination.test.js",
+        "docs/realtime-events-operation.md",
+        "docs/unbound/evidence/realtime/"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/realtime/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/211"
+      }
+    },
     {
       "id": "UB-03B-AUTH",
       "owner": "codex-current",
