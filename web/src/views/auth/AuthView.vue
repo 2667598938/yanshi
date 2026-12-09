@@ -6,14 +6,10 @@ import { useAuthStore } from '../../stores/auth'
 import { useAppearanceStore } from '../../stores/appearance'
 import { authApi, publicApi } from '../../api'
 import { initSyncForUser } from '../../sync/engine'
-import PixelBookMark from '../../components/PixelBookMark.vue'
+import LoginBrandScene from '../../components/LoginBrandScene.vue'
 import {
   Github,
   Smartphone,
-  Timer,
-  NotebookPen,
-  Sparkles,
-  Users,
   ArrowLeft,
   ArrowUpRight,
   Eye,
@@ -30,9 +26,6 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const appearance = useAppearanceStore()
-const pixelArt = '/art/pixel-study-room.webp'
-const desktopArtUnavailable = ref(false)
-const mobileArtUnavailable = ref(false)
 
 const mode = ref(route.query.mode === 'forgot' ? 'forgot' : 'login')
 const passwordOnly = ref(true) // 配置未到达或读取失败时，默认只开放密码登录。
@@ -76,12 +69,6 @@ const thirdProviders = [
 const availableProviders = computed(() =>
   passwordOnly.value ? [] : thirdProviders.filter((provider) => hasChannel(provider.id)),
 )
-const features = [
-  { icon: Timer, title: '任务与专注' },
-  { icon: NotebookPen, title: '错题与复习' },
-  { icon: Sparkles, title: 'AI 学习助教' },
-  { icon: Users, title: '一起学' },
-]
 
 function hasChannel(id) {
   return channels.value.includes(id)
@@ -400,53 +387,12 @@ function usePasswordLogin() {
       </div>
       <div class="auth-layout">
         <aside class="auth-intro" :aria-label="`关于${appearance.config.brand_name}`">
-          <div class="intro-brand" :aria-label="appearance.config.brand_name">
-            <span class="brand-logo"><PixelBookMark /></span>
-            <span class="brand-name"
-              >{{ appearance.config.brand_name }}<small>考研伴学空间</small></span
-            >
-          </div>
-          <div class="intro-badge">✨ {{ appearance.config.brand_name }} · 考研伴学空间</div>
-          <div class="intro-copy">
-            <h2>沉潜一日，<br /><span>功不唐捐。</span></h2>
-            <p>收拾好书桌，和 AI、研友一起，<br />向理想再靠近一点点。</p>
-          </div>
-          <figure class="pixel-scene">
-            <img
-              v-if="!desktopArtUnavailable"
-              :src="pixelArt"
-              width="1448"
-              height="1086"
-              alt=""
-              fetchpriority="high"
-              @error="desktopArtUnavailable = true"
-            />
-            <div v-else class="pixel-scene-fallback" aria-hidden="true">
-              <PixelBookMark /><span>今天，也一起慢慢进步。</span>
-            </div>
-            <figcaption><span aria-hidden="true">✦</span> 一页一题，慢慢靠近理想。</figcaption>
-          </figure>
-          <div class="feature-trail" aria-label="学习功能">
-            <span v-for="feature in features" :key="feature.title"
-              ><component :is="feature.icon" :size="13" />{{ feature.title }}</span
-            >
-          </div>
+          <LoginBrandScene :name="appearance.config.brand_name" />
         </aside>
 
         <section class="auth-form-area" aria-labelledby="auth-heading">
           <div class="mobile-brand">
-            <span class="brand-logo"><PixelBookMark /></span
-            ><span>{{ appearance.config.brand_name }}<small>考研伴学空间</small></span>
-          </div>
-          <div class="pixel-mobile-scene" aria-hidden="true">
-            <img
-              v-if="!mobileArtUnavailable"
-              :src="pixelArt"
-              width="1448"
-              height="1086"
-              alt=""
-              @error="mobileArtUnavailable = true"
-            /><span v-else>今天，也一起慢慢进步。</span>
+            <LoginBrandScene :name="appearance.config.brand_name" compact />
           </div>
           <div class="auth-card">
             <header class="form-heading">
@@ -816,3 +762,4 @@ function usePasswordLogin() {
 </template>
 
 <style src="../../assets/styles/pixel-auth.css" scoped></style>
+<style src="../../assets/styles/auth-redesign.css" scoped></style>
