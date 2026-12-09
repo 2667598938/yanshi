@@ -97,6 +97,36 @@ export function addDaysKey(key, n) {
   return d.toISOString().slice(0, 10)
 }
 
+export function weekStartKey(key) {
+  const date = new Date(`${key}T00:00:00Z`)
+  return addDaysKey(key, -((date.getUTCDay() + 6) % 7))
+}
+
+function monthEndKey(first) {
+  const date = new Date(`${first}T00:00:00Z`)
+  date.setUTCMonth(date.getUTCMonth() + 1, 0)
+  return date.toISOString().slice(0, 10)
+}
+
+export function moveMonthKey(key, months) {
+  const date = new Date(`${key.slice(0, 7)}-01T00:00:00Z`)
+  date.setUTCMonth(date.getUTCMonth() + months)
+  const first = date.toISOString().slice(0, 10)
+  if (!isDayKey(first)) return ''
+  const day = Math.min(Number(key.slice(-2)), Number(monthEndKey(first).slice(-2)))
+  return addDaysKey(first, day - 1)
+}
+
+export function calendarMonthKeys(key) {
+  const first = `${key.slice(0, 7)}-01`
+  const start = weekStartKey(first)
+  const cells = Math.ceil((diffDayKeys(start, monthEndKey(first)) + 1) / 7) * 7
+  return Array.from({ length: cells }, (_, index) => {
+    const day = addDaysKey(start, index)
+    return isDayKey(day) ? day : ''
+  })
+}
+
 // 今天加 n 天的 key
 export function todayAddDays(n) {
   return addDaysKey(todayKey(), n)

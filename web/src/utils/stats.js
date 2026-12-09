@@ -1,6 +1,7 @@
 // 学习数据聚合（仪表盘 / 热力图 / 趋势共用）
-import { dayKey, todayKey, addDaysKey } from './date'
+import { dayKey, todayKey, addDaysKey, weekStartKey } from './date'
 import { ACTIVITY_MAP } from '../data/subjects'
+export { weekStartKey } from './date'
 
 // ===== 统计口径说明书（P2）：页面上每个数字的定义都在这里，改规则先改这里 =====
 // 口径总则：时长统计只算有效计时（done 与 quit 的实际时长都算）；
@@ -107,13 +108,6 @@ export function dailySeries(rows, startKey, endKey) {
     cur = addDaysKey(cur, 1)
   }
   return out
-}
-
-// 某日期所在周的周一 key
-export function weekStartKey(key) {
-  const date = new Date(`${key}T00:00:00Z`)
-  const weekday = (date.getUTCDay() + 6) % 7
-  return addDaysKey(key, -weekday)
 }
 
 // 最近 n 周按周聚合（周一开始）
