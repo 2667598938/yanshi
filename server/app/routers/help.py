@@ -57,10 +57,24 @@ def article_feedback(
 def admin_feedback(
     status: str | None = None,
     helpful: bool | None = None,
+    q: str = Query(default="", max_length=100),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=100),
+    paged: bool = False,
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    return ok(help.list_feedback(db, status=status, helpful=helpful))
+    return ok(
+        help.list_feedback(
+            db,
+            status=status,
+            helpful=helpful,
+            q=q,
+            offset=offset,
+            limit=limit,
+            paged=paged,
+        )
+    )
 
 
 @router.patch("/admin/help/feedback/{feedback_id}")

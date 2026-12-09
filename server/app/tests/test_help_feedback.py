@@ -101,3 +101,84 @@ def test_help_feedback_handling_reopens_on_user_edit(client):
 
     cockpit = client.get("/api/v1/admin/cockpit", headers=ah).json()["data"]
     assert cockpit["queues"]["help"]["feedback_open"] == 1
+
+
+def test_help_feedback_search_and_paging(client):
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    client.post(
+        "/api/v1/admin/members",
+        headers=ah,
+        json={"email": "feedback-page@test.com", "nickname": "分页读者", "password": "Friend2028"},
+    )
+    uh = h(login(client, "feedback-page@test.com", "Friend2028")["access_token"])
+    category = client.post(
+        "/api/v1/admin/help/categories",
+        headers=ah,
+        json={"name": "反馈分页", "slug": "feedback-page", "description": "", "sort_order": 0},
+    ).json()["data"]
+    cases = [
+        ("分页文章一", "alpha_unique 看不清", False),
+        ("分页文章二", "beta_unique 步骤缺失", True),
+        ("分页文章三", "gamma_unique 想要示例", False),
+    ]
+    ids = []
+    for index, (title, comment, helpful) in enumerate(cases):
+        article = client.post(
+            "/api/v1/admin/help/articles",
+            headers=ah,
+            json={
+                "category_id": category["id"],
+                "title": title,
+                "slug": f"feedback-page-{index}",
+                "summary": "",
+                "content": "分页测试正文。",
+                "tags": [],
+            },
+        ).json()["data"]
+        client.post(f"/api/v1/admin/help/articles/{article['id']}/publish", headers=ah, json={})
+        client.post(
+            f"/api/v1/help/articles/{article['slug']}/feedback",
+            headers=uh,
+            json={"helpful": helpful, "comment": comment},
+        )
+        ids.append(article["id"])
+
+    page = client.get(
+        "/api/v1/admin/help/feedback?paged=true&status=open&offset=0&limit=2", headers=ah
+    ).json()["data"]
+    assert page["total"] == 3
+    assert len(page["items"]) == 2
+    assert page["has_more"] is True
+    last = client.get(
+        "/api/v1/admin/help/feedback?paged=true&status=open&offset=2&limit=2", headers=ah
+    ).json()["data"]
+    assert last["total"] == 3
+    assert len(last["items"]) == 1
+    assert last["has_more"] is False
+
+    by_comment = client.get(
+        "/api/v1/admin/help/feedback?paged=true&q=alpha_unique", headers=ah
+    ).json()["data"]
+    assert by_comment["total"] == 1
+    assert by_comment["items"][0]["comment"].startswith("alpha_unique")
+    by_title = client.get(
+        "/api/v1/admin/help/feedback?paged=true&q=分页文章二", headers=ah
+    ).json()["data"]
+    assert by_title["total"] == 1
+    assert by_title["items"][0]["article_title"] == "分页文章二"
+    by_user = client.get(
+        "/api/v1/admin/help/feedback?paged=true&q=分页读者", headers=ah
+    ).json()["data"]
+    assert by_user["total"] == 3
+    filtered = client.get(
+        "/api/v1/admin/help/feedback?paged=true&q=分页文章&status=open&helpful=false", headers=ah
+    ).json()["data"]
+    assert filtered["total"] == 2
+    assert all(item["helpful"] is False for item in filtered["items"])
+    assert (
+        client.get(
+            "/api/v1/admin/help/feedback?offset=-1", headers=ah
+        ).status_code
+        == 400
+    )

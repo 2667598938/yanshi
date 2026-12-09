@@ -15,6 +15,11 @@ const articles = ref([])
 const feedback = ref([])
 const feedbackFilter = ref('open')
 const feedbackNotes = ref({})
+const feedbackQuery = ref('')
+const feedbackTotal = ref(0)
+const feedbackOffset = ref(0)
+const feedbackLoading = ref(false)
+const feedbackPageSize = 20
 const showArticle = ref(false)
 const showCategory = ref(false)
 const editingId = ref(null)
@@ -39,6 +44,9 @@ function fmtDate(value) {
 }
 
 const publishedCount = computed(() => articles.value.filter((x) => x.status === 'published').length)
+const feedbackHasMore = computed(
+  () => feedbackOffset.value + feedback.value.length < feedbackTotal.value,
+)
 
 async function load() {
   loading.value = true
@@ -47,12 +55,20 @@ async function load() {
       adminHelpApi.summary(),
       adminHelpApi.categories(),
       adminHelpApi.articles(),
-      adminHelpApi.feedback(feedbackFilter.value),
+      adminHelpApi.feedback({
+        status: feedbackFilter.value,
+        q: feedbackQuery.value,
+        offset: 0,
+        limit: feedbackPageSize,
+        paged: true,
+      }),
     ])
     summary.value = s
     categories.value = c
     articles.value = a
-    feedback.value = f
+    feedback.value = f.items
+    feedbackTotal.value = f.total
+    feedbackOffset.value = 0
     if (!articleForm.category_id && c.length) articleForm.category_id = c[0].id
   } catch (e) {
     toast(e.message)
@@ -158,12 +174,41 @@ async function toggleCategory(row) {
     toast(e.message)
   }
 }
-async function loadFeedback() {
+async function loadFeedback(reset = false) {
+  if (reset) feedbackOffset.value = 0
+  feedbackLoading.value = true
   try {
-    feedback.value = await adminHelpApi.feedback(feedbackFilter.value)
+    const page = await adminHelpApi.feedback({
+      status: feedbackFilter.value,
+      q: feedbackQuery.value,
+      offset: feedbackOffset.value,
+      limit: feedbackPageSize,
+      paged: true,
+    })
+    feedback.value = page.items
+    feedbackTotal.value = page.total
   } catch (e) {
     toast(e.message)
+  } finally {
+    feedbackLoading.value = false
   }
+}
+function searchFeedback() {
+  loadFeedback(true)
+}
+function clearFeedbackSearch() {
+  feedbackQuery.value = ''
+  loadFeedback(true)
+}
+function nextFeedbackPage() {
+  if (!feedbackHasMore.value) return
+  feedbackOffset.value += feedbackPageSize
+  loadFeedback()
+}
+function prevFeedbackPage() {
+  if (feedbackOffset.value === 0) return
+  feedbackOffset.value = Math.max(0, feedbackOffset.value - feedbackPageSize)
+  loadFeedback()
 }
 async function handleFeedback(row, status) {
   try {
@@ -173,7 +218,7 @@ async function handleFeedback(row, status) {
     })
     delete feedbackNotes.value[row.id]
     toast(status === 'handled' ? '反馈已标记处理' : '反馈已忽略')
-    await loadFeedback()
+    await loadFeedback(true)
     summary.value = await adminHelpApi.summary()
   } catch (e) {
     toast(e.message)
@@ -288,17 +333,30 @@ onMounted(load)
       </template>
 
       <template v-else>
-        <div class="feedback-filter">
-          <select v-model="feedbackFilter" @change="loadFeedback">
+        <div class="feedback-toolbar">
+          <select v-model="feedbackFilter" @change="loadFeedback(true)">
             <option value="open">待处理</option>
             <option value="handled">已处理</option>
             <option value="ignored">已忽略</option>
             <option value="">全部反馈</option>
           </select>
+          <div class="feedback-search">
+            <input
+              v-model.trim="feedbackQuery"
+              maxlength="100"
+              placeholder="搜索评语、文章标题或用户"
+              @keyup.enter="searchFeedback"
+            />
+            <button class="ghost" :disabled="feedbackLoading" @click="searchFeedback">搜索</button>
+            <button v-if="feedbackQuery" class="ghost" @click="clearFeedbackSearch">清除</button>
+          </div>
+          <span class="feedback-count">
+            共 {{ feedbackTotal }} 条<template v-if="feedbackLoading"> · 读取中…</template>
+          </span>
         </div>
         <div v-if="!feedback.length" class="empty">
           <BookOpen :size="28" />
-          <p>当前筛选下没有反馈</p>
+          <p>{{ feedbackQuery ? '没有匹配的反馈' : '当前筛选下没有反馈' }}</p>
         </div>
         <div v-else class="list">
           <article v-for="row in feedback" :key="row.id" class="card">
@@ -330,6 +388,17 @@ onMounted(load)
               <span>{{ fmtDate(row.handled_at) }}</span>
             </div>
           </article>
+        </div>
+        <div v-if="feedback.length" class="feedback-pagination">
+          <button class="ghost" :disabled="feedbackOffset === 0" @click="prevFeedbackPage">
+            上一页
+          </button>
+          <span>
+            {{ feedbackOffset + 1 }}–{{ feedbackOffset + feedback.length }} / {{ feedbackTotal }}
+          </span>
+          <button class="ghost" :disabled="!feedbackHasMore" @click="nextFeedbackPage">
+            下一页
+          </button>
         </div>
       </template>
 
@@ -613,11 +682,41 @@ onMounted(load)
   }
 }
 
-.feedback-filter {
+.feedback-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
   margin-bottom: 10px;
 }
-.feedback-filter select {
-  width: 180px;
+.feedback-toolbar select {
+  width: 150px;
+}
+.feedback-search {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 260px;
+}
+.feedback-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #e6e8e2);
+  border-radius: 8px;
+}
+.feedback-count {
+  color: var(--muted, #6b7280);
+  font-size: 12px;
+}
+.feedback-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--muted, #6b7280);
+  font-size: 12px;
 }
 .feedback-actions {
   display: grid;

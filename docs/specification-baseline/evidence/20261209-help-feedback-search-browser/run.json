@@ -1,0 +1,13 @@
+{
+  "batch": "batch_96787961",
+  "total": 21,
+  "user": "feedback-search-96787961@test.com",
+  "count_text": true,
+  "page1_cards": 20,
+  "page1_label": true,
+  "page2_cards": 1,
+  "page2_label": true,
+  "single_total": true,
+  "single_comment": true,
+  "passed": true
+}

@@ -268,15 +268,50 @@ def _feedback_payload(db, row):
     }
 
 
-def list_feedback(db, status=None, helpful=None, limit=100):
-    query = select(HelpFeedback).order_by(HelpFeedback.id.desc()).limit(limit)
+def list_feedback(db, status=None, helpful=None, q="", offset=0, limit=100, paged=False):
+    if status and status not in {"open", "handled", "ignored"}:
+        raise ApiError(400, 40001, "未知反馈状态")
+    if offset < 0 or limit < 1 or limit > 100:
+        raise ApiError(400, 40001, "分页参数无效")
+    filters = []
     if status:
-        if status not in {"open", "handled", "ignored"}:
-            raise ApiError(400, 40001, "未知反馈状态")
-        query = query.where(HelpFeedback.status == status)
+        filters.append(HelpFeedback.status == status)
     if helpful is not None:
-        query = query.where(HelpFeedback.helpful == int(helpful))
-    return [_feedback_payload(db, row) for row in db.scalars(query).all()]
+        filters.append(HelpFeedback.helpful == int(helpful))
+    keyword = q.strip()
+    query = select(HelpFeedback)
+    count_query = select(func.count()).select_from(HelpFeedback)
+    if keyword:
+        query = query.join(HelpArticle, HelpArticle.id == HelpFeedback.article_id).join(
+            User, User.id == HelpFeedback.user_id
+        )
+        count_query = count_query.join(
+            HelpArticle, HelpArticle.id == HelpFeedback.article_id
+        ).join(User, User.id == HelpFeedback.user_id)
+        pattern = f"%{keyword}%"
+        condition = or_(
+            HelpFeedback.comment.ilike(pattern),
+            HelpArticle.title.ilike(pattern),
+            User.nickname.ilike(pattern),
+        )
+        filters.append(condition)
+    if filters:
+        query = query.where(*filters)
+        count_query = count_query.where(*filters)
+    total = int(db.scalar(count_query) or 0)
+    rows = db.scalars(
+        query.order_by(HelpFeedback.id.desc()).offset(offset).limit(limit)
+    ).all()
+    items = [_feedback_payload(db, row) for row in rows]
+    if paged:
+        return {
+            "items": items,
+            "total": total,
+            "offset": offset,
+            "limit": limit,
+            "has_more": offset + len(items) < total,
+        }
+    return items
 
 
 def handle_feedback(db, row, admin, status, note=""):

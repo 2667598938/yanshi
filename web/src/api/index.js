@@ -232,8 +232,7 @@ export const helpApi = {
 
 export const adminHelpApi = {
   summary: () => http.get('/admin/help/summary'),
-  feedback: (status = '', helpful = null) =>
-    http.get('/admin/help/feedback', { query: { status, helpful } }),
+  feedback: (params = {}) => http.get('/admin/help/feedback', { query: params }),
   handleFeedback: (id, body) => http.patch(`/admin/help/feedback/${id}`, body),
   categories: () => http.get('/admin/help/categories'),
   createCategory: (body) => http.post('/admin/help/categories', body),
