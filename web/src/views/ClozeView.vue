@@ -1,5 +1,5 @@
 <template>
-  <div class="page cloze-page">
+  <div class="page cloze-page unbound-r2">
     <header class="page-head">
       <h1>挖空背诵</h1>
       <p class="sub">把要背的句子挖空，逐张揭示答案，自己考自己。</p>
@@ -66,12 +66,12 @@
           <div class="cloze-front">{{ card.front }}</div>
           <div class="cloze-meta">
             <span v-if="card.subject" class="tag">{{ card.subject }}</span>
-            <span class="answer" :class="{ hidden: !revealed.has(card.id) }">
+            <span :key="revealed.has(card.id) ? 'revealed' : 'hidden'" class="answer" :class="{ hidden: !revealed.has(card.id) }" aria-live="polite">
               {{ revealed.has(card.id) ? card.answer : '答案已隐藏，点击揭示查看' }}
             </span>
           </div>
           <div class="cloze-actions">
-            <button class="btn-ghost" @click="toggleReveal(card.id)">
+            <button class="btn-ghost" :aria-expanded="revealed.has(card.id)" @click="toggleReveal(card.id)">
               {{ revealed.has(card.id) ? '隐藏答案' : '揭示答案' }}
             </button>
             <button class="btn-danger" :disabled="busy" @click="removeCard(card)">删除</button>
@@ -341,4 +341,35 @@ onMounted(load)
   gap: 8px;
   margin-top: 10px;
 }
+</style>
+
+<style scoped>
+/* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
+@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
+@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+@media(prefers-reduced-motion:reduce) {
+  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+}
+.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
+.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
+.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
+.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
+.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
+.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
+.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
+.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
+.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
+.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
+.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
+.unbound-r2 .btn-primary { background:var(--ub-blue); }
+.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
+@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
+.unbound-r2 .cloze-item{border:1px solid var(--ub-stroke);border-radius:15px;background:var(--ub-panel);padding:16px;}
+.unbound-r2 .cloze-front{font-size:16px;line-height:1.85;color:var(--ink);overflow-wrap:anywhere;}
+.unbound-r2 .cloze-meta{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;}
+.unbound-r2 .answer{display:block;padding:10px 12px;border-radius:9px;background:#269b8210;color:var(--ink);border-inline-start:3px solid #269b82;animation:ub-r2-rise .24s both;overflow-wrap:anywhere;}
+.unbound-r2 .answer.hidden{color:var(--ub-muted);background:transparent;border:1px dashed var(--ub-stroke);}
+.unbound-r2 .cloze-actions{gap:8px;flex-wrap:wrap;}
 </style>
