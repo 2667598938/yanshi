@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-04B-DAILY-BUDGET",
-    "scope": "日排期时间预算、任务估时负荷与离线冲突",
+    "task_id": "UB-04B-CALENDAR-TASK-CREATION",
+    "scope": "选中日期新建任务与一次同步落库",
     "workspace": "/workspace/yanshi",
-    "target_branch": "feat/unbound-task-day-budget",
+    "target_branch": "feat/unbound-calendar-task-creation",
     "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
-    "code_base_ref": "d36e3ea5cc1f770043022fbabaac5c0b16d9d269",
-    "current_action": "#220 候选已回读，实际偏好同步及浏览器通过，等待独立审计。",
-    "next_task_id": "UB-04B-CALENDAR-TASK-CREATION",
-    "next_action": "从当前选中日期直接新建任务，在同一事务写入原定与当前排期，独立设置截止。",
+    "code_base_ref": "0a960aaca72c5db37ffd39c181d8e2f9b8e8c13c",
+    "current_action": "#221 候选已回读，实际浏览器通过，等待独立审计。",
+    "next_task_id": "UB-04B-CALENDAR-TASK-ACTIONS",
+    "next_action": "为日历任务接续现有完成、重开和关联专注操作，保持任务及计时状态独立。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 220
+    "current_pr": 221
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,34 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-04B-CALENDAR-TASK-CREATION",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "从日历选中日期直接新建同一份任务记录",
+      "target_branch": "feat/unbound-calendar-task-creation",
+      "base_branch": "feat/unbound-task-day-budget",
+      "pr": 221,
+      "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
+      "code_base_ref": "0a960aaca72c5db37ffd39c181d8e2f9b8e8c13c",
+      "candidate_sha": "d1201637d05fd705be6d08fa2496941d1be3661d",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "web/src/components/TaskWeekPlanner.vue",
+        "web/src/stores/tasks.js",
+        "web/src/views/TasksView.vue",
+        "docs/unbound/evidence/calendar-task-creation/",
+        "docs/unbound/motion.md"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/calendar-task-creation/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/221"
+      }
+    },
     {
       "id": "UB-04B-DAILY-BUDGET",
       "owner": "codex-current",
