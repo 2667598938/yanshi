@@ -59,8 +59,12 @@
         </div>
       </div>
 
+      <div v-if="!loading && filtered.length" class="ub-memory-progress">
+        <div><span>当前科目筛选 · 已揭示 {{ filtered.filter(card => revealed.has(card.id)).length }} / {{ filtered.length }} 张</span><small>揭示不等于掌握</small></div>
+        <div class="ub-memory-track" role="progressbar" aria-label="当前筛选卡片已揭示比例" :aria-valuenow="filtered.filter(card => revealed.has(card.id)).length" aria-valuemin="0" :aria-valuemax="filtered.length"><i :style="{ width: (filtered.filter(card => revealed.has(card.id)).length / filtered.length * 100) + '%' }"></i></div>
+      </div>
       <p v-if="loading" class="empty">加载中…</p>
-      <p v-else-if="!filtered.length" class="empty">还没有挖空卡片，先新增一张开始背诵。</p>
+      <p v-else-if="!filtered.length" class="empty">{{ cards.length ? '当前科目没有卡片，可切换科目查看。' : '还没有挖空卡片，先新增一张开始背诵。' }}</p>
       <ul v-else class="cloze-list">
         <li v-for="card in filtered" :key="card.id" class="cloze-item">
           <div class="cloze-front">{{ card.front }}</div>
@@ -372,4 +376,12 @@ onMounted(load)
 .unbound-r2 .answer{display:block;padding:10px 12px;border-radius:9px;background:#269b8210;color:var(--ink);border-inline-start:3px solid #269b82;animation:ub-r2-rise .24s both;overflow-wrap:anywhere;}
 .unbound-r2 .answer.hidden{color:var(--ub-muted);background:transparent;border:1px dashed var(--ub-stroke);}
 .unbound-r2 .cloze-actions{gap:8px;flex-wrap:wrap;}
+</style>
+
+<style scoped>
+.ub-memory-progress { display:grid; gap:8px; margin:12px 0 16px; color:var(--sub); font-size:12px; }
+.ub-memory-progress>div:first-child { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px; }
+.ub-memory-track { height:7px; background:var(--line); border-radius:99px; overflow:hidden; }
+.ub-memory-track i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#4b8ded,#62bda9); transition:width .4s cubic-bezier(.2,.8,.2,1); }
+@media(prefers-reduced-motion:reduce){.ub-memory-track i{transition:none}}
 </style>
