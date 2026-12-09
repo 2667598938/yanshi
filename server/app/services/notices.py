@@ -8,6 +8,7 @@ from ..errors import ApiError
 from ..models import Message, Notice, User
 from ..time import utcnow
 from . import segments as segment_service
+from .richtext import html_to_text, normalize_content, sanitize_html
 
 STATUSES = {"draft", "published", "revoked"}
 AUDIENCES = {"all", "user", "vip", "new_user", "segment"}
@@ -34,10 +35,16 @@ def _naive(value):
 
 
 def payload(row, *, admin=False):
+    content_format = row.content_format or "plain"
+    content = row.content
+    if content_format == "html":
+        content = sanitize_html(content)
     data = {
         "id": row.id,
         "title": row.title,
-        "content": row.content,
+        "content": content,
+        "content_text": html_to_text(content) if content_format == "html" else content,
+        "content_format": content_format,
         "kind": row.kind,
         "priority": row.priority,
         "audience": row.audience,
@@ -152,6 +159,9 @@ def _target_users(db, row):
 
 def create(db, body, actor_id):
     values = body.model_dump()
+    values["content"] = normalize_content(values["content"], values["content_format"])
+    if not values["content"]:
+        raise ApiError(400, 40001, "公告正文不能为空")
     if values["kind"] not in KINDS:
         raise ApiError(400, 40001, "公告类型无效")
     if values["audience"] not in AUDIENCES:
@@ -177,6 +187,12 @@ def create(db, body, actor_id):
 
 def patch(db, row, body):
     values = body.model_dump(exclude_none=True, exclude={"status"})
+    content_format = values.get("content_format", row.content_format or "plain")
+    if "content" in values or "content_format" in values:
+        content = normalize_content(values.get("content", row.content), content_format)
+        if not content:
+            raise ApiError(400, 40001, "公告正文不能为空")
+        values["content"] = content
     if "audience" in values and values["audience"] not in AUDIENCES:
         raise ApiError(400, 40001, "目标人群无效")
     target_audience = values.get("audience", row.audience)
@@ -222,7 +238,11 @@ def publish(db, row):
                     notice_id=row.id,
                     kind="notice",
                     title=row.title[:80],
-                    content=row.content[:500],
+                    content=(
+                        html_to_text(row.content)
+                        if (row.content_format or "plain") == "html"
+                        else row.content
+                    )[:500],
                     link=row.link or "/messages",
                     dedupe_key=dedupe,
                 )

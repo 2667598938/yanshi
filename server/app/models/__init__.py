@@ -32,7 +32,7 @@ from .operations import (
 from .room import Room, RoomGoal, RoomJoinApply, RoomMember, RoomMessage, RoomPresence
 from .segments import UserSegment
 from .session import SessionFact, TimerLease
-from .support import SupportMessage, SupportTicket
+from .support import SupportMessage, SupportShift, SupportTicket
 from .system import (
     Announcement,
     Audit,
@@ -131,6 +131,7 @@ __all__ = [
     "StudyGroup",
     "StudyGroupMember",
     "SupportMessage",
+    "SupportShift",
     "SupportTicket",
     "TimeNode",
     "TimerLease",

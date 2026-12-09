@@ -37,6 +37,9 @@ vi.mock('../src/api', () => ({
     update: vi.fn(),
     reply: vi.fn(),
     followUp: vi.fn(),
+    shiftCurrent: vi.fn(),
+    clockIn: vi.fn(),
+    clockOut: vi.fn(),
   },
 }))
 
@@ -109,6 +112,9 @@ beforeEach(() => {
   })
   adminSupportApi.get.mockResolvedValue(ticket)
   adminSupportApi.followUp.mockResolvedValue({ ...ticket, follow_up_status: 'done' })
+  adminSupportApi.shiftCurrent.mockResolvedValue(null)
+  adminSupportApi.clockIn.mockResolvedValue({ open: true, minutes: 0 })
+  adminSupportApi.clockOut.mockResolvedValue({ open: false, minutes: 60 })
 })
 
 describe('后台帮助运营增强', () => {
@@ -136,6 +142,16 @@ describe('后台帮助运营增强', () => {
 })
 
 describe('后台客服运营增强', () => {
+  it('上下班打卡按钮调用打卡接口', async () => {
+    wrapper = mount(AdminSupportView)
+    await flushPromises()
+    const shiftButton = wrapper.find('.shift-btn')
+    expect(shiftButton.text()).toContain('上班打卡')
+    await shiftButton.trigger('click')
+    await flushPromises()
+    expect(adminSupportApi.clockIn).toHaveBeenCalled()
+  })
+
   it('报表展示个人工作量，低分详情可记录回访', async () => {
     wrapper = mount(AdminSupportView)
     await flushPromises()

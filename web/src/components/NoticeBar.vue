@@ -41,7 +41,7 @@ function open(item) {
       <div class="notice-icon"><Bell :size="17" /></div>
       <button class="notice-body" @click="open(item)">
         <strong>{{ item.pinned ? '置顶 · ' : '' }}{{ item.title }}</strong>
-        <span>{{ item.content }}</span>
+        <span>{{ item.content_text || item.content }}</span>
       </button>
       <button v-if="item.link" class="notice-more" @click="open(item)">
         {{ item.button_label || '查看' }}<ChevronRight :size="15" />

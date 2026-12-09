@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next'
 import { adminHelpApi, attachmentApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
+import RichTextEditor from '../components/RichTextEditor.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
@@ -195,6 +196,10 @@ async function uploadArticleImages(event) {
 }
 function removeArticleImage(key) {
   articleForm.image_keys = articleForm.image_keys.filter((item) => item !== key)
+}
+async function uploadBodyImage(file) {
+  const row = await attachmentApi.uploadImage(file, 'ops')
+  return attachmentApi.viewUrl(row.key)
 }
 async function loadRevisions(row) {
   revisionsFor.value = row
@@ -618,9 +623,18 @@ onMounted(load)
             >正文格式<select v-model="articleForm.content_format">
               <option value="plain">纯文本</option>
               <option value="markdown">Markdown（标题/列表/链接）</option>
+              <option value="html">可视化富文本</option>
             </select></label
           >
-          <label class="wide"
+          <div v-if="articleForm.content_format === 'html'" class="wide">
+            <span class="field-label">正文（可视化编辑）</span>
+            <RichTextEditor
+              v-model="articleForm.content"
+              :image-uploader="uploadBodyImage"
+              placeholder="写帮助正文，可加粗、列表、引用和插图…"
+            />
+          </div>
+          <label v-else class="wide"
             >正文<textarea v-model="articleForm.content" rows="12" maxlength="20000" />
           </label>
           <div class="wide image-field">
@@ -889,6 +903,12 @@ onMounted(load)
 }
 .grid .wide {
   grid-column: 1 / -1;
+}
+.field-label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13px;
+  color: var(--muted, #6b7280);
 }
 .grid .check {
   display: flex;

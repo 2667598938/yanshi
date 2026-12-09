@@ -3,10 +3,10 @@
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 
 from ..errors import ApiError
-from ..models import Attachment, SupportMessage, SupportTicket, User
+from ..models import Attachment, SupportMessage, SupportShift, SupportTicket, User
 from ..time import utcnow
 
 OPEN_STATUSES = {"open", "processing", "waiting_user"}
@@ -130,6 +130,95 @@ def create_ticket(
     return row
 
 
+def _sla_limits(db):
+    settings = db.info.get("settings")
+    first = max(1, min(10080, int(getattr(settings, "support_first_response_minutes", 30) or 30)))
+    resolution = max(
+        1, min(43200, int(getattr(settings, "support_resolution_minutes", 1440) or 1440))
+    )
+    return first, resolution
+
+
+def _sla_payload(row, limits, at=None):
+    """SLA 只算首响和解决两个时限；未关闭工单按当前时间判断是否已超时。"""
+    at = at or utcnow()
+    first_limit, resolution_limit = limits
+    first_due = row.created_at + timedelta(minutes=first_limit)
+    resolution_due = row.created_at + timedelta(minutes=resolution_limit)
+    first_breached = (
+        row.first_response_at > first_due
+        if row.first_response_at is not None
+        else at > first_due and row.status in OPEN_STATUSES
+    )
+    resolution_breached = (
+        row.closed_at > resolution_due
+        if row.closed_at is not None
+        else at > resolution_due and row.status in OPEN_STATUSES
+    )
+    return {
+        "first_response_limit_minutes": first_limit,
+        "resolution_limit_minutes": resolution_limit,
+        "first_response_due_at": first_due.isoformat(),
+        "resolution_due_at": resolution_due.isoformat(),
+        "first_response_breached": bool(first_breached),
+        "resolution_breached": bool(resolution_breached),
+    }
+
+
+def shift_payload(row, at=None):
+    at = at or utcnow()
+    minutes = _minutes(row.started_at, row.ended_at or at) or 0
+    return {
+        "id": row.id,
+        "admin_id": row.admin_id,
+        "started_at": row.started_at.isoformat() if row.started_at else None,
+        "ended_at": row.ended_at.isoformat() if row.ended_at else None,
+        "minutes": minutes,
+        "open": row.ended_at is None,
+        "note": row.note or "",
+    }
+
+
+def clock_in(db, admin, note=""):
+    opened = db.scalar(
+        select(SupportShift)
+        .where(SupportShift.admin_id == admin.id, SupportShift.ended_at.is_(None))
+        .order_by(SupportShift.id.desc())
+    )
+    if opened:
+        raise ApiError(409, 40901, "已处于上班状态，请先下班")
+    row = SupportShift(admin_id=admin.id, started_at=utcnow(), note=(note or "").strip()[:200])
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return shift_payload(row)
+
+
+def clock_out(db, admin):
+    row = db.scalar(
+        select(SupportShift)
+        .where(SupportShift.admin_id == admin.id, SupportShift.ended_at.is_(None))
+        .order_by(SupportShift.id.desc())
+    )
+    if not row:
+        raise ApiError(409, 40901, "当前没有未结束的上班记录")
+    row.ended_at = utcnow()
+    if row.ended_at <= row.started_at:
+        row.ended_at = row.started_at + timedelta(seconds=60)
+    db.commit()
+    db.refresh(row)
+    return shift_payload(row)
+
+
+def current_shift(db, admin):
+    row = db.scalar(
+        select(SupportShift)
+        .where(SupportShift.admin_id == admin.id, SupportShift.ended_at.is_(None))
+        .order_by(SupportShift.id.desc())
+    )
+    return shift_payload(row) if row else None
+
+
 def ticket_payload(db, row, *, include_internal=False):
     messages = db.scalars(
         select(SupportMessage).where(SupportMessage.ticket_id == row.id).order_by(SupportMessage.id)
@@ -176,6 +265,7 @@ def ticket_payload(db, row, *, include_internal=False):
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+        "sla": _sla_payload(row, _sla_limits(db)),
         "messages": visible,
     }
 
@@ -333,9 +423,11 @@ def list_admin_tickets(db, status=None, assignee=None, current_admin_id=None, li
 
 
 def report(db, days=30):
-    """客服绩效与工作量：只统计工单分配、公开回复、解决与评价，不伪造工时。"""
+    """客服绩效、打卡工时与 SLA：工时只来自打卡，SLA 按配置阈值计算。"""
     days = max(1, min(90, int(days)))
-    since = utcnow() - timedelta(days=days)
+    now = utcnow()
+    since = now - timedelta(days=days)
+    limits = _sla_limits(db)
     agents = list_agents(db)
     tickets = db.scalars(
         select(SupportTicket).where(SupportTicket.created_at >= since).limit(10000)
@@ -345,11 +437,28 @@ def report(db, days=30):
         .where(SupportMessage.created_at >= since, SupportMessage.internal == 0)
         .limit(50000)
     ).all()
+    shifts = db.scalars(
+        select(SupportShift)
+        .where(
+            SupportShift.started_at < now,
+            or_(SupportShift.ended_at.is_(None), SupportShift.ended_at >= since),
+        )
+        .limit(10000)
+    ).all()
     message_stats = {}
     for message in messages:
         stats = message_stats.setdefault(message.author_id, {"messages": 0, "days": set()})
         stats["messages"] += 1
         stats["days"].add(message.created_at.date().isoformat())
+    shift_stats = {}
+    for shift in shifts:
+        start = max(shift.started_at, since)
+        end = min(shift.ended_at or now, now)
+        stat = shift_stats.setdefault(shift.admin_id, {"minutes": 0, "open": False})
+        if end > start:
+            stat["minutes"] += int((end - start).total_seconds() // 60)
+        if shift.ended_at is None:
+            stat["open"] = True
     rows = []
     for agent in agents:
         mine = [row for row in tickets if row.assignee_id == agent["id"]]
@@ -364,7 +473,14 @@ def report(db, days=30):
             for row in mine
             if row.closed_at is not None
         ]
+        slas = [_sla_payload(row, limits, now) for row in mine]
+        first_breaches = sum(1 for item in slas if item["first_response_breached"])
+        resolution_breaches = sum(1 for item in slas if item["resolution_breached"])
+        breached = sum(
+            1 for item in slas if item["first_response_breached"] or item["resolution_breached"]
+        )
         stats = message_stats.get(agent["id"], {"messages": 0, "days": set()})
+        shift_stat = shift_stats.get(agent["id"], {"minutes": 0, "open": False})
         rows.append(
             {
                 "agent_id": agent["id"],
@@ -383,12 +499,34 @@ def report(db, days=30):
                 "low_ratings": sum(1 for row in rated if row.rating <= 3),
                 "public_messages": stats["messages"],
                 "active_days": len(stats["days"]),
+                "work_minutes": shift_stat["minutes"],
+                "clocked_in": shift_stat["open"],
+                "first_response_breaches": first_breaches,
+                "resolution_breaches": resolution_breaches,
+                "sla_breached": breached,
+                "sla_compliance_rate": round((len(mine) - breached) * 100 / len(mine), 1)
+                if mine
+                else None,
             }
         )
+    all_slas = [_sla_payload(row, limits, now) for row in tickets]
+    first_breaches = sum(1 for item in all_slas if item["first_response_breached"])
+    resolution_breaches = sum(1 for item in all_slas if item["resolution_breached"])
+    breached_tickets = sum(
+        1 for item in all_slas if item["first_response_breached"] or item["resolution_breached"]
+    )
     return {
         "from": since.isoformat(),
         "days": days,
-        "note": "工作量按公开回复条数与活跃天数统计；未记录上下班打卡，不虚构工时",
+        "note": "工时只统计后台上下班打卡；SLA 按首响与解决阈值计算，未关闭工单按当前时间判断是否超时",
+        "sla": {
+            "first_response_limit_minutes": limits[0],
+            "resolution_limit_minutes": limits[1],
+            "tickets": len(tickets),
+            "first_response_breaches": first_breaches,
+            "resolution_breaches": resolution_breaches,
+            "breached_tickets": breached_tickets,
+        },
         "agents": rows,
     }
 

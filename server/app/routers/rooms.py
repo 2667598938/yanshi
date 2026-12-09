@@ -19,6 +19,7 @@ from ..schemas.room import (
     RoomUpdate,
 )
 from ..services import room as room_service
+from ..services import room_sfu
 
 router = APIRouter(prefix="/api/v1/rooms", tags=["rooms"])
 
@@ -77,6 +78,12 @@ def join_by_code(
 def get_room(room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
     room = room_service.get_room(db, room_id)
     return ok(room_service.room_state(db, user, room))
+
+
+@router.get("/{room_id}/sfu-token")
+def get_sfu_token(room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
+    """只返回短期令牌；前端拿它直连 LiveKit，媒体流不经过 API。"""
+    return ok(room_sfu.issue_token(db, user, room_id))
 
 
 @router.post("/{room_id}/join")

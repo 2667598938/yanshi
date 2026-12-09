@@ -66,6 +66,9 @@ assert not s.mail_console, "Production must not print email codes"
 assert s.smtp_host and s.smtp_user and s.smtp_password, "SMTP required before registration"
 assert not s.commerce_online_enabled, "Real payments must stay off until separate payment approval"
 assert s.commerce_payment_mode == "manual", "Payment mode must stay manual at launch"
+if s.room_sfu_enabled:
+    assert s.room_sfu_url.startswith("wss://"), "ROOM_SFU_URL must be a browser-facing wss:// URL"
+    assert s.room_sfu_api_key and s.room_sfu_api_secret, "LiveKit API key/secret required"
 assert s.image_storage in ("local", "qiniu"), "Supported image storage required"
 if s.image_storage == "qiniu":
     assert s.qiniu_access_key and s.qiniu_secret_key and s.qiniu_bucket, "Qiniu credentials required"

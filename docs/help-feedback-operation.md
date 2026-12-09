@@ -13,7 +13,7 @@
 
 - 入口：`/admin/help` → “反馈”标签页。
 - 筛选：状态（待处理 `open` / 已处理 `handled` / 已忽略 `ignored`）、结果（有帮助 `helpful=true` / 未解决 `helpful=false`）。
-- 搜索：按评语、文章标题或用户昵称模糊匹配；搜索条件与状态/结果筛选同时生效。
+- 搜索：评语优先走 SQLite FTS5 全文索引（3 个字符起），文章标题/用户昵称仍做模糊匹配；搜索条件与状态/结果筛选同时生效。
 - 每条反馈展示文章标题、用户昵称、结果、评语、提交时间；待处理行提供备注输入和“标记已处理”“忽略”按钮。
 - 支持多选/全选后批量处置；批量动作与备注逐条写入 `help_feedback_events`。
 - 支持按当前筛选/搜索导出 CSV（带 BOM 与 CSV 注入防护）；已处理行可查看“处理历史”。
@@ -38,7 +38,7 @@
   - `admin_note varchar(500) not null default ''`。
   - `handled_by` 外键 `users.id`，可空。
   - `handled_at datetime`，可空。
-- 迁移 `a2c4e6b8d0f2_help_feedback_handling.py`，依赖 `f1d3b5c7e9a2`；本轮新增 `c1d2e3f4a5b6_help_rich_versions.py`，增加版本与反馈事件表。
+- 迁移 `a2c4e6b8d0f2_help_feedback_handling.py`，依赖 `f1d3b5c7e9a2`；`c1d2e3f4a5b6_help_rich_versions.py` 增加版本与反馈事件表；`e3f4a5b6c7d8_richtext_shifts_fts.py` 增加帮助/反馈 FTS5 索引与触发器。
 - 升级：`DATABASE_URL=sqlite:///./data/dev.sqlite PYTHONPATH=. alembic upgrade head`。
 - 空库验证已通过 `upgrade → downgrade -1 → upgrade` 与 `alembic check`。
 
@@ -50,6 +50,6 @@
 
 ## 未做
 
-- 已提供模糊搜索、分页、批量处置、CSV 导出与处理历史；仍无全文索引。
+- 已提供 FTS5 全文索引、分页、批量处置、CSV 导出与处理历史；短词回退模糊匹配。
 - 无低分/未解决自动通知、回访、文章作者指派或 SLA。
 - 反馈处置不自动修改文章内容或下线文章；需要修订时到文章编辑器另存版本。

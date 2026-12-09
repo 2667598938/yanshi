@@ -70,7 +70,8 @@ it('房主将原有文字房切成音视频，提交六人限制并出现媒体�
   await open()
   expect(field('房间类型').get('select').element.value).toBe('text_room')
   await field('房间类型').get('select').setValue('av_room')
-  expect(wrapper.text()).toContain('最多 6 人')
+  expect(wrapper.text()).toContain('6 人 Mesh')
+  expect(wrapper.text()).toContain('25 人 SFU')
   expect(wrapper.text()).toContain('保留房间码、成员和留言')
   await save()
   expect(roomApi.update).toHaveBeenCalledExactlyOnceWith(7, {

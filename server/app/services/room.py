@@ -69,7 +69,12 @@ def guard_room_type(db, user, room):
     if (
         room.room_type == "av_room"
         and room.media_mode == "sfu"
-        and (not settings.room_sfu_enabled or not settings.room_sfu_url)
+        and (
+            not settings.room_sfu_enabled
+            or not settings.room_sfu_url
+            or not settings.room_sfu_api_key
+            or not settings.room_sfu_api_secret
+        )
     ):
         raise ApiError(403, 40310, "SFU服务尚未部署")
     if user and room.room_type != "text_room":
@@ -183,6 +188,14 @@ def room_summary(
         )
     if owner is _UNLOADED:
         owner = db.get(User, room.owner_id) if room.owner_id else None
+    settings = db.info.get("settings")
+    sfu_available = bool(
+        settings
+        and settings.room_sfu_enabled
+        and settings.room_sfu_url
+        and settings.room_sfu_api_key
+        and settings.room_sfu_api_secret
+    )
     data = {
         "id": room.id,
         "name": room.name,
@@ -193,6 +206,7 @@ def room_summary(
         "legacy_member": legacy_member,
         "room_type": room.room_type,
         "media_mode": room.media_mode or "",
+        "sfu_available": sfu_available,
         "member_count": int(member_count),
         "online_count": int(online_count) if membership else 0,
         "joined": membership is not None,
@@ -292,7 +306,13 @@ def room_type_options(settings, room_type, capacity, media_mode):
         media_mode = ""
     elif room_type == "av_room":
         if media_mode == "sfu":
-            if not settings or not settings.room_sfu_enabled or not settings.room_sfu_url:
+            if (
+                not settings
+                or not settings.room_sfu_enabled
+                or not settings.room_sfu_url
+                or not settings.room_sfu_api_key
+                or not settings.room_sfu_api_secret
+            ):
                 raise ApiError(403, 40310, "SFU服务尚未部署")
             expected_capacity = 25
         else:

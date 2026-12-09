@@ -6,6 +6,7 @@ from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ok
 from ..models import User
 from ..schemas.support import (
+    ShiftInput,
     TicketFollowUpInput,
     TicketInput,
     TicketRatingInput,
@@ -104,6 +105,30 @@ def admin_report(
     admin=Depends(get_admin),
 ):
     return ok(support.report(db, days=days))
+
+
+@router.get("/admin/support/shifts/current")
+def admin_current_shift(db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(support.current_shift(db, admin))
+
+
+@router.post("/admin/support/shifts/clock-in")
+def admin_clock_in(
+    body: ShiftInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    row = support.clock_in(db, admin, body.note)
+    audit(db, request, "support.shift.clock_in", admin.id, detail=str(row["id"]))
+    return ok(row)
+
+
+@router.post("/admin/support/shifts/clock-out")
+def admin_clock_out(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
+    row = support.clock_out(db, admin)
+    audit(db, request, "support.shift.clock_out", admin.id, detail=str(row["id"]))
+    return ok(row)
 
 
 @router.get("/admin/support/tickets/{ticket_no}")

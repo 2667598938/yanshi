@@ -29,7 +29,7 @@ class ArticleInput(Strict):
     slug: str = Field(min_length=1, max_length=64)
     summary: str = Field(default="", max_length=240)
     content: str = Field(min_length=1, max_length=20000)
-    content_format: str = Field(default="plain", pattern="^(plain|markdown)$")
+    content_format: str = Field(default="plain", pattern="^(plain|markdown|html)$")
     image_keys: list[str] = Field(default_factory=list, max_length=9)
     tags: list[str] = Field(default_factory=list, max_length=12)
     featured: bool = False
@@ -42,7 +42,7 @@ class ArticlePatch(Strict):
     slug: str | None = Field(default=None, min_length=1, max_length=64)
     summary: str | None = Field(default=None, max_length=240)
     content: str | None = Field(default=None, min_length=1, max_length=20000)
-    content_format: str | None = Field(default=None, pattern="^(plain|markdown)$")
+    content_format: str | None = Field(default=None, pattern="^(plain|markdown|html)$")
     image_keys: list[str] | None = Field(default=None, max_length=9)
     tags: list[str] | None = Field(default=None, max_length=12)
     featured: bool | None = None

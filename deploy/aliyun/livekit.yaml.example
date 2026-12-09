@@ -1,0 +1,12 @@
+# LiveKit SFU 示例配置；复制到 /etc/yanshi/livekit.yaml 后替换 key/secret。
+# API 的 ROOM_SFU_URL 必须是浏览器可访问的 wss:// 地址。
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: true
+keys:
+  "REPLACE_WITH_LIVEKIT_API_KEY": "REPLACE_WITH_LIVEKIT_API_SECRET"
+logging:
+  level: info

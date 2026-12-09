@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, BarChart3, LifeBuoy, Send, Star } from 'lucide-vue-next'
+import { ArrowLeft, BarChart3, Clock, LifeBuoy, Send, Star } from 'lucide-vue-next'
 import { adminSupportApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
 import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
@@ -24,6 +24,8 @@ const report = ref(null)
 const reportDays = ref(30)
 const reportLoading = ref(false)
 const followNote = ref('')
+const shift = ref(null)
+const shiftBusy = ref(false)
 
 const STATUS = {
   open: '待处理',
@@ -117,6 +119,39 @@ async function finishFollowUp() {
     busy.value = false
   }
 }
+async function loadShift() {
+  try {
+    shift.value = await adminSupportApi.shiftCurrent()
+  } catch (e) {
+    toast(e.message)
+  }
+}
+
+async function toggleShift() {
+  if (shiftBusy.value) return
+  shiftBusy.value = true
+  try {
+    if (shift.value?.open) {
+      await adminSupportApi.clockOut()
+      toast('已下班，工时已记录')
+    } else {
+      await adminSupportApi.clockIn()
+      toast('已上班，开始记录工时')
+    }
+    await loadShift()
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    shiftBusy.value = false
+  }
+}
+
+function fmtMinutes(value) {
+  const minutes = Number(value || 0)
+  if (minutes < 60) return `${minutes} 分`
+  return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`
+}
+
 async function loadAgents() {
   try {
     agents.value = await adminSupportApi.agents()
@@ -130,7 +165,7 @@ function fmtDate(value) {
 }
 
 onMounted(async () => {
-  await Promise.all([load(), loadAgents()])
+  await Promise.all([load(), loadAgents(), loadShift()])
 })
 </script>
 
@@ -139,6 +174,14 @@ onMounted(async () => {
     <div class="nav">
       <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">客服工单</div>
+      <button
+        class="shift-btn"
+        :class="{ on: shift?.open }"
+        :disabled="shiftBusy"
+        @click="toggleShift"
+      >
+        <Clock :size="15" />{{ shift?.open ? `下班 · ${fmtMinutes(shift.minutes)}` : '上班打卡' }}
+      </button>
       <button class="report-btn" :disabled="reportLoading" @click="loadReport">
         <BarChart3 :size="15" />{{ reportLoading ? '统计中…' : '绩效报表' }}
       </button>
@@ -155,11 +198,19 @@ onMounted(async () => {
           </select>
         </div>
         <p class="report-note">{{ report.note }}</p>
+        <div v-if="report.sla" class="sla-summary">
+          <span>首响阈值 {{ report.sla.first_response_limit_minutes }} 分</span>
+          <span>解决阈值 {{ report.sla.resolution_limit_minutes }} 分</span>
+          <span>首响超时 {{ report.sla.first_response_breaches }} 单</span>
+          <span>解决超时 {{ report.sla.resolution_breaches }} 单</span>
+          <span>超时工单 {{ report.sla.breached_tickets }} / {{ report.sla.tickets }}</span>
+        </div>
         <div v-if="!report.agents.length" class="empty small">暂无客服账号</div>
         <div v-else class="report-table">
           <div class="report-row report-head">
             <span>客服</span><span>分配/未结束</span><span>解决</span><span>首响</span
-            ><span>解决时长</span><span>评分</span><span>公开回复</span><span>活跃天</span>
+            ><span>解决时长</span><span>评分</span><span>公开回复</span><span>活跃天</span
+            ><span>工时</span><span>SLA</span>
           </div>
           <div v-for="row in report.agents" :key="row.agent_id" class="report-row">
             <strong>{{ row.agent_nickname }}</strong>
@@ -178,6 +229,15 @@ onMounted(async () => {
       <template v-else-if="ticket">
         <button class="link" @click="ticket = null">← 返回工单列表</button>
         <div class="card">
+          <div v-if="ticket.sla" class="sla-row">
+            <span :class="['sla-badge', { bad: ticket.sla.first_response_breached }]">
+              首响 {{ ticket.sla.first_response_breached ? '已超时' : '正常' }}
+            </span>
+            <span :class="['sla-badge', { bad: ticket.sla.resolution_breached }]">
+              解决 {{ ticket.sla.resolution_breached ? '已超时' : '正常' }}
+            </span>
+            <span class="sla-due">首响截止 {{ fmtDate(ticket.sla.first_response_due_at) }}</span>
+          </div>
           <div class="head">
             <div>
               <div class="title">{{ ticket.subject }}</div>
@@ -454,7 +514,7 @@ textarea {
 }
 .report-row {
   display: grid;
-  grid-template-columns: 1.4fr 1.1fr 0.7fr 0.8fr 0.9fr 1.2fr 0.9fr 0.7fr;
+  grid-template-columns: 1.3fr 1fr 0.7fr 0.75fr 0.9fr 1.2fr 0.9fr 0.7fr 0.8fr 0.9fr;
   gap: 8px;
   min-width: 720px;
   padding: 7px 0;
@@ -466,6 +526,64 @@ textarea {
   color: var(--faint);
   font-weight: 700;
   border-top: 0;
+}
+.sla-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 0 10px;
+  color: #6b7280;
+  font-size: 12px;
+}
+.sla-summary span {
+  background: #f4f7f2;
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+.sla-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+  font-size: 12px;
+}
+.sla-badge {
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: #e8f4ea;
+  color: #2f6b4f;
+}
+.sla-badge.bad {
+  background: #fdecec;
+  color: #b42318;
+}
+.sla-due {
+  color: var(--faint);
+}
+.shift-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px 9px;
+  margin-left: auto;
+  background: #fff;
+  color: #4b5563;
+  font-size: 12px;
+  cursor: pointer;
+}
+.shift-btn.on {
+  border-color: #9fc3aa;
+  background: #eef6ed;
+  color: #2f6b4f;
+}
+.shift-btn:disabled {
+  opacity: 0.6;
+}
+.report-btn {
+  margin-left: 0;
 }
 .report-row strong {
   overflow: hidden;

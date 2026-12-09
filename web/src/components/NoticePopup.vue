@@ -5,6 +5,7 @@ import { X } from 'lucide-vue-next'
 import { messageApi, noticeApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useLiveEventsStore } from '../stores/liveEvents'
+import { renderMarkdown } from '../utils/markdown'
 
 const auth = useAuthStore()
 const live = useLiveEventsStore()
@@ -39,6 +40,13 @@ const current = computed(() => {
       Number(b.priority || 0) - Number(a.priority || 0) ||
       Number(b.id) - Number(a.id),
   )[0]
+})
+const bodyHtml = computed(() => {
+  const item = current.value
+  if (!item) return ''
+  if (item.content_format === 'html') return item.content
+  if (item.content_format === 'markdown') return renderMarkdown(item.content)
+  return ''
 })
 
 async function load() {
@@ -108,7 +116,10 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
           {{ current.kind === 'urgent' ? '重要公告' : '站内公告' }}
         </div>
         <h2 id="notice-popup-title">{{ current.title }}</h2>
-        <p class="notice-popup-body">{{ current.content }}</p>
+        <div v-if="bodyHtml" class="notice-popup-body notice-popup-rich" v-html="bodyHtml" />
+        <p v-else class="notice-popup-body">
+          {{ current.content_text || current.content }}
+        </p>
         <div class="notice-popup-actions">
           <button v-if="!current.force" class="ghost" :disabled="busy" @click="close()">
             稍后再说
@@ -184,6 +195,31 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
   font-size: 13px;
   line-height: 1.75;
   white-space: pre-wrap;
+}
+.notice-popup-rich {
+  white-space: normal;
+}
+.notice-popup-rich :deep(h2),
+.notice-popup-rich :deep(h3) {
+  margin: 8px 0 4px;
+  color: #1f2937;
+}
+.notice-popup-rich :deep(ul),
+.notice-popup-rich :deep(ol) {
+  padding-left: 20px;
+}
+.notice-popup-rich :deep(blockquote) {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 3px solid #9fc3aa;
+  background: #f6f9f4;
+}
+.notice-popup-rich :deep(a) {
+  color: #2f6b4f;
+}
+.notice-popup-rich :deep(img) {
+  max-width: 100%;
+  border-radius: 8px;
 }
 .notice-popup-actions {
   display: flex;

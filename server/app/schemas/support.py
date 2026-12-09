@@ -36,3 +36,7 @@ class TicketUpdateInput(Strict):
     status: Literal["open", "processing", "waiting_user", "resolved", "closed"] | None = None
     priority: Literal["low", "normal", "high"] | None = None
     assignee_id: int | None = Field(default=None, ge=0)
+
+
+class ShiftInput(Strict):
+    note: str = Field(default="", max_length=200)

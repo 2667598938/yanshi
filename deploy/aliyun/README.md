@@ -208,7 +208,19 @@ sudo systemctl list-timers yanshi-backup.timer
 
 更新只能使用新 commit 的新摘要，重复第 6 节。旧摘要和旧 commit 保存在 `/etc/yanshi/previous-release.env`；回滚前必须确认数据库迁移可降级，否则应恢复备份到新目录，不能盲目换镜像。
 
-## 9. 尚未完成的外部依赖
+## 9. LiveKit SFU（25 人音视频，可选）
+
+未部署 LiveKit 时保持 `ROOM_SFU_ENABLED=false`，25 人 SFU 选项在房间管理里会显示“未部署”，不会放行。
+
+若启用：
+
+1. 在独立域名（例如 `livekit.duzhi.xin`）配置 TLS，反代到 `127.0.0.1:7880`；安全组只额外放行 `7881/tcp` 与 `50000-50100/udp` 给 LiveKit，`7880` 只给本机 Nginx。
+2. 复制 `livekit.yaml.example` 到 `/etc/yanshi/livekit.yaml`，替换 `REPLACE_WITH_LIVEKIT_API_KEY/SECRET`；用固定 digest 的 `livekit/livekit-server` 启动，不要用 `:latest`。
+3. 在 `/etc/yanshi/server.env` 同步：
+   `ROOM_SFU_ENABLED=true`、`ROOM_SFU_URL=wss://livekit.duzhi.xin`、`ROOM_SFU_API_KEY`、`ROOM_SFU_API_SECRET`（与 LiveKit keys 完全一致）。
+4. 先在测试房用两台设备验证入房、双向音视频、静音、关闭画面、断线重连与 25 人容量；通过后再打开生产入口。
+
+## 10. 尚未完成的外部依赖
 
 - SMTP 凭证已在现网运行服务器，部署时迁移/更换；真实发信送达尚未验收。
 - 阿里云 ACR 仓库/账号（若选 ACR）。
@@ -217,3 +229,5 @@ sudo systemctl list-timers yanshi-backup.timer
 - 生产验收与独立审计；不能把本地冒烟当成线上验收。
 
 `deploy/aliyun/` 只是部署准备，不代表已经部署。
+
+- LiveKit 服务、域名/TLS 与真实多人音视频验收；代码和配置样例已准备，尚未部署。

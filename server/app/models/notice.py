@@ -37,6 +37,7 @@ class Notice(Base):
     id = Column(Integer, primary_key=True)
     title = Column(String(100), nullable=False)
     content = Column(Text, nullable=False)
+    content_format = Column(String(12), nullable=False, default="plain", server_default="plain")
     kind = Column(String(20), nullable=False, default="system", server_default="system")
     priority = Column(Integer, nullable=False, default=0, server_default="0")
     audience = Column(String(16), nullable=False, default="all", server_default="all")

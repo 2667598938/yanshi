@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Lock,
@@ -26,6 +26,7 @@ import { roomApi } from '../api'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
 import BlobImage from '../components/BlobImage.vue'
 import RoomMedia from '../components/RoomMedia.vue'
+const RoomSfuMedia = defineAsyncComponent(() => import('../components/RoomSfuMedia.vue'))
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
@@ -536,13 +537,24 @@ function openManage() {
     visibility: room.value?.visibility || 'public',
     room_type: room.value?.room_type || 'text_room',
     capacity: room.value?.capacity ?? 50,
+    media_mode: room.value?.media_mode === 'sfu' ? 'sfu' : 'mesh',
   }
   loadApplies()
   showManage.value = true
 }
 
 function changeManageType() {
-  manageForm.value.capacity = manageForm.value.room_type === 'av_room' ? 6 : 50
+  manageForm.value.capacity =
+    manageForm.value.room_type === 'av_room' ? (manageForm.value.media_mode === 'sfu' ? 25 : 6) : 50
+  if (manageForm.value.room_type === 'av_room' && !manageForm.value.media_mode) {
+    manageForm.value.media_mode = 'mesh'
+  }
+}
+
+function changeMediaMode() {
+  if (manageForm.value.room_type === 'av_room') {
+    manageForm.value.capacity = manageForm.value.media_mode === 'sfu' ? 25 : 6
+  }
 }
 
 async function saveManage() {
@@ -558,7 +570,13 @@ async function saveManage() {
     if (manageForm.value.room_type !== room.value.room_type) {
       body.room_type = manageForm.value.room_type
       body.capacity = manageForm.value.capacity
-      if (body.room_type === 'av_room') body.media_mode = 'mesh'
+      if (body.room_type === 'av_room') body.media_mode = manageForm.value.media_mode || 'mesh'
+    } else if (
+      manageForm.value.room_type === 'av_room' &&
+      manageForm.value.media_mode !== (room.value.media_mode || 'mesh')
+    ) {
+      body.media_mode = manageForm.value.media_mode
+      body.capacity = manageForm.value.media_mode === 'sfu' ? 25 : 6
     } else if (
       manageForm.value.room_type === 'text_room' &&
       manageForm.value.capacity !== room.value.capacity
@@ -954,6 +972,11 @@ onBeforeUnmount(() => {
           :key="room.id"
           :room-id="room.id"
         />
+        <RoomSfuMedia
+          v-else-if="joined && room?.room_type === 'av_room' && room?.media_mode === 'sfu'"
+          :key="`sfu-${room.id}`"
+          :room-id="room.id"
+        />
         <nav v-if="joined" class="room-secondary-tabs" aria-label="房间动态">
           <button
             v-for="tab in [
@@ -1177,6 +1200,20 @@ onBeforeUnmount(() => {
                 <option value="av_room">音视频自习室</option>
               </select>
             </label>
+            <label v-if="manageForm.room_type === 'av_room'" class="sf"
+              ><span>音视频模式</span>
+              <select
+                v-model="manageForm.media_mode"
+                aria-label="音视频模式"
+                :disabled="manageSaving"
+                @change="changeMediaMode"
+              >
+                <option value="mesh">6 人 · Mesh（点对点）</option>
+                <option value="sfu" :disabled="!room?.sfu_available && room?.media_mode !== 'sfu'">
+                  25 人 · SFU（LiveKit{{ room?.sfu_available ? '' : '，未部署' }}）
+                </option>
+              </select>
+            </label>
             <label v-if="manageForm.room_type === 'text_room'" class="sf"
               ><span>成员上限</span>
               <select
@@ -1197,7 +1234,8 @@ onBeforeUnmount(() => {
               </select>
             </label>
             <p v-if="manageForm.room_type === 'av_room'" class="manage-type-hint">
-              音视频自习室最多 6 人，需 VIP 或房间授权；开启摄像头、麦克风仍由每位成员自行选择。
+              音视频自习室支持 6 人 Mesh 或 25 人 SFU（LiveKit）；需 VIP
+              或房间授权。开启摄像头、麦克风仍由每位成员自行选择。
             </p>
             <p v-if="manageForm.room_type === 'text_room'" class="manage-type-hint">
               文字房 20 / 50 人免费；100 人为 VIP 高级功能。
@@ -1206,7 +1244,7 @@ onBeforeUnmount(() => {
               切换保留房间码、成员和留言。{{
                 manageForm.room_type === 'text_room'
                   ? '切回文字房会关闭当前音视频连接。'
-                  : '超过 6 位成员时，请先调整成员再保存。'
+                  : `切换模式后容量为 ${manageForm.media_mode === 'sfu' ? 25 : 6} 人，超过容量时请先调整成员再保存。`
               }}
             </p>
             <label class="sf"

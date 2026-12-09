@@ -4,7 +4,8 @@ import csv
 import io
 import re
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.exc import OperationalError
 
 from ..errors import ApiError
 from ..models import (
@@ -17,9 +18,33 @@ from ..models import (
     User,
 )
 from ..time import utcnow
+from .richtext import normalize_content, sanitize_html
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
-FORMATS = {"plain", "markdown"}
+FORMATS = {"plain", "markdown", "html"}
+
+
+def _fts_query(keyword):
+    """把用户输入收成安全的短语查询；少于 3 字交给 LIKE 兜底。"""
+    tokens = [token for token in re.split(r"\s+", keyword.strip()) if token]
+    if not tokens or any(len(token) < 3 for token in tokens):
+        return None
+    return " ".join('"' + token.replace('"', '""') + '"' for token in tokens)
+
+
+def _fts_ids(db, table, id_column, keyword, limit=300):
+    """返回 FTS 命中的 id；表不存在或 SQLite 版本不支持时返回 None。"""
+    match = _fts_query(keyword)
+    if match is None:
+        return None
+    try:
+        rows = db.execute(
+            text(f"SELECT {id_column} FROM {table} WHERE {table} MATCH :q LIMIT :limit"),
+            {"q": match, "limit": limit},
+        ).all()
+    except OperationalError:
+        return None
+    return [int(row[0]) for row in rows]
 
 
 def _slug(value):
@@ -77,7 +102,10 @@ def article_payload(row, *, detail=False):
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
     if detail:
-        data["content"] = row.content
+        content = row.content
+        if (row.content_format or "plain") == "html":
+            content = sanitize_html(content)
+        data["content"] = content
     return data
 
 
@@ -183,14 +211,18 @@ def articles(db, *, category=None, q="", featured=None, admin=False):
         query = query.where(HelpArticle.featured.is_(bool(featured)))
     q = (q or "").strip()
     if q:
-        like = f"%{q}%"
-        query = query.where(
-            or_(
-                HelpArticle.title.ilike(like),
-                HelpArticle.summary.ilike(like),
-                HelpArticle.content.ilike(like),
+        ids = _fts_ids(db, "help_articles_fts", "article_id", q)
+        if ids is not None:
+            query = query.where(HelpArticle.id.in_(ids))
+        else:
+            like = f"%{q}%"
+            query = query.where(
+                or_(
+                    HelpArticle.title.ilike(like),
+                    HelpArticle.summary.ilike(like),
+                    HelpArticle.content.ilike(like),
+                )
             )
-        )
     rows = db.scalars(
         query.order_by(
             HelpArticle.featured.desc(),
@@ -232,12 +264,15 @@ def create_article(db, body, actor_id=None):
         raise ApiError(400, 40002, "分类不存在")
     if db.scalar(select(HelpArticle.id).where(HelpArticle.slug == slug)):
         raise ApiError(409, 40901, "文章标识已存在")
+    content = normalize_content(body.content, body.content_format)
+    if not content:
+        raise ApiError(400, 40001, "正文不能为空")
     row = HelpArticle(
         category_id=body.category_id,
         title=body.title.strip(),
         slug=slug,
         summary=body.summary.strip(),
-        content=body.content,
+        content=content,
         content_format=body.content_format,
         image_keys=_validate_images(db, body.image_keys),
         tags=list(body.tags),
@@ -269,6 +304,12 @@ def patch_article(db, row, body, actor_id=None):
         raise ApiError(400, 40002, "分类不存在")
     if "image_keys" in values:
         values["image_keys"] = _validate_images(db, values["image_keys"])
+    content_format = values.get("content_format", row.content_format or "plain")
+    if "content" in values or "content_format" in values:
+        content = normalize_content(values.get("content", row.content), content_format)
+        if not content:
+            raise ApiError(400, 40001, "正文不能为空")
+        values["content"] = content
     for key in ("featured",):
         if key in values:
             values[key] = int(values[key])
@@ -335,7 +376,10 @@ def restore_revision(db, row, revision_id, actor_id=None):
         "image_keys",
         "tags",
     ):
-        setattr(row, field, getattr(revision, field))
+        value = getattr(revision, field)
+        if field == "content" and (revision.content_format or "plain") == "html":
+            value = sanitize_html(value)
+        setattr(row, field, value)
     row.version += 1
     row.updated_at = utcnow()
     _snapshot(db, row, actor_id)
@@ -424,6 +468,22 @@ def _feedback_history(db, feedback_id):
     return result
 
 
+def _feedback_search_condition(db, keyword):
+    like = f"%{keyword}%"
+    ids = _fts_ids(db, "help_feedback_fts", "feedback_id", keyword)
+    if ids is None:
+        return or_(
+            HelpFeedback.comment.ilike(like),
+            HelpArticle.title.ilike(like),
+            User.nickname.ilike(like),
+        )
+    return or_(
+        HelpFeedback.id.in_(ids),
+        HelpArticle.title.ilike(like),
+        User.nickname.ilike(like),
+    )
+
+
 def list_feedback(db, status=None, helpful=None, q="", offset=0, limit=100, paged=False):
     if status and status not in {"open", "handled", "ignored"}:
         raise ApiError(400, 40001, "未知反馈状态")
@@ -444,13 +504,7 @@ def list_feedback(db, status=None, helpful=None, q="", offset=0, limit=100, page
         count_query = count_query.join(HelpArticle, HelpArticle.id == HelpFeedback.article_id).join(
             User, User.id == HelpFeedback.user_id
         )
-        pattern = f"%{keyword}%"
-        condition = or_(
-            HelpFeedback.comment.ilike(pattern),
-            HelpArticle.title.ilike(pattern),
-            User.nickname.ilike(pattern),
-        )
-        filters.append(condition)
+        filters.append(_feedback_search_condition(db, keyword))
     if filters:
         query = query.where(*filters)
         count_query = count_query.where(*filters)
@@ -535,14 +589,7 @@ def export_feedback_csv(db, status=None, helpful=None, q=""):
         query = query.join(HelpArticle, HelpArticle.id == HelpFeedback.article_id).join(
             User, User.id == HelpFeedback.user_id
         )
-        pattern = f"%{keyword}%"
-        filters.append(
-            or_(
-                HelpFeedback.comment.ilike(pattern),
-                HelpArticle.title.ilike(pattern),
-                User.nickname.ilike(pattern),
-            )
-        )
+        filters.append(_feedback_search_condition(db, keyword))
     if filters:
         query = query.where(*filters)
     rows = db.scalars(query).all()

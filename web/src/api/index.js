@@ -77,6 +77,7 @@ export const roomApi = {
     http.post('/rooms/join-by-code', { code, accept_sharing: acceptSharing }),
   confirmSharing: (id) => http.post(`/rooms/${id}/sharing/confirm`, { accept_sharing: true }),
   preview: (id) => http.get(`/rooms/${id}/preview`),
+  sfuToken: (id) => http.get(`/rooms/${id}/sfu-token`),
   apply: (id, message = '', acceptSharing = false) =>
     http.post(`/rooms/${id}/apply`, { message, accept_sharing: acceptSharing }),
   applies: (id, status = 'pending') => http.get(`/rooms/${id}/applies`, { query: { status } }),
@@ -278,6 +279,9 @@ export const adminSupportApi = {
     }),
   update: (ticketNo, body) => http.patch(`/admin/support/tickets/${ticketNo}`, body),
   report: (days = 30) => http.get('/admin/support/report', { query: { days } }),
+  shiftCurrent: () => http.get('/admin/support/shifts/current'),
+  clockIn: (note = '') => http.post('/admin/support/shifts/clock-in', { note }),
+  clockOut: () => http.post('/admin/support/shifts/clock-out', {}),
   followUp: (ticketNo, status, note = '') =>
     http.post(`/admin/support/tickets/${ticketNo}/follow-up`, { status, note }),
 }

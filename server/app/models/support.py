@@ -6,6 +6,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -86,3 +87,16 @@ class SupportMessage(Base):
     attachment_ids = Column(JSON, nullable=False, default=list)
     internal = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime, default=now, nullable=False, index=True)
+
+
+class SupportShift(Base):
+    """客服上下班打卡；报表工时只来自这里，不拿回复天数冒充工时。"""
+
+    __tablename__ = "support_shifts"
+    __table_args__ = (Index("ix_support_shifts_admin_started", "admin_id", "started_at"),)
+
+    id = Column(Integer, primary_key=True)
+    admin_id = Column(ForeignKey("users.id"), nullable=False, index=True)
+    started_at = Column(DateTime, nullable=False, default=now)
+    ended_at = Column(DateTime, nullable=True)
+    note = Column(String(200), nullable=False, default="", server_default="")

@@ -19,11 +19,13 @@ Kind = Literal[
     "custom",
 ]
 Placement = Literal["top", "home", "message", "popup"]
+ContentFormat = Literal["plain", "markdown", "html"]
 
 
 class NoticeInput(Strict):
     title: str = Field(min_length=1, max_length=100)
-    content: str = Field(min_length=1, max_length=5000)
+    content: str = Field(min_length=1, max_length=20000)
+    content_format: ContentFormat = "plain"
     kind: Kind = "system"
     priority: int = Field(default=0, ge=0, le=1000)
     audience: Literal["all", "user", "vip", "new_user", "segment"] = "all"
@@ -40,7 +42,8 @@ class NoticeInput(Strict):
 
 class NoticePatch(Strict):
     title: str | None = Field(default=None, min_length=1, max_length=100)
-    content: str | None = Field(default=None, min_length=1, max_length=5000)
+    content: str | None = Field(default=None, min_length=1, max_length=20000)
+    content_format: ContentFormat | None = None
     kind: Kind | None = None
     priority: int | None = Field(default=None, ge=0, le=1000)
     audience: Literal["all", "user", "vip", "new_user", "segment"] | None = None

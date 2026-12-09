@@ -16,9 +16,13 @@ const loading = ref(true)
 const q = ref('')
 const category = ref('')
 const feedbackBusy = ref(false)
-const contentHtml = computed(() =>
-  article.value?.content_format === 'markdown' ? renderMarkdown(article.value.content) : '',
-)
+const contentHtml = computed(() => {
+  const item = article.value
+  if (!item) return ''
+  if (item.content_format === 'markdown') return renderMarkdown(item.content)
+  if (item.content_format === 'html') return item.content
+  return ''
+})
 const featured = computed(() => articles.value.filter((x) => x.featured).slice(0, 3))
 
 async function loadCategories() {
@@ -112,7 +116,7 @@ onMounted(async () => {
         <h2>{{ article.title }}</h2>
         <p class="summary">{{ article.summary }}</p>
         <div
-          v-if="article.content_format === 'markdown'"
+          v-if="['markdown', 'html'].includes(article.content_format)"
           class="content markdown"
           v-html="contentHtml"
         />

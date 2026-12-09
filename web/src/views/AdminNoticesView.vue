@@ -2,7 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Megaphone, Plus, RefreshCw, X } from 'lucide-vue-next'
-import { adminNoticeApi } from '../api'
+import { adminNoticeApi, attachmentApi } from '../api'
+import RichTextEditor from '../components/RichTextEditor.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
@@ -36,6 +37,7 @@ const audiences = [
 const empty = () => ({
   title: '',
   content: '',
+  content_format: 'plain',
   kind: 'system',
   priority: 3,
   audience: 'all',
@@ -73,6 +75,7 @@ function startEdit(row) {
   Object.assign(form, {
     title: row.title,
     content: row.content,
+    content_format: row.content_format || 'plain',
     kind: row.kind,
     priority: row.priority,
     audience: row.audience,
@@ -92,6 +95,7 @@ function body() {
   return {
     title: form.title.trim(),
     content: form.content.trim(),
+    content_format: form.content_format,
     kind: form.kind,
     priority: Number(form.priority || 0),
     audience: form.audience,
@@ -151,6 +155,10 @@ async function revoke(row) {
     toast(e.message)
   }
 }
+async function uploadBodyImage(file) {
+  const row = await attachmentApi.uploadImage(file, 'ops')
+  return attachmentApi.viewUrl(row.key)
+}
 async function openStats(row) {
   try {
     stats.value = await adminNoticeApi.stats(row.id)
@@ -191,7 +199,7 @@ onMounted(load)
             <strong>{{ row.title }}</strong>
             <span :class="['chip', row.status]">{{ row.status }}</span>
           </div>
-          <p class="content">{{ row.content }}</p>
+          <p class="content">{{ row.content_text || row.content }}</p>
           <div class="meta">
             <span>{{ row.kind }}</span>
             <span>{{ row.audience }}</span>
@@ -246,8 +254,23 @@ onMounted(load)
         </div>
         <div class="grid">
           <label class="wide">标题<input v-model="form.title" maxlength="100" /></label>
-          <label class="wide"
-            >正文<textarea v-model="form.content" rows="4" maxlength="5000" />
+          <label
+            >正文格式<select v-model="form.content_format">
+              <option value="plain">纯文本</option>
+              <option value="markdown">Markdown</option>
+              <option value="html">可视化富文本</option>
+            </select></label
+          >
+          <div v-if="form.content_format === 'html'" class="wide">
+            <span class="field-label">正文（可视化编辑）</span>
+            <RichTextEditor
+              v-model="form.content"
+              :image-uploader="uploadBodyImage"
+              placeholder="写公告正文，可加粗、列表、引用和插图…"
+            />
+          </div>
+          <label v-else class="wide"
+            >正文<textarea v-model="form.content" rows="4" maxlength="20000" />
           </label>
           <label
             >类型<select v-model="form.kind">
@@ -465,6 +488,12 @@ onMounted(load)
 }
 .grid .wide {
   grid-column: 1 / -1;
+}
+.field-label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13px;
+  color: var(--muted, #6b7280);
 }
 .checks {
   display: flex;

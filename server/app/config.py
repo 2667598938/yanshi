@@ -53,6 +53,9 @@ class Settings(BaseSettings):
 
     room_sfu_enabled: bool = False
     room_sfu_url: str = ""
+    room_sfu_api_key: str = ""
+    room_sfu_api_secret: str = ""
+    room_sfu_token_ttl: int = 3600
     room_ice_servers: str = '[{"urls":"stun:stun.l.google.com:19302"}]'
     room_turn_urls: str = ""
     room_turn_secret: str = ""
@@ -121,6 +124,8 @@ class Settings(BaseSettings):
     ai_vision_enabled: bool = True
     ai_context_budget: int = 6000
     support_auto_dispatch: bool = False
+    support_first_response_minutes: int = 30
+    support_resolution_minutes: int = 1440
     ai_tools_enabled: bool = True
     ai_server_vision: bool = False
     ai_server_tools: bool = False
