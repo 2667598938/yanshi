@@ -15,7 +15,8 @@
 - 筛选：状态（待处理 `open` / 已处理 `handled` / 已忽略 `ignored`）、结果（有帮助 `helpful=true` / 未解决 `helpful=false`）。
 - 搜索：按评语、文章标题或用户昵称模糊匹配；搜索条件与状态/结果筛选同时生效。
 - 每条反馈展示文章标题、用户昵称、结果、评语、提交时间；待处理行提供备注输入和“标记已处理”“忽略”按钮。
-- 已处理行只展示备注与处理时间，不再提供二次处置按钮。
+- 支持多选/全选后批量处置；批量动作与备注逐条写入 `help_feedback_events`。
+- 支持按当前筛选/搜索导出 CSV（带 BOM 与 CSV 注入防护）；已处理行可查看“处理历史”。
 - 状态只能改为 `handled` 或 `ignored`；备注最多 500 字，可留空。
 - 处理人记录当前管理员账号；处理时间由服务端写入，不能由客户端指定。
 - “待处理反馈”统计指 `status=open` 的全部反馈；“未解决”统计指 `helpful=false` 的反馈，二者口径不同。
@@ -24,6 +25,9 @@
 
 - `GET /api/v1/admin/help/feedback?status=open&helpful=false&q=&offset=0&limit=20&paged=true`：管理员读取反馈；`paged=true` 返回 `{items,total,offset,limit,has_more}`，不传 `paged` 仍返回数组，保持旧调用兼容。
 - `PATCH /api/v1/admin/help/feedback/{feedback_id}`：body `{"status":"handled"|"ignored","note":"..."}`；非法状态 400，非管理员 401/404。
+- `POST /api/v1/admin/help/feedback/bulk`：body `{"ids":[...],"status":"handled"|"ignored","note":"..."}`。
+- `GET /api/v1/admin/help/feedback/export?status=&q=`：导出 CSV。
+- `GET /api/v1/admin/help/feedback/{feedback_id}/history`：返回处置轨迹。
 - `GET /api/v1/admin/help/summary`：返回 `feedback_open`、`feedback_negative_open` 等统计。
 - `GET /api/v1/admin/cockpit`：`queues.help.feedback_open` 供驾驶舱待办展示。
 
@@ -34,7 +38,7 @@
   - `admin_note varchar(500) not null default ''`。
   - `handled_by` 外键 `users.id`，可空。
   - `handled_at datetime`，可空。
-- 迁移 `a2c4e6b8d0f2_help_feedback_handling.py`，依赖 `f1d3b5c7e9a2`。
+- 迁移 `a2c4e6b8d0f2_help_feedback_handling.py`，依赖 `f1d3b5c7e9a2`；本轮新增 `c1d2e3f4a5b6_help_rich_versions.py`，增加版本与反馈事件表。
 - 升级：`DATABASE_URL=sqlite:///./data/dev.sqlite PYTHONPATH=. alembic upgrade head`。
 - 空库验证已通过 `upgrade → downgrade -1 → upgrade` 与 `alembic check`。
 
@@ -46,7 +50,6 @@
 
 ## 未做
 
-- 提供评语/文章标题/用户昵称模糊搜索与分页，每页最多 100 条；仍无批量处置、导出和全文索引。
+- 已提供模糊搜索、分页、批量处置、CSV 导出与处理历史；仍无全文索引。
 - 无低分/未解决自动通知、回访、文章作者指派或 SLA。
-- 用户修改反馈会重置处理状态，历史处理备注不保留版本；如需审计需另建历史表。
-- 反馈处置不自动修改文章内容或下线文章。
+- 反馈处置不自动修改文章内容或下线文章；需要修订时到文章编辑器另存版本。

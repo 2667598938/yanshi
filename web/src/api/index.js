@@ -234,6 +234,10 @@ export const adminHelpApi = {
   summary: () => http.get('/admin/help/summary'),
   feedback: (params = {}) => http.get('/admin/help/feedback', { query: params }),
   handleFeedback: (id, body) => http.patch(`/admin/help/feedback/${id}`, body),
+  bulkFeedback: (body) => http.post('/admin/help/feedback/bulk', body),
+  feedbackHistory: (id) => http.get(`/admin/help/feedback/${id}/history`),
+  exportFeedback: (params = {}) =>
+    http.get('/admin/help/feedback/export', { query: params, raw: true }),
   categories: () => http.get('/admin/help/categories'),
   createCategory: (body) => http.post('/admin/help/categories', body),
   patchCategory: (id, body) => http.patch(`/admin/help/categories/${id}`, body),
@@ -243,6 +247,9 @@ export const adminHelpApi = {
   patchArticle: (id, body) => http.patch(`/admin/help/articles/${id}`, body),
   publish: (id) => http.post(`/admin/help/articles/${id}/publish`, {}),
   unpublish: (id) => http.post(`/admin/help/articles/${id}/unpublish`, {}),
+  revisions: (id) => http.get(`/admin/help/articles/${id}/revisions`),
+  restoreRevision: (id, revisionId) =>
+    http.post(`/admin/help/articles/${id}/revisions/${revisionId}/restore`, {}),
 }
 
 export const supportApi = {
@@ -270,6 +277,9 @@ export const adminSupportApi = {
       attachment_keys: attachmentKeys,
     }),
   update: (ticketNo, body) => http.patch(`/admin/support/tickets/${ticketNo}`, body),
+  report: (days = 30) => http.get('/admin/support/report', { query: { days } }),
+  followUp: (ticketNo, status, note = '') =>
+    http.post(`/admin/support/tickets/${ticketNo}/follow-up`, { status, note }),
 }
 
 export const adminSegmentApi = {

@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BookOpen, Search, ThumbsDown, ThumbsUp } from 'lucide-vue-next'
 import { helpApi } from '../api'
+import BlobImage from '../components/BlobImage.vue'
+import { renderMarkdown } from '../utils/markdown'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
@@ -14,7 +16,9 @@ const loading = ref(true)
 const q = ref('')
 const category = ref('')
 const feedbackBusy = ref(false)
-
+const contentHtml = computed(() =>
+  article.value?.content_format === 'markdown' ? renderMarkdown(article.value.content) : '',
+)
 const featured = computed(() => articles.value.filter((x) => x.featured).slice(0, 3))
 
 async function loadCategories() {
@@ -43,12 +47,10 @@ async function open(slug) {
 async function sendFeedback(helpful) {
   if (!article.value || feedbackBusy.value) return
   feedbackBusy.value = true
+  const comment = article.value.my_feedback?.comment || ''
   try {
-    await helpApi.feedback(article.value.slug, {
-      helpful,
-      comment: article.value.my_feedback?.comment || '',
-    })
-    article.value.my_feedback = { helpful, comment: '' }
+    await helpApi.feedback(article.value.slug, { helpful, comment })
+    article.value.my_feedback = { helpful, comment }
     toast(helpful ? '已标记为有帮助' : '已记录，我们会继续改进')
   } catch (e) {
     toast(e.message)
@@ -109,7 +111,21 @@ onMounted(async () => {
         <div class="crumb">{{ article.category.name }}</div>
         <h2>{{ article.title }}</h2>
         <p class="summary">{{ article.summary }}</p>
-        <div class="content">{{ article.content }}</div>
+        <div
+          v-if="article.content_format === 'markdown'"
+          class="content markdown"
+          v-html="contentHtml"
+        />
+        <div v-else class="content">{{ article.content }}</div>
+        <div v-if="article.image_keys?.length" class="article-images">
+          <BlobImage
+            v-for="key in article.image_keys"
+            :key="key"
+            :src="key"
+            alt="文章配图"
+            class="article-image"
+          />
+        </div>
         <div class="tags">
           <span v-for="t in article.tags" :key="t">{{ t }}</span>
         </div>
@@ -349,6 +365,29 @@ onMounted(async () => {
   line-height: 1.8;
   font-size: 14px;
   margin: 18px 0;
+}
+.content.markdown {
+  white-space: normal;
+}
+.content.markdown :deep(pre) {
+  overflow: auto;
+  padding: 10px;
+  border-radius: 10px;
+  background: #f3f5f1;
+}
+.content.markdown :deep(a) {
+  color: #2f6b4f;
+}
+.article-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+.article-image {
+  width: min(100%, 320px);
+  border-radius: 12px;
+  border: 1px solid var(--line, #e6e8e2);
 }
 .tags {
   display: flex;

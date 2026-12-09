@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, LifeBuoy, Send, Star } from 'lucide-vue-next'
+import { ArrowLeft, BarChart3, LifeBuoy, Send, Star } from 'lucide-vue-next'
 import { adminSupportApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
 import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
@@ -19,6 +19,11 @@ const reply = ref('')
 const replyKeys = ref([])
 const internal = ref(false)
 const busy = ref(false)
+const reportOpen = ref(false)
+const report = ref(null)
+const reportDays = ref(30)
+const reportLoading = ref(false)
+const followNote = ref('')
 
 const STATUS = {
   open: '待处理',
@@ -36,6 +41,7 @@ const CATEGORY = {
   other: '其他',
 }
 const statusOptions = computed(() => Object.entries(STATUS))
+const ASSIGN_SOURCE = { auto: '自动派单', reply: '回复认领', manual: '人工分配' }
 
 async function load() {
   loading.value = true
@@ -87,6 +93,30 @@ async function update(field, value) {
   }
 }
 
+async function loadReport() {
+  reportLoading.value = true
+  try {
+    report.value = await adminSupportApi.report(reportDays.value)
+    reportOpen.value = true
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    reportLoading.value = false
+  }
+}
+async function finishFollowUp() {
+  if (!ticket.value || busy.value) return
+  busy.value = true
+  try {
+    ticket.value = await adminSupportApi.followUp(ticket.value.ticket_no, 'done', followNote.value)
+    followNote.value = ''
+    toast('已记录回访')
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    busy.value = false
+  }
+}
 async function loadAgents() {
   try {
     agents.value = await adminSupportApi.agents()
@@ -109,9 +139,40 @@ onMounted(async () => {
     <div class="nav">
       <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">客服工单</div>
+      <button class="report-btn" :disabled="reportLoading" @click="loadReport">
+        <BarChart3 :size="15" />{{ reportLoading ? '统计中…' : '绩效报表' }}
+      </button>
     </div>
 
     <div class="page">
+      <div v-if="reportOpen && report" class="card report-card">
+        <div class="section">
+          <BarChart3 :size="18" />客服绩效与工作量
+          <select v-model.number="reportDays" class="report-days" @change="loadReport">
+            <option :value="7">近 7 天</option>
+            <option :value="30">近 30 天</option>
+            <option :value="90">近 90 天</option>
+          </select>
+        </div>
+        <p class="report-note">{{ report.note }}</p>
+        <div v-if="!report.agents.length" class="empty small">暂无客服账号</div>
+        <div v-else class="report-table">
+          <div class="report-row report-head">
+            <span>客服</span><span>分配/未结束</span><span>解决</span><span>首响</span
+            ><span>解决时长</span><span>评分</span><span>公开回复</span><span>活跃天</span>
+          </div>
+          <div v-for="row in report.agents" :key="row.agent_id" class="report-row">
+            <strong>{{ row.agent_nickname }}</strong>
+            <span>{{ row.assigned }} / {{ row.open }}</span>
+            <span>{{ row.resolved }}</span>
+            <span>{{ row.first_response_avg_minutes ?? '—' }} 分</span>
+            <span>{{ row.resolution_avg_minutes ?? '—' }} 分</span>
+            <span>{{ row.rating_avg ?? '—' }}（{{ row.low_ratings }} 低分）</span>
+            <span>{{ row.public_messages }}</span>
+            <span>{{ row.active_days }}</span>
+          </div>
+        </div>
+      </div>
       <div v-if="loading" class="empty">读取工单中…</div>
 
       <template v-else-if="ticket">
@@ -122,6 +183,8 @@ onMounted(async () => {
               <div class="title">{{ ticket.subject }}</div>
               <div class="sub">
                 {{ ticket.ticket_no }} · {{ CATEGORY[ticket.category] }} ·
+                {{ ticket.assignee || '未分配' }} ·
+                {{ ASSIGN_SOURCE[ticket.assignment_source] || '人工分配' }} ·
                 {{ fmtDate(ticket.created_at) }}
               </div>
             </div>
@@ -150,6 +213,23 @@ onMounted(async () => {
               class="attachment-thumb"
               alt="工单附件"
             />
+          </div>
+          <div
+            v-if="ticket.rating && ticket.rating <= 3 && ticket.follow_up_status !== 'done'"
+            class="follow-up"
+          >
+            <div>
+              <strong>低分评价待回访</strong>
+              <span>评分 {{ ticket.rating }}，已自动升级为高优先级；记录回访结果后关闭。</span>
+            </div>
+            <input v-model="followNote" maxlength="500" placeholder="回访说明（选填）" />
+            <button class="primary small" :disabled="busy" @click="finishFollowUp">
+              标记已回访
+            </button>
+          </div>
+          <div v-else-if="ticket.follow_up_status === 'done'" class="follow-up done">
+            已回访 · {{ fmtDate(ticket.followed_up_at) }}
+            <span v-if="ticket.follow_up_note">：{{ ticket.follow_up_note }}</span>
           </div>
           <div class="controls">
             <select :value="ticket.status" @change="update('status', $event.target.value)">
@@ -339,6 +419,95 @@ textarea {
   display: flex;
   gap: 8px;
   margin-bottom: 10px;
+}
+.report-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.report-card {
+  margin-bottom: 12px;
+}
+.report-days {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px;
+  font: inherit;
+  font-size: 12px;
+}
+.report-note {
+  margin: 0 0 9px;
+  color: var(--faint);
+  font-size: 12px;
+}
+.report-table {
+  overflow-x: auto;
+}
+.report-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1.1fr 0.7fr 0.8fr 0.9fr 1.2fr 0.9fr 0.7fr;
+  gap: 8px;
+  min-width: 720px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  align-items: center;
+}
+.report-head {
+  color: var(--faint);
+  font-weight: 700;
+  border-top: 0;
+}
+.report-row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.follow-up {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid #fcd34d;
+  border-radius: 10px;
+  background: #fffbeb;
+  font-size: 12px;
+}
+.follow-up div {
+  display: grid;
+  gap: 3px;
+}
+.follow-up strong {
+  color: #92400e;
+}
+.follow-up span {
+  color: #b45309;
+}
+.follow-up input {
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+}
+.follow-up .primary.small {
+  width: auto;
+  margin: 0;
+  padding: 8px 10px;
+  justify-self: start;
+  background: #b45309;
+}
+.follow-up.done {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
 }
 .filter select {
   flex: 1;

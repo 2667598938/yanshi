@@ -366,15 +366,13 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
         if row.closed_at is not None
     ]
     support_unresponded = sum(
-        1
-        for row in support_rows
-        if row.status in OPEN_STATUSES and row.first_response_at is None
+        1 for row in support_rows if row.status in OPEN_STATUSES and row.first_response_at is None
     )
     support_low_ratings = (
         db.scalar(
             select(func.count(SupportTicket.id))
             .where(SupportTicket.rating.is_not(None))
-            .where(SupportTicket.rating <= 2)
+            .where(SupportTicket.rating <= 3)
         )
         or 0
     )

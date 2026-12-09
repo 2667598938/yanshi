@@ -1,8 +1,20 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, BookOpen, FolderPlus, Plus, RefreshCw, X } from 'lucide-vue-next'
-import { adminHelpApi } from '../api'
+import {
+  ArrowLeft,
+  BookOpen,
+  Download,
+  FolderPlus,
+  History,
+  ImagePlus,
+  Plus,
+  RefreshCw,
+  Trash2,
+  X,
+} from 'lucide-vue-next'
+import { adminHelpApi, attachmentApi } from '../api'
+import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
@@ -24,6 +36,17 @@ const showArticle = ref(false)
 const showCategory = ref(false)
 const editingId = ref(null)
 const saving = ref(false)
+const uploading = ref(false)
+const selectedFeedback = ref([])
+const bulkStatus = ref('handled')
+const bulkNote = ref('')
+const bulkBusy = ref(false)
+const historyFor = ref(null)
+const historyRows = ref([])
+const historyLoading = ref(false)
+const revisionsFor = ref(null)
+const revisions = ref([])
+const revisionsLoading = ref(false)
 
 const emptyArticle = () => ({
   category_id: '',
@@ -31,6 +54,8 @@ const emptyArticle = () => ({
   slug: '',
   summary: '',
   content: '',
+  content_format: 'plain',
+  image_keys: [],
   tags: '',
   featured: false,
   sort_order: 0,
@@ -91,6 +116,8 @@ async function openEditArticle(row) {
       slug: detail.slug,
       summary: detail.summary,
       content: detail.content,
+      content_format: detail.content_format || 'plain',
+      image_keys: [...(detail.image_keys || [])],
       tags: (detail.tags || []).join(','),
       featured: detail.featured,
       sort_order: detail.sort_order,
@@ -110,6 +137,8 @@ async function saveArticle() {
       slug: articleForm.slug.trim(),
       summary: articleForm.summary.trim(),
       content: articleForm.content,
+      content_format: articleForm.content_format,
+      image_keys: [...articleForm.image_keys],
       tags: articleForm.tags
         .split(',')
         .map((x) => x.trim())
@@ -146,6 +175,109 @@ async function unpublish(row) {
     toast(e.message)
   }
 }
+async function uploadArticleImages(event) {
+  const files = [...(event.target.files || [])]
+  event.target.value = ''
+  if (!files.length || uploading.value) return
+  uploading.value = true
+  try {
+    for (const file of files) {
+      if (articleForm.image_keys.length >= 9) break
+      const row = await attachmentApi.uploadImage(file, 'ops')
+      articleForm.image_keys.push(row.key)
+    }
+    toast('图片已加入文章')
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    uploading.value = false
+  }
+}
+function removeArticleImage(key) {
+  articleForm.image_keys = articleForm.image_keys.filter((item) => item !== key)
+}
+async function loadRevisions(row) {
+  revisionsFor.value = row
+  revisions.value = []
+  revisionsLoading.value = true
+  try {
+    revisions.value = await adminHelpApi.revisions(row.id)
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    revisionsLoading.value = false
+  }
+}
+async function restoreRevision(item) {
+  if (!revisionsFor.value) return
+  if (!window.confirm(`恢复到 v${item.version}？当前内容会另存为新版本。`)) return
+  try {
+    await adminHelpApi.restoreRevision(revisionsFor.value.id, item.id)
+    toast('已恢复历史版本')
+    revisionsFor.value = null
+    await load()
+  } catch (e) {
+    toast(e.message)
+  }
+}
+async function loadHistory(row) {
+  historyFor.value = row
+  historyRows.value = []
+  historyLoading.value = true
+  try {
+    historyRows.value = await adminHelpApi.feedbackHistory(row.id)
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    historyLoading.value = false
+  }
+}
+function toggleFeedback(id) {
+  selectedFeedback.value = selectedFeedback.value.includes(id)
+    ? selectedFeedback.value.filter((x) => x !== id)
+    : [...selectedFeedback.value, id]
+}
+function toggleAllFeedback() {
+  const ids = feedback.value.map((row) => row.id)
+  selectedFeedback.value = selectedFeedback.value.length === ids.length ? [] : ids
+}
+async function bulkHandle() {
+  if (!selectedFeedback.value.length || bulkBusy.value) return
+  bulkBusy.value = true
+  try {
+    const result = await adminHelpApi.bulkFeedback({
+      ids: selectedFeedback.value,
+      status: bulkStatus.value,
+      note: bulkNote.value,
+    })
+    toast(`已批量处置 ${result.updated} 条反馈`)
+    selectedFeedback.value = []
+    bulkNote.value = ''
+    await loadFeedback(true)
+    summary.value = await adminHelpApi.summary()
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    bulkBusy.value = false
+  }
+}
+async function exportFeedback() {
+  try {
+    const { res } = await adminHelpApi.exportFeedback({
+      status: feedbackFilter.value,
+      q: feedbackQuery.value,
+    })
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'help-feedback.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    toast(e.message)
+  }
+}
 async function saveCategory() {
   saving.value = true
   try {
@@ -175,7 +307,10 @@ async function toggleCategory(row) {
   }
 }
 async function loadFeedback(reset = false) {
-  if (reset) feedbackOffset.value = 0
+  if (reset) {
+    feedbackOffset.value = 0
+    selectedFeedback.value = []
+  }
   feedbackLoading.value = true
   try {
     const page = await adminHelpApi.feedback({
@@ -302,6 +437,7 @@ onMounted(load)
             </div>
             <div class="row-actions">
               <button class="ghost" @click="openEditArticle(row)">编辑</button>
+              <button class="ghost" @click="loadRevisions(row)"><History :size="14" /> 版本</button>
               <button v-if="row.status !== 'published'" class="primary" @click="publish(row)">
                 发布
               </button>
@@ -353,6 +489,30 @@ onMounted(load)
           <span class="feedback-count">
             共 {{ feedbackTotal }} 条<template v-if="feedbackLoading"> · 读取中…</template>
           </span>
+          <button class="ghost" @click="exportFeedback"><Download :size="14" /> 导出 CSV</button>
+        </div>
+        <div v-if="feedback.length" class="bulk-bar">
+          <label class="check">
+            <input
+              type="checkbox"
+              :checked="selectedFeedback.length === feedback.length"
+              @change="toggleAllFeedback"
+            />
+            全选
+          </label>
+          <span>已选 {{ selectedFeedback.length }} 条</span>
+          <select v-model="bulkStatus">
+            <option value="handled">标记已处理</option>
+            <option value="ignored">忽略</option>
+          </select>
+          <input v-model="bulkNote" maxlength="500" placeholder="批量备注（选填）" />
+          <button
+            class="primary"
+            :disabled="!selectedFeedback.length || bulkBusy"
+            @click="bulkHandle"
+          >
+            {{ bulkBusy ? '处理中…' : '批量处置' }}
+          </button>
         </div>
         <div v-if="!feedback.length" class="empty">
           <BookOpen :size="28" />
@@ -361,6 +521,13 @@ onMounted(load)
         <div v-else class="list">
           <article v-for="row in feedback" :key="row.id" class="card">
             <div class="head">
+              <label class="check feedback-check">
+                <input
+                  type="checkbox"
+                  :checked="selectedFeedback.includes(row.id)"
+                  @change="toggleFeedback(row.id)"
+                />
+              </label>
               <strong>{{ row.article_title }}</strong>
               <span :class="['chip', row.status]">
                 {{
@@ -385,8 +552,11 @@ onMounted(load)
             </div>
             <div v-else class="feedback-result">
               <span v-if="row.admin_note">处理备注：{{ row.admin_note }}</span>
-              <span>{{ fmtDate(row.handled_at) }}</span>
+              <span>{{ row.handled_by_nickname || '客服' }} · {{ fmtDate(row.handled_at) }}</span>
             </div>
+            <button class="history-link" @click="loadHistory(row)">
+              <History :size="13" /> 处理历史
+            </button>
           </article>
         </div>
         <div v-if="feedback.length" class="feedback-pagination">
@@ -444,9 +614,39 @@ onMounted(load)
           /></label>
           <label class="wide">标题<input v-model="articleForm.title" maxlength="120" /></label>
           <label class="wide">摘要<input v-model="articleForm.summary" maxlength="240" /></label>
+          <label
+            >正文格式<select v-model="articleForm.content_format">
+              <option value="plain">纯文本</option>
+              <option value="markdown">Markdown（标题/列表/链接）</option>
+            </select></label
+          >
           <label class="wide"
-            >正文<textarea v-model="articleForm.content" rows="10" maxlength="20000" />
+            >正文<textarea v-model="articleForm.content" rows="12" maxlength="20000" />
           </label>
+          <div class="wide image-field">
+            <div class="image-head">
+              <span>文章配图（公开运营图片，最多 9 张）</span>
+              <label class="upload-label">
+                <ImagePlus :size="14" />
+                {{ uploading ? '上传中…' : '添加图片' }}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  :disabled="uploading || articleForm.image_keys.length >= 9"
+                  @change="uploadArticleImages"
+                />
+              </label>
+            </div>
+            <div v-if="articleForm.image_keys.length" class="image-list">
+              <div v-for="key in articleForm.image_keys" :key="key" class="image-item">
+                <BlobImage :src="key" alt="文章配图" />
+                <button type="button" class="remove" @click="removeArticleImage(key)">
+                  <Trash2 :size="13" />
+                </button>
+              </div>
+            </div>
+          </div>
           <label class="wide"
             >标签<input v-model="articleForm.tags" placeholder="逗号分隔"
           /></label>
@@ -462,7 +662,46 @@ onMounted(load)
           </button>
         </div>
       </div>
-      <p class="fine">正文当前按纯文本渲染；发布后才对用户可见，停用分类会同时隐藏其下文章。</p>
+      <div v-if="revisionsFor" class="card form">
+        <div class="head">
+          <h3>版本历史 · {{ revisionsFor.title }}</h3>
+          <button class="icon" @click="revisionsFor = null"><X :size="18" /></button>
+        </div>
+        <div v-if="revisionsLoading" class="empty small">读取中…</div>
+        <div v-else-if="!revisions.length" class="empty small">还没有保存版本</div>
+        <div v-else class="revision-list">
+          <div v-for="item in revisions" :key="item.id" class="revision-row">
+            <div>
+              <strong>v{{ item.version }} · {{ item.title }}</strong>
+              <span>{{ fmtDate(item.created_at) }} · {{ item.status }}</span>
+            </div>
+            <button class="ghost" @click="restoreRevision(item)">恢复此版</button>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="historyFor" class="card form">
+        <div class="head">
+          <h3>处理历史 · {{ historyFor.article_title }}</h3>
+          <button class="icon" @click="historyFor = null"><X :size="18" /></button>
+        </div>
+        <div v-if="historyLoading" class="empty small">读取中…</div>
+        <div v-else-if="!historyRows.length" class="empty small">还没有处置记录</div>
+        <div v-else class="revision-list">
+          <div v-for="item in historyRows" :key="item.id" class="revision-row">
+            <div>
+              <strong>{{ item.action }} · {{ item.status }}</strong>
+              <span>{{ item.actor_nickname || '系统' }} · {{ fmtDate(item.created_at) }}</span>
+              <p v-if="item.note">{{ item.note }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="fine">
+        正文支持纯文本或 Markdown；Markdown
+        在用户端先转义再渲染。配图使用公开运营图片。发布后才对用户可见，停用分类会同时隐藏其下文章。
+      </p>
     </div>
   </div>
 </template>
@@ -708,6 +947,133 @@ onMounted(load)
 .feedback-count {
   color: var(--muted, #6b7280);
   font-size: 12px;
+}
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8faf7;
+}
+.bulk-bar select,
+.bulk-bar input {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 8px;
+  font: inherit;
+  font-size: 12px;
+}
+.bulk-bar input {
+  flex: 1;
+  min-width: 130px;
+}
+.feedback-check {
+  margin: 0;
+  flex: none;
+}
+.history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 9px;
+  border: 0;
+  background: none;
+  color: #4f46e5;
+  padding: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+.image-field {
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 9px;
+}
+.image-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.upload-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: #4f46e5;
+  font-weight: 700;
+}
+.upload-label input {
+  display: none;
+}
+.image-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.image-item {
+  position: relative;
+  width: 74px;
+  height: 74px;
+}
+.image-item :deep(img) {
+  width: 74px;
+  height: 74px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.image-item .remove {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #b91c1c;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  cursor: pointer;
+}
+.revision-list {
+  display: grid;
+  gap: 8px;
+}
+.revision-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.revision-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.revision-row strong {
+  display: block;
+  font-size: 13px;
+}
+.revision-row span {
+  display: block;
+  color: var(--faint);
+  font-size: 11px;
+  margin-top: 3px;
+}
+.revision-row p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--sub);
 }
 .feedback-pagination {
   display: flex;

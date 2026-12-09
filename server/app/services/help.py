@@ -1,14 +1,25 @@
-"""帮助中心服务：分类、文章、检索、阅读量与反馈。"""
+"""帮助中心服务：分类、文章、版本、检索、阅读量与反馈处置。"""
 
+import csv
+import io
 import re
 
 from sqlalchemy import func, or_, select
 
 from ..errors import ApiError
-from ..models import HelpArticle, HelpCategory, HelpFeedback, User
+from ..models import (
+    Attachment,
+    HelpArticle,
+    HelpArticleRevision,
+    HelpCategory,
+    HelpFeedback,
+    HelpFeedbackEvent,
+    User,
+)
 from ..time import utcnow
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+FORMATS = {"plain", "markdown"}
 
 
 def _slug(value):
@@ -16,6 +27,22 @@ def _slug(value):
     if not SLUG_RE.match(slug):
         raise ApiError(400, 40001, "标识只能使用小写字母、数字和连字符")
     return slug
+
+
+def _validate_images(db, keys):
+    keys = [key for key in dict.fromkeys(keys or []) if key]
+    if not keys:
+        return []
+    rows = db.scalars(
+        select(Attachment).where(
+            Attachment.object_key.in_(keys),
+            Attachment.biz_type == "ops",
+            Attachment.deleted_at.is_(None),
+        )
+    ).all()
+    if {row.object_key for row in rows} != set(keys):
+        raise ApiError(400, 40002, "文章图片不存在或不是运营图片")
+    return keys
 
 
 def category_payload(row, article_count=0):
@@ -43,12 +70,53 @@ def article_payload(row, *, detail=False):
         "featured": bool(row.featured),
         "sort_order": row.sort_order,
         "views": row.views,
+        "version": row.version,
+        "content_format": row.content_format or "plain",
+        "image_keys": list(row.image_keys or []),
         "published_at": row.published_at.isoformat() if row.published_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
     if detail:
         data["content"] = row.content
     return data
+
+
+def _revision_payload(row):
+    return {
+        "id": row.id,
+        "article_id": row.article_id,
+        "version": row.version,
+        "category_id": row.category_id,
+        "title": row.title,
+        "slug": row.slug,
+        "summary": row.summary,
+        "content": row.content,
+        "content_format": row.content_format,
+        "image_keys": list(row.image_keys or []),
+        "tags": list(row.tags or []),
+        "status": row.status,
+        "created_by": row.created_by,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def _snapshot(db, row, actor_id):
+    db.add(
+        HelpArticleRevision(
+            article_id=row.id,
+            version=row.version,
+            category_id=row.category_id,
+            title=row.title,
+            slug=row.slug,
+            summary=row.summary,
+            content=row.content,
+            content_format=row.content_format or "plain",
+            image_keys=list(row.image_keys or []),
+            tags=list(row.tags or []),
+            status=row.status,
+            created_by=actor_id,
+        )
+    )
 
 
 def categories(db, *, admin=False):
@@ -158,7 +226,7 @@ def article(db, slug, *, user=None, count_view=True):
     return data
 
 
-def create_article(db, body):
+def create_article(db, body, actor_id=None):
     slug = _slug(body.slug)
     if not db.get(HelpCategory, body.category_id):
         raise ApiError(400, 40002, "分类不存在")
@@ -170,18 +238,23 @@ def create_article(db, body):
         slug=slug,
         summary=body.summary.strip(),
         content=body.content,
+        content_format=body.content_format,
+        image_keys=_validate_images(db, body.image_keys),
         tags=list(body.tags),
         status="draft",
         featured=int(body.featured),
         sort_order=body.sort_order,
+        version=1,
     )
     db.add(row)
     db.commit()
     db.refresh(row)
+    _snapshot(db, row, actor_id)
+    db.commit()
     return article_payload(row, detail=True)
 
 
-def patch_article(db, row, body):
+def patch_article(db, row, body, actor_id=None):
     values = body.model_dump(exclude_none=True)
     if "slug" in values:
         values["slug"] = _slug(values["slug"])
@@ -194,12 +267,16 @@ def patch_article(db, row, body):
             raise ApiError(409, 40901, "文章标识已存在")
     if "category_id" in values and not db.get(HelpCategory, values["category_id"]):
         raise ApiError(400, 40002, "分类不存在")
+    if "image_keys" in values:
+        values["image_keys"] = _validate_images(db, values["image_keys"])
     for key in ("featured",):
         if key in values:
             values[key] = int(values[key])
     for key, value in values.items():
         setattr(row, key, value)
+    row.version += 1
     row.updated_at = utcnow()
+    _snapshot(db, row, actor_id)
     db.commit()
     db.refresh(row)
     return article_payload(row, detail=True)
@@ -222,6 +299,51 @@ def unpublish_article(db, row):
     return article_payload(row, detail=True)
 
 
+def list_revisions(db, row):
+    rows = db.scalars(
+        select(HelpArticleRevision)
+        .where(HelpArticleRevision.article_id == row.id)
+        .order_by(HelpArticleRevision.version.desc())
+    ).all()
+    return [_revision_payload(item) for item in rows]
+
+
+def restore_revision(db, row, revision_id, actor_id=None):
+    revision = db.scalar(
+        select(HelpArticleRevision).where(
+            HelpArticleRevision.id == revision_id,
+            HelpArticleRevision.article_id == row.id,
+        )
+    )
+    if not revision:
+        raise ApiError(404, 40401, "版本不存在")
+    if revision.slug != row.slug:
+        exists = db.scalar(
+            select(HelpArticle.id).where(
+                HelpArticle.slug == revision.slug, HelpArticle.id != row.id
+            )
+        )
+        if exists:
+            raise ApiError(409, 40901, "该版本的标识已被其他文章占用")
+    for field in (
+        "category_id",
+        "title",
+        "slug",
+        "summary",
+        "content",
+        "content_format",
+        "image_keys",
+        "tags",
+    ):
+        setattr(row, field, getattr(revision, field))
+    row.version += 1
+    row.updated_at = utcnow()
+    _snapshot(db, row, actor_id)
+    db.commit()
+    db.refresh(row)
+    return article_payload(row, detail=True)
+
+
 def feedback(db, row, user, helpful, comment):
     existing = db.scalar(
         select(HelpFeedback).where(
@@ -235,6 +357,15 @@ def feedback(db, row, user, helpful, comment):
         existing.admin_note = ""
         existing.handled_by = None
         existing.handled_at = None
+        db.add(
+            HelpFeedbackEvent(
+                feedback_id=existing.id,
+                action="reopen",
+                status="open",
+                note="用户修改反馈后重新打开",
+                actor_id=user.id,
+            )
+        )
     else:
         db.add(
             HelpFeedback(
@@ -251,6 +382,7 @@ def feedback(db, row, user, helpful, comment):
 def _feedback_payload(db, row):
     article = db.get(HelpArticle, row.article_id)
     user = db.get(User, row.user_id)
+    handler = db.get(User, row.handled_by) if row.handled_by else None
     return {
         "id": row.id,
         "article_id": row.article_id,
@@ -263,9 +395,33 @@ def _feedback_payload(db, row):
         "status": row.status,
         "admin_note": row.admin_note or "",
         "handled_by": row.handled_by,
+        "handled_by_nickname": handler.nickname if handler else "",
         "handled_at": row.handled_at.isoformat() if row.handled_at else None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
+
+
+def _feedback_history(db, feedback_id):
+    rows = db.scalars(
+        select(HelpFeedbackEvent)
+        .where(HelpFeedbackEvent.feedback_id == feedback_id)
+        .order_by(HelpFeedbackEvent.id.desc())
+    ).all()
+    result = []
+    for row in rows:
+        actor = db.get(User, row.actor_id) if row.actor_id else None
+        result.append(
+            {
+                "id": row.id,
+                "action": row.action,
+                "status": row.status,
+                "note": row.note,
+                "actor_id": row.actor_id,
+                "actor_nickname": actor.nickname if actor else "",
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+        )
+    return result
 
 
 def list_feedback(db, status=None, helpful=None, q="", offset=0, limit=100, paged=False):
@@ -285,9 +441,9 @@ def list_feedback(db, status=None, helpful=None, q="", offset=0, limit=100, page
         query = query.join(HelpArticle, HelpArticle.id == HelpFeedback.article_id).join(
             User, User.id == HelpFeedback.user_id
         )
-        count_query = count_query.join(
-            HelpArticle, HelpArticle.id == HelpFeedback.article_id
-        ).join(User, User.id == HelpFeedback.user_id)
+        count_query = count_query.join(HelpArticle, HelpArticle.id == HelpFeedback.article_id).join(
+            User, User.id == HelpFeedback.user_id
+        )
         pattern = f"%{keyword}%"
         condition = or_(
             HelpFeedback.comment.ilike(pattern),
@@ -299,9 +455,7 @@ def list_feedback(db, status=None, helpful=None, q="", offset=0, limit=100, page
         query = query.where(*filters)
         count_query = count_query.where(*filters)
     total = int(db.scalar(count_query) or 0)
-    rows = db.scalars(
-        query.order_by(HelpFeedback.id.desc()).offset(offset).limit(limit)
-    ).all()
+    rows = db.scalars(query.order_by(HelpFeedback.id.desc()).offset(offset).limit(limit)).all()
     items = [_feedback_payload(db, row) for row in rows]
     if paged:
         return {
@@ -314,16 +468,124 @@ def list_feedback(db, status=None, helpful=None, q="", offset=0, limit=100, page
     return items
 
 
-def handle_feedback(db, row, admin, status, note=""):
+def feedback_history(db, feedback_id):
+    if not db.get(HelpFeedback, feedback_id):
+        raise ApiError(404, 40401, "反馈不存在")
+    return _feedback_history(db, feedback_id)
+
+
+def handle_feedback(db, row, admin, status, note="", action="handle"):
     if status not in {"handled", "ignored"}:
         raise ApiError(400, 40001, "反馈处置状态只能是 handled 或 ignored")
     row.status = status
     row.admin_note = note.strip()
     row.handled_by = admin.id
     row.handled_at = utcnow()
+    db.add(
+        HelpFeedbackEvent(
+            feedback_id=row.id,
+            action=action,
+            status=status,
+            note=note.strip(),
+            actor_id=admin.id,
+        )
+    )
     db.commit()
     db.refresh(row)
     return _feedback_payload(db, row)
+
+
+def bulk_handle_feedback(db, ids, admin, status, note=""):
+    if status not in {"handled", "ignored"}:
+        raise ApiError(400, 40001, "反馈处置状态只能是 handled 或 ignored")
+    unique = list(dict.fromkeys(ids))
+    rows = db.scalars(select(HelpFeedback).where(HelpFeedback.id.in_(unique))).all()
+    if len(rows) != len(unique):
+        raise ApiError(404, 40401, "部分反馈不存在")
+    now = utcnow()
+    for row in rows:
+        row.status = status
+        row.admin_note = note.strip()
+        row.handled_by = admin.id
+        row.handled_at = now
+        db.add(
+            HelpFeedbackEvent(
+                feedback_id=row.id,
+                action="bulk_handle",
+                status=status,
+                note=note.strip(),
+                actor_id=admin.id,
+            )
+        )
+    db.commit()
+    return {"updated": len(rows), "ids": unique}
+
+
+def export_feedback_csv(db, status=None, helpful=None, q=""):
+    filters = []
+    if status:
+        if status not in {"open", "handled", "ignored"}:
+            raise ApiError(400, 40001, "未知反馈状态")
+        filters.append(HelpFeedback.status == status)
+    if helpful is not None:
+        filters.append(HelpFeedback.helpful == int(helpful))
+    keyword = q.strip()
+    query = select(HelpFeedback).order_by(HelpFeedback.id.desc()).limit(10000)
+    if keyword:
+        query = query.join(HelpArticle, HelpArticle.id == HelpFeedback.article_id).join(
+            User, User.id == HelpFeedback.user_id
+        )
+        pattern = f"%{keyword}%"
+        filters.append(
+            or_(
+                HelpFeedback.comment.ilike(pattern),
+                HelpArticle.title.ilike(pattern),
+                User.nickname.ilike(pattern),
+            )
+        )
+    if filters:
+        query = query.where(*filters)
+    rows = db.scalars(query).all()
+    output = io.StringIO()
+    output.write("\ufeff")
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "反馈ID",
+            "文章",
+            "用户",
+            "有帮助",
+            "评语",
+            "状态",
+            "处理备注",
+            "处理人",
+            "提交时间",
+            "处理时间",
+        ]
+    )
+    for row in rows:
+        data = _feedback_payload(db, row)
+        values = [
+            data["id"],
+            data["article_title"],
+            data["user_nickname"],
+            "是" if data["helpful"] else "否",
+            data["comment"],
+            data["status"],
+            data["admin_note"],
+            data["handled_by_nickname"],
+            data["created_at"] or "",
+            data["handled_at"] or "",
+        ]
+        writer.writerow([_csv_safe(value) for value in values])
+    return output.getvalue()
+
+
+def _csv_safe(value):
+    text = "" if value is None else str(value)
+    if text[:1] in {"=", "+", "-", "@"}:
+        return "'" + text
+    return text
 
 
 def admin_summary(db):

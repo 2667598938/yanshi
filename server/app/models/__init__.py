@@ -14,7 +14,13 @@ from .commerce import (
 from .community import Comment, Inspiration, Post
 from .content import Resource, ResourceFavorite, ResourceLike
 from .group import StudyGroup, StudyGroupMember, TimeNode
-from .help import HelpArticle, HelpCategory, HelpFeedback
+from .help import (
+    HelpArticle,
+    HelpArticleRevision,
+    HelpCategory,
+    HelpFeedback,
+    HelpFeedbackEvent,
+)
 from .learning import LearningChange, LearningOperation, LearningRecord
 from .marketing import MarketingCampaign, MarketingClaim, MarketingCoupon, MarketingEvent
 from .notice import Notice
@@ -84,8 +90,10 @@ __all__ = [
     "GroupApply",
     "GroupInvite",
     "HelpArticle",
+    "HelpArticleRevision",
     "HelpCategory",
     "HelpFeedback",
+    "HelpFeedbackEvent",
     "Highlight",
     "Inspiration",
     "Invite",

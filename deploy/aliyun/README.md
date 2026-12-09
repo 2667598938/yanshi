@@ -73,6 +73,7 @@ sudo install -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yan
 - `SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`：QQ 邮箱与授权码。
 - `PUBLIC_ORIGIN`、`CORS_ORIGINS`：必须为同一个 HTTPS 域名。
 - 所有 `REPLACE_WITH_*` 占位都必须替换。
+- `SUPPORT_AUTO_DISPATCH=true` 开启客服自动派单；关闭时保留管理员回复自动认领。
 
 `IMAGE_STORAGE=local` 使用数据卷保存图片；如改七牛，填写 AK/SK/bucket，并另做对象备份。
 

@@ -20,6 +20,7 @@ import { useNotificationsStore } from './stores/notifications'
 import { useClockStore } from './stores/clock'
 import AdminNav from './components/AdminNav.vue'
 import StudyStatusBar from './components/StudyStatusBar.vue'
+import NoticePopup from './components/NoticePopup.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import { useAppearanceStore } from './stores/appearance'
 import { useLiveEventsStore } from './stores/liveEvents'
@@ -183,6 +184,7 @@ watch(
     </main>
     <TabBar v-if="mayRenderRoute && !auth.isSuperAdmin && !route.meta.hideTabbar" />
     <ToastLayer />
+    <NoticePopup v-if="isLearner" />
     <ConfirmDialog />
     <ConflictDialog v-if="isLearner" />
   </div>

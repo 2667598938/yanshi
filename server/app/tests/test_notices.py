@@ -129,3 +129,26 @@ def test_notice_time_window_filters_and_expired_publish(client):
     expired = create_notice(client, ah, title="已过期公告", ends_at=past)
     response = client.post(f"/api/v1/admin/notices/{expired['id']}/publish", headers=ah)
     assert response.status_code == 409
+
+
+def test_popup_notice_exposes_message_id_and_read_state(client):
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    user = member(client, ah, "notice-popup@test.com")
+    uh = h(user["access_token"])
+    notice = create_notice(
+        client,
+        ah,
+        title="弹窗公告",
+        placements=["popup"],
+        force=True,
+    )
+    publish(client, ah, notice["id"])
+    feed = client.get("/api/v1/notices/active?placement=popup", headers=uh).json()["data"]
+    row = next(item for item in feed if item["title"] == "弹窗公告")
+    assert row["message_id"]
+    assert row["is_read"] is False
+    client.post(f"/api/v1/messages/{row['message_id']}/read", headers=uh)
+    again = client.get("/api/v1/notices/active?placement=popup", headers=uh).json()["data"]
+    row2 = next(item for item in again if item["title"] == "弹窗公告")
+    assert row2["is_read"] is True

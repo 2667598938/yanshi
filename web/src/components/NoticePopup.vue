@@ -1,0 +1,215 @@
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { X } from 'lucide-vue-next'
+import { messageApi, noticeApi } from '../api'
+import { useAuthStore } from '../stores/auth'
+import { useLiveEventsStore } from '../stores/liveEvents'
+
+const auth = useAuthStore()
+const live = useLiveEventsStore()
+const router = useRouter()
+const items = ref([])
+const busy = ref(false)
+let loading = false
+
+function key(item) {
+  return `yanshi.notice-popup.${auth.user?.id || 0}.${item.id}.${item.version || 0}`
+}
+function seen(item) {
+  try {
+    return localStorage.getItem(key(item)) === '1'
+  } catch {
+    return false
+  }
+}
+function remember(item) {
+  try {
+    localStorage.setItem(key(item), '1')
+  } catch {
+    /* 本地存储不可用时只在本次页面显示 */
+  }
+}
+const current = computed(() => {
+  const rows = items.value.filter((item) => !seen(item))
+  return rows.sort(
+    (a, b) =>
+      Number(b.force) - Number(a.force) ||
+      Number(b.pinned) - Number(a.pinned) ||
+      Number(b.priority || 0) - Number(a.priority || 0) ||
+      Number(b.id) - Number(a.id),
+  )[0]
+})
+
+async function load() {
+  if (loading || !auth.user?.id) return
+  loading = true
+  try {
+    items.value = await noticeApi.active('popup')
+  } catch {
+    items.value = []
+  } finally {
+    loading = false
+  }
+}
+async function close() {
+  const item = current.value
+  if (!item || busy.value) return
+  busy.value = true
+  try {
+    if (item.message_id && !item.is_read) await messageApi.read(item.message_id)
+  } catch {
+    /* 已读上报失败不阻断关闭，下次仍可再次提示 */
+  } finally {
+    remember(item)
+    items.value = items.value.filter((row) => row.id !== item.id)
+    busy.value = false
+  }
+}
+async function go() {
+  const item = current.value
+  if (!item || busy.value) return
+  busy.value = true
+  try {
+    if (item.message_id && !item.is_read) await messageApi.read(item.message_id)
+  } catch {
+    /* 已读上报失败不阻断跳转 */
+  } finally {
+    remember(item)
+    const link = item.link || '/messages'
+    items.value = items.value.filter((row) => row.id !== item.id)
+    busy.value = false
+    router.push(link)
+  }
+}
+onMounted(load)
+watch(() => [auth.user?.id, live.noticesSeq], load)
+</script>
+
+<template>
+  <Teleport to="body">
+    <div v-if="current" class="notice-popup-mask" role="presentation">
+      <div
+        class="notice-popup"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="notice-popup-title"
+      >
+        <button
+          v-if="!current.force"
+          class="notice-popup-close"
+          aria-label="关闭公告"
+          :disabled="busy"
+          @click="close()"
+        >
+          <X :size="18" />
+        </button>
+        <div class="notice-popup-kicker">
+          {{ current.kind === 'urgent' ? '重要公告' : '站内公告' }}
+        </div>
+        <h2 id="notice-popup-title">{{ current.title }}</h2>
+        <p class="notice-popup-body">{{ current.content }}</p>
+        <div class="notice-popup-actions">
+          <button v-if="!current.force" class="ghost" :disabled="busy" @click="close()">
+            稍后再说
+          </button>
+          <button class="primary" :disabled="busy" @click="go">
+            {{ current.button_label || '查看详情' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.notice-popup-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(18, 28, 23, 0.42);
+  backdrop-filter: blur(3px);
+}
+.notice-popup {
+  position: relative;
+  width: min(420px, 100%);
+  border-radius: 18px;
+  padding: 22px 18px 16px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(18, 28, 23, 0.28);
+  animation: notice-in 0.18s ease-out;
+}
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.notice-popup-close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: #6b7280;
+  cursor: pointer;
+}
+.notice-popup-kicker {
+  color: #2f6b4f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.notice-popup h2 {
+  margin: 7px 34px 8px 0;
+  font-size: 19px;
+  line-height: 1.45;
+}
+.notice-popup-body {
+  margin: 0;
+  max-height: 45dvh;
+  overflow: auto;
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+.notice-popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+.notice-popup-actions button {
+  border: 1px solid #e6e8e2;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.notice-popup-actions .ghost {
+  background: #fff;
+  color: #4b5563;
+}
+.notice-popup-actions .primary {
+  border-color: #2f6b4f;
+  background: #2f6b4f;
+  color: #fff;
+}
+button:disabled {
+  opacity: 0.55;
+}
+</style>

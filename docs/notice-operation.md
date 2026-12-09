@@ -25,7 +25,7 @@
 
 ## 3. 用户端
 
-- `GET /api/v1/notices/active?placement=home|top|message|popup|all` 按用户身份、公告时间、展示位置返回 active 公告，按置顶、优先级、ID 倒序。
+- `GET /api/v1/notices/active?placement=home|top|message|popup|all` 按用户身份、公告时间、展示位置返回 active 公告，按置顶、优先级、ID 倒序；每条附 `message_id` 与 `is_read` 供 popup 上报已读。
 - 首页 `NoticeBar` 读取 `home` 位置，展示首条公告；用户可临时隐藏，隐藏状态只存当前浏览器会话。
 - 公告链接默认 `/messages`，也可配置站内路由或其他可访问外链。
 - 消息中心展示 fanout 产生的站内消息，用户点开后可标记已读。
@@ -44,6 +44,8 @@
 ## 5. 边界
 
 - 公告正文按纯文本展示；如需富文本，应先做 HTML 清洗与白名单，当前未开放。
-- `force=true` 只是数据标记，当前没有强制全屏弹窗；popup 位置已保留但前端尚未消费。
+- `force=true` 的 popup 公告由 `NoticePopup` 消费：不能关闭，只能查看详情；非 force 可“稍后再说”。
+- popup 按“用户 + 公告 + 版本”写入 localStorage 防重复弹；关闭时上报站内消息已读，上报失败不阻断关闭。
+- `popup` 只在登录用户且 `isLearner` 时挂载，不影响管理员后台。
 - 公告发布没有短信/邮件渠道，也没有外部推送回执。
 - 指定用户公告必须至少提供一个用户 ID；不存在的用户 ID 不会投递。

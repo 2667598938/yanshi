@@ -27,6 +27,11 @@ class TicketRatingInput(Strict):
     comment: str = Field(default="", max_length=500)
 
 
+class TicketFollowUpInput(Strict):
+    status: Literal["pending", "done"]
+    note: str = Field(default="", max_length=500)
+
+
 class TicketUpdateInput(Strict):
     status: Literal["open", "processing", "waiting_user", "resolved", "closed"] | None = None
     priority: Literal["low", "normal", "high"] | None = None

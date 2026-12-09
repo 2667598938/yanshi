@@ -37,6 +37,14 @@ class SupportTicket(Base):
             "rating IS NULL OR (rating >= 1 AND rating <= 5)",
             name="ck_support_ticket_rating",
         ),
+        CheckConstraint(
+            "follow_up_status IN ('none', 'pending', 'done')",
+            name="ck_support_ticket_follow_up",
+        ),
+        CheckConstraint(
+            "assignment_source IN ('manual', 'auto', 'reply')",
+            name="ck_support_ticket_assignment_source",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -52,6 +60,15 @@ class SupportTicket(Base):
     rating_comment = Column(String(500), nullable=False, default="", server_default="")
     rated_at = Column(DateTime, nullable=True)
     assignee_id = Column(ForeignKey("users.id"), nullable=True, index=True)
+    assignment_source = Column(
+        String(16), nullable=False, default="manual", server_default="manual"
+    )
+    follow_up_status = Column(
+        String(12), nullable=False, default="none", server_default="none", index=True
+    )
+    follow_up_note = Column(String(500), nullable=False, default="", server_default="")
+    followed_up_by = Column(ForeignKey("users.id"), nullable=True)
+    followed_up_at = Column(DateTime)
     created_at = Column(DateTime, default=now, nullable=False, index=True)
     updated_at = Column(DateTime, default=now, nullable=False, onupdate=now)
     first_response_at = Column(DateTime)

@@ -120,6 +120,7 @@ class Settings(BaseSettings):
     ai_allow_private_hosts: bool = False
     ai_vision_enabled: bool = True
     ai_context_budget: int = 6000
+    support_auto_dispatch: bool = False
     ai_tools_enabled: bool = True
     ai_server_vision: bool = False
     ai_server_tools: bool = False

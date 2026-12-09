@@ -231,9 +231,7 @@ class WechatPayAdapter:
             "CLOSED": "failed",
         }.get(str(value or "").upper(), "processing")
 
-    def create_refund(
-        self, order_no, refund_no, amount_cents, total_cents, reason="", client=None
-    ):
+    def create_refund(self, order_no, refund_no, amount_cents, total_cents, reason="", client=None):
         if not self.configured():
             raise PaymentError("微信支付商户凭证未配置")
         path = "/v3/refund/domestic/refunds"
@@ -462,9 +460,7 @@ class AlipayAdapter:
             raise PaymentError("支付宝退款回包验签失败") from exc
         return node
 
-    def create_refund(
-        self, order_no, refund_no, amount_cents, total_cents, reason="", client=None
-    ):
+    def create_refund(self, order_no, refund_no, amount_cents, total_cents, reason="", client=None):
         if not self.configured():
             raise PaymentError("支付宝商户凭证未配置")
         params = {
@@ -546,9 +542,7 @@ class AlipayAdapter:
             refund_no,
             str(node.get("trade_no") or refund_no),
             status,
-            int(
-                (Decimal(str(node.get("refund_amount") or 0)) * 100).quantize(Decimal("1"))
-            ),
+            int((Decimal(str(node.get("refund_amount") or 0)) * 100).quantize(Decimal("1"))),
             node,
         )
 

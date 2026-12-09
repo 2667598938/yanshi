@@ -136,7 +136,13 @@ def account_context(db, user_id, budget=6000, scene="review"):
     # Today, upcoming, overdue, undated; old backlog cannot evict today's category.
     pending.sort(
         key=lambda t: (
-            0 if t["due"] == day_key else 1 if t["due"] > day_key else 2 if t["due"] else 3,
+            0
+            if t["due"] == day_key
+            else 1
+            if t["due"] and t["due"] < day_key
+            else 2
+            if t["due"]
+            else 3,
             t["due"] or "9999",
             t["title"],
         )
@@ -157,6 +163,7 @@ def account_context(db, user_id, budget=6000, scene="review"):
             and (now - legacy.last_heartbeat_at).total_seconds() <= 90
         ):
             status = legacy.status
+    cap = max(600, min(12000, budget)) - 160
     result = {
         "source": "本人已同步摘要；只读，不含组员/密钥",
         "date": day_key,
@@ -178,13 +185,19 @@ def account_context(db, user_id, budget=6000, scene="review"):
             "seconds": sum(heat.values()),
         },
         "task_list_truncated": False,
+        "limits": {"pending": 20, "completed": 6},
+        "omitted": [],
+        "budget": {
+            "bytes": cap,
+            "mode": "utf8_bytes_conservative",
+            "note": "按 UTF-8 字节保守截断；省略项见 omitted，不能据此推断没有数据",
+        },
     }
     if excluded:
         result["session_issues"] = {
             "excluded": excluded,
             "note": "冲突/无效计时未计入，不能据此认定没有学习",
         }
-    cap = max(600, min(12000, budget)) - 160
 
     def fits():
         return len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode()) <= cap
@@ -238,6 +251,7 @@ def account_context(db, user_id, budget=6000, scene="review"):
             result[key] = value
             if not fits():
                 del result[key]
+                result["omitted"].append(key)
     for i in range(1, 20):
         for key, items in lists:
             if i < len(items) and (key != "completed" or i < 6):

@@ -106,7 +106,16 @@ def active_notices(db, user, placement="message"):
             continue
         if placement not in {"all", "message"} and placement not in set(row.placements or []):
             continue
-        items.append(payload(row))
+        item = payload(row)
+        message = db.scalar(
+            select(Message)
+            .where(Message.notice_id == row.id, Message.user_id == user.id)
+            .order_by(Message.id.desc())
+            .limit(1)
+        )
+        item["message_id"] = message.id if message else None
+        item["is_read"] = bool(message.is_read) if message else False
+        items.append(item)
     items.sort(
         key=lambda item: (
             item["audience"] != "all",

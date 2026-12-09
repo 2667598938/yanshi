@@ -180,7 +180,9 @@ def _make_paid_sandbox_membership(client, admin_headers, member_headers, key):
         headers=member_headers,
         json={"provider": "sandbox"},
     )
-    paid = client.post(f"/api/v1/commerce/orders/{order['order_no']}/sandbox-pay", headers=member_headers)
+    paid = client.post(
+        f"/api/v1/commerce/orders/{order['order_no']}/sandbox-pay", headers=member_headers
+    )
     assert paid.status_code == 200, paid.text
     return order
 
@@ -212,7 +214,8 @@ def test_online_wechat_refund_settles_and_revokes_membership(client, monkeypatch
             )
 
     monkeypatch.setattr(
-        "app.services.commerce.payment_adapters.adapter_for", lambda settings, provider: FakeAdapter()
+        "app.services.commerce.payment_adapters.adapter_for",
+        lambda settings, provider: FakeAdapter(),
     )
     refund = client.post(
         "/api/v1/commerce/refunds",
@@ -263,7 +266,8 @@ def test_online_alipay_processing_refund_sync_then_settles(client, monkeypatch):
             )
 
     monkeypatch.setattr(
-        "app.services.commerce.payment_adapters.adapter_for", lambda settings, provider: FakeAdapter()
+        "app.services.commerce.payment_adapters.adapter_for",
+        lambda settings, provider: FakeAdapter(),
     )
     refund = client.post(
         "/api/v1/commerce/refunds",

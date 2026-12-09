@@ -5,7 +5,13 @@ from fastapi import APIRouter, Depends, Request
 from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ok
 from ..models import User
-from ..schemas.support import TicketInput, TicketRatingInput, TicketReplyInput, TicketUpdateInput
+from ..schemas.support import (
+    TicketFollowUpInput,
+    TicketInput,
+    TicketRatingInput,
+    TicketReplyInput,
+    TicketUpdateInput,
+)
 from ..services import support
 from ..services.messages import create_message
 
@@ -24,6 +30,7 @@ def create_ticket(
         body.description,
         body.attachment_ids,
         body.attachment_keys,
+        auto_dispatch=request.app.state.settings.support_auto_dispatch,
     )
     audit(db, request, "support.ticket.create", user.id, detail=row.ticket_no)
     return ok(support.ticket_payload(db, row))
@@ -90,6 +97,15 @@ def admin_agents(db=Depends(get_db), admin=Depends(get_admin)):
     return ok(support.list_agents(db))
 
 
+@router.get("/admin/support/report")
+def admin_report(
+    days: int = 30,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    return ok(support.report(db, days=days))
+
+
 @router.get("/admin/support/tickets/{ticket_no}")
 def admin_ticket(ticket_no: str, db=Depends(get_db), admin=Depends(get_admin)):
     return ok(support.ticket_payload(db, support.get_ticket(db, ticket_no), include_internal=True))
@@ -126,6 +142,21 @@ def admin_reply(
         )
         db.commit()
     audit(db, request, "support.ticket.admin_reply", admin.id, detail=ticket_no)
+    return ok(support.ticket_payload(db, row, include_internal=True))
+
+
+@router.post("/admin/support/tickets/{ticket_no}/follow-up")
+def admin_follow_up(
+    ticket_no: str,
+    body: TicketFollowUpInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    row = support.follow_up_ticket(
+        db, support.get_ticket(db, ticket_no), admin, body.status, body.note
+    )
+    audit(db, request, "support.ticket.follow_up", admin.id, detail=f"{ticket_no}:{body.status}")
     return ok(support.ticket_payload(db, row, include_internal=True))
 
 
