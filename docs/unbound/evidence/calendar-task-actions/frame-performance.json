@@ -1,0 +1,77 @@
+{
+  "browser": "156.0.8078.79",
+  "appSurface": "production build, guest month calendar",
+  "transitionsPerViewport": 4,
+  "viewportMeasurements": [
+    {
+      "width": 1920,
+      "frameIntervals": 44,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "framesOver25Ms": 0,
+      "minimumDistinctTransforms": 11,
+      "longTasksMs": []
+    },
+    {
+      "width": 1440,
+      "frameIntervals": 47,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "framesOver25Ms": 0,
+      "minimumDistinctTransforms": 12,
+      "longTasksMs": []
+    },
+    {
+      "width": 1280,
+      "frameIntervals": 45,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "framesOver25Ms": 0,
+      "minimumDistinctTransforms": 12,
+      "longTasksMs": []
+    },
+    {
+      "width": 1024,
+      "frameIntervals": 45,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "framesOver25Ms": 0,
+      "minimumDistinctTransforms": 12,
+      "longTasksMs": []
+    },
+    {
+      "width": 768,
+      "frameIntervals": 47,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "framesOver25Ms": 0,
+      "minimumDistinctTransforms": 12,
+      "longTasksMs": []
+    },
+    {
+      "width": 390,
+      "frameIntervals": 46,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "framesOver25Ms": 0,
+      "minimumDistinctTransforms": 12,
+      "longTasksMs": []
+    },
+    {
+      "width": 360,
+      "frameIntervals": 48,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.7,
+      "framesOver25Ms": 0,
+      "minimumDistinctTransforms": 13,
+      "longTasksMs": []
+    }
+  ]
+}
