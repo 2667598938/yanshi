@@ -71,7 +71,7 @@ function showAll() {
 }
 </script>
 <template>
-  <div class="page">
+  <div class="page ub-studio">
     <button class="btn btn-outline" @click="router.back()">返回后台</button>
     <h2>资料审核</h2>
     <p>
@@ -234,4 +234,9 @@ button {
 .review-card textarea {
   margin: 5px 0 0;
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .review-card{padding:16px;}.ub-studio .review-top,.ub-studio .review-meta,.ub-studio .review-actions{gap:8px;flex-wrap:wrap;}.ub-studio .review-card .input{min-width:0;}.ub-studio .takedown{border:1px solid #d15c67;}.ub-studio .review-card p{overflow-wrap:anywhere;line-height:1.65;}
 </style>
