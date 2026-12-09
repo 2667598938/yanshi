@@ -114,7 +114,7 @@ watch(() => route.params.ticketNo, load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="back" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">{{ ticketNo ? '工单详情' : '联系客服' }}</div>
@@ -259,6 +259,11 @@ watch(() => route.params.ticketNo, load)
             v-for="item in tickets"
             :key="item.ticket_no"
             class="ticket-row"
+            role="button"
+            tabindex="0"
+            :aria-label="`查看工单：${item.subject}`"
+            @keydown.enter.self.prevent="router.push(`/support/${item.ticket_no}`)"
+            @keydown.space.self.prevent="router.push(`/support/${item.ticket_no}`)"
             @click="router.push(`/support/${item.ticket_no}`)"
           >
             <div>
@@ -511,4 +516,9 @@ button:disabled {
   padding: 0;
   cursor: pointer;
 }
+</style>
+
+<style scoped>
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .message{border:1px solid var(--line);border-radius:12px;padding:13px;}.ub-r2 :is(.message-body,.desc){line-height:1.8;overflow-wrap:anywhere;}.ub-r2 .message-head{gap:8px;flex-wrap:wrap;}.ub-r2 .ticket-row{cursor:pointer;border-radius:10px;transition:background .2s;}.ub-r2 .ticket-right{flex-shrink:0;}.ub-r2 :is(.reply,.rating-form){border-radius:12px;}.ub-r2 .primary{min-height:42px;}.ub-r2 .message-attachments{gap:8px;flex-wrap:wrap;}@media(hover:hover){.ub-r2 .ticket-row:hover{background:#3478eb0d;}}
 </style>
