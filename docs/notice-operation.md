@@ -25,7 +25,7 @@
 
 ## 3. 用户端
 
-- `GET /api/v1/notices/active?placement=home|top|message|popup|all` 按用户身份、公告时间、展示位置返回 active 公告，按置顶、优先级、ID 倒序。
+- `GET /api/v1/notices/active?placement=home|top|message|popup|all` 先筛选当前用户、有效时间及展位，再返回至多 30 条匹配公告。定向公告优先，同组按置顶、优先级、ID 倒序。
 - 首页 `NoticeBar` 读取 `home` 位置，展示首条公告；用户可临时隐藏，隐藏状态只存当前浏览器会话。
 - 公告链接默认 `/messages`，也可配置站内路由或其他可访问外链。
 - 消息中心展示 fanout 产生的站内消息，用户点开后可标记已读。
