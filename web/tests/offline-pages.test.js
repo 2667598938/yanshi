@@ -35,6 +35,7 @@ it('API、上传请求和外部附件从不进入离线静态缓存', () => {
     { url: 'https://test.example/api/v1/attachments/image', method: 'POST' },
     { url: 'https://storage.example/private.jpg', method: 'GET' },
     { url: 'https://test.example/health', method: 'GET' },
+    { url: 'https://test.example/motion-studio.html', method: 'GET', mode: 'navigate' },
   ]) {
     const respondWith = vi.fn()
     events.fetch({ request, respondWith })
@@ -64,6 +65,10 @@ it('断网导航使用已预缓存的应用壳，JS资源可独立从缓存恢�
     },
   })
   expect(await result).toBe(response)
+  expect(cache.match).toHaveBeenLastCalledWith(
+    expect.objectContaining({ url: 'https://test.example/assets/app.js' }),
+    { ignoreVary: true },
+  )
 })
 
 it('直接打开健康和版本地址时，运行状态响应不进入离线应用壳缓存', async () => {

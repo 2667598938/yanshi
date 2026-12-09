@@ -18,7 +18,7 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname === '/health'
+  if (url.pathname === '/motion-studio.html' || url.pathname.startsWith('/api/') || url.pathname === '/health'
     || url.pathname.startsWith('/health/') || url.pathname === '/version.json') return;
   if (request.mode !== 'navigate' && !ASSETS.includes(url.pathname)) return;
   event.respondWith((async () => {
@@ -28,7 +28,10 @@ self.addEventListener('fetch', (event) => {
       if (response.ok) await cache.put(request.mode === 'navigate' ? '/index.html' : request, response.clone());
       return response;
     } catch (error) {
-      const cached = await cache.match(request.mode === 'navigate' ? '/index.html' : request);
+      // Generated same-origin assets are identical even when module requests add an Origin header.
+      const cached = request.mode === 'navigate'
+        ? await cache.match('/index.html')
+        : await cache.match(request, { ignoreVary: true });
       if (cached) return cached;
       throw error;
     }
