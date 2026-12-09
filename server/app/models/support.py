@@ -33,6 +33,10 @@ class SupportTicket(Base):
             "status IN ('open', 'processing', 'waiting_user', 'resolved', 'closed')",
             name="ck_support_ticket_status",
         ),
+        CheckConstraint(
+            "rating IS NULL OR (rating >= 1 AND rating <= 5)",
+            name="ck_support_ticket_rating",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -44,6 +48,9 @@ class SupportTicket(Base):
     priority = Column(String(8), nullable=False, default="normal", server_default="normal")
     status = Column(String(16), nullable=False, default="open", server_default="open", index=True)
     attachment_ids = Column(JSON, nullable=False, default=list)
+    rating = Column(Integer, nullable=True)
+    rating_comment = Column(String(500), nullable=False, default="", server_default="")
+    rated_at = Column(DateTime, nullable=True)
     assignee_id = Column(ForeignKey("users.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=now, nullable=False, index=True)
     updated_at = Column(DateTime, default=now, nullable=False, onupdate=now)

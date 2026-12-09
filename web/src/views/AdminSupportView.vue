@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, LifeBuoy, Send } from 'lucide-vue-next'
+import { ArrowLeft, LifeBuoy, Send, Star } from 'lucide-vue-next'
 import { adminSupportApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
 import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
@@ -116,6 +116,20 @@ onMounted(load)
             <span class="badge">{{ STATUS[ticket.status] || ticket.status }}</span>
           </div>
           <p class="desc">{{ ticket.description }}</p>
+          <div v-if="ticket.rating" class="rating-summary">
+            <div class="rating-stars">
+              <Star
+                v-for="n in 5"
+                :key="n"
+                :size="18"
+                :fill="n <= ticket.rating ? '#f59e0b' : 'none'"
+                :color="n <= ticket.rating ? '#f59e0b' : 'var(--faint)'"
+              />
+              <strong>{{ ticket.rating }}.0</strong>
+            </div>
+            <p>{{ ticket.rating_comment || '未填写补充评价' }}</p>
+            <span>{{ fmtDate(ticket.rated_at) }}</span>
+          </div>
           <div v-if="ticket.attachments?.length" class="attachments">
             <BlobImage
               v-for="item in ticket.attachments"
@@ -413,5 +427,33 @@ button:disabled {
   object-fit: cover;
   border-radius: 10px;
   border: 1px solid var(--line);
+}
+
+.rating-summary {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}
+.rating-stars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.rating-stars strong {
+  margin-left: 6px;
+  color: #b45309;
+}
+.rating-summary p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+.rating-summary span {
+  color: var(--faint);
+  font-size: 12px;
 }
 </style>

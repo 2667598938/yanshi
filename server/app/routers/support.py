@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ok
 from ..models import User
-from ..schemas.support import TicketInput, TicketReplyInput, TicketUpdateInput
+from ..schemas.support import TicketInput, TicketRatingInput, TicketReplyInput, TicketUpdateInput
 from ..services import support
 from ..services.messages import create_message
 
@@ -37,6 +37,20 @@ def my_tickets(user=Depends(get_current_user), db=Depends(get_db)):
 @router.get("/support/tickets/{ticket_no}")
 def ticket_detail(ticket_no: str, user=Depends(get_current_user), db=Depends(get_db)):
     return ok(support.ticket_payload(db, support.get_ticket(db, ticket_no, user)))
+
+
+@router.post("/support/tickets/{ticket_no}/rating")
+def rate(
+    ticket_no: str,
+    body: TicketRatingInput,
+    request: Request,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    row = support.get_ticket(db, ticket_no, user)
+    support.rate_ticket(db, row, user, body.rating, body.comment)
+    audit(db, request, "support.ticket.rate", user.id, detail=ticket_no)
+    return ok(support.ticket_payload(db, row))
 
 
 @router.post("/support/tickets/{ticket_no}/messages")

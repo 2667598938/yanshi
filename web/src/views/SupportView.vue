@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ChevronRight, LifeBuoy, Send } from 'lucide-vue-next'
+import { ArrowLeft, ChevronRight, LifeBuoy, Send, Star } from 'lucide-vue-next'
 import { supportApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
 import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
@@ -20,6 +20,9 @@ const form = ref({ category: 'other', subject: '', description: '' })
 const attachmentKeys = ref([])
 const reply = ref('')
 const replyKeys = ref([])
+const rating = ref(0)
+const ratingComment = ref('')
+const ratingBusy = ref(false)
 
 const ticketNo = computed(() => route.params.ticketNo || '')
 const STATUS = {
@@ -70,6 +73,20 @@ async function submit() {
     toast(e.message)
   } finally {
     busy.value = false
+  }
+}
+
+async function submitRating() {
+  if (!rating.value || ratingBusy.value) return
+  ratingBusy.value = true
+  try {
+    ticket.value = await supportApi.rate(ticket.value.ticket_no, rating.value, ratingComment.value)
+    ratingComment.value = ''
+    toast('评价已提交，感谢反馈')
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    ratingBusy.value = false
   }
 }
 
@@ -162,6 +179,51 @@ watch(() => route.params.ticketNo, load)
             </button>
           </div>
           <p v-else class="hint">工单已结束；如仍有问题，请重新提交新工单。</p>
+        </div>
+
+        <div v-if="ticket.status === 'resolved' || ticket.status === 'closed'" class="card">
+          <div class="section"><Star :size="18" />服务评价</div>
+          <div v-if="ticket.rating" class="rating-done">
+            <div class="rating-stars" aria-label="已提交评分">
+              <Star
+                v-for="n in 5"
+                :key="n"
+                :size="22"
+                :fill="n <= ticket.rating ? '#f59e0b' : 'none'"
+                :color="n <= ticket.rating ? '#f59e0b' : 'var(--faint)'"
+              />
+              <strong>{{ ticket.rating }}.0</strong>
+            </div>
+            <p>{{ ticket.rating_comment || '未填写补充评价' }}</p>
+            <div class="meta">评价于 {{ fmtDate(ticket.rated_at) }}</div>
+          </div>
+          <div v-else class="rating-form">
+            <p class="hint">工单已结束，欢迎评价这次服务。</p>
+            <div class="rating-picker" aria-label="选择评分">
+              <button
+                v-for="n in 5"
+                :key="n"
+                type="button"
+                :aria-label="`${n} 分`"
+                @click="rating = n"
+              >
+                <Star
+                  :size="28"
+                  :fill="n <= rating ? '#f59e0b' : 'none'"
+                  :color="n <= rating ? '#f59e0b' : 'var(--faint)'"
+                />
+              </button>
+              <strong v-if="rating">{{ rating }}.0</strong>
+            </div>
+            <textarea
+              v-model="ratingComment"
+              maxlength="500"
+              placeholder="补充评价（选填，最多 500 字）"
+            />
+            <button class="primary" :disabled="!rating || ratingBusy" @click="submitRating">
+              提交评价
+            </button>
+          </div>
         </div>
       </template>
 
@@ -425,5 +487,28 @@ button:disabled {
   object-fit: cover;
   border-radius: 9px;
   border: 1px solid var(--line);
+}
+
+.rating-done,
+.rating-form {
+  display: grid;
+  gap: 8px;
+}
+.rating-stars,
+.rating-picker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.rating-stars strong,
+.rating-picker strong {
+  margin-left: 6px;
+  color: #b45309;
+}
+.rating-picker button {
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
 }
 </style>

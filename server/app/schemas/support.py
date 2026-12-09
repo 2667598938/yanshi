@@ -22,6 +22,11 @@ class TicketReplyInput(Strict):
     attachment_keys: list[str] = Field(default_factory=list, max_length=9)
 
 
+class TicketRatingInput(Strict):
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=500)
+
+
 class TicketUpdateInput(Strict):
     status: Literal["open", "processing", "waiting_user", "resolved", "closed"] | None = None
     priority: Literal["low", "normal", "high"] | None = None

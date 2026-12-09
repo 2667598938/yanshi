@@ -5,7 +5,7 @@
 ## 1. 待办队列
 
 - 人工订单：`awaiting_contact`、`awaiting_payment`、`awaiting_review` 数量，及最早一笔待处理订单已等待分钟数。
-- 客服：`open`、`processing`、`waiting_user` 数量，未分配且未结束工单数。
+- 客服：`open`、`processing`、`waiting_user` 数量，未分配且未结束工单数，以及已评价工单的平均分、评价人数和 1–2 分低分数。
 - 营销：`published` 活动数、`pending` 人工奖励领取数。
 - 公告：草稿数与已发布数。
 - 帮助中心：文章总数与草稿数。

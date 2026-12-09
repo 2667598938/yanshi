@@ -2,7 +2,7 @@
 
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from ..errors import ApiError
 from ..models import Attachment, SupportMessage, SupportTicket, User
@@ -112,6 +112,9 @@ def ticket_payload(db, row, *, include_internal=False):
         "status": row.status,
         "attachment_ids": row.attachment_ids or [],
         "attachments": attachments,
+        "rating": row.rating,
+        "rating_comment": row.rating_comment or "",
+        "rated_at": row.rated_at.isoformat() if row.rated_at else None,
         "assignee_id": row.assignee_id,
         "assignee": assignee,
         "created_at": row.created_at.isoformat() if row.created_at else None,
@@ -163,12 +166,45 @@ def add_message(
     return msg
 
 
+def rate_ticket(db, row, user, rating, comment=""):
+    if row.user_id != user.id:
+        raise ApiError(404, 40401, "工单不存在")
+    if row.status not in {"resolved", "closed"}:
+        raise ApiError(409, 40901, "工单结束后才能评价")
+    if row.rating is not None:
+        raise ApiError(409, 40902, "该工单已评价")
+    result = db.execute(
+        update(SupportTicket)
+        .where(
+            SupportTicket.id == row.id,
+            SupportTicket.rating.is_(None),
+            SupportTicket.status.in_(["resolved", "closed"]),
+        )
+        .values(
+            rating=rating,
+            rating_comment=comment.strip(),
+            rated_at=utcnow(),
+            updated_at=utcnow(),
+        )
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        raise ApiError(409, 40902, "该工单已评价或状态已变化")
+    db.commit()
+    db.refresh(row)
+    return row
+
+
 def update_ticket(db, row, admin, *, status=None, priority=None, assignee_id=None):
     if status is not None:
         if status not in STATUSES:
             raise ApiError(400, 40001, "未知工单状态")
         row.status = status
         row.closed_at = utcnow() if status in {"resolved", "closed"} else None
+        if status not in {"resolved", "closed"} and row.rating is not None:
+            row.rating = None
+            row.rating_comment = ""
+            row.rated_at = None
     if priority is not None:
         row.priority = priority
     if assignee_id is not None:

@@ -50,6 +50,13 @@ const supportTotal = computed(() => {
   const s = data.value?.queues?.support
   return s ? s.open + s.processing + s.waiting_user : 0
 })
+const supportRating = computed(() => {
+  const s = data.value?.queues?.support
+  if (!s?.rating_count) return '暂无评价'
+  return `满意度 ${Number(s.rating_avg).toFixed(1)} · ${s.rating_count} 人评价${
+    s.low_ratings ? ` · ${s.low_ratings} 个低分` : ''
+  }`
+})
 function money(cents) {
   return `¥${(Number(cents || 0) / 100).toFixed(2)}`
 }
@@ -103,7 +110,8 @@ onMounted(load)
             <LifeBuoy :size="20" />
             <div>
               <strong>{{ supportTotal }}</strong><span
-                >客服工单未结束 · {{ data.queues.support.unassigned }} 个未分配</span
+                >客服工单未结束 · {{ data.queues.support.unassigned }} 个未分配 ·
+                {{ supportRating }}</span
               >
             </div>
             <ChevronRight :size="18" />

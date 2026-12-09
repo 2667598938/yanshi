@@ -252,6 +252,8 @@ export const supportApi = {
       body,
       attachment_keys: attachmentKeys,
     }),
+  rate: (ticketNo, rating, comment = '') =>
+    http.post(`/support/tickets/${ticketNo}/rating`, { rating, comment }),
 }
 
 export const adminSupportApi = {

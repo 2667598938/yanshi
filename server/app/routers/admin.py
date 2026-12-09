@@ -345,6 +345,21 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
         )
         or 0
     )
+    support_rating_avg = db.scalar(
+        select(func.avg(SupportTicket.rating)).where(SupportTicket.rating.is_not(None))
+    )
+    support_rating_count = (
+        db.scalar(select(func.count(SupportTicket.id)).where(SupportTicket.rating.is_not(None)))
+        or 0
+    )
+    support_low_ratings = (
+        db.scalar(
+            select(func.count(SupportTicket.id))
+            .where(SupportTicket.rating.is_not(None))
+            .where(SupportTicket.rating <= 2)
+        )
+        or 0
+    )
     campaign_status = dict(
         db.execute(
             select(MarketingCampaign.status, func.count(MarketingCampaign.id)).group_by(
@@ -463,6 +478,11 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
                     "processing": int(support_status.get("processing", 0)),
                     "waiting_user": int(support_status.get("waiting_user", 0)),
                     "unassigned": int(support_unassigned),
+                    "rating_avg": round(float(support_rating_avg), 2)
+                    if support_rating_avg is not None
+                    else None,
+                    "rating_count": int(support_rating_count),
+                    "low_ratings": int(support_low_ratings),
                 },
                 "marketing": {
                     "active_campaigns": int(campaign_status.get("published", 0)),
