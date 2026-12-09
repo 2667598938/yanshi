@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Plus, RefreshCw, SlidersHorizontal, Users, X } from 'lucide-vue-next'
 import { adminSegmentApi } from '../api'
@@ -13,6 +13,8 @@ const showForm = ref(false)
 const editingId = ref(null)
 const preview = ref(null)
 const previewing = ref(false)
+const previewNeedsRefresh = ref(false)
+let previewAttempt = 0
 const memberPanel = ref(null)
 const members = ref(null)
 const memberLoading = ref(false)
@@ -50,6 +52,25 @@ function rulesFromForm() {
   if (form.onboarding) rules.onboarding = form.onboarding
   return rules
 }
+
+function clearPreview(needsRefresh = false) {
+  previewAttempt += 1
+  preview.value = null
+  previewing.value = false
+  previewNeedsRefresh.value = needsRefresh
+}
+
+watch(
+  () => JSON.stringify(rulesFromForm()),
+  () => {
+    if (preview.value || previewing.value) clearPreview(true)
+  },
+  { flush: 'sync' },
+)
+watch(showForm, (visible) => {
+  if (!visible) clearPreview()
+})
+
 function displayRules(rules) {
   const labels = []
   if (rules.vip)
@@ -77,7 +98,7 @@ async function load() {
 function openCreate() {
   Object.assign(form, empty())
   editingId.value = null
-  preview.value = null
+  clearPreview()
   showForm.value = true
 }
 function openEdit(row) {
@@ -100,18 +121,21 @@ function openEdit(row) {
   form.has_purchase = !!rules.has_purchase
   form.has_support = !!rules.has_support
   editingId.value = row.id
-  preview.value = null
+  clearPreview()
   showForm.value = true
 }
 async function runPreview() {
+  if (previewing.value) return
+  clearPreview()
+  const attempt = previewAttempt
   previewing.value = true
   try {
-    preview.value = await adminSegmentApi.preview(rulesFromForm())
+    const result = await adminSegmentApi.preview(rulesFromForm())
+    if (attempt === previewAttempt) preview.value = result
   } catch (e) {
-    toast(e.message)
-    preview.value = null
+    if (attempt === previewAttempt) toast(e.message)
   } finally {
-    previewing.value = false
+    if (attempt === previewAttempt) previewing.value = false
   }
 }
 async function save() {
@@ -247,11 +271,12 @@ onMounted(load)
           <button class="ghost" :disabled="previewing" @click="runPreview">
             <SlidersHorizontal :size="14" /> {{ previewing ? '计算中…' : '预览人数' }}
           </button>
-          <span v-if="preview"
+          <span v-if="preview" role="status"
             >当前命中 <b>{{ preview.member_count }}</b> 人<span v-if="preview.sample?.length"
               >，例如 {{ preview.sample.map((x) => x.nickname).join('、') }}</span
             ></span
           >
+          <span v-else-if="previewNeedsRefresh" role="status">条件已修改，请重新预览。</span>
         </div>
         <div class="actions end">
           <button class="ghost" @click="showForm = false">取消</button>

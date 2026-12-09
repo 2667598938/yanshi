@@ -28,6 +28,8 @@
 
 分群成员只包含 `status=active`、`role=member` 的账号；管理员不计入。
 
+后台预览对应发起时的筛选规则。修改规则后，页面清除旧人数和样例，并提示重新预览。保存仍使用编辑器当前规则。
+
 ## 3. 精准触达
 
 - 公告 `audience=segment` 时，`audience_value` 是分群 code 列表；发布 fanout 与 active 展示都会重新计算成员。
