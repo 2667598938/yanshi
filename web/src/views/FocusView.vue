@@ -17,6 +17,7 @@ import {
   RotateCcw,
   BookMarked,
 } from 'lucide-vue-next'
+import FocusDialog from '../components/FocusDialog.vue'
 import FocusObject from '../components/FocusObject.vue'
 import FocusReviewModal from '../components/FocusReviewModal.vue'
 import MajorTrackSelect from '../components/MajorTrackSelect.vue'
@@ -256,6 +257,13 @@ const MOCK_PACE_STAGES = [
   { untilSec: 150 * 60, text: '作文阶段：留足时间构思，写完通读一遍。' },
   { untilSec: Infinity, text: '收尾：检查答题卡与个人信息，补做之前标记的题。' },
 ]
+const mockUrgent = computed(
+  () =>
+    objectKind.value === 'mock' &&
+    ['focusing', 'paused'].includes(phase.value) &&
+    timer.remainingSec > 0 &&
+    timer.remainingSec <= 300,
+)
 const mockPace = computed(() => {
   if ((phase.value !== 'focusing' && phase.value !== 'paused') || !timer.current) return ''
   if (objectKind.value !== 'mock') return ''
@@ -270,12 +278,11 @@ const ambient = useAmbientSound()
 const reviewOpen = ref(false)
 const reviewSession = ref(null)
 const pendingReview = ref(null)
-const reviewedSessionIds = new Set()
 const reviewSubmitting = ref(false)
 function maybeOpenReview(lastFinished) {
   const s = lastFinished?.session
-  if (!s?.id || !s.actualSec || reviewedSessionIds.has(s.id)) return
-  reviewedSessionIds.add(s.id)
+  if (!s?.id || !s.actualSec || timer.reviewedFocusId === s.id || reviewSession.value?.id === s.id)
+    return
   if (sheet.value) {
     pendingReview.value = s
     return
@@ -302,6 +309,7 @@ async function submitReview({ rating, note }) {
   }
 }
 function skipReview() {
+  if (reviewSession.value?.id) timer.reviewedFocusId = reviewSession.value.id
   reviewOpen.value = false
   reviewSession.value = null
 }
@@ -394,6 +402,7 @@ function goMistake() {
   const s = finished.value
   sheet.value = false
   pendingReview.value = null // 去记错题，不再弹复盘
+  if (s?.id) timer.reviewedFocusId = s.id
   router.push({
     path: '/mistake/edit',
     query: {
@@ -418,7 +427,8 @@ function applyCustom() {
   customOpen.value = false
 }
 
-let lastAt = 0
+let lastAt = timer.lastFinished?.at ?? 0
+if (lastAt) maybeOpenReview(timer.lastFinished)
 let completionTimer
 onBeforeUnmount(() => clearTimeout(completionTimer))
 function showNaturalCompletion(lastFinished) {
@@ -467,26 +477,25 @@ function openCustomPlan() {
 <template>
   <div class="focus-workspace">
     <div class="nav">
-      <div>
-        <div class="nav-title">专注与模考</div>
-        <div class="nav-sub">支持按不同考研专业方向切换科目（不限 408）</div>
+      <h1 class="nav-title">专注与模考</h1>
+      <div class="focus-nav-actions">
+        <button
+          class="notify-btn"
+          :disabled="notifyBusy"
+          :aria-pressed="app.notifyEnabled"
+          aria-label="到点浏览器通知"
+          @click="toggleNotify"
+        >
+          <component :is="app.notifyEnabled ? Bell : BellOff" :size="18" :stroke-width="2.2" />
+        </button>
+        <button
+          class="notify-btn"
+          aria-label="专注与休息设置"
+          @click="router.push('/settings/learning')"
+        >
+          <Settings2 :size="18" />
+        </button>
       </div>
-      <button
-        class="notify-btn"
-        :disabled="notifyBusy"
-        :aria-pressed="app.notifyEnabled"
-        aria-label="到点浏览器通知"
-        @click="toggleNotify"
-      >
-        <component :is="app.notifyEnabled ? Bell : BellOff" :size="18" :stroke-width="2.2" />
-      </button>
-      <button
-        class="notify-btn"
-        aria-label="专注与休息设置"
-        @click="router.push('/settings/learning')"
-      >
-        <Settings2 :size="18" />
-      </button>
     </div>
 
     <div class="page focus-page">
@@ -498,12 +507,7 @@ function openCustomPlan() {
           :progress="objectProgress"
           :elapsed="objectElapsed"
           :phase="objectPhase"
-          :urgent="
-            objectKind === 'mock' &&
-            phase !== 'idle' &&
-            timer.remainingSec > 0 &&
-            timer.remainingSec <= 300
-          "
+          :urgent="mockUrgent"
         />
         <div class="clock-phase">
           <span class="phase-dot" :style="{ background: currentSubject?.color }"></span>
@@ -513,7 +517,9 @@ function openCustomPlan() {
             {{ completion ? '本轮已完成' : awaitingSave ? '正在保存记录' : phaseText }}</span
           >
         </div>
-        <div v-if="mockPace" class="mock-pace" aria-live="polite">{{ mockPace }}</div>
+        <div v-if="mockPace" class="mock-pace" aria-live="polite">
+          <strong v-if="mockUrgent">剩余时间不足 5 分钟。 </strong>{{ mockPace }}
+        </div>
 
         <div v-if="timer.rest && !awaitingSave" class="active-controls">
           <button v-if="timer.rest.finished" class="ctl-main" @click="startNext">
@@ -721,16 +727,21 @@ function openCustomPlan() {
                 </button>
               </div>
               <div v-if="customOpen" class="custom-box">
-                <button class="step-btn" @click="stepCustom(-5)"><Minus :size="16" /></button>
+                <button class="step-btn" aria-label="减少 5 分钟" @click="stepCustom(-5)">
+                  <Minus :size="16" />
+                </button>
                 <input
                   v-model.number="customVal"
+                  aria-label="专注时长（分钟）"
                   class="custom-input tnum"
                   type="number"
                   :min="MIN_DURATION"
                   :max="MAX_DURATION"
                   @keyup.enter="applyCustom"
                 />
-                <button class="step-btn" @click="stepCustom(5)"><Plus :size="16" /></button>
+                <button class="step-btn" aria-label="增加 5 分钟" @click="stepCustom(5)">
+                  <Plus :size="16" />
+                </button>
                 <button class="btn btn-primary btn-sm" @click="applyCustom">
                   <Check :size="15" />确定
                 </button>
@@ -815,83 +826,93 @@ function openCustomPlan() {
     </div>
 
     <!-- 结束确认 -->
-    <div v-if="sheet" class="mask" @click.self="closeSheet">
-      <div class="sheet" :aria-busy="finishing">
-        <!-- 记录前 -->
-        <template v-if="sheet === 'confirm'">
-          <div class="sheet-title">结束这次专注？</div>
-          <div class="sheet-sub">
-            你已专注
-            <b class="tnum"
-              >{{ Math.floor(timer.elapsedSec / 60) }} 分 {{ timer.elapsedSec % 60 }} 秒</b
-            >
-          </div>
-          <textarea
-            v-model="note"
-            class="note-input"
-            rows="2"
-            :disabled="finishing"
-            placeholder="备注：做了哪套真题 / 哪一章（可选）"
-          ></textarea>
-          <p v-if="finishError" class="finish-error" role="alert">{{ finishError }}</p>
-          <button
-            class="btn btn-tomato btn-block mt12"
-            :disabled="finishing"
-            @click="finishManually()"
+    <FocusDialog
+      v-if="sheet"
+      :key="sheet"
+      class="sheet"
+      :label="sheet === 'confirm' ? '结束这次专注？' : '已记录'"
+      :busy="finishing"
+      @dismiss="closeSheet"
+    >
+      <!-- 记录前 -->
+      <template v-if="sheet === 'confirm'">
+        <div class="sheet-title">结束这次专注？</div>
+        <div class="sheet-sub">
+          你已专注
+          <b class="tnum"
+            >{{ Math.floor(timer.elapsedSec / 60) }} 分 {{ timer.elapsedSec % 60 }} 秒</b
           >
-            <Check :size="18" />记录并结束（按实际时长）
-          </button>
-          <button
-            class="btn btn-danger btn-block mt8"
-            :disabled="finishing"
-            @click="finishManually(true)"
-          >
-            <X :size="18" />放弃（保留已专注时长）
-          </button>
-          <button class="btn btn-ghost btn-block mt8" :disabled="finishing" @click="closeSheet">
-            继续专注
-          </button>
-        </template>
+        </div>
+        <textarea
+          v-model="note"
+          class="note-input"
+          rows="2"
+          :disabled="finishing"
+          placeholder="备注：做了哪套真题 / 哪一章（可选）"
+        ></textarea>
+        <p v-if="finishError" class="finish-error" role="alert">{{ finishError }}</p>
+        <button
+          class="btn btn-tomato btn-block mt12"
+          :disabled="finishing"
+          @click="finishManually()"
+        >
+          <Check :size="18" />记录并结束（按实际时长）
+        </button>
+        <button
+          class="btn btn-danger btn-block mt8"
+          :disabled="finishing"
+          @click="finishManually(true)"
+        >
+          <X :size="18" />放弃（保留已专注时长）
+        </button>
+        <button
+          class="btn btn-ghost btn-block mt8"
+          :disabled="finishing"
+          autofocus
+          @click="closeSheet"
+        >
+          继续专注
+        </button>
+      </template>
 
-        <!-- 记录后 -->
-        <template v-else>
-          <FocusObject
-            v-if="finished"
-            class="result-object"
-            :kind="visualModeFor(finished, timer.lastFinished?.visualMode)"
-            :time="fmtClock(finished.actualSec)"
-            :elapsed="finished.actualSec"
-            :progress="finished.plannedMin ? finished.actualSec / (finished.plannedMin * 60) : 0"
-            phase="settling"
-          />
-          <div class="sheet-title">已记录</div>
-          <div class="sheet-sub">
-            实际专注
-            <b class="tnum"
-              >{{ Math.floor((finished?.actualSec || 0) / 60) }} 分
-              {{ (finished?.actualSec || 0) % 60 }} 秒</b
-            >
-          </div>
-          <div v-if="finishedTask" class="finished-task-result">
-            <p>关联任务：{{ finishedTask.title }}</p>
-            <p v-if="finishedTask.acceptCriteria">做完的标准：{{ finishedTask.acceptCriteria }}</p>
-            <p v-if="finishedTask.done">此任务已完成</p>
-            <button
-              v-else
-              class="btn btn-outline btn-block mt8"
-              :disabled="completingTask"
-              @click="completeTask(finishedTask)"
-            >
-              已达到标准，标记任务完成
-            </button>
-          </div>
-          <button class="btn btn-primary btn-block" @click="goMistake">
-            <NotebookPen :size="18" />顺手记一道错题
+      <!-- 记录后 -->
+      <template v-else>
+        <FocusObject
+          v-if="finished"
+          class="result-object"
+          :kind="visualModeFor(finished, timer.lastFinished?.visualMode)"
+          :time="fmtClock(finished.actualSec)"
+          :elapsed="finished.actualSec"
+          :progress="finished.plannedMin ? finished.actualSec / (finished.plannedMin * 60) : 0"
+          phase="settling"
+        />
+        <div class="sheet-title">已记录</div>
+        <div class="sheet-sub">
+          实际专注
+          <b class="tnum"
+            >{{ Math.floor((finished?.actualSec || 0) / 60) }} 分
+            {{ (finished?.actualSec || 0) % 60 }} 秒</b
+          >
+        </div>
+        <div v-if="finishedTask" class="finished-task-result">
+          <p>关联任务：{{ finishedTask.title }}</p>
+          <p v-if="finishedTask.acceptCriteria">做完的标准：{{ finishedTask.acceptCriteria }}</p>
+          <p v-if="finishedTask.done">此任务已完成</p>
+          <button
+            v-else
+            class="btn btn-outline btn-block mt8"
+            :disabled="completingTask"
+            @click="completeTask(finishedTask)"
+          >
+            已达到标准，标记任务完成
           </button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = false">完成</button>
-        </template>
-      </div>
-    </div>
+        </div>
+        <button class="btn btn-primary btn-block" @click="goMistake">
+          <NotebookPen :size="18" />顺手记一道错题
+        </button>
+        <button class="btn btn-ghost btn-block mt8" autofocus @click="sheet = false">完成</button>
+      </template>
+    </FocusDialog>
 
     <!-- 10 秒专注复盘 -->
     <FocusReviewModal
@@ -957,7 +978,6 @@ function openCustomPlan() {
   padding-top: 4px;
 }
 .notify-btn {
-  margin-left: auto;
   width: 44px;
   height: 44px;
   border-radius: 11px;
@@ -971,6 +991,7 @@ function openCustomPlan() {
 }
 
 .focus-workspace {
+  color: var(--focus-ink);
   --focus-ink: #4e2531;
   --focus-muted: #70434a;
   --focus-surface: #fff7f2;
@@ -988,6 +1009,20 @@ function openCustomPlan() {
   --card: var(--focus-surface);
   --glass: var(--focus-surface);
   --line: var(--focus-line);
+}
+.focus-workspace .nav-title {
+  margin: 0;
+}
+.focus-nav-actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.focus-workspace .notify-btn[class] {
+  color: var(--focus-muted);
+}
+.focus-workspace .input::placeholder {
+  color: var(--focus-muted);
 }
 .focus-hero {
   background: radial-gradient(ellipse at center, #ffd9c7, transparent 73%), var(--focus-surface);
@@ -1016,12 +1051,15 @@ function openCustomPlan() {
 @media (prefers-color-scheme: dark) {
   .focus-workspace {
     color-scheme: dark;
+    background: #251920;
+    border-radius: 18px;
     --focus-ink: #fff0e7;
     --focus-muted: #e5bdb0;
     --focus-surface: #342029;
     --focus-line: #69434a;
     --focus-action: #ffaca2;
     --focus-selected: #4a2b34;
+    --control-shadow-hover: 0 6px 16px #0e070a5c;
   }
   .focus-workspace .focus-hero {
     background: radial-gradient(ellipse at center, #653336, transparent 69%), #281c23;
@@ -1123,6 +1161,9 @@ function openCustomPlan() {
   flex-wrap: wrap;
   gap: 7px;
   margin-bottom: 12px;
+}
+.focus-workspace :is(.cfg-label, .nav-title, .sheet-title) {
+  color: var(--focus-ink);
 }
 .focus-workspace .mode-btn[class] {
   flex: 1 0 auto;
@@ -1248,40 +1289,6 @@ function openCustomPlan() {
   border-color: var(--primary);
 }
 /* 底部弹层 */
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 150;
-  animation: fade 0.15s ease;
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.sheet {
-  width: 100%;
-  max-width: 520px;
-  background: #fff;
-  border-radius: 22px 22px 0 0;
-  padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
-  animation: up 0.2s ease;
-}
-@keyframes up {
-  from {
-    transform: translateY(40px);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
 .sheet-title {
   font-size: 16px;
   font-weight: 800;

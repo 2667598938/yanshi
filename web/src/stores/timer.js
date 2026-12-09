@@ -96,6 +96,7 @@ export const useTimerStore = defineStore('timer', {
     startError: '',
     leaseLost: !!loadCurrent()?.leaseLost,
     now: clockNow(),
+    reviewedFocusId: null,
     lastFinished: null, // { session, at, auto }
     ...loadCycle(),
     persisting: false,
@@ -341,6 +342,7 @@ export const useTimerStore = defineStore('timer', {
       this.sessions = []
       this.loaded = false
       this.lastFinished = null
+      this.reviewedFocusId = null
       return this.resumeOnLoad()
     },
 

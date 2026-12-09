@@ -121,6 +121,7 @@ const isLong = computed(() => props.time.length > 5)
             />
           </g>
           <g
+            v-if="fill > 0"
             :opacity="Math.min(1, fill * 3)"
             class="fruit-bubbles"
             :clip-path="paint('liquid-clip')"
@@ -488,6 +489,9 @@ const isLong = computed(() => props.time.length > 5)
   [data-phase='settling'] .exam-clock .exam-time {
     animation: display-lock 480ms steps(1, end) both;
   }
+  [data-phase='restReady'] .steam path {
+    animation: none;
+  }
   [data-phase='restReady'] .steam {
     animation: steam-release 520ms ease-out both;
   }
@@ -659,6 +663,9 @@ const isLong = computed(() => props.time.length > 5)
   .grains,
   .last-grain,
   .candle-smoke,
+  [data-phase='restReady'] .steam path {
+    animation: none;
+  }
   [data-phase='restReady'] .steam {
     display: none;
   }
