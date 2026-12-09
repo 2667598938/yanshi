@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-06-PAYMENT-AVAILABILITY",
-    "scope": "待支付订单的渠道可用状态及人工、沙箱流程",
+    "task_id": "UB-07-SEGMENT-PREVIEW",
+    "scope": "分群规则、预览请求与成员结果一致性",
     "workspace": "/workspace/yanshi",
-    "target_branch": "fix/unbound-closed-payment-channel",
+    "target_branch": "fix/unbound-segment-preview",
     "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
-    "code_base_ref": "09c8f1a9c3a72f3de9d11663472cb716a86a1f39",
-    "current_action": "#204 隔离联调通过，代码和证据在 #214，待独立审计。",
-    "next_task_id": "UB-07-SEGMENT-PREVIEW",
-    "next_action": "按 #201 修复分群条件变化后仍把旧人数当作当前预览的缺陷。",
+    "code_base_ref": "73767daa6f03ddc521cec7823c7455be2f08861b",
+    "current_action": "#201 隔离联调通过，代码和证据在 #215，等待独立审计。",
+    "next_task_id": "UB-05-AI-LEGACY-HISTORY",
+    "next_action": "按 #198 修复旧 AI 会话的成功消息续接，复验失败和中断状态、额度与幂等。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 214
+    "current_pr": 215
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,33 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-07-SEGMENT-PREVIEW",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "分群规则变化后清除过时预览",
+      "target_branch": "fix/unbound-segment-preview",
+      "base_branch": "fix/unbound-closed-payment-channel",
+      "pr": 215,
+      "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
+      "code_base_ref": "73767daa6f03ddc521cec7823c7455be2f08861b",
+      "candidate_sha": "79665f6012004b440cd1d9f10e38cd897d5d466c",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/AdminSegmentsView.vue",
+        "web/tests/admin-segment-preview.test.js",
+        "docs/user-segments-operation.md",
+        "docs/unbound/evidence/segment-preview/"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/segment-preview/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/215"
+      }
+    },
     {
       "id": "UB-06-PAYMENT-AVAILABILITY",
       "owner": "codex-current",
