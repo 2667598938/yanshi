@@ -1,0 +1,1 @@
+Study space redesign candidate based on existing /spaces route from 2e9aebce. Preserves / home entry, civil is unavailable. Uses existing useVisualMotion. Standalone fixture tested Chromium; no Vue project build or actual route validation. No remote write. Static SVG geometry and CSS movement are implemented; no real civil backend.

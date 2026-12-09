@@ -1,0 +1,8 @@
+{
+  "distinct_needle_transforms": 18,
+  "dialog_escape": true,
+  "enter_intent": true,
+  "mobile_overflow": false,
+  "reduced_motion": true,
+  "fixture_only": true
+}
