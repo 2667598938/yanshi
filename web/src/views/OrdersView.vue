@@ -129,7 +129,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="back" @click="router.push('/vip')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">{{ orderNo ? '订单详情' : '我的订单' }}</div>
@@ -400,4 +400,9 @@ textarea {
   color: var(--faint);
   line-height: 1.8;
 }
+</style>
+
+<style scoped>
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 :is(.order-card,.pay-card){border:1px solid var(--line);border-radius:16px;}.ub-r2 :is(.amount,.mono){font-variant-numeric:tabular-nums;}.ub-r2 .amount{letter-spacing:-.02em;}.ub-r2 .row{gap:10px;}.ub-r2 .order-row{padding-block:14px;gap:10px;}.ub-r2 :is(.order-title,.order-sub,.pay-link){overflow-wrap:anywhere;}.ub-r2 .order-right{flex-shrink:0;}.ub-r2 :is(.primary,.ghost){min-height:42px;}.ub-r2 .refund-item{border-radius:10px;}
 </style>
