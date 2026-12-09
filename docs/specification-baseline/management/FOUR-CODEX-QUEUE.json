@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-04B-CALENDAR-TASK-CREATION",
-    "scope": "选中日期新建任务与一次同步落库",
+    "task_id": "UB-04B-CALENDAR-TASK-ACTIONS",
+    "scope": "排期任务完成、重开及真实专注联动",
     "workspace": "/workspace/yanshi",
-    "target_branch": "feat/unbound-calendar-task-creation",
+    "target_branch": "feat/unbound-calendar-task-actions",
     "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
-    "code_base_ref": "0a960aaca72c5db37ffd39c181d8e2f9b8e8c13c",
-    "current_action": "#221 候选已回读，实际浏览器通过，等待独立审计。",
-    "next_task_id": "UB-04B-CALENDAR-TASK-ACTIONS",
-    "next_action": "为日历任务接续现有完成、重开和关联专注操作，保持任务及计时状态独立。",
+    "code_base_ref": "4da3709c2b89b30e3638a00610670eaab31c6b7a",
+    "current_action": "#222 候选已回读，真实计时租约、任务同步及组合树回归已通过，等待独立审计。",
+    "next_task_id": "UB-04B-FIXED-SCHEDULE",
+    "next_action": "核对 PLAN-D03 固定日程、可用窗口与弹性时间的正式合同，在现有日排期上接续可实施的时间块与冲突预览。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 221
+    "current_pr": 222
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,33 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-04B-CALENDAR-TASK-ACTIONS",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "在排期日历完成、重开和开启关联专注",
+      "target_branch": "feat/unbound-calendar-task-actions",
+      "base_branch": "feat/unbound-calendar-task-creation",
+      "pr": 222,
+      "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
+      "code_base_ref": "4da3709c2b89b30e3638a00610670eaab31c6b7a",
+      "candidate_sha": "4bc147f9fcc7fce3fc67560a34626d3922d45653",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "web/src/components/TaskWeekPlanner.vue",
+        "web/src/views/TasksView.vue",
+        "docs/unbound/evidence/calendar-task-actions/",
+        "docs/unbound/motion.md"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/calendar-task-actions/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/222"
+      }
+    },
     {
       "id": "UB-04B-CALENDAR-TASK-CREATION",
       "owner": "codex-current",
