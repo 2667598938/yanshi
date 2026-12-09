@@ -32,7 +32,7 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 | UB-01 | 默认品牌和旧缓存兼容、启动聚合、登录视觉、导航标识 | INTEGRATION_PASSED |
 | UB-02 | 六种计时物件、视觉生命周期、计时业务状态接入 | INTEGRATION_PASSED |
 | UB-03A | 双学习空间入口、首页优先级与原工具保留 | INTEGRATION_PASSED |
-| UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | IN_PROGRESS，认证渠道状态、找回与页面搜索已通过隔离联调 |
+| UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | IN_PROGRESS，认证渠道状态、找回、页面搜索及首页轮播已通过隔离联调 |
 | UB-04A | 统计环图、趋势插值及键盘日期入口 | INTEGRATION_PASSED |
 | UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | IN_PROGRESS，日周月排期、统计日详情、预算、日容量预览、任务与专注联动及梦校相册已通过隔离联调 |
 | UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | IN_PROGRESS，AI 旧会话续接已通过本机网关联调 |
@@ -70,3 +70,10 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 - 实现文件是 `CampusAlbum.vue` 和 `DreamWallView.vue`。目录取 `GET /schools` 和按账号隔离的本地缓存。图片通过已有 `BlobImage` 和 `GET /attachments/view` 按权限加载。原上传使用 `POST /attachments/image` 及 `POST /schools/{key}/album`。本切片未调整接口及排序规则。
 - 方向键、触控滑动和直达编号可切图；Esc 从全屏回到相册，再返回触发卡片。快速切图和中断后以最新图片为准。请求失败显示重试。选中照片与缩放状态随关闭或刷新清除；刷新保留 URL 指定学校。全屏暂停原梦校自动轮播。
 - Chromium 在七个视口验证、实测多帧不同的全屏照片宽度，切换减少动态效果后不运行共享位移动画。触控为 Chromium 输入验证。实际手机、逐帧性能、校徽独立入场、图片编辑重排和独立审计待验。[桌面 1440×900](evidence/dream-album/album-light-1440x900.png) · [手机 390×844](evidence/dream-album/album-light-390x844.png) · [深色 1440×900](evidence/dream-album/album-dark-1440x900.png) · [运行记录](evidence/dream-album/run.json)
+
+## UB-03B 考研首页梦校轮播
+
+- 路由为 `/`。用户只看到自己已选梦校的照片，开始学习按钮位于现有梦校区域正下方。总体布局、倒计时、学习摘要及开始学习原有行为继续沿用。
+- 图层在 `SchoolHero.vue`，首页入口在 `HomeView.vue`。真实用户资料和 `GET /schools` 决定校园相册，`BlobImage` 使用真实附件接口和本账号缓存。临时轮播位置刷新回第一张，账号或目标变化清除旧图层。离开视口、页面切到后台、系统减少动态效果及卡片获得交互焦点时不自动轮播。
+- 新图完全加载后叠入，旧图退出。图片失败保留当前图并提供重试。Chromium 使用真实 FastAPI、七个视口及媒体设置。系统深色截图记录的是系统设置下的实际首页样式，整个首页的深色底色仍待完成。正式设备、高负荷性能、其余首页动效及独立审计待验。
+- [桌面 1440×900](evidence/home-campus/home-campus-1440x900.png) · [手机 390×844](evidence/home-campus/home-campus-390x844.png) · [系统深色设置 1440×900](evidence/home-campus/home-campus-system-dark-1440x900.png) · [两层连续采样与真实校验](evidence/home-campus/run.json)
