@@ -130,7 +130,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-studio">
     <div class="nav">
       <button class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">网站装修</div>
@@ -752,4 +752,9 @@ button:disabled {
     min-width: calc(100% - 70px);
   }
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .workspace{gap:16px;}.ub-studio .editor,.ub-studio .preview-wrap{min-width:0;}.ub-studio .preview-wrap{border:1px solid var(--line);border-radius:16px;}.ub-studio .preview{border-radius:12px;overflow:hidden;}.ub-studio .preview-nav,.ub-studio .preview-hero,.ub-studio .preview-footer{transition:background-color .25s,color .25s,border-color .25s;}.ub-studio .version-row{gap:10px;padding-block:12px;}.ub-studio .v-main{min-width:0;overflow-wrap:anywhere;}.ub-studio .field-group{padding-block:8px;}.ub-studio .preview-tip{line-height:1.65;}
 </style>
