@@ -183,7 +183,7 @@ function editDetail() {
     </div>
   </div>
 
-  <div class="mistake-workspace">
+  <div class="mistake-workspace unbound-r2">
     <div class="page">
       <!-- 待复习提醒 -->
       <div class="due-card" :class="{ hot: dueList.length }">
@@ -234,6 +234,11 @@ function editDetail() {
           :key="m.id"
           class="mk-card"
           :class="{ mastered: m.mastered }"
+          role="button"
+          tabindex="0"
+          :aria-label="`复习错题：${m.content || m.chapter || '图片错题'}`"
+          @keydown.enter.self.prevent="open(m)"
+          @keydown.space.self.prevent="open(m)"
           @click="open(m)"
         >
           <div v-if="m.images?.length" class="mk-thumb">
@@ -296,7 +301,7 @@ function editDetail() {
             }}</span>
           </template>
         </div>
-        <div class="stage-track">
+        <div class="stage-track" role="progressbar" aria-label="错题复习周期" aria-valuemin="0" :aria-valuemax="REVIEW_INTERVALS.length" :aria-valuenow="detail.mastered ? REVIEW_INTERVALS.length : Math.max(0, Math.min(REVIEW_INTERVALS.length, detail.stage))">
           <div
             v-for="n in REVIEW_INTERVALS.length"
             :key="n"
@@ -813,4 +818,42 @@ function editDetail() {
   color: var(--red);
   border-color: #f3d1d1;
 }
+</style>
+
+<style scoped>
+/* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
+@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
+@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+@media(prefers-reduced-motion:reduce) {
+  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+}
+.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
+.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
+.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
+.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
+.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
+.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
+.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
+.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
+.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
+.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
+.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
+.unbound-r2 .btn-primary { background:var(--ub-blue); }
+.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
+@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
+.unbound-r2 .due-card{border:1px solid var(--ub-stroke);background:var(--ub-panel);box-shadow:0 4px 18px #243a5e08;}
+.unbound-r2 .due-card.hot{background:var(--ub-panel);border-inline-start:4px solid #d99a45;}
+.unbound-r2 .due-num{font-size:22px;letter-spacing:-.025em;}
+.unbound-r2 .filter-row{gap:6px;padding-block:14px;}
+.unbound-r2 .fpill{min-height:38px;}
+.unbound-r2 .mk-list{display:grid;gap:10px;}
+.unbound-r2 .mk-card{border:1px solid var(--ub-stroke);border-radius:15px;background:var(--ub-panel);transition:border-color .2s,box-shadow .2s;}
+.unbound-r2 .mk-card.mastered{border-inline-start:3px solid #269b82;}
+.unbound-r2 .mk-body{min-width:0;}.unbound-r2 .mk-content{overflow-wrap:anywhere;}
+.unbound-r2 .stage-seg.on{background:#269b82;transform-origin:left;animation:ub-r2-grow-x .35s both;}
+.unbound-r2 .dk-block{border-inline-start:3px solid var(--ub-blue);padding:12px;border-radius:9px;animation:ub-r2-rise .22s both;}
+@media(hover:hover) and (pointer:fine){.unbound-r2 .mk-card:hover{border-color:var(--ub-blue);box-shadow:0 5px 15px #245cb910;}}
+@media(max-width:520px){.unbound-r2 .mk-card{padding:12px;}.unbound-r2 .filter-row{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;}}
 </style>
