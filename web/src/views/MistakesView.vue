@@ -225,7 +225,8 @@ function editDetail() {
       </select>
       <div v-if="!list.length" class="empty-card">
         <Brain :size="30" />
-        <div>还没有错题，专注结束后可一键收录</div>
+        <div>{{ mistakes.sorted.length ? '没有符合当前筛选的错题' : '还没有错题，专注结束后可一键收录' }}</div>
+        <button v-if="mistakes.sorted.length" type="button" class="btn btn-outline btn-sm ub-clear-filter" @click="filterSub = ''; search = ''; reviewStatusFilter = 'all'">清除筛选</button>
       </div>
 
       <div class="mk-list">
@@ -856,4 +857,9 @@ function editDetail() {
 .unbound-r2 .dk-block{border-inline-start:3px solid var(--ub-blue);padding:12px;border-radius:9px;animation:ub-r2-rise .22s both;}
 @media(hover:hover) and (pointer:fine){.unbound-r2 .mk-card:hover{border-color:var(--ub-blue);box-shadow:0 5px 15px #245cb910;}}
 @media(max-width:520px){.unbound-r2 .mk-card{padding:12px;}.unbound-r2 .filter-row{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;}}
+</style>
+
+<style scoped>
+.unbound-r2 .mk-card.mastered { opacity:1; }
+.ub-clear-filter { margin-top:10px; min-height:40px; }
 </style>
