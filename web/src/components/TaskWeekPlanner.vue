@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { CalendarClock, ChevronLeft, ChevronRight, GripVertical, Undo2 } from 'lucide-vue-next'
+import TaskDayLoad from './TaskDayLoad.vue'
 import { useTasksStore } from '../stores/tasks'
 import {
   addDaysKey,
@@ -279,6 +280,8 @@ function dropTask(event, day) {
         <span v-else aria-hidden="true"></span>
       </template>
     </div>
+
+    <TaskDayLoad v-if="period === 'day'" :tasks="columns[0].entries" />
 
     <div v-if="message || (error && !dateForm)" class="week-feedback">
       <p v-if="error && !dateForm" role="alert">{{ error }}</p>

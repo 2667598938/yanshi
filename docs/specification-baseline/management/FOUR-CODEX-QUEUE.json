@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-04B-CALENDAR-VIEWS",
-    "scope": "月历、单日视图及排期编辑返回",
+    "task_id": "UB-04B-DAILY-BUDGET",
+    "scope": "日排期时间预算、任务估时负荷与离线冲突",
     "workspace": "/workspace/yanshi",
-    "target_branch": "feat/unbound-task-calendar-views",
+    "target_branch": "feat/unbound-task-day-budget",
     "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
-    "code_base_ref": "8bfa1869b91b09d4b166dc419313447181f77365",
-    "current_action": "#219 候选已回读，真实浏览器通过，等待独立审计。",
-    "next_task_id": "UB-04B-DAILY-BUDGET",
-    "next_action": "为日排期增加可配置时间预算与任务估时负荷，显式展示超载和未估时。",
+    "code_base_ref": "d36e3ea5cc1f770043022fbabaac5c0b16d9d269",
+    "current_action": "#220 候选已回读，实际偏好同步及浏览器通过，等待独立审计。",
+    "next_task_id": "UB-04B-CALENDAR-TASK-CREATION",
+    "next_action": "从当前选中日期直接新建任务，在同一事务写入原定与当前排期，独立设置截止。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 219
+    "current_pr": 220
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,40 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-04B-DAILY-BUDGET",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "日排期显示可配置时间预算与估时负荷",
+      "target_branch": "feat/unbound-task-day-budget",
+      "base_branch": "feat/unbound-task-calendar-views",
+      "pr": 220,
+      "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
+      "code_base_ref": "d36e3ea5cc1f770043022fbabaac5c0b16d9d269",
+      "candidate_sha": "349b29c913a957396ccbf3534f89f5649f18c5c9",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "docs/unbound/evidence/task-day-budget/",
+        "docs/unbound/motion.md",
+        "server/app/schemas/sync.py",
+        "server/app/services/sync.py",
+        "server/app/tests/test_preferences.py",
+        "web/src/components/TaskDayLoad.vue",
+        "web/src/components/TaskWeekPlanner.vue",
+        "web/src/components/ConflictDialog.vue",
+        "web/src/stores/learningSettings.js",
+        "web/src/sync/engine.js",
+        "web/tests/learning-settings.test.js"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/task-day-budget/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/220"
+      }
+    },
     {
       "id": "UB-04B-CALENDAR-VIEWS",
       "owner": "codex-current",

@@ -1,0 +1,18 @@
+{
+  "browser": "156.0.8078.79",
+  "desktopWidth": 1440,
+  "mobileWidth": 360,
+  "unsetBudgetAndUnknownEstimatesAreExplicit": true,
+  "onlyScheduledTasksCount": true,
+  "budgetAndClearSynced": true,
+  "offlineConflictAndCloudReload": true,
+  "budgetFillScaleSamples": [
+    1,
+    0.89,
+    0.794,
+    0.72
+  ],
+  "darkAndReducedMotion": true,
+  "guestBudgetPersistsLocally": true,
+  "pageErrors": []
+}

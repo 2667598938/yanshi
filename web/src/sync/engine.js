@@ -40,7 +40,7 @@ const TYPE_LABEL = {
   task: '任务',
   mistake: '错题',
   userSchool: '梦校',
-  preferences: '专注与休息设置',
+  preferences: '学习偏好',
   profile: '个人资料',
 }
 
