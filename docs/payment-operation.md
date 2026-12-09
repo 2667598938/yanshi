@@ -20,6 +20,8 @@
 
 凭证齐全的判定在服务端完成；后台 `GET /api/v1/admin/commerce/config` 会返回 `online_enabled`、`wechat_configured`、`alipay_configured`，用于核对，不返回任何密钥内容。
 
+会员页与订单详情使用 `GET /api/v1/commerce/products` 的 `purchasable` 决定是否显示在线支付操作。渠道关闭或状态读取失败时，待支付订单仍可查看。
+
 ## 环境变量
 
 ```dotenv
