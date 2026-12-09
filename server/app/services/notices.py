@@ -94,28 +94,32 @@ def _audience_ok(db, row, user):
 
 
 def active_notices(db, user, placement="message"):
-    rows = db.scalars(
+    limit = 30
+    at = utcnow()
+    query = (
         select(Notice)
         .where(Notice.status == "published")
-        .order_by(Notice.pinned.desc(), Notice.priority.desc(), Notice.id.desc())
-        .limit(30)
-    ).all()
-    items = []
-    for row in rows:
-        if not _active(row) or not _audience_ok(db, row, user):
-            continue
-        if placement not in {"all", "message"} and placement not in set(row.placements or []):
-            continue
-        items.append(payload(row))
-    items.sort(
-        key=lambda item: (
-            item["audience"] != "all",
-            item["pinned"],
-            item["priority"],
-            item["id"],
-        ),
-        reverse=True,
+        .order_by(
+            (Notice.audience != "all").desc(),
+            Notice.pinned.desc(),
+            Notice.priority.desc(),
+            Notice.id.desc(),
+        )
+        .execution_options(yield_per=limit)
     )
+    items = []
+    rows = db.scalars(query)
+    try:
+        for row in rows:
+            if placement not in {"all", "message"} and placement not in (row.placements or []):
+                continue
+            if not _active(row, at) or not _audience_ok(db, row, user):
+                continue
+            items.append(payload(row))
+            if len(items) == limit:
+                break
+    finally:
+        rows.close()
     return items
 
 

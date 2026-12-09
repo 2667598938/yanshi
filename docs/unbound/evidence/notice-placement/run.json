@@ -1,0 +1,21 @@
+{
+  "browser": "156.0.8078.79",
+  "cases": [
+    {
+      "unrelatedPopups": 29,
+      "homeMatches": 1,
+      "popupMatches": 29
+    },
+    {
+      "unrelatedPopups": 30,
+      "homeMatches": 1,
+      "popupMatches": 30
+    },
+    {
+      "unrelatedPopups": 32,
+      "homeMatches": 1,
+      "popupMatches": 30
+    }
+  ],
+  "pageErrors": []
+}

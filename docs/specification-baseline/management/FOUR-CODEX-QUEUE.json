@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-03B-SSE",
-    "scope": "公告与消息 SSE 重连、详情期间补读及公告隐藏状态",
+    "task_id": "UB-03B-NOTICE-FEED",
+    "scope": "公告可见性筛选与上限",
     "workspace": "/workspace/yanshi",
-    "target_branch": "fix/unbound-realtime-catchup",
+    "target_branch": "fix/unbound-notice-placement",
     "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
-    "code_base_ref": "91e88f1fa3b806794fdd9c408b12c53fab68de32",
-    "current_action": "已推送和回读 #211；Chromium 验证真实接口和重新连接，等待独立审计。",
-    "next_task_id": "UB-03B-NOTICE-FEED",
-    "next_action": "处理 #200 的公告筛选与条数上限，保持现有受众、排序和已读统计。",
+    "code_base_ref": "6ab9c4a66df8721f74440de7581dfb7df5752ede",
+    "current_action": "#200 实测通过，代码及证据在 #212，等待独立审计。",
+    "next_task_id": "UB-07-APPEARANCE-AUDIT",
+    "next_action": "按 #205 修复装修变更与审计的事务一致性，复验管理员草稿、发布和回滚。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 211
+    "current_pr": 212
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,33 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-03B-NOTICE-FEED",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "按当前用户与展位筛选公告后应用上限",
+      "target_branch": "fix/unbound-notice-placement",
+      "base_branch": "fix/unbound-realtime-catchup",
+      "pr": 212,
+      "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
+      "code_base_ref": "6ab9c4a66df8721f74440de7581dfb7df5752ede",
+      "candidate_sha": "dbd2f0bd6c2ea2ad5a46cf3b3fd0b06809f788e0",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "server/app/services/notices.py",
+        "server/app/tests/test_notices.py",
+        "docs/notice-operation.md",
+        "docs/unbound/evidence/notice-placement/"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/notice-placement/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/212"
+      }
+    },
     {
       "id": "UB-03B-SSE",
       "owner": "codex-current",
