@@ -140,6 +140,8 @@ const trend = computed(() =>
   })),
 )
 const trendMax = computed(() => Math.max(60, ...trend.value.map((x) => x.min)))
+const trendSelection = ref(null)
+const selectedTrend = computed(() => trend.value[trendSelection.value ?? trend.value.length - 1] || trend.value.at(-1))
 
 // ===== 热力图 =====
 const view = ref('recent')
@@ -661,11 +663,22 @@ function exportCsv() {
               <option v-for="s in subjects.active" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
           </div>
+          <div v-if="selectedTrend" class="ub-trend-selection" aria-live="polite">
+            <span>{{ selectedTrend.label }}</span>
+            <strong>{{ fmtMinutes(selectedTrend.min) }}</strong>
+          </div>
           <div class="bars">
             <div
               v-for="(w, i) in trend"
               :key="i"
-              class="bar-col"
+              class="bar-col ub-trend-hit"
+              role="button"
+              tabindex="0"
+              :aria-label="`${w.label} · ${w.min} 分钟`"
+              :aria-pressed="i === (trendSelection ?? trend.length - 1)"
+              @click="trendSelection = i"
+              @keydown.enter.self.prevent="trendSelection = i"
+              @keydown.space.self.prevent="trendSelection = i"
               :title="`${w.label} · ${w.min} 分钟`"
             >
               <div
@@ -1530,4 +1543,12 @@ a.tri-card:hover {
 .unbound-r2 .day-detail {border:1px solid var(--ub-stroke); border-radius:14px;}
 @media(min-width:960px){.unbound-r2 .triad{gap:14px;}.unbound-r2 .card-title{font-size:16px;}.unbound-r2 .mobile-section-nav{display:none;}}
 @media(max-width:520px){.unbound-r2 .triad{gap:6px;}.unbound-r2 .tri-card{padding-inline:7px;}.unbound-r2 .legend-row{gap:6px;}}
+</style>
+
+<style scoped>
+.ub-trend-selection { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:10px 0 14px; padding:10px 13px; border:1px solid var(--line); border-radius:10px; color:var(--sub); }
+.ub-trend-selection strong { color:var(--ink); font-variant-numeric:tabular-nums; }
+.ub-trend-hit { cursor:pointer; border-radius:6px; }
+.ub-trend-hit[aria-pressed='true'] .bar { outline:2px solid var(--primary); outline-offset:2px; }
+.ub-trend-hit:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
 </style>
