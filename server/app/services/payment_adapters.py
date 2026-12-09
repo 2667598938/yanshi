@@ -33,6 +33,16 @@ class PaymentIntent:
 
 
 @dataclass
+class RefundResult:
+    provider: str
+    refund_no: str
+    provider_refund_no: str
+    status: str
+    amount_cents: int
+    raw: dict
+
+
+@dataclass
 class WebhookEvent:
     event_id: str
     order_no: str
@@ -212,6 +222,92 @@ class WechatPayAdapter:
             },
         )
 
+    @staticmethod
+    def _refund_status(value):
+        return {
+            "SUCCESS": "success",
+            "PROCESSING": "processing",
+            "ABNORMAL": "failed",
+            "CLOSED": "failed",
+        }.get(str(value or "").upper(), "processing")
+
+    def create_refund(
+        self, order_no, refund_no, amount_cents, total_cents, reason="", client=None
+    ):
+        if not self.configured():
+            raise PaymentError("微信支付商户凭证未配置")
+        path = "/v3/refund/domestic/refunds"
+        body = json.dumps(
+            {
+                "out_trade_no": order_no,
+                "out_refund_no": refund_no,
+                "reason": (reason or "研时退款")[:80],
+                "amount": {
+                    "refund": int(amount_cents),
+                    "total": int(total_cents),
+                    "currency": "CNY",
+                },
+            },
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        headers = {
+            "Authorization": self._auth_header("POST", path, body),
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
+        try:
+            response = (client or httpx).post(
+                self.api_base + path, content=body, headers=headers, timeout=10
+            )
+            if response.status_code >= 400:
+                raise PaymentError(f"微信退款申请失败：HTTP {response.status_code}")
+            data = response.json()
+        except PaymentError:
+            raise
+        except (httpx.HTTPError, ValueError) as exc:
+            raise PaymentError("微信退款申请网络请求失败") from exc
+        provider_refund_no = str(data.get("refund_id") or "")
+        if not provider_refund_no:
+            raise PaymentError("微信退款申请未返回退款单号")
+        return RefundResult(
+            "wechat",
+            refund_no,
+            provider_refund_no,
+            self._refund_status(data.get("status")),
+            int((data.get("amount") or {}).get("refund") or amount_cents),
+            data,
+        )
+
+    def query_refund(self, refund_no, client=None):
+        if not self.configured():
+            raise PaymentError("微信支付商户凭证未配置")
+        path = f"/v3/refund/domestic/refunds/{refund_no}"
+        try:
+            response = (client or httpx).get(
+                self.api_base + path,
+                headers={"Authorization": self._auth_header("GET", path, "")},
+                timeout=10,
+            )
+            if response.status_code >= 400:
+                raise PaymentError(f"微信退款查询失败：HTTP {response.status_code}")
+            data = response.json()
+        except PaymentError:
+            raise
+        except (httpx.HTTPError, ValueError) as exc:
+            raise PaymentError("微信退款查询网络请求失败") from exc
+        provider_refund_no = str(data.get("refund_id") or "")
+        if not provider_refund_no:
+            raise PaymentError("微信退款查询未返回退款单号")
+        return RefundResult(
+            "wechat",
+            refund_no,
+            provider_refund_no,
+            self._refund_status(data.get("status")),
+            int((data.get("amount") or {}).get("refund") or 0),
+            data,
+        )
+
     def query(self, order_no, client=None):
         if not self.configured():
             raise PaymentError("微信支付商户凭证未配置")
@@ -342,6 +438,118 @@ class AlipayAdapter:
             currency="CNY",
             paid=paid,
             payload={"trade_status": params.get("trade_status", "")},
+        )
+
+    def _refund_response(self, text, node_key):
+        try:
+            data = json.loads(text)
+            node, raw_node = _json_node(text, node_key)
+        except (ValueError, PaymentError) as exc:
+            raise PaymentError("支付宝退款回包无法解析") from exc
+        signature = str(data.get("sign") or "")
+        if not signature:
+            raise PaymentError("支付宝退款回包缺少签名")
+        try:
+            _pem_public(self.settings.alipay_public_key).verify(
+                base64.b64decode(signature),
+                raw_node.encode(),
+                padding.PKCS1v15(),
+                hashes.SHA256(),
+            )
+        except PaymentError:
+            raise
+        except Exception as exc:
+            raise PaymentError("支付宝退款回包验签失败") from exc
+        return node
+
+    def create_refund(
+        self, order_no, refund_no, amount_cents, total_cents, reason="", client=None
+    ):
+        if not self.configured():
+            raise PaymentError("支付宝商户凭证未配置")
+        params = {
+            "app_id": self.settings.alipay_app_id,
+            "method": "alipay.trade.refund",
+            "format": "JSON",
+            "charset": "utf-8",
+            "sign_type": "RSA2",
+            "timestamp": datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d %H:%M:%S"),
+            "version": "1.0",
+            "biz_content": json.dumps(
+                {
+                    "out_trade_no": order_no,
+                    "refund_amount": f"{Decimal(int(amount_cents)) / 100:.2f}",
+                    "out_request_no": refund_no,
+                    "refund_reason": (reason or "研时退款")[:256],
+                },
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ),
+        }
+        params["sign"] = self._sign(params)
+        try:
+            response = (client or httpx).post(self.gateway, data=params, timeout=10)
+            if response.status_code >= 400:
+                raise PaymentError(f"支付宝退款申请失败：HTTP {response.status_code}")
+            text = response.text
+        except PaymentError:
+            raise
+        except httpx.HTTPError as exc:
+            raise PaymentError("支付宝退款申请网络请求失败") from exc
+        node = self._refund_response(text, "alipay_trade_refund_response")
+        if str(node.get("code") or "") != "10000":
+            raise PaymentError(str(node.get("sub_msg") or node.get("msg") or "支付宝退款失败"))
+        return RefundResult(
+            "alipay",
+            refund_no,
+            str(node.get("trade_no") or refund_no),
+            "success",
+            int(
+                (Decimal(str(node.get("refund_fee") or amount_cents / 100)) * 100).quantize(
+                    Decimal("1")
+                )
+            ),
+            node,
+        )
+
+    def query_refund(self, refund_no, client=None):
+        if not self.configured():
+            raise PaymentError("支付宝商户凭证未配置")
+        params = {
+            "app_id": self.settings.alipay_app_id,
+            "method": "alipay.trade.fastpay.refund.query",
+            "format": "JSON",
+            "charset": "utf-8",
+            "sign_type": "RSA2",
+            "timestamp": datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d %H:%M:%S"),
+            "version": "1.0",
+            "biz_content": json.dumps(
+                {"out_request_no": refund_no}, separators=(",", ":"), ensure_ascii=False
+            ),
+        }
+        params["sign"] = self._sign(params)
+        try:
+            response = (client or httpx).post(self.gateway, data=params, timeout=10)
+            if response.status_code >= 400:
+                raise PaymentError(f"支付宝退款查询失败：HTTP {response.status_code}")
+            text = response.text
+        except PaymentError:
+            raise
+        except httpx.HTTPError as exc:
+            raise PaymentError("支付宝退款查询网络请求失败") from exc
+        node = self._refund_response(text, "alipay_trade_fastpay_refund_query_response")
+        if str(node.get("code") or "") != "10000":
+            raise PaymentError(str(node.get("sub_msg") or node.get("msg") or "支付宝退款查询失败"))
+        status = "success" if node.get("refund_status") == "REFUND_SUCCESS" else "processing"
+        return RefundResult(
+            "alipay",
+            refund_no,
+            str(node.get("trade_no") or refund_no),
+            status,
+            int(
+                (Decimal(str(node.get("refund_amount") or 0)) * 100).quantize(Decimal("1"))
+            ),
+            node,
         )
 
     def query(self, order_no, client=None):

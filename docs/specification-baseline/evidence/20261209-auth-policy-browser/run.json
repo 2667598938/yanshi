@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-12-09T13:48:31+08:00",
+  "environment": {
+    "web": "http://127.0.0.1:27341",
+    "api": "http://127.0.0.1:8000"
+  },
+  "public_config": {
+    "auth_password_only": false,
+    "email_code_available": true,
+    "registration_open": true,
+    "enabled_auth_channels": [
+      "email"
+    ]
+  },
+  "checks": [
+    {
+      "name": "公开登录页默认邮箱验证码、注册、密码三个入口",
+      "result": "pass"
+    },
+    {
+      "name": "QQ 邮箱验证码注册并进入新手引导/首页",
+      "result": "pass",
+      "email": "browser-qq-134450@qq.com",
+      "nickname": "QQ验收134450"
+    },
+    {
+      "name": "退出后使用账号密码重新登录",
+      "result": "pass"
+    },
+    {
+      "name": "第三方按钮数量为 0，包含微信/QQ/GitHub/手机号",
+      "result": "pass",
+      "dom_counts": {
+        "tp-btn": 0,
+        "third-party-labels": 0
+      }
+    }
+  ],
+  "screenshots": [
+    "01-login-email-code.png",
+    "02-register-qq-email.png",
+    "03-registered-user.png",
+    "04-password-login-no-social.png",
+    "05-password-login-success.png"
+  ],
+  "sha256": {
+    "01-login-email-code.png": "0de47d582174bf82194b1fe59fe5a7bcd533c97835f2dc2d08c0b1c13aee57d9",
+    "02-register-qq-email.png": "4a9c0eb91c513d251447442f1674ed8606dbcd60f19eabe08c1965a3e6787c17",
+    "03-registered-user.png": "7b4c4f471fdc7ba902f1ed7816389fdb4273b0ba3d97b9a6d75b4578baa33942",
+    "04-password-login-no-social.png": "4be89cd5ff5f7b98f456d8faec4603177ec50ef398ac6c2b8d7ba44107311082",
+    "05-password-login-success.png": "7b4c4f471fdc7ba902f1ed7816389fdb4273b0ba3d97b9a6d75b4578baa33942"
+  }
+}

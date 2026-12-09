@@ -304,7 +304,17 @@ def admin_review_refund(
     )
     audit(db, request, "commerce.refund.review", admin.id, detail=f"{refund_no}:{body.decision}")
     db.commit()
-    return ok(commerce.refund_payload(row))
+    return ok(commerce.refund_payload(row, db))
+
+
+@router.post("/admin/commerce/refunds/{refund_no}/sync")
+def admin_sync_refund(
+    refund_no: str, request: Request, db=Depends(get_db), admin=Depends(get_admin)
+):
+    row = commerce.sync_refund(db, request.app.state.settings, admin, refund_no)
+    audit(db, request, "commerce.refund.sync", admin.id, detail=refund_no)
+    db.commit()
+    return ok(commerce.refund_payload(row, db))
 
 
 @router.get("/admin/commerce/finance")

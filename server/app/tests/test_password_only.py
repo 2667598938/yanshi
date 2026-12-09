@@ -1,12 +1,16 @@
-"""内测登录策略直接校验接口、旧验证码/票据、密码重置与管理员登录。"""
+"""应急登录总开关：开启时只剩密码登录；默认策略另见公开邮箱用例。"""
 
 from app.config import Settings
 from app.services.transient import digest
 from app.tests.conftest import login, read_latest_code
 
 
-def test_password_only_is_default():
-    assert Settings(_env_file=None).auth_password_only is True
+def test_default_policy_is_qq_email_code_password_and_registration():
+    settings = Settings(_env_file=None)
+    assert settings.auth_password_only is False
+    assert settings.auth_channels == "email"
+    assert settings.auth_email_domains == "qq.com"
+    assert settings.registration_open is True
 
 
 def test_beta_blocks_all_other_login_paths_even_existing_codes(client):
@@ -83,3 +87,53 @@ def test_beta_still_allows_password_reset(client):
     )
     assert response.status_code == 200, response.text
     assert login(client, "admin@test.com", "NewAdmin2028")["user"]["role"] == "admin"
+
+
+def test_qq_email_registration_password_and_code_login(client):
+    settings = client.app.state.settings
+    settings.auth_password_only = False
+    settings.auth_email_domains = "qq.com"
+    ah = {"Authorization": "Bearer " + login(client, "admin@test.com", "Admin2028")["access_token"]}
+    client.put("/api/v1/admin/config", headers=ah, json={"registration_open": True})
+    client.post(
+        "/api/v1/admin/members",
+        headers=ah,
+        json={"email": "qq-code@qq.com", "nickname": "验证码老用户", "password": "Friend2028"},
+    )
+    email = "qq-new@qq.com"
+    sent = client.post("/api/v1/auth/email-code", json={"email": email, "scene": "register"})
+    assert sent.status_code == 200, sent.text
+    code = read_latest_code(settings.mail_directory)
+    registered = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "password": "Password2026",
+            "nickname": "QQ新同学",
+            "code": code,
+            "accepted_terms": True,
+        },
+    )
+    assert registered.status_code == 200, registered.text
+    assert registered.json()["data"]["user"]["email"] == email
+
+    login_session = login(client, email, "Password2026")
+    assert login_session["user"]["nickname"] == "QQ新同学"
+
+    sent = client.post(
+        "/api/v1/auth/email-code", json={"email": "qq-code@qq.com", "scene": "login"}
+    )
+    assert sent.status_code == 200, sent.text
+    code = read_latest_code(settings.mail_directory)
+    code_login = client.post(
+        "/api/v1/auth/email-login",
+        json={"email": "qq-code@qq.com", "code": code, "accepted_terms": True},
+    )
+    assert code_login.status_code == 200, code_login.text
+    assert code_login.json()["data"]["user"]["email"] == "qq-code@qq.com"
+
+    rejected = client.post(
+        "/api/v1/auth/email-code", json={"email": "not-qq@example.com", "scene": "login"}
+    )
+    assert rejected.status_code == 400
+    assert "QQ 邮箱" in rejected.text

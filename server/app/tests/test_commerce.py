@@ -167,3 +167,120 @@ def test_token_product_grants_wallet_and_rejects_after_use(client):
     )
     assert reviewed.status_code == 409, reviewed.text
     assert "人工" in reviewed.json()["message"]
+
+
+def _make_paid_sandbox_membership(client, admin_headers, member_headers, key):
+    order = client.post(
+        "/api/v1/commerce/orders",
+        headers=member_headers,
+        json={"sku": "vip_monthly", "idempotency_key": key},
+    ).json()["data"]
+    client.post(
+        f"/api/v1/commerce/orders/{order['order_no']}/pay",
+        headers=member_headers,
+        json={"provider": "sandbox"},
+    )
+    paid = client.post(f"/api/v1/commerce/orders/{order['order_no']}/sandbox-pay", headers=member_headers)
+    assert paid.status_code == 200, paid.text
+    return order
+
+
+def test_online_wechat_refund_settles_and_revokes_membership(client, monkeypatch):
+    from app.models import CommerceOrder, CommercePayment
+    from app.services import payment_adapters
+
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": "sandbox"})
+    member_user = member(client, ah, email="online-refund@test.com")
+    mh = h(member_user["access_token"])
+    order = _make_paid_sandbox_membership(client, ah, mh, "online-refund-001")
+    with client.app.state.session_factory() as db:
+        row = db.query(CommerceOrder).filter_by(order_no=order["order_no"]).one()
+        payment = db.query(CommercePayment).filter_by(order_id=row.id, status="paid").one()
+        payment.provider = "wechat"
+        payment.provider_trade_no = "420000-refund-1"
+        db.commit()
+
+    calls = []
+
+    class FakeAdapter:
+        def create_refund(self, order_no, refund_no, amount_cents, total_cents, reason=""):
+            calls.append((order_no, refund_no, amount_cents, total_cents))
+            return payment_adapters.RefundResult(
+                "wechat", refund_no, "5030000001", "success", amount_cents, {}
+            )
+
+    monkeypatch.setattr(
+        "app.services.commerce.payment_adapters.adapter_for", lambda settings, provider: FakeAdapter()
+    )
+    refund = client.post(
+        "/api/v1/commerce/refunds",
+        headers=mh,
+        json={"order_no": order["order_no"], "reason": "在线渠道退款"},
+    )
+    assert refund.status_code == 200, refund.text
+    refund_no = refund.json()["data"]["refund_no"]
+    reviewed = client.post(
+        f"/api/v1/admin/commerce/refunds/{refund_no}/review",
+        headers=ah,
+        json={"decision": "approve", "note": "渠道退款"},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    data = reviewed.json()["data"]
+    assert data["status"] == "success"
+    assert data["provider_refund_no"] == "5030000001"
+    assert calls and calls[0][1] == refund_no
+    assert client.get("/api/v1/vip/status", headers=mh).json()["data"]["is_vip"] is False
+
+
+def test_online_alipay_processing_refund_sync_then_settles(client, monkeypatch):
+    from app.models import CommerceOrder, CommercePayment
+    from app.services import payment_adapters
+
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": "sandbox"})
+    member_user = member(client, ah, email="online-sync@test.com")
+    mh = h(member_user["access_token"])
+    order = _make_paid_sandbox_membership(client, ah, mh, "online-refund-002")
+    with client.app.state.session_factory() as db:
+        row = db.query(CommerceOrder).filter_by(order_no=order["order_no"]).one()
+        payment = db.query(CommercePayment).filter_by(order_id=row.id, status="paid").one()
+        payment.provider = "alipay"
+        payment.provider_trade_no = "2026120922009"
+        db.commit()
+
+    class FakeAdapter:
+        def create_refund(self, order_no, refund_no, amount_cents, total_cents, reason=""):
+            return payment_adapters.RefundResult(
+                "alipay", refund_no, "2026120922009", "processing", amount_cents, {}
+            )
+
+        def query_refund(self, refund_no):
+            return payment_adapters.RefundResult(
+                "alipay", refund_no, "2026120922009", "success", 1900, {}
+            )
+
+    monkeypatch.setattr(
+        "app.services.commerce.payment_adapters.adapter_for", lambda settings, provider: FakeAdapter()
+    )
+    refund = client.post(
+        "/api/v1/commerce/refunds",
+        headers=mh,
+        json={"order_no": order["order_no"], "reason": "异步退款"},
+    )
+    refund_no = refund.json()["data"]["refund_no"]
+    reviewed = client.post(
+        f"/api/v1/admin/commerce/refunds/{refund_no}/review",
+        headers=ah,
+        json={"decision": "approve"},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    assert reviewed.json()["data"]["status"] == "processing"
+    assert client.get("/api/v1/vip/status", headers=mh).json()["data"]["is_vip"] is True
+
+    synced = client.post(f"/api/v1/admin/commerce/refunds/{refund_no}/sync", headers=ah)
+    assert synced.status_code == 200, synced.text
+    assert synced.json()["data"]["status"] == "success"
+    assert client.get("/api/v1/vip/status", headers=mh).json()["data"]["is_vip"] is False

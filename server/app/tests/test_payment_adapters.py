@@ -4,6 +4,7 @@ import base64
 import json
 import time
 from types import SimpleNamespace
+from urllib.parse import parse_qsl
 
 import httpx
 import pytest
@@ -219,3 +220,117 @@ def test_alipay_query_verifies_raw_response_node():
     assert event.order_no == "YS20261209004"
     assert event.provider_trade_no == "2026120922002"
     assert event.amount_cents == 2900
+
+
+def test_wechat_refund_create_and_query_status():
+    _, platform_public = pem_pair()
+    settings = wechat_settings(platform_public)
+    adapter = WechatPayAdapter(settings)
+    seen = {}
+
+    def handler(request):
+        seen["path"] = request.url.path
+        seen["body"] = json.loads(request.content)
+        assert request.headers["Authorization"].startswith("WECHATPAY2-SHA256-RSA2048 ")
+        return httpx.Response(
+            200,
+            json={
+                "refund_id": "5030000001",
+                "out_refund_no": "RF20261209001",
+                "status": "PROCESSING",
+                "amount": {"refund": 1200, "total": 1900, "currency": "CNY"},
+            },
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    result = adapter.create_refund(
+        "YS20261209001", "RF20261209001", 1200, 1900, "部分退款", client=client
+    )
+    assert seen["path"] == "/v3/refund/domestic/refunds"
+    assert seen["body"]["out_refund_no"] == "RF20261209001"
+    assert seen["body"]["amount"] == {"refund": 1200, "total": 1900, "currency": "CNY"}
+    assert result.status == "processing"
+    assert result.provider_refund_no == "5030000001"
+
+    def query_handler(request):
+        assert request.url.path == "/v3/refund/domestic/refunds/RF20261209001"
+        return httpx.Response(
+            200,
+            json={
+                "refund_id": "5030000001",
+                "out_refund_no": "RF20261209001",
+                "status": "SUCCESS",
+                "amount": {"refund": 1200, "total": 1900, "currency": "CNY"},
+            },
+        )
+
+    queried = adapter.query_refund(
+        "RF20261209001", client=httpx.Client(transport=httpx.MockTransport(query_handler))
+    )
+    assert queried.status == "success"
+    assert queried.provider_refund_no == "5030000001"
+
+
+def test_alipay_refund_create_and_query_verify_signature():
+    private, public = pem_pair()
+    settings = SimpleNamespace(
+        public_origin="http://127.0.0.1:27341",
+        alipay_app_id="202100-test",
+        alipay_private_key=private,
+        alipay_public_key=public,
+        alipay_notify_url="",
+    )
+    adapter = AlipayAdapter(settings)
+    node = {
+        "code": "10000",
+        "msg": "Success",
+        "trade_no": "2026120922003",
+        "out_trade_no": "YS20261209005",
+        "refund_fee": "12.00",
+    }
+    raw_node = json.dumps(node, separators=(",", ":"), ensure_ascii=False)
+    signature = base64.b64encode(
+        serialization.load_pem_private_key(private.encode(), None).sign(
+            raw_node.encode(), padding.PKCS1v15(), hashes.SHA256()
+        )
+    ).decode()
+    body = '{"alipay_trade_refund_response":' + raw_node + ',"sign":"' + signature + '"}'
+    seen = {}
+
+    def handler(request):
+        seen["method"] = dict(parse_qsl(request.content.decode()))["method"]
+        return httpx.Response(200, text=body)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    result = adapter.create_refund("YS20261209005", "RF20261209005", 1200, 4900, "退款", client)
+    assert seen["method"] == "alipay.trade.refund"
+    assert result.status == "success"
+    assert result.amount_cents == 1200
+    assert result.provider_refund_no == "2026120922003"
+
+    query_node = {
+        "code": "10000",
+        "msg": "Success",
+        "refund_status": "REFUND_SUCCESS",
+        "refund_amount": "12.00",
+        "trade_no": "2026120922003",
+    }
+    raw_query = json.dumps(query_node, separators=(",", ":"), ensure_ascii=False)
+    query_signature = base64.b64encode(
+        serialization.load_pem_private_key(private.encode(), None).sign(
+            raw_query.encode(), padding.PKCS1v15(), hashes.SHA256()
+        )
+    ).decode()
+    query_body = (
+        '{"alipay_trade_fastpay_refund_query_response":'
+        + raw_query
+        + ',"sign":"'
+        + query_signature
+        + '"}'
+    )
+    query_client = httpx.Client(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, text=query_body))
+    )
+    queried = adapter.query_refund("RF20261209005", client=query_client)
+    assert queried.status == "success"
+    assert queried.amount_cents == 1200

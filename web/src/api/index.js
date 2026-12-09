@@ -329,6 +329,7 @@ export const adminCommerceApi = {
   refunds: () => http.get('/admin/commerce/refunds'),
   reviewRefund: (refundNo, decision, note = '') =>
     http.post(`/admin/commerce/refunds/${refundNo}/review`, { decision, note }),
+  syncRefund: (refundNo) => http.post(`/admin/commerce/refunds/${refundNo}/sync`, {}),
   finance: () => http.get('/admin/commerce/finance'),
 }
 

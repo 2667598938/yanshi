@@ -152,8 +152,26 @@ async function addProduct() {
 
 async function review(refund, decision) {
   try {
-    await adminCommerceApi.reviewRefund(refund.refund_no, decision, '后台审核')
-    toast(decision === 'approve' ? '退款已处理' : '退款已驳回')
+    const result = await adminCommerceApi.reviewRefund(refund.refund_no, decision, '后台审核')
+    if (decision === 'reject') toast('退款已驳回')
+    else if (result.status === 'processing') toast('渠道退款处理中，稍后同步结果')
+    else toast('退款已到账并收回权益')
+    await load()
+  } catch (e) {
+    toast(e.message)
+  }
+}
+
+async function syncRefund(refund) {
+  try {
+    const result = await adminCommerceApi.syncRefund(refund.refund_no)
+    toast(
+      result.status === 'success'
+        ? '渠道退款已到账，权益已收回'
+        : result.status === 'failed'
+          ? '渠道退款失败，请人工核对'
+          : '渠道仍在处理中',
+    )
     await load()
   } catch (e) {
     toast(e.message)
@@ -326,6 +344,16 @@ onMounted(load)
             <div v-if="r.status === 'requested'" class="actions">
               <button class="primary small" @click="review(r, 'approve')">通过</button>
               <button class="ghost small" @click="review(r, 'reject')">驳回</button>
+            </div>
+            <div v-else-if="['processing', 'failed'].includes(r.status)" class="actions">
+              <button class="primary small" @click="syncRefund(r)">同步渠道结果</button>
+              <button
+                v-if="r.status === 'failed'"
+                class="ghost small"
+                @click="review(r, 'approve')"
+              >
+                重试退款
+              </button>
             </div>
           </div>
         </div>

@@ -26,12 +26,13 @@ class Settings(BaseSettings):
         "http://localhost:27341,http://127.0.0.1:27341,http://localhost:5173,http://127.0.0.1:5173"
     )
 
-    # 内测统一账号密码；关闭此部署开关后才允许配置其他登录方式。
-    auth_password_only: bool = True
-    # email 表示邮箱账号，验证码登录另受 auth_password_only 控制。
-    auth_channels: str = "email"  # 逗号分隔：email,wechat,qq,phone
-    # 邮箱验证码/注册仅允许的邮箱域名（逗号分隔；留空=不限制，公开注册用空值）
-    auth_email_domains: str = ""
+    # 应急总开关：true 时只保留账号密码登录，关闭邮箱验证码、注册和第三方入口。
+    auth_password_only: bool = False
+    # 对外只开放 email；wechat/qq/phone/github 的代码保留，配置凭证后再显式加入。
+    auth_channels: str = "email"  # 逗号分隔：email,wechat,qq,phone,github
+    # 邮箱验证码/注册仅允许的邮箱域名（逗号分隔；留空=不限制）
+    auth_email_domains: str = "qq.com"
+    # false 允许 QQ 邮箱别名（如 12345@qq.com 之外的 alias@qq.com）
     auth_qq_numeric_only: bool = False
     github_client_id: str = ""
     github_client_secret: str = ""
@@ -40,7 +41,7 @@ class Settings(BaseSettings):
     qq_app_id: str = ""
     qq_app_secret: str = ""
     account_max_users: int = Field(default=100, ge=0, le=1000000)
-    registration_open: bool = False
+    registration_open: bool = True
     features: str = "text_room,resource,post,inspiration,dream_school"
     sms_secret_id: str = ""
     sms_secret_key: str = ""

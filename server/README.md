@@ -13,7 +13,7 @@ FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2 + PyJWT + bcrypt + httpx + Pillow
 
 | 模块 | 说明 |
 |---|---|
-| 账号 | 内测仅账号密码登录、管理员创建账号；忘记密码走邮件；JWT access/refresh可旋转、锁定与审计；其他登录由`AUTH_PASSWORD_ONLY`总开关关闭 |
+| 账号 | 公开开放 QQ 邮箱验证码、密码登录和 QQ 邮箱注册；微信/QQ/手机号/GitHub 代码保留但默认关闭；忘记密码走邮件；JWT access/refresh可旋转、锁定与审计 |
 | 数据同步 | 本地优先：`learning_records` + `learning_operations`；expectedRevision 乐观并发、operationId 幂等、软删、配额 |
 | 学习数据 | 科目、番茄记录、任务、错题（艾宾浩斯）、错误类型、梦校关系 |
 | 自习室 | 公开 / 私密房间、6 位房间码、房主改名 / 换码 / 踢人 / 解散、心跳在线、留言板、目标墙、房间排行 |

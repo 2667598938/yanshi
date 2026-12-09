@@ -27,13 +27,13 @@
 - **资料库**：VIP 发布、非 VIP 链接脱敏、点赞与收藏
 - **社区**：动态与二级评论、励志区投稿审核、梦校墙
 - **AI 助教**：考研答疑 / 作文批改 / 计划 / 复盘；VIP或审批授权可用BYOK；图片输入、SSE、日预算、上下文设置、模型目录缓存、本人学习摘要、预览确认后批量导入任务；明确排除DOM/通用工具
-- **账号与会话**：当前内测仅账号密码登录，新账号由管理员创建；保留邮件找回密码。access token 仅驻内存，refresh token 只放 httpOnly Cookie；每个账号使用独立本地库，换号不串数据
+- **账号与会话**：公开登录开放 QQ 邮箱验证码、账号密码和 QQ 邮箱注册；微信/QQ/手机号/GitHub 登录代码保留，默认关闭，待凭证齐全并联调后再启用。access token 仅驻内存，refresh token 只放 httpOnly Cookie；每个账号使用独立本地库，换号不串数据
 - **账号与后台**：忘记密码、站内消息、VIP / 邀请码、功能申请、内容审核、审计日志
 - **营销活动**：后台活动规则、定向资格、自动/人工奖励、Token/会员/优惠券/功能权益、预算与真实统计；用户活动中心与站内通知
-- **预留开关**：验证码、微信 / QQ / 手机号登录均受 `AUTH_PASSWORD_ONLY` 总开关控制；内测必须保持 true，不因 `AUTH_CHANNELS=email` 启用验证码登录
-- **开放与运维**：首次初始化默认关闭注册、账号上限100人（含管理员）；房间类型由后端开关控制；手机号绑定、持久邮件重试、迁移就绪检查、校验备份与恢复到新目录
+- **登录渠道开关**：`AUTH_CHANNELS=email` 只开放 QQ 邮箱验证码/密码/注册；`AUTH_PASSWORD_ONLY=true` 仅作应急回退。微信/QQ/手机号/GitHub 只有凭证齐全且显式加入 `AUTH_CHANNELS` 才展示和可用
+- **开放与运维**：首次初始化默认开放 QQ 邮箱注册，账号上限100人（含管理员，可调）；生产开放注册前必须配置 SMTP。房间类型由后端开关控制；手机号绑定、持久邮件重试、迁移就绪检查、校验备份与恢复到新目录
 
-当前尚有部分实现、未实现和缺陷，不能按全需求完成交付；2026-12-08 新增会员/Token 商品、沙箱订单履约、退款、财务流水、客服工单、默认人工交易模式、运营联系方式、人工订单审核/履约/退款、动态会员套餐字段，以及营销活动规则、奖励发放、优惠券和真实统计、定向公告发布与站内送达/真实已读、帮助中心分类/文章/检索/反馈处置、客服响应时长、运营驾驶舱、用户分群与分群定向触达、网站装修版本、SSE 实时公告与消息、在线支付适配器（真实扣费默认关闭）、折扣券订单抵扣、锁超时释放与正确展示；运行说明见[commerce-support-operation.md](docs/commerce-support-operation.md)、[manual-commerce-operation.md](docs/manual-commerce-operation.md)与[marketing-operation.md](docs/marketing-operation.md)、[notice-operation.md](docs/notice-operation.md)、[help-center-operation.md](docs/help-center-operation.md)、[cockpit-operation.md](docs/cockpit-operation.md)、[user-segments-operation.md](docs/user-segments-operation.md)、[site-appearance-operation.md](docs/site-appearance-operation.md)、[realtime-events-operation.md](docs/realtime-events-operation.md)、[payment-operation.md](docs/payment-operation.md)、[coupon-settlement-operation.md](docs/coupon-settlement-operation.md)、[support-attachment-operation.md](docs/support-attachment-operation.md)、[support-rating-operation.md](docs/support-rating-operation.md)、[support-assignment-operation.md](docs/support-assignment-operation.md)、[help-feedback-operation.md](docs/help-feedback-operation.md)、[support-response-operation.md](docs/support-response-operation.md)。真实微信/支付宝未联调，在线收款保持关闭。2026-12-08 的队列、矩阵、F5 与生产状态对账见[RECONCILIATION-2026-12-08.md](docs/specification-baseline/management/RECONCILIATION-2026-12-08.md)。有效规则见[当前规则](docs/design-2026-10-25/PRD-当前规则.md)；功能范围、统一测试步骤及真实服务待验项见[统一验收清单](docs/acceptance-checklist.md)和[开发进度](docs/implementation-status.md)。视频小房间/云端自习室默认关闭，按PRD F-26不包含视频推流。
+当前尚有部分实现、未实现和缺陷，不能按全需求完成交付；2026-12-08 新增会员/Token 商品、沙箱订单履约、退款、财务流水、客服工单、默认人工交易模式、运营联系方式、人工订单审核/履约/退款、动态会员套餐字段，以及营销活动规则、奖励发放、优惠券和真实统计、定向公告发布与站内送达/真实已读、帮助中心分类/文章/检索/反馈处置、客服响应时长、运营驾驶舱、用户分群与分群定向触达、网站装修版本、SSE 实时公告与消息、在线支付适配器（真实扣费默认关闭，微信/支付宝退款申请与查询结果已接入后台）、折扣券订单抵扣、锁超时释放与正确展示；运行说明见[commerce-support-operation.md](docs/commerce-support-operation.md)、[manual-commerce-operation.md](docs/manual-commerce-operation.md)与[marketing-operation.md](docs/marketing-operation.md)、[notice-operation.md](docs/notice-operation.md)、[help-center-operation.md](docs/help-center-operation.md)、[cockpit-operation.md](docs/cockpit-operation.md)、[user-segments-operation.md](docs/user-segments-operation.md)、[site-appearance-operation.md](docs/site-appearance-operation.md)、[realtime-events-operation.md](docs/realtime-events-operation.md)、[payment-operation.md](docs/payment-operation.md)、[coupon-settlement-operation.md](docs/coupon-settlement-operation.md)、[support-attachment-operation.md](docs/support-attachment-operation.md)、[support-rating-operation.md](docs/support-rating-operation.md)、[support-assignment-operation.md](docs/support-assignment-operation.md)、[help-feedback-operation.md](docs/help-feedback-operation.md)、[support-response-operation.md](docs/support-response-operation.md)。真实微信/支付宝未联调，在线收款保持关闭。2026-12-08 的队列、矩阵、F5 与生产状态对账见[RECONCILIATION-2026-12-08.md](docs/specification-baseline/management/RECONCILIATION-2026-12-08.md)。有效规则见[当前规则](docs/design-2026-10-25/PRD-当前规则.md)；功能范围、统一测试步骤及真实服务待验项见[统一验收清单](docs/acceptance-checklist.md)和[开发进度](docs/implementation-status.md)。视频小房间/云端自习室默认关闭，按PRD F-26不包含视频推流。
 
 ## 目录结构
 
@@ -109,9 +109,9 @@ npm run dev
 | `ENVIRONMENT` | `development` / `test` / `production` |
 | `DATABASE_URL` | 当前已验收 SQLite 单机单 worker；MySQL 需另配驱动、迁移与并发验收 |
 | `JWT_SECRET` | 生产必须填写随机长串；开发留空自动生成 `data/jwt.key` |
-| `AUTH_PASSWORD_ONLY` / `AUTH_CHANNELS` | 内测仅密码登录；保持总开关 true，email 表示邮箱账号，不开放验证码登录 |
+| `AUTH_PASSWORD_ONLY` / `AUTH_CHANNELS` | 默认 false + `email`：开放 QQ 邮箱验证码/密码/注册；true 仅作应急回退。其他渠道需凭证齐全并显式加入 |
 | `AUTH_EMAIL_DOMAINS` | 邮箱验证码允许的域名，默认 `qq.com`；留空表示不限制 |
-| `REGISTRATION_OPEN` / `ACCOUNT_MAX_USERS` | 首次初始化注册开关与独立账号名额；已有库注册开关由后台管理 |
+| `REGISTRATION_OPEN` / `ACCOUNT_MAX_USERS` | 首次初始化默认开放 QQ 邮箱注册；已有库注册开关由后台管理，生产还要求 SMTP 可用 |
 | `FEATURES` | 后端功能和房间类型开关，视频/云端类型默认关闭 |
 | `SMS_*` | 腾讯云验证码短信；生产必须真实配置后才能启用phone渠道 |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 初始管理员，仅在首次 seed 时生效 |

@@ -105,3 +105,16 @@ def test_sms_usable_matches_send_sms():
     partial = dict(full)
     del partial["sms_template_id"]
     assert Settings(**prod, **partial).sms_usable is False
+
+
+def test_social_code_stays_disabled_when_not_in_public_channels(client):
+    settings = client.app.state.settings
+    settings.auth_password_only = False
+    settings.auth_channels = "email"
+    settings.wechat_app_id = settings.wechat_app_secret = "wx-ready"
+    settings.qq_app_id = settings.qq_app_secret = "qq-ready"
+    settings.github_client_id = settings.github_client_secret = "gh-ready"
+    settings.sms_provider = "console"
+    assert _channels(client) == ["email"]
+    for provider in ("wechat", "qq", "github"):
+        assert client.get(f"/api/v1/auth/oauth/{provider}/authorize").status_code == 403
