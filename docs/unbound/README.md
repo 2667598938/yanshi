@@ -32,7 +32,7 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 | UB-01 | 默认品牌和旧缓存兼容、启动聚合、登录视觉、导航标识 | INTEGRATION_PASSED |
 | UB-02 | 六种计时物件、视觉生命周期、计时业务状态接入 | INTEGRATION_PASSED |
 | UB-03A | 双学习空间入口、首页优先级与原工具保留 | INTEGRATION_PASSED |
-| UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | NOT_STARTED |
+| UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | IN_PROGRESS，认证渠道状态及找回已通过隔离联调 |
 | UB-04A | 统计环图、趋势插值及键盘日期入口 | INTEGRATION_PASSED |
 | UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | NOT_STARTED |
 | UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | NOT_STARTED |

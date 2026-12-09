@@ -9,19 +9,19 @@
     "mode": "serial",
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
-    "external_session_stop_verification": "unknown",
-    "task_id": "4C-GOV-001",
-    "scope": "保存真实远端候选及运行证据，维护中央队列",
-    "workspace": "/workspace/yanshi-governance",
-    "target_branch": "docs/single-agent-cutover-20261207",
-    "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "current_action": "回读 #168 和 #169 的候选、CI 与独立审查，保留与 #167 的组合验证。",
-    "next_task_id": "4C-COLLAB-AI-008",
-    "next_action": "先核实 DEPLOY_ENABLED 或生产发布前置条件，再接续已独立复验的 #130 集成。",
+    "external_session_stop_verification": "unknown_external_workspace_unavailable",
+    "task_id": "UB-03B-AUTH",
+    "scope": "接续 Unbound 认证渠道状态、账号找回与全局交互",
+    "workspace": "/workspace/yanshi",
+    "target_branch": "feat/unbound-auth-capabilities",
+    "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
+    "code_base_ref": "628ff55127ba6f361970456db304ba7df32be897",
+    "current_action": "认证状态与密码找回切片已推送、回读和本地联调。仍待独立审计。",
+    "next_task_id": "UB-03B-SSE",
+    "next_action": "按 #203 与 #202 复验收件箱和首页公告，修复有真实复现的事件与回读缺口。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 144
+    "current_pr": 210
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,35 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-03B-AUTH",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "正式认证方式可用状态与密码找回",
+      "target_branch": "feat/unbound-auth-capabilities",
+      "base_branch": "feat/unbound-statistics-motion",
+      "pr": 210,
+      "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
+      "code_base_ref": "628ff55127ba6f361970456db304ba7df32be897",
+      "candidate_sha": "a0e0a950dd61c8ee61a7d17163be3ae9413f92b4",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/auth/AuthView.vue",
+        "web/src/assets/styles/auth.css",
+        "web/tests/auth-view.test.js",
+        "server/app/routers/public.py",
+        "server/app/tests/test_auth_channels_gating.py",
+        "docs/unbound/evidence/auth/"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/auth/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/210"
+      }
+    },
     {
       "id": "4C-GOV-001",
       "owner": "codex-1",
