@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { offlinePlugin } from './build/offline.js'
@@ -5,6 +6,14 @@ import { offlinePlugin } from './build/offline.js'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [vue(), offlinePlugin()],
+  build: {
+    rolldownOptions: {
+      input: {
+        app: fileURLToPath(new URL('./index.html', import.meta.url)),
+        motionStudio: fileURLToPath(new URL('./motion-studio.html', import.meta.url)),
+      },
+    },
+  },
   server: {
     port: 27341,
     strictPort: true,

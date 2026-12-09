@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-04B-CALENDAR-TASK-ACTIONS",
-    "scope": "排期任务完成、重开及真实专注联动",
+    "task_id": "UB-07-FOCUS-MOTION-STUDIO",
+    "scope": "隔离 Motion Studio 六种专注计时物件",
     "workspace": "/workspace/yanshi",
-    "target_branch": "feat/unbound-calendar-task-actions",
+    "target_branch": "feat/unbound-motion-studio",
     "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
-    "code_base_ref": "4da3709c2b89b30e3638a00610670eaab31c6b7a",
-    "current_action": "#222 候选已回读，真实计时租约、任务同步及组合树回归已通过，等待独立审计。",
-    "next_task_id": "UB-04B-FIXED-SCHEDULE",
-    "next_action": "核对 PLAN-D03 固定日程、可用窗口与弹性时间的正式合同，在现有日排期上接续可实施的时间块与冲突预览。",
+    "code_base_ref": "d8f0ec24e711fcab9954127d952d29e4006f4073",
+    "current_action": "已验证生产构建中的真实物件、播放控制、业务隔离及离线壳。",
+    "next_task_id": "UB-03B-PAGE-SEARCH",
+    "next_action": "依据实际路由和既有权限推出页面搜索。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 222
+    "current_pr": null
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,47 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-07-FOCUS-MOTION-STUDIO",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "Motion Studio 六种专注物件",
+      "target_branch": "feat/unbound-motion-studio",
+      "base_branch": "feat/unbound-calendar-task-windows",
+      "pr": null,
+      "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
+      "code_base_ref": "d8f0ec24e711fcab9954127d952d29e4006f4073",
+      "candidate_sha": "d0f6be21dc867be07cd60c36d22703d4e5ab9d33",
+      "status": "review",
+      "dev_status": "IMPLEMENTED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/motion-studio/run.json"
+      }
+    },
+    {
+      "id": "UB-04B-CAPACITY-PREVIEW",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "单日可排时间预览",
+      "target_branch": "feat/unbound-calendar-task-windows",
+      "base_branch": "feat/unbound-calendar-task-actions",
+      "pr": 223,
+      "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
+      "code_base_ref": "5e863154af3bb3b830cd5aea8e33cc6827c13b99",
+      "candidate_sha": "094d3f087a47045c4c528e1ac33425b164bfeeea",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/calendar-capacity/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/223"
+      }
+    },
     {
       "id": "UB-04B-CALENDAR-TASK-ACTIONS",
       "owner": "codex-current",
@@ -4660,8 +4701,12 @@
         "web/src/views/RetestView.vue",
         "web/tests/review-v3.test.js"
       ],
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"],
-      "external_gates": ["候选 SHA 的 CI、独立复审与父 PR #165 集成。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"
+      ],
+      "external_gates": [
+        "候选 SHA 的 CI、独立复审与父 PR #165 集成。"
+      ]
     },
     {
       "id": "4C-LEARN-039",
@@ -4685,8 +4730,12 @@
         "web/tests/stats-subject-share.test.js"
       ],
       "approval_basis": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468503874",
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/167"],
-      "external_gates": ["当前候选 CI 及独立复审。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/167"
+      ],
+      "external_gates": [
+        "当前候选 CI 及独立复审。"
+      ]
     },
     {
       "id": "OWN-D12",
@@ -4713,8 +4762,12 @@
         "web/build/offline.js",
         "web/tests/offline-pages.test.js"
       ],
-      "source_evidence": ["https://github.com/2667598938/yanshi/actions/runs/47881009907"],
-      "external_gates": ["独立审查；生产版本端点未返回有效版本，与主机 SHA、digest 及恢复证据待核。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/actions/runs/47881009907"
+      ],
+      "external_gates": [
+        "独立审查；生产版本端点未返回有效版本，与主机 SHA、digest 及恢复证据待核。"
+      ]
     },
     {
       "id": "4C-COLLAB-AI-008",
@@ -4737,8 +4790,12 @@
         "web/src/views/RoomView.vue",
         "web/tests/room-lifecycle.test.js"
       ],
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/130#issuecomment-7488390505"],
-      "external_gates": ["main CI 成功可触发发布流程。读取 DEPLOY_ENABLED 返回 403，部署安全条件待核。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/130#issuecomment-7488390505"
+      ],
+      "external_gates": [
+        "main CI 成功可触发发布流程。读取 DEPLOY_ENABLED 返回 403，部署安全条件待核。"
+      ]
     },
     {
       "id": "STAT-D03",
@@ -4761,8 +4818,12 @@
         "web/src/views/StatsView.vue",
         "web/tests/stats-csv-classification.test.js"
       ],
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/168"],
-      "external_gates": ["同提交 CI 和独立审查。与 #167 集成时保留筛选后的 selRows 和 #167 的分类计算。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/168"
+      ],
+      "external_gates": [
+        "同提交 CI 和独立审查。与 #167 集成时保留筛选后的 selRows 和 #167 的分类计算。"
+      ]
     },
     {
       "id": "STAT-D10",
@@ -4781,9 +4842,16 @@
       "workspace": "/workspace/yanshi-stats-csv-formula",
       "pr": 169,
       "depends_on": [],
-      "write_paths": ["web/src/utils/csv.js", "web/tests/csv.test.js"],
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/169"],
-      "external_gates": ["同提交 CI 和独立审查。"]
+      "write_paths": [
+        "web/src/utils/csv.js",
+        "web/tests/csv.test.js"
+      ],
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/169"
+      ],
+      "external_gates": [
+        "同提交 CI 和独立审查。"
+      ]
     }
   ],
   "required_workflows_by_pr": {

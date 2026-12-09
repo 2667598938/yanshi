@@ -37,7 +37,7 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 | UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | IN_PROGRESS，日周月排期、统计日详情、预算、日容量预览及任务与专注联动已通过隔离联调 |
 | UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | IN_PROGRESS，AI 旧会话续接已通过本机网关联调 |
 | UB-06 | 个人设置、帐户安全、会员、奖励、营销、订单、客服 | IN_PROGRESS，订单渠道关闭态已通过隔离联调 |
-| UB-07 | 管理后台、Motion Studio、端到端联调、独立审计 | IN_PROGRESS，装修审计已通过隔离联调 |
+| UB-07 | 管理后台、Motion Studio、端到端联调、独立审计 | IN_PROGRESS，装修审计已通过隔离联调，Motion Studio 专注目录通过运行验收 |
 
 可按 `docs/specification-baseline/management/HANDOFF-REGISTER.json` 回读交接，再确认实际候选 SHA、远端 PR、运行证据和硬依赖。已发布运营主题沿用原 API，默认品牌切换未执行运营发布、生产部署或数据迁移。
 
@@ -48,3 +48,11 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 - 源码为 `TaskCapacityPreview.vue`、`TaskDayLoad.vue`、`TaskWeekPlanner.vue` 和 `planningCapacity.js`。登录数据来自原同步接口 `GET /sync/records` 与原本地缓存。预算设置仍使用 `POST /sync/commands`；游客读取本机实际任务和预算。预览只在浏览器计算，固定事项和缓冲输入临时保存在当前视图。初版从零缓冲开始，避免采用未冻结的默认值。
 - 性能采样实际读到 16 个不同的轨道变换值。记录中的帧间隔大多约 16.7 ms，有一次 50 ms。真机、内存、长任务、完整拖放状态及独立审计待验。正式时段入库与调度确认尚缺冻结接口。
 - Chromium 通过桌面、平板及手机共七个视口，快照回读确认预览未写入同步数据。[浅色桌面 1440×900](evidence/calendar-capacity/capacity-light-1440x900.png) · [浅色手机 390×844](evidence/calendar-capacity/capacity-light-390x844.png) · [深色桌面 1440×900](evidence/calendar-capacity/capacity-dark-1440x900.png) · [原始采样](evidence/calendar-capacity/run.json)
+
+## UB-07 Motion Studio 专注验收
+
+- 页面为 [Motion Studio](/motion-studio.html)，从独立 Vue 入口加载。左列查找动画，右列预览物件并检查轨道、关键位置和性能，窄屏以两列目录和单列预览排列。桌面宽屏、平板和两种手机宽度沿用同一真实 SVG，支持浅色、深色以及系统和模拟的减少动态效果。
+- Owner 指定的六种物件使用正式 `FocusObject.vue`。工作台在 7.2 秒播放段和 0.8 秒结算段中使用隔离时钟驱动道具，提供播放、暂停、恢复、重播、倍速、循环、逐帧及阶段切换。初版按 60 个检查位置每秒提供逐帧定位，真实采样使用浏览器的帧间隔。预览状态随刷新清除。
+- 入口文件为 `web/motion-studio.html`、`web/src/motion-studio/main.js`。注册表与两轨说明见 `assets.js`。没有使用业务 Store、API 或持久化。Chromium 实测业务请求及浏览器持久化均为零。生产构建的离线任务壳通过回归。
+- 2× 番茄回放测得 241 个帧间隔，平均 60.0 FPS，P95 16.8 ms，超过 25 ms 的间隔 0 次，长任务 0，JS 堆 6.5 MiB。此结果只适用于该回放和当前 Cloud Chromium。其余物件逐项性能、完整动画注册表、实际手机及独立审计尚待补齐。
+- [浅色桌面 1440×900](evidence/motion-studio/studio-light-1440x900.png) · [浅色手机 390×844](evidence/motion-studio/studio-light-390x844.png) · [深色桌面 1440×900](evidence/motion-studio/studio-dark-1440x900.png) · [番茄起始帧](evidence/motion-studio/tomato-frame-800.png) · [番茄中段帧](evidence/motion-studio/tomato-frame-3800.png) · [番茄结束前帧](evidence/motion-studio/tomato-frame-6900.png) · [番茄收获帧](evidence/motion-studio/tomato-frame-7430.png) · [运行记录](evidence/motion-studio/run.json)
