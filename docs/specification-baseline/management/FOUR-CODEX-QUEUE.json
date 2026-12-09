@@ -10,15 +10,15 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-07-FOCUS-MOTION-STUDIO",
-    "scope": "隔离 Motion Studio 六种专注计时物件",
+    "task_id": "UB-03B-PAGE-SEARCH",
+    "scope": "基于真实路由和权限的页面搜索",
     "workspace": "/workspace/yanshi",
-    "target_branch": "feat/unbound-motion-studio",
+    "target_branch": "feat/unbound-page-search",
     "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
-    "code_base_ref": "d8f0ec24e711fcab9954127d952d29e4006f4073",
-    "current_action": "已验证生产构建中的真实物件、播放控制、业务隔离及离线壳。",
-    "next_task_id": "UB-03B-PAGE-SEARCH",
-    "next_action": "依据实际路由和既有权限推出页面搜索。",
+    "code_base_ref": "3dab86b115621ddd3a34bfe746856adbe3c82bee",
+    "current_action": "学员与管理员导航、权限、触控和加载失败重开通过隔离生产构建。",
+    "next_task_id": "UB-04B-DREAM-ALBUM",
+    "next_action": "复用真实梦校相册与附件接口，推进图片查看、共享转场和手势。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "current_pr": null
@@ -94,13 +94,33 @@
   },
   "tasks": [
     {
+      "id": "UB-03B-PAGE-SEARCH",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "真实路由及权限的页面搜索",
+      "target_branch": "feat/unbound-page-search",
+      "base_branch": "feat/unbound-motion-studio",
+      "pr": null,
+      "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
+      "code_base_ref": "3dab86b115621ddd3a34bfe746856adbe3c82bee",
+      "candidate_sha": "e062483713faa85b4a34ab4b5a4f09e847cd5c7d",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/page-search/run.json"
+      }
+    },
+    {
       "id": "UB-07-FOCUS-MOTION-STUDIO",
       "owner": "codex-current",
       "reviewer": null,
       "title": "Motion Studio 六种专注物件",
       "target_branch": "feat/unbound-motion-studio",
       "base_branch": "feat/unbound-calendar-task-windows",
-      "pr": null,
+      "pr": 224,
       "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
       "code_base_ref": "d8f0ec24e711fcab9954127d952d29e4006f4073",
       "candidate_sha": "d0f6be21dc867be07cd60c36d22703d4e5ab9d33",
@@ -110,7 +130,8 @@
       "audit_status": "AUDIT_PENDING",
       "depends_on": [],
       "delivery_evidence": {
-        "path": "docs/unbound/evidence/motion-studio/run.json"
+        "path": "docs/unbound/evidence/motion-studio/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/224"
       }
     },
     {

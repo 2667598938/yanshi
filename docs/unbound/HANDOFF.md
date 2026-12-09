@@ -1,5 +1,9 @@
 # Unbound 串行交接
 
+## 2026-12-09 UB-03B 页面搜索
+
+继续 #224 回读的 `3dab86b115621ddd3a34bfe746856adbe3c82bee`，实现候选 `e062483713faa85b4a34ab4b5a4f09e847cd5c7d`。页面搜索以实际路由和 `authorizeRoute` 作为索引边界，分别在学员桌面及手机和管理员入口提供。生产 Chromium 使用隔离真实账号验收 7 个视口、深浅主题、键盘焦点、触控、重复打开和取消、权限隔离与页面加载失败后重开。工作台状态 `INTEGRATION_PASSED`，等待独立审计。[运行记录](evidence/page-search/run.json)
+
 ## 2026-12-09 UB-07 Motion Studio 专注物件
 
 候选 `d0f6be21dc867be07cd60c36d22703d4e5ab9d33`。继续 #223 回读的 `d8f0ec24e711fcab9954127d952d29e4006f4073`，使用独立入口 `/motion-studio.html`。正式构建加 Chromium 通过六种实际 SVG 物件的首尾阶段、播放控制、七个视口、深浅主题、减少动态效果和业务隔离。切片状态 `RUNTIME_PASSED`，等待独立审计。实际番茄采样与截图见 [运行记录](evidence/motion-studio/run.json)。修正离线壳对含 Origin 的静态模块请求匹配，真实浏览器离线返回游客任务通过。下一切片推进 UB-03B 页面搜索。

@@ -1,0 +1,63 @@
+{
+  "browser": "156.0.8078.79",
+  "viewports": [
+    [
+      1920,
+      1080
+    ],
+    [
+      1440,
+      900
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      768,
+      1024
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      360,
+      800
+    ]
+  ],
+  "learnerNavigation": [
+    "/stats",
+    "/focus"
+  ],
+  "adminNavigation": "/admin/appearance",
+  "unauthorizedPagesExcluded": true,
+  "guestShortcutDisabled": true,
+  "mobileTouch": true,
+  "recoveredFromFailedChunk": true,
+  "repeatedOpenAndCancel": true,
+  "reducedMotion": "passed",
+  "clipPathSamples": [
+    [
+      3625.2,
+      "inset(0px 0px 7.14325% round 16px)"
+    ],
+    [
+      3658.5,
+      "inset(0px 0px 2.45587% round 16px)"
+    ],
+    [
+      3675.1,
+      "inset(0px 0px 1.40751% round 16px)"
+    ],
+    [
+      3691.8,
+      "inset(0px 0px 0.772592% round 16px)"
+    ]
+  ],
+  "pageErrors": []
+}
