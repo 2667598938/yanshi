@@ -10,7 +10,7 @@ const router = useRouter()
 const { toast } = useToast()
 
 const loading = ref(true)
-const mode = ref('disabled')
+const paymentOptions = ref(null)
 const orders = ref([])
 const order = ref(null)
 const refundReason = ref('')
@@ -18,9 +18,14 @@ const busy = ref(false)
 const payLink = ref('')
 
 const orderNo = computed(() => route.params.orderNo || '')
-const isSandbox = computed(() => mode.value === 'sandbox')
+const mode = computed(() => paymentOptions.value?.payment_mode)
+const paymentAvailable = computed(() => paymentOptions.value?.purchasable === true)
+const isSandbox = computed(() => paymentAvailable.value && mode.value === 'sandbox')
+const onlineChannelName = computed(
+  () => ({ wechat: '微信支付', alipay: '支付宝支付' })[mode.value] || '',
+)
 const onlineProvider = computed(() =>
-  mode.value === 'wechat' ? 'wechat' : mode.value === 'alipay' ? 'alipay' : '',
+  paymentAvailable.value && onlineChannelName.value ? mode.value : '',
 )
 const onlineLabel = computed(() =>
   onlineProvider.value === 'wechat' ? '打开微信支付' : '前往支付宝支付',
@@ -44,10 +49,13 @@ const STATUS = {
 async function load() {
   loading.value = true
   try {
-    const products = await commerceApi.products()
-    mode.value = products.payment_mode
     if (orderNo.value) {
-      order.value = await commerceApi.order(orderNo.value)
+      const [availability, selected] = await Promise.all([
+        commerceApi.products().catch(() => null),
+        commerceApi.order(orderNo.value),
+      ])
+      paymentOptions.value = availability
+      order.value = selected
     } else {
       orders.value = await commerceApi.orders()
     }
@@ -59,7 +67,7 @@ async function load() {
 }
 
 async function sandboxPay() {
-  if (busy.value) return
+  if (busy.value || !isSandbox.value || !canPay.value) return
   busy.value = true
   try {
     await commerceApi.pay(order.value.order_no, 'sandbox')
@@ -73,7 +81,7 @@ async function sandboxPay() {
 }
 
 async function onlinePay() {
-  if (busy.value || !onlineProvider.value) return
+  if (busy.value || !onlineProvider.value || !canPay.value) return
   busy.value = true
   try {
     const result = await commerceApi.pay(order.value.order_no, onlineProvider.value)
@@ -185,8 +193,10 @@ onMounted(load)
             当前为沙箱模式：点击下面按钮会走真实订单/回调/履约链路，但不会产生真实扣款。
           </p>
           <p v-else-if="onlineProvider" class="hint">
-            在线支付通道已接入，但真实扣费需管理员开启总开关并配置商户凭证；支付结果以渠道回调确认，未收到回调前订单保持待支付。
+            支付结果以渠道回调确认，未收到回调前订单保持待支付。
           </p>
+          <p v-else-if="onlineChannelName" class="hint">{{ onlineChannelName }}暂未开放。</p>
+          <p v-else-if="!paymentOptions" class="hint">暂时无法确认支付渠道，订单保持待支付。</p>
           <p v-else class="hint">在线购买尚未开放；订单不会自动扣费，可联系管理员或使用邀请码。</p>
           <button v-if="isSandbox" class="primary" :disabled="busy" @click="sandboxPay">
             {{ busy ? '处理中…' : '沙箱模拟支付' }}
@@ -197,6 +207,9 @@ onMounted(load)
           <p v-if="payLink && onlineProvider" class="hint pay-link">
             若未自动打开，<a :href="payLink" target="_blank" rel="noopener">手动继续支付</a>
           </p>
+          <button v-if="!paymentOptions" class="ghost" :disabled="busy" @click="load">
+            刷新支付状态
+          </button>
           <button
             v-if="order.payment_status === 'pending'"
             class="ghost"

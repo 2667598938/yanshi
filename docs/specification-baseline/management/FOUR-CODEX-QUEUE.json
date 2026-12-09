@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-07-APPEARANCE-AUDIT",
-    "scope": "后台装修发布、回滚与审计持久化",
+    "task_id": "UB-06-PAYMENT-AVAILABILITY",
+    "scope": "待支付订单的渠道可用状态及人工、沙箱流程",
     "workspace": "/workspace/yanshi",
-    "target_branch": "fix/unbound-appearance-audit",
+    "target_branch": "fix/unbound-closed-payment-channel",
     "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
-    "code_base_ref": "5e0184a79cd54686e9513a356d4f330453dbbbce",
-    "current_action": "#205 隔离联调通过，代码和浏览器证据在 #213，待独立审计。",
-    "next_task_id": "UB-06-PAYMENT-AVAILABILITY",
-    "next_action": "按 #204 让待支付订单与会员页使用相同的渠道可用性，验证关闭态、人工和沙箱。",
+    "code_base_ref": "09c8f1a9c3a72f3de9d11663472cb716a86a1f39",
+    "current_action": "#204 隔离联调通过，代码和证据在 #214，待独立审计。",
+    "next_task_id": "UB-07-SEGMENT-PREVIEW",
+    "next_action": "按 #201 修复分群条件变化后仍把旧人数当作当前预览的缺陷。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 213
+    "current_pr": 214
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,33 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-06-PAYMENT-AVAILABILITY",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "待支付订单遵循后台渠道可用性",
+      "target_branch": "fix/unbound-closed-payment-channel",
+      "base_branch": "fix/unbound-appearance-audit",
+      "pr": 214,
+      "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
+      "code_base_ref": "09c8f1a9c3a72f3de9d11663472cb716a86a1f39",
+      "candidate_sha": "462b1758648ededde987a29404f1cb237f0bb369",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "web/src/views/OrdersView.vue",
+        "web/tests/orders-payment-availability.test.js",
+        "docs/payment-operation.md",
+        "docs/unbound/evidence/payment-availability/"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/payment-availability/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/214"
+      }
+    },
     {
       "id": "UB-07-APPEARANCE-AUDIT",
       "owner": "codex-current",

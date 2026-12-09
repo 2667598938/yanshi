@@ -1,0 +1,19 @@
+{
+  "browser": "156.0.8078.79",
+  "closedModeCases": [
+    {
+      "mode": "wechat",
+      "pending": true,
+      "paymentRecords": 0
+    },
+    {
+      "mode": "alipay",
+      "pending": true,
+      "paymentRecords": 0
+    }
+  ],
+  "manualOrderAwaitingContact": true,
+  "sandboxOrderFulfilled": true,
+  "closedModePayRequests": 0,
+  "pageErrors": []
+}

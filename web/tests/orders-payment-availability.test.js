@@ -1,0 +1,56 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { commerceApi } from '../src/api'
+import OrdersView from '../src/views/OrdersView.vue'
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { orderNo: 'TEST-PENDING' } }),
+  useRouter: () => ({ push: vi.fn() }),
+}))
+vi.mock('../src/api', () => ({
+  commerceApi: { products: vi.fn(), order: vi.fn(), pay: vi.fn(), sandboxPay: vi.fn() },
+}))
+
+const order = {
+  order_no: 'TEST-PENDING',
+  amount_cents: 1900,
+  payment_status: 'pending',
+  status: 'pending',
+  product: { kind: 'membership', title: '会员套餐', days: 30 },
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  commerceApi.order.mockResolvedValue(order)
+})
+
+it.each([
+  ['wechat', '微信支付暂未开放', '打开微信支付'],
+  ['alipay', '支付宝支付暂未开放', '前往支付宝支付'],
+])('待支付订单按购买配置关闭 %s 入口', async (mode, notice, label) => {
+  commerceApi.products.mockResolvedValue({ payment_mode: mode, purchasable: false })
+  const wrapper = mount(OrdersView)
+  await flushPromises()
+  expect(wrapper.get('.status').text()).toBe('待支付')
+  expect(wrapper.get('.pay-card').text()).toContain(notice)
+  expect(wrapper.findAll('button').some((button) => button.text() === label)).toBe(false)
+  expect(commerceApi.pay).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+it('渠道配置读取失败仍可查看订单，重试确认后开放沙箱入口', async () => {
+  commerceApi.products
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ payment_mode: 'sandbox', purchasable: true })
+  const wrapper = mount(OrdersView)
+  await flushPromises()
+  expect(wrapper.get('.order-card').text()).toContain(order.order_no)
+  expect(wrapper.get('.pay-card').text()).toContain('暂时无法确认支付渠道')
+  expect(wrapper.find('.pay-card .primary').exists()).toBe(false)
+  const retry = wrapper.findAll('button').find((button) => button.text() === '刷新支付状态')
+  await retry.trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.pay-card .primary').text()).toBe('沙箱模拟支付')
+  wrapper.unmount()
+})
