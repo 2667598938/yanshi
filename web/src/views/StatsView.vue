@@ -248,7 +248,8 @@ const selMin = computed(() => Math.round(selRows.value.reduce((a, s) => a + s.ac
 const selCount = computed(() => selRows.value.length)
 const selDetail = computed(() => breakdownBySubject(selRows.value))
 const selMistakes = computed(() => mistakes.byDate[selected.value] || [])
-const selTasks = computed(() => tasks.list.filter((t) => t.dueDate === selected.value))
+const dueTasks = computed(() => tasks.list.filter((t) => t.dueDate === selected.value))
+const scheduledTasks = computed(() => tasks.list.filter((t) => t.scheduledDay === selected.value))
 const selTitle = computed(() => {
   const d = new Date(selected.value + 'T00:00:00')
   const dow = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]
@@ -649,12 +650,19 @@ function exportCsv() {
             <div v-if="selMistakes.length" class="dd-link" @click="router.push('/mistakes')">
               <NotebookPen :size="13" />当天收录 {{ selMistakes.length }} 道错题
             </div>
-            <div v-if="selTasks.length" class="dd-link" @click="router.push('/tasks')">
-              <ListChecks :size="13" />当天 {{ selTasks.length }} 项任务 （{{
-                selTasks.filter((t) => t.done).length
+            <router-link v-if="dueTasks.length" to="/tasks" class="dd-link">
+              <ListChecks :size="13" />当天截止 {{ dueTasks.length }} 项（{{
+                dueTasks.filter((t) => t.done).length
               }}
-              已完成）
-            </div>
+              项已完成）
+            </router-link>
+            <router-link
+              v-if="scheduledTasks.length"
+              :to="{ path: '/tasks', query: { schedule: selected } }"
+              class="dd-link"
+            >
+              <CalendarDays :size="13" />当天排期 {{ scheduledTasks.length }} 项
+            </router-link>
           </div>
         </div>
 
@@ -1454,6 +1462,14 @@ a.tri-card:hover {
   gap: 6px;
   margin-right: 16px;
   cursor: pointer;
+}
+a.dd-link {
+  min-height: 44px;
+  text-decoration: none;
+}
+a.dd-link:hover,
+a.dd-link:focus-visible {
+  text-decoration: underline;
 }
 
 .card-title {

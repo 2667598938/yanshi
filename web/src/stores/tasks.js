@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { activeAccountId, localAccountScope, uid } from '../db'
-import { todayKey, dayKey } from '../utils/date'
+import { todayKey, dayKey, isDayKey } from '../utils/date'
 import { writeRecord, patchRecord, enqueueDelete } from '../sync/engine'
 import { useClockStore } from './clock'
 
@@ -86,17 +86,7 @@ export const useTasksStore = defineStore('tasks', {
       return row
     },
     async schedule(id, day, previousDay) {
-      if (day !== '') {
-        const date = new Date(`${day}T00:00:00Z`)
-        if (
-          !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
-          day.startsWith('0000-') ||
-          Number.isNaN(date.valueOf()) ||
-          date.toISOString().slice(0, 10) !== day
-        ) {
-          throw new Error('请选择有效的排期日期')
-        }
-      }
+      if (day !== '' && !isDayKey(day)) throw new Error('请选择有效的排期日期')
       const saved = await this.update(id, (current) => {
         const currentDay = current.scheduledDay || ''
         if (current.done || currentDay !== previousDay) {
