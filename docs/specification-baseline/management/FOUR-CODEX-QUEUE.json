@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-04B-WEEK-PLANNER",
-    "scope": "任务周排期、日期史与旧同步兼容",
+    "task_id": "UB-04B-STATS-DAY-PLANNING",
+    "scope": "统计日详情与任务排期联动",
     "workspace": "/workspace/yanshi",
-    "target_branch": "feat/unbound-task-week-planner",
-    "spec_ref": "f55ca70ead39c2bb90908c7a0afb0155a6799acf",
-    "code_base_ref": "8a2466aa4d1ae69198e4484a133595fdb7a3fb60",
-    "current_action": "周排期通过隔离 Chromium 和同步回归，#217 候选已回读，等待独立审计。",
-    "next_task_id": "UB-04B-STATS-DAY-PLANNING",
-    "next_action": "从统计日详情显示当日排期并定位到对应周和日，同时保留原截止日统计口径。",
+    "target_branch": "feat/unbound-stats-task-planning",
+    "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
+    "code_base_ref": "b46f24392bf75246e425041a5ddca56dd5bb2fbf",
+    "current_action": "#218 候选已回读，浏览器与前端回归通过，等待独立审计。",
+    "next_task_id": "UB-04B-CALENDAR-VIEWS",
+    "next_action": "从现有周排期增加共用同一任务记录的月历、单日视图及日期键盘导航。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 217
+    "current_pr": 218
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,36 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-04B-STATS-DAY-PLANNING",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "统计日详情区分排期及截止并定位任务周历",
+      "target_branch": "feat/unbound-stats-task-planning",
+      "base_branch": "feat/unbound-task-week-planner",
+      "pr": 218,
+      "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
+      "code_base_ref": "b46f24392bf75246e425041a5ddca56dd5bb2fbf",
+      "candidate_sha": "b2f11ef1cfc42e7bb0ddd6d2a2615ac36c346e76",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "web/src/components/TaskWeekPlanner.vue",
+        "web/src/stores/tasks.js",
+        "web/src/utils/date.js",
+        "web/src/views/StatsView.vue",
+        "web/src/views/TasksView.vue",
+        "web/tests/stats-heatmap-day-detail.test.js",
+        "docs/unbound/evidence/stats-task-planning/"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/stats-task-planning/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/218"
+      }
+    },
     {
       "id": "UB-04B-WEEK-PLANNER",
       "owner": "codex-current",
