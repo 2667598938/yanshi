@@ -18,7 +18,7 @@ import { useTimerStore } from './stores/timer'
 import { afterLogin, afterLogout } from './sync/account'
 import { useProfileStore } from './stores/profile'
 import BrandOpening from './components/BrandOpening.vue'
-import { BRAND, brandColorVars } from './config/brand'
+import { BRAND } from './config/brand'
 import { claimBrandOpening } from './utils/openingPolicy'
 import { useAppearanceStore } from './stores/appearance'
 import { requestPersistentStorage } from './db/imageCache'
@@ -29,9 +29,7 @@ app.use(createPinia())
 const auth = useAuthStore()
 const appearance = useAppearanceStore()
 appearance.hydrate()
-for (const [key, value] of Object.entries(brandColorVars()))
-  document.documentElement.style.setProperty(key, value)
-const openingState = reactive({ siteName: BRAND.name })
+const openingState = reactive({ siteName: appearance.config.brand_name })
 let openingApp = null
 // 只在本地开发允许显式回放；生产与正常访问始终遵守session策略。
 const previewOpening =

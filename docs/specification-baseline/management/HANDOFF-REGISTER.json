@@ -5,6 +5,20 @@
   "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
   "note": "foundation evidence ref is not assumed to be actual local code parent",
+  "unbound_frontend": {
+    "task_id": "UB-01",
+    "executor": "codex-current",
+    "workspace": "/workspace/yanshi",
+    "target_branch": "feat/unbound-brand-motion",
+    "spec_ref": "4bb15f9aff7abf229f6b4b6b22a38c05c81e0188",
+    "code_base_ref": "4bb15f9aff7abf229f6b4b6b22a38c05c81e0188",
+    "local_status": "INTEGRATION_PASSED",
+    "audit_status": "AUDIT_PENDING",
+    "evidence": "docs/unbound/evidence/brand/",
+    "candidate_ref": "HEAD of feat/unbound-brand-motion after remote readback",
+    "next_task_id": "UB-02",
+    "next_action": "在现有 Pinia 计时、租约、同步和休息状态上集成独立计时物件。"
+  },
   "serial_cutover": {
     "mode": "serial",
     "executor": "codex-current",

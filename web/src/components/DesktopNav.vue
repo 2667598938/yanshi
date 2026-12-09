@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted } from 'vue'
+import InfinityMark from './InfinityMark.vue'
 import { useRoute } from 'vue-router'
 import { useAppearanceStore } from '../stores/appearance'
 import { ShieldCheck } from 'lucide-vue-next'
@@ -34,7 +35,7 @@ onMounted(() => {
 <template>
   <aside class="desktop-nav" aria-label="电脑端导航">
     <router-link to="/" class="desktop-brand"
-      ><span class="brand-mark" aria-hidden="true">{{ appearance.brandInitial }}</span
+      ><span class="brand-mark" aria-hidden="true"><InfinityMark /></span
       ><span
         >{{ appearance.config.brand_name }}<small>{{ appearance.config.nav_subtitle }}</small></span
       ></router-link
