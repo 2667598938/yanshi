@@ -1,15 +1,15 @@
 // 品牌入口：替换名称、Logo、文案、颜色、时长与播放策略只需改这里。
 export const BRAND = Object.freeze({
-  name: '研时',
+  name: 'Unbound',
   fallbackName: '考研学习平台',
-  logoSrc: '/brand/yanshi-symbol.svg',
-  iconSrc: '/favicon.svg',
+  logoSrc: '/brand/unbound.svg',
+  iconSrc: '/brand/unbound.svg',
   tagline: '每一份坚持，都在靠近理想。',
   supportingText: '专注当下 · 稳步向前',
   colors: {
-    background: '#f2f5ff',
-    wash: '#e0e7ff',
-    primary: '#4f46e5',
+    background: '#f5f7fb',
+    wash: '#e7efff',
+    primary: '#2866d2',
     title: '#111827',
     secondary: '#4b5563',
     accent: '#8b5cf6',

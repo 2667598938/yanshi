@@ -114,7 +114,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="back" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">活动中心</div>
@@ -389,4 +389,9 @@ onMounted(load)
   font-size: 12px;
   line-height: 1.6;
 }
+</style>
+
+<style scoped>
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .campaign-list{gap:12px;}.ub-r2 .campaign{border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 16px #243a5e08;}.ub-r2 .campaign-head{gap:10px;flex-wrap:wrap;}.ub-r2 .campaign-head>div:nth-child(2){flex:1;min-width:0;}.ub-r2 .campaign-icon{border-radius:13px;}.ub-r2 :is(.campaign-title,.campaign-sub){overflow-wrap:anywhere;}.ub-r2 .campaign-sub{line-height:1.65;}.ub-r2 .campaign-actions{gap:8px;flex-wrap:wrap;}.ub-r2 .campaign-actions button{min-height:42px;}.ub-r2 .campaign-meta{flex-wrap:wrap;}.ub-r2 .coupon{border-radius:12px;}
 </style>

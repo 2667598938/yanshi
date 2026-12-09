@@ -65,12 +65,11 @@ async function submit() {
   await flushPromises()
 }
 
-it('像素插画加载失败可降级，仍能正常输入并登录', async () => {
+it('Unbound 品牌场景不依赖远程插画，仍能正常输入并登录', async () => {
   await render()
-  await wrapper.get('.pixel-scene img').trigger('error')
+  expect(wrapper.find('.auth-intro .login-scene svg').exists()).toBe(true)
+  expect(wrapper.find('.mobile-brand .scene-compact svg').exists()).toBe(true)
   expect(wrapper.find('.pixel-scene img').exists()).toBe(false)
-  expect(wrapper.get('.pixel-scene-fallback').text()).toContain('慢慢进步')
-  expect(wrapper.find('.pixel-mobile-scene img').exists()).toBe(true)
   await click('账号密码')
   await wrapper.get('#auth-email').setValue('user@example.com')
   await wrapper.get('#auth-password').setValue('Password2026')

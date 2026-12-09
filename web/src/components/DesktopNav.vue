@@ -40,6 +40,7 @@ onMounted(() => {
       ></router-link
     >
     <div class="desktop-nav-label">学习空间</div>
+    <router-link to="/spaces" class="desktop-link">选择学习空间</router-link>
     <nav aria-label="主要功能">
       <router-link
         v-for="link in desktopLinks"

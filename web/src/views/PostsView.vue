@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">动态</div>
@@ -416,4 +416,10 @@ onBeforeUnmount(() => {
   cursor: pointer;
   text-decoration: none;
 }
+</style>
+
+<style scoped>
+/* R2: preserve existing business events, permissions and data. */
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .post-card{border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 4px 16px #243a5e08;}.ub-r2 .p-content{line-height:1.85;overflow-wrap:anywhere;}.ub-r2 .post-card.is-pending{border-inline-start:3px solid #d99a45;}.ub-r2 .p-foot{flex-wrap:wrap;gap:10px;}.ub-r2 .compose-btn{min-height:40px;}.ub-r2 .tab{min-height:40px;transition:background .18s,color .18s;}.ub-r2 .compose-foot{flex-wrap:wrap;gap:8px;}
 </style>

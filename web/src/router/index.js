@@ -103,6 +103,12 @@ export const routes = [
     meta: { title: '绑定手机号', requiresAuth: true, hideTabbar: true },
   },
   {
+    path: '/spaces',
+    name: 'study-spaces',
+    component: () => import('../views/StudySpacesView.vue'),
+    meta: { title: '学习空间选择', requiresAuth: true, hideTabbar: true, navigation: 'me' },
+  },
+  {
     path: '/',
     name: 'home',
     component: () => import('../views/HomeView.vue'),

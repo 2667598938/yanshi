@@ -27,7 +27,7 @@ def test_theme_defaults_and_validation_does_not_persist(client):
     assert public.status_code == 200, public.text
     data = public.json()["data"]
     assert data["is_default"] is True and data["version"] == 0
-    assert data["config"]["brand_name"] == "研时"
+    assert data["config"]["brand_name"] == "Unbound"
 
     ah = admin_headers(client)
     assert client.get("/api/v1/admin/appearance", headers=ah).json()["data"]["versions"] == []

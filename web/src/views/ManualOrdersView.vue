@@ -39,7 +39,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="back" @click="router.push('/vip')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">人工订单</div>
@@ -182,4 +182,9 @@ onMounted(async () => {
   color: #fff;
   cursor: pointer;
 }
+</style>
+
+<style scoped>
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .order-item{border:1px solid var(--line);border-radius:15px;transition:border-color .2s;}.ub-r2 :is(.oi-head,.oi-foot){flex-wrap:wrap;gap:8px;}.ub-r2 :is(.oi-title,.mono){overflow-wrap:anywhere;}.ub-r2 .mono{font-variant-numeric:tabular-nums;}.ub-r2 .primary{min-height:44px;}@media(hover:hover){.ub-r2 .order-item:hover{border-color:var(--primary);}}
 </style>

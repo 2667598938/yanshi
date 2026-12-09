@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">资料库</div>
@@ -466,4 +466,10 @@ onBeforeUnmount(() => {
 .res-arrow {
   color: #cad2de;
 }
+</style>
+
+<style scoped>
+/* R2: preserve existing business events, permissions and data. */
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .res-list{display:grid;gap:12px;}.ub-r2 .res-card{border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 16px #243a5e08;transition:border-color .2s;}.ub-r2 .res-top{gap:8px;flex-wrap:wrap;}.ub-r2 .res-title,.ub-r2 .res-intro,.ub-r2 .res-url{overflow-wrap:anywhere;}.ub-r2 .res-intro{line-height:1.7;}.ub-r2 .cat-chip{min-height:36px;}.ub-r2 .search-box{min-height:44px;}.ub-r2 .res-premium-hint{border-radius:9px;}.ub-r2 .res-foot{flex-wrap:wrap;gap:8px;}@media(hover:hover){.ub-r2 .res-card:hover{border-color:var(--primary);}}
 </style>

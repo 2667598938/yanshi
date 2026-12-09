@@ -348,7 +348,7 @@ async function finish() {
 }
 </script>
 <template>
-  <div class="page home-layout">
+  <div class="page home-layout unbound-home-r1">
     <SiteHero v-if="appearance.config.show_home_hero" />
     <header class="home-greeting">
       <h1>{{ auth.user?.nickname || app.nickname }}，欢迎回来</h1>
@@ -363,7 +363,7 @@ async function finish() {
     </header>
     <NoticeBar />
     <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school">
-      <SchoolHero compact :admission="admission" />
+      <SchoolHero compact class="hero-home-presentation" :admission="admission" />
     </div>
     <section class="card today-card" aria-label="今日进度与专注">
       <section class="today-overview" aria-label="今日概览">
@@ -1421,3 +1421,5 @@ form .btn {
   }
 }
 </style>
+
+<style scoped src="../assets/styles/home-redesign.css"></style>
