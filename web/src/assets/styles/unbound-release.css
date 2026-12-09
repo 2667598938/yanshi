@@ -1,0 +1,19 @@
+/* Scoped foundation candidate. Published brand values remain authoritative. */
+html:not(.ai-neural-dark) body { background-color: var(--bg, #f5f7fb); background-image: none; }
+html:not(.ai-neural-dark) .app-shell:not(.login-shell) { --card: #fff; --glass: #fff; --line: #e5ebf3; --shadow: 0 4px 18px rgba(32, 58, 96, .045); --shadow-soft: 0 2px 9px rgba(32, 58, 96, .035); }
+html:not(.ai-neural-dark) .app-shell:not(.login-shell) .card { border-color: var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: var(--shadow); }
+html:not(.ai-neural-dark) .desktop-nav { background: #fff; border-right-color: #e5ebf3; backdrop-filter: none; }
+html:not(.ai-neural-dark) .desktop-link.active { background: #edf3ff; }
+html:not(.ai-neural-dark) .app-shell:not(.login-shell) .btn-outline { border-color: var(--line); }
+.app-shell :where(button, a, input, textarea, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.admin-navigation .unbound-admin-links { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
+.admin-navigation .unbound-admin-links a { font-size: 13px; white-space: nowrap; }
+@media (max-width: 640px) {
+  .admin-navigation .unbound-admin-links { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 5px; overscroll-behavior-x: contain; }
+}
+@media (max-width: 520px) {
+  .app-shell .app-main :where(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: max(16px, 1em); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-shell .btn:hover:not(:disabled) { transform: translateY(-1px); }
+}
