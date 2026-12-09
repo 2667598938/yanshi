@@ -44,6 +44,7 @@ import CopyFallback from '../components/CopyFallback.vue'
 import AiAnswer from '../components/AiAnswer.vue'
 import UnboundFluidVisual from '../components/unbound/UnboundFluidVisual.vue'
 import { useSubjectsStore } from '../stores/subjects'
+import { useAppearanceStore } from '../stores/appearance'
 import { useTasksStore } from '../stores/tasks'
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
@@ -54,6 +55,7 @@ const account = localAccountScope()
 const db = account.db
 const draftSessionPrefix = 'yanshi:ai-draft-text:' + activeAccountId()
 const subjects = useSubjectsStore()
+const appearance = useAppearanceStore()
 const tasksStore = useTasksStore()
 const { toast } = useToast()
 const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
@@ -1895,11 +1897,15 @@ async function importTasks() {
         <div class="nav-brand">
           <span class="ai-brand-icon" aria-hidden="true"><Sparkles :size="22" /></span>
           <div class="nav-copy">
-            <h1 class="nav-title">研时 AI</h1>
+            <h1 class="nav-title">{{ appearance.config.brand_name }} AI</h1>
             <div class="nav-sub">{{ conversationTitle || '新对话' }}</div>
           </div>
         </div>
         <div class="nav-actions">
+          <button v-if="isolatedText" type="button" class="unbound-ai-wallet-summary" :class="{ 'wallet-low': !walletError && !isolatedFree && wallet?.available === 0 }" aria-label="刷新平台额度" @click="refreshWallet">
+            <span>{{ walletError ? '额度暂不可读' : isolatedFree ? '免费使用' : '平台可用额度' }}</span>
+            <strong v-if="!walletError && !isolatedFree && wallet?.available != null">{{ wallet.available }}</strong>
+          </button>
           <button
             class="icon-btn"
             title="新建对话"
