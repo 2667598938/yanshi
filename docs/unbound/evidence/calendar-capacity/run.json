@@ -1,0 +1,58 @@
+{
+  "browser": "156.0.8078.79",
+  "viewports": [
+    [
+      1920,
+      1080
+    ],
+    [
+      1440,
+      900
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      768,
+      1024
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      360,
+      800
+    ]
+  ],
+  "reducedMotion": "passed",
+  "backendSnapshotUnchanged": true,
+  "offlineEditing": true,
+  "guest": true,
+  "focusAndDraftReset": true,
+  "distinctAnimationValues": 16,
+  "frameGapsMs": [
+    16.6,
+    50.0,
+    16.7,
+    16.6,
+    16.7,
+    16.6,
+    16.8,
+    16.6,
+    16.7,
+    16.6,
+    16.7,
+    16.7,
+    16.6,
+    16.7,
+    16.7,
+    16.7,
+    16.6
+  ]
+}

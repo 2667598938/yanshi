@@ -40,14 +40,14 @@ PAGE-vip-redeem	/vip/redeem	web/src/views/VipRedeemView.vue	—	登录	membershi
 PAGE-requests	/requests	web/src/views/RequestsView.vue	—	登录	settings	隐藏底栏	web/src/router/index.js:216	NOT_STARTED
 PAGE-error-types	/error-types	web/src/views/ErrorTypesView.vue	—	登录	review	隐藏底栏	web/src/router/index.js:222	NOT_STARTED
 PAGE-disclaimer	/disclaimer	web/src/views/DisclaimerView.vue	—	公开（游客路由受守卫限制）	identity	隐藏底栏	web/src/router/index.js:228	NOT_STARTED
-PAGE-guest-tasks	/guest/tasks	web/src/views/TasksView.vue	—	公开（游客路由受守卫限制）	tasks	隐藏底栏	web/src/router/index.js:234	NOT_STARTED
+PAGE-guest-tasks	/guest/tasks	web/src/views/TasksView.vue	—	公开（游客路由受守卫限制）	tasks	隐藏底栏	web/src/router/index.js:234	IN_PROGRESS
 PAGE-ai-settings	/ai/settings	—	/ai	重定向后判定	ai	—	web/src/router/index.js:240	NOT_STARTED
 PAGE-messages	/messages	web/src/views/MessagesView.vue	—	登录	messages	隐藏底栏	web/src/router/index.js:243	NOT_STARTED
 PAGE-dream-wall	/dream-wall	web/src/views/DreamWallView.vue	—	登录	dream	隐藏底栏	web/src/router/index.js:249	NOT_STARTED
 PAGE-onboarding	/onboarding	web/src/views/OnboardingView.vue	—	登录	identity	隐藏底栏	web/src/router/index.js:255	NOT_STARTED
 PAGE-review	/review	web/src/components/WorkspaceSection.vue	/stats	登录	review	—	web/src/router/index.js:263	NOT_STARTED
 PAGE-stats	/stats	web/src/views/StatsView.vue	—	登录（默认守卫）	stats	—	web/src/router/index.js:269	NOT_STARTED
-PAGE-tasks	/tasks	web/src/views/TasksView.vue	—	登录（默认守卫）	tasks	—	web/src/router/index.js:275	NOT_STARTED
+PAGE-tasks	/tasks	web/src/views/TasksView.vue	—	登录（默认守卫）	tasks	—	web/src/router/index.js:275	IN_PROGRESS
 PAGE-mistakes	/mistakes	web/src/views/MistakesView.vue	—	登录（默认守卫）	review	—	web/src/router/index.js:281	NOT_STARTED
 PAGE-cloze	/cloze	web/src/views/ClozeView.vue	—	登录（默认守卫）	review	—	web/src/router/index.js:287	NOT_STARTED
 PAGE-papers	/papers	web/src/views/PapersView.vue	—	登录（默认守卫）	exam	—	web/src/router/index.js:293	NOT_STARTED

@@ -34,9 +34,17 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 | UB-03A | 双学习空间入口、首页优先级与原工具保留 | INTEGRATION_PASSED |
 | UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | IN_PROGRESS，认证渠道状态及找回已通过隔离联调 |
 | UB-04A | 统计环图、趋势插值及键盘日期入口 | INTEGRATION_PASSED |
-| UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | IN_PROGRESS，日周月排期、统计日详情、预算及任务与专注联动已通过隔离联调 |
+| UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | IN_PROGRESS，日周月排期、统计日详情、预算、日容量预览及任务与专注联动已通过隔离联调 |
 | UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | IN_PROGRESS，AI 旧会话续接已通过本机网关联调 |
 | UB-06 | 个人设置、帐户安全、会员、奖励、营销、订单、客服 | IN_PROGRESS，订单渠道关闭态已通过隔离联调 |
 | UB-07 | 管理后台、Motion Studio、端到端联调、独立审计 | IN_PROGRESS，装修审计已通过隔离联调 |
 
 可按 `docs/specification-baseline/management/HANDOFF-REGISTER.json` 回读交接，再确认实际候选 SHA、远端 PR、运行证据和硬依赖。已发布运营主题沿用原 API，默认品牌切换未执行运营发布、生产部署或数据迁移。
+
+## UB-04B 单日排期设计与验收
+
+- 页面为 `/tasks?schedule=2028-02-29&period=day`，游客由 `/guest/tasks` 的排期日历进入日视图。用户可在原任务列表、日历和已估用时上下文中核对某天能否排下任务。
+- 根据 Owner 的排期要求，显示固定事项并集、可用区间、缓冲和显式超额。交互初版采用桌面双栏及窄屏单栏，沿用共享浅深主题。按钮展开后聚焦时间输入，支持键盘添加、删除及 Esc 取消，结束早于开始时显示纠正说明。日历的选中日期由原路由恢复，临时时段在关闭、换日和刷新时清除。
+- 源码为 `TaskCapacityPreview.vue`、`TaskDayLoad.vue`、`TaskWeekPlanner.vue` 和 `planningCapacity.js`。登录数据来自原同步接口 `GET /sync/records` 与原本地缓存。预算设置仍使用 `POST /sync/commands`；游客读取本机实际任务和预算。预览只在浏览器计算，固定事项和缓冲输入临时保存在当前视图。初版从零缓冲开始，避免采用未冻结的默认值。
+- 性能采样实际读到 16 个不同的轨道变换值。记录中的帧间隔大多约 16.7 ms，有一次 50 ms。真机、内存、长任务、完整拖放状态及独立审计待验。正式时段入库与调度确认尚缺冻结接口。
+- Chromium 通过桌面、平板及手机共七个视口，快照回读确认预览未写入同步数据。[浅色桌面 1440×900](evidence/calendar-capacity/capacity-light-1440x900.png) · [浅色手机 390×844](evidence/calendar-capacity/capacity-light-390x844.png) · [深色桌面 1440×900](evidence/calendar-capacity/capacity-dark-1440x900.png) · [原始采样](evidence/calendar-capacity/run.json)

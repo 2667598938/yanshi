@@ -1,5 +1,11 @@
 # Unbound 串行交接
 
+## 2026-12-09 UB-04B 单日可排时间预览
+
+从只读回读的 #222 HEAD `5e863154af3bb3b830cd5aea8e33cc6827c13b99` 接续，规范对照 main `56c9472d5b0bbdabf3e46ea04ad81876260eb245`。新克隆无本地修改、未推送提交或其他工作树可恢复。原会话和附件未挂载，旧会话进程状态无法核实。开工前两次远端读取的 #222 分支 SHA 一致。
+
+实现候选 `094d3f087a47045c4c528e1ac33425b164bfeeea`。本切片状态 `INTEGRATION_PASSED`，等待独立审计。以单日实际任务及已同步预算计算可排时间，既有任务和偏好都未被预览重写。Chromium 验证了键盘、重叠区间、离线输入、游客、七种视口和减少动态效果。前端 769 通过、1 跳过，格式与生产构建通过。固定日程、锁定时间块和确认写入仍缺正式服务与冻结的字段/API 合同（PLAN-D03-R01/R05），继续保留为阻断。下一独立切片为 Motion Studio 专注物件验收。[运行记录](evidence/calendar-capacity/run.json)
+
 ## 2026-12-09 UB-04B 周排期
 
 `feat/unbound-task-week-planner` 的实现候选 `b19b51016368bfb0c32d227fac3afe999ae3db01` 已推送并回读。沿用 `8a2466aa4d1ae69198e4484a133595fdb7a3fb60` 的交接工作树。周排期复用任务 ID 和原同步流程，区分原定日、当前排期与截止日。当前状态为 `INTEGRATION_PASSED`，等待独立审计。前端 765 通过、1 跳过，构建与格式检查通过，后端任务和同步定向 34 通过。Chromium 复验真实拖放、键盘、离线冲突、游客重载、360 像素深色和减少动态效果。[PR #217](https://github.com/2667598938/yanshi/pull/217) · [运行记录](evidence/task-week-planner/run.json)

@@ -76,3 +76,4 @@ Chromium 使用 FastAPI 的实际同步接口写入 3 条隔离测试记录，�
 | PLAN-MONTH-01 | 进入月排期或实际月份变化 | 新月历按周一对齐后，在 200 ms 内完成纵向归位。月内选日只更新选中日和任务。减少动态效果直接呈现新日历。Chromium 从浏览器逐帧读取位移。[运行记录](evidence/task-calendar-views/run.json) · [生产构建帧间隔](evidence/calendar-task-actions/frame-performance.json) |
 | PLAN-LOAD-01 | 单日计划负荷中的估时总量或已设置预算变化 | 280 ms 内插值到新的负荷比例，超额使用警示色和明确的分钟数。未设预算时只显示真实已估用时及待估项。减少动态效果直接显示新值。[运行记录](evidence/task-day-budget/run.json) |
 | PLAN-COMPLETE-01 | 日历中任务写入已完成状态 | 240 ms 绘制任务完成标记，键盘焦点留在同一操作，新状态允许重开。减少动态效果直接呈现标记。[运行记录](evidence/calendar-task-actions/run.json) |
+| PLAN-CAPACITY-01 | 可用时段输入首次有效或固定事项变化，取临时输入区间的并集及实际同步任务负荷 | 沿时间轴从左向右绘制 0%→100% 的可用与斜纹占用区间，区间位置和宽度在再次编辑时从当前态更新，240 ms，cubic-bezier(0.18, 0.7, 0.3, 1)。无效输入或退出销毁旧轨道，关闭重开从空白开始。桌面与窄屏使用相同比例，减少动态效果直接定位。Chromium 测到 16 个变换值。[运行记录](evidence/calendar-capacity/run.json) |
