@@ -347,6 +347,7 @@ export const useTimerStore = defineStore('timer', {
     async start({
       subjectId,
       mode = 'timer',
+      visualMode,
       plannedMin = 25,
       activityType = '',
       learningContent = '',
@@ -379,6 +380,7 @@ export const useTimerStore = defineStore('timer', {
             ...(guest ? { source: 'guest_local' } : {}),
             subjectId,
             mode,
+            visualMode, // Local active snapshot only. Session records retain the existing schema.
             activityType,
             learningContent: String(learningContent).trim().slice(0, 100),
             taskId,
@@ -567,7 +569,7 @@ export const useTimerStore = defineStore('timer', {
       if (!sameRun()) return saved
       this.remoteLease = null
       this.leaseLost = false
-      this.lastFinished = { session: saved, at: clockNow(), auto: !!auto }
+      this.lastFinished = { session: saved, visualMode: c.visualMode, at: clockNow(), auto: !!auto }
       this.persisting = false
       return saved
     },

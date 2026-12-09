@@ -1,0 +1,24 @@
+{
+  "browser": "156.0.8078.79",
+  "objects": [
+    "tomato",
+    "hourglass",
+    "stopwatch",
+    "micro",
+    "mock",
+    "rest"
+  ],
+  "sandChanged": [
+    "matrix(1, 0, 0, 1, 0.388616, 6.60648)",
+    "matrix(1, 0, 0, 1, 0.889979, 15.1296)"
+  ],
+  "sandPaused": "matrix(1, 0, 0, 1, 4.69538, 79.8214)",
+  "reloadPreservedObjectAndPause": true,
+  "leaseStartedAndReleased": true,
+  "sessionSyncedWithoutVisualMode": true,
+  "restCup": true,
+  "tomatoNaturalFinishSeconds": 300,
+  "dark390NoOverflow": true,
+  "reducedMotion": true,
+  "pageErrors": []
+}
