@@ -32,7 +32,7 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 | UB-01 | 默认品牌和旧缓存兼容、启动聚合、登录视觉、导航标识 | INTEGRATION_PASSED |
 | UB-02 | 六种计时物件、视觉生命周期、计时业务状态接入 | INTEGRATION_PASSED |
 | UB-03A | 双学习空间入口、首页优先级与原工具保留 | INTEGRATION_PASSED |
-| UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | IN_PROGRESS，认证渠道状态及找回已通过隔离联调 |
+| UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | IN_PROGRESS，认证渠道状态、找回与页面搜索已通过隔离联调 |
 | UB-04A | 统计环图、趋势插值及键盘日期入口 | INTEGRATION_PASSED |
 | UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | IN_PROGRESS，日周月排期、统计日详情、预算、日容量预览及任务与专注联动已通过隔离联调 |
 | UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | IN_PROGRESS，AI 旧会话续接已通过本机网关联调 |
@@ -56,3 +56,10 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 - 入口文件为 `web/motion-studio.html`、`web/src/motion-studio/main.js`。注册表与两轨说明见 `assets.js`。没有使用业务 Store、API 或持久化。Chromium 实测业务请求及浏览器持久化均为零。生产构建的离线任务壳通过回归。
 - 2× 番茄回放测得 241 个帧间隔，平均 60.0 FPS，P95 16.8 ms，超过 25 ms 的间隔 0 次，长任务 0，JS 堆 6.5 MiB。此结果只适用于该回放和当前 Cloud Chromium。其余物件逐项性能、完整动画注册表、实际手机及独立审计尚待补齐。
 - [浅色桌面 1440×900](evidence/motion-studio/studio-light-1440x900.png) · [浅色手机 390×844](evidence/motion-studio/studio-light-390x844.png) · [深色桌面 1440×900](evidence/motion-studio/studio-dark-1440x900.png) · [番茄起始帧](evidence/motion-studio/tomato-frame-800.png) · [番茄中段帧](evidence/motion-studio/tomato-frame-3800.png) · [番茄结束前帧](evidence/motion-studio/tomato-frame-6900.png) · [番茄收获帧](evidence/motion-studio/tomato-frame-7430.png) · [运行记录](evidence/motion-studio/run.json)
+
+## UB-03B 页面与功能搜索
+
+- 独立弹层使用正常的前端路由和当前账号的路由授权，从桌面侧栏、手机顶部或管理员导航打开。弹层在学习工作台及管理工作台呈现真实可达页面，支持按名称、路径和常用关键词查找。作用域为页面及入口，业务对象搜索仍待接入。
+- 源码为 `PageSearch.vue`、`pageSearch.js`、`App.vue`、`DesktopNav.vue` 与 `AdminNav.vue`。结果从路由元数据、入口对应标题与本机权限状态派生。路由访问继续使用原守卫，游客和未完成引导的账号沿用原有入口限制。
+- 可通过 Ctrl/Cmd+K 打开、方向键选中、回车导航、Esc 关闭并回到原操作。允许指针和触控直接选择。重复操作只打开一个弹层，重新打开时查询清空。导航后焦点进入主内容。实际页面资源加载失败时提示并提供一次完整导航入口。
+- 遵循系统深浅主题与减少动态效果。七视口逐一核对无横向溢出。原始记录采到多帧不同的遮罩值；独立 FPS、内存、真机及审计待验。[桌面 1440×900](evidence/page-search/search-light-1440x900.png) · [手机 390×844](evidence/page-search/search-light-390x844.png) · [深色弹层 1440×900](evidence/page-search/search-dark-1440x900.png) · [运行记录](evidence/page-search/run.json)
