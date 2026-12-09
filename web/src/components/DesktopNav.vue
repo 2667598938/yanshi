@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue'
 import InfinityMark from './InfinityMark.vue'
 import { useRoute } from 'vue-router'
 import { useAppearanceStore } from '../stores/appearance'
-import { Compass, ShieldCheck } from 'lucide-vue-next'
+import { Compass, Search, ShieldCheck } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import { useTimerStore } from '../stores/timer'
@@ -12,6 +12,7 @@ import { goalCompletionPercent, useDailyGoalMinutes } from '../composables/useSt
 import { MAJOR_TRACKS } from '../data/subjects'
 import { activeNavigation, desktopLinks } from '../router/navigation'
 
+defineEmits(['search'])
 const route = useRoute()
 const appearance = useAppearanceStore()
 const auth = useAuthStore()
@@ -43,6 +44,14 @@ onMounted(() => {
     <router-link to="/spaces" class="desktop-link desktop-space-link">
       <Compass :size="18" aria-hidden="true" /><span>切换学习空间</span>
     </router-link>
+    <button
+      type="button"
+      class="desktop-link desktop-search"
+      aria-haspopup="dialog"
+      @click="$emit('search', $event.currentTarget)"
+    >
+      <Search :size="18" aria-hidden="true" /><span>页面搜索</span>
+    </button>
     <nav aria-label="主要功能">
       <router-link
         v-for="link in desktopLinks"
@@ -99,6 +108,15 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.desktop-search {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  margin-bottom: 12px;
+}
 .desktop-space-link {
   margin-bottom: 12px;
   border: 1px solid var(--line);

@@ -1,9 +1,11 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { ref } from 'vue'
+import { Search } from 'lucide-vue-next'
 import { authApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useAppearanceStore } from '../stores/appearance'
+defineEmits(['search'])
 const router = useRouter(),
   auth = useAuthStore()
 const appearance = useAppearanceStore()
@@ -65,6 +67,14 @@ function cancelPasswordChange() {
       <router-link v-for="[to, label] in links" :key="to" :to="to">{{ label }}</router-link>
       <router-link v-if="hasAiRoute()" :to="aiRoute">AI 管理</router-link>
     </nav>
+    <button
+      class="btn btn-outline btn-sm"
+      type="button"
+      aria-haspopup="dialog"
+      @click="$emit('search', $event.currentTarget)"
+    >
+      <Search :size="17" aria-hidden="true" /> 页面搜索
+    </button>
     <button class="btn btn-outline btn-sm" @click="changing = true">修改密码</button>
     <button class="btn btn-danger btn-sm" @click="logout">退出登录</button>
     <div v-if="changing" class="admin-password-mask">

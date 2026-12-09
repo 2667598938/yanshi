@@ -22,6 +22,8 @@ import AdminNav from './components/AdminNav.vue'
 import StudyStatusBar from './components/StudyStatusBar.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import { useAppearanceStore } from './stores/appearance'
+import { Search } from 'lucide-vue-next'
+import PageSearch from './components/PageSearch.vue'
 import { useLiveEventsStore } from './stores/liveEvents'
 
 const timer = useTimerStore()
@@ -41,6 +43,10 @@ const showDesktopNav = computed(
 const auth = useAuthStore()
 const isLearner = computed(() => auth.isLoggedIn && !auth.isSuperAdmin)
 const mayRenderRoute = computed(() => PUBLIC_PAGES.has(route.path) || auth.isLoggedIn !== false)
+const pageSearch = ref(null)
+const searchAvailable = computed(
+  () => auth.isLoggedIn && !PUBLIC_PAGES.has(route.path) && route.name !== 'onboarding',
+)
 const notifications = useNotificationsStore()
 const clock = useClockStore()
 watch(
@@ -152,9 +158,21 @@ watch(
     :data-live="liveEvents.connected ? 'sse' : 'poll'"
   >
     <a href="#main-content" class="skip-link">跳到主要内容</a>
-    <DesktopNav v-if="showDesktopNav" />
-    <AdminNav v-if="auth.isSuperAdmin && route.meta.requiresAdmin" />
+    <DesktopNav v-if="showDesktopNav" @search="pageSearch?.open($event)" />
+    <AdminNav
+      v-if="auth.isSuperAdmin && route.meta.requiresAdmin"
+      @search="pageSearch?.open($event)"
+    />
     <div ref="noticeStack" class="notice-stack">
+      <div v-if="searchAvailable && !auth.isSuperAdmin" class="mobile-page-search">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          @click="pageSearch?.open($event.currentTarget)"
+        >
+          <Search :size="17" aria-hidden="true" /> 页面搜索
+        </button>
+      </div>
       <div v-if="isLearner && auth.user?.is_private_mode" class="privacy-banner">
         隐私模式已开启，小组内其他人看不到你的学习数据
       </div>
@@ -183,6 +201,7 @@ watch(
       <SiteFooter v-if="mayRenderRoute" />
     </main>
     <TabBar v-if="mayRenderRoute && !auth.isSuperAdmin && !route.meta.hideTabbar" />
+    <PageSearch v-if="searchAvailable" ref="pageSearch" />
     <ToastLayer />
     <ConfirmDialog />
     <ConflictDialog v-if="isLearner" />
@@ -190,6 +209,28 @@ watch(
 </template>
 
 <style>
+.mobile-page-search {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: 12px;
+  background: var(--bg);
+}
+.mobile-page-search button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 9px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+@media (min-width: 960px) {
+  .mobile-page-search {
+    display: none;
+  }
+}
 .app-shell.admin-shell {
   max-width: none;
   box-shadow: none;
