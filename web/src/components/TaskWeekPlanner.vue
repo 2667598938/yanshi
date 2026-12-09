@@ -2,9 +2,12 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   CalendarClock,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Circle,
   GripVertical,
+  Play,
   Plus,
   Undo2,
 } from 'lucide-vue-next'
@@ -23,8 +26,11 @@ import {
 const props = defineProps({
   today: { type: String, required: true },
   selectedDate: { type: String, default: '' },
+  selectedPeriod: { type: String, default: 'week' },
+  changingCompletion: { type: Set, required: true },
+  allowFocus: { type: Boolean, default: true },
 })
-const emit = defineEmits(['add', 'edit'])
+const emit = defineEmits(['add', 'edit', 'focus', 'toggle'])
 const tasks = useTasksStore()
 const periods = {
   day: { title: '日排期', label: '日视图', previous: '前一天', next: '后一天', today: '今天' },
@@ -33,7 +39,7 @@ const periods = {
 }
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 const dateKeys = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
-const period = ref('week')
+const period = ref(props.selectedPeriod)
 const selected = ref('')
 const activeDay = computed(() => selected.value || props.selectedDate || props.today)
 const activeMonth = computed(() => activeDay.value.slice(0, 7))
@@ -76,16 +82,16 @@ const deadlineWarning = computed(() => {
   return Boolean(day && task.dueDate && day > task.dueDate)
 })
 
-function focusLinkedWeek() {
+function focusLinkedHeading() {
   if (props.selectedDate) heading.value?.focus()
 }
-onMounted(focusLinkedWeek)
+onMounted(focusLinkedHeading)
 watch(
-  () => props.selectedDate,
+  [() => props.selectedDate, () => props.selectedPeriod],
   () => {
-    period.value = 'week'
+    period.value = props.selectedPeriod
     selected.value = ''
-    focusLinkedWeek()
+    focusLinkedHeading()
   },
   { flush: 'post' },
 )
@@ -339,6 +345,17 @@ function dropTask(event, day) {
             :key="task.id"
             :class="{ 'just-moved': lastMove?.task.id === task.id, done: task.done }"
           >
+            <button
+              v-if="column.day"
+              type="button"
+              class="task-state"
+              :aria-label="`${task.done ? '重开' : '完成'}任务：${task.title}`"
+              :aria-disabled="changingCompletion.has(task.id)"
+              @click="emit('toggle', task)"
+            >
+              <Check v-if="task.done" :size="17" />
+              <Circle v-else :size="16" />
+            </button>
             <span
               v-if="!task.done"
               class="task-grip"
@@ -357,16 +374,26 @@ function dropTask(event, day) {
                 {{ mdLabel(task.dueDate) }} 截止
               </small>
             </div>
-            <button
-              v-if="!task.done"
-              type="button"
-              class="schedule-action"
-              :aria-label="`调整排期：${task.title}`"
-              :disabled="busy"
-              @click="chooseDate(task)"
-            >
-              <CalendarClock :size="17" />
-            </button>
+            <div v-if="!task.done" class="task-actions">
+              <button
+                v-if="allowFocus"
+                type="button"
+                class="schedule-action"
+                :aria-label="`为此任务专注：${task.title}`"
+                @click="emit('focus', task, activeDay, period)"
+              >
+                <Play :size="16" />
+              </button>
+              <button
+                type="button"
+                class="schedule-action"
+                :aria-label="`调整排期：${task.title}`"
+                :disabled="busy"
+                @click="chooseDate(task)"
+              >
+                <CalendarClock :size="17" />
+              </button>
+            </div>
           </li>
         </TransitionGroup>
       </section>
@@ -449,6 +476,7 @@ function dropTask(event, day) {
 .week-feedback button,
 .schedule-action,
 .schedule-add,
+.task-state,
 .schedule-dialog-actions button:not(.btn) {
   min-width: 44px;
   min-height: 44px;
@@ -638,9 +666,36 @@ function dropTask(event, day) {
   color: var(--danger, #be3452);
 }
 .schedule-action {
-  flex: 0 0 44px;
   border-color: transparent;
   color: var(--primary);
+}
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.task-state {
+  align-self: start;
+  border-color: transparent;
+  color: var(--sub);
+}
+.task-state[aria-disabled='true'] {
+  opacity: 0.5;
+}
+.scheduled-tasks li.done .task-state {
+  color: var(--primary);
+}
+.scheduled-tasks li.done .task-state :deep(path) {
+  stroke-dasharray: 20;
+  animation: task-check 240ms cubic-bezier(0.18, 0.7, 0.3, 1);
+}
+@keyframes task-check {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 .week-planner :is(button, input):focus-visible {
   outline: 2px solid var(--primary);
@@ -703,18 +758,22 @@ function dropTask(event, day) {
   }
   .week-board:not(.is-daily) .week-column:not(.unplanned) .scheduled-tasks li {
     display: grid;
-    grid-template-columns: 18px minmax(0, 1fr);
+    grid-template-columns: 27px minmax(0, 1fr);
     align-items: start;
   }
-  .week-board:not(.is-daily) .week-column:not(.unplanned) .scheduled-task {
-    grid-column: 2;
+  .week-board:not(.is-daily) .week-column:not(.unplanned) .task-state {
+    min-width: 27px;
+    grid-area: 1 / 1;
+    padding: 0;
   }
-  .week-board:not(.is-daily) .week-column:not(.unplanned) .schedule-action {
-    grid-column: 2;
-    justify-self: end;
+  .week-board:not(.is-daily) .week-column:not(.unplanned) .scheduled-task {
+    grid-area: 1 / 2;
+  }
+  .week-board:not(.is-daily) .week-column:not(.unplanned) .task-actions {
+    grid-area: 2 / 2;
   }
   .week-board:not(.is-daily) .week-column:not(.unplanned) .task-grip {
-    margin-top: 8px;
+    grid-area: 2 / 1;
   }
   .unplanned .scheduled-tasks {
     display: grid;
@@ -727,7 +786,8 @@ function dropTask(event, day) {
   .schedule-move-enter-active,
   .schedule-move-move,
   .month-days,
-  .week-column {
+  .week-column,
+  .scheduled-tasks li.done .task-state :deep(path) {
     animation: none;
     transition: none;
   }

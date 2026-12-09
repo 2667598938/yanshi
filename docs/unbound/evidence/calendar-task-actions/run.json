@@ -1,0 +1,14 @@
+{
+  "browser": "156.0.8078.79",
+  "desktopWidth": 1440,
+  "mobileWidth": 360,
+  "keyboardCompletionAndReopen": true,
+  "keyboardFocusRetained": true,
+  "scheduleAndDeadlineRetainedOnToggle": true,
+  "distinctCheckStrokeFrames": 3,
+  "reducedMotion": true,
+  "calendarDateAndPeriodRestored": true,
+  "realFocusLeaseAndLinkedSession": true,
+  "focusDoesNotCompleteTask": true,
+  "pageErrors": []
+}

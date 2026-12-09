@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, reactive, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ChevronLeft,
@@ -30,11 +30,16 @@ const clock = useClockStore()
 const timer = useTimerStore()
 const taskEffort = computed(() => timer.taskSeconds || {})
 const { toast } = useToast()
+const changingCompletion = reactive(new Set())
 
 const saving = ref(false)
 const scheduleDate = computed(() => {
   const day = router.currentRoute?.value?.query?.schedule
   return isDayKey(day) ? day : ''
+})
+const schedulePeriod = computed(() => {
+  const requested = router.currentRoute?.value?.query?.period
+  return scheduleDate.value && ['day', 'month'].includes(requested) ? requested : 'week'
 })
 const view = ref('list')
 watch(scheduleDate, (date) => (view.value = date ? 'calendar' : 'list'), { immediate: true })
@@ -136,7 +141,17 @@ function openEdit(t) {
   fEstimated.value = t.estimatedMin || 0
   sheet.value = true
 }
-function focusTask(task) {
+async function focusTask(task, calendarDay, calendarPeriod) {
+  if (calendarDay) {
+    const current = router.currentRoute.value
+    await router.replace({
+      query: {
+        ...current.query,
+        schedule: calendarDay,
+        period: calendarPeriod === 'week' ? undefined : calendarPeriod,
+      },
+    })
+  }
   router.push({
     path: '/focus',
     query: { taskId: task.id, subjectId: task.subjectId, content: task.title.slice(0, 100) },
@@ -175,11 +190,16 @@ async function save() {
   }
 }
 async function toggleTask(task) {
+  if (changingCompletion.has(task.id)) return
+  changingCompletion.add(task.id)
   const wasDone = task.done
   try {
     await tasks.toggle(task.id)
+    toast(wasDone ? '已重开任务' : '已完成任务')
   } catch {
     toast(wasDone ? '任务重开失败，请重试' : '任务完成失败，请重试')
+  } finally {
+    changingCompletion.delete(task.id)
   }
 }
 async function remove(id) {
@@ -217,8 +237,13 @@ async function remove(id) {
       v-if="view === 'calendar'"
       :today="today"
       :selected-date="scheduleDate"
+      :selected-period="schedulePeriod"
+      :changing-completion="changingCompletion"
+      :allow-focus="!guest"
       @add="openAdd"
       @edit="openEdit"
+      @focus="focusTask"
+      @toggle="toggleTask"
     />
     <div v-else class="page">
       <!-- 今日完成率 -->
