@@ -257,7 +257,9 @@ export const supportApi = {
 }
 
 export const adminSupportApi = {
-  list: (status = '') => http.get('/admin/support/tickets', { query: { status } }),
+  list: (status = '', assignee = '') =>
+    http.get('/admin/support/tickets', { query: { status, assignee } }),
+  agents: () => http.get('/admin/support/agents'),
   get: (ticketNo) => http.get(`/admin/support/tickets/${ticketNo}`),
   reply: (ticketNo, body, internal = false, attachmentKeys = []) =>
     http.post(`/admin/support/tickets/${ticketNo}/messages`, {

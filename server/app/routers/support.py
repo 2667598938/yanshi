@@ -76,8 +76,18 @@ def reply(
 
 # ---------------------------------------------------------------- 管理后台
 @router.get("/admin/support/tickets")
-def admin_tickets(status: str | None = None, db=Depends(get_db), admin=Depends(get_admin)):
-    return ok(support.list_admin_tickets(db, status))
+def admin_tickets(
+    status: str | None = None,
+    assignee: str | None = None,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    return ok(support.list_admin_tickets(db, status, assignee=assignee, current_admin_id=admin.id))
+
+
+@router.get("/admin/support/agents")
+def admin_agents(db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(support.list_agents(db))
 
 
 @router.get("/admin/support/tickets/{ticket_no}")

@@ -13,6 +13,8 @@ const loading = ref(true)
 const tickets = ref([])
 const ticket = ref(null)
 const filter = ref('')
+const assignee = ref('')
+const agents = ref([])
 const reply = ref('')
 const replyKeys = ref([])
 const internal = ref(false)
@@ -38,7 +40,7 @@ const statusOptions = computed(() => Object.entries(STATUS))
 async function load() {
   loading.value = true
   try {
-    tickets.value = await adminSupportApi.list(filter.value)
+    tickets.value = await adminSupportApi.list(filter.value, assignee.value)
   } catch (e) {
     toast(e.message)
   } finally {
@@ -85,11 +87,21 @@ async function update(field, value) {
   }
 }
 
+async function loadAgents() {
+  try {
+    agents.value = await adminSupportApi.agents()
+  } catch (e) {
+    toast(e.message)
+  }
+}
+
 function fmtDate(value) {
   return value ? new Date(value).toLocaleString() : ''
 }
 
-onMounted(load)
+onMounted(async () => {
+  await Promise.all([load(), loadAgents()])
+})
 </script>
 
 <template>
@@ -150,6 +162,15 @@ onMounted(load)
               <option value="normal">普通</option>
               <option value="high">高优先级</option>
             </select>
+            <select
+              :value="ticket.assignee_id || 0"
+              @change="update('assignee_id', Number($event.target.value))"
+            >
+              <option :value="0">未分配</option>
+              <option v-for="agent in agents" :key="agent.id" :value="agent.id">
+                {{ agent.nickname }}
+              </option>
+            </select>
           </div>
         </div>
 
@@ -198,6 +219,11 @@ onMounted(load)
               {{ label }}
             </option>
           </select>
+          <select v-model="assignee" @change="load">
+            <option value="">全部工单</option>
+            <option value="me">我的工单</option>
+            <option value="unassigned">未分配</option>
+          </select>
         </div>
         <div class="card">
           <div class="section">工单列表</div>
@@ -212,7 +238,7 @@ onMounted(load)
               <div class="title">{{ item.subject }}</div>
               <div class="sub">
                 {{ item.ticket_no }} · {{ CATEGORY[item.category] }} ·
-                {{ fmtDate(item.created_at) }}
+                {{ item.assignee || '未分配' }} · {{ fmtDate(item.created_at) }}
               </div>
             </div>
             <span class="badge">{{ STATUS[item.status] || item.status }}</span>
@@ -309,8 +335,14 @@ textarea {
 .controls select {
   flex: 1;
 }
+.filter {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
 .filter select {
-  width: 100%;
+  flex: 1;
+  width: auto;
 }
 textarea {
   width: 100%;

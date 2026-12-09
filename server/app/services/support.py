@@ -147,6 +147,8 @@ def add_message(
     if internal and author.role != "admin":
         raise ApiError(403, 40301, "无权添加内部备注")
     ids = _resolve_attachment_ids(db, author, attachment_ids, attachment_keys)
+    if author.role == "admin" and row.assignee_id is None:
+        row.assignee_id = author.id
     msg = SupportMessage(
         ticket_id=row.id,
         author_id=author.id,
@@ -211,7 +213,8 @@ def update_ticket(db, row, admin, *, status=None, priority=None, assignee_id=Non
         if assignee_id == 0:
             row.assignee_id = None
         else:
-            if db.get(User, assignee_id) is None:
+            agent = db.get(User, assignee_id)
+            if agent is None or agent.role != "admin" or agent.status != "active":
                 raise ApiError(404, 40401, "客服账号不存在")
             row.assignee_id = assignee_id
     row.updated_at = utcnow()
@@ -229,11 +232,24 @@ def list_user_tickets(db, user_id, limit=50):
     return [ticket_payload(db, row) for row in rows]
 
 
-def list_admin_tickets(db, status=None, limit=100):
+def list_admin_tickets(db, status=None, assignee=None, current_admin_id=None, limit=100):
     query = select(SupportTicket).order_by(SupportTicket.id.desc()).limit(limit)
     if status:
         if status not in STATUSES:
             raise ApiError(400, 40001, "未知工单状态")
         query = query.where(SupportTicket.status == status)
+    if assignee == "me":
+        query = query.where(SupportTicket.assignee_id == current_admin_id)
+    elif assignee == "unassigned":
+        query = query.where(SupportTicket.assignee_id.is_(None))
+    elif assignee:
+        raise ApiError(400, 40001, "未知分配筛选")
     rows = db.scalars(query).all()
     return [ticket_payload(db, row, include_internal=True) for row in rows]
+
+
+def list_agents(db):
+    rows = db.scalars(
+        select(User).where(User.role == "admin", User.status == "active").order_by(User.id)
+    ).all()
+    return [{"id": row.id, "nickname": row.nickname, "email": row.email} for row in rows]
