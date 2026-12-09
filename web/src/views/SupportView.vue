@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ChevronRight, LifeBuoy, Send } from 'lucide-vue-next'
-import { supportApi } from '../api'
+import { ArrowLeft, ChevronRight, ImagePlus, LifeBuoy, Send, X } from 'lucide-vue-next'
+import { attachmentApi, supportApi } from '../api'
+import BlobImage from '../components/BlobImage.vue'
 import OperationContacts from '../components/OperationContacts.vue'
 import { useToast } from '../composables/useToast'
 
@@ -15,6 +16,8 @@ const tickets = ref([])
 const ticket = ref(null)
 const busy = ref(false)
 const form = ref({ category: 'other', subject: '', description: '' })
+const attachmentKeys = ref([])
+const uploading = ref(false)
 const reply = ref('')
 
 const ticketNo = computed(() => route.params.ticketNo || '')
@@ -49,6 +52,36 @@ async function load() {
   }
 }
 
+async function addAttachments(event) {
+  const files = Array.from(event.target.files || [])
+  event.target.value = ''
+  if (!files.length || uploading.value) return
+  if (attachmentKeys.value.length + files.length > 9) {
+    toast('工单附件最多九张')
+    return
+  }
+  uploading.value = true
+  try {
+    for (const file of files) {
+      const uploaded = await attachmentApi.uploadImage(file, 'proof')
+      attachmentKeys.value.push(uploaded.key)
+    }
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    uploading.value = false
+  }
+}
+
+async function removeAttachment(key) {
+  try {
+    await attachmentApi.remove(key)
+  } catch {
+    // 已删除的附件不影响继续提交工单
+  }
+  attachmentKeys.value = attachmentKeys.value.filter((item) => item !== key)
+}
+
 async function submit() {
   if (!form.value.subject.trim() || form.value.description.trim().length < 4) {
     toast('请填写标题和至少 4 个字的描述')
@@ -56,7 +89,10 @@ async function submit() {
   }
   busy.value = true
   try {
-    const created = await supportApi.create(form.value)
+    const created = await supportApi.create({
+      ...form.value,
+      attachment_keys: attachmentKeys.value,
+    })
     toast(`工单已提交：${created.ticket_no}`)
     router.push(`/support/${created.ticket_no}`)
   } catch (e) {
@@ -115,6 +151,15 @@ watch(() => route.params.ticketNo, load)
             <span class="badge">{{ STATUS[ticket.status] || ticket.status }}</span>
           </div>
           <p class="desc">{{ ticket.description }}</p>
+          <div v-if="ticket.attachments?.length" class="attachments">
+            <BlobImage
+              v-for="item in ticket.attachments"
+              :key="item.key"
+              :src="item.key"
+              class="attachment-thumb"
+              alt="工单附件"
+            />
+          </div>
           <div class="meta">提交于 {{ fmtDate(ticket.created_at) }}</div>
         </div>
 
@@ -155,7 +200,27 @@ watch(() => route.params.ticketNo, load)
             maxlength="2000"
             placeholder="请描述发生了什么、何时出现、你期望的处理结果"
           />
-          <button class="primary" :disabled="busy" @click="submit">提交工单</button>
+          <div class="attachment-editor">
+            <label class="attach-btn">
+              <ImagePlus :size="16" />{{ uploading ? '上传中…' : '添加截图（最多 9 张）' }}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                :disabled="uploading"
+                @change="addAttachments"
+              />
+            </label>
+            <div v-if="attachmentKeys.length" class="attachment-previews">
+              <span v-for="key in attachmentKeys" :key="key" class="attachment-preview">
+                <BlobImage :src="key" alt="待提交附件" />
+                <button type="button" aria-label="移除附件" @click="removeAttachment(key)">
+                  <X :size="12" />
+                </button>
+              </span>
+            </div>
+          </div>
+          <button class="primary" :disabled="busy || uploading" @click="submit">提交工单</button>
         </div>
 
         <div class="card">
@@ -367,5 +432,57 @@ button:disabled {
 .empty.small {
   padding: 14px;
   font-size: 12px;
+}
+
+.attachments,
+.attachment-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.attachment-thumb,
+.attachment-preview :deep(img) {
+  width: 78px;
+  height: 78px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.attachment-editor {
+  display: grid;
+  gap: 8px;
+}
+.attach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  padding: 8px 11px;
+  border: 1px dashed var(--line);
+  border-radius: 9px;
+  color: var(--sub);
+  font-size: 13px;
+  cursor: pointer;
+}
+.attach-btn input {
+  display: none;
+}
+.attachment-preview {
+  position: relative;
+  display: inline-block;
+}
+.attachment-preview button {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: #1f2937;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
 }
 </style>

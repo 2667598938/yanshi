@@ -12,6 +12,7 @@ class TicketInput(Strict):
     subject: str = Field(min_length=2, max_length=120)
     description: str = Field(min_length=4, max_length=2000)
     attachment_ids: list[int] = Field(default_factory=list, max_length=9)
+    attachment_keys: list[str] = Field(default_factory=list, max_length=9)
 
 
 class TicketReplyInput(Strict):

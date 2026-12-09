@@ -1,0 +1,21 @@
+{
+  "user": "support-proof-96774005@test.com",
+  "pending_thumbnail_count": 1,
+  "ticket_url": "http://127.0.0.1:27341/support/TK20261208E1315E1D",
+  "ticket_no": "TK20261208E1315E1D",
+  "user_thumbnails": [
+    {
+      "src": "blob:http://127.0.0.1:27341/44287dd4-ff51-41f1-819f-c06e2c42232a",
+      "w": 320,
+      "h": 240
+    }
+  ],
+  "admin_thumbnails": [
+    {
+      "src": "blob:http://127.0.0.1:27341/d6dbc57a-2655-42b2-b8c0-ac27562c28af",
+      "w": 320,
+      "h": 240
+    }
+  ],
+  "passed": true
+}

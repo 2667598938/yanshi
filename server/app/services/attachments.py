@@ -20,6 +20,7 @@ from ..models import (
     Inspiration,
     LearningRecord,
     School,
+    SupportTicket,
     User,
 )
 from ..time import utcnow
@@ -251,6 +252,17 @@ def referenced_keys(db, user_id):
     for row in db.scalars(select(Inspiration).where(Inspiration.user_id == user_id)).all():
         if row.image_key:
             keys.add(row.image_key)
+    ticket_ids = [
+        int(item)
+        for ids in db.scalars(
+            select(SupportTicket.attachment_ids).where(SupportTicket.user_id == user_id)
+        ).all()
+        for item in (ids or [])
+    ]
+    if ticket_ids:
+        keys.update(
+            db.scalars(select(Attachment.object_key).where(Attachment.id.in_(ticket_ids))).all()
+        )
     for image_keys in db.scalars(
         select(AIMessage.image_keys)
         .join(AIConversation, AIConversation.id == AIMessage.conversation_id)

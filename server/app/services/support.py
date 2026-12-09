@@ -16,8 +16,11 @@ def _ticket_no():
     return "TK" + utcnow().strftime("%Y%m%d") + secrets.token_hex(4).upper()
 
 
-def create_ticket(db, user, category, subject, description, attachment_ids=None):
-    ids = attachment_ids or []
+def create_ticket(
+    db, user, category, subject, description, attachment_ids=None, attachment_keys=None
+):
+    ids = list(dict.fromkeys(attachment_ids or []))
+    keys = [key for key in dict.fromkeys(attachment_keys or []) if key]
     if ids:
         owned = db.scalars(
             select(Attachment.id).where(
@@ -28,6 +31,19 @@ def create_ticket(db, user, category, subject, description, attachment_ids=None)
         ).all()
         if set(owned) != set(ids):
             raise ApiError(403, 40301, "附件不属于当前用户")
+    if keys:
+        rows = db.scalars(
+            select(Attachment).where(
+                Attachment.object_key.in_(keys),
+                Attachment.uploader_id == user.id,
+                Attachment.deleted_at.is_(None),
+            )
+        ).all()
+        if {row.object_key for row in rows} != set(keys):
+            raise ApiError(403, 40301, "附件不属于当前用户")
+        ids = list(dict.fromkeys([*ids, *[row.id for row in rows]]))
+    if len(ids) > 9:
+        raise ApiError(400, 40001, "附件最多九个")
     row = SupportTicket(
         ticket_no=_ticket_no(),
         user_id=user.id,
@@ -61,6 +77,22 @@ def ticket_payload(db, row, *, include_internal=False):
     if row.assignee_id:
         user = db.get(User, row.assignee_id)
         assignee = user.nickname if user else None
+    attachments = []
+    if row.attachment_ids:
+        rows = db.scalars(select(Attachment).where(Attachment.id.in_(row.attachment_ids))).all()
+        attachments = [
+            {
+                "id": item.id,
+                "key": item.object_key,
+                "url": f"/api/v1/attachments/view?key={item.object_key}",
+                "content_type": item.content_type,
+                "width": item.width,
+                "height": item.height,
+                "size": item.size_bytes,
+            }
+            for item in rows
+            if not item.deleted_at
+        ]
     return {
         "ticket_no": row.ticket_no,
         "category": row.category,
@@ -69,6 +101,7 @@ def ticket_payload(db, row, *, include_internal=False):
         "priority": row.priority,
         "status": row.status,
         "attachment_ids": row.attachment_ids or [],
+        "attachments": attachments,
         "assignee_id": row.assignee_id,
         "assignee": assignee,
         "created_at": row.created_at.isoformat() if row.created_at else None,

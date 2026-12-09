@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, LifeBuoy, Send } from 'lucide-vue-next'
 import { adminSupportApi } from '../api'
+import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
@@ -107,6 +108,15 @@ onMounted(load)
             <span class="badge">{{ STATUS[ticket.status] || ticket.status }}</span>
           </div>
           <p class="desc">{{ ticket.description }}</p>
+          <div v-if="ticket.attachments?.length" class="attachments">
+            <BlobImage
+              v-for="item in ticket.attachments"
+              :key="item.key"
+              :src="item.key"
+              class="attachment-thumb"
+              alt="工单附件"
+            />
+          </div>
           <div class="controls">
             <select :value="ticket.status" @change="update('status', $event.target.value)">
               <option v-for="[key, label] in statusOptions" :key="key" :value="key">
@@ -358,5 +368,19 @@ button:disabled {
   padding: 0;
   cursor: pointer;
   font-weight: 700;
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.attachment-thumb {
+  width: 92px;
+  height: 92px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
 }
 </style>

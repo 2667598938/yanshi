@@ -101,3 +101,79 @@ def test_ticket_lifecycle_and_internal_note_isolation(client):
         json={"body": "关闭后不应再允许回复。"},
     )
     assert blocked.status_code == 409
+
+
+def test_ticket_attachments_use_keys_and_authenticated_view(client):
+    from io import BytesIO
+
+    from PIL import Image
+
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    client.post(
+        "/api/v1/admin/members",
+        headers=ah,
+        json={"email": "ticket-img@test.com", "nickname": "附图用户", "password": "Friend2028"},
+    )
+    mh = h(login(client, "ticket-img@test.com", "Friend2028")["access_token"])
+    image = BytesIO()
+    Image.new("RGB", (64, 64), (40, 90, 150)).save(image, "JPEG")
+    image.seek(0)
+    uploaded = client.post(
+        "/api/v1/attachments/image?biz=proof",
+        headers=mh,
+        files={"file": ("proof.jpg", image, "image/jpeg")},
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    key = uploaded.json()["data"]["key"]
+    view = client.get(f"/api/v1/attachments/view?key={key}", headers=mh)
+    assert view.status_code == 200
+
+    created = client.post(
+        "/api/v1/support/tickets",
+        headers=mh,
+        json={
+            "category": "payment",
+            "subject": "付款截图已上传",
+            "description": "请核对这张人工付款凭证。",
+            "attachment_keys": [key],
+        },
+    )
+    assert created.status_code == 200, created.text
+    data = created.json()["data"]
+    assert data["attachment_ids"]
+    assert len(data["attachments"]) == 1
+    assert data["attachments"][0]["key"] == key
+    assert data["attachments"][0]["url"].startswith("/api/v1/attachments/view?key=")
+    admin_view = client.get(
+        f"/api/v1/admin/support/tickets/{data['ticket_no']}", headers=ah
+    ).json()["data"]
+    assert admin_view["attachments"][0]["key"] == key
+
+    from sqlalchemy import select
+
+    from app.models import User
+    from app.services.attachments import referenced_keys
+
+    with client.app.state.session_factory() as db:
+        uid = db.scalar(select(User.id).where(User.email == "ticket-img@test.com"))
+        assert key in referenced_keys(db, uid)
+
+    client.post(
+        "/api/v1/admin/members",
+        headers=ah,
+        json={"email": "ticket-img-other@test.com", "nickname": "旁人", "password": "Friend2028"},
+    )
+    oh = h(login(client, "ticket-img-other@test.com", "Friend2028")["access_token"])
+    assert client.get(f"/api/v1/attachments/view?key={key}", headers=oh).status_code == 404
+    bad = client.post(
+        "/api/v1/support/tickets",
+        headers=oh,
+        json={
+            "category": "payment",
+            "subject": "盗用附件",
+            "description": "不属于自己的图片应被拒绝。",
+            "attachment_keys": [key],
+        },
+    )
+    assert bad.status_code == 403

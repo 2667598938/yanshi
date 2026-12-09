@@ -17,7 +17,13 @@ def create_ticket(
     body: TicketInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
 ):
     row = support.create_ticket(
-        db, user, body.category, body.subject, body.description, body.attachment_ids
+        db,
+        user,
+        body.category,
+        body.subject,
+        body.description,
+        body.attachment_ids,
+        body.attachment_keys,
     )
     audit(db, request, "support.ticket.create", user.id, detail=row.ticket_no)
     return ok(support.ticket_payload(db, row))
