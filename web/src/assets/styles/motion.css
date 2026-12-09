@@ -13,45 +13,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* ---------- 页面与模块入场 ---------- */
-  html body .app-main > :first-child {
-    animation: page-soft-enter var(--motion-page) var(--ease-out) both;
-  }
-
-  html body :where(.page, .panel, .form-grid) > * {
-    animation: motion-rise var(--motion-slow) var(--ease-out) both;
-  }
-
-  html body :where(.page, .panel, .form-grid) > *:nth-child(1) {
-    animation-delay: 0ms;
-  }
-  html body :where(.page, .panel, .form-grid) > *:nth-child(2) {
-    animation-delay: 42ms;
-  }
-  html body :where(.page, .panel, .form-grid) > *:nth-child(3) {
-    animation-delay: 84ms;
-  }
-  html body :where(.page, .panel, .form-grid) > *:nth-child(4) {
-    animation-delay: 126ms;
-  }
-  html body :where(.page, .panel, .form-grid) > *:nth-child(5) {
-    animation-delay: 168ms;
-  }
-  html body :where(.page, .panel, .form-grid) > *:nth-child(6) {
-    animation-delay: 210ms;
-  }
-  html body :where(.page, .panel, .form-grid) > *:nth-child(7) {
-    animation-delay: 252ms;
-  }
-  html body :where(.page, .panel, .form-grid) > *:nth-child(8) {
-    animation-delay: 294ms;
-  }
-  html body :where(.page, .panel, .form-grid) > *:nth-child(n + 9) {
-    animation-delay: 336ms;
-  }
-
-  html body :where(.card, .row, .room-card, .task-row, .quick-card) {
-    animation: motion-rise var(--motion-slow) var(--ease-out) both;
+  /* Explicit opt-in only; preserve fixed descendants and nested modal positioning. */
+  .unbound-enter {
+    animation: unbound-opacity-enter var(--motion-base) var(--ease-out);
   }
 
   /* ---------- 按钮基础反馈 ---------- */
@@ -66,13 +30,13 @@
       filter var(--motion-base) var(--ease-smooth);
   }
 
-  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item) {
+  html body :where(.btn-primary, .btn-tomato, .fab-add):not(.switch):not(.tab-item) {
     position: relative;
     overflow: hidden;
     isolation: isolate;
   }
 
-  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item)::before {
+  html body :where(.btn-primary, .btn-tomato, .fab-add):not(.switch):not(.tab-item)::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -88,7 +52,7 @@
     transform: translateX(-130%) skewX(-16deg);
   }
 
-  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item)::after {
+  html body :where(.btn-primary, .btn-tomato, .fab-add):not(.switch):not(.tab-item)::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -103,7 +67,7 @@
     animation: shine-sweep 900ms var(--ease-smooth) both;
   }
 
-  html body :where(button, .btn, [role='button']):not(.switch):not(.tab-item):active::after {
+  html body :where(.btn-primary, .btn-tomato, .fab-add):not(.switch):not(.tab-item):active::after {
     animation: press-ripple 320ms var(--ease-smooth) both;
   }
 
@@ -414,3 +378,5 @@
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes unbound-opacity-enter { from { opacity: .72; } to { opacity: 1; } }
