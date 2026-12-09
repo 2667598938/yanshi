@@ -11,6 +11,7 @@ export const DEFAULT_LEARNING_SETTINGS = Object.freeze({
   longBreakMin: 15,
   longBreakEvery: 4,
   majorTrack: DEFAULT_MAJOR_TRACK,
+  planningBudgetMin: 0,
 })
 export function validateLearningSettings(value) {
   const bounds = {
@@ -28,7 +29,15 @@ export function validateLearningSettings(value) {
   const majorTrack = value.majorTrack === undefined ? DEFAULT_MAJOR_TRACK : value.majorTrack
   if (typeof majorTrack !== 'string' || !Object.hasOwn(MAJOR_TRACKS, majorTrack))
     throw new Error('请选择有效的专业方向')
-  const clean = { bulletEnabled: value.bulletEnabled ?? true, bulletText, majorTrack }
+  const planningBudgetMin = value.planningBudgetMin ?? DEFAULT_LEARNING_SETTINGS.planningBudgetMin
+  if (!Number.isInteger(planningBudgetMin) || planningBudgetMin < 0 || planningBudgetMin > 1440)
+    throw new Error('学习时间预算须在 0 到 1440 分钟之间')
+  const clean = {
+    bulletEnabled: value.bulletEnabled ?? true,
+    bulletText,
+    majorTrack,
+    planningBudgetMin,
+  }
   for (const [key, [min, max]] of Object.entries(bounds)) {
     const number = Number(value[key])
     if (!Number.isInteger(number) || number < min || number > max)
