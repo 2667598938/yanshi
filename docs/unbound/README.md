@@ -6,7 +6,7 @@
 
 | 文件 | 范围 |
 | --- | --- |
-| [routes.tsv](routes.tsv) | 70 个前端路由项，含别名重定向、嵌套/隐藏页、公共页、管理员页及兜底。守卫规则见 `web/src/router/access.js`。 |
+| [routes.tsv](routes.tsv) | 基线 70 个前端路由项及新增学习空间，含别名重定向、嵌套/隐藏页、公共页、管理员页及兜底。守卫规则见 `web/src/router/access.js`。 |
 | [frontend-surfaces.tsv](frontend-surfaces.tsv) | 183 个前端源文件的交互入口、模板条件、浮层线索及直接调用。通过导入层转发的调用要继续按域核对。 |
 | [server-routes.tsv](server-routes.tsv) | 345 条默认隔离配置中生效的 FastAPI 路由注册项、处理函数和依赖。对象归属、额度与业务策略仍须追踪服务内校验和用例。 |
 | [engineering-sources.tsv](engineering-sources.tsv) | 588 个模型、Schema、迁移、服务、测试、规范和部署文件的路径索引。 |
@@ -33,7 +33,8 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 | UB-02 | 六种计时物件、视觉生命周期、计时业务状态接入 | INTEGRATION_PASSED |
 | UB-03A | 双学习空间入口、首页优先级与原工具保留 | INTEGRATION_PASSED |
 | UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | NOT_STARTED |
-| UB-04 | 计划、任务、统计、梦校墙、错题、复习、模考、资料 | NOT_STARTED |
+| UB-04A | 统计环图、趋势插值及键盘日期入口 | INTEGRATION_PASSED |
+| UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | NOT_STARTED |
 | UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | NOT_STARTED |
 | UB-06 | 个人设置、帐户安全、会员、奖励、营销、订单、客服 | NOT_STARTED |
 | UB-07 | 管理后台、Motion Studio、端到端联调、独立审计 | NOT_STARTED |

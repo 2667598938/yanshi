@@ -18,11 +18,13 @@ import {
   ListChecks,
 } from 'lucide-vue-next'
 import Heatmap from '../components/Heatmap.vue'
+import StatsTrend from '../components/StatsTrend.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import { useTimerStore } from '../stores/timer'
 import { useSubjectsStore } from '../stores/subjects'
 import { useTasksStore } from '../stores/tasks'
 import { useMistakesStore } from '../stores/mistakes'
+import { useAppearanceStore } from '../stores/appearance'
 import { useClockStore } from '../stores/clock'
 import { ACTIVITIES, ACTIVITY_MAP } from '../data/subjects'
 import { fmtMinutes, todayKey, addDaysKey, diffDayKeys, mdLabel } from '../utils/date'
@@ -52,6 +54,7 @@ const subjects = useSubjectsStore()
 const tasks = useTasksStore()
 const mistakes = useMistakesStore()
 const clock = useClockStore()
+const appearance = useAppearanceStore()
 const { toast } = useToast()
 
 const rows = computed(() => timer.effectiveSessions)
@@ -72,15 +75,18 @@ const contentStats = computed(() =>
 )
 const contentTotal = computed(() => contentStats.value.reduce((sum, row) => sum + row.sec, 0))
 const totalLabel = computed(() => `${Math.round(contentTotal.value / 60)} 分钟`)
-const pieStyle = computed(() => {
+const selectedContent = ref('')
+const pieSlices = computed(() => {
   let offset = 0
-  const slices = contentStats.value.map((row) => {
-    const start = offset
-    offset += row.pct
-    return `${row.color} ${start}% ${offset}%`
+  return contentStats.value.map((item) => {
+    const slice = { ...item, offset }
+    offset += item.pct
+    return slice
   })
-  return { background: slices.length ? `conic-gradient(${slices.join(',')})` : '#e2e8f0' }
 })
+const activeContent = computed(() =>
+  contentStats.value.find((item) => item.name === selectedContent.value),
+)
 
 // ===== 本周 =====
 const weekRows = computed(() =>
@@ -139,7 +145,6 @@ const trend = computed(() =>
     label: mdLabel(w.weekStart),
   })),
 )
-const trendMax = computed(() => Math.max(60, ...trend.value.map((x) => x.min)))
 
 // ===== 热力图 =====
 const view = ref('recent')
@@ -353,6 +358,7 @@ function exportCsv() {
             :key="key"
             class="pill"
             :class="{ active: contentPeriod === key }"
+            :aria-pressed="contentPeriod === key"
             @click="contentPeriod = key"
           >
             {{ label }}
@@ -365,25 +371,53 @@ function exportCsv() {
         </div>
         <div class="content-chart">
           <div class="content-pie-wrap">
-            <div
+            <svg
               class="content-pie"
-              :class="{ empty: !contentStats.length }"
+              viewBox="0 0 120 120"
               role="img"
               :aria-label="`${periodLabel}专注${Math.round(contentTotal / 60)}分钟`"
-              :style="contentStats.length ? pieStyle : {}"
-            />
+            >
+              <circle class="pie-track" cx="60" cy="60" r="47" />
+              <circle
+                v-for="slice in pieSlices"
+                :key="slice.name"
+                class="pie-slice"
+                :class="{ dimmed: activeContent && activeContent.name !== slice.name }"
+                cx="60"
+                cy="60"
+                r="47"
+                pathLength="100"
+                :stroke="slice.color"
+                :style="{ strokeDasharray: `${slice.pct} 100`, strokeDashoffset: -slice.offset }"
+              />
+            </svg>
             <div class="content-pie-center">
-              <strong>{{ contentStats.length ? totalLabel : '暂无' }}</strong>
-              <small>{{ contentStats.length ? '总专注' : periodLabel }}</small>
+              <strong>{{
+                activeContent
+                  ? fmtMinutes(activeContent.sec / 60)
+                  : contentStats.length
+                    ? totalLabel
+                    : '暂无'
+              }}</strong>
+              <small>{{
+                activeContent?.name || (contentStats.length ? '总专注' : periodLabel)
+              }}</small>
             </div>
           </div>
           <div v-if="contentStats.length" class="content-legend">
-            <div v-for="item in contentStats" :key="item.name" class="legend-row">
+            <button
+              v-for="item in contentStats"
+              :key="item.name"
+              type="button"
+              class="legend-row"
+              :aria-pressed="selectedContent === item.name"
+              @click="selectedContent = selectedContent === item.name ? '' : item.name"
+            >
               <span class="legend-name"
                 ><i :style="{ background: item.color }"></i>{{ item.name }}</span
               >
               <small>{{ (item.sec / 60).toFixed(1) }} 分钟 · {{ item.pct.toFixed(1) }}%</small>
-            </div>
+            </button>
           </div>
           <p v-else class="content-empty">{{ periodLabel }}还没有专注记录</p>
         </div>
@@ -555,7 +589,7 @@ function exportCsv() {
 
           <!-- 截图区域 -->
           <div ref="heatShotRef" class="heat-shot">
-            <div class="shot-title">研时 · 专注热力</div>
+            <div class="shot-title">{{ appearance.config.brand_name }} · 专注热力</div>
             <div class="heat-nav">
               <button
                 v-if="view !== 'recent'"
@@ -593,6 +627,14 @@ function exportCsv() {
               <span class="dd-date">{{ selTitle }}</span>
               <span class="dd-sum tnum">{{ fmtMinutes(selMin) }} · {{ selCount }} 次专注</span>
             </div>
+            <label class="heat-date-select">
+              <span>查看日期</span>
+              <input
+                type="date"
+                :value="selected"
+                @change="selected = $event.target.value || today"
+              />
+            </label>
             <div v-if="selDetail.length" class="dd-subs">
               <div v-for="d in selDetail" :key="d.subjectId" class="dd-sub">
                 <span class="dot" :style="{ background: d.color }"></span>
@@ -656,29 +698,12 @@ function exportCsv() {
         <div id="stats-trend" class="card">
           <div class="card-title">
             近 12 周投入
-            <select v-model="trendSub" class="trend-select">
+            <select v-model="trendSub" class="trend-select" aria-label="趋势科目">
               <option value="">全部科目</option>
               <option v-for="s in subjects.active" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
           </div>
-          <div class="bars">
-            <div
-              v-for="(w, i) in trend"
-              :key="i"
-              class="bar-col"
-              :title="`${w.label} · ${w.min} 分钟`"
-            >
-              <div
-                class="bar"
-                :class="{ now: i === trend.length - 1 }"
-                :style="{ height: Math.max(w.min ? 4 : 0, (w.min / trendMax) * 100) + '%' }"
-              ></div>
-            </div>
-          </div>
-          <div class="bars-x">
-            <span>{{ trend[0]?.label }}</span>
-            <span>{{ trend[trend.length - 1]?.label }}</span>
-          </div>
+          <StatsTrend :weeks="trend" />
         </div>
       </template>
 
@@ -907,25 +932,41 @@ function exportCsv() {
 .content-pie {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  position: relative;
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
+  display: block;
+  transform: rotate(-90deg);
 }
-.content-pie::after {
-  content: '';
-  position: absolute;
-  inset: 26%;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+.content-pie circle {
+  fill: none;
+  stroke-width: 13px;
 }
-.content-pie.empty {
-  background: #eef2f7;
+.pie-track {
+  stroke: var(--line);
 }
-.content-pie.empty::after {
-  inset: 24%;
-  border: 1px dashed #cbd5e1;
-  background: #fff;
+.pie-slice.dimmed {
+  opacity: 0.28;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pie-slice {
+    transition:
+      stroke-dasharray 360ms var(--ease-out),
+      stroke-dashoffset 360ms var(--ease-out),
+      opacity 150ms ease;
+    animation: show-slice 400ms var(--ease-out) backwards;
+  }
+  .daily-focus-track i {
+    animation: draw-bar 380ms var(--ease-out) both;
+    transform-origin: left;
+  }
+}
+@keyframes show-slice {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+@keyframes draw-bar {
+  from {
+    transform: scaleX(0);
+  }
 }
 .content-pie-center {
   position: absolute;
@@ -935,6 +976,8 @@ function exportCsv() {
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  padding-inline: 25px;
+  text-align: center;
 }
 .content-pie-center strong {
   font-size: 16px;
@@ -945,7 +988,11 @@ function exportCsv() {
 .content-pie-center small {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--sub);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .content-legend {
   flex: 1;
@@ -955,6 +1002,10 @@ function exportCsv() {
   font-size: 14px;
 }
 .legend-row {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  text-align: left;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1370,6 +1421,24 @@ a.tri-card:hover {
   font-size: 14px;
   color: var(--sub);
 }
+.heat-date-select {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.heat-date-select input {
+  max-width: 100%;
+  padding: 4px 8px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+}
 .dd-empty {
   font-size: 14px;
   color: var(--faint);
@@ -1465,33 +1534,5 @@ a.tri-card:hover {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-}
-.bars {
-  height: 120px;
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-}
-.bar-col {
-  flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-}
-.bar {
-  width: 100%;
-  background: #c7dcf0;
-  border-radius: 3px 3px 0 0;
-  transition: height 0.4s ease;
-}
-.bar.now {
-  background: linear-gradient(180deg, #4a90d0, var(--primary-deep));
-}
-.bars-x {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--faint);
-  margin-top: 6px;
 }
 </style>
