@@ -27,6 +27,14 @@ function rewardText(campaign) {
   return '人工审核奖励'
 }
 
+function couponText(item) {
+  if (item.kind === 'discount') {
+    const percent = Number(item.value?.percent_off || 0)
+    return `${percent}% 折扣券 · 下单时填写代码抵扣`
+  }
+  return item.kind === 'membership_days' ? '会员天数' : 'Token 额度'
+}
+
 function statusText(status) {
   return (
     { pending: '待审核', granted: '已发放', rejected: '已驳回', revoked: '已撤销' }[status] ||
@@ -178,9 +186,17 @@ onMounted(load)
           <Ticket :size="20" />
           <div>
             <strong>{{ item.code }}</strong>
-            <small>{{ item.kind === 'membership_days' ? '会员天数' : 'Token 额度' }}</small>
+            <small>{{ couponText(item) }}</small>
           </div>
-          <button class="primary" :disabled="busy === item.id" @click="redeem(item)">兑换</button>
+          <button
+            v-if="item.kind !== 'discount'"
+            class="primary"
+            :disabled="busy === item.id"
+            @click="redeem(item)"
+          >
+            兑换
+          </button>
+          <span v-else class="chip">下单抵扣</span>
         </div>
       </section>
 

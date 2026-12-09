@@ -1,6 +1,12 @@
 """折扣券结算：锁定、抵扣、取消释放、履约核销。"""
 
+from datetime import timedelta
+
+from sqlalchemy import select
+
+from app.models import MarketingCoupon
 from app.tests.conftest import login
+from app.time import utcnow
 
 
 def h(token):
@@ -181,3 +187,33 @@ def test_discount_coupon_validation_and_non_discount_coupon(client):
 
     rows = client.get("/api/v1/marketing/coupons", headers=uh).json()["data"]
     assert all(item["kind"] != "discount" for item in rows)
+
+
+def test_expired_coupon_lock_is_released(client):
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    user = member(client, ah, "discount-expire@test.com")
+    uh = h(user["access_token"])
+    code = discount_coupon(client, ah, uh, "discount_expire_20")
+    client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": "sandbox"})
+    created = client.post(
+        "/api/v1/commerce/orders",
+        headers=uh,
+        json={"sku": "vip_monthly", "idempotency_key": "expire-order-001", "coupon_code": code},
+    ).json()["data"]
+    assert coupon_status(client, uh, code)["status"] == "locked"
+
+    with client.app.state.session_factory() as db:
+        row = db.scalar(select(MarketingCoupon).where(MarketingCoupon.code == code))
+        row.locked_until = utcnow() - timedelta(minutes=1)
+        db.commit()
+
+    assert coupon_status(client, uh, code)["status"] == "active"
+    again = client.post(
+        "/api/v1/commerce/orders",
+        headers=uh,
+        json={"sku": "vip_monthly", "idempotency_key": "expire-order-002", "coupon_code": code},
+    )
+    assert again.status_code == 200, again.text
+    assert again.json()["data"]["amount_cents"] == created["amount_cents"]
+    assert coupon_status(client, uh, code)["status"] == "locked"

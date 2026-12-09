@@ -13,7 +13,7 @@ from ..schemas.marketing import (
     ClaimReviewInput,
     EventInput,
 )
-from ..services import marketing
+from ..services import coupon, marketing
 
 router = APIRouter(prefix="/api/v1", tags=["marketing"])
 
@@ -60,6 +60,8 @@ def claims(user=Depends(get_current_user), db=Depends(get_db)):
 
 @router.get("/marketing/coupons")
 def coupons(user=Depends(get_current_user), db=Depends(get_db)):
+    coupon.release_expired(db)
+    db.commit()
     return ok(marketing.list_coupons(db, user))
 
 
@@ -176,6 +178,8 @@ def admin_stats(campaign_id: int, db=Depends(get_db), admin=Depends(get_admin)):
 
 @router.get("/admin/marketing/coupons")
 def admin_coupons(db=Depends(get_db), admin=Depends(get_admin)):
+    coupon.release_expired(db)
+    db.commit()
     rows = db.scalars(select(MarketingCoupon).order_by(MarketingCoupon.id.desc()).limit(200)).all()
     return ok([marketing.coupon_payload(row) for row in rows])
 

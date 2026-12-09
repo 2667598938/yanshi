@@ -32,8 +32,25 @@ def _coupon_value(row):
     return percent, minimum, maximum
 
 
+def release_expired(db: Session, now=None):
+    """把超过锁定时限的券原子释放为 active，返回释放数量。"""
+    at = now or utcnow()
+    result = db.execute(
+        update(MarketingCoupon)
+        .where(
+            MarketingCoupon.status == "locked",
+            MarketingCoupon.locked_until.is_not(None),
+            MarketingCoupon.locked_until <= at,
+        )
+        .values(status="active", locked_at=None, locked_until=None, locked_ref=None)
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0)
+
+
 def quote(db: Session, user, code, amount_cents):
-    """校验归属/状态/有效期并算出抵扣分；不修改优惠券状态。"""
+    """校验归属/状态/有效期并算出抵扣分；不修改目标券状态。"""
+    release_expired(db)
     code = (code or "").strip().upper()
     if not code:
         return None, 0
@@ -67,6 +84,7 @@ def quote(db: Session, user, code, amount_cents):
 
 def lock(db: Session, coupon: MarketingCoupon, order_no: str, minutes: int):
     """把 active 券原子地锁到订单；并发失败返回 409。"""
+    release_expired(db)
     now = utcnow()
     until = now + timedelta(minutes=minutes)
     result = db.execute(

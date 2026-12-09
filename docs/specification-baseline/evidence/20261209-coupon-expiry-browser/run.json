@@ -1,0 +1,12 @@
+{
+  "user": "coupon-expiry-96790938@test.com",
+  "coupon_code": "YSCD2F04AB81F",
+  "first_order_no": "MO20261209E6B4D1A9",
+  "coupon_visible": true,
+  "discount_label": true,
+  "redeem_hidden": true,
+  "card_button_count": 0,
+  "second_order_no": "MO2026120940632F76",
+  "second_order_amount": 1520,
+  "passed": true
+}
