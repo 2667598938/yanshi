@@ -1,71 +1,71 @@
 page_id	route	component	redirect	frontend_guard	domain	layout	source	status
-PAGE-group-admission	/group/admission		/rooms	重定向后判定	social		web/src/router/index.js:10	NOT_STARTED
-PAGE-admin-group	/admin/group		/admin	重定向后判定	admin		web/src/router/index.js:11	NOT_STARTED
-PAGE-group	/group		/rooms	重定向后判定	social		web/src/router/index.js:12	NOT_STARTED
-PAGE-schools-manage	/schools/manage	web/src/views/SchoolAdminView.vue		登录	dream	隐藏底栏	web/src/router/index.js:14	NOT_STARTED
-PAGE-settings-time-nodes	/settings/time-nodes	web/src/views/TimeNodesView.vue		登录	settings	隐藏底栏	web/src/router/index.js:19	NOT_STARTED
-PAGE-admin-operations	/admin/operations	web/src/views/AdminOperationsView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:24	NOT_STARTED
-PAGE-admin-appearance	/admin/appearance	web/src/views/AdminAppearanceView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:29	NOT_STARTED
-PAGE-admin-segments	/admin/segments	web/src/views/AdminSegmentsView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:35	NOT_STARTED
-PAGE-admin-cockpit	/admin/cockpit	web/src/views/AdminCockpitView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:41	NOT_STARTED
-PAGE-admin-support	/admin/support	web/src/views/AdminSupportView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:47	NOT_STARTED
-PAGE-admin-commerce	/admin/commerce	web/src/views/AdminCommerceView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:53	NOT_STARTED
-PAGE-admin-marketing	/admin/marketing	web/src/views/AdminMarketingView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:59	NOT_STARTED
-PAGE-admin-help	/admin/help	web/src/views/AdminHelpView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:65	NOT_STARTED
-PAGE-admin-notices	/admin/notices	web/src/views/AdminNoticesView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:71	NOT_STARTED
-PAGE-admin-contacts	/admin/contacts	web/src/views/AdminContactsView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:77	NOT_STARTED
-PAGE-admin-manual-orders	/admin/manual-orders	web/src/views/AdminManualOrdersView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:83	NOT_STARTED
-PAGE-admin-resources	/admin/resources	web/src/views/ResourceReviewView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:89	NOT_STARTED
-PAGE-school-admin	/admin/schools	web/src/views/SchoolAdminView.vue		管理员	dream	隐藏底栏	web/src/router/index.js:94	NOT_STARTED
-PAGE-phone-settings	/me/phone	web/src/views/PhoneSettingsView.vue		登录	settings	隐藏底栏	web/src/router/index.js:100	NOT_STARTED
-PAGE-home	/	web/src/views/HomeView.vue		登录（默认守卫）	home		web/src/router/index.js:106	NOT_STARTED
-PAGE-focus	/focus	web/src/views/FocusView.vue		登录（默认守卫）	focus		web/src/router/index.js:112	NOT_STARTED
-PAGE-ai	/ai	web/src/views/AiView.vue		登录	ai		web/src/router/index.js:118	NOT_STARTED
-PAGE-overview	/overview	web/src/views/OverviewBoardView.vue		登录	home		web/src/router/index.js:124	NOT_STARTED
-PAGE-settings-category	/me/:category(learning|content|account|group|data)	web/src/views/SettingsCategoryView.vue		登录	settings	隐藏底栏	web/src/router/index.js:130	NOT_STARTED
-PAGE-me	/me	web/src/views/MeView.vue		登录	settings		web/src/router/index.js:136	NOT_STARTED
-PAGE-activities	/activities	web/src/views/ActivitiesView.vue		登录	marketing		web/src/router/index.js:142	NOT_STARTED
-PAGE-rewards	/rewards	web/src/views/RewardsView.vue		登录	rewards	隐藏底栏	web/src/router/index.js:148	NOT_STARTED
-PAGE-admission	/admission	web/src/views/AdmissionView.vue		登录	admission	隐藏底栏	web/src/router/index.js:154	NOT_STARTED
-PAGE-vip	/vip	web/src/views/VipView.vue		登录	membership	隐藏底栏	web/src/router/index.js:162	NOT_STARTED
-PAGE-help	/help	web/src/views/HelpCenterView.vue		登录	support	隐藏底栏	web/src/router/index.js:168	NOT_STARTED
-PAGE-support	/support	web/src/views/SupportView.vue		登录	support	隐藏底栏	web/src/router/index.js:174	NOT_STARTED
-PAGE-support-ticket	/support/:ticketNo	web/src/views/SupportView.vue		登录	support	隐藏底栏	web/src/router/index.js:180	NOT_STARTED
-PAGE-orders	/orders	web/src/views/OrdersView.vue		登录	orders	隐藏底栏	web/src/router/index.js:186	NOT_STARTED
-PAGE-order-detail	/orders/:orderNo	web/src/views/OrdersView.vue		登录	orders	隐藏底栏	web/src/router/index.js:192	NOT_STARTED
-PAGE-manual-orders	/manual-orders	web/src/views/ManualOrdersView.vue		登录	orders	隐藏底栏	web/src/router/index.js:198	NOT_STARTED
-PAGE-manual-order-detail	/manual-orders/:orderNo	web/src/views/ManualOrderDetailView.vue		登录	orders	隐藏底栏	web/src/router/index.js:204	NOT_STARTED
-PAGE-vip-redeem	/vip/redeem	web/src/views/VipRedeemView.vue		登录	membership	隐藏底栏	web/src/router/index.js:210	NOT_STARTED
-PAGE-requests	/requests	web/src/views/RequestsView.vue		登录	settings	隐藏底栏	web/src/router/index.js:216	NOT_STARTED
-PAGE-error-types	/error-types	web/src/views/ErrorTypesView.vue		登录	review	隐藏底栏	web/src/router/index.js:222	NOT_STARTED
-PAGE-disclaimer	/disclaimer	web/src/views/DisclaimerView.vue		公开（游客路由受守卫限制）	identity	隐藏底栏	web/src/router/index.js:228	NOT_STARTED
-PAGE-guest-tasks	/guest/tasks	web/src/views/TasksView.vue		公开（游客路由受守卫限制）	tasks	隐藏底栏	web/src/router/index.js:234	NOT_STARTED
-PAGE-ai-settings	/ai/settings		/ai	重定向后判定	ai		web/src/router/index.js:240	NOT_STARTED
-PAGE-messages	/messages	web/src/views/MessagesView.vue		登录	messages	隐藏底栏	web/src/router/index.js:243	NOT_STARTED
-PAGE-dream-wall	/dream-wall	web/src/views/DreamWallView.vue		登录	dream	隐藏底栏	web/src/router/index.js:249	NOT_STARTED
-PAGE-onboarding	/onboarding	web/src/views/OnboardingView.vue		登录	identity	隐藏底栏	web/src/router/index.js:255	NOT_STARTED
-PAGE-review	/review	web/src/components/WorkspaceSection.vue	/stats	登录	review		web/src/router/index.js:263	NOT_STARTED
-PAGE-stats	/stats	web/src/views/StatsView.vue		登录（默认守卫）	stats		web/src/router/index.js:269	NOT_STARTED
-PAGE-tasks	/tasks	web/src/views/TasksView.vue		登录（默认守卫）	tasks		web/src/router/index.js:275	NOT_STARTED
-PAGE-mistakes	/mistakes	web/src/views/MistakesView.vue		登录（默认守卫）	review		web/src/router/index.js:281	NOT_STARTED
-PAGE-cloze	/cloze	web/src/views/ClozeView.vue		登录（默认守卫）	review		web/src/router/index.js:287	NOT_STARTED
-PAGE-papers	/papers	web/src/views/PapersView.vue		登录（默认守卫）	exam		web/src/router/index.js:293	NOT_STARTED
-PAGE-retest	/retest	web/src/views/RetestView.vue		登录（默认守卫）	review		web/src/router/index.js:299	NOT_STARTED
-PAGE-mistake-edit	/mistake/edit	web/src/views/MistakeEditView.vue		登录（默认守卫）	review	隐藏底栏	web/src/router/index.js:305	NOT_STARTED
-PAGE-companion	/companion	web/src/components/WorkspaceSection.vue	/rooms	登录	social		web/src/router/index.js:313	NOT_STARTED
-PAGE-room	/room	web/src/views/RoomView.vue		登录（默认守卫）	social		web/src/router/index.js:319	NOT_STARTED
-PAGE-rooms	/rooms	web/src/views/RoomsView.vue		登录（默认守卫）	social		web/src/router/index.js:325	NOT_STARTED
-PAGE-room-detail	/rooms/:id	web/src/views/RoomView.vue		登录（默认守卫）	social		web/src/router/index.js:331	NOT_STARTED
-PAGE-posts	/posts	web/src/views/PostsView.vue		登录（默认守卫）	social		web/src/router/index.js:337	NOT_STARTED
-PAGE-post-detail	/posts/:id	web/src/views/PostDetailView.vue		登录（默认守卫）	social	隐藏底栏	web/src/router/index.js:343	NOT_STARTED
-PAGE-resources	/resources	web/src/views/ResourcesView.vue		登录（默认守卫）	resources		web/src/router/index.js:349	NOT_STARTED
-PAGE-resource-new	/resources/edit	web/src/views/ResourceEditView.vue		登录（默认守卫）	resources	隐藏底栏	web/src/router/index.js:355	NOT_STARTED
-PAGE-resource-edit	/resources/edit/:id	web/src/views/ResourceEditView.vue		登录（默认守卫）	resources	隐藏底栏	web/src/router/index.js:361	NOT_STARTED
-PAGE-resource-detail	/resources/:id	web/src/views/ResourceDetailView.vue		登录（默认守卫）	resources	隐藏底栏	web/src/router/index.js:367	NOT_STARTED
-PAGE-login	/login	web/src/views/auth/AuthView.vue		公开（游客路由受守卫限制）	identity	隐藏底栏	web/src/router/index.js:377	IN_PROGRESS
-PAGE-admin-ai	/admin/ai	web/src/views/AdminAIView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:386	NOT_STARTED
-PAGE-admin	/admin	web/src/views/AdminView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:394	NOT_STARTED
-PAGE-email-jobs	/admin/email-jobs	web/src/views/EmailJobsView.vue		管理员	admin	隐藏底栏	web/src/router/index.js:400	NOT_STARTED
-PAGE-subjects	/subjects	web/src/views/SubjectManageView.vue		登录（默认守卫）	focus	隐藏底栏	web/src/router/index.js:408	NOT_STARTED
-PAGE-learning-settings	/settings/learning	web/src/views/LearningSettingsView.vue		登录（默认守卫）	focus	隐藏底栏	web/src/router/index.js:414	NOT_STARTED
-PAGE-path-atch	/:pathMatch(.*)*		/	重定向后判定	shared		web/src/router/index.js:419	NOT_STARTED
+PAGE-group-admission	/group/admission	—	/rooms	重定向后判定	social	—	web/src/router/index.js:10	NOT_STARTED
+PAGE-admin-group	/admin/group	—	/admin	重定向后判定	admin	—	web/src/router/index.js:11	NOT_STARTED
+PAGE-group	/group	—	/rooms	重定向后判定	social	—	web/src/router/index.js:12	NOT_STARTED
+PAGE-schools-manage	/schools/manage	web/src/views/SchoolAdminView.vue	—	登录	dream	隐藏底栏	web/src/router/index.js:14	NOT_STARTED
+PAGE-settings-time-nodes	/settings/time-nodes	web/src/views/TimeNodesView.vue	—	登录	settings	隐藏底栏	web/src/router/index.js:19	NOT_STARTED
+PAGE-admin-operations	/admin/operations	web/src/views/AdminOperationsView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:24	NOT_STARTED
+PAGE-admin-appearance	/admin/appearance	web/src/views/AdminAppearanceView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:29	NOT_STARTED
+PAGE-admin-segments	/admin/segments	web/src/views/AdminSegmentsView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:35	NOT_STARTED
+PAGE-admin-cockpit	/admin/cockpit	web/src/views/AdminCockpitView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:41	NOT_STARTED
+PAGE-admin-support	/admin/support	web/src/views/AdminSupportView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:47	NOT_STARTED
+PAGE-admin-commerce	/admin/commerce	web/src/views/AdminCommerceView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:53	NOT_STARTED
+PAGE-admin-marketing	/admin/marketing	web/src/views/AdminMarketingView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:59	NOT_STARTED
+PAGE-admin-help	/admin/help	web/src/views/AdminHelpView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:65	NOT_STARTED
+PAGE-admin-notices	/admin/notices	web/src/views/AdminNoticesView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:71	NOT_STARTED
+PAGE-admin-contacts	/admin/contacts	web/src/views/AdminContactsView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:77	NOT_STARTED
+PAGE-admin-manual-orders	/admin/manual-orders	web/src/views/AdminManualOrdersView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:83	NOT_STARTED
+PAGE-admin-resources	/admin/resources	web/src/views/ResourceReviewView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:89	NOT_STARTED
+PAGE-school-admin	/admin/schools	web/src/views/SchoolAdminView.vue	—	管理员	dream	隐藏底栏	web/src/router/index.js:94	NOT_STARTED
+PAGE-phone-settings	/me/phone	web/src/views/PhoneSettingsView.vue	—	登录	settings	隐藏底栏	web/src/router/index.js:100	NOT_STARTED
+PAGE-home	/	web/src/views/HomeView.vue	—	登录（默认守卫）	home	—	web/src/router/index.js:106	NOT_STARTED
+PAGE-focus	/focus	web/src/views/FocusView.vue	—	登录（默认守卫）	focus	—	web/src/router/index.js:112	NOT_STARTED
+PAGE-ai	/ai	web/src/views/AiView.vue	—	登录	ai	—	web/src/router/index.js:118	NOT_STARTED
+PAGE-overview	/overview	web/src/views/OverviewBoardView.vue	—	登录	home	—	web/src/router/index.js:124	NOT_STARTED
+PAGE-settings-category	/me/:category(learning|content|account|group|data)	web/src/views/SettingsCategoryView.vue	—	登录	settings	隐藏底栏	web/src/router/index.js:130	NOT_STARTED
+PAGE-me	/me	web/src/views/MeView.vue	—	登录	settings	—	web/src/router/index.js:136	NOT_STARTED
+PAGE-activities	/activities	web/src/views/ActivitiesView.vue	—	登录	marketing	—	web/src/router/index.js:142	NOT_STARTED
+PAGE-rewards	/rewards	web/src/views/RewardsView.vue	—	登录	rewards	隐藏底栏	web/src/router/index.js:148	NOT_STARTED
+PAGE-admission	/admission	web/src/views/AdmissionView.vue	—	登录	admission	隐藏底栏	web/src/router/index.js:154	NOT_STARTED
+PAGE-vip	/vip	web/src/views/VipView.vue	—	登录	membership	隐藏底栏	web/src/router/index.js:162	NOT_STARTED
+PAGE-help	/help	web/src/views/HelpCenterView.vue	—	登录	support	隐藏底栏	web/src/router/index.js:168	NOT_STARTED
+PAGE-support	/support	web/src/views/SupportView.vue	—	登录	support	隐藏底栏	web/src/router/index.js:174	NOT_STARTED
+PAGE-support-ticket	/support/:ticketNo	web/src/views/SupportView.vue	—	登录	support	隐藏底栏	web/src/router/index.js:180	NOT_STARTED
+PAGE-orders	/orders	web/src/views/OrdersView.vue	—	登录	orders	隐藏底栏	web/src/router/index.js:186	NOT_STARTED
+PAGE-order-detail	/orders/:orderNo	web/src/views/OrdersView.vue	—	登录	orders	隐藏底栏	web/src/router/index.js:192	NOT_STARTED
+PAGE-manual-orders	/manual-orders	web/src/views/ManualOrdersView.vue	—	登录	orders	隐藏底栏	web/src/router/index.js:198	NOT_STARTED
+PAGE-manual-order-detail	/manual-orders/:orderNo	web/src/views/ManualOrderDetailView.vue	—	登录	orders	隐藏底栏	web/src/router/index.js:204	NOT_STARTED
+PAGE-vip-redeem	/vip/redeem	web/src/views/VipRedeemView.vue	—	登录	membership	隐藏底栏	web/src/router/index.js:210	NOT_STARTED
+PAGE-requests	/requests	web/src/views/RequestsView.vue	—	登录	settings	隐藏底栏	web/src/router/index.js:216	NOT_STARTED
+PAGE-error-types	/error-types	web/src/views/ErrorTypesView.vue	—	登录	review	隐藏底栏	web/src/router/index.js:222	NOT_STARTED
+PAGE-disclaimer	/disclaimer	web/src/views/DisclaimerView.vue	—	公开（游客路由受守卫限制）	identity	隐藏底栏	web/src/router/index.js:228	NOT_STARTED
+PAGE-guest-tasks	/guest/tasks	web/src/views/TasksView.vue	—	公开（游客路由受守卫限制）	tasks	隐藏底栏	web/src/router/index.js:234	NOT_STARTED
+PAGE-ai-settings	/ai/settings	—	/ai	重定向后判定	ai	—	web/src/router/index.js:240	NOT_STARTED
+PAGE-messages	/messages	web/src/views/MessagesView.vue	—	登录	messages	隐藏底栏	web/src/router/index.js:243	NOT_STARTED
+PAGE-dream-wall	/dream-wall	web/src/views/DreamWallView.vue	—	登录	dream	隐藏底栏	web/src/router/index.js:249	NOT_STARTED
+PAGE-onboarding	/onboarding	web/src/views/OnboardingView.vue	—	登录	identity	隐藏底栏	web/src/router/index.js:255	NOT_STARTED
+PAGE-review	/review	web/src/components/WorkspaceSection.vue	/stats	登录	review	—	web/src/router/index.js:263	NOT_STARTED
+PAGE-stats	/stats	web/src/views/StatsView.vue	—	登录（默认守卫）	stats	—	web/src/router/index.js:269	NOT_STARTED
+PAGE-tasks	/tasks	web/src/views/TasksView.vue	—	登录（默认守卫）	tasks	—	web/src/router/index.js:275	NOT_STARTED
+PAGE-mistakes	/mistakes	web/src/views/MistakesView.vue	—	登录（默认守卫）	review	—	web/src/router/index.js:281	NOT_STARTED
+PAGE-cloze	/cloze	web/src/views/ClozeView.vue	—	登录（默认守卫）	review	—	web/src/router/index.js:287	NOT_STARTED
+PAGE-papers	/papers	web/src/views/PapersView.vue	—	登录（默认守卫）	exam	—	web/src/router/index.js:293	NOT_STARTED
+PAGE-retest	/retest	web/src/views/RetestView.vue	—	登录（默认守卫）	review	—	web/src/router/index.js:299	NOT_STARTED
+PAGE-mistake-edit	/mistake/edit	web/src/views/MistakeEditView.vue	—	登录（默认守卫）	review	隐藏底栏	web/src/router/index.js:305	NOT_STARTED
+PAGE-companion	/companion	web/src/components/WorkspaceSection.vue	/rooms	登录	social	—	web/src/router/index.js:313	NOT_STARTED
+PAGE-room	/room	web/src/views/RoomView.vue	—	登录（默认守卫）	social	—	web/src/router/index.js:319	NOT_STARTED
+PAGE-rooms	/rooms	web/src/views/RoomsView.vue	—	登录（默认守卫）	social	—	web/src/router/index.js:325	NOT_STARTED
+PAGE-room-detail	/rooms/:id	web/src/views/RoomView.vue	—	登录（默认守卫）	social	—	web/src/router/index.js:331	NOT_STARTED
+PAGE-posts	/posts	web/src/views/PostsView.vue	—	登录（默认守卫）	social	—	web/src/router/index.js:337	NOT_STARTED
+PAGE-post-detail	/posts/:id	web/src/views/PostDetailView.vue	—	登录（默认守卫）	social	隐藏底栏	web/src/router/index.js:343	NOT_STARTED
+PAGE-resources	/resources	web/src/views/ResourcesView.vue	—	登录（默认守卫）	resources	—	web/src/router/index.js:349	NOT_STARTED
+PAGE-resource-new	/resources/edit	web/src/views/ResourceEditView.vue	—	登录（默认守卫）	resources	隐藏底栏	web/src/router/index.js:355	NOT_STARTED
+PAGE-resource-edit	/resources/edit/:id	web/src/views/ResourceEditView.vue	—	登录（默认守卫）	resources	隐藏底栏	web/src/router/index.js:361	NOT_STARTED
+PAGE-resource-detail	/resources/:id	web/src/views/ResourceDetailView.vue	—	登录（默认守卫）	resources	隐藏底栏	web/src/router/index.js:367	NOT_STARTED
+PAGE-login	/login	web/src/views/auth/AuthView.vue	—	公开（游客路由受守卫限制）	identity	隐藏底栏	web/src/router/index.js:377	IN_PROGRESS
+PAGE-admin-ai	/admin/ai	web/src/views/AdminAIView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:386	NOT_STARTED
+PAGE-admin	/admin	web/src/views/AdminView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:394	NOT_STARTED
+PAGE-email-jobs	/admin/email-jobs	web/src/views/EmailJobsView.vue	—	管理员	admin	隐藏底栏	web/src/router/index.js:400	NOT_STARTED
+PAGE-subjects	/subjects	web/src/views/SubjectManageView.vue	—	登录（默认守卫）	focus	隐藏底栏	web/src/router/index.js:408	NOT_STARTED
+PAGE-learning-settings	/settings/learning	web/src/views/LearningSettingsView.vue	—	登录（默认守卫）	focus	隐藏底栏	web/src/router/index.js:414	NOT_STARTED
+PAGE-path-atch	/:pathMatch(.*)*	—	/	重定向后判定	shared	—	web/src/router/index.js:419	NOT_STARTED

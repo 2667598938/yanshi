@@ -262,9 +262,9 @@ it('公共配置失败时不开放注册，重试成功后才显示真实入口'
 it('协议使用可键盘操作的按钮，并实际打开对应条款', async () => {
   await render()
   await click('隐私政策')
-  expect(wrapper.get('[role="dialog"]').text()).toContain('隐私政策内容')
+  expect(wrapper.get('dialog[open]').text()).toContain('隐私政策内容')
   await click('关闭')
-  expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  expect(wrapper.find('dialog[open]').exists()).toBe(false)
 })
 it('切到密码登录后仍能同意已开放第三方渠道所需的协议', async () => {
   publicApi.config.mockResolvedValue({

@@ -157,15 +157,15 @@ POST	/api/v1/attachments/image	server/app/routers/attachments.py:70	upload_image
 POST	/api/v1/attachments/reclaim	server/app/routers/attachments.py:124	reclaim	get_current_user,get_db
 GET	/api/v1/attachments/storage	server/app/routers/attachments.py:118	storage	get_current_user,get_db
 GET	/api/v1/attachments/view	server/app/routers/attachments.py:95	view	get_current_user,get_db
-POST	/api/v1/auth/email-code	server/app/routers/auth.py:61	email_code	
+POST	/api/v1/auth/email-code	server/app/routers/auth.py:61	email_code	—
 POST	/api/v1/auth/email-login	server/app/routers/auth.py:192	email_login	get_db
 POST	/api/v1/auth/login	server/app/routers/auth.py:277	login	get_db
 POST	/api/v1/auth/logout	server/app/routers/auth.py:390	logout	get_db
 GET	/api/v1/auth/me	server/app/routers/auth.py:445	me	get_current_user,get_db
-POST	/api/v1/auth/oauth/exchange	server/app/routers/oauth.py:278	exchange_ticket	
-GET	/api/v1/auth/oauth/{provider}/authorize	server/app/routers/oauth.py:161	authorize	
+POST	/api/v1/auth/oauth/exchange	server/app/routers/oauth.py:278	exchange_ticket	—
+GET	/api/v1/auth/oauth/{provider}/authorize	server/app/routers/oauth.py:161	authorize	—
 GET	/api/v1/auth/oauth/{provider}/callback	server/app/routers/oauth.py:217	callback	get_db
-POST	/api/v1/auth/phone/send-code	server/app/routers/oauth.py:294	phone_send_code	
+POST	/api/v1/auth/phone/send-code	server/app/routers/oauth.py:294	phone_send_code	—
 POST	/api/v1/auth/phone/verify-code	server/app/routers/oauth.py:307	phone_verify_code	get_db
 POST	/api/v1/auth/refresh	server/app/routers/auth.py:352	refresh	get_db
 POST	/api/v1/auth/register	server/app/routers/auth.py:102	register	get_db
@@ -187,7 +187,7 @@ GET	/api/v1/commerce/products	server/app/routers/commerce.py:25	products	get_db
 POST	/api/v1/commerce/refunds	server/app/routers/commerce.py:117	request_refund	get_current_user,get_db
 POST	/api/v1/commerce/webhooks/{provider}	server/app/routers/commerce.py:136	webhook	get_db
 GET	/api/v1/config/public	server/app/routers/public.py:25	public_config	get_db
-GET	/api/v1/events/stream	server/app/routers/events.py:43	stream	
+GET	/api/v1/events/stream	server/app/routers/events.py:43	stream	—
 POST	/api/v1/events/ticket	server/app/routers/events.py:38	issue_ticket	get_current_user,get_db
 DELETE,GET,PATCH,POST,PUT	/api/v1/group-admission/{legacy_path:path}	server/app/routers/group_admission.py:14	retired	get_current_user,get_db
 GET	/api/v1/group/members	server/app/routers/group.py:17	members	get_current_user,get_db
@@ -203,7 +203,7 @@ POST	/api/v1/inspirations	server/app/routers/inspirations.py:84	submit_inspirati
 GET	/api/v1/inspirations/bullets	server/app/routers/inspirations.py:61	bullet_quotes	check,get_db
 GET	/api/v1/inspirations/mine	server/app/routers/inspirations.py:76	my_inspirations	check,get_current_user,get_db
 POST	/api/v1/inspirations/{iid}/withdraw	server/app/routers/inspirations.py:123	withdraw_inspiration	check,get_current_user,get_db
-GET	/api/v1/legal	server/app/routers/public.py:47	legal	
+GET	/api/v1/legal	server/app/routers/public.py:47	legal	—
 GET	/api/v1/marketing/campaigns	server/app/routers/marketing.py:22	campaigns	get_current_user,get_db
 POST	/api/v1/marketing/campaigns/{campaign_id}/claim	server/app/routers/marketing.py:33	claim	get_current_user,get_db
 POST	/api/v1/marketing/campaigns/{campaign_id}/event	server/app/routers/marketing.py:46	track_event	get_current_user,get_db
@@ -220,7 +220,7 @@ DELETE	/api/v1/mistake/error-types/{tid}	server/app/routers/error_types.py:69	de
 PUT	/api/v1/mistake/error-types/{tid}	server/app/routers/error_types.py:53	rename_error_type	get_current_user,get_db
 GET	/api/v1/notices/active	server/app/routers/notice.py:14	active	get_current_user,get_db
 GET	/api/v1/operation/contacts	server/app/routers/operations.py:31	contacts	get_current_user,get_db
-GET	/api/v1/ping	server/app/main.py:160	ping	
+GET	/api/v1/ping	server/app/main.py:160	ping	—
 GET	/api/v1/posts	server/app/routers/posts.py:71	list_posts	check,get_current_user,get_db
 POST	/api/v1/posts	server/app/routers/posts.py:152	create_post	check,get_current_user,get_db
 GET	/api/v1/posts/mine	server/app/routers/posts.py:84	my_posts	check,get_current_user,get_db
@@ -338,9 +338,9 @@ POST	/api/v1/v3/schedule-templates/{key}/apply	server/app/routers/v3.py:1146	app
 GET	/api/v1/v3/stars	server/app/routers/v3.py:305	get_stars	get_current_user,get_db
 GET	/api/v1/v3/streak	server/app/routers/v3.py:552	get_streak	get_current_user,get_db
 POST	/api/v1/v3/tasks/rollover	server/app/routers/v3.py:1176	rollover_tasks	get_current_user,get_db
-GET	/api/v1/vip/plans	server/app/routers/vip.py:54	vip_plans	
+GET	/api/v1/vip/plans	server/app/routers/vip.py:54	vip_plans	—
 POST	/api/v1/vip/redeem	server/app/routers/vip.py:79	redeem	get_current_user,get_db
 GET	/api/v1/vip/status	server/app/routers/vip.py:74	vip_status	get_current_user,get_db
-GET	/health	server/app/main.py:137	health	
-GET	/health/ready	server/app/main.py:141	ready	
-GET	/health/version	server/app/main.py:151	build_version	
+GET	/health	server/app/main.py:137	health	—
+GET	/health/ready	server/app/main.py:141	ready	—
+GET	/health/version	server/app/main.py:151	build_version	—

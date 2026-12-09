@@ -159,7 +159,7 @@ onBeforeUnmount(() => {
       <button ref="skipButton" class="opening-skip" type="button" @click="skip">跳过动画</button>
       <div class="opening-content">
         <div class="opening-logo">
-          <InfinityMark opening :particles="settings.particleCount" />
+          <InfinityMark opening :reduced="reduced" :particles="settings.particleCount" />
         </div>
         <h1 id="opening-name" class="opening-name" :aria-label="name">
           <span

@@ -1,7 +1,11 @@
 <script setup>
 import { onMounted, ref, useId } from 'vue'
 
-const props = defineProps({ opening: Boolean, particles: { type: Number, default: 28 } })
+const props = defineProps({
+  opening: Boolean,
+  reduced: Boolean,
+  particles: { type: Number, default: 28 },
+})
 const ribbon =
   'M60 40C46 53 42 60 29 60C17 60 10 51 10 40C10 29 18 20 29 20C42 20 49 29 60 40C71 51 78 60 91 60C102 60 110 51 110 40C110 29 102 20 91 20C78 20 74 27 60 40Z'
 const id = useId()
@@ -39,7 +43,7 @@ onMounted(() => {
 <template>
   <svg
     class="infinity-mark"
-    :class="{ 'mark-opening': opening }"
+    :class="{ 'mark-opening': opening, 'mark-reduced': reduced }"
     viewBox="0 0 120 80"
     aria-hidden="true"
     fill="none"
@@ -110,10 +114,10 @@ path {
     fill: #a9d9ff;
     animation: spark-align var(--mark-reveal, 650ms) var(--spark-delay) ease-out both;
   }
-  :global(.is-reduced) :is(.ribbon-current, .opening-particles) {
+  .mark-reduced :is(.ribbon-current, .opening-particles) {
     display: none;
   }
-  :global(.is-reduced) :is(.ribbon-core, .ribbon-depth, .ribbon-edge) {
+  .mark-reduced :is(.ribbon-core, .ribbon-depth, .ribbon-edge) {
     animation: none;
   }
 }

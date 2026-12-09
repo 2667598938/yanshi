@@ -460,27 +460,27 @@
   height: 17px;
   fill: currentColor;
 }
-.modal-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(8px);
+.modal::backdrop {
+  background: #0d15257a;
+  backdrop-filter: blur(5px);
 }
 .modal {
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 620px);
+  padding: 0;
+  color: var(--ink);
+  width: min(calc(100% - 32px), 620px);
   max-height: calc(100dvh - 48px);
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.88);
   border-radius: 20px;
   background: var(--auth-surface);
   box-shadow: 0 24px 60px rgba(49, 46, 129, 0.18);
+}
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+.modal:not([open]) {
+  display: none;
 }
 .modal-head {
   display: flex;

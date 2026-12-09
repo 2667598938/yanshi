@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, onMounted, onUnmounted } from 'vue'
+import { computed, reactive, ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { GUEST_TASK_PATH } from '../../router/access'
 import { useAuthStore } from '../../stores/auth'
@@ -303,26 +303,28 @@ const codeLoginHint = computed(() =>
       ? '仅限已有账号登录。'
       : '使用已有账号的邮箱接收验证码。',
 )
-// 协议弹层
-const showLegal = ref(false)
+// The browser owns modal focus containment, Escape, and focus restoration.
+const legalDialog = ref(null)
 const legal = ref(null)
+const legalBusy = ref(false)
 const legalTab = ref('terms')
 async function openLegal(tab) {
   legalTab.value = tab
-  if (!legal.value) {
-    try {
-      legal.value = await publicApi.legal()
-    } catch {
-      legal.value = {
-        terms: '协议加载失败',
-        privacy: '隐私政策加载失败',
-        disclaimer: '免责声明加载失败',
-      }
-    }
+  await nextTick()
+  if (!legalDialog.value?.open) legalDialog.value?.showModal()
+  if (legal.value || legalBusy.value) return
+  legalBusy.value = true
+  try {
+    legal.value = await publicApi.legal()
+  } catch {
+    // Keep the unavailable state visible and allow a later retry.
+  } finally {
+    legalBusy.value = false
   }
-  showLegal.value = true
 }
-
+function closeLegal() {
+  legalDialog.value?.close()
+}
 async function loadPublicConfig() {
   configLoading.value = true
   configError.value = false
@@ -715,25 +717,21 @@ function usePasswordLogin() {
       </div>
     </div>
 
-    <div v-if="showLegal" class="modal-mask" @click.self="showLegal = false">
-      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-legal-heading">
-        <div class="modal-head">
-          <h2 id="auth-legal-heading">
-            {{
-              legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明'
-            }}
-          </h2>
-          <button type="button" @click="showLegal = false">关闭</button>
-        </div>
-        <pre class="modal-body">{{
-          legalTab === 'terms'
-            ? legal?.terms
-            : legalTab === 'privacy'
-              ? legal?.privacy
-              : legal?.disclaimer
-        }}</pre>
-      </section>
-    </div>
+    <dialog ref="legalDialog" class="modal" aria-labelledby="auth-legal-heading">
+      <div class="modal-head">
+        <h2 id="auth-legal-heading">
+          {{ legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明' }}
+        </h2>
+        <button type="button" autofocus @click="closeLegal">关闭</button>
+      </div>
+      <p v-if="legalBusy" class="modal-body" role="status">正在读取协议…</p>
+      <pre v-else-if="legal" class="modal-body" tabindex="0">{{ legal[legalTab] }}</pre>
+      <div v-else class="modal-body" role="status">
+        暂时无法读取协议。<button type="button" class="text-button" @click="openLegal(legalTab)">
+          重试
+        </button>
+      </div>
+    </dialog>
   </div>
 </template>
 
