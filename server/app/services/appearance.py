@@ -146,8 +146,7 @@ def create(db, name, config, admin_id):
         created_by=admin_id,
     )
     db.add(row)
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return _payload(row)
 
 
@@ -161,8 +160,7 @@ def patch(db, row, name, config):
         row.name = clean
     if config is not None:
         row.config = normalize_config(config)
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return _payload(row)
 
 
@@ -174,8 +172,7 @@ def publish(db, row):
         old.status = "archived"
     row.status = "published"
     row.published_at = utcnow()
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return _payload(row)
 
 
@@ -195,6 +192,5 @@ def rollback(db, source, admin_id):
         published_at=utcnow(),
     )
     db.add(row)
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return _payload(row)
