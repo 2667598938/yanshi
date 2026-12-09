@@ -1,0 +1,40 @@
+# Unbound 研发与交接
+
+以现有 Vue、Pinia、Dexie、FastAPI、SQLAlchemy 工程增量推进。首个切片的规范基线及代码父提交均为 `4bb15f9aff7abf229f6b4b6b22a38c05c81e0188`。历史对照 `3236ced14bf7782e1e066acfefd1680679489e17` 是该提交的父提交。检出时工作树干净。仓库 README、已批准决策、授权台账、中央队列及协作协议继续有效。
+
+## 工作树对账
+
+| 文件 | 范围 |
+| --- | --- |
+| [routes.tsv](routes.tsv) | 70 个前端路由项，含别名重定向、嵌套/隐藏页、公共页、管理员页及兜底。守卫规则见 `web/src/router/access.js`。 |
+| [frontend-surfaces.tsv](frontend-surfaces.tsv) | 183 个前端源文件的交互入口、模板条件、浮层线索及直接调用。通过导入层转发的调用要继续按域核对。 |
+| [server-routes.tsv](server-routes.tsv) | 345 条默认隔离配置中生效的 FastAPI 路由注册项、处理函数和依赖。对象归属、额度与业务策略仍须追踪服务内校验和用例。 |
+| [engineering-sources.tsv](engineering-sources.tsv) | 588 个模型、Schema、迁移、服务、测试、规范和部署文件的路径索引。 |
+| [motion.md](motion.md) | 已实现品牌动效登记、关键帧和各业务域剩余验收。 |
+
+以上清单提供代码入口。逐路由的接口联调、权限验证、异常状态与测试关联继续随切片落实。实时入口另见 `web/src/stores/liveEvents.js`、`web/src/composables/useGroupPresence.js`、`server/app/routers/events.py`、`server/app/routers/room_media.py`；同步由 `web/src/sync/`、`web/src/db/`、`server/app/routers/sync.py` 承担。
+
+UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.json](evidence/brand/motion-frames.json)。本地隔离 FastAPI 验证公开品牌及管理员登录；7 个视口各运行浅色和深色。连续帧记录存在慢帧，性能验收仍需长任务、内存、CPU 及实机采样。前端完整回归 754 通过、1 跳过；构建与格式检查通过。
+
+## 候选源码与功能缺口
+
+工作目录、Cloud 附件目录、当前聊天附件记录、远端可见 Git 历史中未找到 `Unbound_slice01_motion_source.zip`、`Unbound_slice02_focus_source.zip`、`Unbound_slice02b_tomato_corrected.zip`、`Unbound_slice03_brand_auth_source.zip`、`Unbound_slice04_space_home_source.zip`。五包的源码、README、截图、测试和运动证据均未继承。明确的设计按 Owner 本轮合同接续。
+
+- 认证清单依据 `docs/specification-baseline/spec/14-r0-01-auth.md`。现有登录视图处理邮箱密码和验证码、手机号验证码、GitHub、微信及 QQ。其余正式渠道的实现与验收状态须对照真实能力再展示。现有隔离配置处于密码内测。
+- 正式计时仍使用 `timer` 与 `stopwatch`。`server/app/routers/timer.py` 裁定主设备租约。番茄、沙漏、蜡烛、模考钟属于视觉选择。休息取已存在的休息状态。
+- 现有路由无考公业务工作区、独立知识图谱和教学实验入口。后端能力、内容、业务隔离及相应权限待按正式规格核验。
+- 校园素材授权、第三方认证凭据、真实商户、AI 有费用的服务商调用、真机 Safari/Android、独立审计和生产发布均须取得各自证据。
+
+## 切片状态
+
+| 切片 | 范围 | 状态 |
+| --- | --- | --- |
+| UB-01 | 默认品牌和旧缓存兼容、启动聚合、登录视觉、导航标识 | INTEGRATION_PASSED |
+| UB-02 | 六种计时物件、视觉生命周期、计时业务状态接入 | NOT_STARTED |
+| UB-03 | 认证渠道完整呈现、学习空间、全局导航、考研首页 | NOT_STARTED |
+| UB-04 | 计划、任务、统计、梦校墙、错题、复习、模考、资料 | NOT_STARTED |
+| UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | NOT_STARTED |
+| UB-06 | 个人设置、帐户安全、会员、奖励、营销、订单、客服 | NOT_STARTED |
+| UB-07 | 管理后台、Motion Studio、端到端联调、独立审计 | NOT_STARTED |
+
+可按 `docs/specification-baseline/management/HANDOFF-REGISTER.json` 回读交接，再确认实际候选 SHA、远端 PR、运行证据和硬依赖。已发布运营主题沿用原 API，默认品牌切换未执行运营发布、生产部署或数据迁移。

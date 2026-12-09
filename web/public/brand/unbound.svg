@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" fill="none">
+  <defs>
+    <linearGradient id="ribbon" x1="12" y1="18" x2="105" y2="63" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67defa"/><stop offset=".44" stop-color="#5683f9"/><stop offset="1" stop-color="#ad75ef"/>
+    </linearGradient>
+  </defs>
+  <path d="M60 40C46 53 42 60 29 60C17 60 10 51 10 40C10 29 18 20 29 20C42 20 49 29 60 40C71 51 78 60 91 60C102 60 110 51 110 40C110 29 102 20 91 20C78 20 74 27 60 40Z" stroke="url(#ribbon)" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M13 35C17 23 28 21 37 26C45 30 51 35 60 44C71 55 80 61 90 58M70 32C80 21 94 17 103 28" stroke="#f2fbff" stroke-opacity=".62" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

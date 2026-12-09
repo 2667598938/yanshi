@@ -9,7 +9,7 @@ from ..models.appearance import SiteThemeVersion
 from ..time import utcnow
 
 DEFAULT_CONFIG = {
-    "brand_name": "研时",
+    "brand_name": "Unbound",
     "tagline": "每一份坚持，都在靠近理想。",
     "nav_subtitle": "沉潜一日，功不唐捐",
     "hero_title": "沉潜一日，功不唐捐。",
@@ -17,11 +17,11 @@ DEFAULT_CONFIG = {
     "hero_image_url": "",
     "hero_cta_label": "开始一次专注",
     "hero_cta_path": "/focus",
-    "primary_color": "#4f46e5",
-    "accent_color": "#8b5cf6",
-    "background_color": "#f2f5ff",
-    "wash_color": "#e0e7ff",
-    "footer_text": "研时 · 专注每一天",
+    "primary_color": "#4159c6",
+    "accent_color": "#7954cb",
+    "background_color": "#f4f7fc",
+    "wash_color": "#e0e9fc",
+    "footer_text": "Unbound · 专注每一天",
     "show_home_hero": False,
 }
 FIELDS = set(DEFAULT_CONFIG)

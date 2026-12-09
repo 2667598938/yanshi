@@ -1,0 +1,169 @@
+{
+  "browser": "156.0.8078.79",
+  "viewports": [
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "theme": "light",
+      "documentWidth": 1920,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(255, 255, 255)"
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "theme": "dark",
+      "documentWidth": 1920,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(23, 33, 55)"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "documentWidth": 1440,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(255, 255, 255)"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "documentWidth": 1440,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(23, 33, 55)"
+    },
+    {
+      "viewport": [
+        1280,
+        800
+      ],
+      "theme": "light",
+      "documentWidth": 1280,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(255, 255, 255)"
+    },
+    {
+      "viewport": [
+        1280,
+        800
+      ],
+      "theme": "dark",
+      "documentWidth": 1280,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(23, 33, 55)"
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "theme": "light",
+      "documentWidth": 1024,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(255, 255, 255)"
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "theme": "dark",
+      "documentWidth": 1024,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(23, 33, 55)"
+    },
+    {
+      "viewport": [
+        768,
+        1024
+      ],
+      "theme": "light",
+      "documentWidth": 768,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(255, 255, 255)"
+    },
+    {
+      "viewport": [
+        768,
+        1024
+      ],
+      "theme": "dark",
+      "documentWidth": 768,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(23, 33, 55)"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "documentWidth": 390,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(255, 255, 255)"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "documentWidth": 390,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(23, 33, 55)"
+    },
+    {
+      "viewport": [
+        360,
+        800
+      ],
+      "theme": "light",
+      "documentWidth": 360,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(255, 255, 255)"
+    },
+    {
+      "viewport": [
+        360,
+        800
+      ],
+      "theme": "dark",
+      "documentWidth": 360,
+      "font": "16px",
+      "button": 48,
+      "surface": "rgb(23, 33, 55)"
+    }
+  ],
+  "openingFrameCount": 80,
+  "changedParticleTransforms": 33,
+  "changedPathOffsets": 49,
+  "rafMedianMs": 16.7,
+  "rafMaxMs": 83.4,
+  "rafOver25Ms": 7,
+  "reducedMotion": "removed startup layer in all viewport runs",
+  "keyboard": "Escape closed the dialog and focused main",
+  "sessionReplay": false,
+  "authenticatedRoute": "/admin"
+}

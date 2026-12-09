@@ -48,19 +48,19 @@ function render(props = {}) {
   return wrapper
 }
 
-it('3.8秒节奏完成后移除覆盖层，恢复滚动与页面交互', async () => {
+it('品牌节奏完成后移除覆盖层，恢复滚动与页面交互', async () => {
   render()
   await nextTick()
   expect(layer().parentElement).toBe(document.body)
   expect(root.hasAttribute('inert')).toBe(true)
   expect(document.body.style.overflow).toBe('hidden')
-  await vi.advanceTimersByTimeAsync(3099)
+  await vi.advanceTimersByTimeAsync(BRAND.opening.durationMs - BRAND.opening.fadeOutMs - 1)
   expect(layer().classList.contains('is-leaving')).toBe(false)
   await vi.advanceTimersByTimeAsync(1)
   expect(layer().classList.contains('is-leaving')).toBe(true)
   expect(document.documentElement.classList.contains('brand-opening-leaving')).toBe(true)
   expect(root.hasAttribute('inert')).toBe(true)
-  await vi.advanceTimersByTimeAsync(700)
+  await vi.advanceTimersByTimeAsync(BRAND.opening.fadeOutMs)
   expect(layer()).toBeNull()
   expect(root.hasAttribute('inert')).toBe(false)
   expect(root.hasAttribute('aria-hidden')).toBe(false)
@@ -124,13 +124,13 @@ it('名称在字动画前完整占位，迟到的公共名称不会改变正在�
   await wrapper.setProps({ siteName: '迟到名称' })
   expect(document.querySelector('.opening-name').textContent).toBe('我的研时')
 })
-it('Logo载入失败使用书本占位，不使用高校校徽', async () => {
+it('无限标志与光带由内联矢量绘制', async () => {
   render()
   await nextTick()
-  document.querySelector('.opening-logo img').dispatchEvent(new Event('error'))
-  await nextTick()
-  expect(document.querySelector('.opening-logo img')).toBeNull()
-  expect(document.querySelector('.opening-logo svg').getAttribute('aria-label')).toBe('书本标志')
+  const mark = document.querySelector('.opening-logo .infinity-mark')
+  expect(mark.querySelector('.ribbon-core').getAttribute('d')).toBe(
+    mark.querySelector('.ribbon-current').getAttribute('d'),
+  )
 })
 it.each([
   [1920, 1080],

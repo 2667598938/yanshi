@@ -1,21 +1,22 @@
 import { defineStore } from 'pinia'
 import { publicApi } from '../api'
+import { BRAND } from '../config/brand'
 
 const CACHE_KEY = 'yanshi:site-appearance:v1'
 export const DEFAULT_APPEARANCE = Object.freeze({
-  brand_name: '研时',
-  tagline: '每一份坚持，都在靠近理想。',
+  brand_name: BRAND.name,
+  tagline: BRAND.tagline,
   nav_subtitle: '沉潜一日，功不唐捐',
   hero_title: '沉潜一日，功不唐捐。',
   hero_subtitle: '把今天过成一块安静的石头，专注、记录、复盘，然后继续向前。',
   hero_image_url: '',
   hero_cta_label: '开始一次专注',
   hero_cta_path: '/focus',
-  primary_color: '#4f46e5',
-  accent_color: '#8b5cf6',
-  background_color: '#f2f5ff',
-  wash_color: '#e0e7ff',
-  footer_text: '研时 · 专注每一天',
+  primary_color: BRAND.colors.primary,
+  accent_color: BRAND.colors.accent,
+  background_color: BRAND.colors.background,
+  wash_color: BRAND.colors.wash,
+  footer_text: `${BRAND.name} · 专注每一天`,
   show_home_hero: false,
 })
 
@@ -35,7 +36,7 @@ export const useAppearanceStore = defineStore('appearance', {
     loaded: false,
   }),
   getters: {
-    brandInitial: (state) => (state.config.brand_name || '研').slice(0, 1),
+    brandInitial: (state) => (state.config.brand_name || BRAND.name).slice(0, 1),
   },
   actions: {
     apply(config) {
@@ -63,7 +64,7 @@ export const useAppearanceStore = defineStore('appearance', {
         if (cached?.config) {
           this.version = Number(cached.version) || 0
           this.isDefault = !!cached.is_default
-          this.apply(cached.config)
+          this.apply(this.isDefault && this.version === 0 ? DEFAULT_APPEARANCE : cached.config)
         }
       } catch {
         /* 缓存损坏时使用默认品牌 */

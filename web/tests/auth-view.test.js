@@ -65,12 +65,10 @@ async function submit() {
   await flushPromises()
 }
 
-it('像素插画加载失败可降级，仍能正常输入并登录', async () => {
+it('展示简洁品牌，且仍通过真实认证入口提交密码', async () => {
   await render()
-  await wrapper.get('.pixel-scene img').trigger('error')
-  expect(wrapper.find('.pixel-scene img').exists()).toBe(false)
-  expect(wrapper.get('.pixel-scene-fallback').text()).toContain('慢慢进步')
-  expect(wrapper.find('.pixel-mobile-scene img').exists()).toBe(true)
+  expect(wrapper.get('.auth-intro .brand-name').text()).toBe('Unbound')
+  expect(wrapper.find('.auth-intro img').exists()).toBe(false)
   await click('账号密码')
   await wrapper.get('#auth-email').setValue('user@example.com')
   await wrapper.get('#auth-password').setValue('Password2026')
@@ -264,9 +262,9 @@ it('公共配置失败时不开放注册，重试成功后才显示真实入口'
 it('协议使用可键盘操作的按钮，并实际打开对应条款', async () => {
   await render()
   await click('隐私政策')
-  expect(wrapper.get('[role="dialog"]').text()).toContain('隐私政策内容')
+  expect(wrapper.get('dialog[open]').text()).toContain('隐私政策内容')
   await click('关闭')
-  expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  expect(wrapper.find('dialog[open]').exists()).toBe(false)
 })
 it('切到密码登录后仍能同意已开放第三方渠道所需的协议', async () => {
   publicApi.config.mockResolvedValue({

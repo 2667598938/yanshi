@@ -1,25 +1,13 @@
 <script setup>
-import { computed, reactive, ref, onMounted, onUnmounted } from 'vue'
+import { computed, reactive, ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { GUEST_TASK_PATH } from '../../router/access'
 import { useAuthStore } from '../../stores/auth'
 import { useAppearanceStore } from '../../stores/appearance'
 import { authApi, publicApi } from '../../api'
 import { initSyncForUser } from '../../sync/engine'
-import PixelBookMark from '../../components/PixelBookMark.vue'
-import {
-  Github,
-  Smartphone,
-  Timer,
-  NotebookPen,
-  Sparkles,
-  Users,
-  ArrowLeft,
-  ArrowUpRight,
-  Eye,
-  EyeOff,
-  ShieldCheck,
-} from 'lucide-vue-next'
+import InfinityMark from '../../components/InfinityMark.vue'
+import { Github, Smartphone, ArrowLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-vue-next'
 
 const WECHAT_PATH =
   'M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 0 1 .213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 0 0 .167-.054l1.903-1.114a.864.864 0 0 1 .717-.098 10.16 10.16 0 0 0 2.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178A1.17 1.17 0 0 1 4.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178 1.17 1.17 0 0 1-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 0 1 .598.082l1.584.926a.272.272 0 0 0 .14.047c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 0 1-.023-.156.49.49 0 0 1 .201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.03zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.969-.982z'
@@ -30,10 +18,6 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const appearance = useAppearanceStore()
-const pixelArt = '/art/pixel-study-room.webp'
-const desktopArtUnavailable = ref(false)
-const mobileArtUnavailable = ref(false)
-
 const mode = ref(route.query.mode === 'forgot' ? 'forgot' : 'login')
 const passwordOnly = ref(true) // 配置未到达或读取失败时，默认只开放密码登录。
 const emailCodeAvailable = ref(false)
@@ -75,13 +59,6 @@ const thirdProviders = [
 const availableProviders = computed(() =>
   passwordOnly.value ? [] : thirdProviders.filter((provider) => hasChannel(provider.id)),
 )
-const features = [
-  { icon: Timer, title: '任务与专注' },
-  { icon: NotebookPen, title: '错题与复习' },
-  { icon: Sparkles, title: 'AI 学习助教' },
-  { icon: Users, title: '一起学' },
-]
-
 function hasChannel(id) {
   return channels.value.includes(id)
 }
@@ -306,14 +283,14 @@ const submitLabel = computed(() => {
 })
 const heading = computed(
   () =>
-    ({ login: '欢迎回来', register: '开始你的研时', forgot: '找回密码', phone: '手机号登录' })[
+    ({ login: '欢迎回来', register: '创建学习账号', forgot: '找回密码', phone: '手机号登录' })[
       mode.value
     ],
 )
 const description = computed(
   () =>
     ({
-      login: '登录你的小天地，接着积累今天的进步。',
+      login: '登录后继续你的学习计划。',
       register: '创建账号，把学习计划和每次进步留下来。',
       forgot: '使用账号邮箱验证身份，设置新的密码。',
       phone: '使用已开通的手机号渠道验证身份。',
@@ -326,26 +303,38 @@ const codeLoginHint = computed(() =>
       ? '仅限已有账号登录。'
       : '使用已有账号的邮箱接收验证码。',
 )
-// 协议弹层
-const showLegal = ref(false)
+// The browser owns modal focus containment, Escape, and focus restoration.
+const legalDialog = ref(null)
 const legal = ref(null)
+const legalBusy = ref(false)
 const legalTab = ref('terms')
 async function openLegal(tab) {
   legalTab.value = tab
-  if (!legal.value) {
-    try {
-      legal.value = await publicApi.legal()
-    } catch {
-      legal.value = {
-        terms: '协议加载失败',
-        privacy: '隐私政策加载失败',
-        disclaimer: '免责声明加载失败',
-      }
-    }
+  await nextTick()
+  if (!legalDialog.value?.open) legalDialog.value?.showModal()
+  if (legal.value || legalBusy.value) return
+  legalBusy.value = true
+  try {
+    legal.value = await publicApi.legal()
+  } catch {
+    // Keep the unavailable state visible and allow a later retry.
+  } finally {
+    legalBusy.value = false
   }
-  showLegal.value = true
 }
-
+function closeLegal() {
+  legalDialog.value?.close()
+}
+function dismissLegalBackdrop(event) {
+  const bounds = event.currentTarget.getBoundingClientRect()
+  if (
+    event.clientX < bounds.left ||
+    event.clientX > bounds.right ||
+    event.clientY < bounds.top ||
+    event.clientY > bounds.bottom
+  )
+    closeLegal()
+}
 async function loadPublicConfig() {
   configLoading.value = true
   configError.value = false
@@ -390,65 +379,23 @@ function usePasswordLogin() {
 </script>
 
 <template>
-  <div class="auth-page pixel-auth">
+  <div class="auth-page">
     <div class="auth-window">
-      <div class="pixel-windowbar">
-        <span><i aria-hidden="true"></i>{{ appearance.config.brand_name }} · 学习小屋</span
-        ><span class="window-pixels" aria-hidden="true"><i></i><i></i><i></i></span>
-      </div>
       <div class="auth-layout">
-        <aside class="auth-intro" :aria-label="`关于${appearance.config.brand_name}`">
-          <div class="intro-brand" :aria-label="appearance.config.brand_name">
-            <span class="brand-logo"><PixelBookMark /></span>
-            <span class="brand-name"
-              >{{ appearance.config.brand_name }}<small>考研伴学空间</small></span
-            >
-          </div>
-          <div class="intro-badge">✨ {{ appearance.config.brand_name }} · 考研伴学空间</div>
-          <div class="intro-copy">
-            <h2>沉潜一日，<br /><span>功不唐捐。</span></h2>
-            <p>收拾好书桌，和 AI、研友一起，<br />向理想再靠近一点点。</p>
-          </div>
-          <figure class="pixel-scene">
-            <img
-              v-if="!desktopArtUnavailable"
-              :src="pixelArt"
-              width="1448"
-              height="1086"
-              alt=""
-              fetchpriority="high"
-              @error="desktopArtUnavailable = true"
-            />
-            <div v-else class="pixel-scene-fallback" aria-hidden="true">
-              <PixelBookMark /><span>今天，也一起慢慢进步。</span>
-            </div>
-            <figcaption><span aria-hidden="true">✦</span> 一页一题，慢慢靠近理想。</figcaption>
-          </figure>
-          <div class="feature-trail" aria-label="学习功能">
-            <span v-for="feature in features" :key="feature.title"
-              ><component :is="feature.icon" :size="13" />{{ feature.title }}</span
-            >
+        <aside class="auth-intro">
+          <div class="intro-brand">
+            <InfinityMark />
+            <p class="brand-name">{{ appearance.config.brand_name }}</p>
+            <p class="brand-tagline">{{ appearance.config.tagline }}</p>
           </div>
         </aside>
 
         <section class="auth-form-area" aria-labelledby="auth-heading">
           <div class="mobile-brand">
-            <span class="brand-logo"><PixelBookMark /></span
-            ><span>{{ appearance.config.brand_name }}<small>考研伴学空间</small></span>
-          </div>
-          <div class="pixel-mobile-scene" aria-hidden="true">
-            <img
-              v-if="!mobileArtUnavailable"
-              :src="pixelArt"
-              width="1448"
-              height="1086"
-              alt=""
-              @error="mobileArtUnavailable = true"
-            /><span v-else>今天，也一起慢慢进步。</span>
+            <InfinityMark /><span>{{ appearance.config.brand_name }}</span>
           </div>
           <div class="auth-card">
             <header class="form-heading">
-              <div class="form-eyebrow"><span aria-hidden="true">✦</span> 一起开启今天的学习</div>
               <h1 id="auth-heading">{{ heading }}</h1>
               <p>{{ description }}</p>
             </header>
@@ -776,32 +723,31 @@ function usePasswordLogin() {
               </div>
             </div>
           </div>
-          <p class="pixel-private-note"><ShieldCheck :size="13" />AI 对话与密钥，仅本人可见</p>
         </section>
       </div>
     </div>
-    <p class="pixel-page-note">不必一下子很厉害，每天前进一点就很好。</p>
 
-    <div v-if="showLegal" class="modal-mask" @click.self="showLegal = false">
-      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-legal-heading">
-        <div class="modal-head">
-          <h2 id="auth-legal-heading">
-            {{
-              legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明'
-            }}
-          </h2>
-          <button type="button" @click="showLegal = false">关闭</button>
-        </div>
-        <pre class="modal-body">{{
-          legalTab === 'terms'
-            ? legal?.terms
-            : legalTab === 'privacy'
-              ? legal?.privacy
-              : legal?.disclaimer
-        }}</pre>
-      </section>
-    </div>
+    <dialog
+      ref="legalDialog"
+      class="modal"
+      aria-labelledby="auth-legal-heading"
+      @click.self="dismissLegalBackdrop"
+    >
+      <div class="modal-head">
+        <h2 id="auth-legal-heading">
+          {{ legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明' }}
+        </h2>
+        <button type="button" autofocus @click="closeLegal">关闭</button>
+      </div>
+      <p v-if="legalBusy" class="modal-body" role="status">正在读取协议…</p>
+      <pre v-else-if="legal" class="modal-body" tabindex="0">{{ legal[legalTab] }}</pre>
+      <div v-else class="modal-body" role="status">
+        暂时无法读取协议。<button type="button" class="text-button" @click="openLegal(legalTab)">
+          重试
+        </button>
+      </div>
+    </dialog>
   </div>
 </template>
 
-<style src="../../assets/styles/pixel-auth.css" scoped></style>
+<style src="../../assets/styles/auth.css" scoped></style>
