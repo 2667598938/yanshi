@@ -35,7 +35,7 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 | UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | IN_PROGRESS，认证渠道状态及找回已通过隔离联调 |
 | UB-04A | 统计环图、趋势插值及键盘日期入口 | INTEGRATION_PASSED |
 | UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | NOT_STARTED |
-| UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | NOT_STARTED |
+| UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | IN_PROGRESS，AI 旧会话续接已通过本机网关联调 |
 | UB-06 | 个人设置、帐户安全、会员、奖励、营销、订单、客服 | IN_PROGRESS，订单渠道关闭态已通过隔离联调 |
 | UB-07 | 管理后台、Motion Studio、端到端联调、独立审计 | IN_PROGRESS，装修审计已通过隔离联调 |
 
