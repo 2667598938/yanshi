@@ -16,6 +16,12 @@ def _ticket_no():
     return "TK" + utcnow().strftime("%Y%m%d") + secrets.token_hex(4).upper()
 
 
+def _minutes(start, end):
+    if start is None or end is None:
+        return None
+    return max(0, int((end - start).total_seconds() // 60))
+
+
 def _resolve_attachment_ids(db, user, ids=None, keys=None):
     ids = list(dict.fromkeys(ids or []))
     keys = [key for key in dict.fromkeys(keys or []) if key]
@@ -117,6 +123,11 @@ def ticket_payload(db, row, *, include_internal=False):
         "rated_at": row.rated_at.isoformat() if row.rated_at else None,
         "assignee_id": row.assignee_id,
         "assignee": assignee,
+        "first_response_at": row.first_response_at.isoformat()
+        if row.first_response_at
+        else None,
+        "first_response_minutes": _minutes(row.created_at, row.first_response_at),
+        "resolution_minutes": _minutes(row.created_at, row.closed_at),
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         "closed_at": row.closed_at.isoformat() if row.closed_at else None,
@@ -149,6 +160,8 @@ def add_message(
     ids = _resolve_attachment_ids(db, author, attachment_ids, attachment_keys)
     if author.role == "admin" and row.assignee_id is None:
         row.assignee_id = author.id
+    if author.role == "admin" and not internal and row.first_response_at is None:
+        row.first_response_at = utcnow()
     msg = SupportMessage(
         ticket_id=row.id,
         author_id=author.id,

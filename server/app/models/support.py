@@ -54,6 +54,7 @@ class SupportTicket(Base):
     assignee_id = Column(ForeignKey("users.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=now, nullable=False, index=True)
     updated_at = Column(DateTime, default=now, nullable=False, onupdate=now)
+    first_response_at = Column(DateTime)
     closed_at = Column(DateTime)
 
 

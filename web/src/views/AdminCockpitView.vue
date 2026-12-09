@@ -50,6 +50,19 @@ const supportTotal = computed(() => {
   const s = data.value?.queues?.support
   return s ? s.open + s.processing + s.waiting_user : 0
 })
+const supportTiming = computed(() => {
+  const s = data.value?.queues?.support
+  if (!s) return ''
+  const parts = []
+  if (s.unresponded) parts.push(`${s.unresponded} 单未响应`)
+  if (s.first_response_avg_minutes != null) {
+    parts.push(`平均首响 ${duration(s.first_response_avg_minutes)}`)
+  }
+  if (s.resolution_avg_minutes != null) {
+    parts.push(`平均解决 ${duration(s.resolution_avg_minutes)}`)
+  }
+  return parts.join(' · ')
+})
 const supportRating = computed(() => {
   const s = data.value?.queues?.support
   if (!s?.rating_count) return '暂无评价'
@@ -59,6 +72,12 @@ const supportRating = computed(() => {
 })
 function money(cents) {
   return `¥${(Number(cents || 0) / 100).toFixed(2)}`
+}
+function duration(minutes) {
+  const value = Number(minutes || 0)
+  if (value < 60) return `${Math.round(value)} 分钟`
+  if (value < 1440) return `${(value / 60).toFixed(1)} 小时`
+  return `${(value / 1440).toFixed(1)} 天`
 }
 function wait(minutes) {
   if (!minutes) return '暂无等待'
@@ -110,8 +129,8 @@ onMounted(load)
             <LifeBuoy :size="20" />
             <div>
               <strong>{{ supportTotal }}</strong><span
-                >客服工单未结束 · {{ data.queues.support.unassigned }} 个未分配 ·
-                {{ supportRating }}</span
+                >客服工单未结束 · {{ data.queues.support.unassigned }} 个未分配 · {{ supportRating
+                }}<template v-if="supportTiming"> · {{ supportTiming }}</template></span
               >
             </div>
             <ChevronRight :size="18" />

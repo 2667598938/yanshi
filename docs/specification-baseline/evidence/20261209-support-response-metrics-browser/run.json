@@ -1,0 +1,11 @@
+{
+  "ticket_no": "TK202612099D4FD42E",
+  "first_response_minutes": 0,
+  "resolution_minutes": 0,
+  "first_response_avg_minutes": 0.0,
+  "resolution_avg_minutes": 0.0,
+  "unresponded": 18,
+  "first_response_visible": true,
+  "resolution_visible": true,
+  "passed": true
+}

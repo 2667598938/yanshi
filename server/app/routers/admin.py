@@ -55,6 +55,7 @@ from ..services.messages import create_message
 from ..services.presence import WINDOW
 from ..services.profile import profile_write
 from ..services.security import hash_password, new_invite_code
+from ..services.support import OPEN_STATUSES
 from ..services.sync import sync_write_lock
 from ..services.transient import digest
 from ..time import utcnow
@@ -353,6 +354,22 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
         db.scalar(select(func.count(SupportTicket.id)).where(SupportTicket.rating.is_not(None)))
         or 0
     )
+    support_rows = db.scalars(select(SupportTicket).limit(5000)).all()
+    support_first_response_minutes = [
+        max(0, int((row.first_response_at - row.created_at).total_seconds() // 60))
+        for row in support_rows
+        if row.first_response_at is not None
+    ]
+    support_resolution_minutes = [
+        max(0, int((row.closed_at - row.created_at).total_seconds() // 60))
+        for row in support_rows
+        if row.closed_at is not None
+    ]
+    support_unresponded = sum(
+        1
+        for row in support_rows
+        if row.status in OPEN_STATUSES and row.first_response_at is None
+    )
     support_low_ratings = (
         db.scalar(
             select(func.count(SupportTicket.id))
@@ -487,6 +504,17 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
                     else None,
                     "rating_count": int(support_rating_count),
                     "low_ratings": int(support_low_ratings),
+                    "first_response_avg_minutes": round(
+                        sum(support_first_response_minutes) / len(support_first_response_minutes), 1
+                    )
+                    if support_first_response_minutes
+                    else None,
+                    "resolution_avg_minutes": round(
+                        sum(support_resolution_minutes) / len(support_resolution_minutes), 1
+                    )
+                    if support_resolution_minutes
+                    else None,
+                    "unresponded": int(support_unresponded),
                 },
                 "marketing": {
                     "active_campaigns": int(campaign_status.get("published", 0)),
