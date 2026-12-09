@@ -10,18 +10,18 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown_external_workspace_unavailable",
-    "task_id": "UB-03B-NOTICE-FEED",
-    "scope": "公告可见性筛选与上限",
+    "task_id": "UB-07-APPEARANCE-AUDIT",
+    "scope": "后台装修发布、回滚与审计持久化",
     "workspace": "/workspace/yanshi",
-    "target_branch": "fix/unbound-notice-placement",
+    "target_branch": "fix/unbound-appearance-audit",
     "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
-    "code_base_ref": "6ab9c4a66df8721f74440de7581dfb7df5752ede",
-    "current_action": "#200 实测通过，代码及证据在 #212，等待独立审计。",
-    "next_task_id": "UB-07-APPEARANCE-AUDIT",
-    "next_action": "按 #205 修复装修变更与审计的事务一致性，复验管理员草稿、发布和回滚。",
+    "code_base_ref": "5e0184a79cd54686e9513a356d4f330453dbbbce",
+    "current_action": "#205 隔离联调通过，代码和浏览器证据在 #213，待独立审计。",
+    "next_task_id": "UB-06-PAYMENT-AVAILABILITY",
+    "next_action": "按 #204 让待支付订单与会员页使用相同的渠道可用性，验证关闭态、人工和沙箱。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 212
+    "current_pr": 213
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +93,34 @@
     }
   },
   "tasks": [
+    {
+      "id": "UB-07-APPEARANCE-AUDIT",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "网站装修操作与审计同事务提交",
+      "target_branch": "fix/unbound-appearance-audit",
+      "base_branch": "fix/unbound-notice-placement",
+      "pr": 213,
+      "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
+      "code_base_ref": "5e0184a79cd54686e9513a356d4f330453dbbbce",
+      "candidate_sha": "8794c6581a7231c3dda46f47ab0f9e18e36909a3",
+      "status": "review",
+      "dev_status": "INTEGRATION_PASSED",
+      "runtime_status": "RUNTIME_PASSED",
+      "audit_status": "AUDIT_PENDING",
+      "depends_on": [],
+      "write_paths": [
+        "server/app/routers/appearance.py",
+        "server/app/services/appearance.py",
+        "server/app/tests/test_appearance.py",
+        "docs/site-appearance-operation.md",
+        "docs/unbound/evidence/appearance-audit/"
+      ],
+      "delivery_evidence": {
+        "path": "docs/unbound/evidence/appearance-audit/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/213"
+      }
+    },
     {
       "id": "UB-03B-NOTICE-FEED",
       "owner": "codex-current",
