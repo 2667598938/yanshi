@@ -15,7 +15,11 @@
 | UB-06-PAYMENT-AVAILABILITY | `fix/unbound-closed-payment-channel` · `462b1758648ededde987a29404f1cb237f0bb369` · [PR #214](https://github.com/2667598938/yanshi/pull/214) | `INTEGRATION_PASSED`。前端 763 通过、1 跳过，后端订单与支付 17 项通过，格式和构建通过。Chromium 在同一订单验证微信和支付宝关闭，另复验人工待联系与沙箱履约。[运行记录](evidence/payment-availability/run.json) |
 | UB-07-SEGMENT-PREVIEW | `fix/unbound-segment-preview` · `79665f6012004b440cd1d9f10e38cd897d5d466c` · [PR #215](https://github.com/2667598938/yanshi/pull/215) | `INTEGRATION_PASSED`。前端 765 通过、1 跳过，后端分群和客服 5 项通过，格式和构建通过。Chromium 从真实工单验证预览条件变更、旧结果清除和保存后成员数量一致。[运行记录](evidence/segment-preview/run.json) |
 
-UB-03B 仍为 `IN_PROGRESS`，全局搜索、导航、账号安全与实际渠道联调待接续。实际复跑前任烟测时，品牌、双空间及六种计时物件通过。统计趋势的固定时间采样没有稳定复验，下一项先检查图表位置和真实连续帧。UB-04B 到 UB-07 保留 [现有状态](README.md)。本轮预览使用 3000 和隔离后端 8301，运行文件位于新环境的 `/workspace/scratch/unbound-runtime`。
+UB-03B 仍为 `IN_PROGRESS`，全局搜索、导航、账号安全与实际渠道联调待接续。前任品牌、双空间及六种计时物件通过本轮烟测。统计趋势的固定时间采样不稳定，将图表置于视口内后实际捕获到 15 个不同 SVG 路径值，键盘与减少动态效果也通过。[统计回归记录](evidence/statistics/recheck-20261209.json)
+
+候选堆叠全量后端回归分四组运行，535 项通过、1 项跳过。当前候选与主线 `1750ba7cde4ad82f5d1d641b9f5dcd1681792f91` 的隔离组合树 `54b0879a4c1c2cb27a592dc39d62d1ad6b5492af` 前端生产构建通过。组合测试只在临时目录进行。
+
+下一项为 #198 旧 AI 会话续聊的历史状态兼容。UB-04B 到 UB-07 保留 [现有状态](README.md)。本轮预览使用 3000 和隔离后端 8301，运行文件位于新环境的 `/workspace/scratch/unbound-runtime`。
 
 ## 前任交接记录
 

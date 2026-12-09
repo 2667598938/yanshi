@@ -17,8 +17,8 @@
     "spec_ref": "1750ba7cde4ad82f5d1d641b9f5dcd1681792f91",
     "code_base_ref": "73767daa6f03ddc521cec7823c7455be2f08861b",
     "current_action": "#201 隔离联调通过，代码和证据在 #215，等待独立审计。",
-    "next_task_id": "UB-04A-RUNTIME-REGRESSION",
-    "next_action": "复验统计图表真实趋势插值，定位前任烟测视口与帧采样波动。",
+    "next_task_id": "UB-05-AI-LEGACY-HISTORY",
+    "next_action": "按 #198 修复旧 AI 会话的成功消息续接，复验失败和中断状态、额度与幂等。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
     "current_pr": 215

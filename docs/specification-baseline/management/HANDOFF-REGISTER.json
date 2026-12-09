@@ -23,8 +23,8 @@
     "audit_status": "AUDIT_PENDING",
     "evidence": "docs/unbound/evidence/segment-preview/",
     "handoff": "docs/unbound/HANDOFF.md",
-    "next_task_id": "UB-04A-RUNTIME-REGRESSION",
-    "next_action": "复验统计图表真实趋势插值，定位前任烟测视口与帧采样波动。"
+    "next_task_id": "UB-05-AI-LEGACY-HISTORY",
+    "next_action": "按 #198 修复旧 AI 会话的成功消息续接，复验失败和中断状态、额度与幂等。"
   },
   "serial_cutover": {
     "mode": "serial",

@@ -110,16 +110,30 @@ with sync_playwright() as pw:
     expect(panel.locator(".content-pie-center")).to_contain_text("导数习题")
     page.screenshot(path=output / "statistics-desktop.png", full_page=True)
     trend = page.locator("#stats-trend")
-    trend.scroll_into_view_if_needed()
-    expect(trend.locator(".trend-chart")).to_have_attribute("data-motion", "visible")
-    line = trend.locator(".trend-line")
+    chart = trend.locator(".trend-chart")
+    chart.evaluate("chart => chart.scrollIntoView({ block: 'center', behavior: 'instant' })")
+    expect(chart).to_have_attribute("data-motion", "visible")
+    line = chart.locator(".trend-line")
     before = line.get_attribute("d")
+    line.evaluate("""node => {
+      window.trendFrames = [{path: node.getAttribute('d'), at: performance.now()}];
+      const observer = new MutationObserver(() => {
+        const path = node.getAttribute('d');
+        if (path !== window.trendFrames.at(-1).path) {
+          window.trendFrames.push({path, at: performance.now()});
+        }
+      });
+      observer.observe(node, {attributes: true, attributeFilter: ['d']});
+      window.stopTrendCapture = () => observer.disconnect();
+    }""")
     trend.get_by_role("combobox", name="趋势科目").select_option("english-test")
-    page.wait_for_timeout(100)
-    during = line.get_attribute("d")
-    page.wait_for_timeout(420)
-    after = line.get_attribute("d")
-    assert len({before, during, after}) == 3, (before, during, after)
+    page.wait_for_function("""() => window.trendFrames.length >= 3
+      && performance.now() - window.trendFrames[0].at >= 500
+      && performance.now() - window.trendFrames.at(-1).at >= 120""")
+    samples = page.evaluate("window.trendFrames.map(frame => frame.path)")
+    page.evaluate("window.stopTrendCapture()")
+    during, after = samples[len(samples) // 2], samples[-1]
+    assert len({before, during, after}) == 3
     slider = trend.get_by_role("slider", name="查看周投入")
     slider.focus()
     slider.press("ArrowLeft")
@@ -137,6 +151,7 @@ with sync_playwright() as pw:
         "realSyncedMinutes": 85,
         "donutSelection": True,
         "lineShapeSamples": [before, during, after],
+        "distinctLineShapes": len(set(samples)),
         "keyboardWeekCursor": True,
         "reducedMotion": True,
         "mobileNoOverflow": True,
