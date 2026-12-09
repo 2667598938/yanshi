@@ -2,7 +2,15 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { CalendarClock, ChevronLeft, ChevronRight, GripVertical, Undo2 } from 'lucide-vue-next'
 import { useTasksStore } from '../stores/tasks'
-import { addDaysKey, mdLabel, mdWeekLabel } from '../utils/date'
+import {
+  addDaysKey,
+  calendarMonthKeys,
+  isDayKey,
+  mdLabel,
+  mdWeekLabel,
+  moveMonthKey,
+  weekStartKey,
+} from '../utils/date'
 
 const props = defineProps({
   today: { type: String, required: true },
@@ -10,27 +18,43 @@ const props = defineProps({
 })
 const emit = defineEmits(['edit'])
 const tasks = useTasksStore()
+const periods = {
+  day: { title: '日排期', label: '日视图', previous: '前一天', next: '后一天', today: '今天' },
+  week: { title: '周排期', label: '周视图', previous: '上周', next: '下周', today: '本周' },
+  month: { title: '月排期', label: '月视图', previous: '上月', next: '下月', today: '本月' },
+}
+const weekdays = ['一', '二', '三', '四', '五', '六', '日']
+const dateKeys = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
+const period = ref('week')
 const selected = ref('')
 const activeDay = computed(() => selected.value || props.selectedDate || props.today)
-const firstDay = computed(() => {
-  const weekday = new Date(`${activeDay.value}T00:00:00Z`).getUTCDay()
-  return addDaysKey(activeDay.value, -((weekday + 6) % 7))
-})
+const activeMonth = computed(() => activeDay.value.slice(0, 7))
+const firstDay = computed(() => weekStartKey(activeDay.value))
 const week = computed(() =>
-  Array.from({ length: 7 }, (_, index) => addDaysKey(firstDay.value, index)).filter((day) =>
-    /^\d{4}-/.test(day),
-  ),
+  Array.from({ length: 7 }, (_, index) => addDaysKey(firstDay.value, index)).filter(isDayKey),
 )
-const columns = computed(() => {
-  const grouped = new Map([...week.value, ''].map((day) => [day, []]))
+const month = computed(() => calendarMonthKeys(activeDay.value))
+const dateLabel = computed(() => {
+  if (period.value === 'day') return mdWeekLabel(activeDay.value)
+  if (period.value === 'week') return `${mdLabel(week.value[0])} – ${mdLabel(week.value.at(-1))}`
+  return `${Number(activeDay.value.slice(0, 4))}年${Number(activeDay.value.slice(5, 7))}月`
+})
+const groupedTasks = computed(() => {
+  const grouped = new Map()
   for (const task of tasks.sorted) {
     const day = task.scheduledDay || ''
     if (task.done && !day) continue
-    grouped.get(day)?.push(task)
+    if (!grouped.has(day)) grouped.set(day, [])
+    grouped.get(day).push(task)
   }
-  return [...grouped].map(([day, entries]) => ({ day, entries }))
+  return grouped
+})
+const columns = computed(() => {
+  const days = period.value === 'week' ? week.value : [activeDay.value]
+  return [...days, ''].map((day) => ({ day, entries: groupedTasks.value.get(day) || [] }))
 })
 const heading = ref(null)
+const dates = ref(null)
 const dateDialog = ref(null)
 const dateForm = ref(null)
 const busy = ref(false)
@@ -51,14 +75,29 @@ onMounted(focusLinkedWeek)
 watch(
   () => props.selectedDate,
   () => {
+    period.value = 'week'
     selected.value = ''
     focusLinkedWeek()
   },
   { flush: 'post' },
 )
 
-function jumpWeek(offset) {
-  selected.value = addDaysKey(firstDay.value, offset * 7)
+function adjacentPeriod(offset) {
+  if (period.value === 'month') return moveMonthKey(activeDay.value, offset)
+  const day = period.value === 'week' ? firstDay.value : activeDay.value
+  const next = addDaysKey(day, offset * (period.value === 'week' ? 7 : 1))
+  return isDayKey(next) ? next : ''
+}
+
+async function handleDateKey(event, day) {
+  const offset = dateKeys[event.key]
+  if (!offset || (period.value === 'week' && Math.abs(offset) === 7)) return
+  event.preventDefault()
+  const next = addDaysKey(day, offset)
+  if (!isDayKey(next)) return
+  selected.value = next
+  await nextTick()
+  dates.value?.querySelector(`[data-date="${next}"]`)?.focus()
 }
 
 async function chooseDate(task, day = task.scheduledDay || props.today) {
@@ -144,47 +183,101 @@ function dropTask(event, day) {
 <template>
   <section class="week-planner" aria-labelledby="task-week-title">
     <header class="week-heading">
-      <h2 id="task-week-title" ref="heading" tabindex="-1">周排期</h2>
-      <div class="week-navigation" aria-label="切换周排期">
+      <h2 id="task-week-title" ref="heading" tabindex="-1">{{ periods[period].title }}</h2>
+      <div class="calendar-periods" role="group" aria-label="排期视图">
+        <button
+          v-for="(view, key) in periods"
+          :key="key"
+          type="button"
+          :aria-pressed="period === key"
+          @click="period = key"
+        >
+          {{ view.label }}
+        </button>
+      </div>
+      <div class="week-navigation" role="group" aria-label="切换排期日期">
         <button
           type="button"
-          aria-label="上周"
-          :disabled="firstDay === '0001-01-01'"
-          @click="jumpWeek(-1)"
+          :aria-label="periods[period].previous"
+          :disabled="!adjacentPeriod(-1)"
+          @click="selected = adjacentPeriod(-1)"
         >
           <ChevronLeft :size="19" />
         </button>
-        <span>{{ mdLabel(week[0]) }} – {{ mdLabel(week.at(-1)) }}</span>
+        <span aria-live="polite">{{ dateLabel }}</span>
         <button
           type="button"
-          aria-label="下周"
-          :disabled="firstDay >= '9999-12-27'"
-          @click="jumpWeek(1)"
+          :aria-label="periods[period].next"
+          :disabled="!adjacentPeriod(1)"
+          @click="selected = adjacentPeriod(1)"
         >
           <ChevronRight :size="19" />
         </button>
-        <button type="button" class="this-week" @click="selected = today">本周</button>
+        <button type="button" @click="selected = today">{{ periods[period].today }}</button>
       </div>
     </header>
 
-    <div class="week-days" role="group" aria-label="选择排期日期">
+    <div
+      v-if="period === 'week'"
+      ref="dates"
+      class="week-days"
+      role="group"
+      aria-label="选择排期日期"
+    >
       <button
         v-for="(day, index) in week"
         :key="day"
         type="button"
+        :data-date="day"
+        :tabindex="day === activeDay ? 0 : -1"
         :aria-label="mdWeekLabel(day)"
         :aria-pressed="day === activeDay"
         :aria-current="day === today ? 'date' : undefined"
         :class="{ 'drop-target': dropDay === day }"
         @click="selected = day"
+        @keydown="handleDateKey($event, day)"
         @dragover="overDay($event, day)"
         @dragleave="leaveDay($event, day)"
         @drop="dropTask($event, day)"
       >
-        <span>{{ ['一', '二', '三', '四', '五', '六', '日'][index] }}</span>
+        <span>{{ weekdays[index] }}</span>
         <strong>{{ Number(day.slice(-2)) }}</strong>
         <small>{{ columns[index].entries.length }} 项</small>
       </button>
+    </div>
+
+    <div
+      v-else-if="period === 'month'"
+      :key="activeMonth"
+      ref="dates"
+      class="week-days month-days"
+      role="group"
+      :aria-label="`${dateLabel}排期`"
+    >
+      <span v-for="day in weekdays" :key="day" class="month-weekday" aria-hidden="true">{{
+        day
+      }}</span>
+      <template v-for="(day, index) in month" :key="day || index">
+        <button
+          v-if="day"
+          type="button"
+          :data-date="day"
+          :tabindex="day === activeDay ? 0 : -1"
+          :aria-label="`${mdWeekLabel(day)}，${groupedTasks.get(day)?.length || 0} 项任务`"
+          :aria-pressed="day === activeDay"
+          :aria-current="day === today ? 'date' : undefined"
+          :class="{ adjacent: !day.startsWith(activeMonth), 'drop-target': dropDay === day }"
+          @click="selected = day"
+          @keydown="handleDateKey($event, day)"
+          @dragover="overDay($event, day)"
+          @dragleave="leaveDay($event, day)"
+          @drop="dropTask($event, day)"
+        >
+          <strong>{{ Number(day.slice(-2)) }}</strong>
+          <small v-if="groupedTasks.has(day)">{{ groupedTasks.get(day).length }} 项</small>
+        </button>
+        <span v-else aria-hidden="true"></span>
+      </template>
     </div>
 
     <div v-if="message || (error && !dateForm)" class="week-feedback">
@@ -201,7 +294,7 @@ function dropTask(event, day) {
       </button>
     </div>
 
-    <div class="week-board">
+    <div class="week-board" :class="{ 'is-daily': period !== 'week' }">
       <section
         v-for="column in columns"
         :key="column.day"
@@ -310,6 +403,7 @@ function dropTask(event, day) {
 }
 .week-heading,
 .week-navigation,
+.calendar-periods,
 .week-feedback,
 .schedule-dialog-actions {
   display: flex;
@@ -330,6 +424,7 @@ function dropTask(event, day) {
   font-size: 13px;
 }
 .week-navigation button,
+.calendar-periods button,
 .week-feedback button,
 .schedule-action,
 .schedule-dialog-actions button:not(.btn) {
@@ -348,6 +443,11 @@ function dropTask(event, day) {
 .week-navigation button:disabled,
 .schedule-action:disabled {
   opacity: 0.5;
+}
+.calendar-periods button[aria-pressed='true'] {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .week-days {
   display: grid;
@@ -384,6 +484,31 @@ function dropTask(event, day) {
 }
 .week-days button[aria-current='date'] strong {
   color: var(--primary);
+}
+.month-days {
+  animation: calendar-arrival 200ms cubic-bezier(0.18, 0.7, 0.3, 1);
+}
+.month-weekday {
+  text-align: center;
+  color: var(--sub);
+  font-size: 12px;
+  padding: 4px 0;
+}
+.month-days button {
+  min-height: 48px;
+  align-content: start;
+  border-color: var(--line);
+}
+.month-days button.adjacent strong {
+  color: var(--sub);
+}
+@keyframes calendar-arrival {
+  from {
+    transform: translateY(5px);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 .week-board {
   display: grid;
@@ -537,7 +662,7 @@ function dropTask(event, day) {
   }
 }
 @media (min-width: 1260px) {
-  .week-board {
+  .week-board:not(.is-daily) {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
   .week-column:not(.selected, .unplanned) {
@@ -546,19 +671,19 @@ function dropTask(event, day) {
   .week-column.unplanned {
     grid-column: 1 / -1;
   }
-  .week-column:not(.unplanned) .scheduled-tasks li {
+  .week-board:not(.is-daily) .week-column:not(.unplanned) .scheduled-tasks li {
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr);
     align-items: start;
   }
-  .week-column:not(.unplanned) .scheduled-task {
+  .week-board:not(.is-daily) .week-column:not(.unplanned) .scheduled-task {
     grid-column: 2;
   }
-  .week-column:not(.unplanned) .schedule-action {
+  .week-board:not(.is-daily) .week-column:not(.unplanned) .schedule-action {
     grid-column: 2;
     justify-self: end;
   }
-  .week-column:not(.unplanned) .task-grip {
+  .week-board:not(.is-daily) .week-column:not(.unplanned) .task-grip {
     margin-top: 8px;
   }
   .unplanned .scheduled-tasks {
@@ -570,6 +695,7 @@ function dropTask(event, day) {
 @media (prefers-reduced-motion: reduce) {
   .scheduled-tasks li.just-moved,
   .schedule-move-move,
+  .month-days,
   .week-column {
     animation: none;
     transition: none;

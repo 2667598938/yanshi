@@ -37,8 +37,11 @@ const scheduleDate = computed(() => {
   return isDayKey(day) ? day : ''
 })
 const view = ref('list')
-watch(scheduleDate, (date) => (view.value = date ? 'week' : 'list'), { immediate: true })
+watch(scheduleDate, (date) => (view.value = date ? 'calendar' : 'list'), { immediate: true })
 const sheet = ref(false)
+const editor = ref(null)
+const titleInput = ref(null)
+let calendarEditTrigger
 const editingId = ref(null)
 const fTitle = ref('')
 const fSubject = ref('')
@@ -47,6 +50,20 @@ const fCriteria = ref('')
 const fDue = ref(todayKey())
 const fEstimated = ref(0)
 const editedTask = computed(() => tasks.list.find((task) => task.id === editingId.value))
+watch(
+  sheet,
+  (open) => {
+    if (view.value !== 'calendar') return
+    if (open) {
+      editor.value.showModal()
+      titleInput.value?.focus()
+    } else {
+      calendarEditTrigger?.focus()
+      calendarEditTrigger = null
+    }
+  },
+  { flush: 'post' },
+)
 
 const today = computed(() => clock.today)
 const overdue = computed(() => tasks.open.filter((t) => t.dueDate && t.dueDate < today.value))
@@ -101,7 +118,7 @@ function openAdd() {
   sheet.value = true
 }
 function openEdit(t) {
-  view.value = 'list'
+  if (view.value === 'calendar') calendarEditTrigger = document.activeElement
   editingId.value = t.id
   fTitle.value = t.title
   fSubject.value = t.subjectId
@@ -179,18 +196,20 @@ async function remove(id) {
     </div>
     <div v-if="!sheet" class="task-view-switch" role="group" aria-label="任务视图">
       <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'">列表</button>
-      <button type="button" :aria-pressed="view === 'week'" @click="view = 'week'">周排期</button>
+      <button type="button" :aria-pressed="view === 'calendar'" @click="view = 'calendar'">
+        排期日历
+      </button>
     </div>
   </div>
 
-  <TaskWeekPlanner
-    v-if="view === 'week'"
-    :today="today"
-    :selected-date="scheduleDate"
-    @edit="openEdit"
-  />
-  <div v-else class="task-workspace">
-    <div class="page">
+  <div class="task-workspace" :class="{ 'calendar-workspace': view === 'calendar' }">
+    <TaskWeekPlanner
+      v-if="view === 'calendar'"
+      :today="today"
+      :selected-date="scheduleDate"
+      @edit="openEdit"
+    />
+    <div v-else class="page">
       <!-- 今日完成率 -->
       <div class="rate-card">
         <div class="rate-l">
@@ -382,9 +401,19 @@ async function remove(id) {
     </div>
 
     <!-- 新建/编辑 -->
-    <div v-if="sheet" class="mask task-editor-mask" @click.self="sheet = false">
+    <component
+      v-if="sheet"
+      :is="view === 'calendar' ? 'dialog' : 'div'"
+      ref="editor"
+      :class="view === 'calendar' ? 'calendar-editor' : 'mask task-editor-mask'"
+      :aria-labelledby="view === 'calendar' ? 'task-editor-title' : undefined"
+      @click.self="!saving && (sheet = false)"
+      @cancel.prevent="!saving && (sheet = false)"
+    >
       <div class="sheet">
-        <div class="sheet-title">{{ editingId ? '编辑任务' : '新建任务' }}</div>
+        <div id="task-editor-title" class="sheet-title">
+          {{ editingId ? '编辑任务' : '新建任务' }}
+        </div>
         <p
           v-if="editedTask?.originalScheduledDay || editedTask?.scheduledDay"
           class="task-schedule-summary"
@@ -397,6 +426,7 @@ async function remove(id) {
 
         <div class="f-label">任务标题</div>
         <input
+          ref="titleInput"
           v-model="fTitle"
           class="input"
           placeholder="如：高数极限章节习题做完"
@@ -464,10 +494,12 @@ async function remove(id) {
         <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
           <Check :size="18" />保存
         </button>
-        <button class="btn btn-ghost btn-block mt8" @click="sheet = false">取消</button>
+        <button class="btn btn-ghost btn-block mt8" :disabled="saving" @click="sheet = false">
+          取消
+        </button>
       </div>
-    </div>
-    <aside v-if="!sheet" class="workspace-placeholder">
+    </component>
+    <aside v-if="!sheet && view === 'list'" class="workspace-placeholder">
       <ListChecks :size="32" />
       <h3>把目标拆成今天能完成的事</h3>
       <p>
@@ -489,6 +521,22 @@ async function remove(id) {
 </template>
 
 <style scoped>
+.task-workspace.calendar-workspace {
+  display: block;
+  padding: 0;
+}
+.calendar-editor {
+  width: min(520px, calc(100% - 28px));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: inherit;
+}
+.calendar-editor::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
 .task-view-switch {
   display: flex;
   flex: none;

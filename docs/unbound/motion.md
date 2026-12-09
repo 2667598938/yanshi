@@ -73,3 +73,4 @@ Chromium 使用 FastAPI 的实际同步接口写入 3 条隔离测试记录，�
 | --- | --- | --- |
 | PLAN-WEEK-01 | 拖放时经过可选日期列或日期按钮 | 目标边界和底色在 170 ms 内更新。取消拖放离开目标后恢复初态。 |
 | PLAN-WEEK-02 | 手工调整任务排期后，本地事务成功 | 260 ms 衔接新列的任务位置和高光。同列其他受影响的任务在 240 ms 内让位。减少动态效果直接显示新排期。Chromium 记录了 4 个实际位移状态。[运行记录](evidence/task-week-planner/run.json) |
+| PLAN-MONTH-01 | 进入月排期或实际月份变化 | 新月历按周一对齐后，在 200 ms 内完成纵向归位。月内选日只更新选中日和任务。减少动态效果直接呈现新日历。Chromium 从浏览器逐帧读取位移。[运行记录](evidence/task-calendar-views/run.json) |

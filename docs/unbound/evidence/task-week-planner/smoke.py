@@ -26,7 +26,7 @@ def data(response):
 
 def open_week(page, route):
     page.goto(ORIGIN + route)
-    page.get_by_role("button", name="周排期", exact=True).click()
+    page.get_by_role("button", name="排期日历", exact=True).click()
     expect(page.get_by_role("heading", name="周排期")).to_be_visible()
 
 
@@ -159,7 +159,7 @@ with sync_playwright() as p:
     guest_page.locator(".sheet input[maxlength='200']").fill(guest_title)
     guest_page.get_by_role("button", name="保存", exact=True).click()
     expect(guest_page.locator(".sheet")).not_to_be_visible()
-    guest_page.get_by_role("button", name="周排期", exact=True).click()
+    guest_page.get_by_role("button", name="排期日历", exact=True).click()
     change_day(guest_page, guest_title, FIRST)
     open_week(guest_page, "/guest/tasks")
     guest_page.locator(".week-days button").nth(1).click()
