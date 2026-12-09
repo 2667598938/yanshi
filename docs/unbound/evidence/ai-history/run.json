@@ -1,0 +1,24 @@
+{
+  "issue": 198,
+  "runtime": "FastAPI, isolated SQLite, loopback TLS model fixture",
+  "gatewayWalletAndStreamRegressionBeforeFinalLegacyFlagPrecedence": {
+    "passed": 83,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "finalHistoryRegression": {
+    "passed": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "verified": [
+    "legacy success",
+    "explicit success",
+    "failed and unfinished exclusion",
+    "legacy cancellation and interruption",
+    "free settlement",
+    "idempotent replay"
+  ]
+}

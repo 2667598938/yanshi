@@ -228,6 +228,56 @@ def enable_free_ai(
     return connection_id, budget
 
 
+@pytest.mark.parametrize(
+    ("trace", "state"),
+    [
+        ({}, "succeeded"),
+        ({"state": "succeeded"}, "succeeded"),
+        ({"state": "failed"}, "failed"),
+        ({"failed": True}, "failed"),
+        ({"state": "streaming", "run_id": "expired-fixture-run"}, "interrupted"),
+        ({"interrupted": True}, "interrupted"),
+        ({"interrupted": True, "failed": True}, "interrupted"),
+        ({"aborted": True}, "canceled"),
+    ],
+)
+def test_continue_history_uses_the_same_state_as_the_conversation_api(wallet, upstream, trace, state):
+    client, _, member, _, _, _, sessions = wallet
+    enable_free_ai(wallet, token_limit=2000, budget_minor=20)
+    path = "/api/v1/ai/conversations"
+    conversation_id = data(client.post(path, headers=member, json={"title": "旧对话"}))["id"]
+    with sessions() as db:
+        db.add_all(
+            [
+                AIMessage(conversation_id=conversation_id, role="user", content="Earlier question"),
+                AIMessage(
+                    conversation_id=conversation_id,
+                    role="assistant",
+                    content="Earlier answer",
+                    tool_trace=json.dumps(trace),
+                ),
+            ]
+        )
+        db.commit()
+
+    body = {"conversation_id": conversation_id, "content": "Next question"}
+    receipt = events(send(wallet, "history-replay", **body))[-1]["receipt"]
+    assert receipt["billing_mode"] == "free" and receipt["debited_units"] == 0
+    expected = [{"role": "user", "content": "Next question"}]
+    if state == "succeeded":
+        expected = [
+            {"role": "user", "content": "Earlier question"},
+            {"role": "assistant", "content": "Earlier answer"},
+            *expected,
+        ]
+    assert upstream[0][0][2]["messages"] == expected
+    history = data(client.get(f"{path}/{conversation_id}", headers=member))["messages"]
+    previous_answer = next(row for row in history if row["content"] == "Earlier answer")
+    assert previous_answer["state"] == state
+    assert events(send(wallet, "history-replay", **body))[-1]["receipt"] == receipt
+    assert len(upstream[0]) == 1
+
+
 def test_free_ai_default_request_limit_and_user_override(wallet, upstream):
     client, admin, member, _, uid, _, _ = wallet
     path = ADMIN + "/free-ai/policies"
