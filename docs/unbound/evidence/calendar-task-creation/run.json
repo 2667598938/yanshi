@@ -1,0 +1,16 @@
+{
+  "browser": "156.0.8078.79",
+  "desktopWidth": 1440,
+  "mobileWidth": 360,
+  "calendarSelectionAndFocusRetained": true,
+  "cancelProducesNoRecord": true,
+  "oneSyncedRecordPerCreation": true,
+  "originalDayAndSelectedDaySavedTogether": true,
+  "deadlineOptionalAndIndependent": true,
+  "lateDeadlineConfirmationResets": true,
+  "offlineCreationSyncedOnReconnect": true,
+  "distinctInsertionTransforms": 3,
+  "darkCalendarEditor": true,
+  "guestLocalSurvivesReload": true,
+  "pageErrors": []
+}

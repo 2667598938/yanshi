@@ -45,6 +45,8 @@ export const useTasksStore = defineStore('tasks', {
       const guest = activeAccountId() === null
       const title = (payload.title || '').trim()
       if (!title) return null
+      const initialDay = payload.scheduledDay || ''
+      if (initialDay && !isDayKey(initialDay)) throw new Error('请选择有效的排期日期')
       const item = {
         id: uid('task_'),
         title,
@@ -54,6 +56,7 @@ export const useTasksStore = defineStore('tasks', {
         ...(payload.dayPeriod ? { dayPeriod: payload.dayPeriod } : {}),
         acceptCriteria: payload.acceptCriteria || '',
         dueDate: payload.dueDate ?? todayKey(),
+        ...(initialDay ? { scheduledDay: initialDay, originalScheduledDay: initialDay } : {}),
         estimatedMin: Math.max(0, Math.min(1440, Math.trunc(Number(payload.estimatedMin) || 0))),
         done: 0,
         doneAt: null,
