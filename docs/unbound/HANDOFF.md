@@ -11,8 +11,9 @@
 | UB-03B-AUTH | `feat/unbound-auth-capabilities` · `a0e0a950dd61c8ee61a7d17163be3ae9413f92b4` · [PR #210](https://github.com/2667598938/yanshi/pull/210) | `INTEGRATION_PASSED`。前端完整回归 759 通过、1 跳过，密码重置整改后认证组件 19 项通过，格式和构建通过。后端认证 23 项通过。Chromium 用隔离 SQLite、FastAPI 和本地邮箱文件完成真实注册、找回及登录，其余见 [验证记录](evidence/auth/run.json)。正式邮件、短信与外部 OAuth、真机和独立审计待验。 |
 | UB-03B-SSE | `fix/unbound-realtime-catchup` · `638588130c75ca1d31c723875fd4c04303ee6536` · [PR #211](https://github.com/2667598938/yanshi/pull/211) | `INTEGRATION_PASSED`。前端 760 通过、1 跳过，后端公告、消息和 SSE 9 项通过，格式与生产构建通过。Chromium 实测 #202/#203，真实流重新握手、列表回读、草稿发布、撤回和隐藏状态在路由间保留。[运行记录](evidence/realtime/run.json) |
 | UB-03B-NOTICE-FEED | `fix/unbound-notice-placement` · `dbd2f0bd6c2ea2ad5a46cf3b3fd0b06809f788e0` · [PR #212](https://github.com/2667598938/yanshi/pull/212) | `INTEGRATION_PASSED`。用隔离 FastAPI 和手机视口 Chromium 复验 #200，在 29、30、32 条无关展位公告时继续显示匹配的首页公告。后端 10 项通过，生产构建通过。[运行记录](evidence/notice-placement/run.json) |
+| UB-07-APPEARANCE-AUDIT | `fix/unbound-appearance-audit` · `8794c6581a7231c3dda46f47ab0f9e18e36909a3` · [PR #213](https://github.com/2667598938/yanshi/pull/213) | `INTEGRATION_PASSED`。后端累计定向回归 38 项通过；Chromium 管理员实际保存、修改、发布 v1/v2 和回滚成 v3，新会话读取 7 条审计并核对操作者、目标和源版本。[运行记录](evidence/appearance-audit/run.json) |
 
-UB-03B 仍为 `IN_PROGRESS`，全局搜索、导航、账号安全与实际渠道联调待接续。下一项为后台 #205 的装修审计事务一致性。UB-04B 到 UB-07 保留 [现有状态](README.md)。本轮预览使用 3000 和隔离后端 8301，运行文件位于新环境的 `/workspace/scratch/unbound-runtime`。
+UB-03B 仍为 `IN_PROGRESS`，全局搜索、导航、账号安全与实际渠道联调待接续。下一项为 #204 的待支付订单渠道状态。UB-04B 到 UB-07 保留 [现有状态](README.md)。本轮预览使用 3000 和隔离后端 8301，运行文件位于新环境的 `/workspace/scratch/unbound-runtime`。
 
 ## 前任交接记录
 
