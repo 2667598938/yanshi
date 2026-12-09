@@ -1,6 +1,13 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { CalendarClock, ChevronLeft, ChevronRight, GripVertical, Undo2 } from 'lucide-vue-next'
+import {
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  GripVertical,
+  Plus,
+  Undo2,
+} from 'lucide-vue-next'
 import TaskDayLoad from './TaskDayLoad.vue'
 import { useTasksStore } from '../stores/tasks'
 import {
@@ -17,7 +24,7 @@ const props = defineProps({
   today: { type: String, required: true },
   selectedDate: { type: String, default: '' },
 })
-const emit = defineEmits(['edit'])
+const emit = defineEmits(['add', 'edit'])
 const tasks = useTasksStore()
 const periods = {
   day: { title: '日排期', label: '日视图', previous: '前一天', next: '后一天', today: '今天' },
@@ -313,7 +320,18 @@ function dropTask(event, day) {
         @dragleave="leaveDay($event, column.day)"
         @drop="dropTask($event, column.day)"
       >
-        <h3>{{ column.day ? mdWeekLabel(column.day) : '待排任务' }}</h3>
+        <header class="column-heading">
+          <h3>{{ column.day ? mdWeekLabel(column.day) : '待排任务' }}</h3>
+          <button
+            v-if="column.day === activeDay"
+            type="button"
+            class="schedule-add"
+            :aria-label="`在${mdWeekLabel(column.day)}新建任务`"
+            @click="emit('add', column.day)"
+          >
+            <Plus :size="16" />新建
+          </button>
+        </header>
         <p v-if="!column.entries.length" class="week-empty">暂无任务</p>
         <TransitionGroup tag="ul" name="schedule-move" class="scheduled-tasks">
           <li
@@ -430,6 +448,7 @@ function dropTask(event, day) {
 .calendar-periods button,
 .week-feedback button,
 .schedule-action,
+.schedule-add,
 .schedule-dialog-actions button:not(.btn) {
   min-width: 44px;
   min-height: 44px;
@@ -536,6 +555,13 @@ function dropTask(event, day) {
   border-color: var(--primary);
   background: color-mix(in srgb, var(--primary) 10%, var(--card, var(--bg)));
 }
+.column-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
 .week-column h3 {
   margin: 1px 4px 5px;
   font-size: 13px;
@@ -566,7 +592,8 @@ function dropTask(event, day) {
   padding: 3px;
   border-top: 1px solid var(--line);
 }
-.scheduled-tasks li.just-moved {
+.scheduled-tasks li.just-moved,
+.schedule-move-enter-active {
   animation: schedule-arrival 260ms cubic-bezier(0.18, 0.7, 0.3, 1);
 }
 .schedule-move-move {
@@ -697,6 +724,7 @@ function dropTask(event, day) {
 }
 @media (prefers-reduced-motion: reduce) {
   .scheduled-tasks li.just-moved,
+  .schedule-move-enter-active,
   .schedule-move-move,
   .month-days,
   .week-column {

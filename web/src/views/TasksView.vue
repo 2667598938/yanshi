@@ -48,13 +48,20 @@ const fSubject = ref('')
 const fPhase = ref('custom')
 const fCriteria = ref('')
 const fDue = ref(todayKey())
+const fScheduledDay = ref('')
+const confirmedLateSchedule = ref(false)
 const fEstimated = ref(0)
 const editedTask = computed(() => tasks.list.find((task) => task.id === editingId.value))
+const scheduleAfterDeadline = computed(() =>
+  Boolean(fDue.value && fScheduledDay.value > fDue.value),
+)
+watch([fScheduledDay, fDue], () => (confirmedLateSchedule.value = false))
 watch(
   sheet,
   (open) => {
     if (view.value !== 'calendar') return
     if (open) {
+      calendarEditTrigger = document.activeElement
       editor.value.showModal()
       titleInput.value?.focus()
     } else {
@@ -107,23 +114,24 @@ function dateLabel(key) {
   return mdWeekLabel(key)
 }
 
-function openAdd() {
+function openAdd(scheduledDay = '') {
   editingId.value = null
   fTitle.value = ''
   fSubject.value = subjects.active[0]?.id || 'other'
   fPhase.value = 'custom'
   fCriteria.value = ''
-  fDue.value = today.value
+  fScheduledDay.value = scheduledDay
+  fDue.value = scheduledDay ? '' : today.value
   fEstimated.value = 0
   sheet.value = true
 }
 function openEdit(t) {
-  if (view.value === 'calendar') calendarEditTrigger = document.activeElement
   editingId.value = t.id
   fTitle.value = t.title
   fSubject.value = t.subjectId
   fPhase.value = t.phase
   fCriteria.value = t.acceptCriteria || ''
+  fScheduledDay.value = ''
   fDue.value = t.dueDate ?? ''
   fEstimated.value = t.estimatedMin || 0
   sheet.value = true
@@ -135,7 +143,7 @@ function focusTask(task) {
   })
 }
 async function save() {
-  if (saving.value) return
+  if (saving.value || (scheduleAfterDeadline.value && !confirmedLateSchedule.value)) return
   if (!fTitle.value.trim()) {
     toast('请填写任务标题')
     return
@@ -154,7 +162,9 @@ async function save() {
       await tasks.update(editingId.value, payload)
       toast('已更新任务')
     } else {
-      await tasks.add(payload)
+      await tasks.add(
+        fScheduledDay.value ? { ...payload, scheduledDay: fScheduledDay.value } : payload,
+      )
       toast('已添加任务')
     }
     sheet.value = false
@@ -207,6 +217,7 @@ async function remove(id) {
       v-if="view === 'calendar'"
       :today="today"
       :selected-date="scheduleDate"
+      @add="openAdd"
       @edit="openEdit"
     />
     <div v-else class="page">
@@ -229,7 +240,7 @@ async function remove(id) {
         </div>
       </div>
 
-      <button class="btn btn-primary btn-block mt12" @click="openAdd">
+      <button class="btn btn-primary btn-block mt12" @click="openAdd()">
         <Plus :size="18" />新建任务
       </button>
 
@@ -423,6 +434,9 @@ async function remove(id) {
             · 原定 {{ mdWeekLabel(editedTask.originalScheduledDay) }}
           </span>
         </p>
+        <p v-else-if="fScheduledDay" class="task-schedule-summary">
+          排期 {{ mdWeekLabel(fScheduledDay) }}
+        </p>
 
         <div class="f-label">任务标题</div>
         <input
@@ -491,7 +505,15 @@ async function remove(id) {
           </div>
         </div>
 
-        <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
+        <label v-if="scheduleAfterDeadline" class="schedule-warning">
+          <input v-model="confirmedLateSchedule" type="checkbox" />
+          排期晚于截止日，仍按所选日期排期
+        </label>
+        <button
+          class="btn btn-primary btn-block mt16"
+          :disabled="saving || (scheduleAfterDeadline && !confirmedLateSchedule)"
+          @click="save"
+        >
           <Check :size="18" />保存
         </button>
         <button class="btn btn-ghost btn-block mt8" :disabled="saving" @click="sheet = false">
@@ -537,6 +559,28 @@ async function remove(id) {
 .calendar-editor::backdrop {
   background: rgba(15, 23, 42, 0.45);
 }
+@media (prefers-color-scheme: dark) {
+  .calendar-editor {
+    --bg: #141f34;
+    --card: #1d2b44;
+    --ink: #eff3ff;
+    --sub: #bcc9e1;
+    --faint: #a5b3d1;
+    --line: #39486a;
+    --primary: #b5c1ff;
+    --primary-deep: #c2cbff;
+    color: var(--ink);
+    color-scheme: dark;
+  }
+  .calendar-editor .sheet {
+    background: var(--bg);
+  }
+  .calendar-editor :is(.input, .criteria-input, .pill:not(.active), .stepper button, .btn-ghost) {
+    color: var(--ink);
+    background: var(--card);
+    border-color: var(--line);
+  }
+}
 .task-view-switch {
   display: flex;
   flex: none;
@@ -562,6 +606,14 @@ async function remove(id) {
 .task-schedule-summary {
   margin: 0 0 10px;
   color: var(--sub);
+  font-size: 13px;
+}
+.schedule-warning {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--primary-deep);
   font-size: 13px;
 }
 .form-grid {

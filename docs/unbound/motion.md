@@ -72,6 +72,6 @@ Chromium 使用 FastAPI 的实际同步接口写入 3 条隔离测试记录，�
 | ID | 触发及状态 | 轨道及验证 |
 | --- | --- | --- |
 | PLAN-WEEK-01 | 拖放时经过可选日期列或日期按钮 | 目标边界和底色在 170 ms 内更新。取消拖放离开目标后恢复初态。 |
-| PLAN-WEEK-02 | 手工调整任务排期后，本地事务成功 | 260 ms 衔接新列的任务位置和高光。同列其他受影响的任务在 240 ms 内让位。减少动态效果直接显示新排期。Chromium 记录了 4 个实际位移状态。[运行记录](evidence/task-week-planner/run.json) |
+| PLAN-WEEK-02 | 手工调整排期或从日历新建任务，本地事务成功 | 260 ms 衔接新列的任务位置和高光。同列其他受影响的任务在 240 ms 内让位。减少动态效果直接显示新排期。Chromium 实测[排期变更](evidence/task-week-planner/run.json)和[日历新建](evidence/calendar-task-creation/run.json)两种入场。 |
 | PLAN-MONTH-01 | 进入月排期或实际月份变化 | 新月历按周一对齐后，在 200 ms 内完成纵向归位。月内选日只更新选中日和任务。减少动态效果直接呈现新日历。Chromium 从浏览器逐帧读取位移。[运行记录](evidence/task-calendar-views/run.json) |
 | PLAN-LOAD-01 | 单日计划负荷中的估时总量或已设置预算变化 | 280 ms 内插值到新的负荷比例，超额使用警示色和明确的分钟数。未设预算时只显示真实已估用时及待估项。减少动态效果直接显示新值。[运行记录](evidence/task-day-budget/run.json) |
