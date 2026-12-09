@@ -15,10 +15,19 @@ const changing = ref(false),
   busy = ref(false)
 const links = [
   ['/admin', '管理概览'],
+  ['/admin/cockpit', '运营驾驶舱'],
+  ['/admin/segments', '用户分群'],
   ['/admin/resources', '资料审核'],
   ['/admin/schools', '院校管理'],
-  ['/admin/email-jobs', '邮件任务'],
   ['/admin/appearance', '网站装修'],
+  ['/admin/marketing', '营销活动'],
+  ['/admin/notices', '定向公告'],
+  ['/admin/contacts', '运营联系方式'],
+  ['/admin/commerce', '商业化与财务'],
+  ['/admin/manual-orders', '人工订单'],
+  ['/admin/support', '客服工单'],
+  ['/admin/help', '帮助中心管理'],
+  ['/admin/email-jobs', '邮件任务'],
   ['/admin/operations', '设置与日志'],
 ]
 const aiRoute = '/admin/ai'
@@ -61,7 +70,7 @@ function cancelPasswordChange() {
     <router-link to="/admin" class="admin-brand"
       >{{ appearance.config.brand_name }} · 管理后台</router-link
     >
-    <nav aria-label="主管理员后台导航">
+    <nav class="unbound-admin-links" aria-label="主管理员后台导航">
       <router-link v-for="[to, label] in links" :key="to" :to="to">{{ label }}</router-link>
       <router-link v-if="hasAiRoute()" :to="aiRoute">AI 管理</router-link>
     </nav>
