@@ -11,7 +11,6 @@ import {
   PenLine,
   CalendarClock,
   RotateCcw,
-  Settings2,
   Crown,
   ChevronRight,
   Square,
@@ -43,6 +42,7 @@ import { uid, activeAccountId, localAccountScope } from '../db'
 import BlobImage from '../components/BlobImage.vue'
 import CopyFallback from '../components/CopyFallback.vue'
 import AiAnswer from '../components/AiAnswer.vue'
+import UnboundFluidVisual from '../components/unbound/UnboundFluidVisual.vue'
 import { useSubjectsStore } from '../stores/subjects'
 import { useTasksStore } from '../stores/tasks'
 import { useToast } from '../composables/useToast'
@@ -1901,15 +1901,6 @@ async function importTasks() {
         </div>
         <div class="nav-actions">
           <button
-            v-if="!personalApiRetired"
-            class="icon-btn"
-            title="AI 设置"
-            aria-label="AI 设置"
-            @click="router.push('/ai/settings')"
-          >
-            <Settings2 :size="18" />
-          </button>
-          <button
             class="icon-btn"
             title="新建对话"
             aria-label="新建对话"
@@ -1982,7 +1973,7 @@ async function importTasks() {
                   ? '今日免费次数已用完'
                   : blocked === 'error'
                     ? 'AI 服务暂时连不上'
-                    : '还差一步：配置你的 API Key'
+                    : 'AI 服务暂不可用'
               }}
             </div>
             <div class="guide-desc">
@@ -1994,8 +1985,7 @@ async function importTasks() {
                 {{ configError }}。网络恢复后点下方重新连接，不会影响已有历史对话。
               </template>
               <template v-else>
-                你已获得 AI 权限。前往 AI 设置填写自己的 API
-                Key，即可开始对话；密钥在服务端加密保存，不向组员共享。
+                AI 服务由平台统一配置。请联系管理员确认当前账号的服务权限。
               </template>
             </div>
             <button
@@ -2013,8 +2003,8 @@ async function importTasks() {
             >
               <RefreshCw :size="17" />{{ configLoading ? '重新连接中…' : '重新连接' }}
             </button>
-            <button v-else class="btn btn-primary btn-block" @click="router.push('/ai/settings')">
-              <Settings2 :size="17" />去配置 Key
+            <button v-else class="btn btn-primary btn-block" @click="router.push('/support')">
+              联系客服
             </button>
             <button v-if="blocked === 'vip'" class="guide-link" @click="router.push('/requests')">
               没有邀请码？提交功能申请<ChevronRight :size="15" />
@@ -2034,9 +2024,7 @@ async function importTasks() {
         </div>
 
         <div v-if="!messages.length && !blocked && !loadingConversation" class="chat-empty">
-          <div class="empty-hero-ring" aria-hidden="true">
-            <span class="ai-brand-icon"><Sparkles :size="27" /></span>
-          </div>
+          <UnboundFluidVisual :mode="attachments.some(row => row.uploading) ? 6 : transcribing ? 11 : 0" />
           <h2 class="empty-title">今天想先解决什么？</h2>
           <p class="empty-desc">{{ welcome }}</p>
           <div v-if="platform" class="empty-capabilities" aria-label="当前可用能力">
@@ -2310,7 +2298,11 @@ async function importTasks() {
           </div>
         </div>
         <div v-if="visualState === 'thinking'" class="thinking-row" role="status">
-          <Sparkles :size="18" aria-hidden="true" />正在整理思路…
+          <UnboundFluidVisual :mode="documentPending ? 7 : 2" compact />
+          {{ documentPending ? '正在处理文档请求…' : '正在整理思路…' }}
+        </div>
+        <div v-else-if="visualState === 'delivering' && sending" class="thinking-row" role="status">
+          <UnboundFluidVisual :mode="16" compact />正在输出回答…
         </div>
       </div>
 
@@ -2372,7 +2364,7 @@ async function importTasks() {
                 ? configError
                 : blocked === 'platform'
                   ? platformStatus
-                  : '请配置现有 AI 服务以继续对话'
+                  : 'AI 服务暂不可用，请联系管理员'
           }}</span>
           <button v-if="blocked === 'error'" class="act-btn" @click="loadConfig">重新连接</button>
           <button
@@ -2383,8 +2375,8 @@ async function importTasks() {
           >
             刷新
           </button>
-          <button v-if="blocked === 'key'" class="act-btn" @click="router.push('/ai/settings')">
-            前往设置
+          <button v-if="blocked === 'key'" class="act-btn" @click="router.push('/support')">
+            联系客服
           </button>
         </div>
         <input
