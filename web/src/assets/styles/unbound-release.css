@@ -17,3 +17,8 @@ html:not(.ai-neural-dark) .app-shell:not(.login-shell) .btn-outline { border-col
 @media (hover: hover) and (pointer: fine) {
   .app-shell .btn:hover:not(:disabled) { transform: translateY(-1px); }
 }
+
+.unbound-ai-wallet-summary { display:grid; gap:2px; padding:5px 9px; min-height:36px; border:1px solid currentColor; border-radius:10px; background:transparent; color:inherit; font-size:10px; line-height:1.3; text-align:left; }
+.unbound-ai-wallet-summary strong { font-size:13px; font-variant-numeric:tabular-nums; }
+.unbound-ai-wallet-summary.wallet-low { color:#d4485c; }
+@media(max-width:520px) { .unbound-ai-wallet-summary { padding:4px 5px; } .unbound-ai-wallet-summary strong { font-size:12px; } }
