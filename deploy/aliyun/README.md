@@ -58,7 +58,12 @@ sudo install -d -m 0755 /opt/yanshi
 sudo install -d -m 0700 /etc/yanshi
 sudo install -d -o 10001 -g 10001 -m 0700 /var/backups/yanshi
 sudo install -m 0644 deploy/aliyun/compose.yaml /opt/yanshi/compose.yaml
-sudo install -m 0600 deploy/aliyun/server.env.example /etc/yanshi/server.env
+# 现网已有 /etc/yanshi/server.env 时绝不覆盖；先备份，再按需迁移 SMTP 凭证。
+if [ -f /etc/yanshi/server.env ]; then
+  sudo cp -a /etc/yanshi/server.env "/etc/yanshi/server.env.bak.$(date +%Y%m%d%H%M%S)"
+else
+  sudo install -m 0600 deploy/aliyun/server.env.example /etc/yanshi/server.env
+fi
 sudo install -m 0750 deploy/aliyun/deploy.sh /usr/local/sbin/yanshi-deploy
 sudo install -m 0750 deploy/aliyun/backup.sh /usr/local/sbin/yanshi-backup
 sudo install -m 0644 deploy/aliyun/yanshi-backup.service /etc/systemd/system/
@@ -70,12 +75,19 @@ sudo install -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yan
 
 - `JWT_SECRET`、`AI_KEY_ENC_SECRET`：各运行一次 `openssl rand -hex 48`，两个值必须不同。
 - `ADMIN_EMAIL`、`ADMIN_PASSWORD`：管理员账号，密码至少 12 位。
-- `SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`：QQ 邮箱与授权码。
+- `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`：现网服务器已有则在部署时迁移；更换邮箱授权码只改这组变量。
 - `PUBLIC_ORIGIN`、`CORS_ORIGINS`：必须为同一个 HTTPS 域名。
 - 所有 `REPLACE_WITH_*` 占位都必须替换。
 - `SUPPORT_AUTO_DISPATCH=true` 开启客服自动派单；关闭时保留管理员回复自动认领。
 
 `IMAGE_STORAGE=local` 使用数据卷保存图片；如改七牛，填写 AK/SK/bucket，并另做对象备份。
+
+### 3.1 现网邮箱凭证迁移
+
+- 现网服务器 `/etc/yanshi/server.env` 里的 `SMTP_*` 凭证不写入仓库、不贴到聊天或工单。
+- 新机部署时保留现有 env 文件，只补新增变量；如果部署当天更换邮箱授权码，只替换 `SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`，不要覆盖 `JWT_SECRET`、`AI_KEY_ENC_SECRET` 和数据库路径。
+- 旧服务器先保持运行；新机 `health/ready` 和真实验证码发送通过后，再切 DNS/停旧机，最后在邮箱服务商侧吊销旧授权码。
+- 发信验收必须真实收到 QQ 邮箱验证码，不能以 `MAIL_CONSOLE` 或控制台打印代替。
 
 ## 4. 镜像来源
 
@@ -198,7 +210,7 @@ sudo systemctl list-timers yanshi-backup.timer
 
 ## 9. 尚未完成的外部依赖
 
-- 真实 SMTP 授权码与发信送达。
+- SMTP 凭证已在现网运行服务器，部署时迁移/更换；真实发信送达尚未验收。
 - 阿里云 ACR 仓库/账号（若选 ACR）。
 - 微信/支付宝商户凭证、真实小额支付与退款联调（本轮明确不做）。
 - 微信/QQ/GitHub 第三方登录 AppID/Secret、短信签名模板。
