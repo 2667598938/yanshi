@@ -19,6 +19,7 @@ PAGE-admin-resources	/admin/resources	web/src/views/ResourceReviewView.vue	—	�
 PAGE-school-admin	/admin/schools	web/src/views/SchoolAdminView.vue	—	管理员	dream	隐藏底栏	web/src/router/index.js:94	NOT_STARTED
 PAGE-phone-settings	/me/phone	web/src/views/PhoneSettingsView.vue	—	登录	settings	隐藏底栏	web/src/router/index.js:100	NOT_STARTED
 PAGE-home	/	web/src/views/HomeView.vue	—	登录（默认守卫）	home	—	web/src/router/index.js:106	NOT_STARTED
+PAGE-spaces	/spaces	web/src/views/StudySpacesView.vue	—	登录	home	隐藏底栏	web/src/router/index.js:112	INTEGRATION_PASSED
 PAGE-focus	/focus	web/src/views/FocusView.vue	—	登录（默认守卫）	focus	—	web/src/router/index.js:112	NOT_STARTED
 PAGE-ai	/ai	web/src/views/AiView.vue	—	登录	ai	—	web/src/router/index.js:118	NOT_STARTED
 PAGE-overview	/overview	web/src/views/OverviewBoardView.vue	—	登录	home	—	web/src/router/index.js:124	NOT_STARTED
