@@ -1,5 +1,9 @@
 # Unbound 串行交接
 
+## 2026-12-09 UB-04B 梦校墙相册
+
+接续 #225 的 `2f1b493d9e1a4a8f6c49184180d058bacd46e9f2`，实现候选 `16dbf2d4d44eec17c7b1ff5805972b71560f78a6`。继续使用本人的真实院校目录与附件读取。Chrome 生产构建使用隔离 FastAPI 上传三份仓库已有照片并回读相册顺序，实测全屏过渡、缩放拖动、手机滑动、键盘及焦点恢复、附件读取失败重试、七视口和深浅主题。后端同步、认证渠道和相册回归 29 通过。状态 `INTEGRATION_PASSED`，等待独立审计。[运行记录](evidence/dream-album/run.json)
+
 ## 2026-12-09 UB-03B 页面搜索
 
 继续 #224 回读的 `3dab86b115621ddd3a34bfe746856adbe3c82bee`，实现候选 `e062483713faa85b4a34ab4b5a4f09e847cd5c7d`。页面搜索以实际路由和 `authorizeRoute` 作为索引边界，分别在学员桌面及手机和管理员入口提供。生产 Chromium 使用隔离真实账号验收 7 个视口、深浅主题、键盘焦点、触控、重复打开和取消、权限隔离与页面加载失败后重开。工作台状态 `INTEGRATION_PASSED`，等待独立审计。[运行记录](evidence/page-search/run.json)

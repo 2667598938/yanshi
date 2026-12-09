@@ -34,7 +34,7 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 | UB-03A | 双学习空间入口、首页优先级与原工具保留 | INTEGRATION_PASSED |
 | UB-03B | 认证渠道完整呈现、全局搜索及其余导航与首页动效 | IN_PROGRESS，认证渠道状态、找回与页面搜索已通过隔离联调 |
 | UB-04A | 统计环图、趋势插值及键盘日期入口 | INTEGRATION_PASSED |
-| UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | IN_PROGRESS，日周月排期、统计日详情、预算、日容量预览及任务与专注联动已通过隔离联调 |
+| UB-04B | 计划、任务、统计剩余视图、梦校墙、错题、复习、模考、资料 | IN_PROGRESS，日周月排期、统计日详情、预算、日容量预览、任务与专注联动及梦校相册已通过隔离联调 |
 | UB-05 | 知识区、教学、共学空间、社区、复试、调剂、AI | IN_PROGRESS，AI 旧会话续接已通过本机网关联调 |
 | UB-06 | 个人设置、帐户安全、会员、奖励、营销、订单、客服 | IN_PROGRESS，订单渠道关闭态已通过隔离联调 |
 | UB-07 | 管理后台、Motion Studio、端到端联调、独立审计 | IN_PROGRESS，装修审计已通过隔离联调，Motion Studio 专注目录通过运行验收 |
@@ -63,3 +63,10 @@ UB-01 Chromium 证据见 [run.json](evidence/brand/run.json) 和 [motion-frames.
 - 源码为 `PageSearch.vue`、`pageSearch.js`、`App.vue`、`DesktopNav.vue` 与 `AdminNav.vue`。结果从路由元数据、入口对应标题与本机权限状态派生。路由访问继续使用原守卫，游客和未完成引导的账号沿用原有入口限制。
 - 可通过 Ctrl/Cmd+K 打开、方向键选中、回车导航、Esc 关闭并回到原操作。允许指针和触控直接选择。重复操作只打开一个弹层，重新打开时查询清空。导航后焦点进入主内容。实际页面资源加载失败时提示并提供一次完整导航入口。
 - 遵循系统深浅主题与减少动态效果。七视口逐一核对无横向溢出。原始记录采到多帧不同的遮罩值；独立 FPS、内存、真机及审计待验。[桌面 1440×900](evidence/page-search/search-light-1440x900.png) · [手机 390×844](evidence/page-search/search-light-390x844.png) · [深色弹层 1440×900](evidence/page-search/search-dark-1440x900.png) · [运行记录](evidence/page-search/run.json)
+
+## UB-04B 梦校墙相册
+
+- 页面为 `/dream-wall`。用户从原院校卡片查看自己的相册，或沿用管理入口及首页指定院校参数进入。现有院校选择、考试日期、真实图像及管理操作继承原业务。初版以居中的照片浏览窗展示校园资料，手机边距缩小。全屏保留原图比例，支持 1× 到 3× 缩放及拖动。无图时保留院校信息。
+- 实现文件是 `CampusAlbum.vue` 和 `DreamWallView.vue`。目录取 `GET /schools` 和按账号隔离的本地缓存。图片通过已有 `BlobImage` 和 `GET /attachments/view` 按权限加载。原上传使用 `POST /attachments/image` 及 `POST /schools/{key}/album`。本切片未调整接口及排序规则。
+- 方向键、触控滑动和直达编号可切图；Esc 从全屏回到相册，再返回触发卡片。快速切图和中断后以最新图片为准。请求失败显示重试。选中照片与缩放状态随关闭或刷新清除；刷新保留 URL 指定学校。全屏暂停原梦校自动轮播。
+- Chromium 在七个视口验证、实测多帧不同的全屏照片宽度，切换减少动态效果后不运行共享位移动画。触控为 Chromium 输入验证。实际手机、逐帧性能、校徽独立入场、图片编辑重排和独立审计待验。[桌面 1440×900](evidence/dream-album/album-light-1440x900.png) · [手机 390×844](evidence/dream-album/album-light-390x844.png) · [深色 1440×900](evidence/dream-album/album-dark-1440x900.png) · [运行记录](evidence/dream-album/run.json)
