@@ -34,6 +34,7 @@ def public_config(request: Request, db=Depends(get_db)):
             "exam_date": config_get(db, "exam_date", "2027-12-25"),
             "exam_year": config_get(db, "exam_year", 2028),
             "email_code_available": mail_ready and not settings.auth_password_only,
+            "password_reset_available": mail_ready,
             "registration_open": mail_ready
             and not request.app.state.settings.auth_password_only
             and config_get(db, "registration_open", False),
