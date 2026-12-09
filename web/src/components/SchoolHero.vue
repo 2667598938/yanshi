@@ -65,6 +65,7 @@ const albumIndex = ref(0)
 let albumTimer
 let albumManualAt = 0
 const albumPaused = ref(false)
+const albumManualPaused = ref(false)
 const albumImages = computed(() => {
   if (!school.value) return []
   const list = (school.value.album || []).filter((key) => key && key !== school.value.logo)
@@ -100,7 +101,7 @@ const nextNode = computed(
 )
 onMounted(async () => {
   albumTimer = setInterval(() => {
-    if (albumPaused.value || albumImages.value.length < 2) return
+    if (albumPaused.value || albumManualPaused.value || albumImages.value.length < 2) return
     if (
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
       document.visibilityState !== 'visible'
@@ -254,7 +255,7 @@ async function selectDreamSchool(key) {
             </button>
           </div>
           <div class="hero-foot-row">
-            <div v-if="albumImages.length > 1 && !compact" class="album-dots">
+            <div v-if="albumImages.length > 1" class="album-dots">
               <button
                 type="button"
                 class="album-nav"
@@ -263,6 +264,7 @@ async function selectDreamSchool(key) {
               >
                 <ChevronLeft :size="14" />
               </button>
+              <button type="button" class="album-nav" :aria-pressed="albumManualPaused" @click.stop="albumManualPaused = !albumManualPaused">{{ albumManualPaused ? '播放' : '暂停' }}</button>
               <span class="album-count"
                 >校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span
               >
@@ -775,3 +777,5 @@ async function selectDreamSchool(key) {
   }
 }
 </style>
+
+<style scoped src="../assets/styles/home-campus-redesign.css"></style>
