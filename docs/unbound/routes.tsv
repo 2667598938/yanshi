@@ -70,3 +70,4 @@ PAGE-email-jobs	/admin/email-jobs	web/src/views/EmailJobsView.vue	—	管理员	
 PAGE-subjects	/subjects	web/src/views/SubjectManageView.vue	—	登录（默认守卫）	focus	隐藏底栏	web/src/router/index.js:408	NOT_STARTED
 PAGE-learning-settings	/settings/learning	web/src/views/LearningSettingsView.vue	—	登录（默认守卫）	focus	隐藏底栏	web/src/router/index.js:414	NOT_STARTED
 PAGE-path-atch	/:pathMatch(.*)*	—	/	重定向后判定	shared	—	web/src/router/index.js:419	NOT_STARTED
+PAGE-motion-studio	/motion-studio.html	web/src/motion-studio/MotionStudio.vue	—	独立入口，仅隔离演示	motion	独立工作台	web/motion-studio.html	RUNTIME_PASSED

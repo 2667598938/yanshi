@@ -1,0 +1,47 @@
+{
+  "browser": "156.0.8078.79",
+  "viewports": [
+    [
+      1920,
+      1080
+    ],
+    [
+      1440,
+      900
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      768,
+      1024
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      360,
+      800
+    ]
+  ],
+  "productionBuild": true,
+  "sixObjectEndingTracks": {
+    "tomato": "harvest",
+    "hourglass": "glass-settle",
+    "stopwatch": "needle-lock",
+    "micro": "smoke-reveal",
+    "mock": "display-lock",
+    "rest": "steam-release"
+  },
+  "performance": "241 帧间隔 · 平均 60.0 FPS · P95 16.8 ms · 超过 25 ms 0 次 · 长任务 0 · JS 堆 6.5 MiB",
+  "businessRequests": [],
+  "browserStorageWrites": 0,
+  "offlineShellStillWorks": true,
+  "pageErrors": []
+}
