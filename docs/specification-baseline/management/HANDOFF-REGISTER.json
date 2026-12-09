@@ -15,8 +15,8 @@
     "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
     "code_base_ref": "f38559483fe187f3319cae5742f097fef9836b3f",
     "last_implementation_commit": "9638355fbf106de10ef739492b06613263520830",
-    "last_observed_remote_sha": null,
-    "current_pr": null,
+    "last_observed_remote_sha": "94b79685ae90bd2f2db723fd172c49ec3fe9970a",
+    "current_pr": 227,
     "checkout_changes_at_intake": [],
     "external_session_stop_verification": "BLOCKED：原环境未挂载；新克隆的原分支多次远端核对一致。",
     "local_status": "INTEGRATION_PASSED",
@@ -25,7 +25,8 @@
     "handoff": "docs/unbound/HANDOFF.md",
     "next_task_id": "UB-04B-MISTAKE-REVIEW",
     "next_action": "核对错题详情、真实 OCR 与复习记录接入和可用业务状态；继续逐页面验收。",
-    "observed_remote_main": "56c9472d5b0bbdabf3e46ea04ad81876260eb245"
+    "observed_remote_main": "ba13c18c11ef4d14ca6e51b1a9ca2f03f1e23667",
+    "combined_tree": "121bbd206b3e2c6f93febbdf4f18e4289da19bc4"
   },
   "serial_cutover": {
     "mode": "serial",

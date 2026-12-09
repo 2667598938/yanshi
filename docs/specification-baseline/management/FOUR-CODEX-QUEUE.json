@@ -16,12 +16,12 @@
     "target_branch": "feat/unbound-home-campus",
     "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
     "code_base_ref": "f38559483fe187f3319cae5742f097fef9836b3f",
-    "current_action": "已验收真实附件切换、错误恢复、设备尺寸、业务导航与回归。",
+    "current_action": "已回读 #227，主线公告冲突已在隔离组合树复验；跨分支正式集成与独立审计待办。",
     "next_task_id": "UB-04B-MISTAKE-REVIEW",
     "next_action": "核对错题详情、真实 OCR 与复习记录接入和可用业务状态；继续逐页面验收。",
     "identity_source_pr": 32,
     "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": null
+    "current_pr": 227
   },
   "branch_evidence": {
     "observed_heads": {
@@ -100,7 +100,7 @@
       "title": "首页梦校实际照片交叉切换",
       "target_branch": "feat/unbound-home-campus",
       "base_branch": "feat/unbound-dream-album",
-      "pr": null,
+      "pr": 227,
       "spec_ref": "56c9472d5b0bbdabf3e46ea04ad81876260eb245",
       "code_base_ref": "f38559483fe187f3319cae5742f097fef9836b3f",
       "candidate_sha": "9638355fbf106de10ef739492b06613263520830",
@@ -110,7 +110,8 @@
       "audit_status": "AUDIT_PENDING",
       "depends_on": [],
       "delivery_evidence": {
-        "path": "docs/unbound/evidence/home-campus/run.json"
+        "path": "docs/unbound/evidence/home-campus/run.json",
+        "pr": "https://github.com/2667598938/yanshi/pull/227"
       }
     },
     {
