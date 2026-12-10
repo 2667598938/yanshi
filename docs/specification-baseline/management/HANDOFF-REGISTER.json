@@ -461,6 +461,8 @@
         "head_sha": "e614ff8730122ec3412ee56c406f645b54df28a4",
         "deployment_check_base": "e13d8a96c47ba1f5c17e0dee80bb5686eb729194",
         "deployment_check_base_ci": "https://github.com/2667598938/yanshi/actions/runs/48312506806",
+        "deployment_script_sha": "503291eb6c19ef023eba37c8741996f0a9e03e16",
+        "aliyun_ci_evidence": "https://github.com/2667598938/yanshi/actions/runs/48479936772/job/148924759315",
         "source_refs": [
           "53f13f47cbf98fa842e156ca7e20c92200030ff4",
           "88653964b6f68f3b58a4c485c4cfe3c771303768"
