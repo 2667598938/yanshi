@@ -46,7 +46,15 @@ def probe(db, settings, actor_id, model_id, capability):
     )
     if not unchanged:
         attempt.status = "superseded"
-    elif error in {"upstream_timeout", "upstream_protocol_error", "response_too_large"}:
+    elif error in {
+        "upstream_timeout",
+        "upstream_rate_limited",
+        "upstream_unavailable",
+        "connect_failed",
+        "dns_failed",
+        "upstream_protocol_error",
+        "response_too_large",
+    }:
         attempt.status = "unknown"
     else:
         attempt.status = outcome

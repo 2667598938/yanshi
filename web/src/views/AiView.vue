@@ -130,6 +130,13 @@ const modelChoices = ref({})
 const modelId = computed(() => modelChoices.value[conversationId.value ?? 'new'] || '')
 const catalogModels = computed(() => catalog.value?.models || [])
 const platform = computed(() => catalog.value?.chat_available === true)
+const maxMessageChars = computed(() => catalog.value?.max_message_chars || 4000)
+function messageTooLong(text) {
+  return text.length > maxMessageChars.value && Array.from(text).length > maxMessageChars.value
+}
+function messageLimitText() {
+  return `单条消息最多 ${maxMessageChars.value.toLocaleString('zh-CN')} 个字符，请分段发送`
+}
 const wallet = ref(null)
 const walletError = ref(false)
 const walletUnavailable = ref(false)
@@ -163,9 +170,12 @@ const currentModel = computed(() =>
 const modelUnavailable = computed(
   () => platform.value && (!currentModel.value || currentModel.value.available === false),
 )
-const platformStatus = computed(() =>
-  catalog.value?.blocked_code === 40920 ? '平台模型计量与结算尚未启用' : '平台模型暂不可用',
-)
+const platformStatus = computed(() => {
+  if (catalog.value?.blocked_code === 40321)
+    return '当前账号没有可用的文本模型，请联系管理员检查模型上架和授权。'
+  if (catalog.value?.blocked_code === 40920) return '平台模型计量与结算尚未启用'
+  return '平台模型暂不可用'
+})
 const modelLabel = computed(() =>
   modelId.value ? currentModel.value?.name || '所选模型不可用' : '自动选择',
 )
@@ -583,8 +593,9 @@ async function readDocument(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file || readingFile.value || sending.value || !account.isCurrent()) return
-  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > 16000) {
-    toast('请选择 16 KB 以内的 TXT、Markdown 或 CSV 文件')
+  const maxBytes = maxMessageChars.value * 4
+  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > maxBytes) {
+    toast(`请选择 ${maxBytes / 1000} KB 以内的 TXT、Markdown 或 CSV 文件`)
     return
   }
   const generation = conversationGeneration
@@ -605,8 +616,8 @@ async function readDocument(event) {
 
 function appendDraft(text) {
   const draft = [input.value.trimEnd(), text].filter(Boolean).join('\n\n')
-  if (draft.length > 4000) {
-    toast('附件转入文字后超过 4,000 字符，请先缩短草稿')
+  if (messageTooLong(draft)) {
+    toast(messageLimitText())
     return false
   }
   input.value = draft
@@ -688,7 +699,7 @@ async function dictate() {
       const draft = [input.value.trimEnd(), event.results[0][0].transcript]
         .filter(Boolean)
         .join(' ')
-      if (draft.length > 4000) return toast('语音转写与当前草稿合计超过 4,000 字符')
+      if (messageTooLong(draft)) return toast(messageLimitText())
       input.value = draft
     }
     session.onerror = () => {
@@ -977,7 +988,7 @@ const walletRejection = {
 }
 
 const freeAIRejection = {
-  40925: '免费 AI 暂不可用，请稍后重试。',
+  40925: '免费 AI 暂不可用，请联系管理员检查免费额度配置和暂停状态。',
   42925: '今日免费 AI 用量已达上限。',
   42926: '免费 AI 服务暂时达到用量上限，请稍后再试。',
 }
@@ -1066,6 +1077,7 @@ async function send(attempt) {
     return
   if (walletRecovering.value || (pendingWalletBlocksSend.value && !attempt?.walletRequest))
     return toast('请先恢复当前会话的上一条请求')
+  if (messageTooLong(content)) return toast(messageLimitText())
   if (files.length && !canUseDocuments.value)
     return toast('当前文档问答不可用，请移除文档或稍后再试')
   if (walletError.value) return toast('暂时无法确认研时额度，请刷新模型目录')
@@ -2523,7 +2535,6 @@ async function importTasks() {
                 : undefined
             "
             placeholder="输入你的问题…"
-            maxlength="4000"
             rows="1"
             :readonly="loadingConversation"
             @focus="!sending && (visualState = 'listening')"
