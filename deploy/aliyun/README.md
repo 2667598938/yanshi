@@ -125,6 +125,8 @@ docker buildx imagetools inspect "$REGISTRY/$NAMESPACE/web:$SHA"
 
 ### 方案 B：GHCR
 
+仅准备镜像供 ECS 手动拉取时，在合入 `main` 的最终提交标题中加入 `[images only]`。主线 CI 通过后，`Build and release Azure images` 会构建 API 与 Web，并跳过 Azure 部署作业。取该次运行汇总中的提交及两个摘要，分别配上 `ghcr.io/2667598938/yanshi-api@` 与 `ghcr.io/2667598938/yanshi-web@`。
+
 如果 ECS 可稳定访问 GHCR，可使用专用只读 PAT：
 
 ```bash

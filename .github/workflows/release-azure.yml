@@ -85,7 +85,13 @@ jobs:
         run: |
           printf 'Commit: `%s`\n\nAPI: `%s`\n\nWeb: `%s`\n' "$SHA" "$API" "$WEB" >> "$GITHUB_STEP_SUMMARY"
   deploy:
-    if: vars.DEPLOY_ENABLED == 'true'
+    # The release owner may publish immutable images for manual deployment elsewhere.
+    # Require the matching main commit's message before granting Azure access.
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      github.event.workflow_run.head_commit.id == github.event.workflow_run.head_sha &&
+      github.event.workflow_run.head_commit.message != '' &&
+      !contains(github.event.workflow_run.head_commit.message, '[images only]')
     needs: images
     runs-on: ubuntu-24.04
     permissions:
