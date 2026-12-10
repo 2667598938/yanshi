@@ -25,6 +25,7 @@ def client(tmp_path):
         auth_email_domains="",  # 测试环境不限制邮箱域名
         registration_open=True,  # 注册用例显式启用；产品首次初始化默认关闭。
         account_max_users=0,  # 房间用例需构造第5个账号；账号名额另有独立验收用例。
+        storage_min_free_bytes=0,  # 测试目录可能在小 tmpfs 上，剩余空间门槛不参与用例断言。
     )
     app = create_app(settings)
     Base.metadata.create_all(bind=app.state.engine)
