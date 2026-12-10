@@ -47,7 +47,13 @@ def open_provider(row, settings):
         key = ai_key.decrypt(secret, row.key_cipher, _aad(row))
     except (InvalidTag, ValueError):
         raise ApiError(503, 50321, "供应商凭据无法读取") from None
-    return Provider(row.protocol, row.base_url, key, proxy_url=settings.ai_egress_proxy_url)
+    return Provider(
+        row.protocol,
+        row.base_url,
+        key,
+        proxy_url=settings.ai_egress_proxy_url,
+        generation_timeout=settings.ai_generation_timeout_seconds,
+    )
 
 
 def check_connection(db, settings, connection_id):

@@ -1,5 +1,6 @@
 """SSE transport for the isolated wallet route."""
 
+import asyncio
 import json
 from contextlib import aclosing
 from functools import partial
@@ -8,8 +9,12 @@ import anyio
 from fastapi.responses import StreamingResponse
 
 from ..models import AIMessage
+from ..models.ai import AIWalletRun
+from ..time import utcnow
 from . import ai_free_budget, ai_wallet
 from .ai_providers import ProviderError
+
+KEEPALIVE_SECONDS = 10
 
 
 class WalletStreamResponse(StreamingResponse):
@@ -24,6 +29,32 @@ def stream_run(sessions, run, provider, call):
     def finish(reason=None, result=None):
         with sessions() as db:
             return ai_wallet.finish(db, user_id, run_id, reason=reason, result=result)
+
+    def generate():
+        # Claim only after the thread pool has a worker. A canceled or expired queue
+        # entry must never cause a new supplier request.
+        with sessions() as db:
+            claimed = ai_wallet.claim_dispatch(
+                db, user_id, run_id, generation_timeout=provider.generation_timeout
+            )
+        if claimed is None:
+            return finish(reason="interrupted")
+        model, messages = call
+        complete = provider.complete_text
+        if run.policy.get("free_ai"):
+            remember = partial(ai_free_budget.record_provider_reference, sessions, run_id)
+            complete = partial(complete, on_request_id=remember)
+        try:
+            result = complete(model, messages, run.policy["max_output"])
+        except ProviderError as error:
+            code = str(error)
+            reason = "provider_" + code.removeprefix("upstream_")
+            if code in {"dns_failed", "connect_failed"}:
+                reason = "provider_unavailable"
+            return finish(
+                reason=reason if reason in ai_wallet.TERMINAL_REASONS else "provider_failed"
+            )
+        return finish(result=result)
 
     async def events():
         sequence = 0
@@ -47,34 +78,29 @@ def stream_run(sessions, run, provider, call):
                     message = db.get(AIMessage, run.message_id)
                     convo_id = message.conversation_id if message else None
                 yield event("status", state="waiting_first_token", conversation_id=convo_id)
-                with sessions() as db:
-                    dispatched = ai_wallet.claim_dispatch(db, user_id, run_id)
-                if dispatched is None:
-                    outcome = finish(reason="interrupted")
-                else:
-                    try:
-                        model, messages = call
-                        complete = provider.complete_text
-                        if run.policy.get("free_ai"):
-                            remember = partial(
-                                ai_free_budget.record_provider_reference, sessions, run_id
-                            )
-                            complete = partial(complete, on_request_id=remember)
-                        result = await anyio.to_thread.run_sync(
-                            complete,
-                            model,
-                            messages,
-                            run.policy["max_output"],
-                            abandon_on_cancel=True,
-                        )
-                    except ProviderError as error:
-                        reason = {
-                            "upstream_timeout": "provider_timeout",
-                            "upstream_incomplete": "provider_incomplete",
-                        }.get(str(error), "provider_failed")
-                        outcome = finish(reason=reason)
-                    else:
-                        outcome = finish(result=result)
+                worker = asyncio.create_task(
+                    anyio.to_thread.run_sync(generate, abandon_on_cancel=True)
+                )
+                try:
+                    while True:
+                        done, _ = await asyncio.wait({worker}, timeout=KEEPALIVE_SECONDS)
+                        if done:
+                            outcome = worker.result()
+                            break
+                        with sessions() as db:
+                            current = db.get(AIWalletRun, run_id)
+                        if current.state != "reserved":
+                            outcome = current
+                            break
+                        if current.expires_at <= utcnow():
+                            outcome = finish(reason="expired")
+                            if outcome.state != "reserved":
+                                break
+                        yield ": keep-alive\n\n"
+                finally:
+                    worker.cancel()
+                    with anyio.CancelScope(shield=True):
+                        await asyncio.gather(worker, return_exceptions=True)
             with sessions() as db:
                 message = db.get(AIMessage, outcome.message_id) if outcome.message_id else None
                 if outcome.state == "succeeded" and message:
