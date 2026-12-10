@@ -108,7 +108,7 @@ function clearDraft() {
       </fieldset>
       <button
         type="button"
-        class="btn btn-outline btn-sm"
+        class="ub-btn ub-btn--secondary ub-btn--sm"
         :disabled="busy || draft.tiers.length >= 12"
         @click="draft.tiers.push(blankTier())"
       >
@@ -130,13 +130,13 @@ function clearDraft() {
         <span>清除保存的供应商价目草稿？</span>
         <button
           type="button"
-          class="btn btn-outline btn-sm"
+          class="ub-btn ub-btn--secondary ub-btn--sm"
           :disabled="busy"
           @click="confirmClear = false"
         >
           取消清除
         </button>
-        <button type="button" class="btn btn-danger btn-sm" :disabled="busy" @click="clearDraft">
+        <button type="button" class="ub-btn ub-btn--danger ub-btn--sm" :disabled="busy" @click="clearDraft">
           确认清除
         </button>
       </div>
@@ -152,13 +152,13 @@ function clearDraft() {
         </button>
         <button
           type="button"
-          class="btn btn-outline btn-sm"
+          class="ub-btn ub-btn--secondary ub-btn--sm"
           :disabled="busy"
           @click="emit('dismiss')"
         >
           取消
         </button>
-        <button class="btn btn-primary btn-sm" :disabled="busy || confirmClear">保存草稿</button>
+        <button class="ub-btn ub-btn--primary ub-btn--sm" :disabled="busy || confirmClear">保存草稿</button>
       </div>
     </form>
   </AiDialog>

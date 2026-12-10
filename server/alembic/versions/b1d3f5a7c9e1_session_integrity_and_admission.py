@@ -132,7 +132,9 @@ def upgrade():
                     conflict=False,
                 )
             )
-        except (ValueError, TypeError, KeyError, OverflowError, OSError):
+        except (ValueError, TypeError, KeyError, OverflowError, OSError, AttributeError):
+            # 坏 JSON / 非对象 body（如 '[]'、'123' 触发 AttributeError）跳过，
+            # 不让一条存量坏数据崩掉整个升级。
             continue
     for uid in {f["user_id"] for f in facts}:
         component = []
@@ -174,8 +176,9 @@ def upgrade():
     # Revision bumps notify older clients that projected date/duration/conflict metadata changed.
     for row in rows:
         try:
-            is_session = json.loads(row["body"]).get("type") == "session"
-        except (ValueError, TypeError):
+            parsed = json.loads(row["body"])
+            is_session = isinstance(parsed, dict) and parsed.get("type") == "session"
+        except (ValueError, TypeError, AttributeError):
             is_session = False
         if is_session:
             bind.execute(

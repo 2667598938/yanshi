@@ -175,3 +175,72 @@ it('大量待处理社区草稿不会挡住后面的学习记录同步', async (
     true,
   )
 })
+
+it('pull 跳过 pending 记录时持久化 deferred，游标推进后仍可应用不丢失', async () => {
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await db.mistakes.put({
+    id: 'm',
+    content: 'local',
+    images: [new Blob(['img'])],
+    answerImages: [],
+    _rev: 1,
+  })
+  await db.outbox.add({
+    recordId: 'm',
+    type: 'mistake',
+    expectedRevision: 1,
+    record: { id: 'm', type: 'mistake', content: 'local', images: [] },
+    version: 'v1',
+    createdAt: 1,
+  })
+  syncApi.records.mockResolvedValueOnce({
+    records: [
+      {
+        id: 'm',
+        revision: 2,
+        record: { id: 'm', type: 'mistake', content: 'cloud', images: [], answerImages: [] },
+      },
+    ],
+    cursor: 9,
+  })
+  await syncNow()
+  // pending 未清：不覆盖本地，但更新被保存且游标已推进
+  expect((await db.mistakes.get('m')).content).toBe('local')
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(9)
+  expect((await db.syncMeta.get('deferredPull:m')).value.revision).toBe(2)
+  // pending 解决后服务端不再重发（游标已过），deferred 仍被应用
+  await db.outbox.clear()
+  await db.mistakes.update('m', { images: [] })
+  syncApi.records.mockResolvedValue({ records: [], cursor: 9 })
+  await syncNow()
+  expect(await db.mistakes.get('m')).toMatchObject({ content: 'cloud', _rev: 2 })
+  expect(await db.syncMeta.get('deferredPull:m')).toBeUndefined()
+})
+
+it('pull 跳过 held 与未知 type 时保留 deferred，裁决后应用更新版本', async () => {
+  await writeRecord('tasks', { id: 't', title: 'local' }, { create: true })
+  const cloud = { id: 't', type: 'task', title: 'cloud-v2' }
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: { conflicts: [{ id: 't', revision: 2, record: cloud }] },
+  })
+  syncApi.records.mockResolvedValueOnce({
+    records: [
+      { id: 't', revision: 5, record: { id: 't', type: 'task', title: 'cloud-v5' } },
+      { id: 'x', revision: 3, record: { id: 'x', type: 'futureType', title: 'future' } },
+    ],
+    cursor: 20,
+  })
+  await syncNow()
+  expect((await db.tasks.get('t')).title).toBe('local')
+  expect((await db.syncMeta.get('deferredPull:t')).value.revision).toBe(5)
+  expect((await db.syncMeta.get('deferredPull:x')).value.record.type).toBe('futureType')
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(20)
+  await resolveConflict('t', 'cloud')
+  syncApi.records.mockResolvedValue({ records: [], cursor: 20 })
+  await syncNow()
+  expect(await db.tasks.get('t')).toMatchObject({ title: 'cloud-v5', _rev: 5 })
+  expect(await db.syncMeta.get('deferredPull:t')).toBeUndefined()
+  // 未知 type 仍保留，待客户端支持后应用，不被游标吞掉
+  expect(await db.syncMeta.get('deferredPull:x')).toBeDefined()
+})

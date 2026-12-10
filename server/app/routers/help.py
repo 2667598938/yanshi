@@ -85,9 +85,19 @@ def bulk_feedback(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    data = help.bulk_handle_feedback(db, body.ids, admin, body.status, body.note)
-    audit(db, request, "admin.help.feedback.bulk", admin.id, detail=f"{data['updated']} items")
-    return ok(data)
+    return ok(
+        help.bulk_handle_feedback(
+            db,
+            body.ids,
+            admin,
+            body.status,
+            body.note,
+            before_commit=lambda data: audit(
+                db, request, "admin.help.feedback.bulk", admin.id,
+                detail=f"{data['updated']} items",
+            ),
+        )
+    )
 
 
 @router.get("/admin/help/feedback/export")
@@ -117,9 +127,14 @@ def handle_feedback(
     row = db.get(HelpFeedback, feedback_id)
     if not row:
         raise ApiError(404, 40401, "反馈不存在")
-    data = help.handle_feedback(db, row, admin, body.status, body.note)
-    audit(db, request, "admin.help.feedback.handle", admin.id, detail=str(feedback_id))
-    return ok(data)
+    return ok(
+        help.handle_feedback(
+            db, row, admin, body.status, body.note,
+            before_commit=lambda _data: audit(
+                db, request, "admin.help.feedback.handle", admin.id, detail=str(feedback_id)
+            ),
+        )
+    )
 
 
 @router.get("/admin/help/feedback/{feedback_id}/history")
@@ -145,9 +160,14 @@ def admin_categories(db=Depends(get_db), admin=Depends(get_admin)):
 def create_category(
     body: CategoryInput, request: Request, db=Depends(get_db), admin=Depends(get_admin)
 ):
-    row = help.create_category(db, body)
-    audit(db, request, "admin.help.category.create", admin.id, detail=str(row["id"]))
-    return ok(row)
+    return ok(
+        help.create_category(
+            db, body,
+            before_commit=lambda row: audit(
+                db, request, "admin.help.category.create", admin.id, detail=str(row["id"])
+            ),
+        )
+    )
 
 
 @router.patch("/admin/help/categories/{category_id}")
@@ -161,9 +181,14 @@ def patch_category(
     row = db.get(HelpCategory, category_id)
     if not row:
         raise ApiError(404, 40401, "分类不存在")
-    data = help.patch_category(db, row, body)
-    audit(db, request, "admin.help.category.update", admin.id, detail=str(category_id))
-    return ok(data)
+    return ok(
+        help.patch_category(
+            db, row, body,
+            before_commit=lambda _data: audit(
+                db, request, "admin.help.category.update", admin.id, detail=str(category_id)
+            ),
+        )
+    )
 
 
 @router.get("/admin/help/articles")
@@ -186,9 +211,14 @@ def create_article(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = help.create_article(db, body, admin.id)
-    audit(db, request, "admin.help.article.create", admin.id, detail=str(row["id"]))
-    return ok(row)
+    return ok(
+        help.create_article(
+            db, body, admin.id,
+            before_commit=lambda row: audit(
+                db, request, "admin.help.article.create", admin.id, detail=str(row["id"])
+            ),
+        )
+    )
 
 
 @router.patch("/admin/help/articles/{article_id}")
@@ -202,9 +232,14 @@ def patch_article(
     row = db.get(HelpArticle, article_id)
     if not row:
         raise ApiError(404, 40401, "文章不存在")
-    data = help.patch_article(db, row, body, admin.id)
-    audit(db, request, "admin.help.article.update", admin.id, detail=str(article_id))
-    return ok(data)
+    return ok(
+        help.patch_article(
+            db, row, body, admin.id,
+            before_commit=lambda _data: audit(
+                db, request, "admin.help.article.update", admin.id, detail=str(article_id)
+            ),
+        )
+    )
 
 
 @router.get("/admin/help/articles/{article_id}/revisions")
@@ -230,9 +265,15 @@ def restore_article_revision(
     row = db.get(HelpArticle, article_id)
     if not row:
         raise ApiError(404, 40401, "文章不存在")
-    data = help.restore_revision(db, row, revision_id, admin.id)
-    audit(db, request, "admin.help.article.restore", admin.id, detail=f"{article_id}:{revision_id}")
-    return ok(data)
+    return ok(
+        help.restore_revision(
+            db, row, revision_id, admin.id,
+            before_commit=lambda _data: audit(
+                db, request, "admin.help.article.restore", admin.id,
+                detail=f"{article_id}:{revision_id}",
+            ),
+        )
+    )
 
 
 @router.post("/admin/help/articles/{article_id}/publish")
@@ -245,9 +286,14 @@ def publish_article(
     row = db.get(HelpArticle, article_id)
     if not row:
         raise ApiError(404, 40401, "文章不存在")
-    data = help.publish_article(db, row)
-    audit(db, request, "admin.help.article.publish", admin.id, detail=str(article_id))
-    return ok(data)
+    return ok(
+        help.publish_article(
+            db, row,
+            before_commit=lambda _data: audit(
+                db, request, "admin.help.article.publish", admin.id, detail=str(article_id)
+            ),
+        )
+    )
 
 
 @router.post("/admin/help/articles/{article_id}/unpublish")
@@ -260,6 +306,11 @@ def unpublish_article(
     row = db.get(HelpArticle, article_id)
     if not row:
         raise ApiError(404, 40401, "文章不存在")
-    data = help.unpublish_article(db, row)
-    audit(db, request, "admin.help.article.unpublish", admin.id, detail=str(article_id))
-    return ok(data)
+    return ok(
+        help.unpublish_article(
+            db, row,
+            before_commit=lambda _data: audit(
+                db, request, "admin.help.article.unpublish", admin.id, detail=str(article_id)
+            ),
+        )
+    )

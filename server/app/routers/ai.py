@@ -34,7 +34,13 @@ from ..services import ai_agent, ai_audio, ai_documents, ai_search, ai_usage, bi
 from ..services import features as feature_service
 from ..services.ai_context import TASK_INSTRUCTION, account_context, subject_catalog
 from ..services.ai_images import user_content
-from ..services.ai_stream import ACTIVE, OutputTruncated, StreamInterrupted, encode_event
+from ..services.ai_stream import (
+    ACTIVE,
+    OutputTruncated,
+    StreamInterrupted,
+    assistant_message_state,
+    encode_event,
+)
 from ..services.ai_tasks import SuggestedTask, message_tasks
 from ..time import utcnow
 
@@ -65,13 +71,7 @@ def convo_dict(row):
 
 def msg_dict(row, db=None, uid=None):
     trace = json.loads(row.tool_trace or "{}")
-    state = trace.get("state")
-    if row.role == "assistant" and not state:
-        state = (
-            ("canceled" if trace.get("aborted") else "interrupted")
-            if trace.get("interrupted")
-            else "succeeded"
-        )
+    state = assistant_message_state(trace) if row.role == "assistant" else trace.get("state")
     tasks, source = message_tasks(row.content, trace) if state == "succeeded" else ([], "none")
     return {
         "id": row.id,

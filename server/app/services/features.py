@@ -1,9 +1,9 @@
 """功能授权：VIP 或审批通过的 user_feature_grants 才是唯一事实源。"""
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from ..errors import ApiError
-from ..models import UserFeatureGrant
+from ..models import FeatureRequest, UserFeatureGrant
 from ..time import utcnow
 
 
@@ -77,3 +77,36 @@ def revoke_feature(db, user_id: int, feature: str, request_id=None):
     )
     if row is not None and (request_id is None or row.source_request_id == request_id):
         row.revoked_at = utcnow()
+
+
+def revoke_vip_feature_requests(db, user_id: int) -> int:
+    """VIP 到期时撤销 VIP 免审申请及其授权行；返回撤销的申请+授权行数。
+
+    只动 approval_source='vip' 的申请所来源的 UserFeatureGrant
+    （含此前只撤申请、授权行残留的历史行）；单独审批（manual）与
+    营销发放（source_request_id 为空）的授权按其有效状态保留。
+    调用方负责 commit。
+    """
+    vip_request_ids = select(FeatureRequest.id).where(
+        FeatureRequest.user_id == user_id,
+        FeatureRequest.approval_source == "vip",
+    )
+    grants = db.execute(
+        update(UserFeatureGrant)
+        .where(
+            UserFeatureGrant.user_id == user_id,
+            UserFeatureGrant.source_request_id.in_(vip_request_ids),
+            UserFeatureGrant.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+    ).rowcount
+    requests = db.execute(
+        update(FeatureRequest)
+        .where(
+            FeatureRequest.user_id == user_id,
+            FeatureRequest.approval_source == "vip",
+            FeatureRequest.status == "approved",
+        )
+        .values(status="revoked", active_key=None)
+    ).rowcount
+    return grants + requests

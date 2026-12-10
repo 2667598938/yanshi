@@ -112,7 +112,10 @@ def view(key: str, request: Request, user: User = Depends(get_current_user), db=
             media_type="image/jpeg",
             headers={"Cache-Control": "private, no-store"},
         )
-    return RedirectResponse(storage.presigned_url(key), status_code=302)
+    return RedirectResponse(
+            storage.presigned_url(key, biz_type=row.biz_type, owner_id=row.uploader_id),
+            status_code=302,
+        )
 
 
 @router.get("/storage")

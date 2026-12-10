@@ -71,44 +71,44 @@ function showAll() {
 }
 </script>
 <template>
-  <div class="page">
-    <button class="btn btn-outline" @click="router.back()">返回后台</button>
-    <h2>资料审核</h2>
+  <div class="b-root ub-page ub-page--narrow b-page">
+    <button class="ub-btn ub-btn--secondary" @click="router.back()">返回后台</button>
+    <h2 class="ub-title b-page-title">资料审核</h2>
     <p>
       待审内容只用于审核。个人备注不会进入本页面；已批准资料编辑时保留旧版公开，待新版本批准后替换。
     </p>
     <div class="pill-row" role="group" aria-label="审核状态">
       <button
-        class="pill"
-        :class="{ active: status === 'pending' }"
+        class="ub-pill"
+        :class="{ 'is-active': status === 'pending' }"
         :disabled="busy"
         @click="showPending"
       >
         待审核
       </button>
       <button
-        class="pill"
-        :class="{ active: status === 'approved' }"
+        class="ub-pill"
+        :class="{ 'is-active': status === 'approved' }"
         :disabled="busy"
         @click="showApproved"
       >
         已通过
       </button>
       <button
-        class="pill"
-        :class="{ active: status === 'rejected' }"
+        class="ub-pill"
+        :class="{ 'is-active': status === 'rejected' }"
         :disabled="busy"
         @click="showRejected"
       >
         已驳回
       </button>
-      <button class="pill" :class="{ active: status === 'all' }" :disabled="busy" @click="showAll">
+      <button class="ub-pill" :class="{ 'is-active': status === 'all' }" :disabled="busy" @click="showAll">
         全部
       </button>
     </div>
-    <div v-for="row in rows" :key="row.id" class="card mt16 review-card">
+    <div v-for="row in rows" :key="row.id" class="ub-card b-mt16 b-review-card">
       <div class="review-top">
-        <strong>{{ row.title }}</strong><span class="tag" :class="'st-' + row.review_status">{{
+        <strong>{{ row.title }}</strong><span class="ub-tag" :class="'st-' + row.review_status">{{
           row.review_status === 'pending'
             ? '待审核'
             : row.review_status === 'approved'
@@ -123,7 +123,7 @@ function showAll() {
         }}<span v-if="row.has_published_version"> · 有已公开版本</span>
       </p>
       <p>
-        <span class="cat-chip">{{ row.category }}</span> {{ row.intro }}
+        <span class="ub-tag">{{ row.category }}</span> {{ row.intro }}
       </p>
       <a :href="row.url" target="_blank" rel="noopener noreferrer">{{ row.url }}</a>
       <p>提取码：{{ row.code || '无' }}</p>
@@ -131,35 +131,35 @@ function showAll() {
       <template v-if="row.review_status === 'pending'">
         <textarea
           v-model="notes[row.id]"
-          class="input"
+          class="ub-textarea"
           maxlength="500"
           placeholder="驳回必须填写原因"
         ></textarea>
         <div class="review-actions">
-          <button class="btn btn-outline" :disabled="busy" @click="review(row, 'reject')">
+          <button class="ub-btn ub-btn--secondary" :disabled="busy" @click="review(row, 'reject')">
             驳回</button
-          ><button class="btn btn-primary" :disabled="busy" @click="review(row, 'approve')">
+          ><button class="ub-btn ub-btn--primary" :disabled="busy" @click="review(row, 'approve')">
             通过并公开
           </button>
         </div></template
-      ><button class="btn btn-outline btn-sm takedown" :disabled="busy" @click="takedown(row)">
+      ><button class="ub-btn ub-btn--danger-ghost ub-btn--sm takedown" :disabled="busy" @click="takedown(row)">
         下架资料
       </button>
     </div>
-    <div v-if="!rows.length" class="empty">这个队列是空的，没有等着审核的资料</div>
-    <button v-if="next" class="btn btn-outline" :disabled="busy" @click="load(true)">
+    <div v-if="!rows.length" class="ub-empty">这个队列是空的，没有等着审核的资料</div>
+    <button v-if="next" class="ub-btn ub-btn--secondary" :disabled="busy" @click="load(true)">
       加载更多
     </button>
   </div>
 </template>
 <style scoped>
-.pill-row {
+.b-pill-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 12px 0 4px;
 }
-.review-card {
+.b-review-card {
   overflow-wrap: anywhere;
 }
 .review-top {
@@ -172,66 +172,67 @@ function showAll() {
   font-size: 15px;
 }
 .review-meta {
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.tag {
-  flex-shrink: 0;
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-weight: 700;
-  background: #eef1f6;
-  color: var(--sub);
+.ub-tag.st-approved {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
-.tag.st-approved {
-  background: #ecfdf5;
-  color: #10b981;
+.ub-tag.st-pending {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
-.tag.st-pending {
-  background: #fff3df;
-  color: #b06000;
-}
-.tag.st-rejected {
-  background: #fdecec;
-  color: var(--red);
-}
-.cat-chip {
-  display: inline-block;
-  background: #eef0fe;
-  color: var(--primary);
-  border-radius: 999px;
-  padding: 1px 8px;
-  font-size: 12px;
-  font-weight: 700;
-  margin-right: 4px;
+.ub-tag.st-rejected {
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 .review-actions {
   display: flex;
   gap: 8px;
   margin-top: 8px;
 }
-.review-actions .btn {
+.review-actions .ub-btn {
   flex: 1;
 }
 .takedown {
   margin-top: 10px;
 }
 p {
+  color: var(--ub-sub);
   font-size: 14px;
   line-height: 1.7;
 }
-a {
-  overflow-wrap: anywhere;
-}
-button {
-  margin: 5px;
-}
-.pill-row .pill,
-.review-actions .btn,
+a { color: var(--ub-link); overflow-wrap: anywhere; }
+.b-page-title { font-size: var(--ub-text-2xl); margin: var(--ub-space-4) 0 var(--ub-space-2); }
+.b-pill-row .ub-pill,
+.review-actions .ub-btn,
 .takedown {
   margin: 0;
 }
-.review-card textarea {
+.b-review-card textarea {
   margin: 5px 0 0;
 }
+
+/* Unbound B组：页面骨架（规范 §7）——布局差异留本地，颜色/圆角/阴影只引令牌 */
+.b-root{background:var(--ub-canvas);color:var(--ub-ink);font-family:var(--ub-font-sans);min-height:100%;}
+.b-nav{display:flex;align-items:center;gap:var(--ub-space-3);max-width:1160px;margin-inline:auto;padding:var(--ub-space-5) var(--ub-page-pad) 0;box-sizing:border-box;}
+.b-nav-title{flex:1;min-width:0;font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);line-height:var(--ub-leading-tight);color:var(--ub-ink);overflow-wrap:anywhere;}
+.b-nav-sub{font-size:var(--ub-text-sm);color:var(--ub-faint);margin-top:2px;}
+.b-nav-actions{display:flex;gap:var(--ub-space-2);}
+.b-page{padding-top:var(--ub-space-4);padding-bottom:calc(var(--tabbar-h,0px) + var(--ub-space-8));}
+.b-mt8{margin-top:var(--ub-space-2);}
+.b-mt16{margin-top:var(--ub-space-4);}
+.b-section-title{margin:var(--ub-space-6) 0 var(--ub-space-3);}
+.b-danger{color:var(--ub-danger);}
+.b-mask{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;background:rgba(23,38,60,.44);padding:var(--ub-space-4);box-sizing:border-box;}
+.b-sheet{box-sizing:border-box;width:100%;max-width:560px;max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--ub-surface);color:var(--ub-ink);border:1px solid var(--ub-border);border-radius:var(--ub-radius-2xl);box-shadow:var(--ub-shadow-raised);padding:var(--ub-space-6);animation:ub-b-sheet-in var(--ub-duration-control) var(--ub-ease-control) both;}
+.b-sheet-title{font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);margin-bottom:var(--ub-space-4);}
+.b-sheet-tip{color:var(--ub-sub);font-size:var(--ub-text-sm);line-height:var(--ub-leading-normal);}
+.b-sheet-foot{display:flex;gap:var(--ub-space-3);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--ub-space-5);}
+@keyframes ub-b-sheet-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.b-root :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ub-focus);outline-offset:3px;}
+.b-root :is(button,a,[role='button']){-webkit-tap-highlight-color:transparent;}
+.b-root input[type='checkbox'],.b-root input[type='radio']{width:20px;height:20px;accent-color:var(--ub-blue);flex-shrink:0;}
+@media (max-width:720px){.b-nav{padding-inline:var(--ub-space-4);}.b-sheet{padding:var(--ub-space-5);border-radius:var(--ub-radius-xl);}}
+@media (prefers-reduced-motion:reduce){.b-root :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 </style>

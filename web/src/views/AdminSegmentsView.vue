@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import './admin-unbound.css'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Plus, RefreshCw, SlidersHorizontal, Users, X } from 'lucide-vue-next'
 import { adminSegmentApi } from '../api'
@@ -13,6 +14,8 @@ const showForm = ref(false)
 const editingId = ref(null)
 const preview = ref(null)
 const previewing = ref(false)
+const previewNeedsRefresh = ref(false)
+let previewAttempt = 0
 const memberPanel = ref(null)
 const members = ref(null)
 const memberLoading = ref(false)
@@ -50,6 +53,25 @@ function rulesFromForm() {
   if (form.onboarding) rules.onboarding = form.onboarding
   return rules
 }
+
+function clearPreview(needsRefresh = false) {
+  previewAttempt += 1
+  preview.value = null
+  previewing.value = false
+  previewNeedsRefresh.value = needsRefresh
+}
+
+watch(
+  () => JSON.stringify(rulesFromForm()),
+  () => {
+    if (preview.value || previewing.value) clearPreview(true)
+  },
+  { flush: 'sync' },
+)
+watch(showForm, (visible) => {
+  if (!visible) clearPreview()
+})
+
 function displayRules(rules) {
   const labels = []
   if (rules.vip)
@@ -77,7 +99,7 @@ async function load() {
 function openCreate() {
   Object.assign(form, empty())
   editingId.value = null
-  preview.value = null
+  clearPreview()
   showForm.value = true
 }
 function openEdit(row) {
@@ -100,18 +122,21 @@ function openEdit(row) {
   form.has_purchase = !!rules.has_purchase
   form.has_support = !!rules.has_support
   editingId.value = row.id
-  preview.value = null
+  clearPreview()
   showForm.value = true
 }
 async function runPreview() {
+  if (previewing.value) return
+  clearPreview()
+  const attempt = previewAttempt
   previewing.value = true
   try {
-    preview.value = await adminSegmentApi.preview(rulesFromForm())
+    const result = await adminSegmentApi.preview(rulesFromForm())
+    if (attempt === previewAttempt) preview.value = result
   } catch (e) {
-    toast(e.message)
-    preview.value = null
+    if (attempt === previewAttempt) toast(e.message)
   } finally {
-    previewing.value = false
+    if (attempt === previewAttempt) previewing.value = false
   }
 }
 async function save() {
@@ -156,11 +181,11 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-studio ub-page ub-admin">
     <div class="nav">
-      <button class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button class="icon ub-icon-btn" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">用户分群</div>
-      <button class="icon" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button class="icon ub-icon-btn" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
     <div class="page">
       <div class="intro">
@@ -168,18 +193,18 @@ onMounted(load)
           <h2>按行为圈人，不用导名单</h2>
           <p>规则只接受白名单条件，成员每次实时计算；公告和营销活动可直接选择分群。</p>
         </div>
-        <button class="primary" @click="openCreate"><Plus :size="15" /> 新建分群</button>
+        <button class="primary ub-btn ub-btn--primary" @click="openCreate"><Plus :size="15" /> 新建分群</button>
       </div>
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!rows.length" class="empty">
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="!rows.length" class="ub-empty">
         <Users :size="30" />
         <p>还没有分群</p>
       </div>
       <div v-else class="list">
-        <article v-for="row in rows" :key="row.id" class="card">
+        <article v-for="row in rows" :key="row.id" class="ub-card">
           <div class="head">
             <strong>{{ row.name }}</strong>
-            <span class="chip" :class="{ off: !row.enabled }">{{
+            <span class="ub-tag" :class="{ off: !row.enabled }">{{
               row.enabled ? '启用' : '停用'
             }}</span>
           </div>
@@ -189,17 +214,17 @@ onMounted(load)
             <span v-for="label in displayRules(row.rules)" :key="label">{{ label }}</span>
           </div>
           <div class="actions">
-            <button class="ghost" @click="openEdit(row)">编辑</button>
-            <button class="ghost" @click="openMembers(row)">查看成员</button>
-            <button class="ghost danger" @click="disable(row)">停用</button>
+            <button class="ghost ub-btn ub-btn--ghost" @click="openEdit(row)">编辑</button>
+            <button class="ghost ub-btn ub-btn--ghost" @click="openMembers(row)">查看成员</button>
+            <button class="ghost danger ub-btn ub-btn--ghost" @click="disable(row)">停用</button>
           </div>
         </article>
       </div>
 
-      <div v-if="showForm" class="card form">
+      <div v-if="showForm" class="ub-card form">
         <div class="head">
           <h3>{{ editingId ? '编辑分群' : '新建分群' }}</h3>
-          <button class="icon" @click="showForm = false"><X :size="18" /></button>
+          <button class="icon ub-icon-btn" @click="showForm = false"><X :size="18" /></button>
         </div>
         <div class="grid">
           <label
@@ -244,27 +269,28 @@ onMounted(load)
           </div>
         </div>
         <div class="preview">
-          <button class="ghost" :disabled="previewing" @click="runPreview">
+          <button class="ghost ub-btn ub-btn--ghost" :disabled="previewing" @click="runPreview">
             <SlidersHorizontal :size="14" /> {{ previewing ? '计算中…' : '预览人数' }}
           </button>
-          <span v-if="preview"
+          <span v-if="preview" role="status"
             >当前命中 <b>{{ preview.member_count }}</b> 人<span v-if="preview.sample?.length"
               >，例如 {{ preview.sample.map((x) => x.nickname).join('、') }}</span
             ></span
           >
+          <span v-else-if="previewNeedsRefresh" role="status">条件已修改，请重新预览。</span>
         </div>
         <div class="actions end">
-          <button class="ghost" @click="showForm = false">取消</button>
-          <button class="primary" @click="save">保存分群</button>
+          <button class="ghost ub-btn ub-btn--ghost" @click="showForm = false">取消</button>
+          <button class="primary ub-btn ub-btn--primary" @click="save">保存分群</button>
         </div>
       </div>
 
-      <div v-if="memberPanel" class="card form">
+      <div v-if="memberPanel" class="ub-card form">
         <div class="head">
           <h3>{{ memberPanel.name }} · 成员</h3>
-          <button class="icon" @click="memberPanel = null"><X :size="18" /></button>
+          <button class="icon ub-icon-btn" @click="memberPanel = null"><X :size="18" /></button>
         </div>
-        <div v-if="memberLoading" class="empty small">读取中…</div>
+        <div v-if="memberLoading" class="ub-empty small">读取中…</div>
         <template v-else-if="members">
           <p class="desc">共 {{ members.total }} 人，最多展示前 {{ members.limit }} 人。</p>
           <div class="member-list">
@@ -297,12 +323,12 @@ onMounted(load)
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  background: var(--bg, #f7f8f6);
+  background: var(--ub-canvas);
 }
 .nav-title {
   flex: 1;
   text-align: center;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .icon {
   width: 32px;
@@ -327,7 +353,7 @@ onMounted(load)
 .intro p {
   margin: 0;
   max-width: 620px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.55;
 }
@@ -335,10 +361,10 @@ onMounted(load)
   display: grid;
   gap: 12px;
 }
-.card {
-  border: 1px solid var(--line, #e6e8e2);
+.ub-card {
+  border: 1px solid var(--ub-border);
   border-radius: 16px;
-  background: var(--card, #fff);
+  background: var(--ub-surface);
   padding: 16px;
   margin-bottom: 12px;
 }
@@ -348,25 +374,25 @@ onMounted(load)
   align-items: center;
   gap: 10px;
 }
-.chip {
+.ub-tag {
   padding: 4px 8px;
   border-radius: 999px;
-  background: #e5f5eb;
-  color: #2f6b4f;
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
   font-size: 12px;
 }
-.chip.off {
-  background: #f1f3ee;
-  color: #6b7280;
+.ub-tag.off {
+  background: var(--ub-field-soft);
+  color: var(--ub-sub);
 }
 .code {
   margin-top: 5px;
-  color: #9ca3af;
+  color: var(--ub-faint);
   font-size: 12px;
 }
 .desc {
   margin: 8px 0;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.55;
 }
@@ -377,11 +403,11 @@ onMounted(load)
   margin-bottom: 10px;
 }
 .tags span {
-  background: #f1f4ec;
+  background: var(--ub-field-soft);
   border-radius: 999px;
   padding: 4px 8px;
   font-size: 11px;
-  color: #4b5563;
+  color: var(--ub-sub);
 }
 .actions {
   display: flex;
@@ -398,16 +424,16 @@ onMounted(load)
   cursor: pointer;
 }
 .primary {
-  background: #2f6b4f;
+  background: var(--ub-success);
   color: #fff;
 }
 .ghost {
   background: transparent;
-  border-color: var(--line, #e6e8e2);
+  border-color: var(--ub-border);
   color: inherit;
 }
 .ghost.danger {
-  color: #a14b3d;
+  color: var(--ub-danger);
 }
 .form {
   margin-top: 18px;
@@ -422,18 +448,18 @@ onMounted(load)
   display: grid;
   gap: 5px;
   font-size: 13px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
 .grid input,
 .grid select {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--line, #e6e8e2);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
   padding: 8px 9px;
   font: inherit;
   color: inherit;
-  background: var(--card, #fff);
+  background: var(--ub-surface);
 }
 .grid .wide,
 .checks.wide {
@@ -461,12 +487,12 @@ onMounted(load)
   flex-wrap: wrap;
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid var(--line, #e6e8e2);
-  color: var(--muted, #6b7280);
+  border-top: 1px solid var(--ub-border);
+  color: var(--ub-sub);
   font-size: 12px;
 }
 .preview b {
-  color: #2f6b4f;
+  color: var(--ub-success);
 }
 .actions.end {
   justify-content: flex-end;
@@ -480,7 +506,7 @@ onMounted(load)
   display: flex;
   gap: 10px;
   align-items: center;
-  border: 1px solid var(--line, #e6e8e2);
+  border: 1px solid var(--ub-border);
   border-radius: 10px;
   padding: 9px 11px;
   font-size: 12px;
@@ -489,23 +515,23 @@ onMounted(load)
   font-size: 13px;
 }
 .member span {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   flex: 1;
 }
 .member em {
   font-style: normal;
-  color: #2f6b4f;
+  color: var(--ub-success);
 }
-.empty {
+.ub-empty {
   padding: 36px;
   text-align: center;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
-.empty.small {
+.ub-empty.small {
   padding: 16px;
 }
 .fine {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -517,4 +543,9 @@ onMounted(load)
     flex-direction: column;
   }
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .ub-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.ub-btn--primary,.ub-btn--secondary){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .ub-card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .list{gap:12px;}.ub-studio .head{flex-wrap:wrap;gap:8px;}.ub-studio .desc,.ub-studio .code{overflow-wrap:anywhere;line-height:1.65;}.ub-studio .preview{border:1px solid var(--ub-border);border-radius:13px;padding:14px;}.ub-studio .member-list{max-height:320px;overflow:auto;overscroll-behavior:contain;}.ub-studio .member{padding-block:10px;}.ub-studio .checks{gap:8px;}.ub-studio .form{min-width:0;}
 </style>

@@ -36,6 +36,7 @@ vi.mock('../src/api', () => ({
     diagnostics: vi.fn(),
     updateConfig: vi.fn(),
     batchInvites: vi.fn(),
+    resetMemberPassword: vi.fn(),
   },
   resourceApi: { remove: vi.fn() },
   inspirationApi: {},
@@ -76,7 +77,7 @@ describe('邮件任务：胶囊筛选 + 状态徽章', () => {
     wrapper = mount(EmailJobsView)
     await flushPromises()
     expect(wrapper.find('select').exists()).toBe(false)
-    const pills = wrapper.findAll('.pill')
+    const pills = wrapper.findAll('.ub-pill')
     expect(pills).toHaveLength(7)
     expect(pills.map((p) => p.text())).toEqual([
       '全部状态',
@@ -97,10 +98,10 @@ describe('邮件任务：胶囊筛选 + 状态徽章', () => {
     wrapper = mount(EmailJobsView)
     await flushPromises()
     const first = wrapper.findAll('.email-row')[0]
-    expect(first.find('.tag.st-failed').text()).toBe('发送失败')
+    expect(first.find('.ub-tag.st-failed').text()).toBe('发送失败')
     expect(first.find('.err').text()).toBe('SMTP 超时')
     expect(first.findAll('button').some((b) => b.text() === '重新发送')).toBe(true)
-    expect(wrapper.findAll('.email-row')[1].find('.tag.st-sent').text()).toBe('已发送')
+    expect(wrapper.findAll('.email-row')[1].find('.ub-tag.st-sent').text()).toBe('已发送')
   })
 
   it('刷新改图标按钮，空态有引导文案', async () => {
@@ -113,7 +114,7 @@ describe('邮件任务：胶囊筛选 + 状态徽章', () => {
     wrapper.unmount()
     wrapper = mount(EmailJobsView)
     await flushPromises()
-    expect(wrapper.get('.empty').text()).toContain('还没有邮件任务，有通知要发时会出现在这里')
+    expect(wrapper.get('.ub-empty').text()).toContain('还没有邮件任务，有通知要发时会出现在这里')
   })
 })
 
@@ -138,7 +139,7 @@ describe('资料审核：胶囊筛选 + 审核卡片', () => {
     wrapper = mount(ResourceReviewView)
     await flushPromises()
     expect(wrapper.find('select').exists()).toBe(false)
-    const pills = wrapper.findAll('.pill')
+    const pills = wrapper.findAll('.ub-pill')
     expect(pills.map((p) => p.text())).toEqual(['待审核', '已通过', '已驳回', '全部'])
     await pills[1].trigger('click')
     expect(adminApi.resourceQueue).toHaveBeenLastCalledWith('approved', 0)
@@ -147,9 +148,9 @@ describe('资料审核：胶囊筛选 + 审核卡片', () => {
   it('审核卡片有状态徽章与分类 chip，通过/驳回并排', async () => {
     wrapper = mount(ResourceReviewView)
     await flushPromises()
-    const card = wrapper.get('.review-card')
-    expect(card.find('.tag.st-pending').text()).toBe('待审核')
-    expect(card.find('.cat-chip').text()).toBe('数学')
+    const card = wrapper.get('.b-review-card')
+    expect(card.find('.ub-tag.st-pending').text()).toBe('待审核')
+    expect(card.findAll('.ub-tag')[1].text()).toBe('数学')
     expect(card.text()).toContain('有已公开版本')
     const actions = card.get('.review-actions').findAll('button')
     expect(actions.map((b) => b.text())).toEqual(['驳回', '通过并公开'])
@@ -159,7 +160,7 @@ describe('资料审核：胶囊筛选 + 审核卡片', () => {
     adminApi.resourceQueue.mockResolvedValue({ items: [], next: null })
     wrapper = mount(ResourceReviewView)
     await flushPromises()
-    expect(wrapper.get('.empty').text()).toContain('这个队列是空的，没有等着审核的资料')
+    expect(wrapper.get('.ub-empty').text()).toContain('这个队列是空的，没有等着审核的资料')
   })
 })
 
@@ -252,9 +253,9 @@ describe('设置、日志与运行状态：开关 / 步进器 / 徽章 / 日志�
     await flushPromises()
     const diags = wrapper.findAll('.diag-row')
     expect(diags[0].text()).toContain('就绪')
-    expect(diags[0].find('.tag.ok').exists()).toBe(true)
+    expect(diags[0].find('.ub-tag.ok').exists()).toBe(true)
     expect(diags[2].text()).toContain('未配置')
-    expect(diags[2].find('.tag.bad').exists()).toBe(true)
+    expect(diags[2].find('.ub-tag.bad').exists()).toBe(true)
     expect(diags[3].text()).toContain('已配置')
     const log = wrapper.get('.log-row')
     expect(log.text()).toContain('member.create')
@@ -265,7 +266,7 @@ describe('设置、日志与运行状态：开关 / 步进器 / 徽章 / 日志�
     mockOps([])
     wrapper = mount(AdminOperationsView)
     await flushPromises()
-    const empties = wrapper.findAll('.empty').map((e) => e.text())
+    const empties = wrapper.findAll('.ub-empty').map((e) => e.text())
     expect(empties).toContain('还没有操作日志，管理员的操作会记在这里')
   })
 })
@@ -398,11 +399,29 @@ describe('后台删除操作：邀请码与公告先二次确认', () => {
     expect(adminApi.deleteAnnouncement).toHaveBeenCalledWith(7)
   })
 
+  it('重置密码按钮把当前成员传给弹窗并提交该成员', async () => {
+    adminApi.resetMemberPassword.mockResolvedValue({})
+    await mountAdmin()
+    await wrapper.findAll('.tabs button')[1].trigger('click')
+    await wrapper.get('button[title="重置密码"]').trigger('click')
+    expect(wrapper.text()).toContain('重置「成员1」密码')
+    const input = wrapper
+      .findAll('input')
+      .find((row) => row.attributes('placeholder')?.includes('8-64'))
+    await input.setValue('newpass123')
+    await wrapper
+      .findAll('button')
+      .find((row) => row.text() === '确认重置')
+      .trigger('click')
+    await flushPromises()
+    expect(adminApi.resetMemberPassword).toHaveBeenCalledWith(1, 'newpass123')
+  })
+
   it('成员为空时显示引导空态', async () => {
     adminApi.members.mockResolvedValue([])
     await mountAdmin()
     await wrapper.findAll('.tabs button')[1].trigger('click')
     expect(wrapper.findAll('.member-row')).toHaveLength(0)
-    expect(wrapper.get('.empty').text()).toContain('还没有成员，先生成邀请码发给研友吧')
+    expect(wrapper.get('.ub-empty').text()).toContain('还没有成员，先生成邀请码发给研友吧')
   })
 })

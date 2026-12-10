@@ -1,11 +1,26 @@
 import { defineStore } from 'pinia'
 import { authApi } from '../api'
-import { afterLogin, afterLogout, waitForGuestActivation } from '../sync/account'
+import {
+  afterLogout,
+  beginAccountSwitch,
+  finishAccountSwitch,
+  rollbackAccountSwitch,
+  startAccountSync,
+  waitForGuestActivation,
+} from '../sync/account'
 
 // 只缓存非敏感的展示资料；access token 常驻内存，refresh token 在 httpOnly Cookie
 const SESSION_KEY = 'yanshi:session'
 const LEGACY_KEY = 'yanshi:auth'
 const refreshRequests = new WeakMap()
+// 登录态切换（acceptSession/logout）严格串行，避免并发切换时
+// token/user 与本地库分别落到不同账号。
+let sessionSwitchChain = Promise.resolve()
+function serializeSessionSwitch(task) {
+  const run = sessionSwitchChain.then(task, task)
+  sessionSwitchChain = run.catch(() => {})
+  return run
+}
 
 function loadCachedUser() {
   try {
@@ -37,15 +52,40 @@ export const useAuthStore = defineStore('auth', {
       if (this.user) localStorage.setItem(SESSION_KEY, JSON.stringify(this.user))
       else localStorage.removeItem(SESSION_KEY)
     },
-    async acceptSession({ access_token, user }) {
+    acceptSession(session) {
+      return serializeSessionSwitch(() => this.acceptSessionInner(session))
+    },
+    async acceptSessionInner({ access_token, user }) {
       const sync = await import('../sync/engine')
       await sync.pauseSyncForAccountSwitch()
+      const previous = { accessToken: this.accessToken, user: this.user }
       try {
         await waitForGuestActivation()
+        // 先切本地库，成功后才落登录态；载入失败则整体回滚，
+        // 不出现「已登录但本地库仍是游客/旧账号」。
+        await beginAccountSwitch(user)
         this.accessToken = access_token
         this.user = user
+        this.vipNow = Date.now()
+        const { adminOnly } = await finishAccountSwitch(user)
         this.persist()
-        await afterLogin(user.id)
+        // 至此登录态与本地库已一致；同步启动失败不回滚登录，
+        // resumeSyncAfterAccountSwitch 会再调度一轮同步。
+        await startAccountSync(adminOnly).catch((e) =>
+          console.warn('登录后同步启动失败，稍后重试', e?.message || e),
+        )
+      } catch (error) {
+        this.accessToken = previous.accessToken
+        this.user = previous.user
+        this.persist()
+        try {
+          await rollbackAccountSwitch(previous.user)
+        } catch {
+          // 回滚也失败时 fail-closed：清登录态并切游客库，不带错位状态继续。
+          this.clear()
+          await afterLogout().catch(() => {})
+        }
+        throw error
       } finally {
         sync.resumeSyncAfterAccountSwitch()
       }
@@ -149,7 +189,10 @@ export const useAuthStore = defineStore('auth', {
       if (this.user?.id === owner) this.mergeServerUser(data, revision)
       return this.user
     },
-    async logout() {
+    logout() {
+      return serializeSessionSwitch(() => this.logoutInner())
+    },
+    async logoutInner() {
       const sync = await import('../sync/engine')
       await sync.pauseSyncForAccountSwitch()
       try {

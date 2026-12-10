@@ -8,16 +8,19 @@
 - focus：一次有效专注会话（实际时长 >= 25 分钟、非冲突）+10，
   ref=专注会话记录 id；由 services/session_records.refresh_facts 在
   会话事实落库时发放。历史会话在下一次同步时一次性补发（每会话一次）。
-- task：任务由未完成变为已完成 +5，ref=任务记录 id#新 revision；
+- task：任务由未完成变为已完成 +5，ref=任务记录 id（同一任务只发一次，
+  取消完成再完成不重复发）；
   由 services/sync.execute_commands 在 done 0→1 跃迁时发放。
 - checkin：每日打卡 +5，ref=打卡日期；由 v3 打卡端点发放，重复打卡不发。
-- paper：记录一次套卷得分 +5，ref=套卷记录 id；由 v3 套卷端点发放。
-- review：提交一次专注复盘 +2，ref=复盘记录 id；由 v3 复盘端点发放。
+- paper：记录一次套卷得分 +5，ref=年份:科目:刷次自然键（删后重建不重复发）；
+  由 v3 套卷端点发放。
+- review：提交一次专注复盘 +2，ref=专注会话 id（同一会话只发一次，且须有
+  真实专注会话事实）；由 v3 复盘端点发放，会话后到时由 refresh_facts 补发。
 
 兑换不走事件表：余额 = star_events 合计 − redemptions 合计。
 """
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from ..models.v3 import Redemption, StarEvent
@@ -58,6 +61,28 @@ def award_stars(db, user_id: int, source: str, ref: str) -> bool:
     except IntegrityError:
         return False
     return True
+
+
+def award_task_stars(db, user_id: int, task_id: str) -> bool:
+    """任务完成星光：同一任务只发一次。
+
+    历史 ref 形如 ``任务id#revision``（取消再完成可重复发），新 ref 只用
+    任务 id；发放前同时查两种形态，避免上线后老任务再发一次。
+    """
+    legacy = task_id.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    exists = db.scalar(
+        select(StarEvent.id).where(
+            StarEvent.user_id == user_id,
+            StarEvent.source == "task",
+            or_(
+                StarEvent.ref == task_id,
+                StarEvent.ref.like(f"{legacy}#%", escape="\\"),
+            ),
+        )
+    )
+    if exists is not None:
+        return False
+    return award_stars(db, user_id, "task", task_id)
 
 
 def star_balance(db, user_id: int) -> int:

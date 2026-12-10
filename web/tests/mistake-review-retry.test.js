@@ -33,7 +33,7 @@ function expectScheduledAgain() {
   expect(wrapper.get('.stage-text').text()).toMatch(/^第 2 \/ \d+ 轮复习$/)
   expect(wrapper.get('.stage-next').text()).toBe('30 分钟后复习')
   expect(wrapper.get('.due-num').text()).toBe('1 道待复习')
-  expect(wrapper.get('.review-actions button.btn-ghost').element.disabled).toBe(true)
+  expect(wrapper.get('.review-actions button.ub-btn--ghost').element.disabled).toBe(true)
 }
 
 afterEach(async () => {
@@ -89,7 +89,7 @@ it('到期错题点击还没记住后回退一轮，保留历史且重载后排�
 
   await openMistake(target.content)
   expect(wrapper.get('.stage-text').text()).toMatch(/^第 3 \/ \d+ 轮复习$/)
-  const forget = wrapper.get('.review-actions button.btn-ghost')
+  const forget = wrapper.get('.review-actions button.ub-btn--ghost')
   expect(forget.text()).toContain('还没记住')
   expect(forget.element.disabled).toBe(false)
   await forget.trigger('click')

@@ -23,7 +23,23 @@ def upgrade():
         sa.Column('id',sa.String(100),primary_key=True),sa.Column('node_name',sa.String(80),nullable=False),
         sa.Column('target_date',sa.String(10),nullable=False),sa.Column('show_on_home',sa.Boolean(),nullable=False,server_default='1'),
         sa.Column('custom_msg',sa.String(500),nullable=False,server_default=''))
-    op.drop_index('ix_schools_key',table_name='schools')
+    # IF EXISTS：索引被手工删过时也不崩（与下方重复 key 防御配套）。
+    op.execute('DROP INDEX IF EXISTS ix_schools_key')
+    # 防御：正常路径 key 原为全局唯一、不可能重复；但手工改库/索引被删后
+    # 可能存在重复 key，此时新增 (owner_id,key) 唯一约束（存量 owner_id
+    # 全为 NULL）会直接失败。保留 id 最小的一行，其余改名保留数据并记录。
+    import logging
+    dup_rows=db.execute(sa.text(
+        'SELECT id,key FROM schools WHERE id NOT IN '
+        '(SELECT MIN(id) FROM schools GROUP BY key) ORDER BY id')).all()
+    for dup_id,dup_key in dup_rows:
+        suffix=f'#dup{dup_id}'
+        new_key=(dup_key[:40-len(suffix)]+suffix)
+        db.execute(sa.text('UPDATE schools SET key=:new WHERE id=:id'),
+                   {'new':new_key,'id':dup_id})
+        logging.getLogger('alembic.runtime.migration').warning(
+            'f9b1d3e5a7c9: duplicate schools.key %r (id=%s) renamed to %r',
+            dup_key,dup_id,new_key)
     with op.batch_alter_table('schools') as batch:
         batch.add_column(sa.Column('owner_id',sa.Integer(),sa.ForeignKey('users.id',name='fk_school_owner'),nullable=True))
         batch.create_unique_constraint('uq_school_owner_key',['owner_id','key'])

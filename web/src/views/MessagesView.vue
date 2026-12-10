@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
@@ -24,9 +24,12 @@ const { toast } = useToast()
 const rows = ref([])
 const loading = ref(true)
 const loadingMore = ref(false)
+const refreshing = ref(false)
 const hasMore = ref(false)
 const detail = ref(null)
 const PAGE_SIZE = 50
+let refreshPending = false
+let active = true
 const loadedUnread = computed(() => rows.value.filter((m) => !m.is_read).length)
 const unreadHint = computed(() => notifications.unread > loadedUnread.value)
 
@@ -41,20 +44,34 @@ function fmtTime(v) {
   return fmtDateTime(v)
 }
 
-async function load() {
+async function refreshWhenIdle() {
+  if (!active || !refreshPending || detail.value || loadingMore.value || refreshing.value) return
+  refreshPending = false
+  refreshing.value = true
   try {
     const next = await messageApi.list(PAGE_SIZE)
+    const readIds = new Set(rows.value.filter((row) => row.is_read).map((row) => row.id))
+    for (const row of next) {
+      if (readIds.has(row.id)) row.is_read = true
+    }
     rows.value = next
     hasMore.value = next.length === PAGE_SIZE
   } catch (e) {
     toast(e.message)
   } finally {
     loading.value = false
+    refreshing.value = false
+    void refreshWhenIdle()
   }
 }
 
+function requestRefresh() {
+  refreshPending = true
+  void refreshWhenIdle()
+}
+
 async function loadEarlier() {
-  if (!rows.value.length || loadingMore.value || !hasMore.value) return
+  if (!rows.value.length || refreshing.value || loadingMore.value || !hasMore.value) return
   loadingMore.value = true
   try {
     const before = rows.value[rows.value.length - 1].id
@@ -66,6 +83,7 @@ async function loadEarlier() {
     toast(e.message)
   } finally {
     loadingMore.value = false
+    void refreshWhenIdle()
   }
 }
 
@@ -75,6 +93,8 @@ async function open(row) {
     try {
       const next = await messageApi.read(row.id)
       Object.assign(row, next)
+      const current = rows.value.find((item) => item.id === row.id)
+      if (current && current !== row) Object.assign(current, next)
       await notifications.refresh()
     } catch {
       /* 已读失败不阻断查看 */
@@ -102,39 +122,34 @@ function goLink() {
   router.push(link)
 }
 
-onMounted(load)
-watch(
-  () => live.messagesSeq,
-  () => {
-    if (detail.value) {
-      void notifications.refresh()
-      return
-    }
-    void load()
-  },
-)
+onMounted(requestRefresh)
+onBeforeUnmount(() => {
+  active = false
+})
+watch(() => live.messagesSeq, requestRefresh)
+watch(detail, refreshWhenIdle)
 </script>
 
 <template>
-  <div>
-    <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">消息中心</div>
-      <button class="read-all" @click="readAll"><CheckCheck :size="15" />全部已读</button>
+  <div class="b-root">
+    <div class="b-nav">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <div class="b-nav-title">消息中心</div>
+      <button class="ub-btn ub-btn--ghost ub-btn--sm b-read-all" @click="readAll"><CheckCheck :size="15" />全部已读</button>
     </div>
 
-    <div class="page">
-      <p class="msg-scope">
+    <div class="ub-page ub-page--narrow b-page">
+      <p class="ub-alert b-msg-scope">
         当前显示最近 {{ rows.length }} 条{{
           hasMore ? '，更早消息可继续加载' : ''
         }}。未读数统计账号内全部消息{{
           unreadHint ? '，其中包含尚未加载的更早消息' : ''
         }}。“全部已读”会标记账号内全部消息（含未加载）。
       </p>
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!rows.length" class="empty">还没有消息</div>
-      <div v-else class="card list">
-        <div v-for="m in rows" :key="m.id" class="msg-row" @click="open(m)">
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="!rows.length" class="ub-empty">还没有消息</div>
+      <div v-else class="ub-card b-list">
+        <div v-for="m in rows" :key="m.id" class="msg-row" :class="{ 'ub-unread': !m.is_read }" role="button" tabindex="0" :aria-label="`${m.is_read ? '已读' : '未读'}：${m.title}`" @keydown.enter.self.prevent="open(m)" @keydown.space.self.prevent="open(m)" @click="open(m)">
           <span class="msg-ic" :class="KIND[m.kind]?.cls">
             <component :is="KIND[m.kind]?.icon || Bell" :size="17" />
           </span>
@@ -147,15 +162,20 @@ watch(
           </div>
           <span v-if="!m.is_read" class="unread-dot"></span>
         </div>
-        <button v-if="hasMore" class="load-earlier" :disabled="loadingMore" @click="loadEarlier">
+        <button
+          v-if="hasMore"
+          class="ub-btn ub-btn--ghost ub-btn--sm b-load-earlier"
+          :disabled="loadingMore || refreshing"
+          @click="loadEarlier"
+        >
           {{ loadingMore ? '加载中…' : '加载更早消息' }}
         </button>
       </div>
     </div>
 
-    <div v-if="detail" class="mask" @click.self="detail = null">
-      <div class="sheet">
-        <div class="detail-kind">
+    <div v-if="detail" class="b-mask" @click.self="detail = null">
+      <div class="b-sheet">
+        <div class="ub-tag ub-tag--blue">
           {{
             detail.kind === 'apply'
               ? '功能申请'
@@ -169,10 +189,10 @@ watch(
         <div class="detail-title">{{ detail.title }}</div>
         <div class="detail-time">{{ fmtTime(detail.created_at) }}</div>
         <div class="detail-content">{{ detail.content }}</div>
-        <button v-if="detail.link" class="btn btn-primary btn-block" @click="goLink">
+        <button v-if="detail.link" class="ub-btn ub-btn--primary ub-btn--block" @click="goLink">
           去看看<ChevronRight :size="16" />
         </button>
-        <button class="btn btn-ghost btn-block mt8" @click="detail = null">关闭</button>
+        <button class="ub-btn ub-btn--ghost ub-btn--block b-mt8" @click="detail = null">关闭</button>
       </div>
     </div>
   </div>
@@ -180,72 +200,35 @@ watch(
 
 <style scoped>
 @media (min-width: 960px) {
-  .nav,
-  .page {
+  .b-nav,
+  .b-page {
     max-width: 900px;
     margin: 0 auto;
     padding-left: 0;
     padding-right: 0;
   }
-  .nav {
+  .b-nav {
     padding-top: 28px;
     padding-bottom: 8px;
   }
 }
-.back {
-  border: none;
-  background: #fff;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
-}
-.read-all {
-  margin-left: auto;
-  border: none;
-  background: none;
-  color: var(--primary);
-  font-size: 14px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  cursor: pointer;
-}
-.list {
-  padding: 2px 16px;
-}
-.msg-scope {
+.b-read-all { margin-left: auto; color: var(--ub-link); }
+.b-list { padding-block: var(--ub-space-1); }
+.b-msg-scope {
   margin: 0 0 12px;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.load-earlier {
-  display: block;
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: var(--primary);
-  font-size: 14px;
-  padding: 14px 0;
-  cursor: pointer;
-}
-.load-earlier:disabled {
-  color: var(--faint);
-  cursor: default;
-}
+.b-load-earlier { width: 100%; color: var(--ub-link); }
 .msg-row {
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--line);
+  min-height: 56px;
+  padding: var(--ub-space-3) var(--ub-space-2);
+  border-radius: var(--ub-radius-sm);
+  border-bottom: 1px solid var(--ub-hairline);
   cursor: pointer;
 }
 .msg-row:last-child {
@@ -261,20 +244,20 @@ watch(
   flex-shrink: 0;
 }
 .k-apply {
-  background: #eef0fe;
-  color: var(--purple);
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
 }
 .k-vip {
-  background: #fff3df;
-  color: var(--accent-deep);
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
 .k-content {
-  background: #fdecec;
-  color: var(--red);
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 .k-system {
-  background: #e6f0fb;
-  color: var(--primary);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
 }
 .msg-main {
   flex: 1;
@@ -287,18 +270,18 @@ watch(
 }
 .msg-title {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
   flex: 1;
 }
 .msg-time {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   flex-shrink: 0;
 }
 .msg-preview {
   margin-top: 3px;
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   line-height: 1.55;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -308,45 +291,48 @@ watch(
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--tomato);
+  background: var(--ub-danger);
   margin-top: 6px;
   flex-shrink: 0;
 }
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 150;
-}
-.sheet {
-  width: 100%;
-  max-width: 520px;
-  background: #fff;
-  border-radius: 22px 22px 0 0;
-  padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
-}
-.detail-kind {
-  font-size: 12px;
-  color: var(--faint);
-}
 .detail-title {
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 650;
   margin-top: 4px;
 }
 .detail-time {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 4px;
 }
 .detail-content {
   margin: 14px 0 18px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.8;
   white-space: pre-wrap;
 }
+
+@media (hover: hover) and (pointer: fine) { .msg-row:hover { background: var(--ub-blue-soft); } }
+.msg-row.ub-unread { background: var(--ub-blue-soft); }
+/* Unbound B组：页面骨架（规范 §7）——布局差异留本地，颜色/圆角/阴影只引令牌 */
+.b-root{background:var(--ub-canvas);color:var(--ub-ink);font-family:var(--ub-font-sans);min-height:100%;}
+.b-nav{display:flex;align-items:center;gap:var(--ub-space-3);max-width:1160px;margin-inline:auto;padding:var(--ub-space-5) var(--ub-page-pad) 0;box-sizing:border-box;}
+.b-nav-title{flex:1;min-width:0;font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);line-height:var(--ub-leading-tight);color:var(--ub-ink);overflow-wrap:anywhere;}
+.b-nav-sub{font-size:var(--ub-text-sm);color:var(--ub-faint);margin-top:2px;}
+.b-nav-actions{display:flex;gap:var(--ub-space-2);}
+.b-page{padding-top:var(--ub-space-4);padding-bottom:calc(var(--tabbar-h,0px) + var(--ub-space-8));}
+.b-mt8{margin-top:var(--ub-space-2);}
+.b-mt16{margin-top:var(--ub-space-4);}
+.b-section-title{margin:var(--ub-space-6) 0 var(--ub-space-3);}
+.b-danger{color:var(--ub-danger);}
+.b-sheet-title{font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);margin-bottom:var(--ub-space-4);}
+.b-sheet-tip{color:var(--ub-sub);font-size:var(--ub-text-sm);line-height:var(--ub-leading-normal);}
+.b-sheet-foot{display:flex;gap:var(--ub-space-3);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--ub-space-5);}
+@keyframes ub-b-sheet-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.b-root :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ub-focus);outline-offset:3px;}
+.b-root :is(button,a,[role='button']){-webkit-tap-highlight-color:transparent;}
+.b-root input[type='checkbox'],.b-root input[type='radio']{width:20px;height:20px;accent-color:var(--ub-blue);flex-shrink:0;}
+@media (max-width:720px){.b-nav{padding-inline:var(--ub-space-4);}.b-sheet{padding:var(--ub-space-5);border-radius:var(--ub-radius-xl);}}
+@media (prefers-reduced-motion:reduce){.b-root :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 </style>

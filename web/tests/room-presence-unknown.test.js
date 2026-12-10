@@ -8,7 +8,10 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '4' }, name: 'room-detail' }),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
 }))
-vi.mock('../src/api', () => ({ roomApi: { get: vi.fn() } }))
+vi.mock('../src/api', () => ({
+  roomApi: { get: vi.fn() },
+  publicApi: { config: vi.fn(async () => ({ features: ['text_room', 'av_room'] })) },
+}))
 vi.mock('../src/stores/auth', () => ({
   useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }),
 }))
@@ -48,7 +51,7 @@ it.each([
   wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
   await flushPromises()
 
-  const card = wrapper.get('.seat-card.filled')
+  const card = wrapper.get('.b-seat-card.filled')
   expect(card.get('.seat-name').text()).toContain('合成研友')
   expect(card.get('.seat-state').text()).toBe(expected)
 })

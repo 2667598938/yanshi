@@ -116,10 +116,19 @@ def config_get(db, key, default=None):
         return row.config_value
 
 
-def invite_dict(row):
+def mask_invite_code(code):
+    """邀请码脱敏展示：只保留末 2 位，存量明文 hint 也在此兜底脱敏。"""
+    code = code or ""
+    if "*" in code:
+        return code
+    return "*" * max(0, len(code) - 2) + code[-2:] if len(code) > 2 else "**"
+
+
+def invite_dict(row, code=None):
+    # code 仅在生成时一次性返回明文；列表/存量一律脱敏，DB 只存哈希+脱敏 hint。
     return {
         "id": row.id,
-        "code": row.hint,
+        "code": code if code is not None else mask_invite_code(row.hint),
         "kind": row.kind,
         "remark": row.remark,
         "created_by": row.created_by,
@@ -732,10 +741,10 @@ def create_invite(
     expires_at = None
     if body.expires_days:
         expires_at = utcnow() + timedelta(days=body.expires_days)
-    # 注册码/VIP码按哈希匹配，既有hint用于管理员复制；独立小组令牌只返回一次且不保存明文
+    # 只存哈希与脱敏 hint；明文仅在本次响应返回一次，管理员需当场复制。
     row = Invite(
         code_hash=digest(code.upper()),
-        hint=code,
+        hint=mask_invite_code(code),
         remark=body.remark,
         vip_days=body.vip_days or 0,
         kind=body.kind,
@@ -746,7 +755,7 @@ def create_invite(
     audit(db, request, "admin.create_invite", detail="生成1个邀请码")
     db.commit()
     db.refresh(row)
-    return ok(invite_dict(row))
+    return ok(invite_dict(row, code=code))
 
 
 @router.delete("/invites/{invite_id}")
@@ -1223,7 +1232,7 @@ def batch_invites(
         code = new_invite_code()
         row = Invite(
             code_hash=digest(code.upper()),
-            hint=code,
+            hint=mask_invite_code(code),
             remark=body.remark,
             vip_days=body.vip_days or 0,
             kind=body.kind,
@@ -1231,7 +1240,7 @@ def batch_invites(
             expires_at=utcnow() + timedelta(days=body.expires_days) if body.expires_days else None,
         )
         db.add(row)
-        rows.append(row)
+        rows.append((row, code))
     audit(db, request, "admin.batch_invites", detail=str(body.count))
     db.commit()
-    return ok([invite_dict(row) for row in rows])
+    return ok([invite_dict(row, code=code) for row, code in rows])

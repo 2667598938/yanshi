@@ -35,9 +35,9 @@ const route = useRoute(),
   flex-wrap: wrap;
   gap: 6px 16px;
   padding: 7px 12px;
-  background: var(--card, #fff);
-  border-bottom: 1px solid var(--line);
-  color: var(--ink);
+  background: var(--ub-surface);
+  border-bottom: 1px solid var(--ub-hairline);
+  color: var(--ub-ink);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -49,7 +49,7 @@ a {
 button {
   border: 0;
   background: transparent;
-  color: var(--sub);
+  color: var(--ub-link);
   text-decoration: underline;
   font: inherit;
   cursor: pointer;

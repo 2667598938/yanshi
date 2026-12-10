@@ -126,7 +126,7 @@ const rates = computed(() => {
   <section aria-labelledby="ai-overview-title">
     <div class="ai-section-head">
       <h2 id="ai-overview-title">运行概览</h2>
-      <button class="btn btn-outline btn-sm" :disabled="busy" @click="run(load)">
+      <button class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy" @click="run(load)">
         <RefreshCw :size="16" /> 刷新
       </button>
     </div>

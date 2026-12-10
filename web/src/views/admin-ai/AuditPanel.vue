@@ -166,7 +166,7 @@ onMounted(() => load())
   <div>
     <div class="ai-section-head">
       <h3>配置审计</h3>
-      <button class="btn btn-outline btn-sm" :disabled="busy" @click="load(page)">
+      <button class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy" @click="load(page)">
         <RefreshCw :size="16" /> 刷新
       </button>
     </div>

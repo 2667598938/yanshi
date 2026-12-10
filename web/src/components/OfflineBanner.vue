@@ -41,8 +41,9 @@ onUnmounted(() => {
   justify-content: center;
   gap: 6px;
   padding: calc(6px + env(safe-area-inset-top)) 12px 6px;
-  background: #3b3425;
-  color: #f6e7c4;
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
+  border-bottom: 1px solid var(--ub-hairline);
   font-size: 12px;
   letter-spacing: 0.2px;
 }

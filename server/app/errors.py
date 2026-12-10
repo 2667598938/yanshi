@@ -1,5 +1,6 @@
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException
 
 
@@ -16,6 +17,17 @@ def ok(data=None):
     return {"code": 0, "message": "ok", "data": data}
 
 
+def is_database_locked(exc):
+    """判断异常是否为 SQLite busy/locked（含 BUSY_SNAPSHOT）。"""
+    orig = getattr(exc, "orig", None) or exc
+    code = getattr(orig, "sqlite_errorcode", None)
+    if code is not None:
+        # SQLITE_BUSY=5, SQLITE_LOCKED=6（含扩展码如 BUSY_SNAPSHOT=517）
+        return code & 0xFF in (5, 6)
+    message = str(orig).lower()
+    return "database is locked" in message or "database table is locked" in message
+
+
 def install_errors(app):
     @app.exception_handler(ApiError)
     async def api_error(_, exc):
@@ -26,6 +38,23 @@ def install_errors(app):
                 "message": exc.message,
                 "detail": exc.detail,
                 "data": exc.data,
+            },
+        )
+
+    # 写锁竞争兜底：busy_timeout 等待后仍 locked 时给明确 503，
+    # 而不是裸 500；客户端可按 Retry-After 重试（写路径均幂等或有状态校验）。
+    @app.exception_handler(OperationalError)
+    async def database_locked(_, exc):
+        if not is_database_locked(exc):
+            raise exc
+        return JSONResponse(
+            status_code=503,
+            headers={"Retry-After": "1"},
+            content={
+                "code": 50301,
+                "message": "系统繁忙，请稍后重试",
+                "detail": "database is locked",
+                "data": None,
             },
         )
 

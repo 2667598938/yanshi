@@ -114,15 +114,15 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <div class="nav">
-      <button class="back" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">活动中心</div>
-      <button class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+  <div class="b-root">
+    <div class="b-nav">
+      <button class="ub-icon-btn" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
+      <div class="b-nav-title">活动中心</div>
+      <button class="ub-icon-btn" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
 
-    <div class="page">
-      <div class="hero">
+    <div class="ub-page ub-page--narrow b-page">
+      <div class="ub-card ub-card--lg b-hero">
         <Trophy :size="26" />
         <div>
           <h2>研时活动中心</h2>
@@ -130,21 +130,21 @@ onMounted(load)
         </div>
       </div>
 
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!campaigns.length" class="empty">
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="!campaigns.length" class="ub-empty b-empty-card">
         <Gift :size="32" />
         <p>当前没有进行中的活动</p>
         <small>活动发布后会在这里出现，并同步站内消息。</small>
       </div>
       <div v-else class="campaign-list">
-        <article v-for="item in campaigns" :key="item.id" class="card campaign">
+        <article v-for="item in campaigns" :key="item.id" class="ub-card b-campaign">
           <div class="campaign-head">
             <div class="campaign-icon">{{ item.icon || '✦' }}</div>
             <div>
               <div class="campaign-title">{{ item.title }}</div>
               <div class="campaign-sub">{{ item.subtitle || item.description }}</div>
             </div>
-            <span class="reward">{{ rewardText(item) }}</span>
+            <span class="ub-tag ub-tag--warning b-reward">{{ rewardText(item) }}</span>
           </div>
           <div class="campaign-meta">
             <span v-if="item.starts_at"
@@ -157,32 +157,32 @@ onMounted(load)
           <div class="campaign-actions">
             <button
               v-if="item.eligible"
-              class="primary"
+              class="ub-btn ub-btn--primary"
               :disabled="busy === item.id"
               @click="claim(item)"
             >
               {{ busy === item.id ? '领取中…' : item.cta_label || '立即参与' }}
             </button>
-            <button v-else class="ghost" disabled>{{ item.reason || '暂不可参与' }}</button>
-            <button class="ghost" @click="openCta(item)">查看详情</button>
+            <button v-else class="ub-btn ub-btn--secondary" disabled>{{ item.reason || '暂不可参与' }}</button>
+            <button class="ub-btn ub-btn--secondary" @click="openCta(item)">查看详情</button>
           </div>
         </article>
       </div>
 
-      <section v-if="activeClaims.length" class="section">
+      <section v-if="activeClaims.length" class="ub-section b-section">
         <h3>我的参与记录</h3>
-        <div v-for="item in activeClaims" :key="item.claim_no" class="card row">
+        <div v-for="item in activeClaims" :key="item.claim_no" class="ub-card b-row">
           <div>
             <strong>{{ item.reward_snapshot?.campaign_title || '活动奖励' }}</strong>
             <small>{{ item.claim_no }} · {{ item.created_at?.slice(0, 10) }}</small>
           </div>
-          <span :class="['chip', item.status]">{{ statusText(item.status) }}</span>
+          <span :class="['ub-tag', item.status]">{{ statusText(item.status) }}</span>
         </div>
       </section>
 
-      <section v-if="availableCoupons.length" class="section">
+      <section v-if="availableCoupons.length" class="ub-section b-section">
         <h3>我的优惠券</h3>
-        <div v-for="item in availableCoupons" :key="item.id" class="card coupon">
+        <div v-for="item in availableCoupons" :key="item.id" class="ub-card b-coupon">
           <Ticket :size="20" />
           <div>
             <strong>{{ item.code }}</strong>
@@ -190,13 +190,13 @@ onMounted(load)
           </div>
           <button
             v-if="item.kind !== 'discount'"
-            class="primary"
+            class="ub-btn ub-btn--primary"
             :disabled="busy === item.id"
             @click="redeem(item)"
           >
             兑换
           </button>
-          <span v-else class="chip">下单抵扣</span>
+          <span v-else class="ub-tag">下单抵扣</span>
         </div>
       </section>
 
@@ -208,60 +208,25 @@ onMounted(load)
 </template>
 
 <style scoped>
-.page {
-  max-width: 860px;
-  margin: 0 auto;
-  padding: 16px 16px 80px;
-}
-.nav {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  background: var(--bg, #f7f8f6);
-}
-.back {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  padding: 4px;
-}
-.nav-title {
-  flex: 1;
-  text-align: center;
-  font-weight: 700;
-}
-.hero {
+.b-hero {
   display: flex;
   gap: 12px;
   align-items: center;
-  margin: 6px 0 18px;
-  padding: 18px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #fdf3dc, #f6f8f2);
+  margin-bottom: var(--ub-space-5);
 }
-.hero h2 {
+.b-hero h2 {
   margin: 0 0 4px;
   font-size: 19px;
 }
-.hero p {
+.b-hero p {
   margin: 0;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.55;
 }
 .campaign-list {
   display: grid;
   gap: 14px;
-}
-.card {
-  border: 1px solid var(--line, #e6e8e2);
-  border-radius: 16px;
-  background: var(--card, #fff);
-  padding: 16px;
 }
 .campaign-head {
   display: flex;
@@ -274,24 +239,24 @@ onMounted(load)
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: #fff4d8;
+  background: var(--ub-warning-soft);
   font-size: 20px;
 }
 .campaign-title {
-  font-weight: 700;
+  font-weight: 650;
   font-size: 16px;
 }
 .campaign-sub {
   margin-top: 4px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.5;
 }
-.reward {
+.b-reward {
   margin-left: auto;
   white-space: nowrap;
-  color: #8a5a00;
-  background: #fff6df;
+  color: var(--ub-warning);
+  background: var(--ub-warning-soft);
   padding: 4px 8px;
   border-radius: 999px;
   font-size: 12px;
@@ -302,91 +267,99 @@ onMounted(load)
   flex-wrap: wrap;
   gap: 8px 14px;
   margin: 12px 0;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
 }
 .campaign-actions {
   display: flex;
   gap: 10px;
 }
-.primary,
-.ghost {
-  border-radius: 10px;
-  padding: 9px 14px;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid transparent;
-}
-.primary {
-  background: #2f6b4f;
-  color: #fff;
-}
-.primary:disabled,
-.ghost:disabled {
-  opacity: 0.55;
-}
-.ghost {
-  background: transparent;
-  border-color: var(--line, #e6e8e2);
-  color: inherit;
-}
-.empty {
-  display: grid;
-  place-items: center;
-  gap: 8px;
-  padding: 60px 20px;
+.b-empty-card {
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  background: var(--ub-surface);
   text-align: center;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
-.section {
+.b-section {
   margin-top: 28px;
 }
-.section h3 {
+.b-section h3 {
   margin: 0 0 10px;
   font-size: 16px;
 }
-.row,
-.coupon {
+.b-row,
+.b-coupon {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 8px;
 }
-.row strong,
-.coupon strong {
+.b-row strong,
+.b-coupon strong {
   display: block;
   font-size: 14px;
 }
-.row small,
-.coupon small {
+.b-row small,
+.b-coupon small {
   display: block;
   margin-top: 3px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
 }
-.chip {
-  padding: 4px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  background: #f1f3ee;
+.ub-tag.granted {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
-.chip.granted {
-  background: #e5f5eb;
-  color: #2f6b4f;
+.ub-tag.pending {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
-.chip.pending {
-  background: #fff4d8;
-  color: #8a5a00;
-}
-.chip.rejected {
-  background: #fde8e8;
-  color: #a33a3a;
+.ub-tag.rejected {
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 .fineprint {
   margin-top: 24px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   line-height: 1.6;
+}
+
+/* Unbound B组：页面骨架（规范 §7）——布局差异留本地，颜色/圆角/阴影只引令牌 */
+.b-root{background:var(--ub-canvas);color:var(--ub-ink);font-family:var(--ub-font-sans);min-height:100%;}
+.b-nav{display:flex;align-items:center;gap:var(--ub-space-3);max-width:1160px;margin-inline:auto;padding:var(--ub-space-5) var(--ub-page-pad) 0;box-sizing:border-box;}
+.b-nav-title{flex:1;min-width:0;font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);line-height:var(--ub-leading-tight);color:var(--ub-ink);overflow-wrap:anywhere;}
+.b-page{padding-top:var(--ub-space-4);padding-bottom:calc(var(--tabbar-h,0px) + var(--ub-space-8));}
+.b-nav-sub{font-size:var(--ub-text-sm);color:var(--ub-faint);margin-top:2px;}
+.b-nav-actions{display:flex;gap:var(--ub-space-2);}
+.b-mt8{margin-top:var(--ub-space-2);}
+.b-mt16{margin-top:var(--ub-space-4);}
+.b-section-title{margin:var(--ub-space-6) 0 var(--ub-space-3);}
+.b-danger{color:var(--ub-danger);}
+.b-mask{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;background:rgba(23,38,60,.44);padding:var(--ub-space-4);box-sizing:border-box;}
+.b-sheet{box-sizing:border-box;width:100%;max-width:560px;max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--ub-surface);color:var(--ub-ink);border:1px solid var(--ub-border);border-radius:var(--ub-radius-2xl);box-shadow:var(--ub-shadow-raised);padding:var(--ub-space-6);animation:ub-b-sheet-in var(--ub-duration-control) var(--ub-ease-control) both;}
+.b-sheet-title{font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);margin-bottom:var(--ub-space-4);}
+.b-sheet-tip{color:var(--ub-sub);font-size:var(--ub-text-sm);line-height:var(--ub-leading-normal);}
+.b-sheet-foot{display:flex;gap:var(--ub-space-3);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--ub-space-5);}
+@keyframes ub-b-sheet-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.b-root :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ub-focus);outline-offset:3px;}
+.b-root :is(button,a,[role='button']){-webkit-tap-highlight-color:transparent;}
+.b-root input[type='checkbox'],.b-root input[type='radio']{width:20px;height:20px;accent-color:var(--ub-blue);flex-shrink:0;}
+@media (max-width:720px){.b-nav{padding-inline:var(--ub-space-4);}.b-sheet{padding:var(--ub-space-5);border-radius:var(--ub-radius-xl);}}
+@media (prefers-reduced-motion:reduce){.b-root :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-tag.pending {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
+}
+.ub-tag.granted {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
+}
+.ub-tag.rejected,
+.ub-tag.revoked {
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 </style>

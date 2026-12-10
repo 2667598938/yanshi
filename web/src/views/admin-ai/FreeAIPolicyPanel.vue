@@ -191,16 +191,16 @@ async function save() {
           @input="reset"
         />
       </label>
-      <button type="submit" class="btn btn-primary btn-sm" :disabled="busy">读取策略</button>
+      <button type="submit" class="ub-btn ub-btn--primary ub-btn--sm" :disabled="busy">读取策略</button>
     </form>
 
     <div v-if="form" class="ai-split-grid">
-      <section v-if="!isDefaultUser" aria-label="免费用量" class="ai-glass-card">
+      <section v-if="!isDefaultUser" aria-label="免费用量" class="ub-card">
         <div class="ai-section-head">
           <h3><Coins :size="16" aria-hidden="true" /> 免费用量</h3>
           <button
             type="button"
-            class="btn btn-outline btn-sm"
+            class="ub-btn ub-btn--secondary ub-btn--sm"
             :disabled="busy"
             @click="run(readUsage)"
           >
@@ -274,7 +274,7 @@ async function save() {
         </template>
       </section>
 
-      <div class="ai-glass-card">
+      <div class="ub-card">
         <div class="ai-section-head">
           <h3><Sliders :size="16" aria-hidden="true" /> 策略参数配置</h3>
         </div>
@@ -349,7 +349,7 @@ async function save() {
             <input v-model="form.paused" type="checkbox" :disabled="busy" /> 暂停新调用
           </label>
           <div class="ai-actions ai-dialog-actions">
-            <button type="submit" class="btn btn-primary btn-sm" :disabled="busy">保存策略</button>
+            <button type="submit" class="ub-btn ub-btn--primary ub-btn--sm" :disabled="busy">保存策略</button>
           </div>
         </form>
       </div>

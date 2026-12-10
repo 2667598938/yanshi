@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>研时 AI · 视觉动效演示</title>
 <style>
+/* 仅供离线预览页（scripts/build-neural-demo.mjs）使用的一代 .neural 样式。
+   应用内 AiView 根类为 .ai-assistant，不再打包这部分死样式。 */
 /* 研时 AI · Neural Expressive。所有规则限定在AI空间，主题不会污染学习页。 */
 .ai-wrap.neural {
   --n-bg: #101216;
@@ -1383,6 +1385,8 @@
     -webkit-text-fill-color: currentColor;
   }
 }
+/* 研时 AI 工作区（.ai-assistant）样式。一代 .neural 样式已移至
+   scripts/neural-demo.css，仅离线预览页使用。 */
 html.ai-neural-dark body {
   background: radial-gradient(circle at 20% 0%, #1a1f2e 0%, #0d0f14 55%, #090b0f 100%);
   color: #edf0f5;
@@ -1693,6 +1697,11 @@ body:has(.ai-assistant) .site-footer {
   max-width: 560px;
   margin: clamp(16px, 8vh, 68px) auto 16px;
   text-align: center;
+}
+
+.ai-assistant .ai-guide .unbound-fluid-visual {
+  width: min(72vw, 300px);
+  height: clamp(110px, 24vw, 178px);
 }
 
 .ai-assistant .chat-empty .ai-brand-icon {

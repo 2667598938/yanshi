@@ -13,7 +13,7 @@ def test_event_ticket_requires_login(client):
     ticket = client.post("/api/v1/events/ticket", headers=h(data["access_token"]))
     assert ticket.status_code == 200, ticket.text
     payload = ticket.json()["data"]
-    assert payload["expires_in"] == 60
+    assert payload["expires_in"] == 30
     assert payload["ticket"].count(".") == 2
 
 

@@ -399,18 +399,18 @@ async function transition(item, nextStatus) {
     <div class="ai-section-head">
       <h2 id="ai-models-title">模型与发布</h2>
       <div class="ai-actions">
-        <button class="btn btn-outline btn-sm" :disabled="busy" @click="run(load)">
+        <button class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy" @click="run(load)">
           <RefreshCw :size="16" /> 刷新
         </button>
         <button
-          class="btn btn-outline btn-sm"
+          class="ub-btn ub-btn--secondary ub-btn--sm"
           :disabled="busy || !routing"
           @click="open('routing')"
         >
           <Settings2 :size="16" /> 默认与备用
         </button>
         <button
-          class="btn btn-primary btn-sm"
+          class="ub-btn ub-btn--primary ub-btn--sm"
           :disabled="busy || !connections.length"
           @click="open('create')"
         >
@@ -621,10 +621,10 @@ async function transition(item, nextStatus) {
           确认新报价立即采用该版本
         </label>
         <div class="ai-actions ai-dialog-actions">
-          <button type="submit" class="btn btn-outline btn-sm" :disabled="busy">保存草稿</button>
+          <button type="submit" class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy">保存草稿</button>
           <button
             type="button"
-            class="btn btn-primary btn-sm"
+            class="ub-btn ub-btn--primary ub-btn--sm"
             :disabled="busy || !savedCreditDraft || !creditConfirmed"
             @click="publishCreditPricing"
           >
@@ -712,7 +712,7 @@ async function transition(item, nextStatus) {
           <div class="ai-actions">
             <button
               type="button"
-              class="btn btn-outline btn-sm"
+              class="ub-btn ub-btn--secondary ub-btn--sm"
               :disabled="busy"
               @click="run(refreshBudget)"
             >
@@ -837,11 +837,11 @@ async function transition(item, nextStatus) {
           <input v-model="confirmed" type="checkbox" required /> 确认变更模型访问权限
         </label>
         <div class="ai-actions ai-dialog-actions">
-          <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="close">
+          <button type="button" class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy" @click="close">
             {{ observation ? '关闭' : '取消' }}
           </button>
           <button
-            class="btn btn-primary btn-sm"
+            class="ub-btn ub-btn--primary ub-btn--sm"
             :disabled="busy || Boolean(probeIssue) || Boolean(routingIssue)"
           >
             {{ busy ? '正在处理…' : dialog === 'probe' ? '开始探测' : '保存' }}

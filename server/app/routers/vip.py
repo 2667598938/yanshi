@@ -14,6 +14,7 @@ from ..schemas.account import FeatureRequestInput, VipRedeemInput
 from ..serializers import iso
 from ..services import billing
 from ..services.features import is_vip as user_is_vip
+from ..services.features import revoke_vip_feature_requests
 from ..services.transient import digest
 from ..time import utcnow
 
@@ -83,6 +84,11 @@ def redeem(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
+    # 邀请码核销限流：按用户与 IP 双维度，防爆破（成功兑换也计数，额度足够正常使用）。
+    store = request.app.state.transient
+    store.limit(f"vip-redeem:{user.id}", 10, 900)
+    if request.client:
+        store.limit("vip-redeem-ip:" + request.client.host, 30, 900)
     now = utcnow()
     db.refresh(user, with_for_update=True)
     was_legacy = bool(user.vip_permanent)
@@ -119,7 +125,7 @@ def redeem(
         request,
         "vip.redeem",
         user_id=user.id,
-        detail=f"{invite.hint} +{invite.vip_days}d",
+        detail=f"invite#{invite.id} +{invite.vip_days}d",
     )
     db.commit()
     return ok({**vip_payload(user), "granted_days": invite.vip_days})
@@ -129,16 +135,7 @@ def redeem(
 @router.get("/requests/mine")
 def my_requests(user=Depends(get_current_user), db=Depends(get_db)):
     if not user_is_vip(user):
-        changed = db.execute(
-            update(FeatureRequest)
-            .where(
-                FeatureRequest.user_id == user.id,
-                FeatureRequest.approval_source == "vip",
-                FeatureRequest.status == "approved",
-            )
-            .values(status="revoked", active_key=None)
-        ).rowcount
-        if changed:
+        if revoke_vip_feature_requests(db, user.id):
             db.commit()
     rows = db.scalars(
         select(FeatureRequest)
@@ -156,15 +153,7 @@ def create_request(
     db=Depends(get_db),
 ):
     if not user_is_vip(user):
-        db.execute(
-            update(FeatureRequest)
-            .where(
-                FeatureRequest.user_id == user.id,
-                FeatureRequest.approval_source == "vip",
-                FeatureRequest.status == "approved",
-            )
-            .values(status="revoked", active_key=None)
-        )
+        revoke_vip_feature_requests(db, user.id)
     pending = db.scalar(
         select(FeatureRequest.id).where(
             FeatureRequest.user_id == user.id,

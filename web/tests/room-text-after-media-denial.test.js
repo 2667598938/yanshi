@@ -11,6 +11,7 @@ vi.mock('vue-router', () => ({
 }))
 vi.mock('../src/api', () => ({
   roomApi: { get: vi.fn(), postMessage: vi.fn() },
+  publicApi: { config: vi.fn(async () => ({ features: ['text_room', 'av_room'] })) },
 }))
 vi.mock('../src/stores/auth', () => ({
   useAuthStore: () => ({
@@ -67,7 +68,7 @@ it('摄像头权限被拒后仍能通过房间留言板发送并看到已保存�
   wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
   await flushPromises()
   const media = wrapper.getComponent(RoomMedia)
-  await media.get('button.btn-primary').trigger('click')
+  await media.get('button.ub-btn--primary').trigger('click')
   await flushPromises()
   expect(capture).toHaveBeenCalledOnce()
   expect(capture).toHaveBeenCalledWith(expect.objectContaining({ video: expect.any(Object) }))
@@ -114,15 +115,15 @@ it('留言已保存但刷新失败时仍显示回执，重试刷新不会重复�
   await flushPromises()
 
   expect(roomApi.postMessage).toHaveBeenCalledExactlyOnceWith(content, 4)
-  expect(wrapper.get('.sync-bar').text()).toContain('同步失败')
+  expect(wrapper.get('.b-sync-bar').text()).toContain('同步失败')
   expect(wrapper.findAll('.msg')).toHaveLength(1)
   expect(wrapper.get('.msg').text()).toContain(content)
   expect(wrapper.get('.msg').text()).not.toContain('发送中')
   expect(input.element.value).toBe('')
 
-  await wrapper.get('.sync-bar button').trigger('click')
+  await wrapper.get('.b-sync-bar button').trigger('click')
   await flushPromises()
-  expect(wrapper.find('.sync-bar').exists()).toBe(false)
+  expect(wrapper.find('.b-sync-bar').exists()).toBe(false)
   expect(wrapper.findAll('.msg')).toHaveLength(1)
   expect(wrapper.get('.msg').text()).toContain(content)
   expect(roomApi.postMessage).toHaveBeenCalledOnce()
@@ -166,13 +167,13 @@ it('旧轮询返回且随后刷新失败时保留已确认留言，恢复后按�
   finishOldPoll(state)
   await flushPromises()
 
-  expect(wrapper.get('.sync-bar').text()).toContain('同步失败')
+  expect(wrapper.get('.b-sync-bar').text()).toContain('同步失败')
   expect(wrapper.findAll('.msg')).toHaveLength(1)
   expect(wrapper.get('.msg').text()).toContain(content)
 
-  await wrapper.get('.sync-bar button').trigger('click')
+  await wrapper.get('.b-sync-bar button').trigger('click')
   await flushPromises()
-  expect(wrapper.find('.sync-bar').exists()).toBe(false)
+  expect(wrapper.find('.b-sync-bar').exists()).toBe(false)
   expect(wrapper.findAll('.msg')).toHaveLength(1)
   expect(wrapper.get('.msg').text()).toContain(content)
   expect(roomApi.postMessage).toHaveBeenCalledOnce()

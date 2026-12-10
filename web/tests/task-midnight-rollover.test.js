@@ -46,7 +46,7 @@ function taskRow(title) {
 
 function taskSection(title) {
   const heading = taskRow(title).element.parentElement.previousElementSibling
-  expect(heading?.matches('.section-title')).toBe(true)
+  expect(heading?.matches('.ub-section-title')).toBe(true)
   return heading.textContent.trim()
 }
 

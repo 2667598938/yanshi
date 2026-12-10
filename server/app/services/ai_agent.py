@@ -414,7 +414,7 @@ def my_data(db, user_id, sections, limit):
         rooms = [
             {
                 "name": _clip(room.name, 80),
-                "code": _clip(room.code, 32),
+                # 房间邀请码是入房凭证，绝不随 my_data 发给第三方模型。
                 "role": role_by_room.get(
                     room.id, "owner" if room.owner_id == user_id else "member"
                 ),

@@ -112,7 +112,7 @@ onMounted(() => {
       <h2 id="ai-usage-title">用量与日志</h2>
       <button
         v-if="view === 'usage' || view === 'logs'"
-        class="btn btn-outline btn-sm"
+        class="ub-btn ub-btn--secondary ub-btn--sm"
         :disabled="busy"
         @click="load(page)"
       >
@@ -121,8 +121,8 @@ onMounted(() => {
     </div>
     <div class="ai-actions ai-source">
       <button
-        class="btn btn-sm"
-        :class="view === 'usage' ? 'btn-primary' : 'btn-outline'"
+        class="ub-btn ub-btn--sm"
+        :class="view === 'usage' ? 'ub-btn--primary' : 'ub-btn--secondary'"
         :aria-pressed="view === 'usage'"
         :disabled="busy"
         @click="changeSource('usage')"
@@ -130,8 +130,8 @@ onMounted(() => {
         用量记录
       </button>
       <button
-        class="btn btn-sm"
-        :class="view === 'logs' ? 'btn-primary' : 'btn-outline'"
+        class="ub-btn ub-btn--sm"
+        :class="view === 'logs' ? 'ub-btn--primary' : 'ub-btn--secondary'"
         :aria-pressed="view === 'logs'"
         :disabled="busy"
         @click="changeSource('logs')"
@@ -139,8 +139,8 @@ onMounted(() => {
         请求日志
       </button>
       <button
-        class="btn btn-sm"
-        :class="view === 'audit' ? 'btn-primary' : 'btn-outline'"
+        class="ub-btn ub-btn--sm"
+        :class="view === 'audit' ? 'ub-btn--primary' : 'ub-btn--secondary'"
         :aria-pressed="view === 'audit'"
         :disabled="busy"
         @click="changeSource('audit')"
@@ -148,8 +148,8 @@ onMounted(() => {
         配置审计
       </button>
       <button
-        class="btn btn-sm"
-        :class="view === 'wallet' ? 'btn-primary' : 'btn-outline'"
+        class="ub-btn ub-btn--sm"
+        :class="view === 'wallet' ? 'ub-btn--primary' : 'ub-btn--secondary'"
         :aria-pressed="view === 'wallet'"
         :disabled="busy"
         @click="changeSource('wallet')"
@@ -157,8 +157,8 @@ onMounted(() => {
         隔离钱包
       </button>
       <button
-        class="btn btn-sm"
-        :class="view === 'statements' ? 'btn-primary' : 'btn-outline'"
+        class="ub-btn ub-btn--sm"
+        :class="view === 'statements' ? 'ub-btn--primary' : 'ub-btn--secondary'"
         :aria-pressed="view === 'statements'"
         :disabled="busy"
         @click="changeSource('statements')"
@@ -208,7 +208,7 @@ onMounted(() => {
           v-if="rows.length"
           class="ai-table-wrap"
           tabindex="0"
-          aria-label="请求记录表格，可横向滚动"
+          aria-label="请求记录明细"
         >
           <table class="ai-table">
             <thead>

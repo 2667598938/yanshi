@@ -288,3 +288,148 @@ def test_online_alipay_processing_refund_sync_then_settles(client, monkeypatch):
     assert synced.status_code == 200, synced.text
     assert synced.json()["data"]["status"] == "success"
     assert client.get("/api/v1/vip/status", headers=mh).json()["data"]["is_vip"] is False
+
+
+def test_partial_refund_revokes_proportionally_and_settle_is_idempotent(client):
+    """半额退款只收回一半天数；同一退款并发重复结算不二次扣；余款退完收回全部。"""
+    import threading
+    from datetime import timedelta
+
+    from app.models import CommerceLedger, CommerceOrder, CommerceRefund, User
+    from app.services import commerce as commerce_service
+
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": "sandbox"})
+    m = member(client, ah, email="partial-refund@test.com")
+    mh = h(m["access_token"])
+    order = _make_paid_sandbox_membership(client, ah, mh, "partial-refund-001")
+    assert order["amount_cents"] == 1900
+    with client.app.state.session_factory() as db:
+        vip_until_before = db.query(User).filter_by(email="partial-refund@test.com").one().vip_until
+
+    refund = client.post(
+        "/api/v1/commerce/refunds",
+        headers=mh,
+        json={"order_no": order["order_no"], "reason": "半额退款", "amount_cents": 950},
+    )
+    assert refund.status_code == 200, refund.text
+    refund_no = refund.json()["data"]["refund_no"]
+
+    # 同一退款事件并发重复结算：只应收回 15 天、只记一次现金流水。
+    barrier = threading.Barrier(2)
+    errors = []
+
+    def settle():
+        try:
+            with client.app.state.session_factory() as db:
+                row = db.query(CommerceRefund).filter_by(refund_no=refund_no).one()
+                barrier.wait(timeout=10)
+                commerce_service._settle_refund_success(db, row, "SBXRF" + refund_no)
+        except Exception as exc:  # noqa: BLE001 - 汇总线程异常供断言
+            errors.append(exc)
+
+    threads = [threading.Thread(target=settle) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert not errors, errors
+    with client.app.state.session_factory() as db:
+        user = db.query(User).filter_by(email="partial-refund@test.com").one()
+        assert vip_until_before - user.vip_until == timedelta(days=15)
+        row = db.query(CommerceOrder).filter_by(order_no=order["order_no"]).one()
+        assert row.refunded_cents == 950
+        assert row.status == "partially_refunded"
+        cash = (
+            db.query(CommerceLedger)
+            .filter_by(order_id=row.id, account="cash", direction="debit")
+            .all()
+        )
+        assert len(cash) == 1 and cash[0].amount_cents == 950
+        membership = (
+            db.query(CommerceLedger)
+            .filter_by(order_id=row.id, account="membership", direction="debit")
+            .all()
+        )
+        assert [entry.units for entry in membership] == [15]
+    assert client.get("/api/v1/vip/status", headers=mh).json()["data"]["is_vip"] is True
+
+    # 退剩余一半：只再收回 15 天（累计 30），不重复扣已收回部分。
+    refund2 = client.post(
+        "/api/v1/commerce/refunds",
+        headers=mh,
+        json={"order_no": order["order_no"], "reason": "退剩余一半", "amount_cents": 950},
+    )
+    assert refund2.status_code == 200, refund2.text
+    reviewed = client.post(
+        f"/api/v1/admin/commerce/refunds/{refund2.json()['data']['refund_no']}/review",
+        headers=ah,
+        json={"decision": "approve"},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    assert reviewed.json()["data"]["status"] == "success"
+    with client.app.state.session_factory() as db:
+        row = db.query(CommerceOrder).filter_by(order_no=order["order_no"]).one()
+        assert row.refunded_cents == 1900 and row.status == "refunded"
+        membership = (
+            db.query(CommerceLedger)
+            .filter_by(order_id=row.id, account="membership", direction="debit")
+            .order_by(CommerceLedger.id)
+            .all()
+        )
+        assert [entry.units for entry in membership] == [15, 15]
+    assert client.get("/api/v1/vip/status", headers=mh).json()["data"]["is_vip"] is False
+
+
+def test_partial_token_refund_revokes_proportionally(client):
+    from app.models.ai import AIWalletBucket
+
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": "sandbox"})
+    created = client.post(
+        "/api/v1/admin/commerce/products",
+        headers=ah,
+        json={
+            "sku": "token_partial_100k",
+            "kind": "token",
+            "title": "Token 10万（部分退款）",
+            "price_cents": 1000,
+            "token_units": 100000,
+            "token_valid_days": 365,
+        },
+    )
+    assert created.status_code == 200, created.text
+    m = member(client, ah, email="partial-token@test.com")
+    mh = h(m["access_token"])
+    order = client.post(
+        "/api/v1/commerce/orders",
+        headers=mh,
+        json={"sku": "token_partial_100k", "idempotency_key": "partial-token-001"},
+    ).json()["data"]
+    client.post(
+        f"/api/v1/commerce/orders/{order['order_no']}/pay", headers=mh, json={"provider": "sandbox"}
+    )
+    paid = client.post(f"/api/v1/commerce/orders/{order['order_no']}/sandbox-pay", headers=mh)
+    assert paid.status_code == 200, paid.text
+
+    for amount, expected_available in ((250, 75000), (750, 0)):
+        refund = client.post(
+            "/api/v1/commerce/refunds",
+            headers=mh,
+            json={"order_no": order["order_no"], "reason": "部分退款", "amount_cents": amount},
+        )
+        assert refund.status_code == 200, refund.text
+        reviewed = client.post(
+            f"/api/v1/admin/commerce/refunds/{refund.json()['data']['refund_no']}/review",
+            headers=ah,
+            json={"decision": "approve"},
+        )
+        assert reviewed.status_code == 200, reviewed.text
+        assert reviewed.json()["data"]["status"] == "success"
+        with client.app.state.session_factory() as db:
+            bucket = (
+                db.query(AIWalletBucket).filter_by(grant_key=f"commerce:{order['order_no']}").one()
+            )
+            assert bucket.available == expected_available

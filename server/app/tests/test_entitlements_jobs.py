@@ -3,8 +3,8 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.models import EmailJob, FeatureRequest, Message, User
-from app.services.features import is_vip
+from app.models import EmailJob, FeatureRequest, Message, User, UserFeatureGrant
+from app.services.features import has_feature, is_vip
 from app.services.maintenance import deliver_email_jobs, enqueue_expiry_notifications
 from app.services.messages import create_message
 from app.tests.conftest import login
@@ -157,6 +157,18 @@ def test_expiry_notice_once_and_vip_auto_approval_expires(client):
     with client.app.state.session_factory() as db:
         user = db.get(User, member["id"])
         user.vip_until = utcnow() - timedelta(seconds=1)
+        # VIP 免审来源的授权行（历史残留形态）与单独审批授权并存：
+        # 到期只应撤销前者，后者按其有效状态保留。
+        db.add_all(
+            [
+                UserFeatureGrant(
+                    user_id=member["id"],
+                    feature="ai",
+                    source_request_id=result.json()["data"]["id"],
+                ),
+                UserFeatureGrant(user_id=member["id"], feature="materials"),
+            ]
+        )
         db.commit()
         assert not is_vip(user)
     for _ in range(2):
@@ -166,6 +178,17 @@ def test_expiry_notice_once_and_vip_auto_approval_expires(client):
         assert len(notices) == 1
         request = db.get(FeatureRequest, result.json()["data"]["id"])
         assert request.status == "revoked" and request.active_key is None
+        grants = {
+            g.feature: g
+            for g in db.scalars(
+                select(UserFeatureGrant).where(UserFeatureGrant.user_id == member["id"])
+            ).all()
+        }
+        assert grants["ai"].revoked_at is not None
+        assert grants["materials"].revoked_at is None
+        user = db.get(User, member["id"])
+        assert not has_feature(db, user, "ai")
+        assert has_feature(db, user, "materials")
     assert (
         client.post(
             "/api/v1/requests",

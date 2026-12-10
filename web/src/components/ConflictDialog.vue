@@ -37,13 +37,46 @@ async function choose(entry, choice) {
         >
       </p>
       <div class="cf-hint">
-        <span class="chip" :class="{ del: !c.localRecord }">
+        <span class="ub-tag ub-tag--blue" :class="{ del: !c.localRecord }">
           本机：{{ c.localRecord ? '已修改' : '已删除' }}
         </span>
-        <span class="chip" :class="{ del: !c.serverRecord }">
+        <span class="ub-tag ub-tag--blue" :class="{ del: !c.serverRecord }">
           云端：{{ c.serverRecord ? '已修改' : '已删除' }}
         </span>
       </div>
+      <p
+        v-if="
+          c.type === 'task' &&
+          c.localRecord &&
+          c.serverRecord &&
+          (c.localRecord.scheduledDay || '') !== (c.serverRecord.scheduledDay || '')
+        "
+        class="cf-desc"
+      >
+        排期 · 本机 {{ c.localRecord.scheduledDay || '待排' }} · 云端
+        {{ c.serverRecord.scheduledDay || '待排' }}
+      </p>
+      <p
+        v-if="
+          c.type === 'preferences' &&
+          (c.localRecord?.value?.planningBudgetMin || 0) !==
+            (c.serverRecord?.value?.planningBudgetMin || 0)
+        "
+        class="cf-desc"
+      >
+        每日时间预算 · 本机
+        {{
+          c.localRecord?.value?.planningBudgetMin
+            ? `${c.localRecord.value.planningBudgetMin} 分钟`
+            : '未设置'
+        }}
+        · 云端
+        {{
+          c.serverRecord?.value?.planningBudgetMin
+            ? `${c.serverRecord.value.planningBudgetMin} 分钟`
+            : '未设置'
+        }}
+      </p>
       <div class="cf-actions">
         <button class="cf-btn cloud" @click="choose(c, 'cloud')">
           {{ c.invalidSession ? '确认后放弃本机无效修改' : '用云端' }}
@@ -65,34 +98,48 @@ async function choose(entry, choice) {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(21, 36, 60, 0.42);
+  background: rgba(16, 24, 40, 0.45);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   padding: 20px;
-  backdrop-filter: blur(2px);
+  overflow-y: auto;
 }
 .cf-card {
   width: 100%;
   max-width: 420px;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 12px 36px rgba(22, 41, 77, 0.22);
-  padding: 20px 18px 18px;
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  box-shadow: var(--ub-shadow-raised);
+  padding: 22px 20px 18px;
+  animation: cf-in 220ms var(--ub-ease-control) both;
+}
+@keyframes cf-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .cf-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--night);
+  font-size: var(--ub-text-md);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
   margin-bottom: 8px;
 }
 .cf-desc {
   margin: 0 0 14px;
-  font-size: 14px;
-  color: var(--sub);
-  line-height: 1.6;
+  font-size: var(--ub-text-sm);
+  color: var(--ub-sub);
+  line-height: var(--ub-leading-normal);
 }
 .cf-hint {
   display: flex;
@@ -100,17 +147,9 @@ async function choose(entry, choice) {
   margin-bottom: 18px;
   flex-wrap: wrap;
 }
-.chip {
-  font-size: 14px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #eef4fb;
-  color: var(--primary-deep);
-  border: 1px solid var(--line);
-}
-.chip.del {
-  background: #fdeeed;
-  color: var(--tomato-deep);
+.cf-hint .ub-tag.del {
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 .cf-actions {
   display: flex;
@@ -118,36 +157,63 @@ async function choose(entry, choice) {
 }
 .cf-btn {
   flex: 1;
+  min-height: var(--ub-btn-h);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 11px 8px;
-  border-radius: var(--radius-sm);
-  border: none;
-  font-size: 14px;
-  font-weight: 600;
+  padding: 10px 8px;
+  border-radius: var(--ub-radius-md);
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: var(--ub-text-body);
+  font-weight: var(--ub-weight-semibold);
   cursor: pointer;
   line-height: 1.3;
+  transition:
+    transform var(--ub-duration-press) var(--ub-ease-press),
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+.cf-btn:active {
+  transform: scale(0.98);
+}
+.cf-btn:focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
 }
 .cf-btn small {
-  font-size: 12px;
-  font-weight: 400;
+  font-size: var(--ub-text-caption);
+  font-weight: var(--ub-weight-regular);
   opacity: 0.82;
 }
 .cf-btn.cloud {
-  background: #eef2f7;
-  color: var(--sub);
+  background: var(--ub-surface);
+  border-color: var(--ub-border);
+  color: var(--ub-ink);
+}
+.cf-btn.cloud:hover {
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-border-strong);
+  color: var(--ub-link);
 }
 .cf-btn.local {
-  background: var(--primary);
+  background: var(--ub-blue);
   color: #fff;
+  box-shadow: var(--ub-shadow-primary);
 }
-.cf-btn.local:active {
-  background: var(--primary-deep);
+@media (prefers-color-scheme: dark) {
+  .cf-btn.local {
+    background: var(--ub-blue-deep);
+  }
 }
-.cf-btn.cloud:active {
-  background: #e2e9f1;
+@media (prefers-reduced-motion: reduce) {
+  .cf-card {
+    animation: none;
+  }
+  .cf-btn {
+    transition: none;
+  }
 }
 </style>

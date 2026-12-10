@@ -11,7 +11,7 @@ RUN pip install --require-hashes -r requirements.lock && pip check \
     && python -c "from importlib.metadata import version; assert tuple(map(int, version('cryptography').split('.')[:3])) >= (50,0,2), 'Upgrade and test cryptography before production build'"
 RUN groupadd --gid 10001 yanshi && useradd --uid 10001 --gid 10001 --no-create-home yanshi \
     && mkdir -p /var/lib/yanshi && chown 10001:10001 /var/lib/yanshi
-COPY server/ ./
+COPY --chown=10001:10001 server/ ./
 ARG SOURCE_REVISION=""
 RUN if [ -n "$SOURCE_REVISION" ]; then \
       test "${#SOURCE_REVISION}" -eq 40 && case "$SOURCE_REVISION" in *[!0-9a-f]*) exit 1 ;; esac; \

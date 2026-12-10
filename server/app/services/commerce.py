@@ -11,10 +11,10 @@ import secrets
 from datetime import timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from ..database import begin_development_transaction
+from ..database import begin_write_transaction
 from ..errors import ApiError
 from ..models import (
     CommerceLedger,
@@ -37,11 +37,8 @@ REAL_PROVIDERS = {"wechat", "alipay"}
 
 
 def _write(db):
-    if (
-        db.get_bind().dialect.name == "sqlite"
-        and not db.connection().connection.driver_connection.in_transaction
-    ):
-        begin_development_transaction(db)
+    # 先加写锁再做状态检查；见 database.begin_write_transaction。
+    begin_write_transaction(db)
 
 
 def _config(db, key, default):
@@ -260,9 +257,45 @@ def manual_purchasable(db, settings):
     return payment_mode(db, settings) == "manual"
 
 
+def _audience_ok(product, user):
+    # 与人工订单（operations._audience_ok）同一语义：注册 7 天内为新用户。
+    if product.audience == "new_user":
+        return user.created_at is not None and (utcnow() - user.created_at).days <= 7
+    if product.audience == "existing_user":
+        return user.created_at is not None and (utcnow() - user.created_at).days > 7
+    return True
+
+
+def _purchase_limit_ok(db, product, user):
+    if not product.purchase_limit_per_user:
+        return True
+    # 在线与人工订单合并计数，防跨渠道绕过限购；已关闭/已全额退款不占名额。
+    online = db.scalar(
+        select(func.count(CommerceOrder.id)).where(
+            CommerceOrder.user_id == user.id,
+            CommerceOrder.product_id == product.id,
+            CommerceOrder.status.notin_(["closed", "refunded"]),
+        )
+    )
+    manual = db.scalar(
+        select(func.count(CommerceManualOrder.id)).where(
+            CommerceManualOrder.user_id == user.id,
+            CommerceManualOrder.product_id == product.id,
+            CommerceManualOrder.status.notin_(["cancelled", "rejected", "closed", "refunded"]),
+        )
+    )
+    return int(online or 0) + int(manual or 0) < product.purchase_limit_per_user
+
+
 def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
     if not purchasable(db, settings):
         raise ApiError(403, 40301, "购买暂未开放，请使用邀请码或等待管理员开启")
+    # 限购/audience 检查与下单须在同一写锁内，防并发突破限购。
+    _write(db)
+    locked_user = db.scalar(select(User).where(User.id == user.id).with_for_update())
+    if locked_user is None:
+        raise ApiError(404, 40401, "用户不存在")
+    user = locked_user
     existing = db.scalar(
         select(CommerceOrder).where(
             CommerceOrder.user_id == user.id,
@@ -278,6 +311,10 @@ def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
     )
     if product is None:
         raise ApiError(404, 40401, "商品不存在或已下架")
+    if not _audience_ok(product, user):
+        raise ApiError(403, 40301, "当前商品不面向该用户开放")
+    if not _purchase_limit_ok(db, product, user):
+        raise ApiError(409, 40901, "该商品已达到购买次数上限")
     snapshot = product_payload(product)
     discount = 0
     locked_coupon = None
@@ -402,6 +439,10 @@ def _fulfill(db, order):
         return
     if order.payment_status != "paid":
         raise ApiError(409, 40901, "订单未支付，不能履约")
+    if order.coupon_id is not None and coupon.consume(db, order.order_no) != 1:
+        # 券不在本单锁定状态（锁过期被释放/已被占用）：按折扣价履约即一券两用，
+        # 拒绝履约交人工核对；订单保持 paid 未履约，不发放权益。
+        raise ApiError(409, 40904, "该订单优惠券已被占用或失效，不能按折扣价履约，请人工核对")
     user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
@@ -448,7 +489,6 @@ def _fulfill(db, order):
             memo="订单实收",
         )
     )
-    coupon.consume(db, order.order_no)
     order.fulfillment_status = "done"
     order.fulfilled_at = utcnow()
     order.status = "fulfilled"
@@ -484,6 +524,8 @@ def mark_paid(
     payload,
 ):
     """支付成功统一入口；金额/币种/归属校验通过后只履约一次。"""
+    if not event_id or not provider_trade_no:
+        raise ApiError(400, 40001, "支付回调缺少事件或流水标识")
     _write(db)
     order = _get_order(db, order_no)
     if order.status in {"closed", "refunded"}:
@@ -495,11 +537,30 @@ def mark_paid(
         )
     )
     if existing_event is not None:
+        # 事件必须绑定同一订单：同一 event_id 指向其他订单属重放/串单，拒绝。
+        if existing_event.order_id != order.id:
+            raise ApiError(409, 40901, "支付事件不属于该订单")
         if order.payment_status == "paid" and order.fulfillment_status != "done":
             _fulfill(db, order)
         return order
     if amount_cents != order.amount_cents or currency != order.currency:
         raise ApiError(400, 40001, "支付金额或币种与订单不一致")
+    if order.payment_status == "paid":
+        # 已支付订单只接受同一流水的重复通知（幂等）；第二笔不同流水
+        # 是重复扣款，拒绝入账并交人工退款核对，不得再次履约。
+        paid_payment = db.scalar(
+            select(CommercePayment).where(
+                CommercePayment.order_id == order.id,
+                CommercePayment.provider == provider,
+                CommercePayment.provider_trade_no == provider_trade_no,
+                CommercePayment.status.in_(["paid", "refunded"]),
+            )
+        )
+        if paid_payment is None:
+            raise ApiError(409, 40901, "订单已支付，重复支付流水请人工核对退款")
+        if order.fulfillment_status != "done":
+            _fulfill(db, order)
+        return order
     payment = db.scalar(
         select(CommercePayment).where(
             CommercePayment.provider == provider,
@@ -651,15 +712,45 @@ def request_refund(db, user, order_no, reason, amount_cents=None):
     return row
 
 
-def _reverse_fulfillment(db, refund):
-    order = db.scalar(select(CommerceOrder).where(CommerceOrder.id == refund.order_id))
+def _refund_revoke_units(db, order, refund, account, total_units):
+    """本次退款应收回的权益单位数（按累计退款比例，幂等防重复扣）。
+
+    累计目标 = 总权益 * 累计退款额 / 订单金额（向下取整，全额退款时
+    恰好收回全部）；本次增量 = 累计目标 - 历史退款流水已收回单位数。
+    因此部分退款只收回对应比例，后续退款只补差额；存量已全额收回的
+    订单后续退款增量为 0，不会二次扣。
+    """
+    if total_units <= 0:
+        return 0
+    if order.amount_cents <= 0:
+        target = total_units
+    else:
+        cumulative = min(order.amount_cents, order.refunded_cents + refund.amount_cents)
+        target = total_units * cumulative // order.amount_cents
+    already = db.scalar(
+        select(func.coalesce(func.sum(CommerceLedger.units), 0)).where(
+            CommerceLedger.order_id == order.id,
+            CommerceLedger.account == account,
+            CommerceLedger.direction == "debit",
+            CommerceLedger.refund_id.is_not(None),
+        )
+    )
+    return max(0, target - int(already or 0))
+
+
+def _reverse_fulfillment(db, refund, order):
     snapshot = order.product_snapshot or {}
-    user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
+    user = db.scalar(
+        select(User)
+        .where(User.id == order.user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if snapshot.get("kind") == "membership":
-        days = int(snapshot.get("days") or 0)
-        if user.vip_until:
-            base = max(utcnow(), user.vip_until - timedelta(days=days))
-            user.vip_until = base
+        total_days = int(snapshot.get("days") or 0)
+        days = _refund_revoke_units(db, order, refund, "membership", total_days)
+        if days and user.vip_until:
+            user.vip_until = max(utcnow(), user.vip_until - timedelta(days=days))
         db.add(
             CommerceLedger(
                 order_id=order.id,
@@ -668,29 +759,31 @@ def _reverse_fulfillment(db, refund):
                 direction="debit",
                 amount_cents=refund.amount_cents,
                 units=days,
-                memo="退款收回会员天数",
+                memo="退款按比例收回会员天数",
             )
         )
     elif snapshot.get("kind") == "token":
-        units = int(snapshot.get("token_units") or 0)
+        total_units = int(snapshot.get("token_units") or 0)
+        units = _refund_revoke_units(db, order, refund, "token", total_units)
         grant_key = f"commerce:{order.order_no}"[:80]
         bucket = db.scalar(
-            select(AIWalletBucket).where(
-                AIWalletBucket.user_id == user.id, AIWalletBucket.grant_key == grant_key
-            )
+            select(AIWalletBucket)
+            .where(AIWalletBucket.user_id == user.id, AIWalletBucket.grant_key == grant_key)
+            .execution_options(populate_existing=True)
         )
-        if bucket is None or bucket.available < units or bucket.reserved > 0:
-            raise ApiError(409, 40901, "Token 已使用，无法自动全额退款，请人工处理")
-        bucket.available -= units
-        db.add(
-            AIWalletEvent(
-                bucket_id=bucket.id,
-                actor_id=user.id,
-                kind="refund",
-                available_delta=-units,
-                reserved_delta=0,
+        if bucket is None or bucket.available < units:
+            raise ApiError(409, 40901, "Token 可用额度不足以按退款比例收回，请人工处理")
+        if units:
+            bucket.available -= units
+            db.add(
+                AIWalletEvent(
+                    bucket_id=bucket.id,
+                    actor_id=user.id,
+                    kind="refund",
+                    available_delta=-units,
+                    reserved_delta=0,
+                )
             )
-        )
         db.add(
             CommerceLedger(
                 order_id=order.id,
@@ -699,7 +792,7 @@ def _reverse_fulfillment(db, refund):
                 direction="debit",
                 amount_cents=refund.amount_cents,
                 units=units,
-                memo="退款收回 Token",
+                memo="退款按比例收回 Token",
             )
         )
     db.add(
@@ -727,31 +820,69 @@ def _assert_refundable_fulfillment(db, refund):
             AIWalletBucket.user_id == user.id, AIWalletBucket.grant_key == grant_key
         )
     )
-    units = int(snapshot.get("token_units") or 0)
-    if bucket is None or bucket.available < units or bucket.reserved > 0:
-        raise ApiError(409, 40901, "Token 已使用，无法自动全额退款，请人工处理")
+    total_units = int(snapshot.get("token_units") or 0)
+    units = _refund_revoke_units(db, order, refund, "token", total_units)
+    if bucket is None or bucket.available < units:
+        raise ApiError(409, 40901, "Token 可用额度不足以按退款比例收回，请人工处理")
 
 
 def _settle_refund_success(db, refund, provider_refund_no):
+    """原子抢占退款单后才收回权益与记账，同一退款事件重复处理幂等。
+
+    并发/重复调用时只有一个事务的条件 UPDATE 命中（rowcount=1），
+    其余看到 success 后直接返回，不二次扣权益、不重复记现金流水。
+    抢占、权益收回、订单累计退款额在同一事务内，失败整体回滚，
+    退款单回到处理前状态可重试。
+    """
     if refund.status == "success":
         return refund
-    order = db.scalar(select(CommerceOrder).where(CommerceOrder.id == refund.order_id))
-    payment = db.scalar(
-        select(CommercePayment)
-        .where(CommercePayment.order_id == order.id, CommercePayment.status == "paid")
-        .order_by(CommercePayment.id.desc())
+    _write(db)
+    claimed_at = utcnow()
+    result = db.execute(
+        update(CommerceRefund)
+        .where(
+            CommerceRefund.id == refund.id,
+            CommerceRefund.status.notin_(["success", "rejected"]),
+        )
+        .values(
+            status="success",
+            provider_refund_no=provider_refund_no,
+            completed_at=claimed_at,
+            updated_at=claimed_at,
+        )
+        .execution_options(synchronize_session=False)
     )
-    _reverse_fulfillment(db, refund)
-    refund.status = "success"
-    refund.provider_refund_no = provider_refund_no
-    refund.completed_at = utcnow()
-    order.refunded_cents += refund.amount_cents
-    order.status = (
-        "refunded" if order.refunded_cents >= order.amount_cents else "partially_refunded"
-    )
-    if payment is not None:
-        payment.status = "refunded" if order.status == "refunded" else payment.status
-    db.commit()
+    if result.rowcount != 1:
+        db.rollback()
+        db.expire(refund)
+        if refund.status == "success":
+            return refund
+        raise ApiError(409, 40901, "退款单已处理")
+    db.expire(refund)
+    try:
+        order = db.scalar(
+            select(CommerceOrder)
+            .where(CommerceOrder.id == refund.order_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        payment = db.scalar(
+            select(CommercePayment)
+            .where(CommercePayment.order_id == order.id, CommercePayment.status == "paid")
+            .order_by(CommercePayment.id.desc())
+            .execution_options(populate_existing=True)
+        )
+        _reverse_fulfillment(db, refund, order)
+        order.refunded_cents += refund.amount_cents
+        order.status = (
+            "refunded" if order.refunded_cents >= order.amount_cents else "partially_refunded"
+        )
+        if payment is not None and order.status == "refunded":
+            payment.status = "refunded"
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return refund
 
 
@@ -783,6 +914,8 @@ def _request_online_refund(db, settings, refund, payment, order):
 
 
 def review_refund(db, settings, admin, refund_no, decision, note=""):
+    if decision not in {"approve", "reject"}:
+        raise ApiError(400, 40001, "未知的退款审核决定")
     _write(db)
     refund = db.scalar(select(CommerceRefund).where(CommerceRefund.refund_no == refund_no))
     if refund is None:
@@ -807,7 +940,9 @@ def review_refund(db, settings, admin, refund_no, decision, note=""):
     refund.reviewed_at = utcnow()
     if payment is not None and payment.provider in REAL_PROVIDERS:
         return _request_online_refund(db, settings, refund, payment, order)
-    if payment is not None and payment.provider != "sandbox":
+    if payment is None:
+        raise ApiError(409, 40901, "订单无已支付流水，不能结算退款，请人工核对")
+    if payment.provider != "sandbox":
         raise ApiError(409, 40901, "人工订单退款请走线下退款流程")
     refund.status = "processing"
     db.flush()

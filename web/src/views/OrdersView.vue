@@ -10,7 +10,7 @@ const router = useRouter()
 const { toast } = useToast()
 
 const loading = ref(true)
-const mode = ref('disabled')
+const paymentOptions = ref(null)
 const orders = ref([])
 const order = ref(null)
 const refundReason = ref('')
@@ -18,9 +18,14 @@ const busy = ref(false)
 const payLink = ref('')
 
 const orderNo = computed(() => route.params.orderNo || '')
-const isSandbox = computed(() => mode.value === 'sandbox')
+const mode = computed(() => paymentOptions.value?.payment_mode)
+const paymentAvailable = computed(() => paymentOptions.value?.purchasable === true)
+const isSandbox = computed(() => paymentAvailable.value && mode.value === 'sandbox')
+const onlineChannelName = computed(
+  () => ({ wechat: '微信支付', alipay: '支付宝支付' })[mode.value] || '',
+)
 const onlineProvider = computed(() =>
-  mode.value === 'wechat' ? 'wechat' : mode.value === 'alipay' ? 'alipay' : '',
+  paymentAvailable.value && onlineChannelName.value ? mode.value : '',
 )
 const onlineLabel = computed(() =>
   onlineProvider.value === 'wechat' ? '打开微信支付' : '前往支付宝支付',
@@ -44,10 +49,13 @@ const STATUS = {
 async function load() {
   loading.value = true
   try {
-    const products = await commerceApi.products()
-    mode.value = products.payment_mode
     if (orderNo.value) {
-      order.value = await commerceApi.order(orderNo.value)
+      const [availability, selected] = await Promise.all([
+        commerceApi.products().catch(() => null),
+        commerceApi.order(orderNo.value),
+      ])
+      paymentOptions.value = availability
+      order.value = selected
     } else {
       orders.value = await commerceApi.orders()
     }
@@ -59,7 +67,7 @@ async function load() {
 }
 
 async function sandboxPay() {
-  if (busy.value) return
+  if (busy.value || !isSandbox.value || !canPay.value) return
   busy.value = true
   try {
     await commerceApi.pay(order.value.order_no, 'sandbox')
@@ -73,7 +81,7 @@ async function sandboxPay() {
 }
 
 async function onlinePay() {
-  if (busy.value || !onlineProvider.value) return
+  if (busy.value || !onlineProvider.value || !canPay.value) return
   busy.value = true
   try {
     const result = await commerceApi.pay(order.value.order_no, onlineProvider.value)
@@ -129,18 +137,18 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <div class="nav">
-      <button class="back" @click="router.push('/vip')"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">{{ orderNo ? '订单详情' : '我的订单' }}</div>
-      <button class="back" @click="router.push('/vip')"><ReceiptText :size="18" /></button>
+  <div class="ub-page ub-page--narrow c-shell">
+    <div class="ub-page-head c-nav">
+      <button class="ub-icon-btn" @click="router.push('/vip')"><ArrowLeft :size="20" /></button>
+      <div class="c-nav-title">{{ orderNo ? '订单详情' : '我的订单' }}</div>
+      <button class="ub-icon-btn" @click="router.push('/vip')"><ReceiptText :size="18" /></button>
     </div>
 
-    <div class="page">
-      <div v-if="loading" class="empty">读取订单中…</div>
+    <div class="c-body ub-arrive">
+      <div v-if="loading" class="ub-empty">读取订单中…</div>
 
       <template v-else-if="order">
-        <div class="card order-card">
+        <div class="ub-card order-card">
           <div class="row">
             <span class="label">订单号</span>
             <span class="mono">{{ order.order_no }}</span>
@@ -162,7 +170,7 @@ onMounted(load)
           </div>
           <div class="row">
             <span class="label">状态</span>
-            <span class="status" :class="order.status">
+            <span class="ub-tag status" :class="order.status">
               {{ STATUS[order.status] || order.status }}
             </span>
           </div>
@@ -179,27 +187,47 @@ onMounted(load)
           </p>
         </div>
 
-        <div v-if="canPay" class="card pay-card">
+        <div v-if="canPay" class="ub-card pay-card">
           <div class="pay-title"><Clock3 :size="18" />待支付</div>
           <p v-if="isSandbox" class="hint">
             当前为沙箱模式：点击下面按钮会走真实订单/回调/履约链路，但不会产生真实扣款。
           </p>
           <p v-else-if="onlineProvider" class="hint">
-            在线支付通道已接入，但真实扣费需管理员开启总开关并配置商户凭证；支付结果以渠道回调确认，未收到回调前订单保持待支付。
+            支付结果以渠道回调确认，未收到回调前订单保持待支付。
           </p>
+          <p v-else-if="onlineChannelName" class="hint">{{ onlineChannelName }}暂未开放。</p>
+          <p v-else-if="!paymentOptions" class="hint">暂时无法确认支付渠道，订单保持待支付。</p>
           <p v-else class="hint">在线购买尚未开放；订单不会自动扣费，可联系管理员或使用邀请码。</p>
-          <button v-if="isSandbox" class="primary" :disabled="busy" @click="sandboxPay">
+          <button
+            v-if="isSandbox"
+            class="ub-btn ub-btn--primary-grad ub-btn--block"
+            :disabled="busy"
+            @click="sandboxPay"
+          >
             {{ busy ? '处理中…' : '沙箱模拟支付' }}
           </button>
-          <button v-else-if="onlineProvider" class="primary" :disabled="busy" @click="onlinePay">
+          <button
+            v-else-if="onlineProvider"
+            class="ub-btn ub-btn--primary-grad ub-btn--block"
+            :disabled="busy"
+            @click="onlinePay"
+          >
             {{ busy ? '创建支付中…' : onlineLabel }}
           </button>
           <p v-if="payLink && onlineProvider" class="hint pay-link">
             若未自动打开，<a :href="payLink" target="_blank" rel="noopener">手动继续支付</a>
           </p>
           <button
+            v-if="!paymentOptions"
+            class="ub-btn ub-btn--secondary ub-btn--block"
+            :disabled="busy"
+            @click="load"
+          >
+            刷新支付状态
+          </button>
+          <button
             v-if="order.payment_status === 'pending'"
-            class="ghost"
+            class="ub-btn ub-btn--secondary ub-btn--block"
             :disabled="busy"
             @click="cancelOrder"
           >
@@ -207,14 +235,29 @@ onMounted(load)
           </button>
         </div>
 
-        <div v-if="canRefund" class="card pay-card">
+        <div v-if="canRefund" class="ub-card pay-card">
           <div class="pay-title"><RotateCcw :size="18" />申请退款</div>
           <p class="hint">退款需管理员审核；Token 已使用或会员权益已消费时可能转人工处理。</p>
-          <textarea v-model="refundReason" maxlength="300" placeholder="请填写退款原因" />
-          <button class="ghost" :disabled="busy" @click="requestRefund">提交退款申请</button>
+          <textarea
+            v-model="refundReason"
+            class="ub-textarea"
+            maxlength="300"
+            placeholder="请填写退款原因"
+          />
+          <button
+            class="ub-btn ub-btn--secondary ub-btn--block"
+            :disabled="busy"
+            @click="requestRefund"
+          >
+            提交退款申请
+          </button>
         </div>
 
-        <div v-for="refund in order.refunds || []" :key="refund.refund_no" class="card refund-item">
+        <div
+          v-for="refund in order.refunds || []"
+          :key="refund.refund_no"
+          class="ub-card refund-item"
+        >
           <div class="row">
             <span class="label">退款单</span>
             <span class="mono">{{ refund.refund_no }}</span>
@@ -229,14 +272,14 @@ onMounted(load)
       </template>
 
       <template v-else>
-        <div v-if="!orders.length" class="empty">
+        <div v-if="!orders.length" class="ub-empty">
           <CheckCircle2 :size="34" />
           <p>还没有订单。会员与 Token 商品会在开放购买后显示在这里。</p>
         </div>
         <button
           v-for="item in orders"
           :key="item.order_no"
-          class="card order-row"
+          class="ub-card ub-card--interactive order-row"
           @click="router.push(`/orders/${item.order_no}`)"
         >
           <div>
@@ -245,7 +288,9 @@ onMounted(load)
           </div>
           <div class="order-right">
             <div class="amount">{{ fmt(item.amount_cents) }}</div>
-            <div class="status" :class="item.status">{{ STATUS[item.status] || item.status }}</div>
+            <div class="ub-tag status" :class="item.status">
+              {{ STATUS[item.status] || item.status }}
+            </div>
           </div>
         </button>
       </template>
@@ -254,54 +299,29 @@ onMounted(load)
 </template>
 
 <style scoped>
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px 6px;
-}
-.back {
-  border: none;
-  background: #fff;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
-}
-.nav-title {
+.c-nav-title {
   flex: 1;
   font-size: 17px;
   font-weight: 800;
 }
-.page {
-  padding: 10px 16px 32px;
+.c-body {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
-.card {
-  background: #fff;
-  border-radius: 18px;
-  padding: 16px;
-  box-shadow: var(--shadow-soft);
-}
+
 .row {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   padding: 8px 0;
   font-size: 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-hairline);
 }
 .row:last-child {
   border-bottom: none;
 }
 .label {
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -310,7 +330,7 @@ onMounted(load)
 }
 .amount {
   font-weight: 800;
-  color: #b45309;
+  color: var(--ub-warning);
 }
 .status {
   font-weight: 700;
@@ -318,53 +338,24 @@ onMounted(load)
 }
 .status.fulfilled,
 .status.paid {
-  color: #15803d;
+  color: var(--ub-success);
 }
 .status.pending {
-  color: #b45309;
+  color: var(--ub-warning);
 }
 .status.refunded,
 .status.partially_refunded {
-  color: #6b7280;
+  color: var(--ub-sub);
 }
 .hint {
   margin: 10px 0 0;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.primary,
-.ghost {
-  width: 100%;
-  margin-top: 12px;
-  border: none;
-  border-radius: 12px;
-  padding: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.primary {
-  color: #fff;
-  background: linear-gradient(120deg, #4f46e5, #312e81);
-}
-.primary:disabled,
-.ghost:disabled {
-  opacity: 0.55;
-}
-.ghost {
-  color: #4f46e5;
-  background: #eef2ff;
-}
-textarea {
-  width: 100%;
+.c-body .ub-btn--primary-grad,
+.c-body .ub-textarea {
   margin-top: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 10px;
-  min-height: 74px;
-  font: inherit;
-  box-sizing: border-box;
-  resize: vertical;
 }
 .pay-title {
   display: flex;
@@ -387,17 +378,109 @@ textarea {
 .order-sub {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .order-right {
   text-align: right;
   display: grid;
   gap: 4px;
 }
-.empty {
-  padding: 64px 20px;
-  text-align: center;
-  color: var(--faint);
-  line-height: 1.8;
+
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.c-shell .c-nav,
+.c-shell .c-body {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+.row {
+  border-bottom-color: var(--ub-hairline);
+  color: var(--ub-ink);
+  font-size: 15px;
+}
+.label {
+  color: var(--ub-sub);
+}
+.mono {
+  color: var(--ub-sub);
+  font-variant-numeric: tabular-nums;
+}
+.amount {
+  color: var(--ub-ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.status.fulfilled,
+.status.paid {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
+}
+.status.pending {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
+}
+.status.refunded,
+.status.partially_refunded {
+  background: var(--ub-field-soft);
+  color: var(--ub-sub);
+}
+.hint {
+  color: var(--ub-faint);
+  font-size: 13px;
+}
+.hint a {
+  color: var(--ub-link);
+}
+.pay-title {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.order-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.order-title {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.order-sub {
+  color: var(--ub-faint);
+  font-variant-numeric: tabular-nums;
 }
 </style>

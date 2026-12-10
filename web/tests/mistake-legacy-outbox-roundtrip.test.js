@@ -128,7 +128,7 @@ it('旧复习响应丢失后只在原账号重放待发批次，历史仅增加�
   expect(await syncNow()).toBe(true)
   expect(wrapper.get('.mk-content').text()).toBe(ownerMistake.content)
   await wrapper.get('.mk-card').trigger('click')
-  const remember = wrapper.get('.review-actions button.btn-primary')
+  const remember = wrapper.get('.review-actions button.ub-btn--primary')
   expect(remember.text()).toContain('记住了')
   expect(remember.element.disabled).toBe(false)
   await remember.trigger('click')

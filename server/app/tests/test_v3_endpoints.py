@@ -132,12 +132,25 @@ def test_focus_review_validation_and_list(client):
         == 400
     )
     assert client.post(f"{BASE}/focus-reviews", headers=me, json={"rating": 0}).status_code == 400
+    # 无会话关联的复盘拒绝（否则可无限创建刷星光）。
+    assert (
+        client.post(f"{BASE}/focus-reviews", headers=me, json={"rating": 5}).status_code == 400
+    )
     created = client.post(
         f"{BASE}/focus-reviews",
         headers=me,
         json={"session_id": "sess-1", "rating": 4, "note": "数学卡住了"},
     )
     assert created.status_code == 200, created.text
+    # 会话尚不存在（未同步）时先记复盘、不发星光；重复提交幂等返回首次。
+    assert created.json()["data"]["stars_awarded"] == 0
+    again = client.post(
+        f"{BASE}/focus-reviews",
+        headers=me,
+        json={"session_id": "sess-1", "rating": 5, "note": "再刷一次"},
+    )
+    assert again.json()["data"]["id"] == created.json()["data"]["id"]
+    assert again.json()["data"]["stars_awarded"] == 0
     rows = client.get(f"{BASE}/focus-reviews", headers=me, params={"session_id": "sess-1"}).json()[
         "data"
     ]
@@ -167,7 +180,12 @@ def test_rewards_redeem_balance(client):
         headers=me,
         json={"year": 2024, "subject": "英语", "score": 75, "attempt": 1},
     )  # +5
-    client.post(f"{BASE}/focus-reviews", headers=me, json={"rating": 5, "note": "高效"})  # +2
+    push(client, me, [session_record("sess-reward", 600)])
+    client.post(
+        f"{BASE}/focus-reviews",
+        headers=me,
+        json={"session_id": "sess-reward", "rating": 5, "note": "高效"},
+    )  # +2
     assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 12
     redeemed = client.post(f"{BASE}/rewards/{custom['id']}/redeem", headers=me)
     assert redeemed.status_code == 200, redeemed.text

@@ -70,9 +70,7 @@ onMounted(() => {
 })
 </script>
 <template>
-  <section class="profile-card" aria-label="个人名片">
-    <div class="profile-orb orb-a" aria-hidden="true"></div>
-    <div class="profile-orb orb-b" aria-hidden="true"></div>
+  <section class="ub-card ub-card--lg profile-card" aria-label="个人名片">
     <div class="profile-top">
       <button
         class="avatar-button"
@@ -91,7 +89,7 @@ onMounted(() => {
       <div class="profile-meta">
         <div class="name-row">
           <strong>{{ auth.user?.nickname || app.nickname }}</strong>
-          <span v-if="auth.isVip" class="vip"><Crown :size="11" />VIP</span>
+          <span v-if="auth.isVip" class="ub-tag ub-tag--warning vip"><Crown :size="11" />VIP</span>
         </div>
         <p class="email-line">
           <Mail :size="13" /><span>{{ auth.user?.email }}</span>
@@ -99,7 +97,7 @@ onMounted(() => {
       </div>
       <button
         v-if="showEdit"
-        class="profile-edit"
+        class="ub-icon-btn profile-edit"
         aria-label="编辑昵称、签名与形象"
         @click="$emit('edit')"
       >
@@ -115,7 +113,7 @@ onMounted(() => {
       }}
     </p>
 
-    <router-link class="school-chip" to="/dream-wall">
+    <router-link class="ub-pill school-chip" to="/dream-wall">
       <School :size="14" />
       <span>{{ school.name || '选择你的梦校' }}</span>
       <small v-if="school.city">{{ school.city }}</small>
@@ -128,7 +126,7 @@ onMounted(() => {
       </div>
       <div
         v-if="goalPercent !== null"
-        class="goal-track"
+        class="ub-progress goal-track"
         role="progressbar"
         aria-label="今日专注目标完成进度"
         aria-valuemin="0"
@@ -136,7 +134,7 @@ onMounted(() => {
         :aria-valuenow="goalFill"
         :aria-valuetext="goalPercent > 100 ? `${goalPercent}%` : undefined"
       >
-        <span :style="{ width: `${goalFill}%` }"></span>
+        <span class="ub-progress__bar" :style="{ width: `${goalFill}%` }"></span>
       </div>
       <small v-if="goalPercent !== null"
         >{{ goalPercent }}% · 目标 {{ goalMinutes / 60 }} 小时</small
@@ -159,41 +157,11 @@ onMounted(() => {
   </section>
 </template>
 <style scoped>
+/* Unbound C 组：个人名片（仅 Me/Settings 使用） */
 .profile-card {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  color: #fff;
   width: 100%;
   max-width: 560px;
-  background: linear-gradient(148deg, #4f46e5 0%, #3730a3 46%, #25205f 100%);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: 24px;
-  padding: 22px;
-  box-shadow:
-    0 18px 40px rgba(49, 46, 129, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-.profile-orb {
-  position: absolute;
-  z-index: -1;
-  border-radius: 50%;
-  filter: blur(2px);
-  pointer-events: none;
-}
-.orb-a {
-  width: 180px;
-  height: 180px;
-  right: -64px;
-  top: -70px;
-  background: radial-gradient(circle, rgba(196, 181, 253, 0.5), rgba(196, 181, 253, 0) 70%);
-}
-.orb-b {
-  width: 140px;
-  height: 140px;
-  left: -60px;
-  bottom: -70px;
-  background: radial-gradient(circle, rgba(129, 140, 248, 0.3), rgba(129, 140, 248, 0) 70%);
 }
 .profile-top {
   display: flex;
@@ -208,6 +176,7 @@ onMounted(() => {
   border: 0;
   padding: 0;
   cursor: pointer;
+  border-radius: 22px;
 }
 .profile-avatar {
   display: block;
@@ -215,9 +184,8 @@ onMounted(() => {
   height: 72px;
   border-radius: 22px;
   object-fit: cover;
-  background: rgba(255, 255, 255, 0.8);
-  border: 2px solid rgba(255, 255, 255, 0.72);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.2);
+  background: var(--ub-surface-soft);
+  border: 1px solid var(--ub-hairline);
 }
 .camera {
   position: absolute;
@@ -225,12 +193,12 @@ onMounted(() => {
   bottom: -4px;
   width: 25px;
   height: 25px;
-  border: 2px solid #4338ca;
+  border: 1px solid var(--ub-hairline);
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #fff;
-  color: #4338ca;
+  background: var(--ub-surface);
+  color: var(--ub-link);
 }
 .profile-meta {
   min-width: 0;
@@ -245,27 +213,17 @@ onMounted(() => {
 .name-row strong {
   font-size: 20px;
   line-height: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ub-ink);
   overflow-wrap: anywhere;
-  letter-spacing: 0.2px;
-}
-.vip {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #fde68a, #fbbf24);
-  color: #713f12;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 3px 7px;
-  white-space: nowrap;
 }
 .email-line {
   display: flex;
   align-items: center;
   gap: 5px;
   margin: 5px 0 0;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--ub-faint);
   font-size: 12px;
   min-width: 0;
 }
@@ -281,22 +239,12 @@ onMounted(() => {
   position: absolute;
   right: 0;
   top: 0;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  cursor: pointer;
-  transition: background 0.2s;
 }
 .signature {
   margin: 14px 0 0;
-  font-size: 13px;
-  line-height: 20px;
-  color: rgba(255, 255, 255, 0.78);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ub-sub);
   min-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -305,19 +253,9 @@ onMounted(() => {
   -webkit-box-orient: vertical;
 }
 .school-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   max-width: 100%;
   margin-top: 13px;
-  padding: 7px 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
   text-decoration: none;
-  font-size: 12px;
-  backdrop-filter: blur(10px);
 }
 .school-chip span {
   overflow: hidden;
@@ -325,23 +263,23 @@ onMounted(() => {
   white-space: nowrap;
 }
 .school-chip small {
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--ub-faint);
   white-space: nowrap;
 }
 .today-goal {
   margin-top: 18px;
-  padding: 13px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 14px;
+  border: 1px solid var(--ub-hairline);
   border-radius: 16px;
-  background: rgba(15, 23, 42, 0.16);
+  background: var(--ub-canvas);
 }
 .goal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
+  font-size: 13px;
+  color: var(--ub-sub);
 }
 .goal-head span {
   display: inline-flex;
@@ -349,59 +287,53 @@ onMounted(() => {
   gap: 4px;
 }
 .goal-head strong {
-  color: #fff;
-  font-size: 12px;
+  color: var(--ub-ink);
+  font-size: 13px;
+  font-weight: 650;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .goal-track {
-  height: 5px;
   margin: 9px 0 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  overflow: hidden;
-}
-.goal-track span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #c4b5fd, #fff);
-  transition: width 0.3s;
 }
 .today-goal small {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  color: var(--ub-faint);
+  font-variant-numeric: tabular-nums;
 }
 .profile-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 18px;
   padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 1px solid var(--ub-hairline);
   text-align: center;
 }
 .profile-stats > div + div {
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid var(--ub-hairline);
 }
 .profile-stats strong {
   display: block;
   font-size: 18px;
   line-height: 24px;
+  font-weight: 650;
+  color: var(--ub-ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.02em;
 }
 .profile-stats span {
   display: block;
   margin-top: 3px;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  color: var(--ub-faint);
   white-space: nowrap;
 }
+.profile-card :is(button, a):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
 @media (max-width: 600px) {
-  .profile-card {
-    padding: 17px;
-    border-radius: 22px;
-  }
   .profile-avatar {
     width: 62px;
     height: 62px;
@@ -415,15 +347,21 @@ onMounted(() => {
     font-size: 16px;
   }
   .signature {
-    font-size: 12px;
+    font-size: 13px;
     margin-top: 11px;
   }
   .today-goal {
     margin-top: 14px;
-    padding: 11px 12px;
+    padding: 12px;
   }
   .school-chip {
     margin-top: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-card :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
   }
 }
 </style>

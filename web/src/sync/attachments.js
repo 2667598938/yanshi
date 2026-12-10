@@ -1,5 +1,5 @@
 // 离线图片补传：把错题题目图/解析图里尚未上传的 Blob 先传附件，成功后再同步记录
-import { db, localAccountScope } from '../db'
+import { localAccountScope } from '../db'
 import { cacheImage } from '../db/imageCache'
 import { attachmentApi } from '../api'
 

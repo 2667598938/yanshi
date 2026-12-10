@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { schoolApi, attachmentApi } from '../api'
@@ -298,17 +299,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="page school-page">
+  <div class="page school-page ub-studio ub-page ub-admin">
     <header class="school-head">
-      <button class="back-btn" aria-label="返回梦校墙" @click="router.back()">
+      <button class="back-btn ub-icon-btn" aria-label="返回梦校墙" @click="router.back()">
         <ArrowLeft :size="18" />
       </button>
       <div class="school-title">
-        <p class="eyebrow">DREAM SCHOOL</p>
+        <p class="ub-eyebrow">DREAM SCHOOL</p>
         <h1>我的梦校</h1>
         <p>管理首页主视觉、校园相册和梦校墙展示。保存后立即同步。</p>
       </div>
-      <button class="btn btn-primary new-btn" :disabled="busy" @click="startNew">
+      <button class="ub-btn ub-btn--primary new-btn" :disabled="busy" @click="startNew">
         <Plus :size="16" />新增院校
       </button>
     </header>
@@ -360,40 +361,40 @@ onBeforeUnmount(() => {
             <span class="group-index">01</span>
           </div>
           <div class="field-grid">
-            <label class="field span2"
+            <label class="field span2 ub-field"
               ><span>院校名称 <i>*</i></span
               ><input
                 v-model="form.name"
-                class="input"
+                class="ub-input"
                 maxlength="80"
                 placeholder="例如：复旦大学"
                 @input="onNameInput"
             /></label>
-            <label class="field"
+            <label class="field ub-field"
               ><span>简称</span
-              ><input v-model="form.short" class="input" maxlength="40" placeholder="例如：复旦"
+              ><input v-model="form.short" class="ub-input" maxlength="40" placeholder="例如：复旦"
             /></label>
-            <label class="field"
+            <label class="field ub-field"
               ><span>城市</span
               ><input
                 v-model="form.info.city"
-                class="input"
+                class="ub-input"
                 maxlength="40"
                 placeholder="例如：上海"
             /></label>
-            <label class="field span2"
+            <label class="field span2 ub-field"
               ><span>校训</span
               ><input
                 v-model="form.info.motto"
-                class="input"
+                class="ub-input"
                 maxlength="120"
                 placeholder="例如：博学而笃志，切问而近思"
             /></label>
-            <label class="field span2"
+            <label class="field span2 ub-field"
               ><span>简介 <small>选填，展示在梦校墙</small></span
               ><textarea
                 v-model="form.info.description"
-                class="input"
+                class="ub-input"
                 rows="3"
                 maxlength="2000"
                 placeholder="写一句你为什么想去这里，或一段学校介绍。"
@@ -563,7 +564,7 @@ onBeforeUnmount(() => {
           </button>
           <div v-if="advancedOpen" class="advanced-body">
             <div class="field-grid">
-              <div class="field">
+              <div class="field ub-field">
                 <span>排序 <small>越小越靠前</small></span>
                 <div class="stepper">
                   <button type="button" aria-label="排序减 1" @click="stepSort(-1)">−</button
@@ -571,9 +572,9 @@ onBeforeUnmount(() => {
                   ><button type="button" aria-label="排序加 1" @click="stepSort(1)">＋</button>
                 </div>
               </div>
-              <label class="field"
+              <label class="field ub-field"
                 ><span>院校标识 <small>自动生成，不可修改</small></span
-                ><input :value="selected || '保存时自动生成'" class="input" readonly
+                ><input :value="selected || '保存时自动生成'" class="ub-input" readonly
               /></label>
             </div>
           </div>
@@ -590,13 +591,13 @@ onBeforeUnmount(() => {
           <div class="save-actions">
             <button
               type="button"
-              class="btn btn-ghost"
+              class="ub-btn ub-btn--ghost"
               :disabled="busy"
               @click="selected ? choose(selected) : startNew()"
             >
               重置
             </button>
-            <button type="button" class="btn btn-primary" :disabled="!canSave" @click="save">
+            <button type="button" class="ub-btn ub-btn--primary" :disabled="!canSave" @click="save">
               {{ busy ? '保存中…' : '保存院校' }}
             </button>
           </div>
@@ -606,7 +607,7 @@ onBeforeUnmount(() => {
           <div>
             <strong>删除这所院校</strong><small>只删除你自己的副本，不影响其他成员。</small>
           </div>
-          <button type="button" class="btn danger-btn" :disabled="busy" @click="removeSchool">
+          <button type="button" class="ub-btn danger-btn" :disabled="busy" @click="removeSchool">
             <Trash2 :size="14" />删除
           </button>
         </section>
@@ -673,20 +674,20 @@ onBeforeUnmount(() => {
   margin-top: 2px;
   border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 13px;
-  background: var(--glass);
-  color: var(--sub);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .school-title {
   min-width: 0;
   flex: 1;
 }
-.eyebrow {
+.ub-eyebrow {
   margin: 0 0 4px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
   letter-spacing: 0.14em;
 }
 .school-title h1 {
@@ -697,7 +698,7 @@ onBeforeUnmount(() => {
 }
 .school-title p {
   margin: 5px 0 0;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 13px;
 }
 .new-btn {
@@ -718,12 +719,12 @@ onBeforeUnmount(() => {
 }
 .rail-head span {
   font-size: 13px;
-  font-weight: 700;
-  color: var(--sub);
+  font-weight: var(--ub-weight-heading);
+  color: var(--ub-sub);
 }
 .rail-head small {
   font-size: 11px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .school-rail {
   display: flex;
@@ -757,11 +758,10 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.62);
-  color: var(--ink);
+  color: var(--ub-ink);
   text-align: left;
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(12px);
+  box-shadow: var(--ub-shadow-card);
   scroll-snap-align: start;
   transition:
     border-color 0.2s,
@@ -772,9 +772,9 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.85);
 }
 .school-tab.active {
-  border-color: rgba(79, 70, 229, 0.38);
+  border-color: color-mix(in srgb, var(--ub-blue) 38%, transparent);
   background: rgba(238, 240, 255, 0.9);
-  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.12);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--ub-blue) 12%, transparent);
 }
 .tab-logo {
   display: grid;
@@ -783,12 +783,12 @@ onBeforeUnmount(() => {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #fff;
+  background: var(--ub-surface);
   overflow: hidden;
-  color: var(--primary);
+  color: var(--ub-blue);
   font-size: 15px;
-  font-weight: 800;
-  border: 1px solid rgba(79, 70, 229, 0.12);
+  font-weight: var(--ub-weight-heading);
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 12%, transparent);
 }
 .tab-logo img {
   display: block;
@@ -813,7 +813,7 @@ onBeforeUnmount(() => {
 .tab-copy small {
   font-size: 10px;
   line-height: 15px;
-  color: var(--faint);
+  color: var(--ub-faint);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -827,7 +827,7 @@ onBeforeUnmount(() => {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--ub-blue);
   color: #fff;
 }
 .school-layout {
@@ -847,9 +847,8 @@ onBeforeUnmount(() => {
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.7);
   box-shadow:
-    0 8px 24px rgba(49, 46, 129, 0.06),
+    0 8px 24px color-mix(in srgb, var(--ub-blue) 6%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(16px) saturate(140%);
 }
 .group-head {
   display: flex;
@@ -865,7 +864,7 @@ onBeforeUnmount(() => {
 }
 .group-head p {
   margin: 3px 0 0;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 11px;
 }
 .group-index {
@@ -874,10 +873,10 @@ onBeforeUnmount(() => {
   width: 26px;
   height: 26px;
   border-radius: 9px;
-  background: rgba(79, 70, 229, 0.08);
-  color: var(--primary);
+  background: color-mix(in srgb, var(--ub-blue) 8%, transparent);
+  color: var(--ub-blue);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
   flex-shrink: 0;
 }
 .field-grid {
@@ -895,20 +894,20 @@ onBeforeUnmount(() => {
   grid-column: 1 / -1;
 }
 .field > span {
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 12px;
   font-weight: 600;
 }
 .field > span i {
-  color: var(--tomato);
+  color: var(--ub-danger);
   font-style: normal;
 }
 .field > span small {
   font-weight: 400;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-left: 4px;
 }
-.field .input {
+.field .ub-input {
   margin: 0;
   min-height: 40px;
   border-radius: 10px;
@@ -918,10 +917,10 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--ub-border);
   border-radius: 12px;
   padding: 4px;
-  background: #fff;
+  background: var(--ub-surface);
   align-self: flex-start;
 }
 .stepper button {
@@ -929,19 +928,19 @@ onBeforeUnmount(() => {
   height: 34px;
   border: none;
   border-radius: 9px;
-  background: #f1f4fa;
-  color: var(--primary);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
   font-size: 17px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
   cursor: pointer;
 }
 .stepper span {
   min-width: 48px;
   text-align: center;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
-textarea.input {
+textarea.ub-input {
   min-height: 82px;
   resize: vertical;
   padding-top: 9px;
@@ -954,7 +953,7 @@ textarea.input {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--primary);
+  color: var(--ub-blue);
   font-size: 11px;
   cursor: pointer;
 }
@@ -975,13 +974,13 @@ textarea.input {
   align-items: baseline;
   gap: 6px;
   margin-bottom: 7px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .upload-label small {
   font-weight: 400;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
 }
 .logo-drop {
@@ -991,12 +990,12 @@ textarea.input {
   width: 92px;
   height: 92px;
   padding: 0;
-  border: 1px dashed rgba(79, 70, 229, 0.24);
+  border: 1px dashed color-mix(in srgb, var(--ub-blue) 24%, transparent);
   border-radius: 16px;
   background: rgba(238, 240, 255, 0.45);
   overflow: hidden;
   cursor: pointer;
-  color: var(--primary);
+  color: var(--ub-blue);
 }
 .logo-drop img {
   width: 100%;
@@ -1005,7 +1004,7 @@ textarea.input {
 }
 .logo-empty {
   font-size: 28px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
 }
 .logo-drop i {
   position: absolute;
@@ -1016,9 +1015,9 @@ textarea.input {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #fff;
-  color: var(--primary);
-  box-shadow: 0 2px 6px rgba(49, 46, 129, 0.16);
+  background: var(--ub-surface);
+  color: var(--ub-blue);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ub-blue) 16%, transparent);
 }
 .upload-meta {
   display: flex;
@@ -1029,11 +1028,11 @@ textarea.input {
 }
 .upload-meta strong {
   font-size: 10px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .upload-meta small {
   font-size: 10px;
-  color: var(--faint);
+  color: var(--ub-faint);
   line-height: 1.4;
 }
 .link-btn {
@@ -1041,7 +1040,7 @@ textarea.input {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--primary);
+  color: var(--ub-blue);
   font-size: 10px;
   cursor: pointer;
 }
@@ -1056,8 +1055,8 @@ textarea.input {
   height: 70px;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid rgba(79, 70, 229, 0.12);
-  background: #eef0ff;
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 12%, transparent);
+  background: var(--ub-blue-soft);
 }
 .album-thumb img {
   width: 100%;
@@ -1070,10 +1069,10 @@ textarea.input {
   top: 4px;
   padding: 1px 5px;
   border-radius: 5px;
-  background: rgba(79, 70, 229, 0.9);
+  background: color-mix(in srgb, var(--ub-blue) 90%, transparent);
   color: #fff;
   font-size: 9px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .thumb-actions {
   position: absolute;
@@ -1104,10 +1103,10 @@ textarea.input {
   gap: 4px;
   width: 94px;
   height: 70px;
-  border: 1px dashed rgba(79, 70, 229, 0.24);
+  border: 1px dashed color-mix(in srgb, var(--ub-blue) 24%, transparent);
   border-radius: 10px;
   background: rgba(238, 240, 255, 0.35);
-  color: var(--primary);
+  color: var(--ub-blue);
   font-size: 10px;
   cursor: pointer;
 }
@@ -1116,7 +1115,7 @@ textarea.input {
 }
 .upload-hint {
   margin: 7px 0 0;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
   line-height: 1.5;
 }
@@ -1127,22 +1126,22 @@ textarea.input {
   gap: 14px;
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px dashed var(--ub-border);
 }
 .theme-label {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 12px;
   font-weight: 600;
   min-width: 0;
 }
 .theme-label svg {
-  color: var(--primary);
+  color: var(--ub-blue);
 }
 .theme-label small {
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
   font-weight: 400;
   white-space: nowrap;
@@ -1167,16 +1166,16 @@ textarea.input {
   box-shadow: 0 2px 5px rgba(17, 24, 39, 0.12);
 }
 .swatch.on {
-  border-color: #fff;
+  border-color: var(--ub-surface);
   box-shadow:
-    0 0 0 2px var(--primary),
+    0 0 0 2px var(--ub-blue),
     0 2px 5px rgba(17, 24, 39, 0.16);
 }
 .swatch.custom {
   overflow: hidden;
-  background: #eef0ff;
-  color: var(--primary);
-  border: 1px dashed rgba(79, 70, 229, 0.32);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
+  border: 1px dashed color-mix(in srgb, var(--ub-blue) 32%, transparent);
 }
 .swatch.custom input {
   position: absolute;
@@ -1193,7 +1192,7 @@ textarea.input {
   gap: 16px;
   margin-top: 16px;
   padding-top: 15px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px dashed var(--ub-border);
 }
 .switch-copy {
   display: flex;
@@ -1202,11 +1201,11 @@ textarea.input {
 }
 .switch-copy strong {
   font-size: 13px;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 .switch-copy small {
   font-size: 11px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .switch {
   position: relative;
@@ -1216,12 +1215,12 @@ textarea.input {
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: #d6d8e4;
+  background: var(--ub-border);
   cursor: pointer;
   transition: background 0.2s;
 }
 .switch.on {
-  background: var(--primary);
+  background: var(--ub-blue);
 }
 .switch i {
   position: absolute;
@@ -1230,7 +1229,7 @@ textarea.input {
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--ub-surface);
   box-shadow: 0 1px 4px rgba(17, 24, 39, 0.2);
   transition: transform 0.2s;
 }
@@ -1259,7 +1258,7 @@ textarea.input {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--ink);
+  color: var(--ub-ink);
   font-size: 13px;
 }
 .home-toggle .group-index,
@@ -1270,17 +1269,17 @@ textarea.input {
 }
 .home-toggle strong,
 .advanced-toggle strong {
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .home-toggle small,
 .advanced-toggle small {
-  color: var(--faint);
+  color: var(--ub-faint);
   font-weight: 400;
   font-size: 11px;
 }
 .home-toggle svg,
 .advanced-toggle svg {
-  color: var(--faint);
+  color: var(--ub-faint);
   transition: transform 0.2s;
 }
 .home-toggle svg.rotate,
@@ -1306,8 +1305,7 @@ textarea.input {
   border: 1px solid rgba(255, 255, 255, 0.95);
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 12px 30px rgba(49, 46, 129, 0.14);
-  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--ub-blue) 14%, transparent);
 }
 .save-hint {
   display: flex;
@@ -1317,12 +1315,12 @@ textarea.input {
 }
 .save-hint span {
   font-size: 12px;
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: var(--ub-weight-heading);
+  color: var(--ub-ink);
 }
 .save-hint small {
   font-size: 10px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .save-actions {
   display: flex;
@@ -1330,7 +1328,7 @@ textarea.input {
   gap: 7px;
   flex-shrink: 0;
 }
-.save-actions .btn {
+.save-actions .ub-btn {
   height: 38px;
   padding: 0 14px;
   border-radius: 10px;
@@ -1343,14 +1341,14 @@ textarea.input {
   gap: 12px;
   margin-top: 2px;
   padding: 14px 16px;
-  border: 1px solid rgba(239, 68, 68, 0.14);
+  border: 1px solid color-mix(in srgb, var(--ub-danger) 14%, transparent);
   border-radius: 16px;
   background: rgba(255, 247, 247, 0.7);
 }
 .danger-zone strong {
   display: block;
   font-size: 12px;
-  color: #9f1239;
+  color: var(--ub-danger);
 }
 .danger-zone small {
   display: block;
@@ -1362,12 +1360,12 @@ textarea.input {
   height: 34px;
   padding: 0 11px;
   border-radius: 9px;
-  background: rgba(239, 68, 68, 0.08);
-  color: #b91c1c;
+  background: color-mix(in srgb, var(--ub-danger) 8%, transparent);
+  color: var(--ub-danger);
   font-size: 11px;
 }
 .danger-btn:hover {
-  background: rgba(239, 68, 68, 0.14);
+  background: color-mix(in srgb, var(--ub-danger) 14%, transparent);
 }
 .preview-column {
   min-width: 0;
@@ -1385,11 +1383,11 @@ textarea.input {
 }
 .preview-head span {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .preview-head small {
   font-size: 10px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .hero-preview {
   position: relative;
@@ -1412,8 +1410,8 @@ textarea.input {
 }
 .preview-empty-bg {
   background:
-    radial-gradient(120% 120% at 12% 8%, rgba(124, 110, 245, 0.82), transparent 55%),
-    radial-gradient(90% 90% at 92% 94%, rgba(196, 181, 253, 0.24), transparent 56%),
+    radial-gradient(120% 120% at 12% 8%, color-mix(in srgb, var(--ub-blue) 82%, transparent), transparent 55%),
+    radial-gradient(90% 90% at 92% 94%, color-mix(in srgb, var(--ub-blue) 24%, transparent), transparent 56%),
     linear-gradient(150deg, var(--sc), #1e1b4b);
 }
 .preview-veil {
@@ -1440,7 +1438,7 @@ textarea.input {
   background: rgba(255, 255, 255, 0.9);
   color: var(--sc);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
 }
 .preview-seal img {
   width: 100%;
@@ -1500,13 +1498,13 @@ textarea.input {
   gap: 6px;
   margin-top: 9px;
   padding: 0 2px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
   line-height: 1.6;
 }
 .preview-note svg {
   flex-shrink: 0;
-  color: var(--primary);
+  color: var(--ub-blue);
 }
 @media (max-width: 1099px) {
   .school-layout {
@@ -1667,7 +1665,7 @@ textarea.input {
   .save-hint small {
     display: none;
   }
-  .save-actions .btn {
+  .save-actions .ub-btn {
     height: 36px;
     padding: 0 12px;
   }
@@ -1702,4 +1700,9 @@ textarea.input {
     padding-bottom: 92px;
   }
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .ub-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.ub-btn--primary,.ub-btn--secondary){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .ub-card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .school-tab{border-radius:12px;transition:border-color .2s,background .2s;}.ub-studio .school-tab.selected{border-color:var(--ub-blue);}.ub-studio .school-layout{gap:14px;}.ub-studio .form-column{min-width:0;}.ub-studio .form-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio .upload-block,.ub-studio .album-thumb{border-radius:12px;}.ub-studio .album-row,.ub-studio .thumb-actions{gap:8px;}.ub-studio .upload-hint{line-height:1.65;}
 </style>

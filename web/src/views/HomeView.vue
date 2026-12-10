@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NoticeBar from '../components/NoticeBar.vue'
 import SiteHero from '../components/SiteHero.vue'
 import SchoolHero from '../components/SchoolHero.vue'
@@ -33,6 +33,7 @@ import { useToast } from '../composables/useToast'
 import { useExamCountdown } from '../composables/useExamCountdown'
 import { fmtClock } from '../utils/date'
 import { syncNow, waitForSync } from '../sync/engine'
+import { motion, numberMotion, prefersReducedMotion } from '../utils/homeMotion.mjs'
 const router = useRouter(),
   timer = useTimerStore(),
   tasks = useTasksStore(),
@@ -48,7 +49,9 @@ const title = ref(''),
 const { examDate, days } = useExamCountdown()
 const editingExam = ref(false),
   examDraft = ref(''),
-  savingExam = ref(false)
+  savingExam = ref(false),
+  examError = ref(''),
+  examInput = ref(null)
 function startEditExam() {
   examDraft.value = examDate.value
   editingExam.value = true
@@ -62,9 +65,16 @@ function validExamDate(v) {
 async function saveExam() {
   if (savingExam.value) return
   if (!validExamDate(examDraft.value)) {
+    examError.value = '请选择有效日期。'
+    motion(examInput.value, [
+      { transform: 'translateX(-4px)' },
+      { transform: 'translateX(4px)' },
+      { transform: 'none' },
+    ])
     toast('日期格式不对，请选一个有效日期')
     return
   }
+  examError.value = ''
   savingExam.value = true
   try {
     await profile.save({ exam_date: examDraft.value })
@@ -116,12 +126,75 @@ function barHeight(min) {
 onMounted(() => {
   timer.load?.().catch(() => {})
   loadV3()
+  // R3 主题过渡：系统配色切换时给首页颜色插值（无手动主题开关，见报告说明）。
+  colorSchemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)')
+  colorSchemeQuery?.addEventListener?.('change', onColorSchemeChange)
 })
+onBeforeUnmount(() => {
+  colorSchemeQuery?.removeEventListener?.('change', onColorSchemeChange)
+  clearTimeout(themeTimer)
+  document.body.classList.remove('theme-transition')
+})
+let colorSchemeQuery
+let themeTimer
+function onColorSchemeChange() {
+  if (prefersReducedMotion()) return
+  document.body.classList.add('theme-transition')
+  clearTimeout(themeTimer)
+  themeTimer = setTimeout(() => document.body.classList.remove('theme-transition'), 350)
+}
+
+// R3 数字动效：概览数字变化时做位移/透明度呈现，文本始终是真实值。
+const metricEls = {}
+function setMetric(key, el) {
+  if (el) metricEls[key] = el
+}
+const todayMinRounded = computed(() => Math.round(timer.todayMin))
+
+// R3 梦校收起/展开：高度 + 内容透明度过渡（生成守卫由 Vue Transition 本身保证）。
+function heroCollapseEnter(el, done) {
+  if (prefersReducedMotion()) return done()
+  el.style.height = '0px'
+  el.style.opacity = '0'
+  requestAnimationFrame(() => {
+    el.style.transition = 'height .44s cubic-bezier(.16,1,.3,1), opacity .3s ease'
+    el.style.height = `${el.scrollHeight}px`
+    el.style.opacity = '1'
+    setTimeout(() => {
+      el.style.height = ''
+      el.style.transition = ''
+      el.style.opacity = ''
+      done()
+    }, 450)
+  })
+}
+function heroCollapseLeave(el, done) {
+  if (prefersReducedMotion()) return done()
+  el.style.height = `${el.scrollHeight}px`
+  el.style.overflow = 'hidden'
+  requestAnimationFrame(() => {
+    el.style.transition = 'height .44s cubic-bezier(.16,1,.3,1), opacity .25s ease'
+    el.style.height = '0px'
+    el.style.opacity = '0'
+    setTimeout(done, 450)
+  })
+}
 
 // ---- v3 今日首页：生物钟 / 请假条 / 高光打卡 / 快捷任务槽 / 结转 / 星光 ----
 // 字段口径以 server/app/routers/v3.py 的返回为准；数字一律取接口返回，不写死。
 const bioItems = ref([])
 const streakInfo = ref(null)
+const streakValue = computed(() => streakInfo.value?.streak ?? timer.streak)
+watch(
+  () => [todayMinRounded.value, timer.todayCount, streakValue.value, dueCount.value],
+  (next, prev) => {
+    if (!prev) return
+    const keys = ['todayMin', 'todayCount', 'streak', 'due']
+    next.forEach((value, i) => {
+      if (value !== prev[i]) numberMotion(metricEls[keys[i]], prev[i], value)
+    })
+  },
+)
 const admission = ref(null)
 const starsBalance = ref(null)
 const highlights = ref([])
@@ -348,38 +421,113 @@ async function finish() {
 }
 </script>
 <template>
-  <div class="page home-layout">
+  <div class="page home-layout unbound-home-r1">
     <SiteHero v-if="appearance.config.show_home_hero" />
     <header class="home-greeting">
       <h1>{{ auth.user?.nickname || app.nickname }}，欢迎回来</h1>
-      <button
-        class="btn btn-glass"
-        :aria-expanded="!app.heroCollapsed"
-        aria-controls="home-dream-school"
-        @click="app.setHeroCollapsed(!app.heroCollapsed)"
-      >
-        {{ app.heroCollapsed ? '展开梦校' : '收起梦校' }}
-      </button>
+      <div class="greeting-actions">
+        <router-link to="/spaces" class="btn btn-glass">学习空间</router-link>
+        <button
+          class="btn btn-glass"
+          :aria-expanded="!app.heroCollapsed"
+          aria-controls="home-dream-school"
+          @click="app.setHeroCollapsed(!app.heroCollapsed)"
+        >
+          {{ app.heroCollapsed ? '展开梦校' : '收起梦校' }}
+        </button>
+      </div>
     </header>
-    <NoticeBar />
-    <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school">
-      <SchoolHero compact :admission="admission" />
+    <Transition :css="false" @enter="heroCollapseEnter" @leave="heroCollapseLeave">
+      <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school">
+        <SchoolHero compact class="hero-home-presentation" :admission="admission" />
+      </div>
+    </Transition>
+    <section class="focus-card" aria-label="专注计时">
+      <template v-if="timer.current">
+        <router-link to="/focus" class="running-clock"
+          ><span>{{
+            timer.isPaused
+              ? '已暂停'
+              : timer.isStopwatch
+                ? '正在专注 · 正向计时'
+                : '正在专注 · 倒计时'
+          }}</span
+          ><strong class="tnum">{{
+            fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
+          }}</strong></router-link
+        >
+        <div class="focus-actions">
+          <button class="btn btn-outline" @click="pause">
+            <component :is="timer.isPaused ? Play : Pause" :size="18" />{{
+              timer.isPaused ? '继续' : '暂停'
+            }}</button
+          ><button class="btn btn-primary" :disabled="timer.persisting" @click="finish">
+            <Square :size="16" />结束并保存
+          </button>
+        </div>
+      </template>
+      <button v-else class="btn btn-primary start-focus" @click="router.push('/focus')">
+        <Play :size="24" /><span>{{ timer.isResting ? '休息中 · 查看计时' : '开始学习' }}</span
+        ><ChevronRight :size="20" />
+      </button>
+    </section>
+    <div class="exam-strip">
+      <router-link class="exam-strip-link" to="/settings/time-nodes">
+        <template v-if="examDate">
+          <span
+            >考研初试{{ days < 0 ? '已过去' : '还有' }}
+            <Transition name="exam-digit"
+              ><strong :key="days" class="tnum">{{ Math.abs(days) }}</strong></Transition
+            >
+            天</span
+          >
+          <span class="exam-date">{{ examDate }}</span>
+        </template>
+        <span v-else>初试日期未设置</span>
+        <ChevronRight :size="16" />
+      </router-link>
+      <template v-if="editingExam">
+        <input
+          ref="examInput"
+          v-model="examDraft"
+          class="exam-date-input"
+          type="date"
+          aria-label="考试日期"
+          :aria-invalid="!!examError"
+          @input="examError = ''"
+        />
+        <span v-if="examError" class="exam-error" role="alert">{{ examError }}</span>
+        <button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">
+          保存
+        </button>
+        <button class="btn btn-ghost" @click="editingExam = false">取消</button>
+      </template>
+      <button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">
+        {{ examDate ? '修改' : '设置' }}
+      </button>
     </div>
+    <NoticeBar />
     <section class="card today-card" aria-label="今日进度与专注">
       <section class="today-overview" aria-label="今日概览">
         <div>
-          <strong class="tnum">{{ Math.round(timer.todayMin) }}</strong><span>今日分钟</span>
+          <strong :ref="(el) => setMetric('todayMin', el)" class="tnum metric-num">{{
+            todayMinRounded
+          }}</strong><span>今日分钟</span>
         </div>
         <div>
-          <strong class="tnum">{{ timer.todayCount }}</strong><span>专注颗数</span>
+          <strong :ref="(el) => setMetric('todayCount', el)" class="tnum metric-num">{{
+            timer.todayCount
+          }}</strong><span>专注颗数</span>
         </div>
         <div>
-          <strong class="tnum">{{ streakInfo?.streak ?? timer.streak }}</strong><span
-            >连续天数</span
-          >
+          <strong :ref="(el) => setMetric('streak', el)" class="tnum metric-num">{{
+            streakValue
+          }}</strong><span>连续天数</span>
         </div>
         <router-link class="due-stat" to="/mistakes"
-          ><strong class="tnum">{{ dueCount }}</strong
+          ><strong :ref="(el) => setMetric('due', el)" class="tnum metric-num">{{
+            dueCount
+          }}</strong
           ><span>到期复习</span></router-link
         >
       </section>
@@ -404,109 +552,67 @@ async function finish() {
           <span :style="{ width: `${goalFill}%` }"></span>
         </div>
       </section>
-      <section class="focus-card" aria-label="专注计时">
-        <template v-if="timer.current">
-          <router-link to="/focus" class="running-clock"
-            ><span>{{
-              timer.isPaused
-                ? '已暂停'
-                : timer.isStopwatch
-                  ? '正在专注 · 正向计时'
-                  : '正在专注 · 倒计时'
-            }}</span
-            ><strong class="tnum">{{
-              fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
-            }}</strong></router-link
-          >
-          <div class="focus-actions">
-            <button class="btn btn-outline" @click="pause">
-              <component :is="timer.isPaused ? Play : Pause" :size="18" />{{
-                timer.isPaused ? '继续' : '暂停'
-              }}</button
-            ><button class="btn btn-primary" :disabled="timer.persisting" @click="finish">
-              <Square :size="16" />结束并保存
-            </button>
-          </div>
-        </template>
-        <button v-else class="btn btn-primary start-focus" @click="router.push('/focus')">
-          <Play :size="24" /><span>{{
-            timer.isResting ? '休息中 · 查看计时' : '开始一次专注'
-          }}</span
-          ><ChevronRight :size="20" />
-        </button>
-      </section>
     </section>
-    <section class="card today-tasks" aria-label="考场生物钟清单">
-      <header>
-        <h2>考场生物钟清单</h2>
-        <div class="task-heading-actions">
-          <button type="button" class="btn btn-glass" :disabled="rolloverBusy" @click="rollover">
-            顺延未完成
-          </button>
-          <router-link to="/tasks"
-            >全部 {{ tasks.todayAll.length }} 项 <ChevronRight :size="16"
-          /></router-link>
-        </div>
-      </header>
-      <p v-if="!taskGroups.length" class="empty">写下今天要攻克的小目标。</p>
-      <div v-for="group in taskGroups" :key="group.id" class="task-period-group">
-        <h3>{{ group.label }}</h3>
-        <label v-for="task in group.rows" :key="task.id" class="task-row">
-          <input type="checkbox" :checked="!!task.done" @change="toggle(task)" />
-          <span :class="{ done: task.done }">{{ task.title }}</span>
-          <span v-if="celebratedTask === task.id" class="task-celebration" aria-hidden="true"
-            >✦</span
-          >
-        </label>
-      </div>
-      <form @submit.prevent="add">
-        <select v-model="taskPeriod" aria-label="任务时段" class="task-period-select">
-          <option v-for="period in periods" :key="period.id" :value="period.id">
-            {{ period.label }}
-          </option>
-        </select>
-        <input
-          v-model="title"
-          aria-label="新任务"
-          maxlength="200"
-          placeholder="写下今天要攻克的小目标"
-        />
-        <button
-          class="btn btn-primary"
-          type="submit"
-          :disabled="saving || !title.trim()"
-          aria-label="添加任务"
-        >
-          <Plus :size="20" />
-        </button>
-      </form>
-    </section>
+    <nav class="home-shortcuts v3-entries" aria-label="AI 与总览入口">
+      <router-link to="/ai"
+        ><span class="shortcut-ic"><Sparkles :size="20" /></span>AI 助教</router-link
+      ><router-link to="/overview"
+        ><span class="shortcut-ic"><LayoutGrid :size="20" /></span>全功能总览板</router-link
+      >
+    </nav>
     <details class="home-more card">
       <summary>学习工具与详细进度</summary>
       <div class="home-more-content">
-        <div class="exam-strip">
-          <router-link class="exam-strip-link" to="/settings/time-nodes">
-            <template v-if="examDate">
-              <span
-                >考研初试{{ days < 0 ? '已过去' : '还有' }}
-                <strong>{{ Math.abs(days) }}</strong> 天</span
+        <section class="card today-tasks" aria-label="今日任务">
+          <header>
+            <h2>今日任务</h2>
+            <div class="task-heading-actions">
+              <button
+                type="button"
+                class="btn btn-glass"
+                :disabled="rolloverBusy"
+                @click="rollover"
               >
-              <span class="exam-date">{{ examDate }}</span>
-            </template>
-            <span v-else>初试日期未设置</span>
-            <ChevronRight :size="16" />
-          </router-link>
-          <template v-if="editingExam">
-            <input v-model="examDraft" class="exam-date-input" type="date" aria-label="考试日期" />
-            <button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">
-              保存
+                顺延未完成
+              </button>
+              <router-link to="/tasks"
+                >全部 {{ tasks.todayAll.length }} 项 <ChevronRight :size="16"
+              /></router-link>
+            </div>
+          </header>
+          <p v-if="!taskGroups.length" class="empty">写下今天要攻克的小目标。</p>
+          <div v-for="group in taskGroups" :key="group.id" class="task-period-group">
+            <h3>{{ group.label }}</h3>
+            <label v-for="task in group.rows" :key="task.id" class="task-row">
+              <input type="checkbox" :checked="!!task.done" @change="toggle(task)" />
+              <span :class="{ done: task.done }">{{ task.title }}</span>
+              <span v-if="celebratedTask === task.id" class="task-celebration" aria-hidden="true"
+                >✦</span
+              >
+            </label>
+          </div>
+          <form @submit.prevent="add">
+            <select v-model="taskPeriod" aria-label="任务时段" class="task-period-select">
+              <option v-for="period in periods" :key="period.id" :value="period.id">
+                {{ period.label }}
+              </option>
+            </select>
+            <input
+              v-model="title"
+              aria-label="新任务"
+              maxlength="200"
+              placeholder="写下今天要攻克的小目标"
+            />
+            <button
+              class="btn btn-primary"
+              type="submit"
+              :disabled="saving || !title.trim()"
+              aria-label="添加任务"
+            >
+              <Plus :size="20" />
             </button>
-            <button class="btn btn-ghost" @click="editingExam = false">取消</button>
-          </template>
-          <button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">
-            {{ examDate ? '修改' : '设置' }}
-          </button>
-        </div>
+          </form>
+        </section>
         <TimeNodesHome :primary-exam-date="examDate" />
         <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"
           ><AlarmClock :size="18" /><span
@@ -520,13 +626,6 @@ async function finish() {
             ><span class="shortcut-ic"><MessagesSquare :size="20" /></span>动态广场</router-link
           ><router-link to="/resources"
             ><span class="shortcut-ic"><FolderOpen :size="20" /></span>资料库</router-link
-          >
-        </nav>
-        <nav class="home-shortcuts v3-entries" aria-label="AI 与总览入口">
-          <router-link to="/ai"
-            ><span class="shortcut-ic"><Sparkles :size="20" /></span>AI 助教</router-link
-          ><router-link to="/overview"
-            ><span class="shortcut-ic"><LayoutGrid :size="20" /></span>全功能总览板</router-link
           >
         </nav>
         <section class="card home-week" aria-label="近 7 天专注">
@@ -790,11 +889,56 @@ async function finish() {
     display: none;
   }
 }
+/* R3：数字动效载体、主题过渡、快捷卡图标与专注入口按压、考试日期错误 */
+.metric-num {
+  display: inline-block;
+  transform-origin: 50% 70%;
+}
+:global(body.theme-transition)
+  .home-layout
+  :is(.today-card, .exam-strip, .home-more, .home-shortcuts a, .v3-card) {
+  transition:
+    background-color 0.28s ease,
+    color 0.28s ease,
+    border-color 0.28s ease;
+}
+.home-shortcuts .shortcut-ic {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.home-shortcuts a:hover .shortcut-ic,
+.home-shortcuts a:focus-visible .shortcut-ic {
+  transform: scale(1.12);
+}
+.home-shortcuts a:active .shortcut-ic {
+  transform: scale(0.86);
+}
+.start-focus svg:first-child {
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.start-focus:active svg:first-child {
+  transform: scale(0.86) rotate(-7deg);
+}
+.exam-error {
+  color: #b53333;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-shortcuts .shortcut-ic,
+  .start-focus svg:first-child {
+    transition: none;
+  }
+}
 .home-greeting {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.greeting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 6px;
 }
 .home-greeting-text span {
   display: block;
@@ -802,8 +946,8 @@ async function finish() {
   color: var(--sub);
 }
 .home-greeting h1 {
-  font-size: 20px;
-  line-height: 28px;
+  font-size: clamp(21px, 3vw, 34px);
+  line-height: 1.25;
   margin: 4px 0;
 }
 .home-greeting .btn {
@@ -915,17 +1059,44 @@ async function finish() {
   color: #d97706;
 }
 .focus-card {
-  background: var(--primary);
+  background: #8d2737;
   border-radius: 16px;
   overflow: hidden;
 }
-.start-focus {
+.home-layout .start-focus[class] {
   width: 100%;
+  background: linear-gradient(108deg, #ae273c, #a53833);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: none;
   min-height: 76px !important;
   font-size: 20px !important;
   display: flex;
   gap: 12px;
   padding: 16px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .start-focus:hover svg:last-child {
+    transform: translateX(5px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exam-digit-enter-active {
+    animation: exam-digit-enter 220ms var(--ease-out) both;
+  }
+  .exam-digit-leave-active {
+    display: none;
+  }
+}
+@keyframes exam-digit-enter {
+  from {
+    transform: translateY(5px);
+    opacity: 0.5;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 .start-focus span {
   flex: 1;
@@ -1407,7 +1578,7 @@ form .btn {
   .today-overview span {
     font-size: 12px;
   }
-  .start-focus {
+  .home-layout .start-focus[class] {
     min-height: 68px !important;
     font-size: 17px !important;
   }
@@ -1421,3 +1592,5 @@ form .btn {
   }
 }
 </style>
+
+<style scoped src="../assets/styles/home-redesign.css"></style>

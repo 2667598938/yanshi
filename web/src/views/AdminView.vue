@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -418,31 +419,41 @@ function openReset(m) {
 </script>
 
 <template>
-  <div class="admin-page">
+  <div class="admin-page ub-studio ub-page ub-admin">
     <CopyFallback v-model="manualCopy" />
     <div class="nav">
-      <button v-if="!auth.isSuperAdmin" class="back" @click="router.back()">
+      <button v-if="!auth.isSuperAdmin" class="back ub-icon-btn" @click="router.back()">
         <ArrowLeft :size="20" />
       </button>
       <div class="nav-title">后台管理</div>
     </div>
     <div class="admin-group-caption">快捷入口</div>
     <nav class="admin-subnav" aria-label="后台功能">
-      <router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商业化与财务</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/manual-orders">人工订单</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/contacts">运营联系方式</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/marketing">营销活动</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/cockpit">运营驾驶舱</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/appearance">网站装修</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/segments">用户分群</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/notices">定向公告</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/help">帮助中心</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/support">客服工单</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/resources">资料审核</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/email-jobs"
+      <router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/rooms">一起学与入房审批</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/commerce"
+        >商业化与财务</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/manual-orders"
+        >人工订单</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/contacts"
+        >运营联系方式</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/marketing"
+        >营销活动</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/cockpit"
+        >运营驾驶舱</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/appearance"
+        >网站装修</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/segments"
+        >用户分群</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/notices"
+        >定向公告</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/help">帮助中心</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/support"
+        >客服工单</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/resources"
+        >资料审核</router-link
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/email-jobs"
         >通知邮件任务与重试</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/operations"
+      ><router-link class="ub-btn ub-btn--ghost ub-btn--sm" to="/admin/operations"
         >设置、日志与运行状态</router-link
       >
     </nav>
@@ -530,28 +541,28 @@ function openReset(m) {
       <div class="admin-list-tools">
         <input
           v-model="listSearch"
-          class="input"
+          class="ub-input"
           type="search"
           aria-label="搜索当前管理列表"
           placeholder="搜索当前列表的昵称、邮箱、内容或备注"
-        /><span class="sub"
+        /><span class="ub-text-faint"
           >当前已加载列表匹配 {{ matchingRows.length }} 条 · 每页 {{ pageSize }} 条</span
         >
       </div>
-      <p v-if="listSearch && !matchingRows.length" class="empty">没有匹配结果，请调整关键词。</p>
+      <p v-if="listSearch && !matchingRows.length" class="ub-empty">没有匹配结果，请调整关键词。</p>
 
       <!-- 邀请码 -->
-      <div v-if="tab === 'invite'" class="card">
-        <button class="btn btn-primary btn-block" @click="sheet = 'invite'">
+      <div v-if="tab === 'invite'" class="ub-card">
+        <button class="ub-btn ub-btn--primary ub-btn--block" @click="sheet = 'invite'">
           <Plus :size="16" />生成邀请码
         </button>
         <div v-for="c in pageRows" :key="c.id" class="invite-row">
           <div class="invite-main">
             <div class="invite-code tnum">{{ c.code }}</div>
             <div class="invite-sub">
-              <span v-if="c.is_used" class="tag tag-used">已使用</span>
-              <span v-else class="tag tag-new">可用</span>
-              <span v-if="c.vip_days" class="tag tag-vip">VIP +{{ c.vip_days }}天</span>
+              <span v-if="c.is_used" class="ub-tag tag-used">已使用</span>
+              <span v-else class="ub-tag tag-new">可用</span>
+              <span v-if="c.vip_days" class="ub-tag tag-vip">VIP +{{ c.vip_days }}天</span>
               {{ c.remark || '无备注' }}
               <span v-if="c.expires_at"> · 有效期至 {{ fmtDate(c.expires_at) }}</span>
             </div>
@@ -561,23 +572,23 @@ function openReset(m) {
             <Trash2 :size="15" />
           </button>
         </div>
-        <div v-if="!invites.length" class="empty">还没有邀请码，生成一个发给研友注册</div>
+        <div v-if="!invites.length" class="ub-empty">还没有邀请码，生成一个发给研友注册</div>
       </div>
 
       <!-- 成员 -->
-      <div v-if="tab === 'member'" class="card">
-        <button class="btn btn-primary btn-block" @click="sheet = 'member'">
+      <div v-if="tab === 'member'" class="ub-card">
+        <button class="ub-btn ub-btn--primary ub-btn--block" @click="sheet = 'member'">
           <UserPlus :size="16" />直接创建账号
         </button>
-        <div v-if="!members.length" class="empty">还没有成员，先生成邀请码发给研友吧</div>
+        <div v-if="!members.length" class="ub-empty">还没有成员，先生成邀请码发给研友吧</div>
         <div v-for="m in pageRows" :key="m.id" class="member-row">
           <div class="member-main">
             <div class="member-name">
               {{ m.nickname }}
-              <span v-if="m.role === 'admin'" class="tag tag-admin">管理员</span>
-              <span v-if="m.is_vip" class="tag tag-vip">VIP</span>
-              <span v-if="m.status === 'banned'" class="tag tag-ban">已封禁</span>
-              <span v-if="m.status === 'deleted'" class="tag tag-used">已注销</span>
+              <span v-if="m.role === 'admin'" class="ub-tag tag-admin">管理员</span>
+              <span v-if="m.is_vip" class="ub-tag tag-vip">VIP</span>
+              <span v-if="m.status === 'banned'" class="ub-tag tag-ban">已封禁</span>
+              <span v-if="m.status === 'deleted'" class="ub-tag tag-used">已注销</span>
             </div>
             <div class="member-sub">
               {{ m.email }}
@@ -591,7 +602,7 @@ function openReset(m) {
           </div>
           <div class="member-actions">
             <button class="mini" title="会员调整" @click="openVip(m)"><Crown :size="15" /></button>
-            <button class="mini" title="重置密码" @click="openReset">
+            <button class="mini" title="重置密码" @click="openReset(m)">
               <KeyRound :size="15" />
             </button>
             <button v-if="m.role !== 'admin'" class="mini" title="封禁/恢复" @click="toggleBan(m)">
@@ -602,7 +613,7 @@ function openReset(m) {
       </div>
 
       <!-- 审批 -->
-      <div v-if="tab === 'request'" class="card">
+      <div v-if="tab === 'request'" class="ub-card">
         <div class="seg">
           <button :class="{ on: requestFilter === 'pending' }" @click="loadRequests('pending')">
             待审核
@@ -617,7 +628,7 @@ function openReset(m) {
             已撤销
           </button>
         </div>
-        <div v-if="!requests.length" class="empty">暂无记录</div>
+        <div v-if="!requests.length" class="ub-empty">暂无记录</div>
         <div v-for="r in pageRows" :key="r.id" class="req-card">
           <div class="req-top">
             <span class="req-avatar">{{ r.user.nickname.slice(0, 1) }}</span>
@@ -625,7 +636,7 @@ function openReset(m) {
               <div class="req-nick">{{ r.user.nickname }}</div>
               <div class="req-time">{{ fmtShort(r.created_at) }}</div>
             </div>
-            <span class="tag tag-feature">{{ r.feature_label }}</span>
+            <span class="ub-tag tag-feature">{{ r.feature_label }}</span>
           </div>
           <div class="req-body">{{ r.reason }}</div>
           <div v-if="r.review_note" class="req-note">审批备注：{{ r.review_note }}</div>
@@ -644,7 +655,7 @@ function openReset(m) {
       </div>
 
       <!-- 内容审核（励志区） -->
-      <div v-if="tab === 'content'" class="card">
+      <div v-if="tab === 'content'" class="ub-card">
         <div class="seg">
           <button :class="{ on: inspFilter === 'pending' }" @click="loadInspirations('pending')">
             待审核
@@ -668,7 +679,7 @@ function openReset(m) {
             作者撤回
           </button>
         </div>
-        <div v-if="!inspirations.length" class="empty">暂无投稿</div>
+        <div v-if="!inspirations.length" class="ub-empty">暂无投稿</div>
         <div v-for="it in pageRows" :key="it.id" class="req-card">
           <div class="req-top">
             <span class="req-avatar"><Sparkles :size="14" /></span>
@@ -677,7 +688,7 @@ function openReset(m) {
               <div class="req-time">{{ fmtShort(it.created_at) }}</div>
             </div>
             <span
-              class="tag"
+              class="ub-tag"
               :class="
                 it.status === 'approved'
                   ? 'tag-new'
@@ -705,15 +716,15 @@ function openReset(m) {
       </div>
 
       <!-- 公告 -->
-      <div v-if="tab === 'announce'" class="card">
-        <button class="btn btn-primary btn-block" @click="sheet = 'announce'">
+      <div v-if="tab === 'announce'" class="ub-card">
+        <button class="ub-btn ub-btn--primary ub-btn--block" @click="sheet = 'announce'">
           <Megaphone :size="16" />发布公告
         </button>
         <div v-for="a in pageRows" :key="a.id" class="ann-row">
           <div class="ann-content">{{ a.content }}</div>
           <div class="ann-foot">
             <span>{{ fmtDateTime(a.created_at) }}</span>
-            <span v-if="!a.is_active" class="tag tag-used">已停用</span>
+            <span v-if="!a.is_active" class="ub-tag tag-used">已停用</span>
             <button class="mini" @click="editAnnouncement(a)">编辑</button
             ><button class="mini" @click="toggleAnnouncement(a)">
               {{ a.is_active ? '停用' : '启用' }}
@@ -723,15 +734,23 @@ function openReset(m) {
             </button>
           </div>
         </div>
-        <div v-if="!announcements.length" class="empty">还没有公告</div>
+        <div v-if="!announcements.length" class="ub-empty">还没有公告</div>
       </div>
     </div>
 
     <div class="admin-pagination page">
-      <button class="btn btn-outline btn-sm" :disabled="listPage <= 1" @click="listPage--">
+      <button
+        class="ub-btn ub-btn--secondary ub-btn--sm"
+        :disabled="listPage <= 1"
+        @click="listPage--"
+      >
         上一页</button
       ><span>第 {{ listPage }} / {{ pageCount }} 页</span
-      ><button class="btn btn-outline btn-sm" :disabled="listPage >= pageCount" @click="listPage++">
+      ><button
+        class="ub-btn ub-btn--secondary ub-btn--sm"
+        :disabled="listPage >= pageCount"
+        @click="listPage++"
+      >
         下一页
       </button>
     </div>
@@ -763,8 +782,10 @@ function openReset(m) {
               max="3650"
               placeholder="如 30"
           /></label>
-          <button class="btn btn-primary btn-block mt16" @click="createInvite">生成</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          <button class="ub-btn ub-btn--primary ub-btn--block mt16" @click="createInvite">
+            生成
+          </button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="sheet = null">取消</button>
         </template>
 
         <template v-else-if="sheet === 'member'">
@@ -780,8 +801,10 @@ function openReset(m) {
             ><span>初始密码</span
             ><input v-model="memberForm.password" placeholder="8-64 位含字母数字"
           /></label>
-          <button class="btn btn-primary btn-block mt16" @click="createMember">创建</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          <button class="ub-btn ub-btn--primary ub-btn--block mt16" @click="createMember">
+            创建
+          </button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="sheet = null">取消</button>
         </template>
 
         <template v-else-if="sheet === 'reset'">
@@ -789,8 +812,10 @@ function openReset(m) {
           <label class="sf"
             ><span>新密码</span><input v-model="newPwd" placeholder="8-64 位含字母数字"
           /></label>
-          <button class="btn btn-primary btn-block mt16" @click="submitReset">确认重置</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          <button class="ub-btn ub-btn--primary ub-btn--block mt16" @click="submitReset">
+            确认重置
+          </button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="sheet = null">取消</button>
         </template>
 
         <template v-else-if="sheet === 'vip'">
@@ -832,8 +857,10 @@ function openReset(m) {
             <span>操作备注（必填 ≥5 字）</span>
             <input v-model="vipForm.note" maxlength="300" placeholder="如：研友续期一个月" />
           </label>
-          <button class="btn btn-primary btn-block mt16" @click="submitVip">确认调整</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          <button class="ub-btn ub-btn--primary ub-btn--block mt16" @click="submitVip">
+            确认调整
+          </button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="sheet = null">取消</button>
         </template>
 
         <template v-else-if="sheet === 'reject'">
@@ -851,8 +878,10 @@ function openReset(m) {
               placeholder="写清楚原因，申请人可见"
             ></textarea>
           </label>
-          <button class="btn btn-danger btn-block mt16" @click="submitReject">确认驳回</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          <button class="ub-btn ub-btn--danger ub-btn--block mt16" @click="submitReject">
+            确认驳回
+          </button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="sheet = null">取消</button>
         </template>
 
         <template v-else-if="sheet === 'insp-reject'">
@@ -868,8 +897,10 @@ function openReset(m) {
               placeholder="写清楚原因，投稿人可见"
             ></textarea>
           </label>
-          <button class="btn btn-danger btn-block mt16" @click="rejectInspiration">确认驳回</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          <button class="ub-btn ub-btn--danger ub-btn--block mt16" @click="rejectInspiration">
+            确认驳回
+          </button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="sheet = null">取消</button>
         </template>
 
         <template v-else-if="sheet === 'insp-takedown'">
@@ -887,10 +918,10 @@ function openReset(m) {
               placeholder="下架后会从励志区和寄语池移除"
             ></textarea>
           </label>
-          <button class="btn btn-danger btn-block mt16" @click="takedownInspiration">
+          <button class="ub-btn ub-btn--danger ub-btn--block mt16" @click="takedownInspiration">
             确认下架
           </button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="sheet = null">取消</button>
         </template>
 
         <template v-else-if="sheet === 'announce'">
@@ -902,8 +933,10 @@ function openReset(m) {
             maxlength="1000"
             placeholder="公告将展示在首页，全体成员可见"
           ></textarea>
-          <button class="btn btn-primary btn-block mt16" @click="createAnnouncement">发布</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          <button class="ub-btn ub-btn--primary ub-btn--block mt16" @click="createAnnouncement">
+            发布
+          </button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="sheet = null">取消</button>
         </template>
       </div>
     </div>
@@ -918,26 +951,26 @@ function openReset(m) {
 }
 .back {
   border: none;
-  background: #fff;
+  background: var(--ub-surface);
   width: 36px;
   height: 36px;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .admin-group-caption {
   font-size: 12px;
-  font-weight: 700;
-  color: var(--faint);
+  font-weight: var(--ub-weight-heading);
+  color: var(--ub-faint);
   margin: 12px 2px 6px;
 }
 .admin-intro {
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.6;
   margin: 10px 2px 0;
 }
@@ -948,30 +981,30 @@ function openReset(m) {
   margin-bottom: 14px;
 }
 .ov {
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 14px;
   padding: 14px 8px;
   text-align: center;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .ov-n {
   font-size: 16px;
-  font-weight: 800;
-  color: var(--primary);
+  font-weight: var(--ub-weight-heading);
+  color: var(--ub-blue);
 }
 .ov-l {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 3px;
 }
 .tabs {
   display: flex;
   gap: 6px;
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 12px;
   padding: 4px;
   margin-bottom: 12px;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .tabs button {
   flex: 1;
@@ -980,11 +1013,11 @@ function openReset(m) {
   padding: 10px 0;
   border-radius: 9px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
 }
 .tabs button.on {
-  background: var(--primary);
+  background: var(--ub-blue);
   color: #fff;
   font-weight: 600;
 }
@@ -995,7 +1028,7 @@ function openReset(m) {
   align-items: center;
   gap: 10px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-border);
 }
 .invite-row:last-child,
 .member-row:last-child,
@@ -1009,14 +1042,14 @@ function openReset(m) {
 }
 .invite-code {
   font-size: 16px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
   letter-spacing: 2px;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 .invite-sub,
 .member-sub {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 3px;
   display: flex;
   align-items: center;
@@ -1025,7 +1058,7 @@ function openReset(m) {
 }
 .member-name {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1039,52 +1072,52 @@ function openReset(m) {
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--sub);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
 .mini.danger {
-  color: var(--red);
+  color: var(--ub-danger);
 }
-.tag {
+.ub-tag {
   font-size: 12px;
   padding: 1px 6px;
   border-radius: 6px;
   font-weight: 600;
 }
 .tag-new {
-  background: #ecfdf5;
-  color: #10b981;
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
 .tag-used {
-  background: #eef1f6;
-  color: var(--faint);
+  background: var(--ub-blue-soft);
+  color: var(--ub-faint);
 }
 .tag-admin {
-  background: #fff3df;
-  color: var(--accent-deep);
+  background: var(--ub-warning-soft);
+  color: var(--ub-link);
 }
 .tag-ban {
-  background: #fdecec;
-  color: var(--red);
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 .tag-vip {
-  background: #fff3df;
-  color: #b06000;
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
 .tag-feature {
-  background: #eef0fe;
-  color: var(--purple);
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
 }
 
 .seg {
   display: flex;
   gap: 2px;
-  background: #f1f4fa;
+  background: var(--ub-blue-soft);
   border-radius: 10px;
   padding: 3px;
 }
@@ -1095,18 +1128,18 @@ function openReset(m) {
   padding: 7px 0;
   border-radius: 7px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
 }
 .seg button.on {
-  background: #fff;
-  color: var(--primary);
-  font-weight: 700;
+  background: var(--ub-surface);
+  color: var(--ub-blue);
+  font-weight: var(--ub-weight-heading);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 .req-card {
   padding: 13px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-border);
 }
 .req-card:last-child {
   border-bottom: none;
@@ -1120,13 +1153,13 @@ function openReset(m) {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #e6f0fb;
-  color: var(--primary);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
   flex-shrink: 0;
 }
 .req-user {
@@ -1135,19 +1168,19 @@ function openReset(m) {
 }
 .req-nick {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .req-time {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 1px;
 }
 .req-body {
   margin-top: 9px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.65;
-  background: #f6f9fd;
+  background: var(--ub-blue-soft);
   border-radius: 9px;
   padding: 8px 10px;
 }
@@ -1161,7 +1194,7 @@ function openReset(m) {
 .req-note {
   margin-top: 7px;
   font-size: 12px;
-  color: var(--primary-deep);
+  color: var(--ub-blue-deep);
 }
 .req-actions {
   display: flex;
@@ -1183,23 +1216,23 @@ function openReset(m) {
   cursor: pointer;
 }
 .req-reject {
-  background: #f1f4fa;
-  color: var(--sub);
+  background: var(--ub-blue-soft);
+  color: var(--ub-sub);
 }
 .req-approve {
-  background: var(--primary);
+  background: var(--ub-blue);
   color: #fff;
 }
 .req-status {
   margin-top: 8px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .req-revoke {
   margin-left: 8px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--sub);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   border-radius: 7px;
   padding: 3px 8px;
   font-size: 12px;
@@ -1207,14 +1240,14 @@ function openReset(m) {
 }
 .vip-current {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-bottom: 12px;
   line-height: 1.6;
 }
 .ann-content {
   font-size: 14px;
   line-height: 1.6;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 .ann-foot {
   display: flex;
@@ -1222,11 +1255,11 @@ function openReset(m) {
   gap: 8px;
   margin-top: 6px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.empty {
+.ub-empty {
   text-align: center;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 14px;
   padding: 20px 0;
 }
@@ -1243,13 +1276,13 @@ function openReset(m) {
 .sheet {
   width: 100%;
   max-width: 520px;
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 22px 22px 0 0;
   padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
 }
 .sheet-title {
   font-size: 16px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
   text-align: center;
   margin-bottom: 14px;
 }
@@ -1261,33 +1294,115 @@ function openReset(m) {
 }
 .sf span {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .sf input {
   height: 44px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 10px;
   padding: 0 12px;
   font-size: 14px;
-  background: #fafbfe;
+  background: var(--ub-field-soft);
 }
 .sf input:focus {
   outline: none;
-  border-color: var(--primary);
+  border-color: var(--ub-blue);
 }
 .ta {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 10px;
   padding: 12px;
   font-size: 14px;
   font-family: inherit;
-  background: #fafbfe;
+  background: var(--ub-field-soft);
   resize: vertical;
 }
 .ta:focus {
   outline: none;
-  border-color: var(--primary);
+  border-color: var(--ub-blue);
+}
+</style>
+
+<style scoped>
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .ub-card {
+  border: 1px solid var(--ub-border);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--ub-blue);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .ub-btn--primary, .ub-btn--secondary) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .field-group, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .ub-card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .ov-grid {
+  gap: 10px;
+}
+.ub-studio .ov {
+  border: 1px solid var(--ub-border);
+  border-radius: 13px;
+  background: var(--ub-surface);
+}
+.ub-studio .ov-n {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.ub-studio .admin-list-tools {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.member-row, .invite-row) {
+  padding-block: 13px;
+  gap: 10px;
+}
+.ub-studio :is(.member-main, .invite-main) {
+  min-width: 0;
+}
+.ub-studio :is(.member-name, .invite-code) {
+  overflow-wrap: anywhere;
+}
+.ub-studio .member-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ub-studio .req-card {
+  border: 1px solid var(--ub-border);
+  border-radius: 13px;
 }
 </style>

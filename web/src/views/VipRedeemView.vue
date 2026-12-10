@@ -45,33 +45,37 @@ async function activate() {
 </script>
 
 <template>
-  <div>
-    <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">开通 VIP</div>
+  <div class="ub-page ub-page--narrow c-shell">
+    <div class="ub-page-head c-nav">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <div class="c-nav-title">开通 VIP</div>
     </div>
 
-    <div class="page">
+    <div class="c-body ub-arrive">
       <div class="hero">
         <h1>输入邀请码<br />立即解锁全部功能</h1>
         <p>邀请码由管理员发放，一次性核销</p>
       </div>
 
-      <div class="card form-card">
+      <div class="ub-card form-card">
         <input
           v-model="code"
-          class="code-input tnum"
+          class="ub-input code-input ub-num"
           maxlength="32"
           placeholder="XXXX-XXXX"
           @keyup.enter="activate"
         />
-        <p class="hint">不区分大小写，已使用的邀请码不能再次核销</p>
-        <button class="btn btn-primary btn-block" :disabled="submitting" @click="activate">
+        <p class="ub-field-hint hint">不区分大小写，已使用的邀请码不能再次核销</p>
+        <button
+          class="ub-btn ub-btn--primary-grad ub-btn--block"
+          :disabled="submitting"
+          @click="activate"
+        >
           <Ticket :size="18" />{{ submitting ? '激活中…' : '立即激活' }}
         </button>
       </div>
 
-      <div class="card rights">
+      <div class="ub-card rights">
         <div class="rights-title">VIP 权益</div>
         <div v-for="(b, i) in benefits" :key="b" class="right-row">
           <span class="right-ic">
@@ -86,64 +90,43 @@ async function activate() {
 </template>
 
 <style scoped>
-.back {
-  border: none;
-  background: #fff;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
-}
 .hero {
   padding: 14px 4px 6px;
 }
 .hero h1 {
   margin: 0;
-  font-size: 26px;
-  line-height: 1.4;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-  color: var(--ink);
+  font-size: clamp(26px, 4vw, 34px);
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: var(--ub-ink);
 }
 .hero p {
   margin: 9px 0 0;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .form-card {
   margin-top: 22px;
 }
 .code-input {
-  width: 100%;
-  height: 54px;
-  border: 1.5px solid var(--line);
-  border-radius: 14px;
+  height: 56px;
   padding: 0 16px;
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 650;
   letter-spacing: 4px;
   text-align: center;
-  color: var(--ink);
-  background: #fff;
-  outline: none;
   text-transform: uppercase;
 }
-.code-input:focus {
-  border-color: var(--accent-deep);
-}
+
 .code-input::placeholder {
-  color: #c4cdd9;
+  color: var(--ub-faint);
   letter-spacing: 4px;
 }
 .hint {
   margin: 9px 2px 16px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .rights {
   margin-top: 14px;
@@ -159,9 +142,9 @@ async function activate() {
   align-items: center;
   gap: 11px;
   padding: 11px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-hairline);
   font-size: 14px;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 .right-row:last-child {
   border-bottom: none;
@@ -170,8 +153,8 @@ async function activate() {
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: #fff3df;
-  color: var(--accent-deep);
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -179,7 +162,78 @@ async function activate() {
 }
 .right-check {
   margin-left: auto;
-  color: var(--green);
+  color: var(--ub-success);
   flex-shrink: 0;
+}
+
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.c-shell .c-nav,
+.c-shell .c-body {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.hero {
+  padding: 8px 0 4px;
+}
+.hero p {
+  color: var(--ub-sub);
+  font-size: 15px;
+}
+.form-card {
+  margin-top: 20px;
+}
+.hint {
+  margin: 9px 2px 16px;
+}
+.rights {
+  margin-top: 16px;
+  padding: 20px 20px 8px;
+}
+.rights-title {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.right-row {
+  min-height: 56px;
+  border-bottom-color: var(--ub-hairline);
+  color: var(--ub-ink);
+  font-size: 15px;
+}
+.right-ic {
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+}
+.right-check {
+  color: var(--ub-success);
 }
 </style>

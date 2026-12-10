@@ -137,36 +137,37 @@ function openJoinSheet() {
 </script>
 
 <template>
-  <div>
+  <div class="b-root">
     <CopyFallback v-model="manualCopy" />
-    <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">一起学</div>
+    <div class="b-nav">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <div class="b-nav-title">一起学</div>
     </div>
 
-    <div class="page">
+    <div class="ub-page ub-page--narrow b-page">
       <div class="room-top-actions">
-        <button class="btn btn-primary" @click="openCreate()">创建自习室</button
-        ><button class="btn btn-outline" @click="openJoinSheet">凭房间码进入</button>
+        <button class="ub-btn ub-btn--primary" @click="openCreate()">创建自习室</button
+        ><button class="ub-btn ub-btn--secondary" @click="openJoinSheet">凭房间码进入</button
+        ><router-link class="ub-btn ub-btn--secondary" to="/group-learning">学习互助</router-link>
       </div>
-      <div v-if="loading" class="sk-list" role="status">
+      <div v-if="loading" class="ub-skeleton b-sk-list" role="status">
         <span class="sr-only">正在读取自习室列表，请稍候…</span>
         <div v-for="i in 3" :key="i" class="sk-room">
           <i class="sk-ic"></i>
           <div class="sk-lines"><i></i><i class="w60"></i></div>
         </div>
       </div>
-      <div v-else-if="loadError" class="empty-block">
-        <div class="empty-ic"><RefreshCw :size="22" /></div>
-        <div class="empty-title">列表没有加载出来</div>
-        <div class="empty-sub">{{ loadError }}</div>
-        <button class="btn btn-primary btn-sm" @click="load">重新加载</button>
+      <div v-else-if="loadError" class="ub-empty b-empty-card">
+        <div class="b-empty-ic"><RefreshCw :size="22" /></div>
+        <div class="ub-empty__title">列表没有加载出来</div>
+        <div class="ub-empty__sub">{{ loadError }}</div>
+        <button class="ub-btn ub-btn--primary ub-btn--sm" @click="load">重新加载</button>
       </div>
-      <div v-else-if="!rows.length" class="empty-block">
-        <div class="empty-ic"><Users :size="22" /></div>
-        <div class="empty-title">还没有自习室</div>
-        <div class="empty-sub">创建一间，或凭 6 位房间码加入研友的自习室</div>
-        <button class="btn btn-primary btn-sm" @click="openCreate()">
+      <div v-else-if="!rows.length" class="ub-empty b-empty-card">
+        <div class="b-empty-ic"><Users :size="22" /></div>
+        <div class="ub-empty__title">还没有自习室</div>
+        <div class="ub-empty__sub">创建一间，或凭 6 位房间码加入研友的自习室</div>
+        <button class="ub-btn ub-btn--primary ub-btn--sm" @click="openCreate()">
           <Plus :size="14" />创建自习室
         </button>
       </div>
@@ -177,14 +178,14 @@ function openJoinSheet() {
           </h2>
           <p v-if="!section.rooms.length" class="room-empty">{{ section.empty }}</p>
           <div class="room-list">
-            <button v-for="r in section.rooms" :key="r.id" class="room-card" @click="openRoom(r)">
+            <button v-for="r in section.rooms" :key="r.id" class="ub-card ub-card--interactive b-room-card" @click="openRoom(r)">
               <div class="rc-top">
                 <div class="rc-icon"><Users :size="19" /></div>
                 <div class="rc-main">
                   <div class="rc-name">
                     {{ r.name }}
-                    <span v-if="r.my_role === 'owner'" class="tag tag-owner">房主</span>
-                    <span v-else-if="r.joined" class="tag tag-joined">已加入</span>
+                    <span v-if="r.my_role === 'owner'" class="ub-tag ub-tag--warning">房主</span>
+                    <span v-else-if="r.joined" class="ub-tag ub-tag--success">已加入</span>
                   </div>
                   <div class="rc-sub">
                     {{ r.visibility === 'private' ? '私密房间' : '公开房间' }}
@@ -213,18 +214,18 @@ function openJoinSheet() {
       </div>
     </div>
 
-    <div v-if="sheet" class="mask" @click.self="sheet = null">
-      <div class="sheet">
+    <div v-if="sheet" class="b-mask" @click.self="sheet = null">
+      <div class="b-sheet">
         <template v-if="sheet === 'create'">
-          <div class="sheet-title">
+          <div class="b-sheet-title">
             创建{{ roomTypes.find((t) => t.key === form.room_type)?.name }}
           </div>
           <p class="sheet-tip">
-            文字房看状态、聊学习；音视频房支持最多6人开麦、开摄像头。私密房只展示给已加入的成员。
+            {{ features.includes('av_room') ? '文字房看状态、聊学习；音视频房支持最多6人开麦、开摄像头。私密房只展示给已加入的成员。' : '文字房看状态、聊学习。私密房只展示给已加入的成员。' }}
           </p>
-          <label class="sf"
+          <label class="ub-field b-sf"
             ><span>房间类型</span
-            ><select
+            ><select class="ub-select"
               v-model="form.room_type"
               @change="form.capacity = form.room_type === 'av_room' ? 6 : 50"
             >
@@ -237,58 +238,58 @@ function openJoinSheet() {
               </option>
             </select></label
           >
-          <label v-if="form.room_type === 'text_room'" class="sf"
+          <label v-if="form.room_type === 'text_room'" class="ub-field b-sf"
             ><span>房间容量</span
-            ><select v-model.number="form.capacity">
+            ><select class="ub-select" v-model.number="form.capacity">
               <option :value="20">20人</option>
               <option :value="50">50人</option>
               <option :value="100">100人（VIP）</option>
             </select></label
           >
-          <label class="sf">
+          <label class="ub-field b-sf">
             <span>房间名</span>
-            <input v-model="form.name" maxlength="20" placeholder="如：冲刺 408 小组" />
+            <input class="ub-input" v-model="form.name" maxlength="20" placeholder="如：冲刺 408 小组" />
           </label>
-          <label class="sf">
+          <label class="ub-field b-sf">
             <span>简介（可选）</span>
-            <input v-model="form.intro" maxlength="200" placeholder="一句话说明这个房间的节奏" />
+            <input class="ub-input" v-model="form.intro" maxlength="200" placeholder="一句话说明这个房间的节奏" />
           </label>
-          <div class="vis-row">
+          <div class="ub-segmented b-vis-row">
             <button
-              :class="{ on: form.visibility === 'public' }"
+              :class="{ 'is-active': form.visibility === 'public' }"
               @click="form.visibility = 'public'"
             >
               <Globe2 :size="15" />公开
             </button>
             <button
-              :class="{ on: form.visibility === 'private' }"
+              :class="{ 'is-active': form.visibility === 'private' }"
               @click="form.visibility = 'private'"
             >
               <Lock :size="15" />私密（凭码）
             </button>
           </div>
-          <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="create">
+          <button class="ub-btn ub-btn--primary ub-btn--block b-mt16" :disabled="saving" @click="create">
             <Check :size="16" />{{ saving ? '创建中…' : '创建并进入' }}
           </button>
         </template>
 
         <template v-else>
-          <div class="sheet-title">凭房间码加入</div>
+          <div class="b-sheet-title">凭房间码加入</div>
           <p class="sheet-tip">
             向朋友要 6
             位邀请房间码；公开房可申请加入；私密房请向房主要邀请码。加入后默认共享学习数据，隐私模式可隐藏。
           </p>
           <input
             v-model="codeInput"
-            class="code-input tnum"
+            class="ub-input ub-num b-code-input"
             maxlength="32"
             placeholder="输入房间码"
           />
-          <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="joinByCode">
+          <button class="ub-btn ub-btn--primary ub-btn--block b-mt16" :disabled="saving" @click="joinByCode">
             {{ saving ? '加入中…' : '加入' }}
           </button>
         </template>
-        <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+        <button class="ub-btn ub-btn--ghost ub-btn--block b-mt8" @click="sheet = null">取消</button>
       </div>
     </div>
   </div>
@@ -305,126 +306,19 @@ function openJoinSheet() {
 }
 .room-sections h2 small {
   font-size: 12px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
-.room-empty {
-  font-size: 14px;
-  color: var(--sub);
-  padding: 16px;
-  background: var(--glass);
-  border-radius: 16px;
-}
+.room-empty { font-size: var(--ub-text-sm); color: var(--ub-sub); padding: var(--ub-space-4); background: var(--ub-surface); border: 1px dashed var(--ub-border); border-radius: var(--ub-radius-lg); }
 .room-top-actions {
   display: flex;
   gap: 12px;
   margin-bottom: 16px;
 }
-.room-top-actions .btn {
+.room-top-actions .ub-btn {
   flex: 1;
-}
-.hero,
-.type-card {
-  display: none;
-}
-.sf select {
-  min-height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px;
-  background: #fff;
-  font-size: 14px;
-}
-.back {
-  border: none;
-  background: rgba(255, 255, 255, 0.72);
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(10px);
-  transition:
-    transform 0.24s ease,
-    color 0.24s ease;
-}
-.back:active {
-  transform: scale(0.96);
-}
-.icon-btn {
-  margin-left: auto;
-  border: 1px solid rgba(79, 70, 229, 0.14);
-  background: rgba(255, 255, 255, 0.72);
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  color: var(--sub);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  backdrop-filter: blur(10px);
-  transition:
-    transform 0.24s ease,
-    color 0.24s ease,
-    box-shadow 0.24s ease;
-}
-.icon-btn:active {
-  transform: scale(0.96);
-}
-.create-btn {
-  border: none;
-  border-radius: 12px;
-  background: var(--primary-grad);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 8px 16px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.24);
-  transition:
-    transform 0.24s ease,
-    filter 0.24s ease;
-}
-@media (hover: hover) and (pointer: fine) {
-  .back:hover,
-  .icon-btn:hover {
-    color: var(--primary);
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.16);
-  }
-  .create-btn:hover {
-    transform: translateY(-2px) scale(1.03);
-    filter: brightness(1.06);
-  }
 }
 
 /* 页首说明卡：与主色同源的蓝紫渐变 */
-.hero {
-  border-radius: 12px;
-  padding: 16px;
-  background: var(--primary-grad);
-  color: #fff;
-  margin-bottom: 16px;
-  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.22);
-}
-.hero-title {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.2px;
-}
-.hero-sub {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.78);
-  margin-top: 4px;
-  line-height: 1.6;
-}
 
 .room-list {
   display: flex;
@@ -432,75 +326,25 @@ function openJoinSheet() {
   gap: 8px;
 }
 /* 快捷入口：两列等宽网格 */
-.type-card {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-.type-btn {
-  height: 40px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.7);
-  color: var(--primary);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 8px;
-  transition:
-    background 0.24s ease,
-    box-shadow 0.24s ease,
-    transform 0.24s ease;
-}
-.type-btn.ghost {
-  background: rgba(79, 70, 229, 0.06);
-  border-color: transparent;
-  color: var(--sub);
-}
-.type-btn:active {
-  transform: scale(0.98);
-}
-@media (hover: hover) and (pointer: fine) {
-  .type-btn:hover {
-    background: rgba(79, 70, 229, 0.08);
-    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.12);
-  }
-}
 /* 空态：虚线占位卡 + 主按钮 */
-.empty-block {
-  text-align: center;
-  padding: 24px 16px;
-  border: 1px dashed rgba(79, 70, 229, 0.2);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.5);
+.b-empty-card {
+  border: 1px dashed var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  background: var(--ub-surface);
 }
-.empty-ic {
+.b-empty-ic {
   width: 40px;
   height: 40px;
   margin: 0 auto 8px;
   border-radius: 12px;
-  background: rgba(79, 70, 229, 0.08);
-  color: var(--primary);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.empty-title {
-  font-size: 14px;
-  font-weight: 700;
-}
-.empty-sub {
-  font-size: 14px;
-  color: var(--faint);
-  margin: 4px 0 16px;
-  line-height: 1.6;
-}
 /* 列表骨架：先给出结构，避免"读取中"空等 */
-.sk-list {
+.b-sk-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -511,15 +355,15 @@ function openJoinSheet() {
   gap: 8px;
   padding: 16px;
   border-radius: 12px;
-  background: var(--card);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: var(--shadow);
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-card);
 }
 .sk-ic {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: rgba(79, 70, 229, 0.1);
+  background: var(--ub-blue-soft);
   flex-shrink: 0;
 }
 .sk-lines {
@@ -533,14 +377,14 @@ function openJoinSheet() {
   width: 100%;
   height: 12px;
   border-radius: 6px;
-  background: rgba(79, 70, 229, 0.08);
+  background: var(--ub-blue-soft);
 }
 .sk-lines i.w60 {
   width: 60%;
   height: 8px;
 }
-.sk-list i {
-  animation: sk-breathe 1.6s ease-in-out infinite;
+.b-sk-list i {
+  animation: sk-breathe 1.45s ease-in-out infinite;
 }
 @keyframes sk-breathe {
   0%,
@@ -552,7 +396,7 @@ function openJoinSheet() {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sk-list i {
+  .b-sk-list i {
     animation: none;
   }
 }
@@ -567,28 +411,26 @@ function openJoinSheet() {
   white-space: nowrap;
   border: 0;
 }
-.room-card {
+.b-room-card {
   text-align: left;
-  background: var(--card);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 12px;
-  padding: 16px;
-  box-shadow: var(--shadow);
-  color: var(--ink);
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  font: inherit;
+  width: 100%;
+  padding: var(--ub-space-5);
+  color: var(--ub-ink);
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   transition:
     transform 0.24s ease,
     box-shadow 0.24s ease;
 }
-.room-card:active {
+.b-room-card:active {
   transform: scale(0.995);
 }
 @media (hover: hover) and (pointer: fine) {
-  .room-card:hover {
+  .b-room-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(79, 70, 229, 0.14);
+    box-shadow: var(--ub-shadow-hover);
   }
 }
 .rc-top {
@@ -600,8 +442,8 @@ function openJoinSheet() {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: rgba(79, 70, 229, 0.1);
-  color: var(--primary);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -613,23 +455,23 @@ function openJoinSheet() {
 }
 .rc-name {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .rc-sub {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 4px;
 }
 .rc-arrow {
-  color: #c3c8dd;
+  color: var(--ub-border);
 }
 .rc-intro {
   margin-top: 8px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.6;
 }
 .rc-foot {
@@ -638,141 +480,58 @@ function openJoinSheet() {
   gap: 8px;
   margin-top: 8px;
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .rc-vis {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--primary);
+  color: var(--ub-blue);
 }
 .rc-code {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--accent-deep);
-  font-weight: 700;
+  color: var(--ub-warning);
+  font-weight: 650;
 }
 .rc-owner {
   margin-left: auto;
 }
-.tag {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 700;
-}
-.tag-owner {
-  background: rgba(245, 158, 11, 0.12);
-  color: var(--accent-deep);
-}
-.tag-joined {
-  background: rgba(16, 185, 129, 0.1);
-  color: var(--green);
-}
 
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(30, 27, 75, 0.45);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 150;
-}
-.sheet {
-  width: 100%;
-  max-width: 520px;
-  background: #fff;
-  border-radius: 24px 24px 0 0;
-  padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
-}
-.sheet-title {
-  font-size: 20px;
-  font-weight: 800;
-  text-align: center;
-  margin-bottom: 8px;
-}
-.sheet-tip {
+.b-sheet-tip {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   text-align: center;
   margin: 0 0 16px;
 }
-.sf {
+.b-sf {
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin-bottom: 16px;
 }
-.sf > span {
-  font-size: 14px;
-  color: var(--sub);
-}
-.sf input {
-  height: 44px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
-  border-radius: 8px;
-  padding: 0 16px;
-  font-size: 14px;
-  outline: none;
-  background: rgba(255, 255, 255, 0.9);
-  transition:
-    border-color 0.24s ease,
-    box-shadow 0.24s ease;
-}
-.sf input:focus {
-  border-color: rgba(79, 70, 229, 0.5);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
-}
-.vis-row {
-  display: flex;
-  gap: 8px;
-}
-.vis-row button {
-  flex: 1;
-  height: 40px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--sub);
-  font-size: 14px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  cursor: pointer;
-  transition:
-    background 0.24s ease,
-    color 0.24s ease,
-    box-shadow 0.24s ease;
-}
-.vis-row button.on {
-  border-color: transparent;
-  background: var(--primary-grad);
-  color: #fff;
-  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.22);
-}
-.code-input {
-  width: 100%;
-  box-sizing: border-box;
-  height: 52px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
-  border-radius: 8px;
-  padding: 0 16px;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-align: center;
-  text-transform: uppercase;
-  outline: none;
-  transition:
-    border-color 0.24s ease,
-    box-shadow 0.24s ease;
-}
-.code-input:focus {
-  border-color: rgba(79, 70, 229, 0.5);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
-}
+.b-sf > span { font-size: var(--ub-text-sm); font-weight: var(--ub-weight-semibold); color: var(--ub-ink); }
+.b-vis-row { margin: var(--ub-space-3) 0; }
+.b-code-input { height: 56px; font-size: 20px; font-weight: 650; letter-spacing: 3px; text-align: center; text-transform: uppercase; }
+
+/* Unbound B组：页面骨架（规范 §7）——布局差异留本地，颜色/圆角/阴影只引令牌 */
+.b-root{background:var(--ub-canvas);color:var(--ub-ink);font-family:var(--ub-font-sans);min-height:100%;}
+.b-nav{display:flex;align-items:center;gap:var(--ub-space-3);max-width:1160px;margin-inline:auto;padding:var(--ub-space-5) var(--ub-page-pad) 0;box-sizing:border-box;}
+.b-nav-title{flex:1;min-width:0;font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);line-height:var(--ub-leading-tight);color:var(--ub-ink);overflow-wrap:anywhere;}
+.b-nav-sub{font-size:var(--ub-text-sm);color:var(--ub-faint);margin-top:2px;}
+.b-nav-actions{display:flex;gap:var(--ub-space-2);}
+.b-page{padding-top:var(--ub-space-4);padding-bottom:calc(var(--tabbar-h,0px) + var(--ub-space-8));}
+.b-mt8{margin-top:var(--ub-space-2);}
+.b-mt16{margin-top:var(--ub-space-4);}
+.b-section-title{margin:var(--ub-space-6) 0 var(--ub-space-3);}
+.b-danger{color:var(--ub-danger);}
+.b-sheet-tip{color:var(--ub-sub);font-size:var(--ub-text-sm);line-height:var(--ub-leading-normal);}
+.b-sheet-foot{display:flex;gap:var(--ub-space-3);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--ub-space-5);}
+@keyframes ub-b-sheet-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.b-root :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ub-focus);outline-offset:3px;}
+.b-root :is(button,a,[role='button']){-webkit-tap-highlight-color:transparent;}
+.b-root input[type='checkbox'],.b-root input[type='radio']{width:20px;height:20px;accent-color:var(--ub-blue);flex-shrink:0;}
+@media (max-width:720px){.b-nav{padding-inline:var(--ub-space-4);}.b-sheet{padding:var(--ub-space-5);border-radius:var(--ub-radius-xl);}}
+@media (prefers-reduced-motion:reduce){.b-root :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 </style>

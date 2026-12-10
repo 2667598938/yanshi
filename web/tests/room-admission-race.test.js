@@ -7,7 +7,10 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '5' }, name: 'room-detail' }),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }))
-vi.mock('../src/api', () => ({ roomApi: { get: vi.fn(), preview: vi.fn() } }))
+vi.mock('../src/api', () => ({
+  roomApi: { get: vi.fn(), preview: vi.fn() },
+  publicApi: { config: vi.fn(async () => ({ features: ['text_room', 'av_room'] })) },
+}))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
 vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
 vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
@@ -29,6 +32,6 @@ it('详情请求被拒后恰好审批通过，预览显示已入房时不能永�
   await flushPromises()
   await flushPromises()
   expect(roomApi.get).toHaveBeenCalledTimes(2)
-  expect(wrapper.find('.page-skeleton').exists()).toBe(false)
+  expect(wrapper.find('.b-page-skeleton').exists()).toBe(false)
   expect(wrapper.text()).toContain('审批通过的房间')
 })

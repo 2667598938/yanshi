@@ -185,20 +185,20 @@ function fmtDate(value) {
 </script>
 
 <template>
-  <div class="ad-shell">
-    <div class="nav ad-nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+  <div class="ub-page ub-page--narrow ub-arrive ad-shell">
+    <div class="ub-page-head ad-nav">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div>
-        <div class="nav-title">复试与调剂工作台</div>
-        <div class="nav-sub">出分后第二战场：先算分，再定志愿</div>
+        <div class="ub-title">复试与调剂工作台</div>
+        <div class="ub-subtitle">出分后第二战场：先算分，再定志愿</div>
       </div>
     </div>
 
-    <div class="page ad-page">
-      <section class="card ad-simulation" aria-label="初复试 5:5 模拟">
+    <div class="ad-page">
+      <section class="ub-card ad-simulation" aria-label="初复试 5:5 模拟">
         <div class="ad-sec-head">
           <h2 class="ad-sec-title">初复试加权模拟（5:5）</h2>
-          <output class="tnum" aria-live="polite">{{ simulatedPercent }} 分</output>
+          <output class="ub-num" aria-live="polite">{{ simulatedPercent }} 分</output>
         </div>
         <label
           >初试得分 <strong>{{ simulation.initial }} / {{ profile.initial_full }}</strong>
@@ -221,7 +221,7 @@ function fmtDate(value) {
           />
         </label>
       </section>
-      <section class="card">
+      <section class="ub-card">
         <div class="ad-sec-head">
           <div>
             <div class="ad-sec-title"><Calculator :size="16" />初复试加权计算器</div>
@@ -237,7 +237,7 @@ function fmtDate(value) {
               v-model="calcForm.initial_score"
               type="number"
               min="0"
-              class="input"
+              class="ub-input"
               placeholder="如：380"
             />
           </label>
@@ -247,7 +247,7 @@ function fmtDate(value) {
               v-model="calcForm.retest_score"
               type="number"
               min="0"
-              class="input"
+              class="ub-input"
               placeholder="如：85"
             />
           </label>
@@ -257,7 +257,7 @@ function fmtDate(value) {
               v-model="calcForm.initial_full"
               type="number"
               min="1"
-              class="input"
+              class="ub-input"
               placeholder="如：500"
             />
           </label>
@@ -267,7 +267,7 @@ function fmtDate(value) {
               v-model="calcForm.retest_full"
               type="number"
               min="1"
-              class="input"
+              class="ub-input"
               placeholder="如：100"
             />
           </label>
@@ -279,28 +279,28 @@ function fmtDate(value) {
               min="0"
               max="1"
               step="0.05"
-              class="input"
+              class="ub-input"
               placeholder="如：0.6"
             />
           </label>
         </div>
         <div class="ad-actions">
-          <button class="btn btn-primary" :disabled="calculating" @click="calc">
+          <button class="ub-btn ub-btn--primary" :disabled="calculating" @click="calc">
             {{ calculating ? '换算中…' : '换算综合总分' }}
           </button>
-          <button class="btn btn-ghost" @click="fillFromProfile">从档案填入分数</button>
+          <button class="ub-btn ub-btn--ghost" @click="fillFromProfile">从档案填入分数</button>
         </div>
         <div v-if="calcResult" class="ad-result">
           <div class="ad-result-row">
-            <span>折合综合总分</span><strong class="tnum">{{ calcResult.total }}</strong>
+            <span>折合综合总分</span><strong class="ub-num">{{ calcResult.total }}</strong>
           </div>
           <div class="ad-result-row">
             <span>加权百分制</span
-            ><strong class="tnum">{{ calcResult.weighted_percent }} 分</strong>
+            ><strong class="ub-num">{{ calcResult.weighted_percent }} 分</strong>
           </div>
           <div class="ad-result-row">
             <span>初试权重</span
-            ><span class="tnum"
+            ><span class="ub-num"
               >{{ calcResult.initial_weight }}（初试满分 {{ calcResult.initial_full }} · 复试满分
               {{ calcResult.retest_full }}）</span
             >
@@ -320,7 +320,7 @@ function fmtDate(value) {
         </div>
       </section>
 
-      <section class="card">
+      <section class="ub-card">
         <div class="ad-sec-title">我的档案</div>
         <div class="ad-sec-sub">保存后换算时留空的满分与权重默认取这里的值。</div>
         <div class="ad-form-grid">
@@ -330,7 +330,7 @@ function fmtDate(value) {
               v-model="profile.initial_total"
               type="number"
               min="0"
-              class="input"
+              class="ub-input"
               placeholder="如：380"
             />
           </label>
@@ -340,7 +340,7 @@ function fmtDate(value) {
               v-model="profile.initial_full"
               type="number"
               min="1"
-              class="input"
+              class="ub-input"
               placeholder="500"
             />
           </label>
@@ -350,7 +350,7 @@ function fmtDate(value) {
               v-model="profile.retest_total"
               type="number"
               min="0"
-              class="input"
+              class="ub-input"
               placeholder="如：85"
             />
           </label>
@@ -360,7 +360,7 @@ function fmtDate(value) {
               v-model="profile.retest_full"
               type="number"
               min="1"
-              class="input"
+              class="ub-input"
               placeholder="100"
             />
           </label>
@@ -372,7 +372,7 @@ function fmtDate(value) {
               min="0"
               max="1"
               step="0.05"
-              class="input"
+              class="ub-input"
               placeholder="0.6"
             />
           </label>
@@ -382,19 +382,19 @@ function fmtDate(value) {
               v-model="profile.target_total"
               type="number"
               min="0"
-              class="input"
+              class="ub-input"
               placeholder="如：390"
             />
           </label>
         </div>
         <div class="ad-actions">
-          <button class="btn btn-primary" :disabled="savingProfile" @click="saveProfile">
+          <button class="ub-btn ub-btn--primary" :disabled="savingProfile" @click="saveProfile">
             {{ savingProfile ? '保存中…' : '保存档案' }}
           </button>
         </div>
       </section>
 
-      <section class="card">
+      <section class="ub-card">
         <div class="ad-sec-head">
           <div>
             <div class="ad-sec-title"><GraduationCap :size="16" />调剂志愿锁定期</div>
@@ -406,7 +406,7 @@ function fmtDate(value) {
             <span>院校</span>
             <input
               v-model="newChoice.school"
-              class="input"
+              class="ub-input"
               maxlength="100"
               placeholder="如：复旦大学"
             />
@@ -415,12 +415,12 @@ function fmtDate(value) {
             <span>专业</span>
             <input
               v-model="newChoice.major"
-              class="input"
+              class="ub-input"
               maxlength="200"
               placeholder="如：计算机技术"
             />
           </label>
-          <button type="button" class="btn btn-outline btn-sm" @click="addChoice">
+          <button type="button" class="ub-btn ub-btn--secondary ub-btn--sm" @click="addChoice">
             <Plus :size="14" />添加志愿
           </button>
         </form>
@@ -438,8 +438,8 @@ function fmtDate(value) {
               <span v-else>未锁定</span>
             </div>
             <button
-              class="btn btn-sm"
-              :class="choice.locked ? 'btn-ghost' : 'btn-primary'"
+              class="ub-btn--sm"
+              :class="choice.locked ? 'ub-btn ub-btn--ghost' : 'ub-btn ub-btn--primary'"
               @click="toggleLock(choice)"
             >
               <Lock v-if="!choice.locked" :size="13" />{{ choice.locked ? '解锁' : '锁定'
@@ -455,7 +455,7 @@ function fmtDate(value) {
         </div>
       </section>
 
-      <router-link class="card ad-mock-link" to="/ai?scene=interview">
+      <router-link class="ub-card ad-mock-link" to="/ai?scene=interview">
         <span class="ad-mock-ic"><MessagesSquare :size="19" /></span>
         <span class="ad-mock-main">
           <strong>复试模拟面试官</strong>
@@ -475,36 +475,36 @@ function fmtDate(value) {
   display: block;
   margin-top: 12px;
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .ad-simulation label strong {
   float: right;
-  color: var(--primary-deep);
+  color: var(--ub-blue-deep);
 }
 .ad-simulation input {
   display: block;
   width: 100%;
-  accent-color: var(--primary);
+  accent-color: var(--ub-blue);
 }
 .ad-simulation output {
-  color: var(--primary-deep);
+  color: var(--ub-blue-deep);
   font-size: 21px;
   font-weight: 750;
 }
 .ad-shell {
   min-width: 0;
 }
-.back {
+.ub-icon-btn {
   border: none;
-  background: #fff;
+  background: var(--ub-surface);
   width: 36px;
   height: 36px;
   border-radius: 10px;
   display: grid;
   place-items: center;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
   flex-shrink: 0;
 }
 .ad-page {
@@ -529,7 +529,7 @@ function fmtDate(value) {
 .ad-sec-sub {
   font-size: 12px;
   line-height: 1.6;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 4px;
 }
 .ad-form-grid {
@@ -542,7 +542,7 @@ function fmtDate(value) {
   display: block;
   margin-bottom: 6px;
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .ad-actions {
   display: flex;
@@ -552,10 +552,10 @@ function fmtDate(value) {
 }
 .ad-result {
   margin-top: 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 14px;
   padding: 14px 16px;
-  background: #f8f9ff;
+  background: var(--ub-surface);
   display: grid;
   gap: 8px;
 }
@@ -567,21 +567,21 @@ function fmtDate(value) {
   font-size: 13px;
 }
 .ad-result-row span {
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .ad-result-row strong {
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .ad-good {
-  color: #15803d;
+  color: var(--ub-success);
 }
 .ad-bad {
-  color: var(--tomato-deep);
+  color: var(--ub-danger);
 }
 .ad-result-note {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .ad-choice-form {
   display: grid;
@@ -599,20 +599,20 @@ function fmtDate(value) {
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 14px;
   padding: 12px;
 }
 .ad-choice.locked {
-  border-color: #c7d2fe;
-  background: #eef0fe;
+  border-color: var(--ub-blue);
+  background: var(--ub-surface-soft);
 }
 .ad-choice-ic {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #eef0fe;
-  color: var(--primary);
+  background: var(--ub-surface-soft);
+  color: var(--ub-blue);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -629,16 +629,16 @@ function fmtDate(value) {
 }
 .ad-choice-main span {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .ad-choice.locked .ad-choice-main span {
-  color: var(--primary);
+  color: var(--ub-blue);
   font-weight: 700;
 }
 .ad-act {
   border: none;
   background: transparent;
-  color: var(--primary);
+  color: var(--ub-blue);
   font-size: 12px;
   padding: 5px 4px;
   display: inline-flex;
@@ -647,32 +647,32 @@ function fmtDate(value) {
   cursor: pointer;
 }
 .ad-act.danger {
-  color: var(--tomato-deep);
+  color: var(--ub-danger);
 }
 .ad-empty-note {
   margin-top: 10px;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .ad-mock-link {
   display: flex;
   align-items: center;
   gap: 14px;
   text-decoration: none;
-  color: var(--ink);
-  background: linear-gradient(135deg, #eef0fe, #f5f0ff);
+  color: var(--ub-ink);
+  background: linear-gradient(135deg, var(--ub-surface-soft), var(--ub-surface));
 }
 .ad-mock-ic {
   width: 44px;
   height: 44px;
   border-radius: 13px;
-  background: #fff;
-  color: var(--primary);
+  background: var(--ub-surface);
+  color: var(--ub-blue);
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .ad-mock-main {
   flex: 1;
@@ -687,13 +687,13 @@ function fmtDate(value) {
 .ad-mock-main small {
   font-size: 12px;
   line-height: 1.6;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .ad-mock-go {
   flex-shrink: 0;
   font-size: 13px;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--ub-blue);
   white-space: nowrap;
 }
 @media (min-width: 960px) {
@@ -713,5 +713,77 @@ function fmtDate(value) {
   .ad-mock-go {
     display: none;
   }
+}
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
+}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.ad-act {
+  min-height: var(--ub-touch-min);
+}
+input[type='range'] {
+  min-height: var(--ub-touch-min);
 }
 </style>

@@ -1,5 +1,8 @@
 """网站装修：公开读取、草稿发布、编辑保护与版本回滚。"""
 
+import pytest
+
+from app.routers import appearance as appearance_routes
 from app.tests.conftest import login
 
 
@@ -27,7 +30,7 @@ def test_theme_defaults_and_validation_does_not_persist(client):
     assert public.status_code == 200, public.text
     data = public.json()["data"]
     assert data["is_default"] is True and data["version"] == 0
-    assert data["config"]["brand_name"] == "研时"
+    assert data["config"]["brand_name"] == "Unbound"
 
     ah = admin_headers(client)
     assert client.get("/api/v1/admin/appearance", headers=ah).json()["data"]["versions"] == []
@@ -96,6 +99,10 @@ def test_theme_rollback_creates_new_published_version(client):
         "版本一",
         {"brand_name": "研时一", "primary_color": "#4F46E5", "show_home_hero": False},
     )
+    patched = client.patch(
+        f"/api/v1/admin/appearance/{first['id']}", headers=ah, json={"name": "版本一已修改"}
+    )
+    assert patched.status_code == 200, patched.text
     assert (
         client.post(f"/api/v1/admin/appearance/{first['id']}/publish", headers=ah).status_code
         == 200
@@ -123,6 +130,39 @@ def test_theme_rollback_creates_new_published_version(client):
     assert [row["version"] for row in versions] == [3, 2, 1]
     assert [row["status"] for row in versions] == ["published", "archived", "archived"]
     assert sum(1 for row in versions if row["is_current"]) == 1
+    actor_id = client.get("/api/v1/auth/me", headers=ah).json()["data"]["id"]
+    audits = client.get(
+        "/api/v1/admin/audit-logs", headers=ah, params={"action": "admin.appearance."}
+    ).json()["data"]
+    assert {row["actor_id"] for row in audits} == {actor_id}
+    theme_v1 = f"theme_id={first['id']},version=1"
+    theme_v2 = f"theme_id={second['id']},version=2"
+    theme_v3 = f"theme_id={new_version['id']},version=3,source_id={first['id']}"
+    assert [(row["action"], row["detail"]) for row in reversed(audits)] == [
+        ("admin.appearance.create", theme_v1),
+        ("admin.appearance.update", theme_v1),
+        ("admin.appearance.publish", theme_v1),
+        ("admin.appearance.create", theme_v2),
+        ("admin.appearance.publish", theme_v2),
+        ("admin.appearance.rollback", theme_v3),
+    ]
+
+
+def test_theme_publish_rolls_back_if_audit_write_fails(client, monkeypatch):
+    ah = admin_headers(client)
+    draft = create_theme(client, ah, "草稿", {"brand_name": "未发布"})
+
+    def fail_audit(*args, **kwargs):
+        raise RuntimeError("simulated audit failure")
+
+    monkeypatch.setattr(appearance_routes, "audit", fail_audit)
+    with pytest.raises(RuntimeError, match="simulated audit failure"):
+        client.post(f"/api/v1/admin/appearance/{draft['id']}/publish", headers=ah)
+
+    public = client.get("/api/v1/site/appearance").json()["data"]
+    assert public["version"] == 0
+    versions = client.get("/api/v1/admin/appearance", headers=ah).json()["data"]["versions"]
+    assert [(row["id"], row["status"]) for row in versions] == [(draft["id"], "draft")]
 
 
 def test_draft_can_be_patched_and_unknown_field_rejected(client):

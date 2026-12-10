@@ -49,7 +49,7 @@ async function changeTrack(id, select) {
   <label v-else class="track-select">
     <span>专业方向</span>
     <select
-      class="input"
+      class="ub-select"
       :value="settings.value.majorTrack || DEFAULT_MAJOR_TRACK"
       :disabled="saving"
       @change="changeTrack($event.target.value, $event.target)"

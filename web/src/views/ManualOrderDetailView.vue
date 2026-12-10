@@ -134,19 +134,21 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <div class="nav">
-      <button class="back" @click="router.push('/manual-orders')"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">人工订单详情</div>
-      <button class="back" @click="router.push('/manual-orders')">
+  <div class="ub-page ub-page--narrow c-shell">
+    <div class="ub-page-head c-nav">
+      <button class="ub-icon-btn" @click="router.push('/manual-orders')">
+        <ArrowLeft :size="20" />
+      </button>
+      <div class="c-nav-title">人工订单详情</div>
+      <button class="ub-icon-btn" @click="router.push('/manual-orders')">
         <ReceiptText :size="18" />
       </button>
     </div>
 
-    <div class="page">
-      <div v-if="loading" class="empty">读取中…</div>
+    <div class="c-body ub-arrive">
+      <div v-if="loading" class="ub-empty">读取中…</div>
       <template v-else-if="order">
-        <div class="card order-card">
+        <div class="ub-card order-card">
           <div class="row">
             <span class="label">订单号</span><span class="mono">{{ order.order_no }}</span>
           </div>
@@ -165,7 +167,7 @@ onMounted(load)
           </div>
           <div class="row">
             <span class="label">状态</span>
-            <span class="status" :class="order.status">{{
+            <span class="ub-tag status" :class="order.status">{{
               STATUS[order.status] || order.status
             }}</span>
           </div>
@@ -178,15 +180,19 @@ onMounted(load)
           </p>
         </div>
 
-        <div v-if="canMarkContacted" class="card contact-card">
+        <div v-if="canMarkContacted" class="ub-card contact-card">
           <p class="hint">已联系管理员并确认付款方式后，可标记为待付款，再上传付款凭证。</p>
-          <button class="ghost" :disabled="busy" @click="markContacted">
+          <button
+            class="ub-btn ub-btn--secondary ub-btn--block"
+            :disabled="busy"
+            @click="markContacted"
+          >
             我已联系管理员，标记待付款
           </button>
         </div>
 
-        <div v-if="canSubmit" class="card">
-          <div class="section-title"><Upload :size="17" />提交付款凭证</div>
+        <div v-if="canSubmit" class="ub-card">
+          <div class="ub-section-title"><Upload :size="17" />提交付款凭证</div>
           <p class="hint">上传转账截图并填写说明；提交后进入待审核，不会自动开通。</p>
           <div class="proof-grid">
             <div v-for="(src, i) in proofPreview" :key="src" class="proof-item">
@@ -200,17 +206,22 @@ onMounted(load)
           <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="pick" />
           <textarea
             v-model="proofNote"
+            class="ub-textarea"
             rows="2"
             maxlength="500"
             placeholder="付款账号后四位、转账时间等说明（选填）"
           />
-          <button class="primary" :disabled="busy" @click="submitProof">
+          <button
+            class="ub-btn ub-btn--primary-grad ub-btn--block"
+            :disabled="busy"
+            @click="submitProof"
+          >
             {{ busy ? '上传中…' : '提交审核' }}
           </button>
         </div>
 
-        <div v-if="order.proof_keys?.length" class="card">
-          <div class="section-title"><ClipboardCheck :size="17" />已提交凭证</div>
+        <div v-if="order.proof_keys?.length" class="ub-card">
+          <div class="ub-section-title"><ClipboardCheck :size="17" />已提交凭证</div>
           <div class="proof-grid">
             <BlobImage
               v-for="key in order.proof_keys"
@@ -231,11 +242,17 @@ onMounted(load)
           compact
         />
 
-        <div v-if="canCancel" class="card cancel-card">
-          <button class="ghost" :disabled="busy" @click="cancelOrder">取消这笔人工订单</button>
+        <div v-if="canCancel" class="ub-card cancel-card">
+          <button
+            class="ub-btn ub-btn--secondary ub-btn--block"
+            :disabled="busy"
+            @click="cancelOrder"
+          >
+            取消这笔人工订单
+          </button>
         </div>
 
-        <div v-if="order.status === 'awaiting_review'" class="wait-card">
+        <div v-if="order.status === 'awaiting_review'" class="ub-alert ub-alert--warning wait-card">
           <Clock3 :size="18" />已提交，等待管理员确认实际收款。
         </div>
       </template>
@@ -244,46 +261,23 @@ onMounted(load)
 </template>
 
 <style scoped>
-.page {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 0 16px 30px;
+.c-body {
+  display: grid;
+  gap: 14px;
 }
-.nav {
+.c-nav {
   position: sticky;
   top: 0;
   z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  background: var(--bg, #fff);
-  border-bottom: 1px solid var(--line, #eee);
+  background: var(--ub-canvas);
+  border-bottom: 1px solid var(--ub-hairline);
+  padding-block: 10px;
 }
-.back {
-  border: none;
-  background: transparent;
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.nav-title {
+
+.c-nav-title {
   font-weight: 600;
 }
-.empty {
-  padding: 60px 0;
-  text-align: center;
-  color: var(--muted, #777);
-}
-.card {
-  border: 1px solid var(--line, #eee);
-  background: var(--card, #fff);
-  border-radius: 14px;
-  padding: 14px;
-  margin-top: 14px;
-}
+
 .row {
   display: flex;
   justify-content: space-between;
@@ -292,7 +286,7 @@ onMounted(load)
   font-size: 14px;
 }
 .label {
-  color: var(--muted, #666);
+  color: var(--ub-sub);
   flex: none;
 }
 .mono {
@@ -303,28 +297,23 @@ onMounted(load)
 .amount {
   font-weight: 700;
 }
-.status {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #f3f4f6;
-}
+
 .status.fulfilled {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
 .status.awaiting_review,
 .status.confirmed {
-  background: #fffbeb;
-  color: #b45309;
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
 .hint {
   font-size: 12px;
   line-height: 1.65;
-  color: var(--muted, #666);
+  color: var(--ub-sub);
   margin: 8px 0 0;
 }
-.section-title {
+.ub-section-title {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -344,7 +333,7 @@ onMounted(load)
   aspect-ratio: 1;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid var(--line, #eee);
+  border: 1px solid var(--ub-hairline);
 }
 .proof-item img,
 .proof-thumb {
@@ -368,10 +357,10 @@ onMounted(load)
 }
 .proof-add {
   aspect-ratio: 1;
-  border: 1px dashed var(--line, #ccc);
+  border: 1px dashed var(--ub-hairline);
   border-radius: 10px;
-  background: var(--bg, #fafafa);
-  color: var(--muted, #666);
+  background: var(--ub-canvas);
+  color: var(--ub-sub);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -380,46 +369,118 @@ onMounted(load)
   font-size: 11px;
   cursor: pointer;
 }
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--line, #ddd);
-  border-radius: 10px;
-  padding: 9px;
-  resize: vertical;
-  font: inherit;
-}
-.primary {
-  width: 100%;
+.ub-textarea {
   margin-top: 10px;
-  border: none;
-  border-radius: 10px;
-  padding: 10px;
-  background: var(--accent, #7c3aed);
-  color: #fff;
-  cursor: pointer;
 }
-.primary:disabled {
-  opacity: 0.6;
+.c-body .ub-btn--primary-grad,
+.c-body .wait-card {
+  align-items: center;
 }
-.ghost {
+
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.c-shell .c-nav,
+.c-shell .c-body {
   width: 100%;
-  border: 1px solid var(--line, #ddd);
-  background: transparent;
-  border-radius: 10px;
-  padding: 9px;
-  color: var(--muted, #666);
-  cursor: pointer;
+  max-width: 720px;
+  margin-inline: auto;
 }
-.wait-card {
+
+.row {
+  border-bottom: 1px solid var(--ub-hairline);
+  padding: 8px 0;
+  color: var(--ub-ink);
+  font-size: 15px;
+}
+.row:last-of-type {
+  border-bottom: none;
+}
+.label {
+  color: var(--ub-sub);
+}
+.mono {
+  color: var(--ub-sub);
+  font-variant-numeric: tabular-nums;
+}
+.amount {
+  color: var(--ub-ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.status.fulfilled {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
+}
+.status.awaiting_review,
+.status.confirmed {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
+}
+.hint {
+  color: var(--ub-faint);
+  font-size: 13px;
+}
+.ub-section-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
-  padding: 12px;
+  margin-bottom: 8px;
+}
+.proof-item,
+.proof-thumb {
+  border-color: var(--ub-hairline);
   border-radius: 12px;
-  background: #fffbeb;
-  color: #b45309;
-  font-size: 13px;
+}
+.remove {
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+}
+.remove svg {
+  background: rgba(23, 38, 60, 0.65);
+  color: #fff;
+  border-radius: 50%;
+  padding: 5px;
+  box-sizing: content-box;
+}
+.proof-add {
+  border: 1px dashed var(--ub-border-strong);
+  background: var(--ub-canvas);
+  color: var(--ub-sub);
+  border-radius: 12px;
+  min-height: 90px;
+  font-size: 12px;
+}
+
+.c-nav {
+  justify-content: space-between;
 }
 </style>

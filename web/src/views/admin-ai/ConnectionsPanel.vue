@@ -161,10 +161,10 @@ async function discover(item) {
     <div class="ai-section-head">
       <h2 id="ai-connections-title">渠道与密钥</h2>
       <div class="ai-actions">
-        <button class="btn btn-outline btn-sm" :disabled="busy" @click="load">
+        <button class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy" @click="load">
           <RefreshCw :size="16" /> 刷新
         </button>
-        <button class="btn btn-primary btn-sm" :disabled="busy" @click="open('create')">
+        <button class="ub-btn ub-btn--primary ub-btn--sm" :disabled="busy" @click="open('create')">
           <Plus :size="16" /> 添加服务商
         </button>
       </div>
@@ -316,10 +316,10 @@ async function discover(item) {
         /></label>
         <p v-if="!needsKey" class="ai-note">留空继续使用现有密钥。</p>
         <div class="ai-actions ai-dialog-actions">
-          <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="close">
+          <button type="button" class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy" @click="close">
             取消
           </button>
-          <button class="btn btn-primary btn-sm" :disabled="busy">
+          <button class="ub-btn ub-btn--primary ub-btn--sm" :disabled="busy">
             {{ busy ? '正在保存…' : dialog === 'rotate' ? '确认轮换' : '保存' }}
           </button>
         </div>

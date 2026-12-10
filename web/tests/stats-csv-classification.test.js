@@ -107,7 +107,7 @@ it('CSV 保留统计页的科目和学习类型标签，以及当前科目的全
   await useTimerStore(pinia).load()
 
   await wrapper
-    .findAll('#stats-heatmap .fpill')
+    .findAll('#stats-heatmap .ub-pill')
     .find((b) => b.text() === '数学')
     .trigger('click')
   await wrapper
@@ -135,7 +135,7 @@ it('CSV 保留统计页的科目和学习类型标签，以及当前科目的全
   expect(filtered).not.toContain('归档样例')
 
   await wrapper
-    .findAll('#stats-heatmap .fpill')
+    .findAll('#stats-heatmap .ub-pill')
     .find((b) => b.text() === '全部')
     .trigger('click')
   expect(heatmapDay('12/05').get('.wk-min').text()).toBe('15 分钟')

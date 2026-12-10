@@ -239,12 +239,13 @@ def list_papers(
 
 @router.post("/paper-scores")
 def create_paper(body: PaperInput, user=Depends(get_current_user), db=Depends(get_db)):
+    subject = body.subject.strip()
     with account_write(db, user.id):
         dup = db.scalar(
             select(PaperScore.id).where(
                 PaperScore.user_id == user.id,
                 PaperScore.year == body.year,
-                PaperScore.subject == body.subject,
+                PaperScore.subject == subject,
                 PaperScore.attempt == body.attempt,
             )
         )
@@ -253,16 +254,21 @@ def create_paper(body: PaperInput, user=Depends(get_current_user), db=Depends(ge
         row = PaperScore(
             user_id=user.id,
             year=body.year,
-            subject=body.subject,
+            subject=subject,
             score=body.score,
             attempt=body.attempt,
         )
         db.add(row)
         db.flush()
-        award_stars(db, user.id, "paper", str(row.id))
+        # 星光 ref 用自然键而非 row.id：删除后重建同一套卷不重复发。
+        awarded = award_stars(
+            db, user.id, "paper", f"{body.year}:{subject}:{body.attempt}"
+        )
         db.commit()
         db.refresh(row)
-        return ok({**_paper_payload(row), "stars_awarded": STAR_RULES["paper"]})
+        return ok(
+            {**_paper_payload(row), "stars_awarded": STAR_RULES["paper"] if awarded else 0}
+        )
 
 
 @router.delete("/paper-scores/{score_id}")
@@ -461,19 +467,42 @@ def _review_payload(row):
 
 @router.post("/focus-reviews")
 def create_review(body: FocusReviewInput, user=Depends(get_current_user), db=Depends(get_db)):
+    session_id = (body.session_id or "").strip()
+    if not session_id:
+        raise ApiError(400, 40001, "复盘须关联一次专注会话")
     with account_write(db, user.id):
+        existing = db.scalar(
+            select(FocusReview).where(
+                FocusReview.user_id == user.id, FocusReview.session_id == session_id
+            )
+        )
+        if existing is not None:
+            # 同一会话只复盘一次：重复提交幂等返回首次记录，不重复发星光。
+            payload = {**_review_payload(existing), "stars_awarded": 0}
+            db.rollback()  # 关闭 account_write 的写事务，不留锁
+            return ok(payload)
         row = FocusReview(
             user_id=user.id,
-            session_id=body.session_id,
+            session_id=session_id,
             rating=body.rating,
             note=body.note,
         )
         db.add(row)
         db.flush()
-        award_stars(db, user.id, "review", str(row.id))
+        # 星光只发给真实存在的专注会话（ref=会话 id，同一会话只发一次）；
+        # 会话尚在同步队列时先记复盘，会话落库后由 refresh_facts 补发。
+        fact = db.get(SessionFact, (user.id, session_id))
+        awarded = bool(
+            fact
+            and not fact.conflict
+            and fact.actual_sec > 0
+            and award_stars(db, user.id, "review", session_id)
+        )
         db.commit()
         db.refresh(row)
-        return ok({**_review_payload(row), "stars_awarded": STAR_RULES["review"]})
+        return ok(
+            {**_review_payload(row), "stars_awarded": STAR_RULES["review"] if awarded else 0}
+        )
 
 
 @router.get("/focus-reviews")

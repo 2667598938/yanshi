@@ -113,37 +113,46 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page onboarding">
-    <header class="ob-head">
+  <div class="ub-page ub-page--narrow c-shell onboarding">
+    <header class="ub-page-head ob-head">
       <div>
-        <div class="nav-title">{{ viewingGuide ? '使用指引' : '新手引导' }}</div>
-        <div v-if="!viewingGuide" class="nav-sub">花 2 分钟，把研时调成你的样子</div>
+        <div class="c-nav-title">{{ viewingGuide ? '使用指引' : '新手引导' }}</div>
+        <div v-if="!viewingGuide" class="ub-subtitle c-nav-sub">花 2 分钟，把研时调成你的样子</div>
       </div>
-      <button v-if="!viewingGuide" class="btn btn-ghost ob-skip" :disabled="saving" @click="skip">
+      <button
+        v-if="!viewingGuide"
+        class="ub-btn ub-btn--ghost ub-btn--sm ob-skip"
+        :disabled="saving"
+        @click="skip"
+      >
         跳过
       </button>
     </header>
     <p v-if="!viewingGuide" class="ob-progress">第 {{ step }} 步 / 共 4 步</p>
-    <div v-if="!viewingGuide" class="ob-track" aria-hidden="true">
-      <span :style="{ width: (step / 4) * 100 + '%' }"></span>
+    <div v-if="!viewingGuide" class="ub-progress ob-track" aria-hidden="true">
+      <span class="ub-progress__bar" :style="{ width: (step / 4) * 100 + '%' }"></span>
     </div>
 
-    <section v-if="step === 1" class="card ob-step ob-step-1">
+    <section v-if="step === 1" class="ub-card ub-card--lg ub-arrive ob-step ob-step-1">
       <h1>先定一个考试日期</h1>
       <p class="ob-hint">首页倒计时就按这个日期算，以后随时可以在首页改。</p>
-      <label class="cfg-label" for="ob-exam-date">考研初试日期</label>
-      <input id="ob-exam-date" v-model="examDate" class="ob-exam-date input" type="date" />
-      <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">
+      <label class="ub-label cfg-label" for="ob-exam-date">考研初试日期</label>
+      <input id="ob-exam-date" v-model="examDate" class="ob-exam-date ub-input" type="date" />
+      <button
+        class="ub-btn ub-btn--primary-grad ub-btn--block ob-next"
+        :disabled="saving"
+        @click="next"
+      >
         下一步
       </button>
     </section>
 
-    <section v-else-if="step === 2" class="card ob-step ob-step-2">
+    <section v-else-if="step === 2" class="ub-card ub-card--lg ub-arrive ob-step ob-step-2">
       <h1>你的梦校是哪所？</h1>
       <p class="ob-hint">首页和梦校墙都会围着它转；以后可以在梦校墙里换。</p>
       <input
         v-model="schoolQuery"
-        class="ob-school-search input"
+        class="ob-school-search ub-input"
         type="search"
         placeholder="搜学校名字或城市，如：复旦 / 上海"
         aria-label="搜索院校"
@@ -165,27 +174,35 @@ onMounted(() => {
         <p v-if="!filteredSchools.length" class="ob-empty">没找到这所学校，换个关键词试试。</p>
       </div>
       <p v-if="selectedSchool" class="ob-picked">已选：{{ schoolName(selectedSchool) }}</p>
-      <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">
+      <button
+        class="ub-btn ub-btn--primary-grad ub-btn--block ob-next"
+        :disabled="saving"
+        @click="next"
+      >
         下一步
       </button>
     </section>
 
-    <section v-else-if="step === 3" class="card ob-step ob-step-3">
+    <section v-else-if="step === 3" class="ub-card ub-card--lg ub-arrive ob-step ob-step-3">
       <h1>科目和每日目标</h1>
       <p class="ob-hint">先加一个最常学的科目；每天想专注多久，默认 300 分钟（5 小时）。</p>
       <div class="ob-two-col">
         <div class="ob-field">
-          <label class="cfg-label" for="ob-subject-name">科目</label>
+          <label class="ub-label cfg-label" for="ob-subject-name">科目</label>
           <div class="ob-subject-row">
             <input
               id="ob-subject-name"
               v-model="subjectName"
-              class="ob-subject-name input"
+              class="ob-subject-name ub-input"
               maxlength="20"
               placeholder="如：数学"
               @keyup.enter="addSubject"
             />
-            <button class="btn btn-outline ob-subject-add" :disabled="saving" @click="addSubject">
+            <button
+              class="ub-btn ub-btn--secondary ob-subject-add"
+              :disabled="saving"
+              @click="addSubject"
+            >
               添加
             </button>
           </div>
@@ -197,11 +214,11 @@ onMounted(() => {
           </p>
         </div>
         <div class="ob-field">
-          <label class="cfg-label" for="ob-daily-goal">每日专注目标（分钟）</label>
+          <label class="ub-label cfg-label" for="ob-daily-goal">每日专注目标（分钟）</label>
           <input
             id="ob-daily-goal"
             v-model.number="dailyGoal"
-            class="ob-daily-goal input"
+            class="ob-daily-goal ub-input"
             type="number"
             min="1"
             max="1440"
@@ -209,12 +226,16 @@ onMounted(() => {
           <p class="ob-goal-hint">建议从 120–300 分钟开始，按实际状态再调。</p>
         </div>
       </div>
-      <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">
+      <button
+        class="ub-btn ub-btn--primary-grad ub-btn--block ob-next"
+        :disabled="saving"
+        @click="next"
+      >
         下一步
       </button>
     </section>
 
-    <section v-else class="card ob-step ob-step-4">
+    <section v-else class="ub-card ub-card--lg ub-arrive ob-step ob-step-4">
       <h1>研时能帮你什么</h1>
       <ul class="ob-features">
         <li><strong>专注</strong>：番茄钟一键开始，25 分钟一段，攒下今天的专注时长。</li>
@@ -223,7 +244,11 @@ onMounted(() => {
         <li><strong>统计</strong>：今日、本周、连续天数，一眼看到自己走了多远。</li>
         <li><strong>AI</strong>：AI 助教读你的真实学习记录，帮你复盘、给建议。</li>
       </ul>
-      <button class="btn btn-primary btn-block ob-finish" :disabled="saving" @click="finish">
+      <button
+        class="ub-btn ub-btn--primary-grad ub-btn--block ob-finish"
+        :disabled="saving"
+        @click="finish"
+      >
         {{ viewingGuide ? '返回设置' : '开始学习' }}
       </button>
     </section>
@@ -247,7 +272,7 @@ onMounted(() => {
   margin: 7px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 @media (max-width: 600px) {
   .ob-two-col {
@@ -267,28 +292,19 @@ onMounted(() => {
 .ob-progress {
   margin: 12px 0 6px;
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .ob-track {
-  height: 6px;
-  background: var(--line);
-  border-radius: 6px;
-  overflow: hidden;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
-.ob-track span {
-  display: block;
-  height: 100%;
-  background: var(--primary);
-  border-radius: 6px;
-}
+
 .ob-step h1 {
   font-size: 18px;
   margin: 0 0 6px;
 }
 .ob-hint {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin: 0 0 14px;
 }
 .ob-step .ob-next,
@@ -308,9 +324,9 @@ onMounted(() => {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 12px;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--ub-hairline);
   border-radius: 12px;
-  background: #fff;
+  background: var(--ub-surface);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
@@ -318,29 +334,29 @@ onMounted(() => {
 }
 .ob-school-item small {
   font-weight: 400;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-left: 6px;
 }
 .ob-school-item.on {
-  border-color: var(--primary);
-  background: #eef5fd;
-  color: var(--primary-deep);
+  border-color: var(--ub-blue);
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
 }
 .ob-empty {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   text-align: center;
 }
 .ob-picked {
   font-size: 14px;
-  color: var(--primary-deep);
+  color: var(--ub-link);
   margin: 10px 0 0;
 }
 .ob-subject-row {
   display: flex;
   gap: 8px;
 }
-.ob-subject-row .input {
+.ob-subject-row .ub-input {
   flex: 1;
   min-width: 0;
 }
@@ -351,5 +367,102 @@ onMounted(() => {
   gap: 10px;
   font-size: 14px;
   line-height: 1.7;
+}
+
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.onboarding {
+  max-width: 620px;
+}
+.ob-head {
+  margin-bottom: 8px;
+}
+.ob-progress {
+  color: var(--ub-sub);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ob-step h1 {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ub-ink);
+}
+.ob-hint {
+  color: var(--ub-sub);
+  font-size: 15px;
+}
+.cfg-label {
+  display: block;
+  margin: 14px 0 6px;
+}
+.ob-field .cfg-label {
+  margin-top: 0;
+}
+.ob-school-item {
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1px solid var(--ub-hairline);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+.ob-school-item small {
+  color: var(--ub-sub);
+}
+.ob-school-item.on {
+  border-color: var(--ub-border-strong);
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+}
+.ob-empty {
+  color: var(--ub-sub);
+  padding: 16px;
+}
+.ob-picked {
+  color: var(--ub-link);
+  font-weight: 600;
+  font-size: 14px;
+}
+.ob-subject-row .ub-input {
+  flex: 1;
+  min-width: 0;
+}
+.ob-goal-hint {
+  color: var(--ub-faint);
+  font-size: 12px;
+}
+.ob-features {
+  color: var(--ub-ink);
+  font-size: 15px;
 }
 </style>

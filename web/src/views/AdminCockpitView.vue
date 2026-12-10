@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -102,18 +103,18 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-studio ub-page ub-admin">
     <div class="nav">
-      <button class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button class="icon ub-icon-btn" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">运营驾驶舱</div>
-      <button class="icon" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button class="icon ub-icon-btn" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
     <div class="page">
       <div class="intro">
         <h1>今天先处理什么</h1>
         <p>待办、收入与近期业务事件都来自真实业务表；这里只汇总，不替代各模块的审核动作。</p>
       </div>
-      <div v-if="loading" class="empty">读取中…</div>
+      <div v-if="loading" class="ub-empty">读取中…</div>
       <template v-else-if="data">
         <section class="queues">
           <button class="queue urgent" @click="router.push('/admin/manual-orders')">
@@ -165,7 +166,7 @@ onMounted(load)
           </button>
         </section>
 
-        <section class="money card">
+        <section class="money ub-card">
           <div class="card-head">
             <Wallet :size="18" /><strong>人工实收</strong><span>不含赠送与在线支付</span>
           </div>
@@ -183,9 +184,9 @@ onMounted(load)
           <p class="fine">数字来自人工交易流水 cash 科目；真实微信/支付宝仍未接入。</p>
         </section>
 
-        <section class="card">
+        <section class="ub-card">
           <div class="card-head"><ClipboardList :size="18" /><strong>近期业务动态</strong></div>
-          <div v-if="!data.activity.length" class="empty small">还没有业务事件</div>
+          <div v-if="!data.activity.length" class="ub-empty small">还没有业务事件</div>
           <button
             v-for="item in data.activity"
             :key="item.kind + item.at + item.title"
@@ -218,12 +219,12 @@ onMounted(load)
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  background: var(--bg, #f7f8f6);
+  background: var(--ub-canvas);
 }
 .nav-title {
   flex: 1;
   text-align: center;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .icon {
   width: 32px;
@@ -243,7 +244,7 @@ onMounted(load)
 }
 .intro p {
   margin: 0;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -257,9 +258,9 @@ onMounted(load)
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--line, #e6e8e2);
+  border: 1px solid var(--ub-border);
   border-radius: 12px;
-  background: var(--card, #fff);
+  background: var(--ub-surface);
   padding: 14px;
   text-align: left;
   color: inherit;
@@ -279,14 +280,14 @@ onMounted(load)
   font-size: 22px;
 }
 .queue span {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   line-height: 1.45;
 }
-.card {
-  border: 1px solid var(--line, #e6e8e2);
+.ub-card {
+  border: 1px solid var(--ub-border);
   border-radius: 16px;
-  background: var(--card, #fff);
+  background: var(--ub-surface);
   padding: 16px;
   margin-bottom: 14px;
 }
@@ -297,7 +298,7 @@ onMounted(load)
   margin-bottom: 14px;
 }
 .card-head span {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   margin-left: auto;
 }
@@ -307,7 +308,7 @@ onMounted(load)
   gap: 10px;
 }
 .money-grid div {
-  background: #f6f8f2;
+  background: var(--ub-field-soft);
   border-radius: 12px;
   padding: 12px;
 }
@@ -316,7 +317,7 @@ onMounted(load)
   font-size: 20px;
 }
 .money-grid span {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
 }
 .event {
@@ -325,7 +326,7 @@ onMounted(load)
   gap: 10px;
   width: 100%;
   border: 0;
-  border-top: 1px solid var(--line, #e6e8e2);
+  border-top: 1px solid var(--ub-border);
   background: none;
   padding: 11px 0;
   text-align: left;
@@ -339,17 +340,17 @@ onMounted(load)
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #2f6b4f;
+  background: var(--ub-success);
   flex: none;
 }
 .dot.support {
-  background: #b06c30;
+  background: var(--ub-warning);
 }
 .dot.notice {
-  background: #3f5f8f;
+  background: var(--ub-blue);
 }
 .dot.marketing {
-  background: #7a5b96;
+  background: var(--ub-sub);
 }
 .event-body {
   flex: 1;
@@ -364,29 +365,34 @@ onMounted(load)
   white-space: nowrap;
 }
 .event-body span {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .time {
-  color: #9ca3af;
+  color: var(--ub-faint);
   font-size: 11px;
   white-space: nowrap;
 }
-.empty {
+.ub-empty {
   padding: 34px;
   text-align: center;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
-.empty.small {
+.ub-empty.small {
   padding: 18px;
 }
 .fine {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   line-height: 1.5;
   margin: 12px 0 0;
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .ub-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.ub-btn--primary,.ub-btn--secondary){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .ub-card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .queues{gap:10px;}.ub-studio .queue{border-radius:14px;border:1px solid var(--ub-border);transition:border-color .18s;}.ub-studio .queue.urgent{border-inline-start:3px solid var(--ub-danger);}.ub-studio .money-grid{gap:10px;}.ub-studio .money{font-variant-numeric:tabular-nums;}.ub-studio .event{gap:10px;padding-block:12px;}.ub-studio .event-body{min-width:0;overflow-wrap:anywhere;}.ub-studio .time{font-variant-numeric:tabular-nums;}
 </style>

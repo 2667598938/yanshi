@@ -83,7 +83,7 @@ def verify_workflow(page, origin, controls, width):
 
     button('渠道与密钥').click()
     button('添加服务商').click()
-    dialog = page.locator('dialog')
+    dialog = page.get_by_role('dialog')
     dialog.get_by_label('服务商名称').fill(CHANNEL)
     dialog.get_by_label('Base URL').fill('https://' + gateway.HOST + '/v1')
     dialog.get_by_label('API Key').fill(gateway.KEY)
@@ -151,7 +151,7 @@ def verify_workflow(page, origin, controls, width):
 
     button('用量与日志').click()
     button('请求日志').click()
-    table = page.get_by_label('请求记录表格，可横向滚动')
+    table = page.get_by_label('请求记录明细')
     successful = table.get_by_role('row').filter(has_text='10 / 3')
     expect(successful).to_contain_text('估算 USD 2')
     expect(successful).to_contain_text('待核')
@@ -183,9 +183,10 @@ def verify_workflow(page, origin, controls, width):
     button('用量记录').click()
     expect(successful).to_contain_text('USD 11')
     expect(successful).to_contain_text('估算 USD 2')
-    table = page.get_by_label('请求记录表格，可横向滚动')
+    table = page.get_by_label('请求记录明细')
     if width == 390:
-        assert table.evaluate('el => el.scrollWidth > el.clientWidth'), 'The mobile table must scroll inside its container.'
+        assert successful.evaluate("el => getComputedStyle(el).display === 'grid'"), 'Mobile usage rows must render as cards.'
+        assert table.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), 'Usage cards overflow their container.'
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'The document overflows horizontally.'
 
     button('运行概览').click()

@@ -156,7 +156,7 @@ async function submitGrant() {
           /></label>
           <button
             type="submit"
-            class="btn btn-outline btn-sm"
+            class="ub-btn ub-btn--secondary ub-btn--sm"
             :disabled="busy || Boolean(lockedGrant)"
           >
             查询额度桶
@@ -164,7 +164,7 @@ async function submitGrant() {
           <button
             v-if="selectedUser"
             type="button"
-            class="btn btn-primary btn-sm"
+            class="ub-btn ub-btn--primary ub-btn--sm"
             :disabled="busy || (!bucketPage && !lockedGrant)"
             @click="openGrant"
           >
@@ -177,7 +177,7 @@ async function submitGrant() {
           <label
             >生成记录 ID<input v-model.trim="runId" required placeholder="输入 UUID 对账单次请求"
           /></label>
-          <button type="submit" class="btn btn-outline btn-sm" :disabled="busy">
+          <button type="submit" class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy">
             查询请求账本
           </button>
         </form>
@@ -305,10 +305,10 @@ async function submitGrant() {
           网络返回结果不确定。重试会沿用同一个发放键和参数。
         </p>
         <div class="ai-actions ai-dialog-actions">
-          <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="closeGrant">
+          <button type="button" class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy" @click="closeGrant">
             关闭
           </button>
-          <button class="btn btn-primary btn-sm" :disabled="busy">
+          <button class="ub-btn ub-btn--primary ub-btn--sm" :disabled="busy">
             {{ lockedGrant ? '重试确认' : '确认发放' }}
           </button>
         </div>

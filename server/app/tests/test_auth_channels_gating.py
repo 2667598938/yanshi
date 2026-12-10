@@ -86,6 +86,20 @@ def test_password_only_still_overrides_all_channels(client):
     assert _channels(client) == ["email"]
 
 
+def test_public_email_login_and_recovery_are_independently_gated(client):
+    settings = client.app.state.settings
+    settings.auth_password_only = True
+    config = client.get("/api/v1/config/public").json()["data"]
+    assert config["email_code_available"] is False
+    assert config["password_reset_available"] is True
+
+    settings.environment = "production"
+    settings.auth_password_only = False
+    config = client.get("/api/v1/config/public").json()["data"]
+    assert config["email_code_available"] is False
+    assert config["password_reset_available"] is False
+
+
 def test_sms_usable_matches_send_sms():
     base = {"_env_file": None, "environment": "test"}
     assert Settings(**base).sms_usable is True
@@ -118,3 +132,9 @@ def test_social_code_stays_disabled_when_not_in_public_channels(client):
     assert _channels(client) == ["email"]
     for provider in ("wechat", "qq", "github"):
         assert client.get(f"/api/v1/auth/oauth/{provider}/authorize").status_code == 403
+
+
+def test_unknown_channel_names_are_filtered():
+    # 拼写错误的渠道名不应下发给前端。
+    settings = Settings(auth_password_only=False, auth_channels="email,emial,github")
+    assert settings.enabled_auth_channels == ["email"]

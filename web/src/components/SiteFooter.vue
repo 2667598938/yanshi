@@ -47,11 +47,11 @@ const policeIcon = `${import.meta.env.BASE_URL}police-beian.png`
   display: flex;
   align-items: baseline;
   gap: 8px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 12px;
 }
 .footer-brand strong {
-  color: var(--primary);
+  color: var(--ub-ink);
   font-size: 13px;
 }
 .footer-link {
@@ -61,7 +61,7 @@ const policeIcon = `${import.meta.env.BASE_URL}police-beian.png`
   gap: 4px;
   font-size: 11px;
   line-height: 1.5;
-  color: var(--faint);
+  color: var(--ub-faint);
   text-decoration: none;
 }
 .police-icon {

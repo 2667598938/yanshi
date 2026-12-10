@@ -87,7 +87,7 @@ it('清空既有任务的截止日期后保留原任务，其他待办和今日�
   const date = sheet.get('input[type="date"]')
   expect(date.element.value).toBe(today)
   await date.setValue('')
-  await sheet.get('button.btn-primary').trigger('click')
+  await sheet.get('button.ub-btn--primary').trigger('click')
   await vi.waitFor(() => expect(wrapper.find('.sheet').exists()).toBe(false))
 
   const updated = { ...task, dueDate: '' }
@@ -114,7 +114,7 @@ it('清空既有任务的截止日期后保留原任务，其他待办和今日�
   expect(reloaded.list).toHaveLength(2)
   const undated = taskBody(task.title)
   expect(undated.get('.due').text()).toBe('未设截止日期')
-  expect(undated.element.closest('.card').previousElementSibling.textContent.trim()).toBe(
+  expect(undated.element.closest('.ub-card').previousElementSibling.textContent.trim()).toBe(
     '其他待办',
   )
   expectToday(1)

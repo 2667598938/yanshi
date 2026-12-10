@@ -10,7 +10,10 @@
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+
+from ..database import run_with_locked_retry
 
 from ..errors import ApiError
 from ..models import CommerceProduct, User
@@ -39,13 +42,10 @@ MANUAL_STATUSES = {
 
 
 def _write(db):
-    if (
-        db.get_bind().dialect.name == "sqlite"
-        and not db.connection().connection.driver_connection.in_transaction
-    ):
-        from ..database import begin_development_transaction
+    # 先加写锁再做限购/幂等检查；见 database.begin_write_transaction。
+    from ..database import begin_write_transaction
 
-        begin_development_transaction(db)
+    begin_write_transaction(db)
 
 
 def manual_order_no():
@@ -133,18 +133,20 @@ def validate_contact_input(data):
         raise ApiError(400, 40001, "失效时间必须晚于生效时间")
 
 
-def create_contact(db, data, actor_id):
+def create_contact(db, data, actor_id, before_commit=None):
     validate_contact_input(data)
     values = data.model_dump()
     values["active"] = 1 if values.get("active") else 0
     row = OperationContact(**values)
     db.add(row)
+    db.flush()
+    if before_commit:
+        before_commit(row)
     db.commit()
-    db.refresh(row)
     return row
 
 
-def update_contact(db, contact_id, data):
+def update_contact(db, contact_id, data, before_commit=None):
     row = _get_contact(db, contact_id)
     values = data.model_dump(exclude_unset=True)
     changed = False
@@ -159,16 +161,21 @@ def update_contact(db, contact_id, data):
     if changed:
         row.version += 1
         row.updated_at = utcnow()
+    db.flush()
+    if before_commit:
+        before_commit(row)
     db.commit()
-    db.refresh(row)
     return row
 
 
-def set_contact_active(db, contact_id, active):
+def set_contact_active(db, contact_id, active, before_commit=None):
     row = _get_contact(db, contact_id)
     row.active = 1 if active else 0
     row.version += 1
     row.updated_at = utcnow()
+    db.flush()
+    if before_commit:
+        before_commit(row)
     db.commit()
     return row
 
@@ -243,70 +250,117 @@ def _purchase_limit_ok(db, product, user):
     return int(count or 0) < product.purchase_limit_per_user
 
 
-def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupon_code=""):
-    mode = payment_mode(db, settings)
-    if mode != "manual":
-        raise ApiError(403, 40301, "人工购买当前未开放")
-    existing = db.scalar(
-        select(CommerceManualOrder).where(
-            CommerceManualOrder.user_id == user.id,
-            CommerceManualOrder.idempotency_key == idempotency_key,
+def create_manual_order(
+    db, settings, user, sku, idempotency_key, note="", coupon_code="", before_commit=None
+):
+    """创建人工订单；限购与幂等检查在写锁内完成，防并发突破限购/裸 500。
+
+    before_commit 须可重入；幂等命中不调用。
+    """
+    user_id = user.id
+    return run_with_locked_retry(
+        db,
+        lambda: _create_manual_order_once(
+            db, settings, user_id, sku, idempotency_key, note, coupon_code, before_commit
+        ),
+    )
+
+
+def _create_manual_order_once(
+    db, settings, user_id, sku, idempotency_key, note, coupon_code, before_commit=None
+):
+    # 先取得写锁再查幂等键与购买次数；锁外先查后写会被并发穿透，
+    # 同幂等键并发还会撞唯一约束变成裸 IntegrityError 500。
+    _write(db)
+    try:
+        # 非 SQLite 时锁用户行，串行化同一用户的限购与幂等判断。
+        user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+        if user is None:
+            raise ApiError(404, 40401, "用户不存在")
+        mode = payment_mode(db, settings)
+        if mode != "manual":
+            raise ApiError(403, 40301, "人工购买当前未开放")
+        existing = db.scalar(
+            select(CommerceManualOrder).where(
+                CommerceManualOrder.user_id == user_id,
+                CommerceManualOrder.idempotency_key == idempotency_key,
+            )
         )
-    )
-    if existing is not None:
-        if existing.product_snapshot.get("sku") != sku:
-            raise ApiError(409, 40901, "幂等键已用于另一件商品")
-        return existing
-    product = _product_for_order(db, sku)
-    if not _audience_ok(db, product, user):
-        raise ApiError(403, 40301, "当前商品不面向该用户开放")
-    if not _purchase_limit_ok(db, product, user):
-        raise ApiError(409, 40901, "该商品已达到购买次数上限")
-    placement = "vip" if product.kind == "membership" else "token"
-    contacts = visible_contacts(db, user, placement)
-    snapshot = product_payload(product)
-    discount = 0
-    locked_coupon = None
-    if coupon_code:
-        locked_coupon, discount = coupon.quote(db, user, coupon_code, product.price_cents)
-    row = CommerceManualOrder(
-        order_no=manual_order_no(),
-        user_id=user.id,
-        product_id=product.id,
-        product_snapshot=snapshot,
-        amount_cents=product.price_cents - discount,
-        currency=product.currency,
-        status="awaiting_contact",
-        source="manual",
-        idempotency_key=idempotency_key,
-        contact_snapshot=contacts,
-        buyer_note=note,
-        coupon_id=locked_coupon.id if locked_coupon else None,
-        coupon_code=locked_coupon.code if locked_coupon else "",
-        discount_cents=discount,
-    )
-    db.add(row)
-    if locked_coupon is not None:
-        coupon.lock(db, locked_coupon, row.order_no, coupon.MANUAL_LOCK_MINUTES)
-    db.commit()
-    db.refresh(row)
-    return row
+        if existing is not None:
+            if existing.product_snapshot.get("sku") != sku:
+                raise ApiError(409, 40901, "幂等键已用于另一件商品")
+            db.rollback()  # 只读命中幂等记录，释放写锁
+            return existing
+        product = _product_for_order(db, sku)
+        if not _audience_ok(db, product, user):
+            raise ApiError(403, 40301, "当前商品不面向该用户开放")
+        if not _purchase_limit_ok(db, product, user):
+            raise ApiError(409, 40901, "该商品已达到购买次数上限")
+        placement = "vip" if product.kind == "membership" else "token"
+        contacts = visible_contacts(db, user, placement)
+        snapshot = product_payload(product)
+        discount = 0
+        locked_coupon = None
+        if coupon_code:
+            locked_coupon, discount = coupon.quote(db, user, coupon_code, product.price_cents)
+        row = CommerceManualOrder(
+            order_no=manual_order_no(),
+            user_id=user_id,
+            product_id=product.id,
+            product_snapshot=snapshot,
+            amount_cents=product.price_cents - discount,
+            currency=product.currency,
+            status="awaiting_contact",
+            source="manual",
+            idempotency_key=idempotency_key,
+            contact_snapshot=contacts,
+            buyer_note=note,
+            coupon_id=locked_coupon.id if locked_coupon else None,
+            coupon_code=locked_coupon.code if locked_coupon else "",
+            discount_cents=discount,
+        )
+        db.add(row)
+        if locked_coupon is not None:
+            coupon.lock(db, locked_coupon, row.order_no, coupon.MANUAL_LOCK_MINUTES)
+        db.flush()
+        if before_commit:
+            before_commit(row)
+        db.commit()
+        return row
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(
+            select(CommerceManualOrder).where(
+                CommerceManualOrder.user_id == user_id,
+                CommerceManualOrder.idempotency_key == idempotency_key,
+            )
+        )
+        if existing is not None:
+            if existing.product_snapshot.get("sku") != sku:
+                raise ApiError(409, 40901, "幂等键已用于另一件商品") from None
+            return existing
+        raise ApiError(409, 40902, "订单创建冲突，请重试") from None
+    except Exception:
+        db.rollback()
+        raise
 
-
-def mark_contacted(db, user, order_no):
+def mark_contacted(db, user, order_no, before_commit=None):
     order = _get_manual_order(db, order_no)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status == "awaiting_contact":
         order.status = "awaiting_payment"
         order.updated_at = utcnow()
+        db.flush()
+        if before_commit:
+            before_commit(order)
         db.commit()
     elif order.status != "awaiting_payment":
         raise ApiError(409, 40901, "当前状态不能标记待付款")
     return order
 
 
-def submit_proof(db, user, order_no, proof_keys, note):
+def submit_proof(db, user, order_no, proof_keys, note, before_commit=None):
     from ..models import Attachment
 
     order = _get_manual_order(db, order_no)
@@ -329,11 +383,14 @@ def submit_proof(db, user, order_no, proof_keys, note):
     order.proof_note = note
     order.status = "awaiting_review"
     order.updated_at = utcnow()
+    db.flush()
+    if before_commit:
+        before_commit(order)
     db.commit()
     return order
 
 
-def cancel_manual_order(db, user, order_no):
+def cancel_manual_order(db, user, order_no, before_commit=None):
     order = _get_manual_order(db, order_no)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
@@ -342,6 +399,9 @@ def cancel_manual_order(db, user, order_no):
     order.status = "cancelled"
     order.cancelled_at = utcnow()
     coupon.release(db, order.order_no)
+    db.flush()
+    if before_commit:
+        before_commit(order)
     db.commit()
     return order
 
@@ -383,11 +443,43 @@ def _grant_manual_token(db, order, snapshot):
     return grant_key
 
 
-def _fulfill_manual(db, order):
-    if order.status == "fulfilled":
-        return
-    if order.status != "confirmed":
+def _fulfill_manual(db, order, before_commit=None):
+    """原子抢占 confirmed -> fulfilled 后才发放权益与记账。
+
+    并发双击时只有一个事务的条件 UPDATE 命中（rowcount=1），另一个
+    看到 fulfilled 后幂等返回，财务流水只记一次。抢占与发放/记账在
+    同一事务内，任一步失败整体回滚，订单回到 confirmed 可重试。
+    """
+    claimed_at = utcnow()
+    result = db.execute(
+        update(CommerceManualOrder)
+        .where(
+            CommerceManualOrder.id == order.id,
+            CommerceManualOrder.status == "confirmed",
+        )
+        .values(status="fulfilled", fulfilled_at=claimed_at, updated_at=claimed_at)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        db.expire(order)
+        if order.status == "fulfilled":
+            return False
         raise ApiError(409, 40901, "人工订单未确认收款，不能履约")
+    db.expire(order)
+    try:
+        _grant_manual_fulfillment(db, order, claimed_at, before_commit)
+    except Exception:
+        db.rollback()
+        raise
+    return True
+
+
+def _grant_manual_fulfillment(db, order, claimed_at, before_commit=None):
+    if order.coupon_id is not None and coupon.consume(db, order.order_no) != 1:
+        # 带券订单的券不在本单锁定状态（已被释放/占用/核销）：按折扣价
+        # 继续履约就是一券两用，拒绝并回滚抢占，交管理员核对处理。
+        raise ApiError(409, 40904, "该订单优惠券已被占用或失效，不能按折扣价履约，请人工核对")
     user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
@@ -425,7 +517,6 @@ def _fulfill_manual(db, order):
         )
     else:
         raise ApiError(500, 50001, "商品类型配置错误")
-    coupon.consume(db, order.order_no)
     if order.source == "manual" and order.amount_cents > 0:
         db.add(
             CommerceManualLedger(
@@ -436,49 +527,74 @@ def _fulfill_manual(db, order):
                 memo="人工订单实收",
             )
         )
-    order.status = "fulfilled"
-    order.fulfilled_at = utcnow()
+    # status/fulfilled_at 已由 _fulfill_manual 的原子抢占写入。
+    order.fulfilled_at = claimed_at
+    db.flush()
+    if before_commit:
+        before_commit(order)
     db.commit()
 
 
-def admin_transition(db, admin, order_no, action, note=""):
-    order = _get_manual_order(db, order_no)
-    if action == "confirm":
-        if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
-            raise ApiError(409, 40901, "当前状态不能确认收款")
-        order.status = "confirmed"
-        order.confirmed_at = utcnow()
-        order.reviewer_id = admin.id
-        order.review_note = note
-    elif action == "fulfill":
-        order.reviewer_id = admin.id
-        if note:
+def admin_transition(db, admin, order_no, action, note="", before_commit=None):
+    """管理员流转人工订单；锁内重读状态，防并发确认/履约/退款重复执行。"""
+    admin_id = admin.id
+    return run_with_locked_retry(
+        db,
+        lambda: _admin_transition_once(db, admin_id, order_no, action, note, before_commit),
+    )
+
+
+def _admin_transition_once(db, admin_id, order_no, action, note, before_commit=None):
+    _write(db)
+    try:
+        order = _get_manual_order(db, order_no)
+        if action == "confirm":
+            if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
+                raise ApiError(409, 40901, "当前状态不能确认收款")
+            order.status = "confirmed"
+            order.confirmed_at = utcnow()
+            order.reviewer_id = admin_id
             order.review_note = note
-        _fulfill_manual(db, order)
-    elif action == "reject":
-        if order.status not in {"awaiting_review", "confirmed"}:
-            raise ApiError(409, 40901, "当前状态不能驳回")
-        order.status = "rejected"
-        order.reviewer_id = admin.id
-        order.review_note = note or "审核驳回"
-        order.cancelled_at = utcnow()
-        coupon.release(db, order.order_no)
-    elif action == "close":
-        if order.status in {"fulfilled", "refunded"}:
-            raise ApiError(409, 40901, "已履约订单不能直接关闭")
-        order.status = "closed"
-        order.cancelled_at = utcnow()
-        order.review_note = note
-        coupon.release(db, order.order_no)
-    elif action == "refund":
-        _refund_manual(db, admin, order, note)
-    else:
-        raise ApiError(400, 40001, "未知操作")
-    db.commit()
-    return order
+        elif action == "fulfill":
+            order.reviewer_id = admin_id
+            if note:
+                order.review_note = note
+            # 履约在 _fulfill_manual 内 commit，审计回调须在那次提交前执行；
+            # 已履约幂等返回时不重复审计（首次履约已审计）。
+            _fulfill_manual(db, order, before_commit)
+            return order
+        elif action == "reject":
+            if order.status not in {"awaiting_review", "confirmed"}:
+                raise ApiError(409, 40901, "当前状态不能驳回")
+            order.status = "rejected"
+            order.reviewer_id = admin_id
+            order.review_note = note or "审核驳回"
+            order.cancelled_at = utcnow()
+            coupon.release(db, order.order_no)
+        elif action == "close":
+            if order.status in {"fulfilled", "refunded"}:
+                raise ApiError(409, 40901, "已履约订单不能直接关闭")
+            order.status = "closed"
+            order.cancelled_at = utcnow()
+            order.review_note = note
+            coupon.release(db, order.order_no)
+        elif action == "refund":
+            _refund_manual(db, admin_id, order, note)
+        else:
+            raise ApiError(400, 40001, "未知操作")
+        db.flush()
+        if before_commit:
+            before_commit(order)
+        db.commit()
+        return order
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 40901, "人工订单状态已变化，请刷新后重试") from None
+    except Exception:
+        db.rollback()
+        raise
 
-
-def _refund_manual(db, admin, order, note):
+def _refund_manual(db, admin_id, order, note):
     if order.status != "fulfilled":
         raise ApiError(409, 40901, "只有已履约人工订单可退款")
     if order.source != "manual":
@@ -521,7 +637,7 @@ def _refund_manual(db, admin, order, note):
         db.add(
             AIWalletEvent(
                 bucket_id=bucket.id,
-                actor_id=admin.id,
+                actor_id=admin_id,
                 kind="refund",
                 available_delta=-units,
                 reserved_delta=0,
@@ -549,12 +665,12 @@ def _refund_manual(db, admin, order, note):
         )
     )
     order.status = "refunded"
-    order.reviewer_id = admin.id
+    order.reviewer_id = admin_id
     order.review_note = note
     order.cancelled_at = utcnow()
 
 
-def admin_gift(db, admin, user, sku, note="管理员赠送"):
+def admin_gift(db, admin, user, sku, note="管理员赠送", before_commit=None):
     product = _product_for_order(db, sku)
     snapshot = product_payload(product)
     order = CommerceManualOrder(
@@ -575,7 +691,7 @@ def admin_gift(db, admin, user, sku, note="管理员赠送"):
     )
     db.add(order)
     db.flush()
-    _fulfill_manual(db, order)
+    _fulfill_manual(db, order, before_commit)
     return order
 
 

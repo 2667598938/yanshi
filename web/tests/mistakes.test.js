@@ -56,6 +56,7 @@ it('实际登录载入本人账号的错题时迁移旧日期，待复习可见�
   expect(enqueueRecord).toHaveBeenCalledWith(
     'mistakes',
     expect.objectContaining({ id: 'old', stage: 3 }),
+    expect.objectContaining({ db: expect.anything() }),
   )
 })
 
@@ -97,7 +98,11 @@ it('实际表单传入的响应式标签和两类图片可保存到 IndexedDB', 
   expect(saved.tags).toEqual(['真题'])
   expect(await saved.images[0].text()).toBe('question')
   expect(await saved.answerImages[0].text()).toBe('answer')
-  expect(enqueueRecord).toHaveBeenCalledWith('mistakes', expect.objectContaining({ id: row.id }))
+  expect(enqueueRecord).toHaveBeenCalledWith(
+    'mistakes',
+    expect.objectContaining({ id: row.id }),
+    expect.objectContaining({ db: expect.anything() }),
+  )
 })
 
 it('编辑时响应式数组也可写入，保留原记录而不重复新增', async () => {

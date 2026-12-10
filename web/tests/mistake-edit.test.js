@@ -46,7 +46,7 @@ function render() {
   })
   return wrapper
 }
-const saveButton = () => wrapper.get('button.btn-tomato')
+const saveButton = () => wrapper.get('button.ub-btn--primary')
 const contentInput = () => wrapper.get('textarea[placeholder^="题目"]')
 
 it('支持图片的账号可识别截图，核对并应用后仍要手动保存错题', async () => {
@@ -190,8 +190,8 @@ it.each([
   await saveButton().trigger('click')
   await flushPromises()
 
-  const math = wrapper.findAll('.pill-row .pill').find((button) => button.text() === '数学')
-  expect(math.classes()).not.toContain('active')
+  const math = wrapper.findAll('.pill-row .ub-pill').find((button) => button.text() === '数学')
+  expect(math.classes()).not.toContain('is-active')
   expect(mocks.toast).toHaveBeenCalledWith('请先选择所属科目')
   expect(contentInput().element.value).toBe('预填题干')
   expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('解析')
@@ -224,9 +224,9 @@ it('无活动科目时，预填草稿必须明确选择其他／未分类', asyn
   expect(enqueueRecord).not.toHaveBeenCalled()
 
   const other = wrapper
-    .findAll('.pill-row .pill')
+    .findAll('.pill-row .ub-pill')
     .find((button) => button.text() === '其他／未分类')
-  expect(other.classes()).not.toContain('active')
+  expect(other.classes()).not.toContain('is-active')
   await other.trigger('click')
   await saveButton().trigger('click')
   await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
@@ -244,14 +244,14 @@ it('所属科目是色点胶囊：无裸 select，点胶囊切科目并随保存
   await flushPromises()
   expect(wrapper.find('select').exists()).toBe(false)
   const pills = wrapper
-    .findAll('.pill-row .pill')
+    .findAll('.pill-row .ub-pill')
     .filter((b) => ['数学', '英语'].includes(b.text()))
   expect(pills).toHaveLength(2)
   // 未选中态圆点取科目色；选中后胶囊背景取科目色、圆点变白
   // （样式序列化可能是 hex 也可能是 rgb，两者都接受）
   expect(pills[1].find('.dot').element.style.background).toMatch(/16a34a|22, 163, 74/)
   await pills[1].trigger('click')
-  expect(pills[1].classes()).toContain('active')
+  expect(pills[1].classes()).toContain('is-active')
   expect(pills[1].element.style.background).toMatch(/16a34a|22, 163, 74/)
   expect(pills[1].find('.dot').element.style.background).toMatch(/fff|255, 255, 255/)
   await contentInput().setValue('英语错题科目切换')
@@ -278,6 +278,6 @@ it('移动端底部留白不被无底栏规则压回 34px，日期提示不被�
   // 本仓库 vitest 不注入 SFC <style>，按既有先例直接断言源码规则。
   const source = readFileSync('src/views/MistakeEditView.vue', 'utf8').replace(/\s+/g, ' ')
   expect(source).toContain(
-    '.app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }',
+    '.mistake-edit-page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }',
   )
 })

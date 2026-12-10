@@ -7,8 +7,15 @@ x-logging: &logging
     max-file: "3"
 
 services:
+  # SQLite 单 worker 假设：api 只能有一个实例。container_name 使
+  # `docker compose up --scale api=2` 因容器名冲突直接失败；应用层
+  # 另有数据卷文件锁（app.main.acquire_single_worker_lock）兜底，
+  # 第二个进程即使绕过 compose 也会拒绝启动。不要删除这两道约束。
   api:
     image: ${API_IMAGE:?Set API_IMAGE to the tested image@sha256 digest}
+    container_name: yanshi-api
+    deploy:
+      replicas: 1
     restart: unless-stopped
     init: true
     env_file:
@@ -46,6 +53,12 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 192m
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     logging: *logging
 
 volumes:

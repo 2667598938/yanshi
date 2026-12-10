@@ -81,10 +81,10 @@ it('任务页断网保存后可重载，恢复连接后重放旧同步命令并�
 
   online = false
   window.dispatchEvent(new Event('offline'))
-  await wrapper.get('.page > button').trigger('click')
+  await wrapper.get('.page-main > button').trigger('click')
   const sheet = wrapper.get('.sheet')
   await sheet.get('input[maxlength="200"]').setValue(title)
-  await sheet.get('button.btn-primary').trigger('click')
+  await sheet.get('button.ub-btn--primary').trigger('click')
   await vi.waitFor(() => expect(wrapper.find('.sheet').exists()).toBe(false))
 
   const savedRows = await db.tasks.toArray()

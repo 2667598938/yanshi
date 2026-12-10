@@ -1,6 +1,6 @@
 // 社区离线队列与账号内镜像。网络请求之外的本地状态变更均在同一事务内完成。
 import { reactive } from 'vue'
-import { db, uid, activeAccountId } from '../db'
+import { db, uid, activeAccountId, localAccountScope } from '../db'
 import { postApi, resourceApi } from '../api'
 
 export const SYNCED_EVENT = 'yanshi:community-synced'
@@ -11,10 +11,12 @@ const emit = () => {
 }
 
 export async function queuePost(content) {
+  const scope = localAccountScope()
+  scope.assertCurrent()
   const row = { id: uid('p-'), content: content.trim(), createdAt: Date.now() }
-  await db.transaction('rw', db.localPosts, db.outbox, async () => {
-    await db.localPosts.add(row)
-    await db.outbox.add({
+  await scope.db.transaction('rw', scope.db.localPosts, scope.db.outbox, async () => {
+    await scope.db.localPosts.add(row)
+    await scope.db.outbox.add({
       recordId: row.id,
       type: 'post',
       version: uid(),
@@ -26,10 +28,12 @@ export async function queuePost(content) {
 }
 
 export async function queuePostEdit(post, content) {
+  const scope = localAccountScope()
+  scope.assertCurrent()
   post = plain(post)
   const key = `post-${post.id}`
-  await db.transaction('rw', db.kv, db.outbox, async () => {
-    const existing = await db.outbox.where('recordId').equals(key).first()
+  await scope.db.transaction('rw', scope.db.kv, scope.db.outbox, async () => {
+    const existing = await scope.db.outbox.where('recordId').equals(key).first()
     const value = {
       recordId: key,
       type: 'postEdit',
@@ -38,11 +42,11 @@ export async function queuePostEdit(post, content) {
       record: { id: post.id, content: content.trim() },
       createdAt: Date.now(),
     }
-    if (existing) await db.outbox.update(existing.id, value)
-    else await db.outbox.add(value)
-    const cache = await db.kv.get('postMirror')
+    if (existing) await scope.db.outbox.update(existing.id, value)
+    else await scope.db.outbox.add(value)
+    const cache = await scope.db.kv.get('postMirror')
     const rows = cache?.value || []
-    await db.kv.put({
+    await scope.db.kv.put({
       key: 'postMirror',
       value: [
         ...rows.filter((p) => p.id !== post.id),
@@ -53,10 +57,12 @@ export async function queuePostEdit(post, content) {
 }
 
 export async function queuePostDelete(post) {
+  const scope = localAccountScope()
+  scope.assertCurrent()
   post = plain(post)
   const key = `post-${post.id}`
-  await db.transaction('rw', db.kv, db.outbox, async () => {
-    const existing = await db.outbox.where('recordId').equals(key).first()
+  await scope.db.transaction('rw', scope.db.kv, scope.db.outbox, async () => {
+    const existing = await scope.db.outbox.where('recordId').equals(key).first()
     const value = {
       recordId: key,
       type: 'postDelete',
@@ -65,10 +71,10 @@ export async function queuePostDelete(post) {
       record: { id: post.id, content: post.content },
       createdAt: Date.now(),
     }
-    if (existing) await db.outbox.update(existing.id, value)
-    else await db.outbox.add(value)
-    const cache = await db.kv.get('postMirror')
-    await db.kv.put({
+    if (existing) await scope.db.outbox.update(existing.id, value)
+    else await scope.db.outbox.add(value)
+    const cache = await scope.db.kv.get('postMirror')
+    await scope.db.kv.put({
       key: 'postMirror',
       value: (cache?.value || []).map((p) =>
         p.id === post.id ? { ...p, deleted_at: new Date().toISOString(), pending: true } : p,
@@ -78,13 +84,15 @@ export async function queuePostDelete(post) {
 }
 
 export async function queueFavorite(resourceId, favorited, resource = null) {
+  const scope = localAccountScope()
+  scope.assertCurrent()
   if (resource) resource = plain(resource)
   const key = `fav-${resourceId}`
-  await db.transaction('rw', db.localFavs, db.outbox, async () => {
-    const old = await db.localFavs.get(resourceId)
-    const existing = await db.outbox.where('recordId').equals(key).first()
+  await scope.db.transaction('rw', scope.db.localFavs, scope.db.outbox, async () => {
+    const old = await scope.db.localFavs.get(resourceId)
+    const existing = await scope.db.outbox.where('recordId').equals(key).first()
     const revision = existing?.expectedRevision ?? old?.revision ?? resource?.favorite_revision ?? 0
-    await db.localFavs.put({
+    await scope.db.localFavs.put({
       ...old,
       resourceId,
       favorited,
@@ -100,8 +108,8 @@ export async function queueFavorite(resourceId, favorited, resource = null) {
       record: { resourceId, favorited },
       createdAt: Date.now(),
     }
-    if (existing) await db.outbox.update(existing.id, row)
-    else await db.outbox.add(row)
+    if (existing) await scope.db.outbox.update(existing.id, row)
+    else await scope.db.outbox.add(row)
   })
 }
 
@@ -217,11 +225,15 @@ export async function resolveCommunityIssue(id, choice, content) {
 }
 
 export async function flushCommunity() {
+  const account = activeAccountId()
+  const scope = localAccountScope()
+  const stale = () => account !== activeAccountId() || !scope.isCurrent()
   let changed = false
-  const items = (await db.outbox.toArray()).filter((p) =>
+  const items = (await scope.db.outbox.toArray()).filter((p) =>
     ['post', 'postEdit', 'postDelete', 'favorite'].includes(p.type),
   )
   for (const item of items) {
+    if (stale()) break
     if (item.error) continue
     try {
       let response
@@ -238,20 +250,31 @@ export async function flushCommunity() {
           item.record.favorited,
           item.expectedRevision,
         )
-      await db.transaction('rw', db.outbox, db.localPosts, db.localFavs, async () => {
-        const current = await db.outbox.get(item.id)
-        if (!current) return
-        if (current.version !== item.version) {
-          await db.outbox.update(item.id, { expectedRevision: response.revision })
-          return // 请求过程中发生了新修改；只推进基线，不删除新队列。
-        }
-        await db.outbox.delete(item.id)
-        if (item.type === 'post') await db.localPosts.delete(item.recordId)
-        if (item.type === 'favorite') {
-          const local = await db.localFavs.get(item.record.resourceId)
-          await db.localFavs.put({ ...local, ...response, resourceId: item.record.resourceId })
-        }
-      })
+      if (stale()) break
+      await scope.db.transaction(
+        'rw',
+        scope.db.outbox,
+        scope.db.localPosts,
+        scope.db.localFavs,
+        async () => {
+          const current = await scope.db.outbox.get(item.id)
+          if (!current) return
+          if (current.version !== item.version) {
+            await scope.db.outbox.update(item.id, { expectedRevision: response.revision })
+            return // 请求过程中发生了新修改；只推进基线，不删除新队列。
+          }
+          await scope.db.outbox.delete(item.id)
+          if (item.type === 'post') await scope.db.localPosts.delete(item.recordId)
+          if (item.type === 'favorite') {
+            const local = await scope.db.localFavs.get(item.record.resourceId)
+            await scope.db.localFavs.put({
+              ...local,
+              ...response,
+              resourceId: item.record.resourceId,
+            })
+          }
+        },
+      )
       changed = true
     } catch (e) {
       if (!e.status) break
@@ -272,9 +295,10 @@ export async function flushCommunity() {
             /* 下次重试仍保留本机内容 */
           }
         }
-        const current = await db.outbox.get(item.id)
+        if (stale()) break
+        const current = await scope.db.outbox.get(item.id)
         if (current?.version === item.version)
-          await db.outbox.update(item.id, {
+          await scope.db.outbox.update(item.id, {
             error: e.message || '同步失败',
             errorStatus: e.status,
             cloud,
@@ -282,6 +306,7 @@ export async function flushCommunity() {
       }
     }
   }
+  if (stale()) return changed
   try {
     await pullCommunityMirrors()
   } catch {

@@ -22,7 +22,7 @@ import {
 import { useTimerStore } from '../stores/timer'
 import { useAuthStore } from '../stores/auth'
 import { useSchoolsStore } from '../stores/schools'
-import { roomApi } from '../api'
+import { roomApi, publicApi } from '../api'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
 import BlobImage from '../components/BlobImage.vue'
 import RoomMedia from '../components/RoomMedia.vue'
@@ -42,6 +42,7 @@ const auth = useAuthStore()
 const studyRoom = useStudyRoomStore()
 const subjects = useSubjectsStore(),
   learningSettings = useLearningSettingsStore()
+const features = ref([])
 const focusSubjectId = ref(''),
   focusStarting = ref(false)
 const focusSubject = computed(
@@ -159,21 +160,21 @@ function fmtTime(iso) {
 
 function presenceText(m) {
   const p = m.presence || {}
-  if (p.status === 'private') return { label: '隐私中', color: '#8d7fa3' }
-  if (p.status === 'unshared') return { label: '未确认本房间共享', color: '#8d7fa3' }
-  if (p.status === 'offline') return { label: '离线', color: '#b6bfcc' }
-  if (m.online !== true) return { label: '待确认', color: '#8d8f96' }
-  if (p.status === 'resting') return { label: '休息中', color: '#8b5cf6' }
-  if (p.status === 'away') return { label: '暂离 · 后台', color: '#8d8f96' }
-  if (p.status === 'idle') return { label: '空闲', color: '#f59e0b' }
+  if (p.status === 'private') return { label: '隐私中', color: 'var(--ub-faint)' }
+  if (p.status === 'unshared') return { label: '未确认本房间共享', color: 'var(--ub-faint)' }
+  if (p.status === 'offline') return { label: '离线', color: 'var(--ub-border-strong)' }
+  if (m.online !== true) return { label: '待确认', color: 'var(--ub-faint)' }
+  if (p.status === 'resting') return { label: '休息中', color: 'var(--ub-link)' }
+  if (p.status === 'away') return { label: '暂离 · 后台', color: 'var(--ub-faint)' }
+  if (p.status === 'idle') return { label: '空闲', color: 'var(--ub-warning)' }
   if (p.status === 'focusing') {
     return {
       label: `专注中 · ${p.subject_name || '学习'}${p.focus_sec ? ' ' + fmtSec(p.focus_sec) : ''}`,
-      color: '#10b981',
+      color: 'var(--ub-success)',
     }
   }
-  if (p.status === 'online') return { label: '在线', color: '#4f46e5' }
-  return { label: '待确认', color: '#8d8f96' }
+  if (p.status === 'online') return { label: '在线', color: 'var(--ub-blue)' }
+  return { label: '待确认', color: 'var(--ub-faint)' }
 }
 
 const showAllMembers = ref(false)
@@ -654,6 +655,11 @@ async function retryLoad() {
 }
 
 onMounted(async () => {
+  publicApi?.config?.()
+    .then((config) => {
+      features.value = config.features || []
+    })
+    .catch(() => {})
   loading.value = true
   await fetchRoom()
   if (!alive) return
@@ -683,23 +689,23 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div>
+  <div class="b-root">
     <CopyFallback v-model="manualCopy" />
-    <div class="nav">
-      <button class="back" @click="router.push('/rooms')"><ArrowLeft :size="20" /></button>
+    <div class="b-nav">
+      <button class="ub-icon-btn" @click="router.push('/rooms')"><ArrowLeft :size="20" /></button>
       <div>
-        <div class="nav-title">{{ room?.name || '一起学' }}</div>
-        <div class="nav-sub">大雪深埋，与同道并肩</div>
+        <div class="b-nav-title">{{ room?.name || '一起学' }}</div>
+        <div class="b-nav-sub">大雪深埋，与同道并肩</div>
       </div>
-      <button v-if="joined" class="switch-btn gear" aria-label="房间设置" @click="openManage">
+      <button v-if="joined" class="ub-icon-btn b-gear" aria-label="房间设置" @click="openManage">
         <Settings :size="15" />
       </button>
-      <button class="switch-btn" @click="router.push('/rooms')">换房间</button>
+      <button class="ub-btn ub-btn--secondary ub-btn--sm b-switch-btn" @click="router.push('/rooms')">换房间</button>
     </div>
 
-    <div class="page room-layout">
+    <div class="ub-page ub-page--narrow b-page room-layout">
       <!-- 首次进入：骨架屏，避免白屏等待 -->
-      <div v-if="loading && !room" class="page-skeleton" role="status">
+      <div v-if="loading && !room" class="ub-skeleton b-page-skeleton" role="status">
         <span class="sr-only">正在进入自习室，请稍候…</span>
         <div class="sk-head">
           <i class="sk-ic"></i>
@@ -711,20 +717,20 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- 首次加载失败 -->
-      <div v-else-if="loadError && !room" class="card load-error">
+      <div v-else-if="loadError && !room" class="ub-card b-load-error">
         <div class="le-title">没能进入这个自习室</div>
         <div class="le-sub">{{ loadError }}</div>
-        <button class="btn btn-primary btn-sm" :disabled="loading" @click="retryLoad">
+        <button class="ub-btn ub-btn--primary ub-btn--sm" :disabled="loading" @click="retryLoad">
           <RefreshCw :size="14" />{{ loading ? '重试中…' : '重新加载' }}
         </button>
       </div>
       <template v-else>
-        <div v-if="loadError" class="sync-bar">
+        <div v-if="loadError" class="ub-alert ub-alert--warning b-sync-bar">
           <span>同步失败：{{ loadError }}</span>
-          <button @click="retryLoad">重试</button>
+          <button class="ub-btn ub-btn--ghost ub-btn--sm" @click="retryLoad">重试</button>
         </div>
         <!-- 房间头卡 -->
-        <div class="room-head">
+        <div class="ub-card ub-card--lg b-room-head">
           <div class="room-top">
             <div class="room-icon"><Users :size="22" /></div>
             <div class="room-meta">
@@ -745,27 +751,27 @@ onBeforeUnmount(() => {
           </div>
           <div class="room-stat">
             <div>
-              <div class="rs-num tnum">{{ onlineCount }}</div>
+              <div class="rs-num ub-num">{{ onlineCount }}</div>
               <div class="rs-label">在线（含暂离）</div>
             </div>
             <div class="rs-line"></div>
             <div>
-              <div class="rs-num tnum">{{ fmtSec(todayTotal) }}</div>
+              <div class="rs-num ub-num">{{ fmtSec(todayTotal) }}</div>
               <div class="rs-label">今日共学</div>
             </div>
           </div>
         </div>
 
-        <div v-if="joined && room?.sharing_confirmed === false" class="card sharing-consent">
+        <div v-if="joined && room?.sharing_confirmed === false" class="ub-card ub-alert ub-alert--warning b-sharing-consent">
           <strong>旧房间需要重新确认共享</strong>
           <p>
             当前未向本房间开放你的学习数据。确认后，任务、错题、番茄记录、热力图、学习时长与状态对本房间已确认的成员可见；隐私模式仍可一键隐藏。
           </p>
-          <button class="btn btn-primary" :disabled="joining" @click="confirmRoomSharing">
+          <button class="ub-btn ub-btn--primary" :disabled="joining" @click="confirmRoomSharing">
             了解并开启本房间共享
           </button>
         </div>
-        <section v-if="joined" class="card co-study-controls" aria-label="房间专注">
+        <section v-if="joined" class="ub-card b-co-study" aria-label="房间专注">
           <div class="room-focus-heading">
             <strong>{{
               timer.current
@@ -773,13 +779,13 @@ onBeforeUnmount(() => {
                   ? '专注已暂停'
                   : '正在一起专注'
                 : '坐下，和研友一起开始'
-            }}</strong><span v-if="timer.current" class="tnum">{{
+            }}</strong><span v-if="timer.current" class="ub-num">{{
               fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
             }}</span>
           </div>
           <p>加入即同步状态，专注科目与时长会被同房间的研友看到。</p>
           <div v-if="!timer.current" class="room-focus-start">
-            <select v-model="focusSubjectId" aria-label="本次专注科目">
+            <select class="ub-select" v-model="focusSubjectId" aria-label="本次专注科目">
               <option value="">{{ subjects.active?.[0]?.name || '选择学习科目' }}</option>
               <option
                 v-for="subject in subjects.active || []"
@@ -788,14 +794,14 @@ onBeforeUnmount(() => {
               >
                 {{ subject.name }}
               </option></select
-            ><button class="btn btn-primary" :disabled="focusStarting" @click="startRoomFocus">
+            ><button class="ub-btn ub-btn--primary" :disabled="focusStarting" @click="startRoomFocus">
               {{ focusStarting ? '正在开始…' : timer.rest ? '休息中' : '开始一次专注' }}
             </button>
           </div>
           <div v-else class="room-focus-start">
-            <button class="btn btn-outline" @click="pauseRoomFocus">
+            <button class="ub-btn ub-btn--secondary" @click="pauseRoomFocus">
               {{ timer.isPaused ? '继续专注' : '暂停' }}</button><button
-              class="btn btn-primary"
+              class="ub-btn ub-btn--primary"
               :disabled="timer.persisting"
               @click="finishRoomFocus"
             >
@@ -805,7 +811,7 @@ onBeforeUnmount(() => {
         </section>
 
         <!-- 未加入 -->
-        <div v-if="!joined" class="full-banner">
+        <div v-if="!joined" class="ub-alert ub-alert--warning b-full-banner">
           <component :is="joinRequired ? Lock : Users" :size="18" />
           <div v-if="isFull">
             <div class="fb-title">
@@ -821,7 +827,7 @@ onBeforeUnmount(() => {
                   : '公开自习室 · 凭邀请或审批加入'
               }}
             </div>
-            <p v-if="room?.legacy_member" class="field-hint">
+            <p v-if="room?.legacy_member" class="ub-field-hint">
               旧成员资格不自动开放学习共享，请联系房主获取新的房间码，或重新提交申请。
             </p>
             <div class="fb-sub">
@@ -847,28 +853,28 @@ onBeforeUnmount(() => {
             <div class="fb-title">你还未加入这个自习室</div>
             <div class="fb-sub">加入后即可同步在线状态、留言和目标墙。</div>
           </div>
-          <button v-if="!isFull && !joinRequired" class="join-btn" @click="join">
+          <button v-if="!isFull && !joinRequired" class="ub-btn ub-btn--primary ub-btn--sm b-join-btn" @click="join">
             <LogIn :size="14" />加入
           </button>
         </div>
 
         <!-- 私密房：房间码直入 / 申请加入 -->
-        <div v-if="!joined && joinRequired" class="card apply-card">
+        <div v-if="!joined && joinRequired" class="ub-card b-apply-card">
           <div class="ac-title"><Lock :size="14" /> 凭房间码直接加入</div>
           <div class="ac-code-row">
-            <input
+            <input class="ub-input"
               v-model="joinCode"
               maxlength="32"
               placeholder="输入 6 位房间码"
               @keyup.enter="join"
             />
-            <button class="cc-btn" :disabled="joining" @click="join">
+            <button class="ub-btn ub-btn--primary b-cc-btn" :disabled="joining" @click="join">
               {{ joining ? '加入中…' : '确认共享并加入' }}
             </button>
           </div>
           <div class="ac-divider"></div>
           <div v-if="room?.visibility === 'public'" class="ac-title">申请加入公开房间</div>
-          <p class="field-hint">
+          <p class="ub-field-hint">
             加入后与本房间已确认的成员默认互看历史学习数据；隐私模式可一键隐藏。账号密码、AI
             密钥和聊天、个人备注不共享。
           </p>
@@ -886,7 +892,7 @@ onBeforeUnmount(() => {
             <div v-if="myApply.message" class="ac-quote">「{{ myApply.message }}」</div>
           </template>
           <template v-else-if="room?.visibility === 'public'">
-            <textarea
+            <textarea class="ub-textarea"
               v-model="applyDraft"
               maxlength="200"
               rows="2"
@@ -895,7 +901,7 @@ onBeforeUnmount(() => {
             <div v-if="myApply?.status === 'rejected'" class="ac-reject">
               上次申请未通过，可补充说明后再次申请。
             </div>
-            <button class="btn btn-primary btn-block mt8" :disabled="applying" @click="applyJoin">
+            <button class="ub-btn ub-btn--primary ub-btn--block b-mt8" :disabled="applying" @click="applyJoin">
               {{ applying ? '提交中…' : '提交入房申请' }}
             </button>
           </template>
@@ -906,7 +912,7 @@ onBeforeUnmount(() => {
           <div
             v-for="(seat, i) in seats"
             :key="i"
-            class="seat-card"
+            class="ub-card b-seat-card"
             :class="{
               me: !seat.empty && seat.user_id === auth.user?.id,
               empty: seat.empty,
@@ -932,8 +938,8 @@ onBeforeUnmount(() => {
                 <div class="seat-name">
                   <span class="seat-no">{{ seat.seat || i + 1 }}号席</span>
                   {{ seat.nickname }}
-                  <span v-if="seat.user_id === auth.user?.id" class="me-tag">我</span>
-                  <span v-if="seat.role === 'owner'" class="admin-tag">房主</span>
+                  <span v-if="seat.user_id === auth.user?.id" class="ub-tag ub-tag--blue">我</span>
+                  <span v-if="seat.role === 'owner'" class="ub-tag ub-tag--warning">房主</span>
                 </div>
                 <div class="seat-school">
                   {{ schoolName(seat.target_school)
@@ -948,7 +954,7 @@ onBeforeUnmount(() => {
                   {{ presenceText(seat).label }}
                 </div>
               </div>
-              <div v-if="seat.today_sec != null" class="seat-min tnum">
+              <div v-if="seat.today_sec != null" class="seat-min ub-num">
                 {{ fmtSec(seat.today_sec) }}
               </div>
             </template>
@@ -962,7 +968,7 @@ onBeforeUnmount(() => {
 
         <button
           v-if="members.length > 6"
-          class="btn btn-outline btn-block mt8"
+          class="ub-btn ub-btn--secondary ub-btn--block b-mt8"
           @click="showAllMembers = !showAllMembers"
         >
           {{ showAllMembers ? '收起成员列表' : `查看全部 ${members.length} 位成员` }}
@@ -977,7 +983,7 @@ onBeforeUnmount(() => {
           :key="`sfu-${room.id}`"
           :room-id="room.id"
         />
-        <nav v-if="joined" class="room-secondary-tabs" aria-label="房间动态">
+        <nav v-if="joined" class="ub-segmented b-room-tabs" aria-label="房间动态">
           <button
             v-for="tab in [
               { id: 'messages', name: '留言打气' },
@@ -985,20 +991,20 @@ onBeforeUnmount(() => {
               { id: 'goals', name: '目标墙' },
             ]"
             :key="tab.id"
-            :class="{ on: activePanel === tab.id }"
+            :class="{ 'is-active': activePanel === tab.id }"
             @click="activePanel = tab.id"
           >
             {{ tab.name }}
           </button>
         </nav>
         <!-- 排行榜 -->
-        <div v-if="(joined || !joinRequired) && activePanel === 'ranking'" class="card rank-card">
+        <div v-if="(joined || !joinRequired) && activePanel === 'ranking'" class="ub-card b-rank-card">
           <div class="rank-head">
             <span class="rank-title"><Trophy :size="16" />专注排行榜</span>
-            <div class="rank-tabs">
-              <button :class="{ on: rankTab === 'today' }" @click="rankTab = 'today'">今日</button>
-              <button :class="{ on: rankTab === 'week' }" @click="rankTab = 'week'">本周</button>
-              <button :class="{ on: rankTab === 'all' }" @click="rankTab = 'all'">累计</button>
+            <div class="ub-segmented b-rank-tabs">
+              <button :class="{ 'is-active': rankTab === 'today' }" @click="rankTab = 'today'">今日</button>
+              <button :class="{ 'is-active': rankTab === 'week' }" @click="rankTab = 'week'">本周</button>
+              <button :class="{ 'is-active': rankTab === 'all' }" @click="rankTab = 'all'">累计</button>
             </div>
           </div>
           <div
@@ -1010,23 +1016,23 @@ onBeforeUnmount(() => {
             <span class="rank-no" :class="{ top: i < 3 }">{{ i + 1 }}</span>
             <span class="rank-name">
               {{ item.member?.nickname || '成员' }}
-              <em v-if="item.user_id === auth.user?.id" class="rank-me-tag">我</em>
+              <em v-if="item.user_id === auth.user?.id" class="ub-tag ub-tag--blue">我</em>
             </span>
-            <span class="rank-bar"
-              ><i
+            <span class="rank-bar ub-progress"
+              ><i class="ub-progress__bar"
                 :style="{ width: Math.min(100, (item.sec / (rankList[0]?.sec || 1)) * 100) + '%' }"
               ></i
             ></span>
-            <span class="rank-sec tnum">{{ fmtSec(item.sec) }}</span>
+            <span class="rank-sec ub-num">{{ fmtSec(item.sec) }}</span>
           </div>
           <div v-if="!rankList.length" class="rank-empty">{{ rankEmptyText }}</div>
         </div>
 
         <!-- 目标墙 -->
-        <div v-if="(joined || !joinRequired) && activePanel === 'goals'" class="card goal-wall">
+        <div v-if="(joined || !joinRequired) && activePanel === 'goals'" class="ub-card b-goal-wall">
           <div class="wall-head">
             <span class="rank-title"><Flag :size="16" />目标墙</span>
-            <button v-if="joined" class="link-btn" @click="openGoal">填写我的目标</button>
+            <button v-if="joined" class="ub-btn ub-btn--ghost ub-btn--sm b-link-btn" @click="openGoal">填写我的目标</button>
           </div>
           <div v-for="m in members" :key="m.user_id" class="goal-row">
             <BlobImage
@@ -1057,7 +1063,7 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- 留言板 -->
-        <div v-if="joined && activePanel === 'messages'" class="card msg-card">
+        <div v-if="joined && activePanel === 'messages'" class="ub-card b-msg-card">
           <div class="rank-title"><Flame :size="16" />互相打气留言板</div>
           <div class="msg-wrap">
             <div ref="msgListEl" class="msg-list" @scroll.passive="onMsgScroll">
@@ -1073,7 +1079,7 @@ onBeforeUnmount(() => {
                     <i>{{ m.pending ? '发送中…' : fmtTime(m.created_at) }}</i>
                     <button
                       v-if="!m.pending && (m.mine || auth.isAdmin)"
-                      class="msg-del"
+                      class="ub-icon-btn b-msg-del"
                       title="删除这条留言"
                       @click="removeMessage(m.id)"
                     >
@@ -1090,13 +1096,14 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div class="msg-input">
-            <input
+            <input class="ub-input"
               v-model="msgInput"
               maxlength="500"
               placeholder="给大家留句打气的话…"
               @keyup.enter="sendMessage"
             />
             <button
+              class="ub-btn ub-btn--primary b-msg-send"
               :disabled="msgSending || !msgInput.trim()"
               title="发送留言"
               @click="sendMessage"
@@ -1109,23 +1116,23 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 房主管理 -->
-    <div v-if="showManage" class="mask" @click.self="showManage = false">
-      <div class="sheet room-manage-sheet">
+    <div v-if="showManage" class="b-mask" @click.self="showManage = false">
+      <div class="b-sheet room-manage-sheet">
         <div class="manage-content">
-          <div class="sheet-title">{{ isOwner ? '房间管理' : '房间设置' }}</div>
+          <div class="b-sheet-title">{{ isOwner ? '房间管理' : '房间设置' }}</div>
           <p v-if="room?.code">房间码 {{ room.code }}</p>
           <button
             v-if="room?.code"
-            class="btn btn-outline btn-block"
+            class="ub-btn ub-btn--secondary ub-btn--block"
             aria-label="复制房间码"
             @click="copyCode"
           >
             复制房间码
           </button>
-          <button class="btn btn-outline btn-block mt8" @click="copyInvite">复制房间入口</button>
+          <button class="ub-btn ub-btn--secondary ub-btn--block b-mt8" @click="copyInvite">复制房间入口</button>
           <button
             v-if="!isOwner"
-            class="btn btn-danger btn-block mt16"
+            class="ub-btn ub-btn--danger-ghost ub-btn--block b-mt16"
             :disabled="leaving"
             @click="leaveRoom"
           >
@@ -1134,7 +1141,7 @@ onBeforeUnmount(() => {
           <div v-if="isOwner" class="am-box">
             <div class="am-head">
               入房申请
-              <span v-if="applies.length" class="am-count">{{ applies.length }}</span>
+              <span v-if="applies.length" class="ub-badge">{{ applies.length }}</span>
             </div>
             <div v-if="!applies.length" class="am-empty">暂无待审申请</div>
             <div v-for="a in applies" :key="a.id" class="am-row">
@@ -1148,14 +1155,14 @@ onBeforeUnmount(() => {
                 <div v-if="a.message" class="am-msg">{{ a.message }}</div>
               </div>
               <button
-                class="am-btn ok"
+                class="ub-btn ub-btn--primary ub-btn--sm"
                 :disabled="applyBusyId === a.id"
                 @click="reviewApply(a, true)"
               >
                 通过
               </button>
               <button
-                class="am-btn no"
+                class="ub-btn ub-btn--secondary ub-btn--sm"
                 :disabled="applyBusyId === a.id"
                 @click="reviewApply(a, false)"
               >
@@ -1173,36 +1180,41 @@ onBeforeUnmount(() => {
                 :key="member.user_id"
               >
                 <span>{{ member.nickname }}</span><button
-                  class="btn btn-outline"
+                  class="ub-btn ub-btn--secondary"
                   @click="kick(member)"
                 >
                   移出成员
                 </button>
               </div>
             </div>
-            <label class="sf"
+            <label class="ub-field b-sf"
               ><span>房间名</span>
-              <input v-model="manageForm.name" maxlength="20" />
+              <input class="ub-input" v-model="manageForm.name" maxlength="20" />
             </label>
-            <label class="sf"
+            <label class="ub-field b-sf"
               ><span>简介</span>
-              <input v-model="manageForm.intro" maxlength="200" />
+              <input class="ub-input" v-model="manageForm.intro" maxlength="200" />
             </label>
-            <label class="sf"
+            <label class="ub-field b-sf"
               ><span>房间类型</span>
-              <select
+              <select class="ub-select"
                 v-model="manageForm.room_type"
                 aria-label="房间类型"
                 :disabled="manageSaving"
                 @change="changeManageType"
               >
                 <option value="text_room">文字自习室</option>
-                <option value="av_room">音视频自习室</option>
+                <option
+                  value="av_room"
+                  :disabled="!features.includes('av_room') && room?.room_type !== 'av_room'"
+                >
+                  音视频自习室{{ features.includes('av_room') ? '' : '（未开放）' }}
+                </option>
               </select>
             </label>
-            <label v-if="manageForm.room_type === 'av_room'" class="sf"
+            <label v-if="manageForm.room_type === 'av_room'" class="ub-field b-sf"
               ><span>音视频模式</span>
-              <select
+              <select class="ub-select"
                 v-model="manageForm.media_mode"
                 aria-label="音视频模式"
                 :disabled="manageSaving"
@@ -1214,9 +1226,9 @@ onBeforeUnmount(() => {
                 </option>
               </select>
             </label>
-            <label v-if="manageForm.room_type === 'text_room'" class="sf"
+            <label v-if="manageForm.room_type === 'text_room'" class="ub-field b-sf"
               ><span>成员上限</span>
-              <select
+              <select class="ub-select"
                 v-model.number="manageForm.capacity"
                 aria-label="成员上限"
                 :disabled="manageSaving"
@@ -1247,39 +1259,39 @@ onBeforeUnmount(() => {
                   : `切换模式后容量为 ${manageForm.media_mode === 'sfu' ? 25 : 6} 人，超过容量时请先调整成员再保存。`
               }}
             </p>
-            <label class="sf"
+            <label class="ub-field b-sf"
               ><span>可见性</span>
-              <div class="vis-row">
+              <div class="ub-segmented b-vis-row">
                 <button
-                  :class="{ on: manageForm.visibility === 'public' }"
+                  :class="{ 'is-active': manageForm.visibility === 'public' }"
                   @click="manageForm.visibility = 'public'"
                 >
                   公开
                 </button>
                 <button
-                  :class="{ on: manageForm.visibility === 'private' }"
+                  :class="{ 'is-active': manageForm.visibility === 'private' }"
                   @click="manageForm.visibility = 'private'"
                 >
                   私密（凭码）
                 </button>
               </div>
             </label>
-            <button class="btn btn-outline btn-block mt8" @click="changeCode">更换房间码</button>
-            <button class="btn btn-danger btn-block mt8" :disabled="dissolving" @click="dissolve">
+            <button class="ub-btn ub-btn--secondary ub-btn--block b-mt8" @click="changeCode">更换房间码</button>
+            <button class="ub-btn ub-btn--danger-ghost ub-btn--block b-mt8" :disabled="dissolving" @click="dissolve">
               解散自习室
             </button>
           </template>
         </div>
-        <div class="sheet-foot manage-footer">
+        <div class="b-sheet-foot manage-footer">
           <button
             v-if="isOwner"
-            class="btn btn-primary"
+            class="ub-btn ub-btn--primary"
             :disabled="manageSaving"
             @click="saveManage"
           >
             {{ manageSaving ? '保存中…' : '保存' }}
           </button>
-          <button class="btn btn-outline" :disabled="manageSaving" @click="showManage = false">
+          <button class="ub-btn ub-btn--secondary" :disabled="manageSaving" @click="showManage = false">
             取消
           </button>
         </div>
@@ -1287,31 +1299,31 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 目标弹层 -->
-    <div v-if="showGoal" class="mask" @click.self="showGoal = false">
-      <div class="sheet">
-        <div class="sheet-title">我的目标</div>
-        <label class="sf"
+    <div v-if="showGoal" class="b-mask" @click.self="showGoal = false">
+      <div class="b-sheet">
+        <div class="b-sheet-title">我的目标</div>
+        <label class="ub-field b-sf"
           ><span>目标院校</span>
-          <select v-model="goalDraft.target_school">
+          <select class="ub-select" v-model="goalDraft.target_school">
             <option value="">请选择</option>
             <option v-for="s in schools.choices" :key="s.key" :value="s.name">{{ s.name }}</option>
           </select>
         </label>
-        <label class="sf"
+        <label class="ub-field b-sf"
           ><span>目标分数</span>
-          <input
+          <input class="ub-input"
             v-model="goalDraft.target_score"
             type="number"
             inputmode="numeric"
             placeholder="如 400"
           />
         </label>
-        <label class="sf"
+        <label class="ub-field b-sf"
           ><span>上岸寄语</span>
-          <input v-model="goalDraft.words" maxlength="50" placeholder="写给自己的一句话" />
+          <input class="ub-input" v-model="goalDraft.words" maxlength="50" placeholder="写给自己的一句话" />
         </label>
-        <button class="btn btn-primary btn-block mt16" @click="saveGoal">保存</button>
-        <button class="btn btn-ghost btn-block mt8" @click="showGoal = false">取消</button>
+        <button class="ub-btn ub-btn--primary ub-btn--block b-mt16" @click="saveGoal">保存</button>
+        <button class="ub-btn ub-btn--ghost ub-btn--block b-mt8" @click="showGoal = false">取消</button>
       </div>
     </div>
   </div>
@@ -1327,14 +1339,14 @@ onBeforeUnmount(() => {
 .room-focus-heading strong {
   font-size: 16px;
 }
-.room-focus-heading .tnum {
+.room-focus-heading .ub-num {
   font-size: 24px;
-  font-weight: 800;
-  color: var(--primary);
+  font-weight: 650;
+  color: var(--ub-blue);
 }
-.co-study-controls p {
+.b-co-study p {
   font-size: 12px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin: 6px 0 12px;
 }
 .room-focus-start {
@@ -1345,15 +1357,7 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
 }
-.room-focus-start select {
-  border: 1px solid var(--line);
-  background: var(--glass);
-  border-radius: 12px;
-  padding: 8px;
-  font-size: 14px;
-  color: var(--ink);
-}
-.co-study-controls {
+.b-co-study {
   grid-column: 1/-1;
   margin-top: 12px;
 }
@@ -1363,39 +1367,17 @@ onBeforeUnmount(() => {
   gap: 12px;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-hairline);
 }
 .manage-members h3 {
   font-size: 16px;
 }
 
-.room-secondary-tabs {
-  display: flex;
-  gap: 8px;
-  margin-top: 20px;
-  grid-column: 1/-1;
-}
-.room-secondary-tabs button {
-  flex: 1;
-  padding: 12px 8px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--glass);
-  color: var(--sub);
-  font-size: 14px;
-}
-.room-secondary-tabs button.on {
-  background: var(--primary-grad);
-  color: #fff;
-}
-.room-layout .sync-bar {
+.b-room-tabs { margin-top: var(--ub-space-5); grid-column: 1/-1; }
+.room-layout .b-sync-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-.room-layout .sync-bar .btn-primary {
-  flex: 1;
-  min-width: 160px;
 }
 .room-layout .seat-grid {
   margin-top: 12px;
@@ -1415,14 +1397,15 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   font-size: 16px;
-  border: 2px solid #fff;
+  border: 2px solid var(--ub-surface);
 }
-.room-head {
-  background: linear-gradient(150deg, #4f46e5, #312e81 65%);
-  border-radius: var(--radius);
+.b-room-head {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
   padding: 16px;
-  color: #fff;
-  box-shadow: 0 10px 24px rgba(49, 46, 129, 0.22);
+  color: var(--ub-ink);
+  box-shadow: var(--ub-shadow-hover);
 }
 .room-top {
   display: flex;
@@ -1433,93 +1416,33 @@ onBeforeUnmount(() => {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--ub-blue-soft);
+  border: 1px solid var(--ub-border);
+  color: var(--ub-link);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .room-name {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 650;
 }
-.full-banner {
-  margin-top: 8px;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: 8px;
-  background: #fff7ed;
-  color: #92400e;
-}
+.b-full-banner { margin-top: var(--ub-space-3); display: flex; align-items: flex-start; gap: var(--ub-space-2); }
 .fb-title {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 650;
 }
 .fb-sub {
   font-size: 14px;
   line-height: 1.6;
   margin-top: 4px;
 }
-.join-btn {
-  margin-left: auto;
-  align-self: center;
-  flex-shrink: 0;
-  border: none;
-  border-radius: 8px;
-  background: #b45309;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 8px 16px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-}
-.nav .back {
-  border: none;
-  background: rgba(255, 255, 255, 0.72);
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
-}
-.switch-btn {
-  margin-left: auto;
-  border: 1px solid rgba(79, 70, 229, 0.14);
-  background: rgba(255, 255, 255, 0.72);
-  color: var(--sub);
-  border-radius: 8px;
-  padding: 8px 16px;
-  font-size: 14px;
-  cursor: pointer;
-}
-.room-code {
-  margin-top: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  border-radius: 8px;
-  padding: 4px 8px;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-}
+.b-join-btn { margin-left: auto; align-self: center; flex-shrink: 0; }
+.b-switch-btn { margin-left: auto; }
 .room-private {
   font-size: 12px;
   line-height: 20px;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--ub-sub);
 }
 .room-private svg {
   display: inline;
@@ -1531,7 +1454,7 @@ onBeforeUnmount(() => {
   align-items: center;
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid var(--ub-hairline);
 }
 .room-stat > div {
   flex: 1;
@@ -1539,11 +1462,11 @@ onBeforeUnmount(() => {
 }
 .rs-num {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 650;
 }
 .rs-label {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.68);
+  color: var(--ub-faint);
   margin-top: 4px;
 }
 .room-stat > .rs-line {
@@ -1551,7 +1474,7 @@ onBeforeUnmount(() => {
   width: 1px;
   height: 30px;
   align-self: center;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--ub-hairline);
 }
 
 .seat-grid {
@@ -1560,17 +1483,15 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin-top: 16px;
 }
-.seat-card {
-  background: var(--card);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+.b-seat-card {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  box-shadow: var(--ub-shadow-card);
   min-height: 132px;
 }
-.seat-card.me,
-.seat-card.filled {
+.b-seat-card.me,
+.b-seat-card.filled {
   padding: 12px;
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
@@ -1584,9 +1505,9 @@ onBeforeUnmount(() => {
   height: 40px;
   border-radius: 50%;
   object-fit: cover;
-  background: #fff;
-  border: 2px solid #fff;
-  box-shadow: 0 0 0 2px var(--primary);
+  background: var(--ub-surface);
+  border: 2px solid var(--ub-surface);
+  box-shadow: 0 0 0 2px var(--ub-border-strong);
   flex-shrink: 0;
 }
 .seat-info {
@@ -1594,7 +1515,7 @@ onBeforeUnmount(() => {
 }
 .seat-name {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 650;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1602,9 +1523,9 @@ onBeforeUnmount(() => {
 }
 .seat-no {
   font-size: 11px;
-  font-weight: 700;
-  background: rgba(79, 70, 229, 0.08);
-  color: var(--faint);
+  font-weight: 650;
+  background: var(--ub-blue-soft);
+  color: var(--ub-faint);
   border-radius: 4px;
   padding: 1px 5px;
 }
@@ -1612,21 +1533,6 @@ onBeforeUnmount(() => {
   grid-column: 2;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.me-tag {
-  font-size: 12px;
-  background: var(--primary-grad);
-  color: #fff;
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-weight: 600;
-}
-.admin-tag {
-  font-size: 12px;
-  background: rgba(245, 158, 11, 0.12);
-  color: var(--accent-deep);
-  border-radius: 6px;
-  padding: 2px 8px;
 }
 .seat-school {
   display: none;
@@ -1637,7 +1543,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-top: 4px;
 }
 .state-dot {
@@ -1649,67 +1555,19 @@ onBeforeUnmount(() => {
 .seat-min {
   grid-column: 1/-1;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--primary);
+  font-weight: 650;
+  color: var(--ub-blue);
 }
-.seat-card {
+.b-seat-card {
   position: relative;
 }
-.kick-btn {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--faint);
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.switch-btn.gear {
-  margin-left: auto;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.switch-btn.gear + .switch-btn {
-  margin-left: 8px;
-}
-.vis-row {
-  display: flex;
-  gap: 8px;
-}
-.vis-row button {
-  flex: 1;
-  height: 40px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--sub);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.24s ease,
-    color 0.24s ease;
-}
-.vis-row button.on {
-  border-color: transparent;
-  background: var(--primary-grad);
-  color: #fff;
-}
-.seat-card.empty {
-  border: 1px dashed rgba(79, 70, 229, 0.22);
+.b-gear { margin-left: auto; }
+.b-gear + .b-switch-btn { margin-left: var(--ub-space-2); }
+.b-vis-row { margin: var(--ub-space-3) 0; }
+.b-seat-card.empty {
+  border: 1px dashed var(--ub-border);
   box-shadow: none;
-  background: rgba(255, 255, 255, 0.5);
-  backdrop-filter: none;
+  background: var(--ub-surface);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1717,23 +1575,23 @@ onBeforeUnmount(() => {
   padding: 16px;
 }
 .seat-empty-ic {
-  color: #c3c8dd;
+  color: var(--ub-border);
   margin-bottom: 8px;
 }
 .seat-empty-txt {
   font-size: 14px;
-  font-weight: 700;
-  color: var(--faint);
+  font-weight: 650;
+  color: var(--ub-faint);
 }
 .seat-empty-sub {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 4px;
 }
 
-.rank-card,
-.goal-wall,
-.msg-card {
+.b-rank-card,
+.b-goal-wall,
+.b-msg-card {
   margin-top: 16px;
 }
 .rank-head,
@@ -1748,29 +1606,9 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
 }
-.rank-tabs {
-  display: flex;
-  background: rgba(79, 70, 229, 0.06);
-  border-radius: 8px;
-  padding: 4px;
-}
-.rank-tabs button {
-  border: none;
-  background: transparent;
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 14px;
-  color: var(--sub);
-  cursor: pointer;
-}
-.rank-tabs button.on {
-  background: #fff;
-  color: var(--primary);
-  font-weight: 700;
-  box-shadow: var(--shadow-soft);
-}
+
 .rank-row {
   display: flex;
   align-items: center;
@@ -1781,17 +1619,17 @@ onBeforeUnmount(() => {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: rgba(79, 70, 229, 0.08);
-  color: var(--faint);
+  background: var(--ub-blue-soft);
+  color: var(--ub-faint);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 .rank-no.top {
-  background: var(--primary-grad);
+  background: var(--ub-blue);
   color: #fff;
 }
 .rank-name {
@@ -1803,45 +1641,25 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rank-bar {
-  flex: 1;
-  height: 8px;
-  background: rgba(79, 70, 229, 0.08);
-  border-radius: 999px;
-  overflow: hidden;
-}
-.rank-bar i {
-  display: block;
-  height: 100%;
-  background: var(--primary-grad);
-  border-radius: 999px;
-}
 .rank-sec {
   font-size: 14px;
-  font-weight: 700;
-  color: var(--primary);
+  font-weight: 650;
+  color: var(--ub-blue);
   width: 52px;
   text-align: right;
 }
 .rank-empty {
   text-align: center;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 14px;
   padding: 16px 0;
 }
 
-.link-btn {
-  border: none;
-  background: none;
-  color: var(--primary);
-  font-size: 14px;
-  cursor: pointer;
-}
 .goal-row {
   display: flex;
   gap: 8px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-hairline);
 }
 .goal-row:last-child {
   border-bottom: none;
@@ -1851,7 +1669,7 @@ onBeforeUnmount(() => {
   height: 40px;
   border-radius: 50%;
   object-fit: cover;
-  background: rgba(79, 70, 229, 0.08);
+  background: var(--ub-blue-soft);
   flex-shrink: 0;
 }
 .g-meta {
@@ -1860,20 +1678,20 @@ onBeforeUnmount(() => {
 }
 .g-name {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
 }
 .g-target {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-top: 2px;
 }
 .g-score {
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-left: 8px;
 }
 .g-words {
   font-size: 14px;
-  color: var(--accent-deep);
+  color: var(--ub-warning);
   margin-top: 4px;
 }
 
@@ -1893,31 +1711,22 @@ onBeforeUnmount(() => {
 }
 .msg-bubble {
   max-width: 78%;
-  background: rgba(79, 70, 229, 0.06);
-  border-radius: 12px;
-  padding: 8px 16px;
+  background: var(--ub-field-soft);
+  border: 1px solid var(--ub-hairline);
+  border-radius: var(--ub-radius-lg);
+  padding: var(--ub-space-3) var(--ub-space-4);
 }
-.msg.mine .msg-bubble {
-  background: rgba(79, 70, 229, 0.14);
-}
+.msg.mine .msg-bubble { background: var(--ub-blue-soft); border-color: var(--ub-border-strong); }
 .msg-meta {
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  color: var(--faint);
-}
-.msg-del {
-  border: none;
-  background: none;
-  color: var(--faint);
-  cursor: pointer;
-  padding: 0;
-  display: flex;
+  color: var(--ub-faint);
 }
 .msg-content {
   font-size: 14px;
-  color: var(--ink);
+  color: var(--ub-ink);
   margin-top: 4px;
   line-height: 1.6;
   word-break: break-word;
@@ -1926,166 +1735,46 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 8px;
 }
-.msg-input input {
-  flex: 1;
-  height: 40px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
-  border-radius: 999px;
-  padding: 0 16px;
-  font-size: 14px;
-  background: rgba(255, 255, 255, 0.9);
-  transition:
-    border-color 0.24s ease,
-    box-shadow 0.24s ease;
-}
-.msg-input input:focus {
-  outline: none;
-  border-color: rgba(79, 70, 229, 0.5);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
-}
-.msg-input button {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: none;
-  background: var(--primary-grad);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.24);
-}
 
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(30, 27, 75, 0.45);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 150;
-}
-.sheet {
-  width: 100%;
-  max-width: 520px;
-  background: #fff;
-  border-radius: 24px 24px 0 0;
-  padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
-  max-height: 86vh;
-  overflow-y: auto;
-}
-.sheet-title {
-  font-size: 20px;
-  font-weight: 800;
-  text-align: center;
-  margin-bottom: 16px;
-}
-.sf {
+.b-sf {
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin-bottom: 16px;
 }
-.sf span {
-  font-size: 14px;
-  color: var(--sub);
-}
+.b-sf > span { font-size: var(--ub-text-sm); font-weight: var(--ub-weight-semibold); color: var(--ub-ink); }
 .manage-type-hint {
   font-size: 14px;
   line-height: 1.6;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin: 0 0 16px;
 }
 .manage-footer {
   display: flex;
   gap: 8px;
 }
-.manage-footer .btn {
+.manage-footer .ub-btn {
   flex: 1;
-}
-.sf input,
-.sf select {
-  height: 44px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
-  border-radius: 8px;
-  padding: 0 16px;
-  font-size: 14px;
-  background: rgba(255, 255, 255, 0.9);
-}
-.sf input:focus,
-.sf select:focus {
-  outline: none;
-  border-color: rgba(79, 70, 229, 0.5);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
 }
 
 /* 私密房：房间码 / 入房申请 */
-.apply-card {
-  margin-top: 16px;
-  padding: 16px;
-}
+.b-apply-card { margin-top: var(--ub-space-4); }
 .ac-title {
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
 }
 .ac-code-row {
   display: flex;
   gap: 8px;
   margin-top: 8px;
 }
-.ac-code-row input {
-  flex: 1;
-  height: 40px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
-  border-radius: 8px;
-  padding: 0 16px;
-  font-size: 14px;
-  background: rgba(255, 255, 255, 0.9);
-  letter-spacing: 2px;
-  min-width: 0;
-}
-.ac-code-row input:focus {
-  outline: none;
-  border-color: rgba(79, 70, 229, 0.5);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
-}
-.cc-btn {
-  border: none;
-  background: var(--primary-grad);
-  color: #fff;
-  border-radius: 8px;
-  padding: 0 16px;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.2);
-}
 .ac-divider {
   height: 1px;
-  background: var(--line);
+  background: var(--ub-hairline);
   margin: 16px 0;
-}
-.apply-card textarea {
-  width: 100%;
-  margin-top: 8px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
-  border-radius: 8px;
-  padding: 8px 16px;
-  font-size: 14px;
-  font-family: inherit;
-  resize: vertical;
-  background: rgba(255, 255, 255, 0.9);
-  box-sizing: border-box;
-}
-.apply-card textarea:focus {
-  outline: none;
-  border-color: rgba(79, 70, 229, 0.5);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
 }
 .ac-pending {
   display: flex;
@@ -2093,8 +1782,8 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin-top: 8px;
   font-size: 14px;
-  color: #92400e;
-  background: #fff7ed;
+  color: var(--ub-warning);
+  background: var(--ub-warning-soft);
   border-radius: 8px;
   padding: 8px 16px;
 }
@@ -2102,23 +1791,23 @@ onBeforeUnmount(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--ub-warning);
   flex-shrink: 0;
 }
 .ac-quote {
   margin-top: 8px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .ac-reject {
   margin-top: 8px;
   font-size: 14px;
-  color: var(--red);
+  color: var(--ub-danger);
 }
 
 /* 房主待审列表 */
 .am-box {
-  background: rgba(79, 70, 229, 0.04);
+  background: var(--ub-blue-soft);
   border-radius: 12px;
   padding: 16px;
   margin-bottom: 16px;
@@ -2128,18 +1817,11 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  font-weight: 700;
-}
-.am-count {
-  background: var(--primary-grad);
-  color: #fff;
-  border-radius: 999px;
-  font-size: 12px;
-  padding: 2px 8px;
+  font-weight: 650;
 }
 .am-empty {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 8px;
 }
 .am-row {
@@ -2147,7 +1829,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-hairline);
 }
 .am-row:last-child {
   border-bottom: none;
@@ -2158,71 +1840,49 @@ onBeforeUnmount(() => {
 }
 .am-name {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
   display: flex;
   align-items: baseline;
   gap: 4px;
 }
 .am-time {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-weight: 400;
 }
 .am-school {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-top: 2px;
 }
 .am-msg {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-top: 2px;
   word-break: break-word;
 }
-.am-btn {
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 8px 12px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.am-btn.ok {
-  background: var(--primary-grad);
-  color: #fff;
-}
-.am-btn.no {
-  background: #fff;
-  color: var(--sub);
-  border: 1px solid var(--line);
-}
-.am-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
 
 /* 加载骨架 / 同步失败 */
-.page-skeleton {
+.b-page-skeleton {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 .sk-head {
-  background: var(--card);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: var(--radius);
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
   padding: 16px;
   display: flex;
   gap: 8px;
   align-items: center;
-  box-shadow: var(--shadow);
+  box-shadow: var(--ub-shadow-card);
 }
 .sk-ic {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: rgba(79, 70, 229, 0.1);
+  background: var(--ub-blue-soft);
   flex-shrink: 0;
 }
 .sk-lines {
@@ -2236,7 +1896,7 @@ onBeforeUnmount(() => {
   display: block;
   height: 12px;
   border-radius: 6px;
-  background: rgba(79, 70, 229, 0.08);
+  background: var(--ub-blue-soft);
   width: 100%;
 }
 .sk-lines i.w60,
@@ -2254,21 +1914,21 @@ onBeforeUnmount(() => {
 }
 .sk-seats i {
   height: 132px;
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: var(--ub-radius-xl);
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
 }
 .sk-block {
-  background: var(--card);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: var(--radius);
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.page-skeleton i {
-  animation: sk-breathe 1.6s ease-in-out infinite;
+.b-page-skeleton i {
+  animation: sk-breathe 1.45s ease-in-out infinite;
 }
 @keyframes sk-breathe {
   0%,
@@ -2280,51 +1940,43 @@ onBeforeUnmount(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-skeleton i {
+  .b-page-skeleton i {
     animation: none;
   }
 }
 
-.load-error {
+.b-load-error {
   margin-top: 8px;
   padding: 24px 16px;
   text-align: center;
 }
 .le-title {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 650;
 }
 .le-sub {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.6;
   margin: 8px 0 16px;
 }
-.sync-bar {
+.b-sync-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
   padding: 8px 16px;
   border-radius: 8px;
-  background: rgba(245, 158, 11, 0.1);
-  color: var(--accent-deep);
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
   font-size: 14px;
 }
-.sync-bar span {
+.b-sync-bar span {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.sync-bar button {
-  border: none;
-  background: none;
-  color: var(--primary);
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
 }
 .sr-only {
   position: absolute;
@@ -2352,25 +2004,21 @@ onBeforeUnmount(() => {
   transform: translateX(-50%);
   border: none;
   border-radius: 999px;
-  background: var(--primary-grad);
+  background: var(--ub-blue);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
-  padding: 4px 12px;
+  min-height: var(--ub-touch-min);
+  padding: 0 var(--ub-space-4);
   display: inline-flex;
   align-items: center;
   gap: 4px;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.28);
+  box-shadow: var(--ub-shadow-hover);
   transition: transform 0.2s ease;
 }
 .msg-new:active {
   transform: translateX(-50%) scale(0.96);
-}
-.msg-input button:disabled {
-  opacity: 0.45;
-  cursor: default;
-  box-shadow: none;
 }
 
 /* 排行榜高亮自己 */
@@ -2378,19 +2026,10 @@ onBeforeUnmount(() => {
   width: 64px;
 }
 .rank-row.me {
-  background: rgba(79, 70, 229, 0.05);
+  background: var(--ub-blue-soft);
   border-radius: 8px;
   padding-left: 8px;
   padding-right: 8px;
-}
-.rank-me-tag {
-  font-style: normal;
-  font-size: 12px;
-  background: rgba(79, 70, 229, 0.12);
-  color: var(--primary);
-  border-radius: 4px;
-  padding: 0 4px;
-  margin-left: 2px;
 }
 
 /* 专注中的状态点轻微呼吸，表示实时同步中；关闭动画偏好时静止 */
@@ -2400,10 +2039,10 @@ onBeforeUnmount(() => {
 @keyframes dot-breathe {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.32);
+    box-shadow: 0 0 0 0 var(--ub-success-soft);
   }
   50% {
-    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0);
+    box-shadow: 0 0 0 4px transparent;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2418,7 +2057,7 @@ onBeforeUnmount(() => {
     flex-direction: column;
     gap: 10px;
   }
-  .room-head {
+  .b-room-head {
     padding: 14px;
     border-radius: 18px;
   }
@@ -2437,48 +2076,39 @@ onBeforeUnmount(() => {
   .rs-label {
     font-size: 11px;
   }
-  .room-secondary-tabs {
+  .b-room-tabs {
     order: -1;
     position: sticky;
     top: 8px;
     z-index: 18;
     gap: 6px;
     margin: 2px 0 0;
-    padding: 5px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.82);
-    backdrop-filter: blur(12px);
-    box-shadow: var(--shadow-soft);
+    background: var(--ub-field-soft);
+    box-shadow: var(--ub-shadow-card);
   }
-  .room-secondary-tabs button {
-    padding: 9px 6px;
-    border-radius: 10px;
-    font-size: 13px;
-    border: none;
-  }
-  .co-study-controls {
+  .b-co-study {
     margin-top: 0;
     padding: 14px;
   }
   .room-focus-heading strong {
     font-size: 15px;
   }
-  .room-focus-heading .tnum {
+  .room-focus-heading .ub-num {
     font-size: 21px;
   }
-  .co-study-controls p {
+  .b-co-study p {
     margin-bottom: 10px;
   }
   .seat-grid {
     gap: 8px;
     margin-top: 0;
   }
-  .seat-card {
+  .b-seat-card {
     min-height: 112px;
     border-radius: 16px;
   }
-  .seat-card.me,
-  .seat-card.filled {
+  .b-seat-card.me,
+  .b-seat-card.filled {
     padding: 10px;
     gap: 7px;
   }
@@ -2493,14 +2123,40 @@ onBeforeUnmount(() => {
   .seat-min {
     font-size: 11px;
   }
-  .full-banner,
-  .apply-card {
+  .b-full-banner,
+  .b-apply-card {
     border-radius: 14px;
   }
-  .rank-card,
-  .goal-wall,
-  .msg-card {
+  .b-rank-card,
+  .b-goal-wall,
+  .b-msg-card {
     margin-top: 0;
   }
 }
+
+.b-msg-del { color: var(--ub-faint); }
+.b-msg-send { width: 48px; padding: 0; flex-shrink: 0; }
+.msg-input .ub-input { flex: 1; }
+.ac-code-row .ub-input { flex: 1; min-width: 0; letter-spacing: 2px; }
+.b-apply-card .ub-textarea { margin-top: var(--ub-space-2); }
+.rank-bar { flex: 1; }
+/* Unbound B组：页面骨架（规范 §7）——布局差异留本地，颜色/圆角/阴影只引令牌 */
+.b-root{background:var(--ub-canvas);color:var(--ub-ink);font-family:var(--ub-font-sans);min-height:100%;}
+.b-nav{display:flex;align-items:center;gap:var(--ub-space-3);max-width:1160px;margin-inline:auto;padding:var(--ub-space-5) var(--ub-page-pad) 0;box-sizing:border-box;}
+.b-nav-title{flex:1;min-width:0;font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);line-height:var(--ub-leading-tight);color:var(--ub-ink);overflow-wrap:anywhere;}
+.b-nav-sub{font-size:var(--ub-text-sm);color:var(--ub-faint);margin-top:2px;}
+.b-nav-actions{display:flex;gap:var(--ub-space-2);}
+.b-page{padding-top:var(--ub-space-4);padding-bottom:calc(var(--tabbar-h,0px) + var(--ub-space-8));}
+.b-mt8{margin-top:var(--ub-space-2);}
+.b-mt16{margin-top:var(--ub-space-4);}
+.b-section-title{margin:var(--ub-space-6) 0 var(--ub-space-3);}
+.b-danger{color:var(--ub-danger);}
+.b-sheet-tip{color:var(--ub-sub);font-size:var(--ub-text-sm);line-height:var(--ub-leading-normal);}
+.b-sheet-foot{display:flex;gap:var(--ub-space-3);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--ub-space-5);}
+@keyframes ub-b-sheet-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.b-root :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ub-focus);outline-offset:3px;}
+.b-root :is(button,a,[role='button']){-webkit-tap-highlight-color:transparent;}
+.b-root input[type='checkbox'],.b-root input[type='radio']{width:20px;height:20px;accent-color:var(--ub-blue);flex-shrink:0;}
+@media (max-width:720px){.b-nav{padding-inline:var(--ub-space-4);}.b-sheet{padding:var(--ub-space-5);border-radius:var(--ub-radius-xl);}}
+@media (prefers-reduced-motion:reduce){.b-root :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 </style>

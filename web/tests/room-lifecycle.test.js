@@ -17,6 +17,7 @@ vi.mock('../src/api', () => ({
     applies: vi.fn(),
     dissolve: vi.fn(),
   },
+  publicApi: { config: vi.fn(async () => ({ features: ['text_room', 'av_room'] })) },
 }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
 vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
@@ -107,7 +108,7 @@ it('删除留言失败时不能覆盖轮询期间新到的其他留言', async (
   const wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
   try {
     await flushPromises()
-    await wrapper.get('.msg-del').trigger('click')
+    await wrapper.get('.b-msg-del').trigger('click')
     await vi.advanceTimersByTimeAsync(15000)
     await flushPromises()
     expect(wrapper.text()).toContain('轮询新到的留言')
@@ -179,8 +180,8 @@ it('席位按加入顺序展示并标席号，在线不顶到前面', async () =
   expect(names[0]).toContain('先到')
   expect(names[1]).toContain('后到')
   expect(names[2]).toContain('我')
-  expect(wrapper.findAll('.seat-card.filled')).toHaveLength(2) // 本人那席是 .me，不是 .filled
-  expect(wrapper.findAll('.seat-card.me')).toHaveLength(1)
+  expect(wrapper.findAll('.b-seat-card.filled')).toHaveLength(2) // 本人那席是 .me，不是 .filled
+  expect(wrapper.findAll('.b-seat-card.me')).toHaveLength(1)
   wrapper.unmount()
 })
 

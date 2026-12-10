@@ -85,9 +85,7 @@ it.each([1024, 1093, 1366, 1440, 1920])(
     await render(width)
     expect(wrapper.get('.app-shell').classes()).toContain('login-shell')
     expect(getComputedStyle(wrapper.get('.app-shell').element).maxWidth).toBe('none')
-    expect(getComputedStyle(wrapper.get('.auth-layout').element).gridTemplateColumns).toContain(
-      '1.12fr',
-    )
+    expect(getComputedStyle(wrapper.get('.auth-layout').element).gridTemplateColumns).toMatch(/fr\)\s+minmax\(/)
     expect(getComputedStyle(wrapper.get('.auth-intro').element).display).not.toBe('none')
     expect(getComputedStyle(wrapper.get('.mobile-brand').element).display).toBe('none')
     expect(wrapper.find('.desktop-nav').exists()).toBe(false)
@@ -99,9 +97,7 @@ it.each([320, 360, 390, 430, 768])(
     await render(width)
     expect(getComputedStyle(wrapper.get('.auth-intro').element).display).toBe('none')
     expect(getComputedStyle(wrapper.get('.mobile-brand').element).display).toBe('flex')
-    expect(getComputedStyle(wrapper.get('.auth-layout').element).gridTemplateColumns).not.toContain(
-      '1.12fr',
-    )
+    expect(getComputedStyle(wrapper.get('.auth-layout').element).gridTemplateColumns).toBe('1fr')
     await wrapper.findAll('.tabs button')[1].trigger('click')
     expect(wrapper.find('#auth-confirm').exists()).toBe(true)
     expect(getComputedStyle(wrapper.get('.auth-card').element).overflowY).not.toBe('hidden')

@@ -63,7 +63,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="loading || visible.length" class="contacts-block" :class="{ compact }">
+  <div v-if="loading || visible.length" class="ub-card contacts-block" :class="{ compact }">
     <div class="contacts-head">
       <Headphones :size="17" />
       <span>{{ title }}</span>
@@ -74,7 +74,7 @@ onMounted(async () => {
         <div class="contact-main">
           <div class="contact-title">
             <span>{{ item.name }}</span>
-            <em>{{ categoryText(item.category) }}</em>
+            <em class="ub-tag ub-tag--blue">{{ categoryText(item.category) }}</em>
           </div>
           <div v-if="item.contact_name" class="contact-sub">{{ item.contact_name }}</div>
           <div v-if="item.account" class="contact-account">{{ item.account }}</div>
@@ -86,7 +86,7 @@ onMounted(async () => {
         <div class="contact-actions">
           <button
             v-if="item.account && !externalLink(item)"
-            class="ic-btn"
+            class="ub-icon-btn ic-btn"
             title="复制"
             @click="copy(item.account)"
           >
@@ -94,7 +94,7 @@ onMounted(async () => {
           </button>
           <a
             v-if="externalLink(item)"
-            class="ic-btn"
+            class="ub-icon-btn ic-btn"
             :href="externalLink(item)"
             target="_blank"
             rel="noopener noreferrer"
@@ -104,7 +104,7 @@ onMounted(async () => {
           </a>
           <button
             v-if="item.qr_key"
-            class="ic-btn"
+            class="ub-icon-btn ic-btn"
             title="查看二维码"
             @click="openQr = openQr === item.qr_key ? '' : item.qr_key"
           >
@@ -121,12 +121,9 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+/* Unbound C 组：官方联系方式（仅 C 组页面使用） */
 .contacts-block {
   margin-top: 18px;
-  border: 1px solid var(--line, #e5e7eb);
-  border-radius: 14px;
-  background: var(--card, #fff);
-  padding: 14px 16px;
 }
 .contacts-block.compact {
   margin-top: 12px;
@@ -135,12 +132,17 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-weight: 600;
-  color: var(--text, #1f2937);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ub-ink);
   margin-bottom: 8px;
 }
+.contacts-head svg {
+  color: var(--ub-link);
+}
 .contacts-empty {
-  color: var(--muted, #6b7280);
+  color: var(--ub-faint);
   font-size: 13px;
   padding: 8px 0;
 }
@@ -152,9 +154,10 @@ onMounted(async () => {
 .contact-row {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 0;
-  border-top: 1px dashed var(--line, #e5e7eb);
+  padding: 12px 0;
+  border-top: 1px solid var(--ub-hairline);
 }
 .contact-row:first-child {
   border-top: none;
@@ -168,27 +171,24 @@ onMounted(async () => {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ub-ink);
 }
 .contact-title em {
   font-style: normal;
-  font-size: 11px;
-  color: var(--accent, #7c3aed);
-  background: color-mix(in srgb, var(--accent, #7c3aed) 10%, transparent);
-  padding: 1px 6px;
-  border-radius: 999px;
 }
 .contact-sub,
 .contact-note,
 .contact-hours {
-  font-size: 12px;
-  color: var(--muted, #6b7280);
+  font-size: 13px;
+  color: var(--ub-sub);
   margin-top: 3px;
 }
 .contact-account {
   margin-top: 4px;
   font-size: 13px;
+  color: var(--ub-ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   word-break: break-all;
 }
@@ -196,22 +196,12 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 4px;
+  color: var(--ub-faint);
 }
 .contact-actions {
   display: flex;
   gap: 6px;
   align-items: flex-start;
-}
-.ic-btn {
-  border: 1px solid var(--line, #e5e7eb);
-  background: var(--bg, #f9fafb);
-  color: var(--text, #374151);
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
 }
 .qr-wrap {
   flex-basis: 100%;
@@ -225,11 +215,21 @@ onMounted(async () => {
   width: 180px;
   height: 180px;
   object-fit: contain;
-  border-radius: 10px;
-  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 12px;
+  border: 1px solid var(--ub-hairline);
 }
 .qr-wrap span {
-  font-size: 11px;
-  color: var(--muted, #6b7280);
+  font-size: 12px;
+  color: var(--ub-faint);
+}
+.contacts-block :is(button, a):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .contacts-block :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 </style>

@@ -48,8 +48,8 @@ it('未到期可以查看解析，到期后从错题页确认一次只推进一�
   await wrapper.get('.mk-card').trigger('click')
 
   const actions = wrapper.get('.review-actions')
-  const remember = actions.get('button.btn-primary')
-  const forget = actions.get('button.btn-ghost')
+  const remember = actions.get('button.ub-btn--primary')
+  const forget = actions.get('button.ub-btn--ghost')
   expect(remember.text()).toContain('后复习')
   function expectReviewState(dueCount, disabled) {
     expect(wrapper.get('.due-num').text()).toBe(`${dueCount} 道待复习`)
@@ -103,7 +103,7 @@ it('末轮自评只写一次历史，列表与详情说明复习周期已完成'
   await router.push('/mistakes')
   wrapper = mount(MistakesView, { global: { plugins: [pinia, router] } })
   await wrapper.get('.mk-card').trigger('click')
-  const confirm = wrapper.get('.review-actions .btn-primary')
+  const confirm = wrapper.get('.review-actions .ub-btn--primary')
   expect(confirm.text()).toContain('完成本轮复习')
   await Promise.all([confirm.trigger('click'), confirm.trigger('click')])
 

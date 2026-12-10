@@ -111,6 +111,7 @@ def create_ticket(
     attachment_ids=None,
     attachment_keys=None,
     auto_dispatch=False,
+    before_commit=None,
 ):
     ids = _resolve_attachment_ids(db, user, attachment_ids, attachment_keys)
     row = SupportTicket(
@@ -125,8 +126,10 @@ def create_ticket(
     db.flush()
     if auto_dispatch:
         auto_assign_ticket(db, row)
+    db.flush()
+    if before_commit:
+        before_commit(row)
     db.commit()
-    db.refresh(row)
     return row
 
 
@@ -179,7 +182,7 @@ def shift_payload(row, at=None):
     }
 
 
-def clock_in(db, admin, note=""):
+def clock_in(db, admin, note="", before_commit=None):
     opened = db.scalar(
         select(SupportShift)
         .where(SupportShift.admin_id == admin.id, SupportShift.ended_at.is_(None))
@@ -189,12 +192,15 @@ def clock_in(db, admin, note=""):
         raise ApiError(409, 40901, "已处于上班状态，请先下班")
     row = SupportShift(admin_id=admin.id, started_at=utcnow(), note=(note or "").strip()[:200])
     db.add(row)
+    db.flush()
+    data = shift_payload(row)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return shift_payload(row)
+    return data
 
 
-def clock_out(db, admin):
+def clock_out(db, admin, before_commit=None):
     row = db.scalar(
         select(SupportShift)
         .where(SupportShift.admin_id == admin.id, SupportShift.ended_at.is_(None))
@@ -205,9 +211,12 @@ def clock_out(db, admin):
     row.ended_at = utcnow()
     if row.ended_at <= row.started_at:
         row.ended_at = row.started_at + timedelta(seconds=60)
+    db.flush()
+    data = shift_payload(row)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return shift_payload(row)
+    return data
 
 
 def current_shift(db, admin):
@@ -287,6 +296,8 @@ def add_message(
     internal=False,
     attachment_ids=None,
     attachment_keys=None,
+    before_commit=None,
+    commit=True,
 ):
     if row.status in {"resolved", "closed"}:
         raise ApiError(409, 40901, "工单已结束，请重新提交工单")
@@ -313,11 +324,15 @@ def add_message(
         row.status = "processing" if row.status != "closed" else row.status
     row.updated_at = utcnow()
     db.add(msg)
-    db.commit()
+    db.flush()
+    if before_commit:
+        before_commit(msg)
+    if commit:
+        db.commit()
     return msg
 
 
-def rate_ticket(db, row, user, rating, comment=""):
+def rate_ticket(db, row, user, rating, comment="", before_commit=None):
     if row.user_id != user.id:
         raise ApiError(404, 40401, "工单不存在")
     if row.status not in {"resolved", "closed"}:
@@ -345,12 +360,14 @@ def rate_ticket(db, row, user, rating, comment=""):
     if result.rowcount != 1:
         db.rollback()
         raise ApiError(409, 40902, "该工单已评价或状态已变化")
+    db.expire(row)
+    if before_commit:
+        before_commit(row)
     db.commit()
-    db.refresh(row)
     return row
 
 
-def follow_up_ticket(db, row, admin, status, note=""):
+def follow_up_ticket(db, row, admin, status, note="", before_commit=None):
     if status not in {"pending", "done"}:
         raise ApiError(400, 40001, "回访状态只能是 pending 或 done")
     if row.rating is None or row.rating > 3:
@@ -360,12 +377,16 @@ def follow_up_ticket(db, row, admin, status, note=""):
     row.followed_up_by = admin.id
     row.followed_up_at = utcnow() if status == "done" else None
     row.updated_at = utcnow()
+    db.flush()
+    if before_commit:
+        before_commit(row)
     db.commit()
-    db.refresh(row)
     return row
 
 
-def update_ticket(db, row, admin, *, status=None, priority=None, assignee_id=None):
+def update_ticket(
+    db, row, admin, *, status=None, priority=None, assignee_id=None, before_commit=None
+):
     if status is not None:
         if status not in STATUSES:
             raise ApiError(400, 40001, "未知工单状态")
@@ -392,6 +413,9 @@ def update_ticket(db, row, admin, *, status=None, priority=None, assignee_id=Non
             row.assignee_id = assignee_id
             row.assignment_source = "manual"
     row.updated_at = utcnow()
+    db.flush()
+    if before_commit:
+        before_commit(row)
     db.commit()
     return row
 

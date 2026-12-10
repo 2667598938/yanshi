@@ -231,7 +231,7 @@ it('输入、真实等待、首个delta、停止后，四种视觉状态与业�
   callback({ type: 'delta', text: '**先复盘完成的任务。**' })
   await flushPromises()
   expect(wrapper.classes()).toContain('state-delivering')
-  expect(wrapper.find('.thinking-row').exists()).toBe(false)
+  expect(wrapper.get('.thinking-row').text()).toContain('正在输出回答')
   expect(wrapper.get('.answer strong').text()).toBe('先复盘完成的任务。')
   await wrapper.get('.send-btn.stop').trigger('click')
   finish()
@@ -241,7 +241,7 @@ it('输入、真实等待、首个delta、停止后，四种视觉状态与业�
 
 it('图标按钮有可访问名称，聊天空态不展示动效演示', async () => {
   await render()
-  expect(wrapper.get('button[title="AI 设置"]').attributes('aria-label')).toBe('AI 设置')
+  expect(wrapper.find('button[title="AI 设置"]').exists()).toBe(false)
   expect(wrapper.get('button[title="新建对话"]').attributes('aria-label')).toBe('新建对话')
   expect(wrapper.get('button[title="历史对话"]').attributes('aria-label')).toBe('历史对话')
   expect(wrapper.get('button[title="刷新会话列表"]').attributes('aria-label')).toBe('刷新会话列表')
@@ -536,7 +536,7 @@ it('权限到期或未配Key仍可打开并阅读本人历史，不能发送新�
   })
   await render()
   expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
-  await wrapper.findAll('.nav-actions .icon-btn')[2].trigger('click')
+  await wrapper.get('button[aria-label="历史对话"]').trigger('click')
   await flushPromises()
   await wrapper.get('.hist-row').trigger('click')
   await flushPromises()
@@ -581,10 +581,10 @@ it('新建对话后，旧历史请求不能覆盖新会话', async () => {
       }),
   )
   await render()
-  await wrapper.findAll('.nav-actions button')[2].trigger('click')
+  await wrapper.get('button[aria-label="历史对话"]').trigger('click')
   await flushPromises()
   await wrapper.get('.hist-row').trigger('click')
-  await wrapper.findAll('.nav-actions button')[1].trigger('click')
+  await wrapper.get('button[aria-label="新建对话"]').trigger('click')
   resolve({
     id: 11,
     title: '过期历史标题',
@@ -610,7 +610,7 @@ it('先选A再选B，迟到的A历史响应不能覆盖B', async () => {
     )
     .mockResolvedValueOnce({ id: 12, title: '当前B', messages: [] })
   await render()
-  await wrapper.findAll('.nav-actions button')[2].trigger('click')
+  await wrapper.get('button[aria-label="历史对话"]').trigger('click')
   await flushPromises()
   await wrapper.findAll('.hist-row')[0].trigger('click')
   await wrapper.findAll('.hist-row')[1].trigger('click')
@@ -649,7 +649,7 @@ it('确认任务导入后切到新对话，导入成功仍正常同步和提示'
     .find((b) => b.text() === '确认批量导入')
     .trigger('click')
   await flushPromises()
-  await wrapper.findAll('.nav-actions button')[1].trigger('click')
+  await wrapper.get('button[aria-label="新建对话"]').trigger('click')
   resolve({ state: 'imported', imported_count: 1 })
   await flushPromises()
   expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('任务已导入'))
@@ -720,7 +720,7 @@ it('打开历史对话立即显示加载骨架，返回后渲染列表', async (
       }),
   )
   await render()
-  await wrapper.findAll('.nav-actions button')[2].trigger('click')
+  await wrapper.get('button[aria-label="历史对话"]').trigger('click')
   expect(wrapper.find('.hist-loading').exists()).toBe(true)
   resolve([{ id: 11, title: '旧会话' }])
   await flushPromises()
@@ -740,7 +740,8 @@ it('已获权限只差 Key 时不显示“没有邀请码？提交功能申请�
   })
   aiApi.key.mockResolvedValue({ configured: false })
   await render()
-  expect(wrapper.text()).toContain('还差一步：配置你的 API Key')
+  expect(wrapper.text()).toContain('AI 服务暂不可用')
+  expect(wrapper.text()).toContain('联系客服')
   expect(wrapper.text()).not.toContain('没有邀请码？提交功能申请')
 })
 

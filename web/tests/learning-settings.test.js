@@ -22,3 +22,17 @@ it('个人梦校寄语最多 80 字，空白内容恢复公共寄语', () => {
     validateLearningSettings({ ...DEFAULT_LEARNING_SETTINGS, bulletText: '字'.repeat(81) }),
   ).toThrow('寄语最多 80 个字')
 })
+
+it('时间预算由用户设置，旧偏好中未设置的预算为零', () => {
+  const { planningBudgetMin, ...legacy } = DEFAULT_LEARNING_SETTINGS
+  expect(planningBudgetMin).toBe(0)
+  expect(validateLearningSettings(legacy).planningBudgetMin).toBe(0)
+  expect(validateLearningSettings({ ...legacy, planningBudgetMin: 150 }).planningBudgetMin).toBe(
+    150,
+  )
+  for (const value of [-1, 1441, 15.5, '150', true]) {
+    expect(() => validateLearningSettings({ ...legacy, planningBudgetMin: value })).toThrow(
+      '学习时间预算须在 0 到 1440 分钟之间',
+    )
+  }
+})

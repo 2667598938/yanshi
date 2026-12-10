@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, UserPlus } from 'lucide-vue-next'
@@ -110,11 +111,11 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-studio ub-page ub-admin">
     <div class="nav">
-      <button class="back" @click="router.push('/admin/commerce')"><ArrowLeft :size="20" /></button>
+      <button class="back ub-icon-btn" @click="router.push('/admin/commerce')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">人工订单</div>
-      <button class="back" @click="load"><RefreshCw :size="18" /></button>
+      <button class="back ub-icon-btn" @click="load"><RefreshCw :size="18" /></button>
     </div>
 
     <div class="page">
@@ -128,8 +129,8 @@ onMounted(load)
         <span class="count">共 {{ orders.length }} 笔</span>
       </div>
 
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!orders.length" class="empty">没有符合条件的人工订单</div>
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="!orders.length" class="ub-empty">没有符合条件的人工订单</div>
       <div v-else class="table">
         <button
           v-for="item in orders"
@@ -151,7 +152,7 @@ onMounted(load)
         </button>
       </div>
 
-      <div v-if="selected" class="card detail">
+      <div v-if="selected" class="ub-card detail">
         <div class="detail-head">
           <strong>{{ selected.order_no }}</strong>
           <em :class="selected.status">{{ STATUS[selected.status] }}</em>
@@ -192,7 +193,7 @@ onMounted(load)
             v-if="
               ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(selected.status)
             "
-            class="primary"
+            class="primary ub-btn ub-btn--primary"
             :disabled="busy"
             @click="act('confirm')"
           >
@@ -200,7 +201,7 @@ onMounted(load)
           </button>
           <button
             v-if="selected.status === 'confirmed'"
-            class="primary"
+            class="primary ub-btn ub-btn--primary"
             :disabled="busy"
             @click="act('fulfill')"
           >
@@ -208,7 +209,7 @@ onMounted(load)
           </button>
           <button
             v-if="['awaiting_review', 'confirmed'].includes(selected.status)"
-            class="ghost"
+            class="ghost ub-btn ub-btn--ghost"
             :disabled="busy"
             @click="act('reject')"
           >
@@ -216,7 +217,7 @@ onMounted(load)
           </button>
           <button
             v-if="!['fulfilled', 'refunded', 'closed'].includes(selected.status)"
-            class="ghost"
+            class="ghost ub-btn ub-btn--ghost"
             :disabled="busy"
             @click="act('close')"
           >
@@ -234,8 +235,8 @@ onMounted(load)
         <p class="hint">确认收款是财务事实，不是凭截图自动判定；赠送订单金额为 0，不计收入。</p>
       </div>
 
-      <div class="card gift-card">
-        <div class="section-title"><Gift :size="18" />赠送会员 / Token</div>
+      <div class="ub-card gift-card">
+        <div class="ub-section-title"><Gift :size="18" />赠送会员 / Token</div>
         <p class="hint">
           赠送会生成 source=gift 的人工订单并直接履约，金额固定为 0；不写入现金流水。
         </p>
@@ -253,7 +254,7 @@ onMounted(load)
             </option>
           </select>
           <input v-model="gift.note" maxlength="500" placeholder="赠送原因" />
-          <button class="primary" :disabled="busy" @click="sendGift">
+          <button class="primary ub-btn ub-btn--primary" :disabled="busy" @click="sendGift">
             <UserPlus :size="15" />赠送并履约
           </button>
         </div>
@@ -276,8 +277,8 @@ onMounted(load)
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  background: var(--bg, #fff);
-  border-bottom: 1px solid var(--line, #eee);
+  background: var(--ub-canvas);
+  border-bottom: 1px solid var(--ub-border);
 }
 .back {
   border: none;
@@ -301,15 +302,15 @@ onMounted(load)
 input,
 textarea,
 select {
-  border: 1px solid var(--line, #ddd);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
   padding: 8px;
   font: inherit;
-  background: var(--bg, #fff);
+  background: var(--ub-canvas);
 }
 .count {
   font-size: 12px;
-  color: var(--muted, #666);
+  color: var(--ub-sub);
 }
 .table {
   display: flex;
@@ -319,14 +320,14 @@ select {
 }
 .row {
   text-align: left;
-  border: 1px solid var(--line, #eee);
-  background: var(--card, #fff);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
   border-radius: 12px;
   padding: 10px 12px;
   cursor: pointer;
 }
 .row.active {
-  border-color: var(--accent, #7c3aed);
+  border-color: var(--ub-blue);
 }
 .r1 {
   display: flex;
@@ -336,7 +337,7 @@ select {
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  color: var(--muted, #666);
+  color: var(--ub-sub);
 }
 .r1 em,
 .detail-head em {
@@ -344,19 +345,19 @@ select {
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #f3f4f6;
+  background: var(--ub-field-soft);
 }
 .r1 em.fulfilled,
 .detail-head em.fulfilled {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
 .r1 em.awaiting_review,
 .r1 em.confirmed,
 .detail-head em.awaiting_review,
 .detail-head em.confirmed {
-  background: #fffbeb;
-  color: #b45309;
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
 .r2 {
   display: flex;
@@ -367,12 +368,12 @@ select {
   margin-top: 6px;
 }
 .muted {
-  color: var(--muted, #777);
+  color: var(--ub-sub);
   font-size: 11px;
 }
-.card {
-  border: 1px solid var(--line, #eee);
-  background: var(--card, #fff);
+.ub-card {
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
   border-radius: 14px;
   padding: 14px;
   margin-top: 14px;
@@ -390,7 +391,7 @@ select {
   padding: 5px 0;
 }
 .kv span {
-  color: var(--muted, #666);
+  color: var(--ub-sub);
 }
 .proofs {
   display: flex;
@@ -403,7 +404,7 @@ select {
   height: 90px;
   object-fit: cover;
   border-radius: 8px;
-  border: 1px solid var(--line, #eee);
+  border: 1px solid var(--ub-border);
 }
 textarea {
   width: 100%;
@@ -429,21 +430,21 @@ textarea {
   border: 1px solid transparent;
 }
 .primary {
-  background: var(--accent, #7c3aed);
+  background: var(--ub-blue);
   color: #fff;
 }
 .ghost {
   background: transparent;
-  border-color: var(--line, #ddd);
+  border-color: var(--ub-border);
 }
 .danger {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fecaca;
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
+  border-color: var(--ub-danger-soft);
 }
 .hint {
   font-size: 12px;
-  color: var(--muted, #666);
+  color: var(--ub-sub);
   margin: 8px 0 0;
   line-height: 1.6;
 }
@@ -453,9 +454,14 @@ textarea {
   gap: 8px;
   margin-top: 10px;
 }
-.empty {
+.ub-empty {
   padding: 45px 0;
   text-align: center;
-  color: var(--muted, #777);
+  color: var(--ub-sub);
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .ub-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.ub-btn--primary,.ub-btn--secondary){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .ub-card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .toolbar{gap:8px;flex-wrap:wrap;}.ub-studio .row{padding-block:12px;}.ub-studio .r1,.ub-studio .r2,.ub-studio .detail-head{gap:8px;flex-wrap:wrap;}.ub-studio .mono{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}.ub-studio .kv{gap:8px;}.ub-studio .proof{border-radius:10px;max-width:100%;}.ub-studio .gift-form{min-width:0;}.ub-studio .actions .danger{border-color:var(--ub-danger);}
 </style>

@@ -88,7 +88,7 @@ describe('P2 错题：只做文字记录', () => {
   it('不写题干点收录会被拦住，不写库、不跳转', async () => {
     renderEdit()
     await flushPromises()
-    await wrapper.get('button.btn-tomato').trigger('click')
+    await wrapper.get('button.ub-btn--primary').trigger('click')
     await flushPromises()
     expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('题干'))
     expect(mocks.push).not.toHaveBeenCalled()

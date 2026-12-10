@@ -348,6 +348,25 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
 
 # ----------------------------- 刷新 / 登出 -----------------------------
 
+# refresh 轮换后旧 token 的并发宽限：多标签页/并发请求可能在同一瞬间
+# 拿着旧 cookie 刷新，宽限内重用只返回 401（前端用已更新的 cookie 重试），
+# 不触发家族撤销；超过宽限仍被重用则视为凭证泄露。
+REFRESH_REUSE_GRACE_SECONDS = 10
+
+
+def _revoke_all_refresh_sessions(request, db, user, data, now):
+    """旧 refresh token 被重用：撤销该用户全部 refresh 会话与当前登录会话。"""
+    from ..services.session_security import revoke_session
+
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    revoke_session(request, db, data)
+    audit(db, request, "auth.refresh_reuse_revoked_all", user_id=user.id)
+    db.commit()
+
 
 @router.post("/auth/refresh")
 def refresh(
@@ -368,6 +387,17 @@ def refresh(
         raise ApiError(401, 40101, "请重新登录")
     from ..services.session_security import require_active_session
 
+    # 重用检测先于会话校验：登出后旧 token 被重放同样要触发家族撤销。
+    existing = db.get(RefreshToken, digest(data["jti"]))
+    if (
+        existing is not None
+        and existing.user_id == user.id
+        and existing.revoked_at is not None
+        and existing.expires_at > now
+        and (now - existing.revoked_at).total_seconds() > REFRESH_REUSE_GRACE_SECONDS
+    ):
+        _revoke_all_refresh_sessions(request, db, user, data, now)
+        raise ApiError(401, 40101, "此刷新凭证已失效，请重新登录")
     require_active_session(request, db, data, allow_legacy=True)
     result = db.execute(
         update(RefreshToken)
@@ -380,6 +410,9 @@ def refresh(
         .values(revoked_at=now)
     )
     if result.rowcount != 1:
+        # 并发轮换输掉的一方、宽限内重用、已过期或不存在的凭证：
+        # 只拒绝本次请求，不误杀正常会话。
+        db.rollback()
         raise ApiError(401, 40101, "此刷新凭证已失效，请重新登录")
     db.commit()
     tokens = issue_session(

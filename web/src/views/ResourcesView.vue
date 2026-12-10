@@ -127,19 +127,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div>
-    <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">资料库</div>
-      <button class="publish" :class="{ locked: !isVip }" @click="publish">
+  <div class="b-root">
+    <div class="b-nav">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <div class="b-nav-title">资料库</div>
+      <button class="ub-btn ub-btn--primary b-publish" :class="{ locked: !isVip }" @click="publish">
         <Lock v-if="!isVip" :size="15" />
         <Plus v-else :size="16" />发布资料
       </button>
     </div>
 
-    <div class="page">
-      <div class="tabs">
-        <button v-for="t in TAB" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
+    <div class="ub-page ub-page--narrow b-page">
+      <div class="ub-segmented b-tabs">
+        <button v-for="t in TAB" :key="t.id" :class="{ 'is-active': tab === t.id }" @click="tab = t.id">
           {{ t.label }}
         </button>
       </div>
@@ -148,17 +148,17 @@ onBeforeUnmount(() => {
         <form class="search-row" @submit.prevent="load">
           <div class="search-box">
             <Search :size="16" />
-            <input v-model="query" placeholder="搜索标题或简介" maxlength="40" />
+            <input class="ub-input" v-model="query" placeholder="搜索标题或简介" maxlength="40" />
           </div>
-          <button class="btn btn-outline btn-sm" type="submit">搜索</button>
+          <button class="ub-btn ub-btn--secondary ub-btn--sm" type="submit">搜索</button>
         </form>
         <div class="cat-row">
-          <button class="cat-chip" :class="{ on: !category }" @click="category = ''">全部</button>
+          <button class="ub-pill" :class="{ 'is-active': !category }" @click="category = ''">全部</button>
           <button
             v-for="c in CATEGORIES"
             :key="c"
-            class="cat-chip"
-            :class="{ on: category === c }"
+            class="ub-pill"
+            :class="{ 'is-active': category === c }"
             @click="category = c"
           >
             {{ c }}
@@ -166,41 +166,41 @@ onBeforeUnmount(() => {
         </div>
       </template>
 
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="loadError" class="empty-guide" role="status">
-        <div class="empty-title">{{ loadError }}</div>
-        <button class="btn btn-outline btn-sm" @click="load">重新加载</button>
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="loadError" class="ub-empty b-empty-card" role="status">
+        <div class="ub-empty__title">{{ loadError }}</div>
+        <button class="ub-btn ub-btn--secondary ub-btn--sm" @click="load">重新加载</button>
       </div>
-      <div v-else-if="!rows.length" class="empty-guide">
-        <span class="empty-ic"><FolderOpen :size="28" /></span>
-        <div class="empty-title">
+      <div v-else-if="!rows.length" class="ub-empty b-empty-card">
+        <span class="b-empty-ic"><FolderOpen :size="28" /></span>
+        <div class="ub-empty__title">
           {{
             tab === 'fav' ? '还没有收藏资料' : tab === 'mine' ? '你还没有发布过资料' : '还没有资料'
           }}
         </div>
-        <div class="empty-sub">
+        <div class="ub-empty__sub">
           {{
             tab === 'fav'
               ? '看到喜欢的资料就点收藏，它会出现在这里。'
               : '资料库收录研友分享的学习资料，每份资料都附一个外部网盘链接，站内不存文件。成为第一位分享者吧。'
           }}
         </div>
-        <button v-if="tab === 'fav'" class="btn btn-primary btn-sm" @click="tab = 'all'">
+        <button v-if="tab === 'fav'" class="ub-btn ub-btn--primary ub-btn--sm" @click="tab = 'all'">
           去资料库看看
         </button>
-        <button v-else class="btn btn-primary btn-sm" @click="publish">
+        <button v-else class="ub-btn ub-btn--primary ub-btn--sm" @click="publish">
           <Plus :size="14" />发布第一份资料
         </button>
       </div>
       <div v-else class="res-list">
-        <button v-for="r in rows" :key="r.id" class="res-card" @click="open(r)">
+        <button v-for="r in rows" :key="r.id" class="ub-card ub-card--interactive b-res-card" @click="open(r)">
           <div class="res-top">
             <span class="res-title">{{ r.title }}</span><span
               v-if="r.review_status !== 'approved'"
               >{{ r.review_status === 'pending' ? '待审核' : '已驳回' }}</span
             >
-            <span v-if="r.is_premium" class="res-premium">精品</span>
-            <span v-if="r.category" class="res-cat">{{ r.category }}</span>
+            <span v-if="r.is_premium" class="ub-tag ub-tag--warning">精品</span>
+            <span v-if="r.category" class="ub-tag ub-tag--blue">{{ r.category }}</span>
           </div>
           <div v-if="r.intro" class="res-intro">{{ r.intro }}</div>
           <div class="res-link">
@@ -226,7 +226,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 @media (min-width: 960px) {
-  .nav {
+  .b-nav {
     max-width: 1100px;
     margin: 0 auto;
     padding-left: 0;
@@ -234,87 +234,31 @@ onBeforeUnmount(() => {
     padding-top: 28px;
   }
 }
-.empty-ic {
+.b-empty-ic {
   width: 56px;
   height: 56px;
   margin: 0 auto 10px;
   border-radius: 16px;
   display: grid;
   place-items: center;
-  color: var(--primary);
-  background: #eef0fe;
+  color: var(--ub-blue);
+  background: var(--ub-blue-soft);
 }
-.back {
-  border: none;
-  background: #fff;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
+.b-publish { margin-left: auto; }
+.b-publish.locked {
+  background: var(--ub-field-soft);
+  border: 1px solid var(--ub-border);
+  box-shadow: none;
+  color: var(--ub-faint);
 }
-.publish {
-  margin-left: auto;
-  border: none;
-  border-radius: 10px;
-  background: var(--primary);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 9px 13px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-}
-.publish.locked {
-  background: #eef1f6;
-  color: var(--faint);
-}
-.tabs {
-  display: flex;
-  gap: 6px;
-  background: #fff;
-  border-radius: 12px;
-  padding: 4px;
-  margin-bottom: 12px;
-  box-shadow: var(--shadow-soft);
-}
-.tabs button {
-  flex: 1;
-  border: none;
-  background: transparent;
-  padding: 9px 0;
-  border-radius: 9px;
-  font-size: 14px;
-  color: var(--sub);
-  cursor: pointer;
-}
-.tabs button.on {
-  background: var(--primary);
-  color: #fff;
-  font-weight: 600;
-}
-.empty-guide {
+.b-tabs { margin-bottom: var(--ub-space-4); }
+.b-empty-card {
+  border: 1px solid var(--ub-border);
   text-align: center;
   padding: 30px 18px;
-  background: #fff;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-soft);
-}
-.empty-title {
-  font-size: 16px;
-  font-weight: 800;
-}
-.empty-sub {
-  margin: 7px 0 14px;
-  font-size: 14px;
-  color: var(--sub);
-  line-height: 1.7;
+  background: var(--ub-surface);
+  border-radius: var(--ub-radius-xl);
+  box-shadow: var(--ub-shadow-card);
 }
 .search-row {
   display: flex;
@@ -326,21 +270,17 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 7px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 11px;
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
   padding: 0 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.search-box input {
-  flex: 1;
-  height: 40px;
-  border: none;
-  background: none;
-  outline: none;
-  font-size: 14px;
+.search-box:focus-within { border-color: var(--ub-focus); box-shadow: var(--ub-focus-ring); }
+.search-box .ub-input {
+  flex: 1; min-height: 46px; border: none; background: transparent; box-shadow: none; padding: 0;
 }
-.cat-row {
+.b-cat-row {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
@@ -348,36 +288,20 @@ onBeforeUnmount(() => {
   padding-bottom: 4px;
   margin-bottom: 12px;
 }
-.cat-chip {
-  border: 1.5px solid var(--line);
-  background: #fff;
-  color: var(--sub);
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.cat-chip.on {
-  border-color: transparent;
-  background: var(--primary);
-  color: #fff;
-}
 .res-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.res-card {
+.b-res-card {
   text-align: left;
-  background: #fff;
-  border: none;
-  border-radius: var(--radius);
-  padding: 15px 16px 13px;
-  box-shadow: var(--shadow-soft);
+  background: var(--ub-surface);
+  font: inherit;
+  width: 100%;
+  padding: var(--ub-space-5);
+  box-shadow: var(--ub-shadow-card);
   cursor: pointer;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 .res-top {
   display: flex;
@@ -387,33 +311,17 @@ onBeforeUnmount(() => {
 .res-title {
   flex: 1;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
 }
-.res-cat {
+.b-res-premium-hint {
   font-size: 12px;
-  font-weight: 700;
-  color: var(--primary);
-  background: #eef4fb;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-.res-premium {
-  font-size: 12px;
-  font-weight: 700;
-  color: #b45309;
-  background: #fff3df;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-.res-premium-hint {
-  font-size: 12px;
-  color: var(--tomato-deep);
+  color: var(--ub-danger);
   margin-top: 6px;
 }
 .res-intro {
   margin-top: 5px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.6;
 }
 .res-link {
@@ -421,10 +329,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #f7f9fc;
+  background: var(--ub-canvas);
   border-radius: 9px;
   padding: 8px 10px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 12px;
 }
 .res-url {
@@ -434,12 +342,12 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .res-ext {
-  color: var(--primary);
-  font-weight: 700;
+  color: var(--ub-blue);
+  font-weight: 650;
   flex-shrink: 0;
 }
 .res-mask {
-  color: var(--tomato-deep);
+  color: var(--ub-danger);
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -449,7 +357,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   margin-top: 10px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .res-owner {
   flex: 1;
@@ -460,10 +368,33 @@ onBeforeUnmount(() => {
   gap: 3px;
 }
 .res-foot svg.on {
-  color: var(--accent-deep);
+  color: var(--ub-warning);
   fill: currentColor;
 }
 .res-arrow {
-  color: #cad2de;
+  color: var(--ub-border);
 }
+
+/* Unbound B组：页面骨架（规范 §7）——布局差异留本地，颜色/圆角/阴影只引令牌 */
+.b-root{background:var(--ub-canvas);color:var(--ub-ink);font-family:var(--ub-font-sans);min-height:100%;}
+.b-nav{display:flex;align-items:center;gap:var(--ub-space-3);max-width:1160px;margin-inline:auto;padding:var(--ub-space-5) var(--ub-page-pad) 0;box-sizing:border-box;}
+.b-nav-title{flex:1;min-width:0;font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);line-height:var(--ub-leading-tight);color:var(--ub-ink);overflow-wrap:anywhere;}
+.b-nav-sub{font-size:var(--ub-text-sm);color:var(--ub-faint);margin-top:2px;}
+.b-nav-actions{display:flex;gap:var(--ub-space-2);}
+.b-page{padding-top:var(--ub-space-4);padding-bottom:calc(var(--tabbar-h,0px) + var(--ub-space-8));}
+.b-mt8{margin-top:var(--ub-space-2);}
+.b-mt16{margin-top:var(--ub-space-4);}
+.b-section-title{margin:var(--ub-space-6) 0 var(--ub-space-3);}
+.b-danger{color:var(--ub-danger);}
+.b-mask{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;background:rgba(23,38,60,.44);padding:var(--ub-space-4);box-sizing:border-box;}
+.b-sheet{box-sizing:border-box;width:100%;max-width:560px;max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--ub-surface);color:var(--ub-ink);border:1px solid var(--ub-border);border-radius:var(--ub-radius-2xl);box-shadow:var(--ub-shadow-raised);padding:var(--ub-space-6);animation:ub-b-sheet-in var(--ub-duration-control) var(--ub-ease-control) both;}
+.b-sheet-title{font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);margin-bottom:var(--ub-space-4);}
+.b-sheet-tip{color:var(--ub-sub);font-size:var(--ub-text-sm);line-height:var(--ub-leading-normal);}
+.b-sheet-foot{display:flex;gap:var(--ub-space-3);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--ub-space-5);}
+@keyframes ub-b-sheet-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.b-root :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ub-focus);outline-offset:3px;}
+.b-root :is(button,a,[role='button']){-webkit-tap-highlight-color:transparent;}
+.b-root input[type='checkbox'],.b-root input[type='radio']{width:20px;height:20px;accent-color:var(--ub-blue);flex-shrink:0;}
+@media (max-width:720px){.b-nav{padding-inline:var(--ub-space-4);}.b-sheet{padding:var(--ub-space-5);border-radius:var(--ub-radius-xl);}}
+@media (prefers-reduced-motion:reduce){.b-root :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 </style>

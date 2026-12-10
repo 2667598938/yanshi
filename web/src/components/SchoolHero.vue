@@ -13,6 +13,8 @@ import { useToast } from '../composables/useToast'
 import { useExamCountdown } from '../composables/useExamCountdown'
 import { useRouter } from 'vue-router'
 import SchoolBullets from './SchoolBullets.vue'
+import CampusAlbum from './CampusAlbum.vue'
+import { motion, prefersReducedMotion } from '../utils/homeMotion.mjs'
 
 const schools = ref([])
 const catalog = useSchoolsStore()
@@ -65,6 +67,35 @@ const albumIndex = ref(0)
 let albumTimer
 let albumManualAt = 0
 const albumPaused = ref(false)
+const hero = ref(null)
+let observer
+let onScreen = true
+const shownPhoto = ref(null)
+const loadingPhoto = ref(null)
+const failedPhoto = ref(false)
+let photoId = 0
+const photoLayers = computed(() => [shownPhoto.value, loadingPhoto.value].filter(Boolean))
+const albumManualPaused = ref(false)
+const albumFocusPaused = ref(false)
+const albumOpen = ref(false)
+const pageHidden = ref(false)
+// R3 hero 进度条：与自动轮播同周期（5s tick，手动操作后 12s 内不自动切）。
+const progressCycle = ref(0)
+const progressDuration = ref(5000)
+const progressPaused = computed(
+  () =>
+    albumPaused.value ||
+    albumManualPaused.value ||
+    albumFocusPaused.value ||
+    albumOpen.value ||
+    pageHidden.value ||
+    albumImages.value.length < 2,
+)
+function restartProgress() {
+  const manualHold = albumManualAt ? 12000 - (Date.now() - albumManualAt) : 0
+  progressDuration.value = Math.max(5000, manualHold)
+  progressCycle.value++
+}
 const albumImages = computed(() => {
   if (!school.value) return []
   const list = (school.value.album || []).filter((key) => key && key !== school.value.logo)
@@ -75,10 +106,70 @@ const albumImages = computed(() => {
       : []
 })
 const campusImage = computed(() => albumImages.value[albumIndex.value] || school.value?.view || '')
+function requestPhoto() {
+  const source = campusImage.value
+  if (!source || shownPhoto.value?.source === source || loadingPhoto.value?.source === source)
+    return
+  failedPhoto.value = false
+  loadingPhoto.value = { id: ++photoId, source }
+}
+
+watch(
+  [() => auth.user?.id, () => school.value?.key],
+  () => {
+    shownPhoto.value = null
+    loadingPhoto.value = null
+    failedPhoto.value = false
+    albumIndex.value = 0
+    requestPhoto()
+  },
+  { immediate: true },
+)
+
+watch(campusImage, (source) => {
+  if (loadingPhoto.value?.source !== source) loadingPhoto.value = null
+  if (!source) {
+    shownPhoto.value = null
+    failedPhoto.value = false
+    return
+  }
+  failedPhoto.value = false
+  requestPhoto()
+})
+
+function completePhoto(id, loaded) {
+  if (loadingPhoto.value?.id !== id) return
+  if (loaded) shownPhoto.value = loadingPhoto.value
+  else failedPhoto.value = true
+  loadingPhoto.value = null
+}
+
+function retryPhoto() {
+  albumManualAt = Date.now()
+  requestPhoto()
+}
+
 function pickAlbum(i) {
   albumIndex.value = i
   albumManualAt = Date.now()
+  restartProgress()
 }
+function toggleManualPause(event) {
+  albumManualPaused.value = !albumManualPaused.value
+  motion(
+    event?.currentTarget?.querySelector('svg') || event?.currentTarget,
+    [{ transform: 'scale(.7)' }, { transform: 'scale(1)' }],
+    { duration: 220 },
+  )
+  if (!albumManualPaused.value) restartProgress()
+}
+function holdAlbum() {
+  albumManualAt = Date.now()
+  restartProgress()
+}
+const albumSchool = computed(() =>
+  school.value ? { ...school.value, album: albumImages.value } : null,
+)
 function stepAlbum(delta) {
   if (!albumImages.value.length) return
   pickAlbum((albumIndex.value + delta + albumImages.value.length) % albumImages.value.length)
@@ -99,8 +190,22 @@ const nextNode = computed(
       .sort((a, b) => a.days - b.days)[0] || null,
 )
 onMounted(async () => {
+  if (window.IntersectionObserver) {
+    observer = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting
+    })
+    observer.observe(hero.value)
+  }
   albumTimer = setInterval(() => {
-    if (albumPaused.value || albumImages.value.length < 2) return
+    if (
+      !onScreen ||
+      albumOpen.value ||
+      albumPaused.value ||
+      albumManualPaused.value ||
+      hero.value?.contains(document.activeElement) ||
+      albumImages.value.length < 2
+    )
+      return
     if (
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
       document.visibilityState !== 'visible'
@@ -108,19 +213,20 @@ onMounted(async () => {
       return
     if (Date.now() - albumManualAt < 12000) return
     albumIndex.value = (albumIndex.value + 1) % albumImages.value.length
+    restartProgress()
   }, 5000)
+  document.addEventListener('visibilitychange', onVisibility)
   await catalog.load()
   await nodes.load().catch(() => {})
 })
+function onVisibility() {
+  pageHidden.value = document.visibilityState !== 'visible'
+}
 onBeforeUnmount(() => {
   clearInterval(albumTimer)
+  observer?.disconnect()
+  document.removeEventListener('visibilitychange', onVisibility)
 })
-watch(
-  () => school.value?.key,
-  () => {
-    albumIndex.value = 0
-  },
-)
 watch(
   () => albumImages.value.length,
   (n) => {
@@ -157,20 +263,49 @@ async function selectDreamSchool(key) {
 
 <template>
   <div
+    ref="hero"
     class="hero"
     :class="{ 'hero-compact': compact, 'hero-choosing': choosing }"
     :style="{ '--sc': school?.color || '#312e81' }"
     @mouseenter="albumPaused = true"
     @mouseleave="albumPaused = false"
+    @focusin="albumFocusPaused = true"
+    @focusout="albumFocusPaused = false"
   >
-    <BlobImage
-      v-if="school"
-      :key="school.key + campusImage"
-      class="hero-bg"
-      :src="campusImage"
-      :alt="school.name"
-    />
+    <TransitionGroup
+      :key="`${auth.user?.id || ''}:${school?.key || ''}`"
+      tag="div"
+      name="hero-photo"
+      class="hero-photos"
+      aria-hidden="true"
+    >
+      <div
+        v-for="photo in photoLayers"
+        :key="photo.id"
+        class="hero-photo"
+        :class="{ 'is-shown': photo.id === shownPhoto?.id }"
+      >
+        <BlobImage
+          class="hero-bg"
+          :src="photo.source"
+          alt=""
+          @load="completePhoto(photo.id, true)"
+          @error="completePhoto(photo.id, false)"
+        />
+      </div>
+    </TransitionGroup>
     <div class="hero-veil"></div>
+    <div
+      v-if="school && albumImages.length > 1 && !prefersReducedMotion()"
+      class="hero-progress"
+      aria-hidden="true"
+    >
+      <i
+        :key="progressCycle"
+        :class="{ 'is-paused': progressPaused }"
+        :style="{ animationDuration: `${progressDuration}ms` }"
+      ></i>
+    </div>
 
     <div class="hero-inner">
       <template v-if="school">
@@ -254,7 +389,24 @@ async function selectDreamSchool(key) {
             </button>
           </div>
           <div class="hero-foot-row">
-            <div v-if="albumImages.length > 1 && !compact" class="album-dots">
+            <button
+              v-if="failedPhoto"
+              class="album-nav retry-photo"
+              type="button"
+              @click="retryPhoto"
+            >
+              重试校园图
+            </button>
+            <button
+              v-if="albumImages.length === 1"
+              type="button"
+              class="album-nav album-open"
+              aria-haspopup="dialog"
+              @click.stop="albumOpen = true"
+            >
+              相册
+            </button>
+            <div v-if="albumImages.length > 1" class="album-dots">
               <button
                 type="button"
                 class="album-nav"
@@ -263,9 +415,31 @@ async function selectDreamSchool(key) {
               >
                 <ChevronLeft :size="14" />
               </button>
-              <span class="album-count"
-                >校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span
+              <button
+                type="button"
+                class="album-nav"
+                :aria-pressed="albumManualPaused"
+                @click.stop="toggleManualPause"
               >
+                {{ albumManualPaused ? '播放' : '暂停' }}
+              </button>
+              <span class="album-count"
+                >校园图
+                <Transition name="album-index" mode="out-in"
+                  ><span :key="albumIndex" class="album-index-num">{{
+                    albumIndex + 1
+                  }}</span></Transition
+                >
+                / {{ albumImages.length }}</span
+              >
+              <button
+                type="button"
+                class="album-nav album-open"
+                aria-haspopup="dialog"
+                @click.stop="albumOpen = true"
+              >
+                相册
+              </button>
               <button
                 type="button"
                 class="album-nav"
@@ -339,6 +513,16 @@ async function selectDreamSchool(key) {
         </button>
       </div>
     </div>
+    <CampusAlbum
+      v-if="albumOpen && albumSchool"
+      :school="albumSchool"
+      :image="campusImage"
+      :index="albumIndex"
+      initial-view="grid"
+      @close="albumOpen = false"
+      @select="pickAlbum"
+      @interaction="holdAlbum"
+    />
   </div>
 </template>
 
@@ -585,22 +769,41 @@ async function selectDreamSchool(key) {
   gap: 8px;
   flex-wrap: wrap;
 }
+.hero-photos,
+.hero-photo,
 .hero-bg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  animation: bg-in 0.45s ease;
+  pointer-events: none;
 }
-@keyframes bg-in {
-  from {
-    opacity: 0.3;
-    transform: scale(1.04);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
+.hero-photo {
+  opacity: 0;
+  transform: scale(1.035);
+  transition:
+    opacity 420ms var(--ease-out),
+    transform 480ms var(--ease-out);
+}
+.hero-photo.is-shown {
+  opacity: 1;
+  transform: scale(1);
+}
+.hero-photo.hero-photo-leave-to {
+  opacity: 0;
+}
+.hero-bg {
+  object-fit: cover;
+}
+.retry-photo {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo {
+    transition: none;
+    transform: none;
   }
 }
 .hero-veil {
@@ -758,6 +961,72 @@ async function selectDreamSchool(key) {
   background: #fff;
 }
 
+/* R3 hero 进度条与相册入口 */
+.hero-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 100%;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-progress i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  background: rgba(241, 247, 255, 0.8);
+  transform: scaleX(0);
+  animation-name: hero-progress-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.hero-progress i.is-paused {
+  animation-play-state: paused;
+}
+@keyframes hero-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.hero-foot-row > .album-open {
+  margin-left: auto;
+}
+.album-open {
+  width: auto;
+  padding-inline: 10px;
+  font: inherit;
+  font-size: 12px;
+}
+.album-index-num {
+  display: inline-block;
+}
+.album-index-enter-active {
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.album-index-enter-from {
+  opacity: 0.35;
+  transform: translateY(4px);
+}
+.album-dots .album-nav:active svg {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-progress {
+    display: none;
+  }
+  .album-index-enter-active {
+    transition: none;
+  }
+}
 @media (max-height: 560px) and (min-width: 600px) {
   .hero,
   .hero-inner {
@@ -775,3 +1044,5 @@ async function selectDreamSchool(key) {
   }
 }
 </style>
+
+<style scoped src="../assets/styles/home-campus-redesign.css"></style>

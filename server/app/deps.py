@@ -72,6 +72,13 @@ def require_enabled_feature(feature):
 
 
 def audit(db, request: Request, action: str, user_id=None, detail=""):
+    """只往当前事务加审计行，不 commit。
+
+    调用方必须让审计与业务写入同事务落库：业务在路由内完成的，audit 后
+    db.commit()；业务在服务层 commit 的，把 audit 包成 before_commit 回调
+    传给服务（服务在 commit 前以结果为参调用），禁止服务 commit 后再
+    audit 且不 commit——那会随会话关闭回滚丢失。
+    """
     db.add(
         Audit(
             actor_id=getattr(request.state, "actor_id", None),

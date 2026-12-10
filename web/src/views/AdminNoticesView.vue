@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Megaphone, Plus, RefreshCw, X } from 'lucide-vue-next'
@@ -171,11 +172,11 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-studio ub-page ub-admin">
     <div class="nav">
-      <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button class="back ub-icon-btn" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">定向公告</div>
-      <button class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button class="back ub-icon-btn" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
     <div class="page">
       <div class="intro">
@@ -185,19 +186,19 @@ onMounted(load)
             发布后按全体、会员、新用户或指定用户写入站内消息；送达与阅读数据来自真实消息记录，不做虚拟统计。
           </p>
         </div>
-        <button class="primary" @click="startCreate"><Plus :size="16" /> 新建公告</button>
+        <button class="primary ub-btn ub-btn--primary" @click="startCreate"><Plus :size="16" /> 新建公告</button>
       </div>
 
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!rows.length" class="empty">
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="!rows.length" class="ub-empty">
         <Megaphone :size="30" />
         <p>还没有公告</p>
       </div>
       <div v-else class="list">
-        <article v-for="row in rows" :key="row.id" class="card">
+        <article v-for="row in rows" :key="row.id" class="ub-card">
           <div class="head">
             <strong>{{ row.title }}</strong>
-            <span :class="['chip', row.status]">{{ row.status }}</span>
+            <span :class="['ub-tag', row.status]">{{ row.status }}</span>
           </div>
           <p class="content">{{ row.content_text || row.content }}</p>
           <div class="meta">
@@ -211,24 +212,24 @@ onMounted(load)
             <span v-if="row.pinned">置顶</span>
           </div>
           <div class="actions">
-            <button v-if="row.status !== 'published'" class="ghost" @click="startEdit(row)">
+            <button v-if="row.status !== 'published'" class="ghost ub-btn ub-btn--ghost" @click="startEdit(row)">
               编辑
             </button>
-            <button v-if="row.status !== 'published'" class="primary" @click="publish(row)">
+            <button v-if="row.status !== 'published'" class="primary ub-btn ub-btn--primary" @click="publish(row)">
               发布
             </button>
-            <button v-if="row.status === 'published'" class="ghost" @click="revoke(row)">
+            <button v-if="row.status === 'published'" class="ghost ub-btn ub-btn--ghost" @click="revoke(row)">
               撤回
             </button>
-            <button class="ghost" @click="openStats(row)"><BarChart3 :size="14" /> 数据</button>
+            <button class="ghost ub-btn ub-btn--ghost" @click="openStats(row)"><BarChart3 :size="14" /> 数据</button>
           </div>
         </article>
       </div>
 
-      <div v-if="stats" class="card stats">
+      <div v-if="stats" class="ub-card stats">
         <div class="head">
           <strong>{{ statsFor?.title }} · 送达数据</strong>
-          <button class="back" @click="stats = null"><X :size="18" /></button>
+          <button class="back ub-icon-btn" @click="stats = null"><X :size="18" /></button>
         </div>
         <div class="stat-grid">
           <div>
@@ -247,10 +248,10 @@ onMounted(load)
         <p class="fine">这里区分发送记录与真实已读；未接短信/外部推送，不声称外部送达成功。</p>
       </div>
 
-      <div v-if="showForm" class="card form">
+      <div v-if="showForm" class="ub-card form">
         <div class="head">
           <h3>{{ editing ? '编辑公告' : '新建公告' }}</h3>
-          <button class="back" @click="showForm = false"><X :size="18" /></button>
+          <button class="back ub-icon-btn" @click="showForm = false"><X :size="18" /></button>
         </div>
         <div class="grid">
           <label class="wide">标题<input v-model="form.title" maxlength="100" /></label>
@@ -262,7 +263,7 @@ onMounted(load)
             </select></label
           >
           <div v-if="form.content_format === 'html'" class="wide">
-            <span class="field-label">正文（可视化编辑）</span>
+            <span class="field-label ub-label">正文（可视化编辑）</span>
             <RichTextEditor
               v-model="form.content"
               :image-uploader="uploadBodyImage"
@@ -306,8 +307,8 @@ onMounted(load)
           <label class="checks"><input v-model="form.force" type="checkbox" /> 强提醒</label>
         </div>
         <div class="actions end">
-          <button class="ghost" @click="showForm = false">取消</button>
-          <button class="primary" :disabled="saving" @click="save">
+          <button class="ghost ub-btn ub-btn--ghost" @click="showForm = false">取消</button>
+          <button class="primary ub-btn ub-btn--primary" :disabled="saving" @click="save">
             {{ saving ? '保存中…' : '保存草稿' }}
           </button>
         </div>
@@ -333,7 +334,7 @@ onMounted(load)
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  background: var(--bg, #f7f8f6);
+  background: var(--ub-canvas);
 }
 .back {
   border: 0;
@@ -344,7 +345,7 @@ onMounted(load)
 .nav-title {
   flex: 1;
   text-align: center;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .intro {
   display: flex;
@@ -360,14 +361,14 @@ onMounted(load)
 .intro p {
   margin: 0;
   max-width: 650px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.55;
 }
-.card {
-  border: 1px solid var(--line, #e6e8e2);
+.ub-card {
+  border: 1px solid var(--ub-border);
   border-radius: 16px;
-  background: var(--card, #fff);
+  background: var(--ub-surface);
   padding: 16px;
   margin-bottom: 12px;
 }
@@ -381,23 +382,23 @@ onMounted(load)
   align-items: center;
   gap: 10px;
 }
-.chip {
+.ub-tag {
   padding: 4px 8px;
   border-radius: 999px;
-  background: #f1f3ee;
+  background: var(--ub-field-soft);
   font-size: 12px;
 }
-.chip.published {
-  background: #e5f5eb;
-  color: #2f6b4f;
+.ub-tag.published {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
-.chip.revoked {
-  background: #f1f3ee;
-  color: #6b7280;
+.ub-tag.revoked {
+  background: var(--ub-field-soft);
+  color: var(--ub-sub);
 }
 .content {
   margin: 10px 0;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -405,7 +406,7 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   gap: 8px 14px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   margin-bottom: 10px;
 }
@@ -424,18 +425,18 @@ onMounted(load)
   cursor: pointer;
 }
 .primary {
-  background: #2f6b4f;
+  background: var(--ub-success);
   color: #fff;
 }
 .ghost {
   background: transparent;
-  border-color: var(--line, #e6e8e2);
+  border-color: var(--ub-border);
   color: inherit;
 }
-.empty {
+.ub-empty {
   padding: 40px;
   text-align: center;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
 .stats {
   margin-top: 24px;
@@ -447,7 +448,7 @@ onMounted(load)
   margin-top: 12px;
 }
 .stat-grid div {
-  background: #f6f8f2;
+  background: var(--ub-field-soft);
   border-radius: 12px;
   padding: 12px;
 }
@@ -456,7 +457,7 @@ onMounted(load)
   font-size: 20px;
 }
 .stat-grid span {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
 }
 .form {
@@ -472,19 +473,19 @@ onMounted(load)
   display: grid;
   gap: 5px;
   font-size: 13px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
 .grid input,
 .grid select,
 .grid textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--line, #e6e8e2);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
   padding: 8px 9px;
   font: inherit;
   color: inherit;
-  background: var(--card, #fff);
+  background: var(--ub-surface);
 }
 .grid .wide {
   grid-column: 1 / -1;
@@ -493,7 +494,7 @@ onMounted(load)
   display: block;
   margin-bottom: 5px;
   font-size: 13px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
 .checks {
   display: flex;
@@ -510,7 +511,7 @@ onMounted(load)
 }
 .fine,
 .fineprint {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -522,4 +523,9 @@ onMounted(load)
     flex-direction: column;
   }
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .ub-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.ub-btn--primary,.ub-btn--secondary){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .ub-card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .head{gap:8px;flex-wrap:wrap;}.ub-studio .content{line-height:1.75;overflow-wrap:anywhere;}.ub-studio .meta{flex-wrap:wrap;gap:8px;}.ub-studio .stat-grid{gap:8px;font-variant-numeric:tabular-nums;}.ub-studio .form{min-width:0;}.ub-studio .checks{gap:8px;}
 </style>

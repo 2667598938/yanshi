@@ -69,20 +69,20 @@ const cards = computed(() => {
 })
 </script>
 <template>
-  <div class="page overview-board">
+  <div class="ub-page ub-page--narrow ub-arrive overview-board">
     <header class="ov-head">
       <div>
         <span class="ov-eyebrow">BOARD OVERVIEW</span>
-        <h1>全功能总览板</h1>
+        <h1 class="ub-title">全功能总览板</h1>
       </div>
       <span v-if="overview" class="ov-date">{{ overview.date }}</span>
     </header>
-    <p v-if="loading" class="empty">总览加载中…</p>
-    <p v-else-if="!overview" class="empty">总览加载失败，请稍后重试。</p>
+    <p v-if="loading" class="ub-empty"><span class="ub-spinner" aria-hidden="true"></span>总览加载中…</p>
+    <p v-else-if="!overview" class="ub-empty">总览加载失败，请稍后重试。</p>
     <div v-else class="ov-grid">
-      <router-link v-for="card in cards" :key="card.key" class="card ov-card" :to="card.to">
+      <router-link v-for="card in cards" :key="card.key" class="ub-card ov-card" :to="card.to">
         <span class="ov-label">{{ card.label }}</span>
-        <strong class="tnum">{{ card.value }}</strong>
+        <strong class="ub-num">{{ card.value }}</strong>
         <small>{{ card.hint }}</small>
       </router-link>
     </div>
@@ -107,7 +107,7 @@ const cards = computed(() => {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 1.5px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .ov-head h1 {
   font-size: 20px;
@@ -116,7 +116,7 @@ const cards = computed(() => {
 }
 .ov-date {
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .ov-grid {
   display: grid;
@@ -141,28 +141,104 @@ const cards = computed(() => {
   border-radius: 20px;
   text-decoration: none;
   color: inherit;
-  background: var(--glass);
+  background: var(--ub-surface);
 }
 .ov-card:nth-child(1) {
   background:
-    linear-gradient(135deg, rgba(79, 70, 229, 0.08), rgba(139, 92, 246, 0.08)), var(--glass);
+    linear-gradient(135deg, var(--ub-blue-soft), var(--ub-blue-soft)), var(--ub-surface);
 }
 .ov-label {
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-weight: 600;
 }
 .ov-card strong {
   font-size: 26px;
   line-height: 32px;
-  color: var(--primary);
+  color: var(--ub-blue);
 }
 .ov-card small {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.empty {
+.ub-empty {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
+}
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
+}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.ov-head .ub-title {
+  font-size: var(--ub-text-display);
+}
+.ov-card {
+  margin: 0;
+}
+a.ov-card:focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
 }
 </style>

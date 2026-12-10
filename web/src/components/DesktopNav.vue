@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onMounted } from 'vue'
+import InfinityMark from './InfinityMark.vue'
 import { useRoute } from 'vue-router'
 import { useAppearanceStore } from '../stores/appearance'
-import { ShieldCheck } from 'lucide-vue-next'
+import { Compass, Search, ShieldCheck } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import { useTimerStore } from '../stores/timer'
@@ -11,6 +12,7 @@ import { goalCompletionPercent, useDailyGoalMinutes } from '../composables/useSt
 import { MAJOR_TRACKS } from '../data/subjects'
 import { activeNavigation, desktopLinks } from '../router/navigation'
 
+defineEmits(['search'])
 const route = useRoute()
 const appearance = useAppearanceStore()
 const auth = useAuthStore()
@@ -34,12 +36,22 @@ onMounted(() => {
 <template>
   <aside class="desktop-nav" aria-label="电脑端导航">
     <router-link to="/" class="desktop-brand"
-      ><span class="brand-mark" aria-hidden="true">{{ appearance.brandInitial }}</span
+      ><span class="brand-mark" aria-hidden="true"><InfinityMark /></span
       ><span
         >{{ appearance.config.brand_name }}<small>{{ appearance.config.nav_subtitle }}</small></span
       ></router-link
     >
-    <div class="desktop-nav-label">学习空间</div>
+    <router-link to="/spaces" class="desktop-link desktop-space-link">
+      <Compass :size="18" aria-hidden="true" /><span>切换学习空间</span>
+    </router-link>
+    <button
+      type="button"
+      class="desktop-link desktop-search"
+      aria-haspopup="dialog"
+      @click="$emit('search', $event.currentTarget)"
+    >
+      <Search :size="18" aria-hidden="true" /><span>页面搜索</span>
+    </button>
     <nav aria-label="主要功能">
       <router-link
         v-for="link in desktopLinks"
@@ -94,3 +106,27 @@ onMounted(() => {
     </div>
   </aside>
 </template>
+
+<style scoped>
+.desktop-search {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  margin-bottom: 12px;
+}
+.desktop-search:hover {
+  color: var(--ub-link);
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-border-strong);
+}
+.desktop-space-link {
+  margin-bottom: 12px;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+}
+</style>

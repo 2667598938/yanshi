@@ -18,7 +18,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <input
           v-model="confirmState.inputValue"
           data-testid="confirm-input"
-          class="input"
+          class="ub-input"
           :placeholder="confirmState.inputPlaceholder"
           @keyup.enter="confirmOk"
         />
@@ -46,36 +46,49 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(21, 36, 60, 0.42);
+  background: rgba(16, 24, 40, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
-  backdrop-filter: blur(2px);
 }
 .cf-card {
   width: 100%;
   max-width: 420px;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 12px 36px rgba(22, 41, 77, 0.22);
-  padding: 20px 18px 18px;
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  box-shadow: var(--ub-shadow-raised);
+  padding: 22px 20px 18px;
+  animation: cf-in 220ms var(--ub-ease-control) both;
+}
+@keyframes cf-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .cf-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--night);
-  line-height: 1.6;
+  font-size: var(--ub-text-body);
+  font-weight: var(--ub-weight-semibold);
+  color: var(--ub-ink);
+  line-height: var(--ub-leading-normal);
   margin-bottom: 14px;
+  overflow-wrap: anywhere;
 }
-.cf-input-wrap .input {
+.cf-input-wrap .ub-input {
   width: 100%;
   box-sizing: border-box;
 }
 .cf-error {
   margin: 6px 0 0;
-  font-size: 13px;
-  color: var(--red, #dc2626);
+  font-size: var(--ub-text-sm);
+  color: var(--ub-danger);
 }
 .cf-actions {
   display: flex;
@@ -84,22 +97,56 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 .cf-btn {
   flex: 1;
-  padding: 11px 8px;
-  border-radius: var(--radius-sm);
-  border: none;
-  font-size: 14px;
-  font-weight: 600;
+  min-height: var(--ub-btn-h);
+  padding: 0 12px;
+  border-radius: var(--ub-radius-md);
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: var(--ub-text-body);
+  font-weight: var(--ub-weight-semibold);
   cursor: pointer;
+  transition:
+    transform var(--ub-duration-press) var(--ub-ease-press),
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+.cf-btn:active {
+  transform: scale(0.98);
+}
+.cf-btn:focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
 }
 .cf-btn.cancel {
-  background: #eef2f7;
-  color: var(--sub);
+  background: var(--ub-surface);
+  border-color: var(--ub-border);
+  color: var(--ub-ink);
+}
+.cf-btn.cancel:hover {
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-border-strong);
+  color: var(--ub-link);
 }
 .cf-btn.ok {
-  background: var(--primary);
+  background: var(--ub-blue);
   color: #fff;
+  box-shadow: var(--ub-shadow-primary);
 }
 .cf-btn.ok.danger {
-  background: var(--red, #dc2626);
+  background: #b53333; /* 语义危险色常量，深色白字保对比 */
+  box-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  .cf-btn.ok:not(.danger) {
+    background: var(--ub-blue-deep);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-card {
+    animation: none;
+  }
+  .cf-btn {
+    transition: none;
+  }
 }
 </style>

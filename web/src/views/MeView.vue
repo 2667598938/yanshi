@@ -133,31 +133,34 @@ onMounted(() => timer.load?.().catch(() => {}))
 </script>
 
 <template>
-  <div class="page me-page">
-    <header class="me-header">
+  <div class="ub-page me-page c-shell">
+    <header class="ub-page-head me-header">
       <div class="me-heading">
-        <p class="eyebrow"><span></span>个人空间</p>
-        <h1>我的</h1>
+        <p class="ub-eyebrow"><span></span>个人空间</p>
+        <h1 class="ub-title">我的</h1>
+        <router-link to="/spaces" class="ub-btn ub-btn--secondary ub-btn--sm"
+          >选择学习空间</router-link
+        >
         <p class="me-sub">账号、梦校、VIP 与系统设置</p>
       </div>
       <div class="me-actions">
-        <router-link class="round-action" to="/messages" aria-label="消息中心">
+        <router-link class="ub-icon-btn me-bell" to="/messages" aria-label="消息中心">
           <Bell :size="18" />
           <i v-if="unread">{{ unread > 9 ? '9+' : unread }}</i>
         </router-link>
-        <button class="btn btn-outline edit-btn" @click="editProfile">
+        <button class="ub-btn ub-btn--secondary edit-btn" @click="editProfile">
           <Pencil :size="15" />编辑资料
         </button>
       </div>
     </header>
 
-    <div class="me-grid">
+    <div class="me-grid ub-arrive">
       <aside class="me-aside">
         <ProfileCard :show-edit="false" @edit="editProfile" />
       </aside>
 
       <section class="me-main" aria-label="学习概览与设置">
-        <article class="card rhythm-card">
+        <article class="ub-card ub-card--lg rhythm-card">
           <div class="rhythm-head">
             <div>
               <p class="card-kicker">WEEKLY RHYTHM</p>
@@ -213,7 +216,7 @@ onMounted(() => timer.load?.().catch(() => {}))
               v-for="item in group.items"
               :key="item.to"
               :to="item.to"
-              class="quick-card card"
+              class="ub-card ub-card--interactive quick-card"
             >
               <span class="quick-icon" :class="`tone-${item.tone}`"
                 ><component :is="item.icon" :size="18"
@@ -248,32 +251,32 @@ onMounted(() => timer.load?.().catch(() => {}))
   gap: 20px;
   margin: 2px 0 22px;
 }
-.eyebrow {
+.ub-eyebrow {
   display: flex;
   align-items: center;
   gap: 7px;
   margin: 0 0 6px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-.eyebrow span {
+.ub-eyebrow span {
   width: 18px;
   height: 2px;
   border-radius: 2px;
-  background: var(--primary);
+  background: var(--ub-blue);
 }
 .me-heading h1 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 36px;
-  letter-spacing: -0.4px;
+  font-size: clamp(26px, 3vw, 32px);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.03em;
 }
 .me-sub {
   margin: 5px 0 0;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 13px;
 }
 .me-actions {
@@ -282,21 +285,11 @@ onMounted(() => timer.load?.().catch(() => {}))
   gap: 9px;
   flex-shrink: 0;
 }
-.round-action {
+.me-bell {
   position: relative;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 13px;
-  background: var(--glass);
-  backdrop-filter: blur(16px);
-  color: var(--sub);
-  text-decoration: none;
-  box-shadow: var(--shadow-soft);
 }
-.round-action i {
+.me-bell i {
   position: absolute;
   top: -4px;
   right: -4px;
@@ -304,18 +297,14 @@ onMounted(() => timer.load?.().catch(() => {}))
   height: 17px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--tomato);
+  background: var(--ub-danger);
   color: #fff;
   font-size: 10px;
   font-style: normal;
   line-height: 17px;
   text-align: center;
 }
-.edit-btn {
-  height: 44px;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(12px);
-}
+
 .me-grid {
   display: grid;
   grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
@@ -332,18 +321,11 @@ onMounted(() => timer.load?.().catch(() => {}))
   display: grid;
   gap: 22px;
 }
-.me-main :where(.card) {
+.me-main :where(.ub-card) {
   margin-top: 0;
 }
 .rhythm-card {
-  padding: 20px 22px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 22px;
-  backdrop-filter: blur(16px) saturate(140%);
-  box-shadow:
-    0 10px 28px rgba(49, 46, 129, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  padding: 22px;
 }
 .rhythm-head {
   display: flex;
@@ -353,7 +335,7 @@ onMounted(() => timer.load?.().catch(() => {}))
 }
 .card-kicker {
   margin: 0 0 4px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -368,7 +350,7 @@ onMounted(() => timer.load?.().catch(() => {}))
   display: flex;
   align-items: baseline;
   gap: 4px;
-  color: var(--primary);
+  color: var(--ub-blue);
 }
 .rhythm-total strong {
   font-size: 30px;
@@ -377,7 +359,7 @@ onMounted(() => timer.load?.().catch(() => {}))
 }
 .rhythm-total span {
   font-size: 12px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .rhythm-bars {
   display: grid;
@@ -399,7 +381,7 @@ onMounted(() => timer.load?.().catch(() => {}))
 }
 .bar-value {
   height: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -410,27 +392,27 @@ onMounted(() => timer.load?.().catch(() => {}))
   width: 100%;
   height: 88px;
   border-radius: 8px;
-  background: rgba(79, 70, 229, 0.055);
+  background: var(--ub-blue-soft);
   overflow: hidden;
 }
 .bar-track span {
   width: 100%;
   border-radius: 8px 8px 6px 6px;
-  background: linear-gradient(180deg, #818cf8, #4f46e5);
-  box-shadow: 0 5px 12px rgba(79, 70, 229, 0.16);
+  background: linear-gradient(180deg, var(--ub-blue-bright), var(--ub-blue-deep));
+  box-shadow: 0 5px 12px var(--ub-blue-soft);
   transition: height 0.3s;
 }
 .bar-day.today .bar-track span {
-  background: linear-gradient(180deg, #c4b5fd, #6366f1);
+  background: linear-gradient(180deg, var(--ub-blue-bright), var(--ub-blue));
 }
 .bar-day em {
   font-style: normal;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
   white-space: nowrap;
 }
 .bar-day.today em {
-  color: var(--primary);
+  color: var(--ub-blue);
   font-weight: 700;
 }
 .rhythm-foot {
@@ -439,7 +421,7 @@ onMounted(() => timer.load?.().catch(() => {}))
   gap: 22px;
   margin-top: 8px;
   padding-top: 14px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-hairline);
   flex-wrap: wrap;
 }
 .mini-metric {
@@ -451,11 +433,11 @@ onMounted(() => timer.load?.().catch(() => {}))
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 11px;
 }
 .mini-metric span svg {
-  color: var(--primary);
+  color: var(--ub-blue);
 }
 .mini-metric strong {
   font-size: 17px;
@@ -464,7 +446,7 @@ onMounted(() => timer.load?.().catch(() => {}))
 }
 .mini-metric small {
   font-size: 10px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-weight: 400;
   margin-left: 2px;
 }
@@ -473,7 +455,7 @@ onMounted(() => timer.load?.().catch(() => {}))
   align-items: center;
   gap: 4px;
   margin-left: auto;
-  color: var(--primary);
+  color: var(--ub-blue);
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
@@ -496,11 +478,11 @@ onMounted(() => timer.load?.().catch(() => {}))
 }
 .quick-head p {
   margin: 3px 0 0;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 12px;
 }
 .quick-count {
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -517,21 +499,8 @@ onMounted(() => timer.load?.().catch(() => {}))
   padding: 14px;
   border-radius: 16px;
   text-decoration: none;
-  color: var(--ink);
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(12px);
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s,
-    background 0.2s;
 }
-.quick-card:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 10px 24px rgba(49, 46, 129, 0.1);
-}
+
 .quick-icon {
   display: grid;
   place-items: center;
@@ -541,28 +510,28 @@ onMounted(() => timer.load?.().catch(() => {}))
   border-radius: 12px;
 }
 .tone-indigo {
-  color: #4f46e5;
-  background: #eef0ff;
+  color: var(--ub-link);
+  background: var(--ub-blue-soft);
 }
 .tone-violet {
-  color: #7c3aed;
-  background: #f3edff;
+  color: var(--ub-link);
+  background: var(--ub-blue-soft);
 }
 .tone-amber {
-  color: #b45309;
-  background: #fff5df;
+  color: var(--ub-warning);
+  background: var(--ub-warning-soft);
 }
 .tone-blue {
-  color: #2563eb;
-  background: #edf5ff;
+  color: var(--ub-link);
+  background: var(--ub-blue-soft);
 }
 .tone-green {
-  color: #0f766e;
-  background: #e9f9f5;
+  color: var(--ub-success);
+  background: var(--ub-success-soft);
 }
 .tone-slate {
-  color: #475569;
-  background: #f1f4f8;
+  color: var(--ub-sub);
+  background: var(--ub-field-soft);
 }
 .quick-copy {
   min-width: 0;
@@ -579,7 +548,7 @@ onMounted(() => timer.load?.().catch(() => {}))
 .quick-copy small {
   display: block;
   margin-top: 2px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
@@ -588,18 +557,18 @@ onMounted(() => timer.load?.().catch(() => {}))
 }
 .quick-arrow {
   flex-shrink: 0;
-  color: #c7cbd8;
+  color: var(--ub-border);
 }
 .me-note {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 11px;
   padding: 0 2px 4px;
 }
 .me-note svg {
-  color: var(--primary);
+  color: var(--ub-blue);
 }
 @media (max-width: 1199px) {
   .me-grid {
@@ -635,7 +604,7 @@ onMounted(() => timer.load?.().catch(() => {}))
     flex-direction: column;
   }
   .rhythm-card {
-    order: 0;
+    padding: 22px;
   }
   .quick-section {
     order: 1;
@@ -650,7 +619,7 @@ onMounted(() => timer.load?.().catch(() => {}))
     grid-column: auto;
   }
   .rhythm-card {
-    padding: 18px;
+    padding: 22px;
   }
   .me-header {
     margin-bottom: 16px;
@@ -671,20 +640,19 @@ onMounted(() => timer.load?.().catch(() => {}))
     margin-bottom: 14px;
   }
   .me-heading h1 {
-    font-size: 24px;
-    line-height: 30px;
+    font-size: clamp(26px, 3vw, 32px);
+    line-height: 1.2;
+    font-weight: 650;
+    letter-spacing: -0.03em;
   }
-  .eyebrow {
+  .ub-eyebrow {
     font-size: 10px;
     margin-bottom: 3px;
   }
   .me-sub {
     display: none;
   }
-  .edit-btn {
-    padding: 0 12px;
-    font-size: 12px;
-  }
+
   .edit-btn svg {
     display: none;
   }
@@ -695,8 +663,7 @@ onMounted(() => timer.load?.().catch(() => {}))
     gap: 16px;
   }
   .rhythm-card {
-    padding: 16px;
-    border-radius: 20px;
+    padding: 22px;
   }
   .rhythm-head h2 {
     font-size: 17px;
@@ -737,10 +704,13 @@ onMounted(() => timer.load?.().catch(() => {}))
     grid-column: 1 / -1;
   }
   .quick-card {
-    min-height: 74px;
-    padding: 11px;
-    gap: 9px;
-    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 86px;
+    padding: 14px;
+    border-radius: 16px;
+    text-decoration: none;
   }
   .quick-icon {
     width: 34px;
@@ -769,5 +739,77 @@ onMounted(() => timer.load?.().catch(() => {}))
     font-size: 10px;
     padding-bottom: 8px;
   }
+}
+
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.me-page .ub-eyebrow span {
+  background: var(--ub-link);
+}
+.rhythm-total {
+  color: var(--ub-link);
+}
+.rhythm-head h2,
+.quick-head h2 {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ub-ink);
+}
+.card-kicker,
+.quick-head p,
+.quick-count,
+.me-note {
+  color: var(--ub-faint);
+}
+.me-sub,
+.quick-copy small {
+  color: var(--ub-sub);
+}
+.quick-copy strong {
+  color: var(--ub-ink);
+  font-weight: 600;
+}
+.quick-arrow {
+  color: var(--ub-faint);
+}
+.mini-metric span svg,
+.me-note svg {
+  color: var(--ub-link);
+}
+.bar-day.today em {
+  color: var(--ub-link);
+}
+.rhythm-link {
+  min-height: 44px;
+  padding-inline: 4px;
+  color: var(--ub-link);
+  font-size: 13px;
 }
 </style>

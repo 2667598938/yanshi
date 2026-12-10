@@ -104,21 +104,21 @@ async function saveMotto() {
 </script>
 
 <template>
-  <div class="tn-shell">
-    <div class="nav tn-nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+  <div class="ub-page ub-page--narrow ub-arrive tn-shell">
+    <div class="ub-page-head tn-nav">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div>
-        <div class="nav-title">我的时间节点</div>
-        <div class="nav-sub">仅本人可见，不参与小组共享</div>
+        <div class="ub-title">我的时间节点</div>
+        <div class="ub-subtitle">仅本人可见，不参与小组共享</div>
       </div>
-      <button class="btn btn-primary btn-sm tn-add" @click="edit(null)">
+      <button class="ub-btn ub-btn--primary ub-btn--sm tn-add" @click="edit(null)">
         <Plus :size="15" />新增节点
       </button>
     </div>
 
-    <div class="page tn-page">
+    <div class="tn-page">
       <div class="tn-layout">
-        <section class="card tn-list-card">
+        <section class="ub-card tn-list-card">
           <div class="tn-card-head">
             <div>
               <div class="tn-card-title">节点列表</div>
@@ -137,7 +137,7 @@ async function saveMotto() {
                     row.value.show_on_home ? '首页显示' : '仅此处'
                   }}</em>
                 </div>
-                <div class="tn-row-date tnum">{{ row.value.target_date }}</div>
+                <div class="tn-row-date ub-num">{{ row.value.target_date }}</div>
                 <div v-if="row.value.custom_msg" class="tn-row-msg">{{ row.value.custom_msg }}</div>
               </div>
               <div class="tn-row-actions">
@@ -151,28 +151,28 @@ async function saveMotto() {
           <div v-else class="tn-empty">
             <CalendarClock :size="28" />
             <p>还没有时间节点，添加考试、报名或阶段目标后，首页会按日期推进。</p>
-            <button class="btn btn-outline btn-sm" @click="edit(null)">
+            <button class="ub-btn ub-btn--secondary ub-btn--sm" @click="edit(null)">
               <Plus :size="14" />添加第一个节点
             </button>
           </div>
         </section>
 
-        <aside class="card tn-motto">
+        <aside class="ub-card tn-motto">
           <div class="tn-card-title">我的专属长寄语</div>
           <div class="tn-card-sub">留空则显示随机文案或节点寄语。</div>
           <textarea
             v-model="motto"
-            class="input tn-motto-input"
+            class="ub-textarea tn-motto-input"
             maxlength="500"
             rows="4"
             placeholder="写一句给自己看的话…"
           ></textarea>
           <div class="tn-count-line">{{ motto.length }}/500</div>
-          <button class="btn btn-primary btn-block btn-sm" @click="saveMotto">保存寄语</button>
+          <button class="ub-btn ub-btn--primary ub-btn--block ub-btn--sm" @click="saveMotto">保存寄语</button>
         </aside>
       </div>
 
-      <section class="card tn-templates">
+      <section class="ub-card tn-templates">
         <div class="tn-card-head">
           <div>
             <div class="tn-card-title">官方节点模板</div>
@@ -192,7 +192,7 @@ async function saveMotto() {
               </ul>
             </div>
             <button
-              class="btn btn-primary btn-sm tn-tpl-apply"
+              class="ub-btn ub-btn--primary ub-btn--sm tn-tpl-apply"
               :disabled="applyingKey === tpl.key"
               @click="applyTemplate(tpl)"
             >
@@ -221,14 +221,14 @@ async function saveMotto() {
           <span>名称</span>
           <input
             v-model="form.node_name"
-            class="input"
+            class="ub-input"
             maxlength="80"
             placeholder="如：考研初试、报名截止"
           />
         </label>
         <label class="tn-field">
           <span>日期</span>
-          <input v-model="form.target_date" type="date" class="input" />
+          <input v-model="form.target_date" type="date" class="ub-input" />
           <span v-if="dateLabel" class="date-hint">{{ dateLabel }}</span>
         </label>
         <div class="tn-switch-row">
@@ -250,7 +250,7 @@ async function saveMotto() {
           <span>节点寄语（可选）</span>
           <textarea
             v-model="form.custom_msg"
-            class="input"
+            class="ub-textarea"
             maxlength="500"
             rows="3"
             placeholder="如：这一程，走到这里就好。"
@@ -258,10 +258,10 @@ async function saveMotto() {
           <div class="tn-count-line">{{ (form.custom_msg || '').length }}/500</div>
         </label>
         <div class="tn-sheet-actions">
-          <button class="btn btn-primary" :disabled="saving" @click="save">
+          <button class="ub-btn ub-btn--primary" :disabled="saving" @click="save">
             {{ saving ? '保存中…' : '保存节点' }}
           </button>
-          <button class="btn btn-ghost" @click="form = null">取消</button>
+          <button class="ub-btn ub-btn--ghost" @click="form = null">取消</button>
         </div>
       </div>
     </div>
@@ -272,17 +272,17 @@ async function saveMotto() {
 .tn-shell {
   min-width: 0;
 }
-.back {
+.ub-icon-btn {
   border: none;
-  background: #fff;
+  background: var(--ub-surface);
   width: 36px;
   height: 36px;
   border-radius: 10px;
   display: grid;
   place-items: center;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
   flex-shrink: 0;
 }
 .tn-add {
@@ -319,14 +319,14 @@ async function saveMotto() {
 .tn-card-sub {
   font-size: 12px;
   line-height: 1.6;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 3px;
 }
 .tn-count {
   flex-shrink: 0;
   font-size: 12px;
-  color: var(--primary);
-  background: #eef0fe;
+  color: var(--ub-blue);
+  background: var(--ub-surface-soft);
   border-radius: 999px;
   padding: 3px 9px;
 }
@@ -338,7 +338,7 @@ async function saveMotto() {
   align-items: flex-start;
   gap: 10px;
   padding: 13px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-border);
 }
 .tn-row:last-child {
   border-bottom: none;
@@ -348,8 +348,8 @@ async function saveMotto() {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #eef4fb;
-  color: var(--primary);
+  background: var(--ub-surface-soft);
+  color: var(--ub-blue);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -372,24 +372,24 @@ async function saveMotto() {
   font-weight: 600;
   border-radius: 999px;
   padding: 2px 7px;
-  color: var(--sub);
-  background: #f1f4f8;
+  color: var(--ub-sub);
+  background: var(--ub-surface-soft);
 }
 .tn-row-title em.on {
-  color: var(--primary);
-  background: #eef0fe;
+  color: var(--ub-blue);
+  background: var(--ub-surface-soft);
 }
 .tn-row-date {
   margin-top: 3px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-variant-numeric: tabular-nums;
 }
 .tn-row-msg {
   margin: 5px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--sub);
+  color: var(--ub-sub);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -403,7 +403,7 @@ async function saveMotto() {
 .tn-act {
   border: none;
   background: transparent;
-  color: var(--primary);
+  color: var(--ub-blue);
   font-size: 12px;
   padding: 5px 4px;
   display: inline-flex;
@@ -412,19 +412,19 @@ async function saveMotto() {
   cursor: pointer;
 }
 .tn-act.danger {
-  color: var(--tomato-deep);
+  color: var(--ub-danger);
 }
 .tn-empty {
   text-align: center;
   padding: 28px 12px 16px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .tn-empty p {
   max-width: 320px;
   margin: 10px auto 12px;
   font-size: 13px;
   line-height: 1.7;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .tn-motto {
   position: sticky;
@@ -434,7 +434,7 @@ async function saveMotto() {
   margin-top: 10px;
   resize: vertical;
 }
-.tn-motto .btn {
+.tn-motto .ub-btn {
   margin-top: 10px;
 }
 .tn-templates {
@@ -450,7 +450,7 @@ async function saveMotto() {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 14px;
   padding: 14px;
 }
@@ -458,8 +458,8 @@ async function saveMotto() {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #eef0fe;
-  color: var(--primary);
+  background: var(--ub-surface-soft);
+  color: var(--ub-blue);
   display: grid;
   place-items: center;
 }
@@ -474,14 +474,14 @@ async function saveMotto() {
   margin: 4px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .tn-tpl-main ul {
   margin: 8px 0 0;
   padding-left: 16px;
   font-size: 12px;
   line-height: 1.8;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .tn-tpl-apply {
   align-self: flex-start;
@@ -498,7 +498,7 @@ async function saveMotto() {
 .tn-sheet {
   width: 100%;
   max-width: 560px;
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 22px 22px 0 0;
   padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
   max-height: 88vh;
@@ -518,15 +518,15 @@ async function saveMotto() {
 .tn-sheet-sub {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .tn-close {
   width: 32px;
   height: 32px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 50%;
-  background: #fff;
-  color: var(--sub);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -539,18 +539,18 @@ async function saveMotto() {
   display: block;
   margin-bottom: 6px;
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .date-hint {
   display: block;
   font-size: 13px;
-  color: var(--primary);
+  color: var(--ub-blue);
   margin-top: 6px;
 }
 .tn-count-line {
   text-align: right;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 4px;
 }
 .tn-switch-row {
@@ -560,8 +560,8 @@ async function saveMotto() {
   gap: 16px;
   margin-top: 14px;
   padding: 12px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--ub-border);
+  border-bottom: 1px solid var(--ub-border);
 }
 .tn-switch-copy {
   display: flex;
@@ -570,11 +570,11 @@ async function saveMotto() {
 }
 .tn-switch-copy strong {
   font-size: 14px;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 .tn-switch-copy small {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .switch {
   position: relative;
@@ -584,7 +584,7 @@ async function saveMotto() {
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.4);
+  background: var(--ub-faint);
   cursor: pointer;
 }
 .switch i {
@@ -594,12 +594,12 @@ async function saveMotto() {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  background: var(--ub-surface);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
   transition: left 0.18s ease;
 }
 .switch.on {
-  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+  background: linear-gradient(135deg, var(--ub-blue), var(--ub-blue));
 }
 .switch.on i {
   left: 23px;
@@ -609,7 +609,7 @@ async function saveMotto() {
   gap: 10px;
   margin-top: 18px;
 }
-.tn-sheet-actions .btn {
+.tn-sheet-actions .ub-btn {
   flex: 1;
 }
 @media (min-width: 960px) {
@@ -644,5 +644,75 @@ async function saveMotto() {
   .tn-sheet {
     max-width: 100%;
   }
+}
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
+}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.tn-act,
+.tn-close {
+  min-height: var(--ub-touch-min);
 }
 </style>
