@@ -31,3 +31,4 @@ class LearningPreferences(BaseModel):
     longBreakMin: int = Field(default=15, ge=1, le=180)
     longBreakEvery: int = Field(default=4, ge=1, le=8)
     majorTrack: Literal["general", "stem", "econ", "cs408", "edu_med"] = "general"
+    planningBudgetMin: int = Field(default=0, ge=0, le=1440, strict=True)

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   Pause,
@@ -12,14 +12,16 @@ import {
   Plus,
   Settings2,
   NotebookPen,
-  Timer,
-  Hourglass,
   Headphones,
   PenLine,
   RotateCcw,
   BookMarked,
 } from 'lucide-vue-next'
-import FocusRing from '../components/FocusRing.vue'
+import FocusDialog from '../components/FocusDialog.vue'
+import FocusObject from '../components/FocusObject.vue'
+import { settlementCopy } from '../components/unbound/focusSettlement.mjs'
+import FocusCelebration from '../components/unbound/FocusCelebration.vue'
+import FocusRecordSync from '../components/unbound/FocusRecordSync.vue'
 import FocusReviewModal from '../components/FocusReviewModal.vue'
 import MajorTrackSelect from '../components/MajorTrackSelect.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
@@ -30,7 +32,6 @@ import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useNotificationPreference } from '../composables/useNotificationPreference'
 import { useAmbientSound } from '../composables/useAmbientSound'
 import { useTasksStore } from '../stores/tasks'
-import { http } from '../api/http'
 import {
   DURATIONS,
   MIN_DURATION,
@@ -74,19 +75,23 @@ const learningContent = ref(timer.current?.learningContent || String(route.query
 
 const ACT_ICONS = { Headphones, PenLine, RotateCcw, BookMarked }
 
-// idle 配置
-// 模式：timer 倒计时 / stopwatch 心流正向 / micro 5 分钟微起步 / mock 3 小时全真模考。
-// micro 与 mock 本质上仍是倒计时（timer.start 只认 timer/stopwatch），只在开始时换算时长。
-const queryMode = route.query.mode === 'stopwatch' ? 'stopwatch' : 'timer'
-function inferMode() {
-  const c = timer.current
-  if (!c) return queryMode
-  if (c.mode === 'stopwatch') return 'stopwatch'
-  if (c.plannedMin === 180) return 'mock'
-  if (c.plannedMin === 5) return 'micro'
-  return 'timer'
+const focusModes = [
+  { id: 'tomato', label: '番茄钟' },
+  { id: 'hourglass', label: '倒计时' },
+  { id: 'stopwatch', label: '心流正向' },
+  { id: 'micro', label: '5分钟微起步' },
+  { id: 'mock', label: '3小时全真模考' },
+]
+function visualModeFor(session, savedMode) {
+  if (session.mode === 'stopwatch') return 'stopwatch'
+  if (focusModes.some((item) => item.id === savedMode && item.id !== 'stopwatch')) return savedMode
+  if (session.plannedMin === 180) return 'mock'
+  if (session.plannedMin === 5) return 'micro'
+  return 'tomato'
 }
-const mode = ref(inferMode())
+const queryMode = route.query.mode === 'stopwatch' ? 'stopwatch' : 'tomato'
+const mode = ref(timer.current ? visualModeFor(timer.current, timer.current.visualMode) : queryMode)
+const hasCustomDuration = computed(() => ['tomato', 'hourglass'].includes(mode.value))
 // 真正传给 timer.start 的模式与时长
 const timerMode = computed(() => (mode.value === 'stopwatch' ? 'stopwatch' : 'timer'))
 const effectivePlan = computed(() =>
@@ -180,19 +185,68 @@ const currentActivity = computed(() =>
 const isStopwatch = computed(() =>
   phase.value === 'idle' ? mode.value === 'stopwatch' : timer.current?.mode === 'stopwatch',
 )
-const ringColor = computed(() => {
-  if (timer.rest) return '#10b981'
-  if (phase.value === 'paused') return '#94a3b8'
-  return isStopwatch.value ? '#6366f1' : '#8b5cf6'
+const completion = ref(null)
+const pendingRun = ref(null)
+watch(() => timer.rest?.finished, (done, previous) => {
+  if (done && previous === false && !completion.value && document.visibilityState !== 'hidden' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    completion.value = { kind: 'rest', elapsed: timer.rest?.plannedSec || 0, sessionId: null }
+    clearTimeout(completionTimer)
+    completionTimer = setTimeout(() => { completion.value = null }, 3400)
+  }
 })
-const ringStart = computed(() => (isStopwatch.value ? '#a5b4fc' : '#c4b5fd'))
-const ringProgress = computed(() => {
-  if (timer.rest) return 1 - timer.restRemainingSec / timer.rest.plannedSec
-  if (phase.value === 'idle') return 0
-  if (timer.current?.mode === 'stopwatch') return (timer.elapsedSec % 60) / 60
-  return timer.progress
+watch(
+  () => timer.current,
+  (current, previous) => {
+    pendingRun.value = !current && timer.persisting ? previous : null
+  },
+  { flush: 'sync' },
+)
+const awaitingSave = computed(() => Boolean(timer.persisting && pendingRun.value))
+const completedVisual = computed(() => completion.value && settlementCopy({
+  mode: completion.value.kind,
+  outcome: 'completed',
+  actualSec: completion.value.elapsed,
+}))
+const objectKind = computed(() => {
+  if (completion.value) return completion.value.kind
+  const current = awaitingSave.value ? pendingRun.value : timer.current
+  if (current) return visualModeFor(current, current.visualMode)
+  if (timer.rest) return 'rest'
+  return mode.value
+})
+const objectPhase = computed(() => {
+  if (completion.value) return 'settling'
+  return awaitingSave.value ? 'paused' : phase.value
+})
+const objectElapsed = computed(() => {
+  if (completion.value) return completion.value.elapsed
+  const current = awaitingSave.value ? pendingRun.value : timer.current
+  if (!current) return 0
+  return Math.max(
+    0,
+    ((current.paused ? current.pausedAt : timer.now) -
+      current.startedAt -
+      (current.pauseAccum || 0)) /
+      1000,
+  )
+})
+const objectProgress = computed(() => {
+  if (completion.value) return 1
+  if (awaitingSave.value)
+    return pendingRun.value.plannedMin
+      ? objectElapsed.value / (pendingRun.value.plannedMin * 60)
+      : 0
+  if (timer.rest) return (timer.now - timer.rest.startedAt) / (timer.rest.plannedSec * 1000)
+  return timer.plannedSec ? objectElapsed.value / timer.plannedSec : 0
 })
 const displayTime = computed(() => {
+  if (completion.value) return '00:00'
+  if (awaitingSave.value) {
+    const elapsed = Math.floor(objectElapsed.value)
+    return fmtClock(
+      pendingRun.value.mode === 'stopwatch' ? elapsed : pendingRun.value.plannedMin * 60 - elapsed,
+    )
+  }
   if (timer.rest) return fmtClock(timer.restRemainingSec)
   if (phase.value === 'idle')
     return isStopwatch.value ? '00:00' : fmtClock(effectivePlan.value * 60)
@@ -217,9 +271,16 @@ const MOCK_PACE_STAGES = [
   { untilSec: 150 * 60, text: '作文阶段：留足时间构思，写完通读一遍。' },
   { untilSec: Infinity, text: '收尾：检查答题卡与个人信息，补做之前标记的题。' },
 ]
+const mockUrgent = computed(
+  () =>
+    objectKind.value === 'mock' &&
+    ['focusing', 'paused'].includes(phase.value) &&
+    timer.remainingSec > 0 &&
+    timer.remainingSec <= 300,
+)
 const mockPace = computed(() => {
   if ((phase.value !== 'focusing' && phase.value !== 'paused') || !timer.current) return ''
-  if (timer.current.mode !== 'timer' || timer.current.plannedMin !== 180) return ''
+  if (objectKind.value !== 'mock') return ''
   const elapsed = timer.elapsedSec
   return MOCK_PACE_STAGES.find((s) => elapsed < s.untilSec)?.text || ''
 })
@@ -231,12 +292,11 @@ const ambient = useAmbientSound()
 const reviewOpen = ref(false)
 const reviewSession = ref(null)
 const pendingReview = ref(null)
-const reviewedSessionIds = new Set()
-const reviewSubmitting = ref(false)
+const reviewSubmitting = computed(() => Boolean(timer.reviewPendingFocusId))
 function maybeOpenReview(lastFinished) {
   const s = lastFinished?.session
-  if (!s?.id || !s.actualSec || reviewedSessionIds.has(s.id)) return
-  reviewedSessionIds.add(s.id)
+  if (!s?.id || !s.actualSec || timer.reviewedFocusId === s.id || reviewSession.value?.id === s.id)
+    return
   if (sheet.value) {
     pendingReview.value = s
     return
@@ -247,22 +307,23 @@ function maybeOpenReview(lastFinished) {
 async function submitReview({ rating, note }) {
   const sessionId = reviewSession.value?.id
   if (!sessionId || reviewSubmitting.value) return
-  reviewSubmitting.value = true
   try {
-    await http.post('/v3/focus-reviews', {
-      session_id: sessionId,
-      rating,
-      note,
-    })
-    toast('复盘已记录')
-    if (reviewSession.value?.id === sessionId) skipReview()
-  } catch (e) {
-    toast(e.message || '复盘提交失败，请重试')
-  } finally {
-    reviewSubmitting.value = false
+    if (await timer.saveFocusReview(sessionId, { rating, note })) toast('复盘已记录')
+  } catch (error) {
+    toast(error.message || '复盘提交失败，请重试')
   }
 }
+watch(
+  () => timer.reviewedFocusId,
+  (id) => {
+    if (reviewSession.value?.id === id) {
+      reviewOpen.value = false
+      reviewSession.value = null
+    }
+  },
+)
 function skipReview() {
+  if (reviewSession.value?.id) timer.reviewedFocusId = reviewSession.value.id
   reviewOpen.value = false
   reviewSession.value = null
 }
@@ -282,6 +343,7 @@ async function start() {
   const started = await timer.start({
     subjectId: effectiveSubjectId.value,
     mode: timerMode.value,
+    visualMode: mode.value,
     plannedMin: effectivePlan.value,
     activityType: activity.value || lastActivityType.value,
     learningContent: learningContent.value,
@@ -354,6 +416,7 @@ function goMistake() {
   const s = finished.value
   sheet.value = false
   pendingReview.value = null // 去记错题，不再弹复盘
+  if (s?.id) timer.reviewedFocusId = s.id
   router.push({
     path: '/mistake/edit',
     query: {
@@ -378,14 +441,42 @@ function applyCustom() {
   customOpen.value = false
 }
 
-let lastAt = 0
+let lastAt = timer.lastFinished?.at ?? 0
+if (lastAt) maybeOpenReview(timer.lastFinished)
+let completionTimer
+onBeforeUnmount(() => clearTimeout(completionTimer))
+function showNaturalCompletion(lastFinished) {
+  const session = lastFinished.session
+  completion.value = {
+    kind: visualModeFor(session, lastFinished.visualMode),
+    elapsed: session.actualSec,
+    sessionId: session.id,
+  }
+  clearTimeout(completionTimer)
+  completionTimer = setTimeout(() => {
+    completion.value = null
+    maybeOpenReview(lastFinished)
+  }, 3400)
+}
 watch(
   () => timer.lastFinished?.at,
   (at) => {
     if (!at || at === lastAt) return
     lastAt = at
-    if (timer.lastFinished.auto) toast('一颗番茄完成，休息一下吧')
-    maybeOpenReview(timer.lastFinished)
+    const result = timer.lastFinished
+    if (result.auto && result.session.status === 'done') {
+      toast('本轮专注完成，可以休息')
+      if (
+        document.visibilityState !== 'hidden' &&
+        !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+      ) {
+        showNaturalCompletion(result)
+        return
+      }
+    }
+    if (result.session.end_reason === 'pause_timeout') toast('暂停超时，计时已结束')
+    if (result.session.end_reason === 'timeout') toast('已达到本轮计时上限')
+    maybeOpenReview(result)
   },
 )
 function choosePlan(d) {
@@ -399,85 +490,60 @@ function openCustomPlan() {
 </script>
 
 <template>
-  <div>
+  <div class="focus-workspace">
     <div class="nav">
-      <div>
-        <div class="nav-title">专注与模考</div>
-        <div class="nav-sub">支持按不同考研专业方向切换科目（不限 408）</div>
+      <h1 class="nav-title">专注与模考</h1>
+      <div class="focus-nav-actions">
+        <button
+          class="notify-btn"
+          :disabled="notifyBusy"
+          :aria-pressed="app.notifyEnabled"
+          aria-label="到点浏览器通知"
+          @click="toggleNotify"
+        >
+          <component :is="app.notifyEnabled ? Bell : BellOff" :size="18" :stroke-width="2.2" />
+        </button>
+        <button
+          class="notify-btn"
+          aria-label="专注与休息设置"
+          @click="router.push('/settings/learning')"
+        >
+          <Settings2 :size="18" />
+        </button>
       </div>
-      <button
-        class="notify-btn"
-        :disabled="notifyBusy"
-        :aria-pressed="app.notifyEnabled"
-        aria-label="到点浏览器通知"
-        @click="toggleNotify"
-      >
-        <component :is="app.notifyEnabled ? Bell : BellOff" :size="18" :stroke-width="2.2" />
-      </button>
-      <button
-        class="notify-btn"
-        aria-label="专注与休息设置"
-        @click="router.push('/settings/learning')"
-      >
-        <Settings2 :size="18" />
-      </button>
     </div>
 
     <div class="page focus-page">
-      <!-- 计时环 -->
-      <div class="focus-hero" :class="{ sw: isStopwatch && phase !== 'idle' }">
-        <div v-if="phase === 'idle'" class="hero-mode-switch" role="group" aria-label="计时模式">
-          <button
-            type="button"
-            :class="{ active: mode === 'timer' }"
-            :aria-pressed="mode === 'timer'"
-            @click="mode = 'timer'"
-          >
-            倒计时
-          </button>
-          <button
-            type="button"
-            :class="{ active: mode === 'stopwatch' }"
-            :aria-pressed="mode === 'stopwatch'"
-            @click="mode = 'stopwatch'"
-          >
-            心流正向
-          </button>
-          <button
-            type="button"
-            :class="{ active: mode === 'micro' }"
-            :aria-pressed="mode === 'micro'"
-            @click="mode = 'micro'"
-          >
-            5分钟微起步
-          </button>
-          <button
-            type="button"
-            :class="{ active: mode === 'mock' }"
-            :aria-pressed="mode === 'mock'"
-            @click="mode = 'mock'"
-          >
-            3小时模考
-          </button>
-        </div>
-        <FocusRing
-          :class="{ 'ring-running': phase === 'focusing' }"
-          :progress="ringProgress"
-          :color="ringColor"
-          :start-color="ringStart"
-          :size="264"
-        >
-          <div class="clock tnum">{{ displayTime }}</div>
-          <div class="clock-phase">
-            <span class="phase-dot" :style="{ background: currentSubject?.color }"></span>
-            {{ currentSubject?.name
+      <div class="focus-hero">
+        <FocusCelebration
+          v-if="completion"
+          :key="completion.sessionId"
+          :mode="completedVisual.mode"
+        />
+        <FocusObject
+          v-else
+          :key="objectKind"
+          :kind="objectKind"
+          :time="displayTime"
+          :progress="objectProgress"
+          :elapsed="objectElapsed"
+          :phase="objectPhase"
+          :urgent="mockUrgent"
+        />
+        <div class="clock-phase">
+          <span class="phase-dot" :style="{ background: currentSubject?.color }"></span>
+          <span
+            >{{ currentSubject?.name
             }}<template v-if="currentActivity"> · {{ currentActivity.name }}</template> ·
-            {{ phaseText }}
-          </div>
-          <div v-if="mockPace" class="mock-pace" aria-live="polite">{{ mockPace }}</div>
-        </FocusRing>
+            {{ completion ? completedVisual.title : awaitingSave ? '正在保存记录' : phaseText }}</span
+          >
+        </div>
+        <FocusRecordSync v-if="!timer.current && !sheet && timer.lastFinished?.session?.id" :session-id="timer.lastFinished.session.id" />
+        <div v-if="mockPace" class="mock-pace" aria-live="polite">
+          <strong v-if="mockUrgent">剩余时间不足 5 分钟。 </strong>{{ mockPace }}
+        </div>
 
-        <div v-if="timer.rest" class="active-controls">
+        <div v-if="timer.rest && !awaitingSave && !completion" class="active-controls">
           <button v-if="timer.rest.finished" class="ctl-main" @click="startNext">
             <Play :size="20" />开始下一个番茄
           </button>
@@ -485,7 +551,7 @@ function openCustomPlan() {
             {{ timer.rest.finished ? '返回设置' : '跳过休息' }}
           </button>
         </div>
-        <template v-else-if="phase !== 'idle'">
+        <template v-else-if="phase !== 'idle' && !awaitingSave && !completion">
           <div class="active-controls">
             <button class="ctl-main" :disabled="timer.leaseLost" @click="toggle">
               <component :is="timer.isPaused ? Play : Pause" :size="22" :stroke-width="2.4" />
@@ -522,9 +588,19 @@ function openCustomPlan() {
           <p v-else>计时结束不会自动完成任务，请按实际成果确认。</p>
         </div>
         <!-- idle 配置 -->
-        <template v-if="phase === 'idle'">
-          <div class="card">
-            <MajorTrackSelect pills />
+        <template v-if="phase === 'idle' && !awaitingSave">
+          <div class="mode-switch" role="group" aria-label="计时模式">
+            <button
+              v-for="item in focusModes"
+              :key="item.id"
+              type="button"
+              class="mode-btn"
+              :class="{ active: mode === item.id }"
+              :aria-pressed="mode === item.id"
+              @click="mode = item.id"
+            >
+              {{ item.label }}
+            </button>
           </div>
           <div class="card">
             <label class="cfg-label" for="learning-content">这次学什么</label>
@@ -542,9 +618,8 @@ function openCustomPlan() {
           </div>
 
           <button
-            class="btn btn-block start-btn"
+            class="btn btn-block start-btn btn-tomato"
             :disabled="timer.claiming || !!timer.remoteLease"
-            :class="mode === 'stopwatch' ? 'btn-primary' : 'btn-tomato'"
             @click="start"
           >
             <Play :size="20" :stroke-width="2.6" />
@@ -574,42 +649,9 @@ function openCustomPlan() {
           </button>
 
           <div v-if="moreOpen" class="more-settings">
-            <!-- 模式切换 -->
-            <div class="mode-switch">
-              <button
-                class="mode-btn"
-                :class="{ active: mode === 'timer' }"
-                @click="mode = 'timer'"
-              >
-                <Hourglass :size="16" />
-                <span>倒计时</span>
-                <small>到点自动结束</small>
-              </button>
-              <button
-                class="mode-btn"
-                :class="{ active: mode === 'stopwatch' }"
-                @click="mode = 'stopwatch'"
-              >
-                <Timer :size="16" />
-                <span>心流正向</span>
-                <small>最多180分钟，手动结束</small>
-              </button>
-              <button
-                class="mode-btn"
-                :class="{ active: mode === 'micro' }"
-                @click="mode = 'micro'"
-              >
-                <Timer :size="16" />
-                <span>5分钟微起步</span>
-                <small>先坐下5分钟，再决定</small>
-              </button>
-              <button class="mode-btn" :class="{ active: mode === 'mock' }" @click="mode = 'mock'">
-                <Hourglass :size="16" />
-                <span>3小时全真模考</span>
-                <small>180分钟，考场节奏提示</small>
-              </button>
+            <div class="card">
+              <MajorTrackSelect pills />
             </div>
-
             <!-- 科目 -->
             <div class="card">
               <div class="cfg-head">
@@ -674,6 +716,7 @@ function openCustomPlan() {
                   class="pill"
                   :class="{ active: activity === a.id }"
                   :style="activity === a.id ? { background: a.color } : {}"
+                  :aria-pressed="activity === a.id"
                   @click="activity = activity === a.id ? '' : a.id"
                 >
                   <component :is="ACT_ICONS[a.icon]" :size="14" />
@@ -683,7 +726,7 @@ function openCustomPlan() {
             </div>
 
             <!-- 倒计时时长（正向计时不显示） -->
-            <div v-if="mode === 'timer'" class="card">
+            <div v-if="hasCustomDuration" class="card">
               <div class="cfg-label">专注时长（分钟）</div>
               <div class="pill-row">
                 <button
@@ -692,7 +735,7 @@ function openCustomPlan() {
                   class="pill"
                   :class="{ active: !customOpen && plan === d }"
                   :style="!customOpen && plan === d ? { background: 'var(--primary)' } : {}"
-                  @click="choosePlan"
+                  @click="choosePlan(d)"
                 >
                   {{ d }}
                 </button>
@@ -706,16 +749,21 @@ function openCustomPlan() {
                 </button>
               </div>
               <div v-if="customOpen" class="custom-box">
-                <button class="step-btn" @click="stepCustom(-5)"><Minus :size="16" /></button>
+                <button class="step-btn" aria-label="减少 5 分钟" @click="stepCustom(-5)">
+                  <Minus :size="16" />
+                </button>
                 <input
                   v-model.number="customVal"
+                  aria-label="专注时长（分钟）"
                   class="custom-input tnum"
                   type="number"
                   :min="MIN_DURATION"
                   :max="MAX_DURATION"
                   @keyup.enter="applyCustom"
                 />
-                <button class="step-btn" @click="stepCustom(5)"><Plus :size="16" /></button>
+                <button class="step-btn" aria-label="增加 5 分钟" @click="stepCustom(5)">
+                  <Plus :size="16" />
+                </button>
                 <button class="btn btn-primary btn-sm" @click="applyCustom">
                   <Check :size="15" />确定
                 </button>
@@ -800,75 +848,99 @@ function openCustomPlan() {
     </div>
 
     <!-- 结束确认 -->
-    <div v-if="sheet" class="mask" @click.self="closeSheet">
-      <div class="sheet" :aria-busy="finishing">
-        <!-- 记录前 -->
-        <template v-if="sheet === 'confirm'">
-          <div class="sheet-title">结束这次专注？</div>
-          <div class="sheet-sub">
-            你已专注
-            <b class="tnum"
-              >{{ Math.floor(timer.elapsedSec / 60) }} 分 {{ timer.elapsedSec % 60 }} 秒</b
-            >
-          </div>
-          <textarea
-            v-model="note"
-            class="note-input"
-            rows="2"
-            :disabled="finishing"
-            placeholder="备注：做了哪套真题 / 哪一章（可选）"
-          ></textarea>
-          <p v-if="finishError" class="finish-error" role="alert">{{ finishError }}</p>
-          <button
-            class="btn btn-tomato btn-block mt12"
-            :disabled="finishing"
-            @click="finishManually()"
+    <FocusDialog
+      v-if="sheet"
+      :key="sheet"
+      class="sheet"
+      :label="sheet === 'confirm' ? '结束这次专注？' : '已记录'"
+      :busy="finishing"
+      @dismiss="closeSheet"
+    >
+      <!-- 记录前 -->
+      <template v-if="sheet === 'confirm'">
+        <div class="sheet-title">结束这次专注？</div>
+        <div class="sheet-sub">
+          你已专注
+          <b class="tnum"
+            >{{ Math.floor(timer.elapsedSec / 60) }} 分 {{ timer.elapsedSec % 60 }} 秒</b
           >
-            <Check :size="18" />记录并结束（按实际时长）
-          </button>
-          <button
-            class="btn btn-danger btn-block mt8"
-            :disabled="finishing"
-            @click="finishManually(true)"
-          >
-            <X :size="18" />放弃（保留已专注时长）
-          </button>
-          <button class="btn btn-ghost btn-block mt8" :disabled="finishing" @click="closeSheet">
-            继续专注
-          </button>
-        </template>
+        </div>
+        <textarea
+          v-model="note"
+          class="note-input"
+          rows="2"
+          :disabled="finishing"
+          placeholder="备注：做了哪套真题 / 哪一章（可选）"
+        ></textarea>
+        <p v-if="finishError" class="finish-error" role="alert">{{ finishError }}</p>
+        <button
+          class="btn btn-tomato btn-block mt12"
+          :disabled="finishing"
+          @click="finishManually()"
+        >
+          <Check :size="18" />记录并结束（按实际时长）
+        </button>
+        <button
+          class="btn btn-danger btn-block mt8"
+          :disabled="finishing"
+          @click="finishManually(true)"
+        >
+          <X :size="18" />放弃（保留已专注时长）
+        </button>
+        <button
+          class="btn btn-ghost btn-block mt8"
+          :disabled="finishing"
+          autofocus
+          @click="closeSheet"
+        >
+          继续专注
+        </button>
+      </template>
 
-        <!-- 记录后 -->
-        <template v-else>
-          <div class="done-ic"><Check :size="30" :stroke-width="3" /></div>
-          <div class="sheet-title">已记录</div>
-          <div class="sheet-sub">
-            实际专注
-            <b class="tnum"
-              >{{ Math.floor((finished?.actualSec || 0) / 60) }} 分
-              {{ (finished?.actualSec || 0) % 60 }} 秒</b
-            >
-          </div>
-          <div v-if="finishedTask" class="finished-task-result">
-            <p>关联任务：{{ finishedTask.title }}</p>
-            <p v-if="finishedTask.acceptCriteria">做完的标准：{{ finishedTask.acceptCriteria }}</p>
-            <p v-if="finishedTask.done">此任务已完成</p>
-            <button
-              v-else
-              class="btn btn-outline btn-block mt8"
-              :disabled="completingTask"
-              @click="completeTask(finishedTask)"
-            >
-              已达到标准，标记任务完成
-            </button>
-          </div>
-          <button class="btn btn-primary btn-block" @click="goMistake">
-            <NotebookPen :size="18" />顺手记一道错题
+      <!-- 记录后 -->
+      <template v-else>
+        <FocusCelebration
+          v-if="finished?.mode === 'stopwatch'"
+          mode="stopwatch"
+          :celebrate="false"
+        />
+        <FocusObject
+          v-else-if="finished"
+          class="result-object"
+          :kind="visualModeFor(finished, timer.lastFinished?.visualMode)"
+          :time="fmtClock(finished.actualSec)"
+          :elapsed="finished.actualSec"
+          :progress="finished.plannedMin ? finished.actualSec / (finished.plannedMin * 60) : 0"
+          phase="settling"
+        />
+        <div class="sheet-title">已记录</div>
+        <FocusRecordSync v-if="finished?.id" :session-id="finished.id" />
+        <div class="sheet-sub">
+          实际专注
+          <b class="tnum"
+            >{{ Math.floor((finished?.actualSec || 0) / 60) }} 分
+            {{ (finished?.actualSec || 0) % 60 }} 秒</b
+          >
+        </div>
+        <div v-if="finishedTask" class="finished-task-result">
+          <p>关联任务：{{ finishedTask.title }}</p>
+          <p v-if="finishedTask.acceptCriteria">做完的标准：{{ finishedTask.acceptCriteria }}</p>
+          <p v-if="finishedTask.done">此任务已完成</p>
+          <button
+            v-else
+            class="btn btn-outline btn-block mt8"
+            :disabled="completingTask"
+            @click="completeTask(finishedTask)"
+          >
+            已达到标准，标记任务完成
           </button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = false">完成</button>
-        </template>
-      </div>
-    </div>
+        </div>
+        <button class="btn btn-primary btn-block" @click="goMistake">
+          <NotebookPen :size="18" />顺手记一道错题
+        </button>
+        <button class="btn btn-ghost btn-block mt8" autofocus @click="sheet = false">完成</button>
+      </template>
+    </FocusDialog>
 
     <!-- 10 秒专注复盘 -->
     <FocusReviewModal
@@ -896,16 +968,6 @@ function openCustomPlan() {
   flex: 1 1 120px;
   min-width: 0;
   width: auto;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ring-running {
-    animation: active-focus-glow 2.4s ease-in-out infinite;
-  }
-  @keyframes active-focus-glow {
-    50% {
-      filter: drop-shadow(0 0 12px rgba(167, 139, 250, 0.55));
-    }
-  }
 }
 .focus-stats {
   display: grid;
@@ -944,9 +1006,8 @@ function openCustomPlan() {
   padding-top: 4px;
 }
 .notify-btn {
-  margin-left: auto;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 11px;
   border: 1px solid var(--line);
   background: #fff;
@@ -957,53 +1018,83 @@ function openCustomPlan() {
   cursor: pointer;
 }
 
+.focus-workspace {
+  color: var(--focus-ink);
+  --focus-ink: #4e2531;
+  --focus-muted: #70434a;
+  --focus-surface: #fff7f2;
+  --focus-line: #e5c8c5;
+  --focus-action: #ae303c;
+  --focus-selected: #ffded2;
+  --control-bg: var(--focus-surface);
+  --control-border: var(--focus-line);
+  --control-shadow: 0 4px 12px #81362d18;
+  --primary: var(--focus-action);
+  --primary-grad: linear-gradient(135deg, #b72d3e, #a13732);
+  --ink: var(--focus-ink);
+  --sub: var(--focus-muted);
+  --faint: var(--focus-muted);
+  --card: var(--focus-surface);
+  --glass: var(--focus-surface);
+  --line: var(--focus-line);
+}
+.focus-workspace .nav-title {
+  margin: 0;
+}
+.focus-nav-actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.focus-workspace .notify-btn[class] {
+  color: var(--focus-muted);
+}
+.focus-workspace .input::placeholder {
+  color: var(--focus-muted);
+}
 .focus-hero {
-  background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%);
-  border-radius: 20px;
-  padding: 26px 18px 22px;
-  box-shadow: 0 10px 32px rgba(79, 70, 229, 0.25);
+  background: radial-gradient(ellipse at center, #ffd9c7, transparent 73%), var(--focus-surface);
+  border: 1px solid var(--focus-line);
+  border-radius: 24px;
+  padding: 22px 16px;
+  box-shadow: 0 10px 26px #8b3d3420;
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-.focus-hero.sw {
-  background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%);
-}
-/* Hero 顶部模式切换 pills（原型）：白底激活胶囊 */
-.hero-mode-switch {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  margin-bottom: 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-}
-.hero-mode-switch button {
-  border: 0;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.8);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.hero-mode-switch button.active {
-  background: #fff;
-  color: #4338ca;
+  min-width: 0;
 }
 .mock-pace {
   margin-top: 12px;
   max-width: 420px;
   padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
+  border-radius: 12px;
+  background: var(--focus-surface);
+  color: var(--focus-ink);
   font-size: 13px;
   line-height: 1.5;
-  text-align: center;
+}
+.result-object {
+  max-width: 210px;
+}
+@media (prefers-color-scheme: dark) {
+  .focus-workspace {
+    color-scheme: dark;
+    background: #251920;
+    border-radius: 18px;
+    --focus-ink: #fff0e7;
+    --focus-muted: #e5bdb0;
+    --focus-surface: #342029;
+    --focus-line: #69434a;
+    --focus-action: #ffaca2;
+    --focus-selected: #4a2b34;
+    --control-shadow-hover: 0 6px 16px #0e070a5c;
+  }
+  .focus-workspace .focus-hero {
+    background: radial-gradient(ellipse at center, #653336, transparent 69%), #281c23;
+  }
+  .focus-workspace :is(.card, .note-input, .fs-item, .notify-btn, .sheet) {
+    background: var(--focus-surface);
+  }
 }
 .ambient-card {
   margin-top: 12px;
@@ -1043,17 +1134,10 @@ function openCustomPlan() {
   color: var(--faint);
   line-height: 1.6;
 }
-.clock {
-  font-size: 56px;
-  font-weight: 800;
-  color: #fff;
-  letter-spacing: 1px;
-  line-height: 1.1;
-}
 .clock-phase {
   margin-top: 8px;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--focus-muted);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1081,7 +1165,7 @@ function openCustomPlan() {
   font-weight: 700;
   color: #fff;
   background: var(--primary-grad);
-  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.32);
+  box-shadow: 0 8px 20px #8b3d342e;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1090,10 +1174,10 @@ function openCustomPlan() {
 }
 .ctl-end {
   width: 104px;
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  border: 1.5px solid var(--focus-line);
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: var(--focus-surface);
+  color: var(--focus-ink);
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
@@ -1101,40 +1185,42 @@ function openCustomPlan() {
 
 /* 模式切换 */
 .mode-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
   margin-bottom: 12px;
 }
-.mode-btn {
-  border: 1.5px solid var(--line);
-  background: #fff;
-  border-radius: 16px;
-  padding: 13px 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  color: var(--sub);
+.focus-workspace :is(.cfg-label, .nav-title, .sheet-title) {
+  color: var(--focus-ink);
+}
+.focus-workspace .mode-btn[class] {
+  flex: 1 0 auto;
+  min-height: 44px;
+  border: 1px solid var(--focus-line);
+  background: var(--focus-surface);
+  box-shadow: none;
+  border-radius: 11px;
+  padding: 7px 10px;
+  color: var(--focus-muted);
+  font-size: 13px;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
-.mode-btn span {
-  font-size: 14px;
+.focus-workspace .mode-btn.active[class] {
+  background: var(--focus-selected);
+  border-color: var(--focus-action);
+  color: var(--focus-action);
   font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  box-shadow: inset 0 -2px var(--focus-action);
 }
-.mode-btn small {
-  font-size: 12px;
-  color: var(--faint);
-  font-weight: 500;
+.focus-workspace :is(.pill[class], .input[class]) {
+  color: var(--focus-ink);
+  background: var(--focus-surface);
+  border-color: var(--focus-line);
+  box-shadow: none;
 }
-.mode-btn.active {
-  border-color: var(--primary);
-  background: #eef5fd;
-  color: var(--primary-deep);
+.focus-workspace .pill.active[class] {
+  color: #fff;
+  background: var(--primary-grad);
 }
 
 .cfg-head {
@@ -1230,53 +1316,7 @@ function openCustomPlan() {
 .note-input:focus {
   border-color: var(--primary);
 }
-.done-ic {
-  width: 58px;
-  height: 58px;
-  margin: 4px auto 10px;
-  border-radius: 50%;
-  background: #e6f7ef;
-  color: var(--green);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /* 底部弹层 */
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 150;
-  animation: fade 0.15s ease;
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.sheet {
-  width: 100%;
-  max-width: 520px;
-  background: #fff;
-  border-radius: 22px 22px 0 0;
-  padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
-  animation: up 0.2s ease;
-}
-@keyframes up {
-  from {
-    transform: translateY(40px);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
 .sheet-title {
   font-size: 16px;
   font-weight: 800;

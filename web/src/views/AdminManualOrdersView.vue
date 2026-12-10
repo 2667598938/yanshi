@@ -110,7 +110,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="ub-studio">
     <div class="nav">
       <button class="back" @click="router.push('/admin/commerce')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">人工订单</div>
@@ -458,4 +458,9 @@ textarea {
   text-align: center;
   color: var(--muted, #777);
 }
+</style>
+
+<style scoped>
+.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .toolbar{gap:8px;flex-wrap:wrap;}.ub-studio .row{padding-block:12px;}.ub-studio .r1,.ub-studio .r2,.ub-studio .detail-head{gap:8px;flex-wrap:wrap;}.ub-studio .mono{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}.ub-studio .kv{gap:8px;}.ub-studio .proof{border-radius:10px;max-width:100%;}.ub-studio .gift-form{min-width:0;}.ub-studio .actions .danger{border-color:#d15c67;}
 </style>

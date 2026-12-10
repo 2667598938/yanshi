@@ -94,6 +94,47 @@ def test_targeted_user_notice_only_reaches_selected_user(client):
     assert all(item["title"] != "定向学习福利" for item in outsider_messages)
 
 
+def test_active_notice_limit_applies_after_placement_and_audience(client):
+    ah = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    user = member(client, ah, "notice-placement@test.com")
+    uh = h(user["access_token"])
+    user_id = user["user"]["id"]
+    home = create_notice(client, ah, title="首页公告", placements=["home"], priority=1)
+    publish(client, ah, home["id"])
+    for index in range(32):
+        popup = create_notice(client, ah, title=f"弹窗 {index}", placements=["popup"], priority=99)
+        publish(client, ah, popup["id"])
+        if index + 1 in (29, 30, 32):
+            feed = client.get("/api/v1/notices/active?placement=home", headers=uh)
+            assert [row["id"] for row in feed.json()["data"]] == [home["id"]]
+
+    targeted = create_notice(
+        client,
+        ah,
+        title="定向首页公告",
+        placements=["home"],
+        audience="user",
+        audience_value=[user_id],
+        priority=0,
+    )
+    publish(client, ah, targeted["id"])
+    other_user = create_notice(
+        client,
+        ah,
+        title="其他用户首页公告",
+        placements=["home"],
+        audience="user",
+        audience_value=[user_id + 1000],
+        priority=100,
+        pinned=True,
+    )
+    publish(client, ah, other_user["id"])
+    feed = client.get("/api/v1/notices/active?placement=home", headers=uh)
+    assert [row["id"] for row in feed.json()["data"]] == [targeted["id"], home["id"]]
+    popups = client.get("/api/v1/notices/active?placement=popup", headers=uh).json()["data"]
+    assert [row["title"] for row in popups] == [f"弹窗 {index}" for index in range(31, 1, -1)]
+
+
 def test_published_notice_cannot_be_edited_and_can_be_revoked(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])

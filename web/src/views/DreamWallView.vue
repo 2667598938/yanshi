@@ -1,10 +1,11 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useSchoolsStore } from '../stores/schools'
 import SchoolBullets from '../components/SchoolBullets.vue'
 import BlobImage from '../components/BlobImage.vue'
+import CampusAlbum from '../components/CampusAlbum.vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ArrowLeft, MapPin, Quote, ChevronRight, Upload } from 'lucide-vue-next'
+import { ArrowLeft, MapPin, ChevronRight, Upload } from 'lucide-vue-next'
 import { SCHOOL_MAP } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
 import { schoolApi, attachmentApi } from '../api'
@@ -23,6 +24,8 @@ const schools = ref([])
 const catalog = useSchoolsStore()
 const active = ref(null)
 const albumIndex = ref(0)
+const fullscreen = ref(false)
+let albumTrigger
 // P2：墙上直接上传自己的梦校图（只用本地图片与用户上传，不爬取官网图片）。
 // 3 步：点上传 → 选图 → 保存后显示在墙上。上传即保存，不用再去管理页点保存。
 const uploading = ref(false)
@@ -74,14 +77,29 @@ const image = computed(
 let interval
 let alive = true
 let lastManual = 0
-function pickSchool(school) {
+function pickSchool(school, trigger = null) {
+  albumTrigger = trigger
   active.value = school
   albumIndex.value = 0
   lastManual = Date.now()
 }
+function holdCarousel() {
+  lastManual = Date.now()
+}
+function updateFullscreen(value) {
+  fullscreen.value = value
+  holdCarousel()
+}
 function pickAlbum(index) {
   albumIndex.value = index
-  lastManual = Date.now()
+  holdCarousel()
+}
+async function closeAlbum() {
+  active.value = null
+  fullscreen.value = false
+  await nextTick()
+  albumTrigger?.focus({ preventScroll: true })
+  albumTrigger = null
 }
 function merge(rows) {
   if (!Array.isArray(rows)) return
@@ -109,14 +127,18 @@ watch(
   () => catalog.rows,
   (rows) => {
     merge(rows)
-    if (active.value)
-      active.value = schools.value.find((row) => row.key === active.value.key) || null
+    if (active.value) {
+      const fresh = schools.value.find((row) => row.key === active.value.key)
+      if (fresh) active.value = fresh
+      else void closeAlbum()
+    }
   },
 )
 onMounted(async () => {
   interval = setInterval(() => {
     // 自动轮播只属于当前梦校：点开别的学校只手动切图，不自动转。
     if (
+      !fullscreen.value &&
       !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches &&
       active.value &&
       active.value.key === dreamKey.value &&
@@ -139,7 +161,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">梦校墙</div>
@@ -190,7 +212,21 @@ onBeforeUnmount(() => {
           还没有选定梦校：先选定梦校，再上传它的校园图，轮播会围着它转。
         </p>
       </div>
-      <div v-if="!schools.length" class="card wall-empty">
+      <div v-if="!catalog.hasSnapshot" class="card wall-empty" aria-live="polite">
+        <span class="wall-empty-ic"><MapPin :size="26" aria-hidden="true" /></span>
+        <div class="empty-title">
+          {{ catalog.loading ? '正在读取梦校墙' : '暂时无法读取梦校墙' }}
+        </div>
+        <button
+          v-if="!catalog.loading"
+          type="button"
+          class="btn btn-outline"
+          @click="catalog.load(true)"
+        >
+          重试读取院校
+        </button>
+      </div>
+      <div v-else-if="!schools.length" class="card wall-empty">
         <span class="wall-empty-ic"><MapPin :size="26" /></span>
         <div class="empty-title">还没有梦校</div>
         <div class="empty-sub">
@@ -207,7 +243,8 @@ onBeforeUnmount(() => {
           class="school-card"
           :class="{ 'is-dream': s.key === dreamKey }"
           :style="{ '--sc': s.color }"
-          @click="pickSchool(s)"
+          aria-haspopup="dialog"
+          @click="pickSchool(s, $event.currentTarget)"
         >
           <BlobImage class="sc-view" :src="s.view" :alt="s.name" />
           <span v-if="s.key === dreamKey" class="dream-badge">我的梦校</span>
@@ -229,33 +266,16 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="active" class="mask" @click.self="active = null">
-      <div class="sheet" :style="{ '--sc': active.color }">
-        <BlobImage :key="image" class="big-view" :src="image" :alt="active.name" />
-        <div class="big-body">
-          <BlobImage class="big-logo" :src="active.logo" :alt="active.name" />
-          <div>
-            <div class="big-name">{{ active.name }}</div>
-            <div class="big-city"><MapPin :size="12" />{{ active.city }}</div>
-          </div>
-        </div>
-        <div v-if="active.album?.length > 1" class="motto">
-          <button
-            v-for="(key, i) in active.album"
-            :key="key"
-            class="btn btn-outline btn-sm"
-            @click="pickAlbum(i)"
-          >
-            {{ i + 1 }}
-          </button>
-        </div>
-        <p v-if="active.description || active.info?.description">
-          {{ active.description || active.info?.description }}
-        </p>
-        <div class="motto"><Quote :size="15" />{{ active.motto }}</div>
-        <button class="btn btn-ghost btn-block" @click="active = null">收好，继续学</button>
-      </div>
-    </div>
+    <CampusAlbum
+      v-if="active"
+      :school="active"
+      :image="image"
+      :index="albumIndex % (active.album?.length || 1)"
+      @close="closeAlbum"
+      @select="pickAlbum"
+      @interaction="holdCarousel"
+      @fullscreen="updateFullscreen"
+    />
   </div>
 </template>
 
@@ -461,68 +481,6 @@ onBeforeUnmount(() => {
   color: #c9d2df;
   flex-shrink: 0;
 }
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.5);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 150;
-}
-.sheet {
-  width: 100%;
-  max-width: 520px;
-  background: #fff;
-  border-radius: 22px 22px 0 0;
-  overflow: hidden;
-  padding-bottom: calc(18px + env(safe-area-inset-bottom));
-}
-.big-view {
-  width: 100%;
-  height: 190px;
-  object-fit: cover;
-  display: block;
-}
-.big-body {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 16px 18px 0;
-}
-.big-logo {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid var(--sc);
-}
-.big-name {
-  font-size: 16px;
-  font-weight: 800;
-}
-.big-city {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  color: var(--faint);
-  margin-top: 2px;
-}
-.motto {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 14px 18px;
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--sc);
-  font-weight: 600;
-}
-.sheet .btn {
-  width: calc(100% - 36px);
-  margin: 0 18px;
-}
 @media (min-width: 960px) {
   .nav,
   .page {
@@ -549,4 +507,9 @@ onBeforeUnmount(() => {
     height: auto;
   }
 }
+</style>
+
+<style scoped>
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .school-grid{gap:14px;}.ub-r2 .school-card{border-radius:17px;overflow:hidden;border:1px solid var(--line);transition:border-color .2s,box-shadow .2s;}.ub-r2 .school-card.is-dream{border:2px solid var(--primary);}.ub-r2 .sc-view{transition:transform .45s cubic-bezier(.2,.8,.2,1);}.ub-r2 :is(.sc-name,.wh-title){overflow-wrap:anywhere;}.ub-r2 .wall-tools{flex-wrap:wrap;gap:8px;}.ub-r2 .wh-countdown{font-variant-numeric:tabular-nums;letter-spacing:-.04em;}@media(hover:hover) and (pointer:fine){.ub-r2 .school-card:hover .sc-view{transform:scale(1.035);}.ub-r2 .school-card:hover{box-shadow:0 8px 22px #243a5e14;}}@media(max-width:520px){.ub-r2 .school-grid{gap:8px;}}
 </style>

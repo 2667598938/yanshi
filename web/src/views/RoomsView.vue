@@ -137,7 +137,7 @@ function openJoinSheet() {
 </script>
 
 <template>
-  <div>
+  <div class="ub-r2">
     <CopyFallback v-model="manualCopy" />
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
@@ -775,4 +775,10 @@ function openJoinSheet() {
   border-color: rgba(79, 70, 229, 0.5);
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
 }
+</style>
+
+<style scoped>
+/* R2: preserve existing business events, permissions and data. */
+.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-r2 .room-top-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.ub-r2 .room-card{border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 16px #243a5e08;transition:border-color .2s,box-shadow .2s;}.ub-r2 .rc-icon{border-radius:13px;}.ub-r2 .rc-name{font-weight:650;overflow-wrap:anywhere;}.ub-r2 .rc-main{min-width:0;}.ub-r2 .rc-intro{line-height:1.7;}.ub-r2 .rc-foot{flex-wrap:wrap;gap:8px;}.ub-r2 .rc-arrow{transition:transform .2s;}@media(hover:hover){.ub-r2 .room-card:hover{border-color:var(--primary);}.ub-r2 .room-card:hover .rc-arrow{transform:translateX(3px);}}
 </style>

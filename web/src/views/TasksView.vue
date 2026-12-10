@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, reactive, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ChevronLeft,
@@ -12,12 +12,13 @@ import {
   ListChecks,
 } from 'lucide-vue-next'
 import SubjectIcon from '../components/SubjectIcon.vue'
+import TaskWeekPlanner from '../components/TaskWeekPlanner.vue'
 import { useTasksStore } from '../stores/tasks'
 import { useSubjectsStore } from '../stores/subjects'
 import { useClockStore } from '../stores/clock'
 import { useTimerStore } from '../stores/timer'
 import { PHASES, PHASE_MAP } from '../data/subjects'
-import { todayKey, mdWeekLabel } from '../utils/date'
+import { todayKey, mdWeekLabel, isDayKey } from '../utils/date'
 import { useToast } from '../composables/useToast'
 
 defineProps({ guest: Boolean })
@@ -29,16 +30,52 @@ const clock = useClockStore()
 const timer = useTimerStore()
 const taskEffort = computed(() => timer.taskSeconds || {})
 const { toast } = useToast()
+const changingCompletion = reactive(new Set())
 
 const saving = ref(false)
+const scheduleDate = computed(() => {
+  const day = router.currentRoute?.value?.query?.schedule
+  return isDayKey(day) ? day : ''
+})
+const schedulePeriod = computed(() => {
+  const requested = router.currentRoute?.value?.query?.period
+  return scheduleDate.value && ['day', 'month'].includes(requested) ? requested : 'week'
+})
+const view = ref('list')
+watch(scheduleDate, (date) => (view.value = date ? 'calendar' : 'list'), { immediate: true })
 const sheet = ref(false)
+const editor = ref(null)
+const titleInput = ref(null)
+let calendarEditTrigger
 const editingId = ref(null)
 const fTitle = ref('')
 const fSubject = ref('')
 const fPhase = ref('custom')
 const fCriteria = ref('')
 const fDue = ref(todayKey())
+const fScheduledDay = ref('')
+const confirmedLateSchedule = ref(false)
 const fEstimated = ref(0)
+const editedTask = computed(() => tasks.list.find((task) => task.id === editingId.value))
+const scheduleAfterDeadline = computed(() =>
+  Boolean(fDue.value && fScheduledDay.value > fDue.value),
+)
+watch([fScheduledDay, fDue], () => (confirmedLateSchedule.value = false))
+watch(
+  sheet,
+  (open) => {
+    if (view.value !== 'calendar') return
+    if (open) {
+      calendarEditTrigger = document.activeElement
+      editor.value.showModal()
+      titleInput.value?.focus()
+    } else {
+      calendarEditTrigger?.focus()
+      calendarEditTrigger = null
+    }
+  },
+  { flush: 'post' },
+)
 
 const today = computed(() => clock.today)
 const overdue = computed(() => tasks.open.filter((t) => t.dueDate && t.dueDate < today.value))
@@ -82,13 +119,14 @@ function dateLabel(key) {
   return mdWeekLabel(key)
 }
 
-function openAdd() {
+function openAdd(scheduledDay = '') {
   editingId.value = null
   fTitle.value = ''
   fSubject.value = subjects.active[0]?.id || 'other'
   fPhase.value = 'custom'
   fCriteria.value = ''
-  fDue.value = today.value
+  fScheduledDay.value = scheduledDay
+  fDue.value = scheduledDay ? '' : today.value
   fEstimated.value = 0
   sheet.value = true
 }
@@ -98,18 +136,29 @@ function openEdit(t) {
   fSubject.value = t.subjectId
   fPhase.value = t.phase
   fCriteria.value = t.acceptCriteria || ''
+  fScheduledDay.value = ''
   fDue.value = t.dueDate ?? ''
   fEstimated.value = t.estimatedMin || 0
   sheet.value = true
 }
-function focusTask(task) {
+async function focusTask(task, calendarDay, calendarPeriod) {
+  if (calendarDay) {
+    const current = router.currentRoute.value
+    await router.replace({
+      query: {
+        ...current.query,
+        schedule: calendarDay,
+        period: calendarPeriod === 'week' ? undefined : calendarPeriod,
+      },
+    })
+  }
   router.push({
     path: '/focus',
     query: { taskId: task.id, subjectId: task.subjectId, content: task.title.slice(0, 100) },
   })
 }
 async function save() {
-  if (saving.value) return
+  if (saving.value || (scheduleAfterDeadline.value && !confirmedLateSchedule.value)) return
   if (!fTitle.value.trim()) {
     toast('请填写任务标题')
     return
@@ -128,7 +177,9 @@ async function save() {
       await tasks.update(editingId.value, payload)
       toast('已更新任务')
     } else {
-      await tasks.add(payload)
+      await tasks.add(
+        fScheduledDay.value ? { ...payload, scheduledDay: fScheduledDay.value } : payload,
+      )
       toast('已添加任务')
     }
     sheet.value = false
@@ -139,11 +190,16 @@ async function save() {
   }
 }
 async function toggleTask(task) {
+  if (changingCompletion.has(task.id)) return
+  changingCompletion.add(task.id)
   const wasDone = task.done
   try {
     await tasks.toggle(task.id)
+    toast(wasDone ? '已重开任务' : '已完成任务')
   } catch {
     toast(wasDone ? '任务重开失败，请重试' : '任务完成失败，请重试')
+  } finally {
+    changingCompletion.delete(task.id)
   }
 }
 async function remove(id) {
@@ -168,10 +224,28 @@ async function remove(id) {
         {{ guest ? '任务保存在此浏览器。登录后仍保留在游客空间。' : '用验收标准检验，不只看时长' }}
       </div>
     </div>
+    <div v-if="!sheet" class="task-view-switch" role="group" aria-label="任务视图">
+      <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'">列表</button>
+      <button type="button" :aria-pressed="view === 'calendar'" @click="view = 'calendar'">
+        排期日历
+      </button>
+    </div>
   </div>
 
-  <div class="task-workspace">
-    <div class="page">
+  <div class="task-workspace unbound-r2" :class="{ 'calendar-workspace': view === 'calendar' }">
+    <TaskWeekPlanner
+      v-if="view === 'calendar'"
+      :today="today"
+      :selected-date="scheduleDate"
+      :selected-period="schedulePeriod"
+      :changing-completion="changingCompletion"
+      :allow-focus="!guest"
+      @add="openAdd"
+      @edit="openEdit"
+      @focus="focusTask"
+      @toggle="toggleTask"
+    />
+    <div v-else class="page">
       <!-- 今日完成率 -->
       <div class="rate-card">
         <div class="rate-l">
@@ -185,13 +259,14 @@ async function remove(id) {
         </div>
         <div class="rate-r">
           <div>今天 {{ todayCompleted }}/{{ todayTotal }} 项</div>
+          <div v-if="todayRate !== null" class="ub-task-meter" role="progressbar" aria-label="今日计划完成率" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="todayRate"><span :style="{ width: Math.max(0, Math.min(100, todayRate)) + '%' }"></span></div>
           <div v-if="overdue.length" class="overdue">
             <AlertTriangle :size="13" /> {{ overdue.length }} 项已逾期
           </div>
         </div>
       </div>
 
-      <button class="btn btn-primary btn-block mt12" @click="openAdd">
+      <button class="btn btn-primary btn-block mt12" @click="openAdd()">
         <Plus :size="18" />新建任务
       </button>
 
@@ -203,7 +278,7 @@ async function remove(id) {
             <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
               <Check :size="15" :stroke-width="3" />
             </button>
-            <div class="task-body" @click="openEdit(t)">
+            <div class="task-body" role="button" tabindex="0" :aria-label="`编辑任务：${t.title}`" @keydown.enter.self.prevent="openEdit(t)" @keydown.space.self.prevent="openEdit(t)" @click="openEdit(t)">
               <div class="task-title danger">{{ t.title }}</div>
               <div class="task-crit">
                 已投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟 · 预估
@@ -254,7 +329,7 @@ async function remove(id) {
           <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
             <Check :size="15" :stroke-width="3" />
           </button>
-          <div class="task-body" @click="openEdit(t)">
+          <div class="task-body" role="button" tabindex="0" :aria-label="`编辑任务：${t.title}`" @keydown.enter.self.prevent="openEdit(t)" @keydown.space.self.prevent="openEdit(t)" @click="openEdit(t)">
             <div class="task-title">{{ t.title }}</div>
             <div class="task-crit">
               已投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟 · 预估
@@ -300,7 +375,7 @@ async function remove(id) {
             <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
               <Check :size="15" :stroke-width="3" />
             </button>
-            <div class="task-body" @click="openEdit(t)">
+            <div class="task-body" role="button" tabindex="0" :aria-label="`编辑任务：${t.title}`" @keydown.enter.self.prevent="openEdit(t)" @keydown.space.self.prevent="openEdit(t)" @click="openEdit(t)">
               <div class="task-title">{{ t.title }}</div>
               <div class="task-crit">
                 已投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟 · 预估
@@ -363,12 +438,35 @@ async function remove(id) {
     </div>
 
     <!-- 新建/编辑 -->
-    <div v-if="sheet" class="mask task-editor-mask" @click.self="sheet = false">
+    <component
+      v-if="sheet"
+      :is="view === 'calendar' ? 'dialog' : 'div'"
+      ref="editor"
+      :class="view === 'calendar' ? 'calendar-editor' : 'mask task-editor-mask'"
+      :aria-labelledby="view === 'calendar' ? 'task-editor-title' : undefined"
+      @click.self="!saving && (sheet = false)"
+      @cancel.prevent="!saving && (sheet = false)"
+    >
       <div class="sheet">
-        <div class="sheet-title">{{ editingId ? '编辑任务' : '新建任务' }}</div>
+        <div id="task-editor-title" class="sheet-title">
+          {{ editingId ? '编辑任务' : '新建任务' }}
+        </div>
+        <p
+          v-if="editedTask?.originalScheduledDay || editedTask?.scheduledDay"
+          class="task-schedule-summary"
+        >
+          排期 {{ editedTask.scheduledDay ? mdWeekLabel(editedTask.scheduledDay) : '待排' }}
+          <span v-if="editedTask.originalScheduledDay">
+            · 原定 {{ mdWeekLabel(editedTask.originalScheduledDay) }}
+          </span>
+        </p>
+        <p v-else-if="fScheduledDay" class="task-schedule-summary">
+          排期 {{ mdWeekLabel(fScheduledDay) }}
+        </p>
 
         <div class="f-label">任务标题</div>
         <input
+          ref="titleInput"
           v-model="fTitle"
           class="input"
           placeholder="如：高数极限章节习题做完"
@@ -433,13 +531,23 @@ async function remove(id) {
           </div>
         </div>
 
-        <button class="btn btn-primary btn-block mt16" :disabled="saving" @click="save">
+        <label v-if="scheduleAfterDeadline" class="schedule-warning">
+          <input v-model="confirmedLateSchedule" type="checkbox" />
+          排期晚于截止日，仍按所选日期排期
+        </label>
+        <button
+          class="btn btn-primary btn-block mt16"
+          :disabled="saving || (scheduleAfterDeadline && !confirmedLateSchedule)"
+          @click="save"
+        >
           <Check :size="18" />保存
         </button>
-        <button class="btn btn-ghost btn-block mt8" @click="sheet = false">取消</button>
+        <button class="btn btn-ghost btn-block mt8" :disabled="saving" @click="sheet = false">
+          取消
+        </button>
       </div>
-    </div>
-    <aside v-if="!sheet" class="workspace-placeholder">
+    </component>
+    <aside v-if="!sheet && view === 'list'" class="workspace-placeholder">
       <ListChecks :size="32" />
       <h3>把目标拆成今天能完成的事</h3>
       <p>
@@ -461,6 +569,79 @@ async function remove(id) {
 </template>
 
 <style scoped>
+.task-workspace.calendar-workspace {
+  display: block;
+  padding: 0;
+}
+.calendar-editor {
+  width: min(520px, calc(100% - 28px));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: inherit;
+}
+.calendar-editor::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  .calendar-editor {
+    --bg: #141f34;
+    --card: #1d2b44;
+    --ink: #eff3ff;
+    --sub: #bcc9e1;
+    --faint: #a5b3d1;
+    --line: #39486a;
+    --primary: #b5c1ff;
+    --primary-deep: #c2cbff;
+    color: var(--ink);
+    color-scheme: dark;
+  }
+  .calendar-editor .sheet {
+    background: var(--bg);
+  }
+  .calendar-editor :is(.input, .criteria-input, .pill:not(.active), .stepper button, .btn-ghost) {
+    color: var(--ink);
+    background: var(--card);
+    border-color: var(--line);
+  }
+}
+.task-view-switch {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.task-view-switch button {
+  min-height: 40px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sub);
+  font-size: 13px;
+}
+.task-view-switch button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+}
+.task-schedule-summary {
+  margin: 0 0 10px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.schedule-warning {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--primary-deep);
+  font-size: 13px;
+}
 .form-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -738,4 +919,42 @@ async function remove(id) {
   font-size: 14px;
   font-weight: 700;
 }
+</style>
+
+<style scoped>
+/* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
+@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
+@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+@media(prefers-reduced-motion:reduce) {
+  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+}
+.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
+.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
+.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
+.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
+.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
+.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
+.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
+.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
+.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
+.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
+.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
+.unbound-r2 .btn-primary { background:var(--ub-blue); }
+.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
+@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
+.unbound-r2 .rate-card {background:var(--ub-panel);color:var(--ink);border:1px solid var(--ub-stroke);box-shadow:0 5px 22px #243a5e08;gap:16px;}
+.unbound-r2 .rate-num {color:var(--ub-blue);font-size:clamp(28px,4vw,42px);font-weight:650;letter-spacing:-.04em;}
+.unbound-r2 .rate-cap,.unbound-r2 .rate-l small {color:var(--ub-muted);opacity:1;}
+.unbound-r2 .rate-r {min-width:95px;}
+.unbound-r2 .overdue {color:#c94e5d;}
+.ub-task-meter {width:100%;height:7px;background:var(--ub-stroke);border-radius:999px;overflow:hidden;margin-bottom:9px;}
+.ub-task-meter span {display:block;height:100%;background:var(--ub-blue);border-radius:inherit;transform-origin:left;animation:ub-r2-grow-x .55s both;transition:width .45s;}
+.unbound-r2 .task-row {padding:14px 2px;gap:9px;}
+.unbound-r2 .task-body {min-width:0;cursor:pointer;border-radius:7px;}
+.unbound-r2 .task-title {overflow-wrap:anywhere;}
+.unbound-r2 :is(.edit,.del,.check) {min-width:36px;min-height:36px;transition:background .18s,transform .18s;}
+.unbound-r2 :is(.edit,.del,.check):active {transform:scale(.94);}
+@media(max-width:520px){.unbound-r2 .task-row{flex-wrap:wrap;}.unbound-r2 .task-body{flex:1 1 calc(100% - 48px);}.unbound-r2 .task-row .edit,.unbound-r2 .task-row .del{margin-top:0;}.unbound-r2 .rate-card{padding:15px;}}
 </style>

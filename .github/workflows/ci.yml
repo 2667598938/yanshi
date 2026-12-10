@@ -89,6 +89,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, Node 24; verified 2026-10-29
       - name: 构建镜像并验证生产路径
         run: bash deploy/azure/ci-smoke.sh
+      - name: 以镜像摘要验证阿里云发布、重复更新和备份恢复
+        run: bash deploy/aliyun/ci-smoke.sh
 
   coordination:
     name: 四人任务队列与审查规则

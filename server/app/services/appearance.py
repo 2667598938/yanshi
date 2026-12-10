@@ -9,7 +9,7 @@ from ..models.appearance import SiteThemeVersion
 from ..time import utcnow
 
 DEFAULT_CONFIG = {
-    "brand_name": "研时",
+    "brand_name": "Unbound",
     "tagline": "每一份坚持，都在靠近理想。",
     "nav_subtitle": "沉潜一日，功不唐捐",
     "hero_title": "沉潜一日，功不唐捐。",
@@ -17,11 +17,11 @@ DEFAULT_CONFIG = {
     "hero_image_url": "",
     "hero_cta_label": "开始一次专注",
     "hero_cta_path": "/focus",
-    "primary_color": "#4f46e5",
+    "primary_color": "#2866d2",
     "accent_color": "#8b5cf6",
-    "background_color": "#f2f5ff",
-    "wash_color": "#e0e7ff",
-    "footer_text": "研时 · 专注每一天",
+    "background_color": "#f5f7fb",
+    "wash_color": "#e7efff",
+    "footer_text": "Unbound · 专注每一天",
     "show_home_hero": False,
 }
 FIELDS = set(DEFAULT_CONFIG)
@@ -146,8 +146,7 @@ def create(db, name, config, admin_id):
         created_by=admin_id,
     )
     db.add(row)
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return _payload(row)
 
 
@@ -161,8 +160,7 @@ def patch(db, row, name, config):
         row.name = clean
     if config is not None:
         row.config = normalize_config(config)
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return _payload(row)
 
 
@@ -174,8 +172,7 @@ def publish(db, row):
         old.status = "archived"
     row.status = "published"
     row.published_at = utcnow()
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return _payload(row)
 
 
@@ -195,6 +192,5 @@ def rollback(db, source, admin_id):
         published_at=utcnow(),
     )
     db.add(row)
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return _payload(row)

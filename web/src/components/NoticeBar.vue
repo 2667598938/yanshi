@@ -1,32 +1,59 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bell, ChevronRight, X } from 'lucide-vue-next'
 import { noticeApi } from '../api'
 import { useLiveEventsStore } from '../stores/liveEvents'
+import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
 const live = useLiveEventsStore()
+const auth = useAuthStore()
 const items = ref([])
-const dismissed = ref(new Set())
+const storageKey = `unbound:home-notices:dismissed:${auth.user?.id}`
+const dismissed = new Set()
+try {
+  const saved = JSON.parse(sessionStorage.getItem(storageKey) || '[]')
+  if (Array.isArray(saved)) saved.forEach((id) => dismissed.add(id))
+} catch {
+  // The current page can still hide notices when session storage is unavailable.
+}
 let loading = false
+let reloadPending = false
+let active = true
 const visible = computed(() => items.value.slice(0, 3))
 async function load() {
-  if (loading) return
+  if (!active) return
+  if (loading) {
+    reloadPending = true
+    return
+  }
   loading = true
   try {
     const rows = await noticeApi.active('home')
-    items.value = rows.filter((x) => !dismissed.value.has(x.id))
+    items.value = rows.filter((x) => !dismissed.has(x.id))
   } catch {
     items.value = []
   } finally {
     loading = false
+    if (reloadPending) {
+      reloadPending = false
+      void load()
+    }
   }
 }
 onMounted(load)
+onBeforeUnmount(() => {
+  active = false
+})
 watch(() => live.noticesSeq, load)
 function hide(item) {
-  dismissed.value.add(item.id)
+  dismissed.add(item.id)
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify([...dismissed]))
+  } catch {
+    // Keep the in-memory dismissal for this visit.
+  }
   items.value = items.value.filter((x) => x.id !== item.id)
 }
 function open(item) {

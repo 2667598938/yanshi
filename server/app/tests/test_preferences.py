@@ -34,6 +34,10 @@ def test_profile_sync_updates_only_editable_fields_and_is_versioned(client):
         ("profile", {"vip_until": "2099-01-01"}),
         ("preferences", {"longBreakEvery": 9}),
         ("preferences", {"focusMin": 4}),
+        ("preferences", {"planningBudgetMin": -1}),
+        ("preferences", {"planningBudgetMin": 1441}),
+        ("preferences", {"planningBudgetMin": 15.5}),
+        ("preferences", {"planningBudgetMin": True}),
         ("preferences", {"apiKey": "secret"}),
     ],
 )
@@ -55,6 +59,20 @@ def test_learning_preferences_defaults_and_long_break_boundary(client):
         "longBreakMin": 15,
         "longBreakEvery": 8,
     }
+
+
+def test_explicit_planning_budget_survives_legacy_preferences_write_and_can_be_cleared(client):
+    h = headers(client)
+    initial = write(client, h, "preferences", {"planningBudgetMin": 150})
+    assert initial.status_code == 200
+    legacy = write(client, h, "preferences", {"focusMin": 40}, revision=1)
+    assert legacy.status_code == 200
+    value = legacy.json()["data"]["changed"][0]["record"]["value"]
+    assert value["planningBudgetMin"] == 150
+    assert value["focusMin"] == 40
+    cleared = write(client, h, "preferences", {**value, "planningBudgetMin": 0}, revision=2)
+    assert cleared.status_code == 200
+    assert cleared.json()["data"]["changed"][0]["record"]["value"]["planningBudgetMin"] == 0
 
 
 def test_email_three_requests_per_five_minutes(client, monkeypatch):

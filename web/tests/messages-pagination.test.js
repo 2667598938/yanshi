@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
 import MessagesView from '../src/views/MessagesView.vue'
 import { messageApi } from '../src/api'
+import { useLiveEventsStore } from '../src/stores/liveEvents'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
@@ -13,7 +15,12 @@ vi.mock('../src/api', () => ({
   messageApi: { list: vi.fn(), read: vi.fn(), readAll: vi.fn() },
 }))
 
+vi.mock('../src/stores/liveEvents', () => ({
+  useLiveEventsStore: vi.fn(),
+}))
+
 it('消息中心可加载更早消息，并说明未读数与全部已读的范围', async () => {
+  useLiveEventsStore.mockReturnValue(reactive({ messagesSeq: 0 }))
   const newest = Array.from({ length: 50 }, (_, i) => ({
     id: 55 - i,
     title: `消息${55 - i}`,
@@ -43,5 +50,33 @@ it('消息中心可加载更早消息，并说明未读数与全部已读的范�
   expect(messageApi.list).toHaveBeenLastCalledWith(50, 6)
   expect(wrapper.findAll('.msg-row')).toHaveLength(55)
   expect(wrapper.text()).toContain('消息1')
+  wrapper.unmount()
+})
+
+it('详情打开时合并多次刷新请求，关闭详情后补读，列表就绪后再响应重连', async () => {
+  const live = reactive({ messagesSeq: 0 })
+  useLiveEventsStore.mockReturnValue(live)
+  const first = { id: 1, title: '正在阅读', kind: 'system', is_read: true }
+  const second = { id: 2, title: '阅读期间收到', kind: 'system', is_read: false }
+  const third = { id: 3, title: '重连前收到', kind: 'system', is_read: false }
+  messageApi.list.mockClear()
+  messageApi.list
+    .mockResolvedValueOnce([first])
+    .mockResolvedValueOnce([second, first])
+    .mockResolvedValueOnce([third, second, first])
+  const wrapper = mount(MessagesView)
+  await flushPromises()
+  await wrapper.get('.msg-row').trigger('click')
+  live.messagesSeq += 2
+  await flushPromises()
+  expect(wrapper.get('.detail-title').text()).toBe(first.title)
+  expect(messageApi.list).toHaveBeenCalledTimes(1)
+  await wrapper.get('.sheet button').trigger('click')
+  await flushPromises()
+  expect(messageApi.list).toHaveBeenCalledTimes(2)
+  expect(wrapper.get('.msg-title').text()).toBe(second.title)
+  live.messagesSeq += 1
+  await flushPromises()
+  expect(wrapper.get('.msg-title').text()).toBe(third.title)
   wrapper.unmount()
 })

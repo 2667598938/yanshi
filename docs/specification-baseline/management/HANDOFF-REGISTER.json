@@ -450,6 +450,29 @@
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
     "references": [
       {
+        "date": "2026-12-09",
+        "task_id": "aliyun-unbound-integration",
+        "role": "codex-current",
+        "state": "draft_release_candidate",
+        "pr": 229,
+        "branch": "release/aliyun-unbound-integration",
+        "workspace": "/workspace/yanshi",
+        "code_base_ref": "c206e219f35026ea460ee77f0e3dd81d1520bc66",
+        "head_sha": "e614ff8730122ec3412ee56c406f645b54df28a4",
+        "deployment_check_base": "e13d8a96c47ba1f5c17e0dee80bb5686eb729194",
+        "deployment_check_base_ci": "https://github.com/2667598938/yanshi/actions/runs/48312506806",
+        "deployment_script_sha": "503291eb6c19ef023eba37c8741996f0a9e03e16",
+        "aliyun_ci_evidence": "https://github.com/2667598938/yanshi/actions/runs/48479936772/job/148924759315",
+        "source_refs": [
+          "53f13f47cbf98fa842e156ca7e20c92200030ff4",
+          "88653964b6f68f3b58a4c485c4cfe3c771303768"
+        ],
+        "evidence": "https://github.com/2667598938/yanshi/pull/229",
+        "local_verification": "隔离 HTTPS 和 SMTP 验证注册、桌面与移动端登录、任务同步、专注结算及头像读写；已从 SQLite 备份恢复学习记录并逐字节核对附件。",
+        "audit_status": "pending",
+        "next_action": "核对 PR 最新提交的 Linux 容器验收（含阿里云首次发布、重复更新、路径错误和恢复），完成独立审查。合并后从 main 对应发布记录取 API 和 Web 摘要，在 ECS 核验 HTTPS 版本及真实 QQ 邮箱送达。"
+      },
+      {
         "task_id": "4C-ID-001",
         "role": "codex-2",
         "pr": 32,

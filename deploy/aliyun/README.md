@@ -36,7 +36,7 @@
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y ca-certificates curl
+sudo apt install -y ca-certificates curl python3
 curl -fsSL https://get.docker.com | sudo sh
 sudo systemctl enable --now docker
 sudo docker version && sudo docker compose version   # Compose 需 2.30+
@@ -68,7 +68,7 @@ sudo install -m 0750 deploy/aliyun/deploy.sh /usr/local/sbin/yanshi-deploy
 sudo install -m 0750 deploy/aliyun/backup.sh /usr/local/sbin/yanshi-backup
 sudo install -m 0644 deploy/aliyun/yanshi-backup.service /etc/systemd/system/
 sudo install -m 0644 deploy/aliyun/yanshi-backup.timer /etc/systemd/system/
-sudo install -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yanshi-security-headers.conf
+sudo install -D -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yanshi-security-headers.conf
 ```
 
 编辑 `/etc/yanshi/server.env`，至少替换：
@@ -81,6 +81,8 @@ sudo install -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yan
 - `SUPPORT_AUTO_DISPATCH=true` 开启客服自动派单；关闭时保留管理员回复自动认领。
 
 `IMAGE_STORAGE=local` 使用数据卷保存图片；如改七牛，填写 AK/SK/bucket，并另做对象备份。
+
+从旧实例或非 Compose 安装迁入时，先核对旧库和附件目录，暂停写入，做最终备份并恢复到新卷。将 `DATABASE_URL` 指向卷内恢复的数据库文件，将 `IMAGE_DIRECTORY` 指向恢复的附件目录，抽查已有账号、任务和头像后再切流。空卷上的首次发布会初始化新库。
 
 ### 3.1 现网邮箱凭证迁移
 
@@ -123,6 +125,8 @@ docker buildx imagetools inspect "$REGISTRY/$NAMESPACE/web:$SHA"
 
 ### 方案 B：GHCR
 
+仅准备镜像供 ECS 手动拉取时，在合入 `main` 的最终提交标题中加入 `[images only]`。主线 CI 通过后，`Build and release Azure images` 仅推送本次提交和运行编号对应的 API 与 Web 镜像，保留现有 `:main` 标签，并跳过 Azure 部署作业。取该次运行汇总中的提交及两个摘要，分别配上 `ghcr.io/2667598938/yanshi-api@` 与 `ghcr.io/2667598938/yanshi-web@`。
+
 如果 ECS 可稳定访问 GHCR，可使用专用只读 PAT：
 
 ```bash
@@ -133,7 +137,7 @@ sudo docker login ghcr.io -u 2667598938 --password-stdin
 
 ## 5. 宿主 Nginx 与 TLS
 
-先只配 HTTP 站点，域名解析指向新 ECS 后再申请证书。
+已有 HTTPS 站点时，先备份当前站点配置，保留证书、续期配置和域名。在准备切流时把下方代理配置合并到现有 HTTPS 的 `server` 块，替换原有 `location /`，执行 `sudo nginx -t && sudo systemctl reload nginx`。新装 Nginx、启用站点和申请证书的步骤仅适用于首次建站。
 
 ```bash
 sudo apt install -y nginx
@@ -181,16 +185,17 @@ sudo env YANSHI_CONFIRM_DEPLOY=YES /usr/local/sbin/yanshi-deploy \
 
 1. 校验镜像引用是 `repo@sha256`，不接受 `:main`。
 2. 校验 API 镜像内 `.release-revision` 与 web 镜像 `version.json` 都是同一 commit。
-3. 在生产配置上做预检：强密钥、HTTPS 域名、QQ 邮箱登录/注册、SMTP、人工支付关闭。
-4. 停 web/api，备份现有 SQLite 与本地附件并校验恢复，再迁移、首次 seed。
-5. 启动并检查 `/health/ready`。
+3. 预检强密钥、HTTPS 域名、QQ 邮箱登录与注册、SMTP，并确认支付为人工模式且在线扣款关闭。
+4. 已有发布记录时先确认 `DATABASE_URL` 指向现有数据库，路径缺失会在停服前中止。停止 web/api 后备份该 SQLite 和本地附件，并校验恢复。迁移后若用户表为空，执行首次初始化。
+5. 启动后检查 `/health/ready`，并通过宿主机代理回读 `/health/version`（API）和 `/version.json`（Web）。两处的 `source_sha` 均须等于本次提交。
 6. 通过 API 再次核验：公开只有 email 渠道、注册开放、支付为 manual 且不可在线购买。
-7. 记录 `/etc/yanshi/release.env` 与上一版 `previous-release.env`。
+7. 记录 `/etc/yanshi/release.env`。提交或任一镜像摘要变化时更新 `previous-release.env`，重跑同一版本时保留上一版记录。
 
 看到 `YANSHI_DEPLOY_OK <commit>` 才算部署成功。**脚本不会自动回滚数据库。**
 
 ## 7. 上线后验证
 
+- 在外网分别访问 `https://duzhi.xin/health/version` 和 `https://duzhi.xin/version.json`，确认两个 `source_sha` 都等于本次发布的完整提交。若在切 DNS 前验收新机，使用 `curl --resolve duzhi.xin:443:新机IP https://duzhi.xin/health/version`，再用相同方式读取 `/version.json`。
 - QQ 邮箱注册、验证码登录、密码登录；第三方按钮为 0。
 - 非 QQ 邮箱发验证码返回 400。
 - `/api/v1/commerce/products` 的 `payment_mode=manual`、`purchasable=false`。

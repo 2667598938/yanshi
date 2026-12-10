@@ -40,7 +40,7 @@ const TYPE_LABEL = {
   task: '任务',
   mistake: '错题',
   userSchool: '梦校',
-  preferences: '专注与休息设置',
+  preferences: '学习偏好',
   profile: '个人资料',
 }
 
@@ -137,7 +137,9 @@ export async function patchRecord(table, id, patch) {
   await db.transaction('rw', db[table], db.outbox, db.syncMeta, async () => {
     const current = await db[table].get(id)
     if (!current) return
-    value = { ...current, ...plain(patch) }
+    const changes = typeof patch === 'function' ? patch(current) : patch
+    if (!changes) return
+    value = { ...current, ...plain(changes) }
     await db[table].put(value)
     await enqueueRecord(table, value)
   })

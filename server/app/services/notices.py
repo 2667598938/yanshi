@@ -101,37 +101,48 @@ def _audience_ok(db, row, user):
 
 
 def active_notices(db, user, placement="message"):
-    rows = db.scalars(
+    limit = 30
+    at = utcnow()
+    query = (
         select(Notice)
         .where(Notice.status == "published")
-        .order_by(Notice.pinned.desc(), Notice.priority.desc(), Notice.id.desc())
-        .limit(30)
-    ).all()
-    items = []
-    for row in rows:
-        if not _active(row) or not _audience_ok(db, row, user):
-            continue
-        if placement not in {"all", "message"} and placement not in set(row.placements or []):
-            continue
-        item = payload(row)
-        message = db.scalar(
-            select(Message)
-            .where(Message.notice_id == row.id, Message.user_id == user.id)
-            .order_by(Message.id.desc())
-            .limit(1)
+        .order_by(
+            (Notice.audience != "all").desc(),
+            Notice.pinned.desc(),
+            Notice.priority.desc(),
+            Notice.id.desc(),
         )
+        .execution_options(yield_per=limit)
+    )
+    items = []
+    rows = db.scalars(query)
+    try:
+        for row in rows:
+            if placement not in {"all", "message"} and placement not in (row.placements or []):
+                continue
+            if not _active(row, at) or not _audience_ok(db, row, user):
+                continue
+            items.append(payload(row))
+            if len(items) == limit:
+                break
+    finally:
+        rows.close()
+    if not items:
+        return items
+
+    latest_message_ids = (
+        select(func.max(Message.id))
+        .where(Message.user_id == user.id, Message.notice_id.in_([item["id"] for item in items]))
+        .group_by(Message.notice_id)
+    )
+    messages = {
+        message.notice_id: message
+        for message in db.scalars(select(Message).where(Message.id.in_(latest_message_ids)))
+    }
+    for item in items:
+        message = messages.get(item["id"])
         item["message_id"] = message.id if message else None
         item["is_read"] = bool(message.is_read) if message else False
-        items.append(item)
-    items.sort(
-        key=lambda item: (
-            item["audience"] != "all",
-            item["pinned"],
-            item["priority"],
-            item["id"],
-        ),
-        reverse=True,
-    )
     return items
 
 

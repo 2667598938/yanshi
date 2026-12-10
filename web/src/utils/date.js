@@ -1,5 +1,5 @@
 // 学习业务日期统一 UTC+8，与后端 session、房间和 AI 摘要一致。
-import { clockNow } from './clock'
+import { clockNow } from './clock.js'
 
 // 本地日期 key：YYYY-MM-DD
 export function dayKey(d = new Date()) {
@@ -12,6 +12,14 @@ export function dayKey(d = new Date()) {
 
 export function todayKey() {
   return dayKey(new Date(clockNow()))
+}
+
+// Validate a civil date from an input or route before using date arithmetic.
+export function isDayKey(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-'))
+    return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value
 }
 
 // 两个日期 key 相差天数（b - a）
@@ -87,6 +95,36 @@ export function addDaysKey(key, n) {
   const d = new Date(key + 'T00:00:00Z')
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
+}
+
+export function weekStartKey(key) {
+  const date = new Date(`${key}T00:00:00Z`)
+  return addDaysKey(key, -((date.getUTCDay() + 6) % 7))
+}
+
+function monthEndKey(first) {
+  const date = new Date(`${first}T00:00:00Z`)
+  date.setUTCMonth(date.getUTCMonth() + 1, 0)
+  return date.toISOString().slice(0, 10)
+}
+
+export function moveMonthKey(key, months) {
+  const date = new Date(`${key.slice(0, 7)}-01T00:00:00Z`)
+  date.setUTCMonth(date.getUTCMonth() + months)
+  const first = date.toISOString().slice(0, 10)
+  if (!isDayKey(first)) return ''
+  const day = Math.min(Number(key.slice(-2)), Number(monthEndKey(first).slice(-2)))
+  return addDaysKey(first, day - 1)
+}
+
+export function calendarMonthKeys(key) {
+  const first = `${key.slice(0, 7)}-01`
+  const start = weekStartKey(first)
+  const cells = Math.ceil((diffDayKeys(start, monthEndKey(first)) + 1) / 7) * 7
+  return Array.from({ length: cells }, (_, index) => {
+    const day = addDaysKey(start, index)
+    return isDayKey(day) ? day : ''
+  })
 }
 
 // 今天加 n 天的 key

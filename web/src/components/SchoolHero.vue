@@ -65,6 +65,15 @@ const albumIndex = ref(0)
 let albumTimer
 let albumManualAt = 0
 const albumPaused = ref(false)
+const hero = ref(null)
+let observer
+let onScreen = true
+const shownPhoto = ref(null)
+const loadingPhoto = ref(null)
+const failedPhoto = ref(false)
+let photoId = 0
+const photoLayers = computed(() => [shownPhoto.value, loadingPhoto.value].filter(Boolean))
+const albumManualPaused = ref(false)
 const albumImages = computed(() => {
   if (!school.value) return []
   const list = (school.value.album || []).filter((key) => key && key !== school.value.logo)
@@ -75,6 +84,49 @@ const albumImages = computed(() => {
       : []
 })
 const campusImage = computed(() => albumImages.value[albumIndex.value] || school.value?.view || '')
+function requestPhoto() {
+  const source = campusImage.value
+  if (!source || shownPhoto.value?.source === source || loadingPhoto.value?.source === source)
+    return
+  failedPhoto.value = false
+  loadingPhoto.value = { id: ++photoId, source }
+}
+
+watch(
+  [() => auth.user?.id, () => school.value?.key],
+  () => {
+    shownPhoto.value = null
+    loadingPhoto.value = null
+    failedPhoto.value = false
+    albumIndex.value = 0
+    requestPhoto()
+  },
+  { immediate: true },
+)
+
+watch(campusImage, (source) => {
+  if (loadingPhoto.value?.source !== source) loadingPhoto.value = null
+  if (!source) {
+    shownPhoto.value = null
+    failedPhoto.value = false
+    return
+  }
+  failedPhoto.value = false
+  requestPhoto()
+})
+
+function completePhoto(id, loaded) {
+  if (loadingPhoto.value?.id !== id) return
+  if (loaded) shownPhoto.value = loadingPhoto.value
+  else failedPhoto.value = true
+  loadingPhoto.value = null
+}
+
+function retryPhoto() {
+  albumManualAt = Date.now()
+  requestPhoto()
+}
+
 function pickAlbum(i) {
   albumIndex.value = i
   albumManualAt = Date.now()
@@ -99,8 +151,21 @@ const nextNode = computed(
       .sort((a, b) => a.days - b.days)[0] || null,
 )
 onMounted(async () => {
+  if (window.IntersectionObserver) {
+    observer = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting
+    })
+    observer.observe(hero.value)
+  }
   albumTimer = setInterval(() => {
-    if (albumPaused.value || albumImages.value.length < 2) return
+    if (
+      !onScreen ||
+      albumPaused.value ||
+      albumManualPaused.value ||
+      hero.value?.contains(document.activeElement) ||
+      albumImages.value.length < 2
+    )
+      return
     if (
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
       document.visibilityState !== 'visible'
@@ -114,13 +179,8 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   clearInterval(albumTimer)
+  observer?.disconnect()
 })
-watch(
-  () => school.value?.key,
-  () => {
-    albumIndex.value = 0
-  },
-)
 watch(
   () => albumImages.value.length,
   (n) => {
@@ -157,19 +217,35 @@ async function selectDreamSchool(key) {
 
 <template>
   <div
+    ref="hero"
     class="hero"
     :class="{ 'hero-compact': compact, 'hero-choosing': choosing }"
     :style="{ '--sc': school?.color || '#312e81' }"
     @mouseenter="albumPaused = true"
     @mouseleave="albumPaused = false"
   >
-    <BlobImage
-      v-if="school"
-      :key="school.key + campusImage"
-      class="hero-bg"
-      :src="campusImage"
-      :alt="school.name"
-    />
+    <TransitionGroup
+      :key="`${auth.user?.id || ''}:${school?.key || ''}`"
+      tag="div"
+      name="hero-photo"
+      class="hero-photos"
+      aria-hidden="true"
+    >
+      <div
+        v-for="photo in photoLayers"
+        :key="photo.id"
+        class="hero-photo"
+        :class="{ 'is-shown': photo.id === shownPhoto?.id }"
+      >
+        <BlobImage
+          class="hero-bg"
+          :src="photo.source"
+          alt=""
+          @load="completePhoto(photo.id, true)"
+          @error="completePhoto(photo.id, false)"
+        />
+      </div>
+    </TransitionGroup>
     <div class="hero-veil"></div>
 
     <div class="hero-inner">
@@ -254,7 +330,15 @@ async function selectDreamSchool(key) {
             </button>
           </div>
           <div class="hero-foot-row">
-            <div v-if="albumImages.length > 1 && !compact" class="album-dots">
+            <button
+              v-if="failedPhoto"
+              class="album-nav retry-photo"
+              type="button"
+              @click="retryPhoto"
+            >
+              重试校园图
+            </button>
+            <div v-if="albumImages.length > 1" class="album-dots">
               <button
                 type="button"
                 class="album-nav"
@@ -263,6 +347,7 @@ async function selectDreamSchool(key) {
               >
                 <ChevronLeft :size="14" />
               </button>
+              <button type="button" class="album-nav" :aria-pressed="albumManualPaused" @click.stop="albumManualPaused = !albumManualPaused">{{ albumManualPaused ? '播放' : '暂停' }}</button>
               <span class="album-count"
                 >校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span
               >
@@ -585,22 +670,41 @@ async function selectDreamSchool(key) {
   gap: 8px;
   flex-wrap: wrap;
 }
+.hero-photos,
+.hero-photo,
 .hero-bg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  animation: bg-in 0.45s ease;
+  pointer-events: none;
 }
-@keyframes bg-in {
-  from {
-    opacity: 0.3;
-    transform: scale(1.04);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
+.hero-photo {
+  opacity: 0;
+  transform: scale(1.035);
+  transition:
+    opacity 420ms var(--ease-out),
+    transform 480ms var(--ease-out);
+}
+.hero-photo.is-shown {
+  opacity: 1;
+  transform: scale(1);
+}
+.hero-photo.hero-photo-leave-to {
+  opacity: 0;
+}
+.hero-bg {
+  object-fit: cover;
+}
+.retry-photo {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo {
+    transition: none;
+    transform: none;
   }
 }
 .hero-veil {
@@ -775,3 +879,5 @@ async function selectDreamSchool(key) {
   }
 }
 </style>
+
+<style scoped src="../assets/styles/home-campus-redesign.css"></style>

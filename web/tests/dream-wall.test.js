@@ -59,7 +59,10 @@ const ROWS = [
 ]
 
 async function render() {
-  wrapper = mount(DreamWallView, { global: { plugins: [pinia] } })
+  wrapper = mount(DreamWallView, {
+    attachTo: document.body,
+    global: { plugins: [pinia], stubs: { Teleport: true } },
+  })
   await flushPromises()
   await flushPromises()
 }
@@ -110,25 +113,23 @@ it('梦校卡片标出我的梦校；点开梦校相册自动轮播，点开别�
 
   await openSheet('复旦大学')
   await flushPromises()
-  expect(wrapper.get('.big-view').attributes('src')).toBe('fu-1')
+  expect(wrapper.get('.campus-photo').attributes('src')).toBe('fu-1')
   // 点开后 10 秒内不自动切（手动操作冷却），10 秒后开始轮播
   await vi.advanceTimersByTimeAsync(10000)
   await flushPromises()
-  expect(wrapper.get('.big-view').attributes('src')).toBe('fu-2')
-  await wrapper.find('.sheet .btn-ghost').trigger('click')
+  expect(wrapper.get('.campus-photo').attributes('src')).toBe('fu-2')
+  await wrapper.get('button[aria-label="关闭相册"]').trigger('click')
   await flushPromises()
 
   await openSheet('清华大学')
   await flushPromises()
-  expect(wrapper.get('.big-view').attributes('src')).toBe('ts-1')
+  expect(wrapper.get('.campus-photo').attributes('src')).toBe('ts-1')
   await vi.advanceTimersByTimeAsync(10000)
   await flushPromises()
-  expect(wrapper.get('.big-view').attributes('src')).toBe('ts-1')
+  expect(wrapper.get('.campus-photo').attributes('src')).toBe('ts-1')
   // 手动切图仍可用
-  const dots = wrapper.findAll('.sheet .btn-outline')
-  expect(dots).toHaveLength(2)
-  await dots[1].trigger('click')
-  expect(wrapper.get('.big-view').attributes('src')).toBe('ts-2')
+  await wrapper.get('button[aria-label="下一张照片"]').trigger('click')
+  expect(wrapper.get('.campus-photo').attributes('src')).toBe('ts-2')
 })
 
 it('没选梦校时不自动轮播，先引导选梦校', async () => {
@@ -137,8 +138,8 @@ it('没选梦校时不自动轮播，先引导选梦校', async () => {
   expect(wrapper.text()).toContain('还没有选定梦校')
   await openSheet('复旦大学')
   await flushPromises()
-  expect(wrapper.get('.big-view').attributes('src')).toBe('fu-1')
+  expect(wrapper.get('.campus-photo').attributes('src')).toBe('fu-1')
   await vi.advanceTimersByTimeAsync(5000)
   await flushPromises()
-  expect(wrapper.get('.big-view').attributes('src')).toBe('fu-1')
+  expect(wrapper.get('.campus-photo').attributes('src')).toBe('fu-1')
 })

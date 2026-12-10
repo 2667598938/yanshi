@@ -208,7 +208,7 @@ onMounted(() => {
           v-if="rows.length"
           class="ai-table-wrap"
           tabindex="0"
-          aria-label="请求记录表格，可横向滚动"
+          aria-label="请求记录明细"
         >
           <table class="ai-table">
             <thead>

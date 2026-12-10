@@ -55,6 +55,7 @@ MAX_RECORD_BYTES = 2 * 1024 * 1024  # 单条记录 2MB（图片走附件，不�
 MAX_TOTAL_RECORDS = 20000  # 每账号 2 万条
 MAX_TOTAL_BYTES = 20 * 1024 * 1024  # 每账号 20MB
 MAX_OPERATIONS = 200000  # 每账号操作日志上限
+PRESERVE_IF_OMITTED = ("majorTrack", "planningBudgetMin")
 
 SESSION_MAX_SEC = 180 * 60  # 番茄时长上限 180 分钟
 SESSION_MAX_PAUSE_MS = 30 * 60 * 1000  # 单次暂停上限；累计暂停仅用于扣减时长
@@ -164,9 +165,12 @@ def _validate_record(record_id: str, record):
         from ..schemas.task import TaskValue
 
         try:
-            TaskValue.model_validate(record)
+            parsed = TaskValue.model_validate(record)
         except ValidationError:
             raise ApiError(400, 40004, "任务字段无效，请检查标题、日期和预估分钟") from None
+        for key in ("scheduledDay", "originalScheduledDay"):
+            if key in record:
+                record[key] = getattr(parsed, key)
     if record.get("type") == "timeNode":
         from ..schemas.time_node import TimeNodeValue
 
@@ -188,8 +192,10 @@ def _validate_record(record_id: str, record):
                 for k, v in parsed.model_dump(exclude_unset=record["type"] == "profile").items()
                 if v is not None and k not in {"privacy_mode", "is_private_mode"}
             }
-            if record["type"] == "preferences" and "majorTrack" not in parsed.model_fields_set:
-                record["value"].pop("majorTrack")
+            if record["type"] == "preferences":
+                for key in PRESERVE_IF_OMITTED:
+                    if key not in parsed.model_fields_set:
+                        record["value"].pop(key)
         except ValidationError:
             raise ApiError(400, 40004, "个人设置内容无效") from None
     return record["type"]
@@ -294,15 +300,28 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                         for key, value in record["value"].items():
                             setattr(user, key, value)
                     # 类型不可变
+                    old_record = {}
                     if old and not old.deleted:
                         old_record = json.loads(old.body)
                         if old_record.get("type") != record_type:
                             raise ApiError(400, 40003, "不能修改记录类型")
-                        if record_type == "preferences" and "majorTrack" not in record["value"]:
-                            # Older clients replace preferences without sending a major track.
-                            previous_track = (old_record.get("value") or {}).get("majorTrack")
-                            if previous_track is not None:
-                                record["value"]["majorTrack"] = previous_track
+                        if record_type == "preferences":
+                            previous_preferences = old_record.get("value") or {}
+                            for key in PRESERVE_IF_OMITTED:
+                                if previous_preferences.get(key) is not None:
+                                    record["value"].setdefault(key, previous_preferences[key])
+                    if record_type == "task":
+                        # Older clients can edit a task without knowing its scheduling fields.
+                        if "scheduledDay" in old_record:
+                            record.setdefault("scheduledDay", old_record["scheduledDay"])
+                        original_day = (
+                            old_record.get("originalScheduledDay")
+                            or old_record.get("scheduledDay")
+                            or record.get("originalScheduledDay")
+                            or record.get("scheduledDay")
+                        )
+                        if original_day:
+                            record["originalScheduledDay"] = original_day
                     body_text = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
                     if len(body_text.encode("utf-8")) > MAX_RECORD_BYTES:
                         raise ApiError(413, 41301, "单条学习记录过大，请把图片改为附件上传")

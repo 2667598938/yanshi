@@ -12,6 +12,19 @@ MAX_EVENT = 1024 * 1024
 LINE_END = re.compile(r"\r\n|[\r\n]")
 
 
+def assistant_message_state(trace):
+    if state := trace.get("state"):
+        return state
+    # Older conversations recorded completion through flags or an empty trace.
+    if trace.get("aborted"):
+        return "canceled"
+    if trace.get("interrupted") or trace.get("truncated"):
+        return "interrupted"
+    if trace.get("failed"):
+        return "failed"
+    return "succeeded"
+
+
 class StreamInterrupted(ApiError):
     def __init__(self, message="模型连接提前结束，请重试"):
         super().__init__(502, 50201, message)

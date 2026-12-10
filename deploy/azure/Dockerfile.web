@@ -6,8 +6,8 @@ COPY web/ ./
 RUN npm run build
 
 FROM nginx:stable-alpine
-COPY deploy/azure/nginx-container.conf /etc/nginx/nginx.conf
-COPY deploy/azure/security-headers.conf /etc/nginx/security-headers.conf
+COPY --chmod=0644 deploy/azure/nginx-container.conf /etc/nginx/nginx.conf
+COPY --chmod=0644 deploy/azure/security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /build/dist/ /usr/share/nginx/html/
 ARG SOURCE_REVISION=""
 RUN if [ -n "$SOURCE_REVISION" ]; then \
