@@ -26,6 +26,7 @@ from .ai_stream import assistant_message_state
 
 # Default credit policy when a model has no published price.
 POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
+CONTEXT_BYTE_LIMIT = 16_384
 QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
     "provider_failed": "AI 服务异常，请稍后重试",
@@ -319,6 +320,11 @@ def _prepare_context(db, user_id, body, at):
         )
     messages = [{"role": "user", "content": body.content}]
     size = len(body.content.encode()) + 128
+    instruction = SCENES[body.scene] if body.scene != "general" else None
+    if instruction:
+        size += len(instruction.encode()) + 64
+    if size > CONTEXT_BYTE_LIMIT:
+        raise ApiError(400, 40022, "当前场景的消息超过上下文预算，请缩短问题")
     # Bound replayed context and conservatively quote UTF-8 bytes plus framing.
     for row in history:
         if (
@@ -332,16 +338,12 @@ def _prepare_context(db, user_id, body, at):
             if assistant_message_state(trace) != "succeeded":
                 break
         size += len(row.content.encode()) + 64
-        if size > 16384:
+        if size > CONTEXT_BYTE_LIMIT:
             size -= len(row.content.encode()) + 64
             break
         messages.insert(0, {"role": row.role, "content": row.content})
-    # General chat keeps its existing quote. Specialist modes use the same instructions
-    # as the learning assistant; both the quote and the supplier see the exact same prompt.
-    if body.scene != "general":
-        instruction = SCENES[body.scene]
+    if instruction:
         messages.insert(0, {"role": "system", "content": instruction})
-        size += len(instruction.encode()) + 64
     return convo, messages, size
 
 

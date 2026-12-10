@@ -1171,3 +1171,35 @@ def test_branch_quote_and_supplier_share_prefix_and_scene(wallet, upstream):
     )
     assert stale.status_code == 409 and stale.json()["code"] == 40923
     assert len(upstream[0]) == 1
+
+
+def test_scene_budget_counts_instructions_before_adding_history(wallet, upstream):
+    from app.services.ai import SCENES
+
+    client, _, member, _, _, model_id, sessions = wallet
+    path = AI + "/conversations"
+    cid = data(client.post(path, headers=member, json={"scene": "interview"}))["id"]
+    content = "当轮"
+    scene_cost = len(SCENES["interview"].encode()) + 64
+    with sessions() as db:
+        width = ai_wallet.CONTEXT_BYTE_LIMIT - 128 - len(content.encode()) - 64
+        db.add(AIMessage(conversation_id=cid, role="assistant", content="x" * width))
+        db.commit()
+
+    def quote(scene):
+        return data(
+            client.post(
+                AI + "/quotes",
+                headers=member,
+                json={
+                    "model_id": model_id,
+                    "scene": scene,
+                    "conversation_id": cid,
+                    "content": content,
+                },
+            )
+        )
+
+    assert quote("general")["maximum_units"] == ai_wallet.CONTEXT_BYTE_LIMIT + 256
+    assert quote("interview")["maximum_units"] == 128 + len(content.encode()) + scene_cost + 256
+    assert upstream[0] == []
