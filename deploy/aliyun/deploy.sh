@@ -26,6 +26,7 @@ sha=$1
 export API_IMAGE=$2
 export WEB_IMAGE=$3
 compose() { docker compose -p yanshi -f /opt/yanshi/compose.yaml "$@"; }
+compose_run() { compose run -T --rm --no-deps "$@"; }
 
 [[ -r /etc/yanshi/server.env && -f /opt/yanshi/compose.yaml ]] || {
   echo 'Missing /etc/yanshi/server.env or /opt/yanshi/compose.yaml.' >&2
@@ -35,19 +36,22 @@ compose config --quiet
 compose pull
 
 # 镜像必须带同一份 commit 的构建标记，防止把别的版本发上线。
-api_revision=$(compose run --rm --no-deps --entrypoint cat api .release-revision)
+api_revision=$(compose_run --entrypoint cat api .release-revision)
 [[ $api_revision == "$sha" ]] || {
   echo "API image revision '$api_revision' does not match release '$sha'." >&2
   exit 1
 }
-web_version=$(compose run --rm --no-deps --entrypoint cat web /usr/share/nginx/html/version.json)
-[[ $web_version == *\"source_sha\":\"$sha\"* ]] || {
-  echo 'Web image revision does not match release commit.' >&2
-  exit 1
+check_version() {
+  python3 -c '
+import json, sys
+if json.load(sys.stdin).get("source_sha") != sys.argv[1]:
+    sys.exit(f"{sys.argv[2]} does not match release {sys.argv[1]}")
+' "$sha" "$1"
 }
+compose_run --entrypoint cat web /usr/share/nginx/html/version.json | check_version "Web image"
 
 # 生产配置预检：不打印任何密钥，失败即中止。
-compose run --rm --no-deps api python -c '
+compose_run api python -c '
 from importlib.metadata import version
 from pathlib import Path
 from sqlalchemy.engine import make_url
@@ -86,19 +90,23 @@ assert tuple(map(int, version("cryptography").split(".")[:3])) >= (50, 0, 2), "S
 print("Production configuration preflight passed")
 '
 
-compose stop web api
+database_exists=$(compose_run api python -c 'from pathlib import Path; from sqlalchemy.engine import make_url; from app.config import Settings; print("yes" if Path(make_url(Settings().database_url).database).is_file() else "no")')
+if [[ -f /etc/yanshi/release.env && $database_exists != yes ]]; then
+  echo 'Existing release database is missing. Check DATABASE_URL and the data volume before updating.' >&2
+  exit 1
+fi
 install -d -m 0700 /var/backups/yanshi
 chown 10001:10001 /var/backups/yanshi
-database_exists=$(compose run --rm --no-deps api python -c 'from pathlib import Path; from sqlalchemy.engine import make_url; from app.config import Settings; print("yes" if Path(make_url(Settings().database_url).database).is_file() else "no")')
+compose stop web api
 if [[ $database_exists == yes ]]; then
-  compose run --rm --no-deps -v /var/backups/yanshi:/backup api \
+  compose_run -v /var/backups/yanshi:/backup api \
     python scripts/backup.py --output /backup --keep 14 --verify-restore
   echo 'Pre-migration backup completed.'
 fi
-compose run --rm --no-deps api python -m alembic upgrade head
+compose_run api python -m alembic upgrade head
 # A migration may have succeeded before an interrupted first seed. Check the rows
 # after upgrading so a retry can initialize the empty database.
-needs_seed=$(compose run --rm --no-deps api python -c '
+needs_seed=$(compose_run api python -c '
 from sqlalchemy import select
 from app.config import Settings
 from app.database import make_database
@@ -108,13 +116,16 @@ with sessions() as db:
     print("yes" if db.scalar(select(User.id).limit(1)) is None else "no")
 ')
 if [[ $needs_seed == yes ]]; then
-  compose run --rm --no-deps api python -m app.seed --quiet
+  compose_run api python -m app.seed --quiet
 fi
 compose up -d --force-recreate --wait --wait-timeout 180 api web
 curl --noproxy 127.0.0.1 --max-time 10 --fail --silent --show-error http://127.0.0.1:18080/health/ready
+for path in /health/version /version.json; do
+  curl --noproxy 127.0.0.1 --max-time 10 --fail --silent --show-error "http://127.0.0.1:18080$path" | check_version "$path"
+done
 
 # 运行时事实核验：公开登录策略与支付模式必须与发布门槛一致。
-compose run --rm --no-deps api python -c '
+compose_run api python -c '
 import json
 import urllib.request
 
@@ -135,10 +146,11 @@ assert products["purchasable"] is False, "Online purchasing is unexpectedly enab
 print("Public auth and payment policy verified")
 '
 
-if [[ -f /etc/yanshi/release.env ]]; then
-  cp /etc/yanshi/release.env /etc/yanshi/previous-release.env
-fi
 printf 'RELEASE_SHA=%s\nAPI_IMAGE=%s\nWEB_IMAGE=%s\n' "$sha" "$API_IMAGE" "$WEB_IMAGE" > /etc/yanshi/release.env.new
+if [[ -f /etc/yanshi/release.env ]] && ! cmp -s /etc/yanshi/release.env /etc/yanshi/release.env.new; then
+  cp /etc/yanshi/release.env /etc/yanshi/previous-release.env.new
+  mv /etc/yanshi/previous-release.env.new /etc/yanshi/previous-release.env
+fi
 mv /etc/yanshi/release.env.new /etc/yanshi/release.env
 echo
 echo "YANSHI_DEPLOY_OK $sha"

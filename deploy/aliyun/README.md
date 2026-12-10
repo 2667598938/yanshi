@@ -182,10 +182,10 @@ sudo env YANSHI_CONFIRM_DEPLOY=YES /usr/local/sbin/yanshi-deploy \
 1. 校验镜像引用是 `repo@sha256`，不接受 `:main`。
 2. 校验 API 镜像内 `.release-revision` 与 web 镜像 `version.json` 都是同一 commit。
 3. 在生产配置上做预检：强密钥、HTTPS 域名、QQ 邮箱登录/注册、SMTP、人工支付关闭。
-4. 停止 web/api，按 `DATABASE_URL` 备份数据卷中的实际 SQLite 和本地附件，并校验恢复。迁移后若用户表为空，执行首次初始化；首次初始化被中断时可重跑。
-5. 启动并检查 `/health/ready`。
+4. 已有发布记录时先确认 `DATABASE_URL` 指向现有数据库，路径缺失会在停服前中止。停止 web/api 后备份该 SQLite 和本地附件，并校验恢复。迁移后若用户表为空，执行首次初始化。
+5. 启动后检查 `/health/ready`，并通过宿主机代理回读 `/health/version`（API）和 `/version.json`（Web）。两处的 `source_sha` 均须等于本次提交。
 6. 通过 API 再次核验：公开只有 email 渠道、注册开放、支付为 manual 且不可在线购买。
-7. 记录 `/etc/yanshi/release.env` 与上一版 `previous-release.env`。
+7. 记录 `/etc/yanshi/release.env`。提交或任一镜像摘要变化时更新 `previous-release.env`，重跑同一版本时保留上一版记录。
 
 看到 `YANSHI_DEPLOY_OK <commit>` 才算部署成功。**脚本不会自动回滚数据库。**
 
